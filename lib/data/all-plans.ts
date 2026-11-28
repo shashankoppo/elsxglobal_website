@@ -1,3 +1,13 @@
+/**
+ * @deprecated-import — Do not add new plans here.
+ *
+ * CANONICAL SOURCE OF TRUTH: lib/platform/plan-registry.ts
+ * To add or change plans: edit PLAN_REGISTRY in plan-registry.ts
+ * then run: node tools/sync-plans.mjs --write
+ *
+ * This file is kept for backward compatibility with existing imports.
+ * The CORE_HOSTING_PLANS export below re-exports from the registry.
+ */
 import { CLOUD_PRICING, DOMAIN_PRICING } from './cloud-pricing';
 
 export interface Plan {

@@ -1,0 +1,537 @@
+/**
+ * @module lib/platform/plan-registry.ts
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * VAULTHOST PLAN REGISTRY — Single Source of Truth
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * WHY THIS FILE EXISTS
+ * --------------------
+ * Plans were previously defined in THREE places that could silently drift:
+ *   1. lib/data/all-plans.ts         ← TypeScript catalog (frontend/checkout)
+ *   2. supabase/migrations/*.sql     ← DB INSERT statements
+ *   3. app/api/admin/route.ts        ← Hardcoded plan fetcher
+ *
+ * This file is the SINGLE authority. Everything else derives from it.
+ *
+ * HOW IT WORKS
+ * ------------
+ * 1. REGISTRY defines every plan as a typed PlanDefinition object.
+ *    All prices are integers in Indian Paise (1 INR = 100 paise).
+ *    This eliminates floating-point billing bugs.
+ *
+ * 2. tools/sync-plans.mjs reads this registry and:
+ *    - Generates supabase/migrations/YYYYMMDDHHMMSS_sync_plans.sql
+ *    - Validates the running DB matches the registry
+ *    - Exits non-zero if drift is detected (CI enforces this)
+ *
+ * 3. All TypeScript code imports plan data from here, not from
+ *    lib/data/all-plans.ts (which re-exports from here for compatibility).
+ *
+ * HOW TO ADD A PLAN
+ * -----------------
+ *   1. Add a PlanDefinition to PLAN_REGISTRY below.
+ *   2. Run: node tools/sync-plans.mjs --write
+ *      This generates a new timestamped migration.
+ *   3. git add + commit + push → auto-deployed.
+ *   That's it. No SQL to write. No DB migration to hand-craft.
+ *
+ * HOW TO CHANGE A PRICE
+ * ---------------------
+ *   1. Edit price_monthly_paise or price_annual_paise in PLAN_REGISTRY.
+ *   2. Run: node tools/sync-plans.mjs --write
+ *   3. Commit + push.
+ *
+ * HOW TO DEACTIVATE A PLAN (not delete — preserve order history)
+ *   1. Set is_active: false in PLAN_REGISTRY.
+ *   2. Run: node tools/sync-plans.mjs --write
+ *   3. Commit + push.
+ *
+ * PRICE REPRESENTATION
+ * --------------------
+ * All prices stored in PAISE (integer). Converts:
+ *   price_monthly_paise: 148000  →  ₹1,480/month
+ *   price_annual_paise:  122800  →  ₹1,228/month (billed annually)
+ *
+ * Use priceToPaise() and paiseToRupees() helpers for all conversions.
+ * NEVER store rupees as floats (1480.00). Database column type: INTEGER.
+ *
+ * MATURITY LEVELS
+ * ---------------
+ *   ga       — Generally Available. Full SLA. Can be ordered.
+ *   beta     — Feature-complete, some rough edges. Limited support SLA.
+ *   alpha    — Early access. No SLA. Invite only.
+ *   roadmap  — Not yet available. Shown as "Coming Soon".
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+export type PlanTier =
+  | 'free' | 'nano' | 'starter' | 'standard' | 'pro'
+  | 'elite' | 'enterprise' | 'custom' | 'business';
+
+export type PlanCategory =
+  | 'shared_hosting' | 'vps' | 'cloud_vps' | 'wordpress' | 'dedicated'
+  | 'reseller' | 'email_hosting' | 'website_builder'
+  | 'edge_compute' | 'object_storage' | 'ai_services'
+  | 'containers' | 'managed_db' | 'dns' | 'tunnels' | 'pages'
+  | 'kv_store' | 'queues' | 'cloud_vpn';
+
+export type PlanMaturity = 'ga' | 'beta' | 'alpha' | 'roadmap';
+
+export type BillingCycle = 'monthly' | 'annual' | 'semi_annual';
+
+/** All prices are in PAISE (integer). 1 INR = 100 paise. Never use floats. */
+export interface PlanDefinition {
+  /**
+   * Slug — URL-safe, lowercase, hyphenated. Globally unique. Immutable once
+   * orders exist against it. Treat like a database primary key slug.
+   */
+  id: string;
+
+  /** Display name shown to customers. Can be changed freely. */
+  name: string;
+
+  /** Product tier level (affects styling and sort order). */
+  tier: PlanTier;
+
+  /** Product category groups plans in the catalog and DB. */
+  category: PlanCategory;
+
+  /**
+   * Monthly price in PAISE (integer). Zero = free plan.
+   * Example: ₹1,480/mo → 148000
+   */
+  price_monthly_paise: number;
+
+  /**
+   * Effective monthly price when billed annually, in PAISE.
+   * Zero on free plans. Must be <= price_monthly_paise.
+   * Example: ₹1,228/mo (billed ₹14,736/year) → 122800
+   */
+  price_annual_paise: number;
+
+  /** Feature bullet points shown on pricing cards. Max 8. */
+  features: string[];
+
+  /** One-line description for pricing cards and email receipts. */
+  short_description: string;
+
+  /** Whether this plan is purchasable right now. Default: true. */
+  is_active?: boolean;
+
+  /** Whether this plan shows the "Most Popular" badge. Only one per category. */
+  is_popular?: boolean;
+
+  /** Sort order within its category (ascending). */
+  sort_order?: number;
+
+  /**
+   * Maturity level. Controls visibility of "BETA"/"COMING SOON" badge.
+   * Default: 'ga'. Plans with 'roadmap' maturity are shown but not purchasable.
+   */
+  maturity?: PlanMaturity;
+
+  /**
+   * Which billing cycles are available for purchase.
+   * Default: ['monthly', 'annual']
+   */
+  available_billing_cycles?: BillingCycle[];
+
+  /**
+   * Maximum instances per user. null = unlimited.
+   * Enforced by checkout API before creating an order.
+   */
+  max_per_user?: number | null;
+
+  /** Internal notes visible to admins only. Never shown to customers. */
+  admin_notes?: string;
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/** Convert paise integer to rupees string with ₹ symbol. */
+export function paiseToRupees(paise: number): string {
+  if (paise === 0) return '₹0';
+  return `₹${(paise / 100).toLocaleString('en-IN')}`;
+}
+
+/** Convert rupee amount to paise integer (safe, no float). */
+export function rupeesToPaise(rupees: number): number {
+  return Math.round(rupees * 100);
+}
+
+/** Get the Plan interface shape used by legacy code (all-plans.ts compat). */
+export function planToLegacyShape(p: PlanDefinition): {
+  id: string; name: string; tier: string;
+  price_monthly: number; price_annual: number;
+  features: string[]; short_description: string;
+} {
+  return {
+    id: p.id,
+    name: p.name,
+    tier: p.tier,
+    // Legacy code expects prices in RUPEES (not paise). Divide by 100.
+    price_monthly: p.price_monthly_paise / 100,
+    price_annual:  p.price_annual_paise  / 100,
+    features: p.features,
+    short_description: p.short_description,
+  };
+}
+
+/** Look up a plan by ID. Returns undefined if not found. */
+export function getPlan(id: string): PlanDefinition | undefined {
+  return PLAN_REGISTRY.find(p => p.id === id);
+}
+
+/** Get all active, purchasable plans, optionally filtered by category. */
+export function getActivePlans(category?: PlanCategory): PlanDefinition[] {
+  return PLAN_REGISTRY.filter(p =>
+    p.is_active !== false &&
+    p.maturity !== 'roadmap' &&
+    (category === undefined || p.category === category)
+  );
+}
+
+/** Validate a plan ID and billing cycle before creating an order. */
+export function validatePlanForOrder(
+  planId: string,
+  billingCycle: BillingCycle
+): { valid: boolean; error?: string } {
+  const plan = getPlan(planId);
+  if (!plan) return { valid: false, error: `Unknown plan: ${planId}` };
+  if (plan.is_active === false) return { valid: false, error: `Plan ${planId} is not active` };
+  if (plan.maturity === 'roadmap') return { valid: false, error: `Plan ${planId} is not yet available` };
+  const cycles = plan.available_billing_cycles ?? ['monthly', 'annual'];
+  if (!cycles.includes(billingCycle)) {
+    return { valid: false, error: `Billing cycle ${billingCycle} not available for plan ${planId}` };
+  }
+  return { valid: true };
+}
+
+// ─── Registry ─────────────────────────────────────────────────────────────────
+//
+// THE MASTER LIST OF ALL PLANS.
+//
+// Rules:
+//   - IDs are immutable once an order references them. Add a suffix if renaming.
+//   - Prices in PAISE (integer). No floats. No rupees.
+//   - Sort plans within a category by sort_order ascending.
+//   - Only one plan per category with is_popular: true.
+//   - Admin notes are NEVER shown to customers.
+
+export const PLAN_REGISTRY: PlanDefinition[] = [
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // SHARED HOSTING
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'shared-starter',
+    name: 'Starter',
+    tier: 'starter',
+    category: 'shared_hosting',
+    price_monthly_paise: 9900,
+    price_annual_paise:  7900,
+    features: ['1 Website', '5 GB SSD Storage', '10 GB Bandwidth', 'Free SSL Certificate', '1 Email Account', 'cPanel Access'],
+    short_description: 'Perfect entry point for personal sites and blogs.',
+    is_active: true,
+    is_popular: false,
+    sort_order: 10,
+    maturity: 'ga',
+  },
+  {
+    id: 'shared-business',
+    name: 'Business',
+    tier: 'standard',
+    category: 'shared_hosting',
+    price_monthly_paise: 19900,
+    price_annual_paise:  15900,
+    features: ['5 Websites', '30 GB SSD Storage', 'Unlimited Bandwidth', 'Free SSL + Domain', '10 Email Accounts', 'Daily Backups'],
+    short_description: 'Ideal for small businesses running multiple properties.',
+    is_active: true,
+    is_popular: true,
+    sort_order: 20,
+    maturity: 'ga',
+  },
+  {
+    id: 'shared-pro',
+    name: 'Pro',
+    tier: 'pro',
+    category: 'shared_hosting',
+    price_monthly_paise: 39900,
+    price_annual_paise:  31900,
+    features: ['Unlimited Websites', '100 GB SSD Storage', 'Unlimited Bandwidth', 'Free SSL + Domain', 'Unlimited Email', 'Priority Support'],
+    short_description: 'For agencies managing many client sites at once.',
+    is_active: true,
+    is_popular: false,
+    sort_order: 30,
+    maturity: 'ga',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // VPS (Enterprise KVM Compute — AMD EPYC)
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'vps-nano',
+    name: 'VPS Nano',
+    tier: 'nano',
+    category: 'vps',
+    price_monthly_paise: 148000,
+    price_annual_paise:  122800,
+    features: ['1 vCPU (AMD EPYC)', '2 GB DDR5 RAM', '40 GB NVMe Storage', '1 TB Bandwidth', '1 IPv4 + /64 IPv6', 'Full Root Access'],
+    short_description: 'Entry-level KVM VPS on AMD EPYC for dev workloads.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'vps-standard',
+    name: 'VPS Standard',
+    tier: 'standard',
+    category: 'vps',
+    price_monthly_paise: 296000,
+    price_annual_paise:  245600,
+    features: ['2 vCPU (AMD EPYC)', '4 GB DDR5 RAM', '80 GB NVMe Storage', '3 TB Bandwidth', '1 IPv4 + /64 IPv6', 'Free Automated Backups'],
+    short_description: 'Balanced cloud compute for production apps and APIs.',
+    is_active: true, is_popular: true, sort_order: 20, maturity: 'ga',
+  },
+  {
+    id: 'vps-pro',
+    name: 'VPS Pro',
+    tier: 'pro',
+    category: 'vps',
+    price_monthly_paise: 585000,
+    price_annual_paise:  485500,
+    features: ['4 vCPU (AMD EPYC)', '8 GB DDR5 RAM', '160 GB NVMe Storage', '6 TB Bandwidth', '1 IPv4 + /64 IPv6', 'DDoS Protection + Snapshots'],
+    short_description: 'High-frequency compute for databases and high-traffic sites.',
+    is_active: true, is_popular: false, sort_order: 30, maturity: 'ga',
+  },
+  {
+    id: 'vps-elite',
+    name: 'VPS Elite',
+    tier: 'elite',
+    category: 'vps',
+    price_monthly_paise: 1170000,
+    price_annual_paise:  971100,
+    features: ['8 vCPU (AMD EPYC 9004)', '16 GB DDR5 RAM', '320 GB NVMe Storage', '10 TB Bandwidth', 'Dedicated IPv4', '24/7 Priority Support'],
+    short_description: 'Dedicated vCPU guarantees on EPYC 9004 for heavy workloads.',
+    is_active: true, is_popular: false, sort_order: 40, maturity: 'ga',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // EDGE COMPUTE (Workers)
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'workers-free',
+    name: 'Workers Free',
+    tier: 'free',
+    category: 'edge_compute',
+    price_monthly_paise: 0,
+    price_annual_paise:  0,
+    features: ['100K req/day', '10ms CPU limit', 'Basic KV access', 'Global Anycast 300+ PoPs', 'Community support'],
+    short_description: 'Get started with edge compute at zero cost.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+    available_billing_cycles: ['monthly'],
+    max_per_user: 1,
+  },
+  {
+    id: 'workers-pro',
+    name: 'Workers Pro',
+    tier: 'pro',
+    category: 'edge_compute',
+    price_monthly_paise: 69900,
+    price_annual_paise:  55900,
+    features: ['Unlimited requests', '30s CPU limit', 'KV + R2 + D1 bindings', 'Custom domains + SSL', 'Priority support'],
+    short_description: 'Production-ready edge compute for growing teams.',
+    is_active: true, is_popular: true, sort_order: 20, maturity: 'ga',
+  },
+  {
+    id: 'workers-business',
+    name: 'Workers Business',
+    tier: 'business',
+    category: 'edge_compute',
+    price_monthly_paise: 249900,
+    price_annual_paise:  199900,
+    features: ['Unlimited requests', 'No CPU limits', 'All bindings + Private peering', '99.999% SLA guarantee', 'Dedicated support'],
+    short_description: 'Enterprise edge compute with guaranteed SLA.',
+    is_active: true, is_popular: false, sort_order: 30, maturity: 'ga',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // OBJECT STORAGE
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'storage-free',
+    name: 'Storage Free',
+    tier: 'free',
+    category: 'object_storage',
+    price_monthly_paise: 0,
+    price_annual_paise:  0,
+    features: ['10 GB NVMe storage', 'Zero egress fees', '1M API ops/mo', 'S3 API compatible', 'Community support'],
+    short_description: 'Zero-egress S3 object storage for prototypes.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+    available_billing_cycles: ['monthly'], max_per_user: 1,
+  },
+  {
+    id: 'storage-pro',
+    name: 'Storage Pro',
+    tier: 'pro',
+    category: 'object_storage',
+    price_monthly_paise: 49900,
+    price_annual_paise:  39900,
+    features: ['100 GB NVMe storage', 'Zero egress fees forever', '10M API ops/mo', 'Custom bucket domains', 'Priority support'],
+    short_description: 'Production S3 storage with zero egress fees.',
+    is_active: true, is_popular: true, sort_order: 20, maturity: 'ga',
+  },
+  {
+    id: 'storage-business',
+    name: 'Storage Business',
+    tier: 'business',
+    category: 'object_storage',
+    price_monthly_paise: 199900,
+    price_annual_paise:  159900,
+    features: ['1 TB NVMe storage', 'Zero egress fees forever', 'Unlimited API ops', 'Multi-region replication', '24/7 SLA + support'],
+    short_description: 'Enterprise multi-terabyte storage with global replication.',
+    is_active: true, is_popular: false, sort_order: 30, maturity: 'ga',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // MANAGED DATABASE
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'db-starter',
+    name: 'Managed DB Starter',
+    tier: 'starter',
+    category: 'managed_db',
+    price_monthly_paise: 99900,
+    price_annual_paise:  79900,
+    features: ['1 vCPU', '2 GB RAM', '20 GB NVMe SSD', 'Automated backups', 'Point-in-time recovery 7d', 'PostgreSQL 17 / MySQL 8'],
+    short_description: 'Fully managed PostgreSQL/MySQL for small projects.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'db-pro',
+    name: 'Managed DB Pro',
+    tier: 'pro',
+    category: 'managed_db',
+    price_monthly_paise: 299900,
+    price_annual_paise:  239900,
+    features: ['2 vCPU', '8 GB RAM', '100 GB NVMe SSD', 'Automated backups', 'Point-in-time recovery 30d', 'Read replicas + failover'],
+    short_description: 'Production managed database with read replicas.',
+    is_active: true, is_popular: true, sort_order: 20, maturity: 'ga',
+  },
+  {
+    id: 'db-enterprise',
+    name: 'Managed DB Enterprise',
+    tier: 'enterprise',
+    category: 'managed_db',
+    price_monthly_paise: 799900,
+    price_annual_paise:  639900,
+    features: ['8 vCPU', '32 GB RAM', '500 GB NVMe SSD', 'Multi-region HA', 'Point-in-time recovery 90d', 'Private peering + VPN'],
+    short_description: 'High-availability enterprise database with private peering.',
+    is_active: true, is_popular: false, sort_order: 30, maturity: 'ga',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // CONTAINERS
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'containers-starter',
+    name: 'VaultContainers Starter',
+    tier: 'starter',
+    category: 'containers',
+    price_monthly_paise: 149900,
+    price_annual_paise:  119900,
+    features: ['1 k3s namespace', '2 vCPU limit', '4 GB RAM limit', '20 GB storage', 'kubectl access', 'Community support'],
+    short_description: 'Managed k3s namespace for small containerised workloads.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'containers-pro',
+    name: 'VaultContainers Pro',
+    tier: 'pro',
+    category: 'containers',
+    price_monthly_paise: 499900,
+    price_annual_paise:  399900,
+    features: ['5 k3s namespaces', '8 vCPU limit', '16 GB RAM limit', '100 GB storage', 'Ingress + load balancer', 'Priority support'],
+    short_description: 'Multi-namespace managed Kubernetes for production.',
+    is_active: true, is_popular: true, sort_order: 20, maturity: 'ga',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // TUNNELS
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'tunnel-free',
+    name: 'Tunnel Free',
+    tier: 'free',
+    category: 'tunnels',
+    price_monthly_paise: 0,
+    price_annual_paise: 0,
+    features: ['1 TCP/HTTP tunnel', 'Random subdomain', '10 GB transfer/mo', '1 Mbps bandwidth', 'Community support'],
+    short_description: 'Expose a local port to the internet for testing.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+    available_billing_cycles: ['monthly'], max_per_user: 1,
+  },
+  {
+    id: 'tunnel-pro',
+    name: 'Tunnel Pro',
+    tier: 'pro',
+    category: 'tunnels',
+    price_monthly_paise: 29900,
+    price_annual_paise:  23900,
+    features: ['10 tunnels (TCP/UDP/HTTP)', 'Custom subdomain', 'Unlimited transfer', '100 Mbps bandwidth', 'Priority support'],
+    short_description: 'Production tunnels with custom domains and high bandwidth.',
+    is_active: true, is_popular: true, sort_order: 20, maturity: 'ga',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // AI GATEWAY
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'ai-gateway-free',
+    name: 'AI Gateway Free',
+    tier: 'free',
+    category: 'ai_services',
+    price_monthly_paise: 0,
+    price_annual_paise: 0,
+    features: ['10K requests/mo', '1 AI Provider', 'Basic request logging', 'Standard latency analytics', 'Community support'],
+    short_description: 'Unified AI API gateway for developers and hobbyists.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'beta',
+    available_billing_cycles: ['monthly'], max_per_user: 1,
+  },
+  {
+    id: 'ai-gateway-pro',
+    name: 'AI Gateway Pro',
+    tier: 'pro',
+    category: 'ai_services',
+    price_monthly_paise: 99900,
+    price_annual_paise:  79900,
+    features: ['1M requests/mo', 'All AI Providers', 'Full request logging', 'Model fallback + retry', 'SLA + Priority support'],
+    short_description: 'Production AI gateway with model fallback and full observability.',
+    is_active: true, is_popular: true, sort_order: 20, maturity: 'beta',
+  },
+
+] as const;
+
+// ─── Derived Maps (pre-computed for O(1) lookup) ──────────────────────────────
+
+/**
+ * Map from plan ID to PlanDefinition.
+ * Built once at module load time — O(1) lookups in hot paths.
+ */
+export const PLAN_MAP: Readonly<Record<string, PlanDefinition>> = Object.freeze(
+  Object.fromEntries(PLAN_REGISTRY.map(p => [p.id, p]))
+);
+
+/**
+ * Legacy compatibility export.
+ * lib/data/all-plans.ts re-exports this as CORE_HOSTING_PLANS.
+ * Any code importing from all-plans.ts automatically gets data from this registry.
+ */
+export const CORE_HOSTING_PLANS: Readonly<Record<string, ReturnType<typeof planToLegacyShape>>> =
+  Object.freeze(
+    Object.fromEntries(
+      PLAN_REGISTRY.map(p => [p.id, planToLegacyShape(p)])
+    )
+  );

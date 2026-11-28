@@ -33,6 +33,11 @@ const nextConfig = {
         source: '/storage/v1/:path*',
         destination: `${supabaseGateway}/storage/v1/:path*`,
       },
+      {
+        // WebSocket rewrite — Next.js rewrites support WS upgrade passthrough
+        source: '/realtime/v1/:path*',
+        destination: `${supabaseGateway}/realtime/v1/:path*`,
+      },
     ];
   },
   async headers() {

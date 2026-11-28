@@ -1,3 +1,57 @@
+﻿/**
+ * @module orderFulfillment
+ *
+ * Order Fulfilment Engine — ELSxGlobal / VaultHost
+ * ===================================================
+ *
+ * This module is called after a successful Razorpay payment to:
+ *   1. Atomically claim the order (prevent double-provisioning)
+ *   2. Create a hosting_service provisioning record
+ *   3. Create an invoice record
+ *   4. Notify the customer via email
+ *
+ * CONCURRENCY SAFETY — ATOMIC CLAIM
+ * ----------------------------------
+ * Two code paths can call fulfillOrder() for the same order simultaneously:
+ *   - PATH A: Browser -> POST /api/razorpay/verify  (client-initiated)
+ *   - PATH B: Razorpay -> POST /api/webhooks/razorpay  (server webhook)
+ *
+ * Both arrive within milliseconds of each other. We prevent double-provisioning
+ * using a PostgreSQL function that atomically transitions the order status:
+ *
+ *   claim_order_for_fulfillment(order_id):
+ *     UPDATE hosting_orders
+ *     SET status = 'provisioning', payment_status = 'paid'
+ *     WHERE id = p_order_id AND status IN ('pending', 'processing')
+ *     RETURNING *
+ *
+ * If two workers call this simultaneously:
+ *   - Worker A: Gets the row back (UPDATE returns 1 row). Proceeds.
+ *   - Worker B: Gets NULL (UPDATE returns 0 rows, status is now 'provisioning').
+ *               Returns { success: true, message: 'already fulfilled' }.
+ *
+ * This is equivalent to a "Compare-And-Swap" operation at the DB level.
+ * No application-level mutex or distributed lock is needed.
+ *
+ * FALLBACK STRATEGY
+ * -----------------
+ * This function tries three paths in order:
+ *   1. Supabase PostgREST RPC (preferred — uses service role JWT)
+ *   2. Direct PostgreSQL (pgFallback) — when PostgREST is unavailable
+ *   3. If both fail: returns { success: false, error: ... }
+ *
+ * IDEMPOTENCY
+ * -----------
+ * fulfillOrder() is safe to call multiple times for the same order.
+ * If the order is already 'provisioning'/'paid'/'active'/'completed',
+ * the function returns { success: true, message: 'already fulfilled' }.
+ *
+ * ENVIRONMENT REQUIREMENTS
+ * ------------------------
+ * - SUPABASE_URL or NEXT_PUBLIC_SUPABASE_URL (defaults to http://api-gw:8000)
+ * - SUPABASE_SERVICE_ROLE_KEY or SERVICE_ROLE_KEY (required — bypasses RLS)
+ * - DATABASE_URL (fallback direct PG connection)
+ */
 import { createClient } from '@supabase/supabase-js';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { CORE_HOSTING_PLANS } from '@/lib/data/all-plans';
@@ -43,7 +97,7 @@ export async function fulfillOrder(
   const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
   try {
-    // ── ATOMIC CLAIM ──────────────────────────────────────────────────────────
+    // â”€â”€ ATOMIC CLAIM â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // claim_order_for_fulfillment() does:
     //   UPDATE hosting_orders SET status='provisioning', payment_status='paid'
     //   WHERE id=$1 AND status IN ('pending','processing') RETURNING *
@@ -85,7 +139,7 @@ export async function fulfillOrder(
     }
 
     // Now patch remaining billing columns (payment_method, transaction_id)
-    // These are not in the atomic claim — update them separately
+    // These are not in the atomic claim â€” update them separately
     const billingPatch = {
       payment_method: paymentMethod,
       transaction_id: transactionId,
@@ -96,7 +150,7 @@ export async function fulfillOrder(
       .update(billingPatch)
       .eq('id', order.id);
     if (billErr) {
-      // Non-fatal — the claim already succeeded
+      // Non-fatal â€” the claim already succeeded
       console.warn('[fulfillOrder] billing patch warn:', billErr.message);
     }
 
@@ -241,7 +295,7 @@ export async function fulfillOrder(
       });
     }
 
-    console.log(`✅ Order ${orderId} fulfilled via ${paymentMethod} (manualOnly=${Boolean(opts.manualOnly)}).`);
+    console.log(`âœ… Order ${orderId} fulfilled via ${paymentMethod} (manualOnly=${Boolean(opts.manualOnly)}).`);
 
     // 7. Send confirmation email (non-blocking)
     const userEmail = config?.user_email || order.user_email || null;
@@ -282,3 +336,4 @@ export async function fulfillOrder(
     return { success: false, error: error.message || 'Internal Fulfillment Error' };
   }
 }
+

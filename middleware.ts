@@ -1,3 +1,69 @@
+/**
+ * @module middleware
+ *
+ * Next.js Edge Middleware — Authentication, Authorisation & Request Guard
+ * ========================================================================
+ *
+ * SECURITY MODEL
+ * --------------
+ * This middleware is the first line of server-side defence for all matched
+ * routes. It enforces authentication and role-based access control (RBAC)
+ * on every request before it reaches any page or API route handler.
+ *
+ * CRITICAL INVARIANT — JWT VERIFICATION:
+ *   All auth decisions are based solely on `supabase.auth.getUser()`, which
+ *   makes a network call to GoTrue to validate the JWT's HMAC signature.
+ *   We NEVER decode the JWT locally (base64 + JSON.parse) for access control
+ *   decisions. Local decoding does not verify the signature — an attacker
+ *   could forge claims by sending a crafted base64-encoded payload.
+ *
+ * CRITICAL INVARIANT — PRIVILEGE SOURCE:
+ *   Admin role is checked ONLY via `user.app_metadata.role`. The `app_metadata`
+ *   field is set exclusively by the GoTrue admin API (server-side), and cannot
+ *   be modified by the user. The `user_metadata` field IS user-editable via
+ *   `supabase.auth.updateUser()` — it must NEVER be used for privilege checks.
+ *
+ * ROUTE PROTECTION MAP
+ * --------------------
+ * Routes matched by this middleware (see `config.matcher` at bottom):
+ *
+ *   /portal/*
+ *     Requires: authenticated session (any role)
+ *     If unauthenticated: redirect to /auth/login
+ *
+ *   /admin/*
+ *     Requires: authenticated + isMasterAdmin()
+ *     If unauthenticated: redirect to /auth/login
+ *     If authenticated but not admin: redirect to /portal
+ *
+ *   /api/admin/*
+ *     Requires: isMasterAdmin() OR isValidAdminSecret(x-admin-secret header)
+ *     If neither: 403 JSON
+ *
+ *   /api/cloud/*
+ *     Requires: authenticated session OR isValidAdminSecret()
+ *     If neither: 401 JSON
+ *
+ *   /api/action-gateway/*
+ *     Requires: authenticated session
+ *     For non-GET mutations: additionally requires isMasterAdmin()
+ *     If unauthenticated: 401 JSON
+ *
+ * ADMIN SECRET AUTHENTICATION
+ * ---------------------------
+ * The `x-admin-secret` header allows server-to-server requests (e.g. Coolify
+ * webhooks, internal services) to call admin APIs without a user JWT.
+ * The secret is compared using `crypto.timingSafeEqual()` to prevent timing
+ * attacks. It must match `process.env.ADMIN_SECRET`. If the env var is not
+ * set, this fallback is disabled (returns false for all checks).
+ *
+ * PORTAL REDIRECT LOOP GUARD
+ * --------------------------
+ * The portal redirect checks `request.nextUrl.pathname` to ensure we do not
+ * redirect a user who is already on /auth/login or /auth/*, preventing
+ * infinite redirect loops when the session cookie is missing or expired.
+ */
+
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { buildPublicRedirectUrl } from '@/lib/http/origin'

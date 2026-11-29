@@ -1,4 +1,4 @@
-export const dynamic = 'force-dynamic';
+﻿export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
@@ -228,7 +228,7 @@ export async function POST(request: Request) {
     const isMasterAdmin =
       user.email?.toLowerCase() === 'admin@elsxglobal.com' ||
       user.app_metadata?.role === 'superadmin' ||
-      user.user_metadata?.role === 'superadmin' ||
+      user.app_metadata?.role === 'superadmin' ||
       user.app_metadata?.claims_admin === true;
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);

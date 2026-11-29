@@ -1,4 +1,4 @@
-export const dynamic = 'force-dynamic';
+﻿export const dynamic = 'force-dynamic';
 
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
@@ -11,7 +11,7 @@ import { n8n, Workflow } from '@/lib/saas/n8n';
 let fallbackWorkflows: Workflow[] = [
   {
     id: 'wf-razorpay-sms',
-    name: 'Razorpay Payment → Slack & Customer SMS',
+    name: 'Razorpay Payment â†’ Slack & Customer SMS',
     active: true,
     nodes: 5,
     executions: 1240,
@@ -20,7 +20,7 @@ let fallbackWorkflows: Workflow[] = [
   },
   {
     id: 'wf-crm-lead-sync',
-    name: 'Lead Webhook → Supabase CRM & Email Welcome',
+    name: 'Lead Webhook â†’ Supabase CRM & Email Welcome',
     active: true,
     nodes: 4,
     executions: 489,
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     const actorId = user?.id || 'user_active_session';
-    const tenantId = (user?.user_metadata?.tenant_id as string) || 'ten_portal_default';
+    const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
 
     if (intent) {
       const result = await processActionIntent(intent as ActionIntent, options);
@@ -201,7 +201,7 @@ export async function DELETE(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     const actorId = user?.id || 'user_active_session';
-    const tenantId = (user?.user_metadata?.tenant_id as string) || 'ten_portal_default';
+    const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
 
     const actionIntent: ActionIntent = {
       intentId: crypto.randomUUID(),

@@ -5,14 +5,27 @@ echo "================================================================="
 echo " Starting ELSxGlobal / VaultHost Production Container"
 echo " Time: $(date -u)"
 echo " Environment: ${NODE_ENV:-production} | Port: ${PORT:-80}"
+echo " MIGRATIONS_STRICT: ${MIGRATIONS_STRICT:-false}"
 echo "================================================================="
 
 # 1. Run automatic Supabase database migrations
 echo "==> Step 1: Checking and applying Supabase database migrations..."
-if [ -f "/app/scripts/migrate.mjs" ]; then
-  node /app/scripts/migrate.mjs || {
-    echo "==> [WARN] Migration runner returned non-zero. Check Supabase credentials or logs above."
-  }
+if [ "${SKIP_MIGRATIONS:-false}" = "true" ]; then
+  echo "==> [INFO] SKIP_MIGRATIONS=true — skipping migrations."
+elif [ -f "/app/scripts/migrate.mjs" ]; then
+  if node /app/scripts/migrate.mjs; then
+    echo "==> [OK] Migrations applied successfully."
+  else
+    EXIT_CODE=$?
+    if [ "${MIGRATIONS_STRICT:-false}" = "true" ]; then
+      echo "==> [FATAL] Migration runner exited with code $EXIT_CODE. MIGRATIONS_STRICT=true — aborting."
+      echo "==> Fix the migration issue and redeploy. Container will restart."
+      exit $EXIT_CODE
+    else
+      echo "==> [WARN] Migration runner exited with code $EXIT_CODE. MIGRATIONS_STRICT=false — continuing."
+      echo "==> Set MIGRATIONS_STRICT=true to treat migration failures as fatal."
+    fi
+  fi
 else
   echo "==> [INFO] /app/scripts/migrate.mjs not found, skipping migrations."
 fi

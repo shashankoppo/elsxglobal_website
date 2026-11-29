@@ -1,4 +1,4 @@
-export const dynamic = 'force-dynamic';
+﻿export const dynamic = 'force-dynamic';
 
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     const actorId = user?.id || 'vault-enterprise';
-    const tenantId = (user?.user_metadata?.tenant_id as string) || 'ten_portal_default';
+    const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
 
     if (intent) {
       const result = await processActionIntent(intent as ActionIntent, options);
@@ -203,7 +203,7 @@ export async function DELETE(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     const actorId = user?.id || 'vault-enterprise';
-    const tenantId = (user?.user_metadata?.tenant_id as string) || 'ten_portal_default';
+    const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
 
     // Risk Tier 3 for repository destruction
     const actionIntent: ActionIntent = {

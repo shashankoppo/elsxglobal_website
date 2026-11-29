@@ -1,4 +1,4 @@
-export const dynamic = 'force-dynamic';
+﻿export const dynamic = 'force-dynamic';
 
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
@@ -47,10 +47,10 @@ export async function GET(req: NextRequest) {
         `[00:00:14] added 284 packages in 8.42s`,
         `[00:00:15] Executing build command: npm run build`,
         `[00:00:18] > next build`,
-        `[00:00:20] ▲ Next.js 14.2.5`,
+        `[00:00:20] â–² Next.js 14.2.5`,
         `[00:00:21] - Environments: .env.production`,
         `[00:00:23] Creating an optimized production build ...`,
-        `[00:00:32] ✓ Compiled successfully in 8.9s`,
+        `[00:00:32] âœ“ Compiled successfully in 8.9s`,
         `[00:00:33] Collecting page data ...`,
         `[00:00:36] Generating static pages (0/18) ...`,
         `[00:00:39] Generating static pages (18/18) [completed in 2.8s]`,
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     const actorId = user?.id || 'user_active_session';
-    const tenantId = (user?.user_metadata?.tenant_id as string) || 'ten_portal_default';
+    const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
 
     if (intent) {
       const result = await processActionIntent(intent as ActionIntent, options);
@@ -256,7 +256,7 @@ export async function PUT(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     const actorId = user?.id || 'user_active_session';
-    const tenantId = (user?.user_metadata?.tenant_id as string) || 'ten_portal_default';
+    const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
 
     if (intent) {
       const result = await processActionIntent(intent as ActionIntent, options);
@@ -349,7 +349,7 @@ export async function DELETE(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     const actorId = user?.id || 'user_active_session';
-    const tenantId = (user?.user_metadata?.tenant_id as string) || 'ten_portal_default';
+    const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
 
     // Tier 1 for delete
     const actionIntent: ActionIntent = {

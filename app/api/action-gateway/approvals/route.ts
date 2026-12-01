@@ -4,13 +4,27 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPendingApprovals, approveStaffRequest, rejectStaffRequest } from '@/lib/action-gateway/gateway';
 import { ActionActor } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
+import { requireAuth, hasValidAdminSecret } from '@/lib/supabase/auth-helpers';
 
 export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
-    const tenantId = searchParams.get('tenantId') || undefined;
+    const isSecretAdmin = hasValidAdminSecret(req);
+    let effectiveTenantId: string | undefined;
 
-    const approvals = await getPendingApprovals(tenantId);
+    if (isSecretAdmin) {
+      const { searchParams } = new URL(req.url);
+      effectiveTenantId = searchParams.get('tenantId') || undefined;
+    } else {
+      const auth = await requireAuth();
+      if (!auth.ok) return auth.response;
+      const { searchParams } = new URL(req.url);
+      // Only admins may inspect arbitrary or global approval queues; non-admins are locked to their own tenant
+      effectiveTenantId = auth.user.isAdmin
+        ? searchParams.get('tenantId') || undefined
+        : auth.tenantId;
+    }
+
+    const approvals = await getPendingApprovals(effectiveTenantId);
     return NextResponse.json({ approvals });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to retrieve approval queue';
@@ -20,6 +34,27 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const isSecretAdmin = hasValidAdminSecret(req);
+    let verifiedStaffActor: ActionActor | null = null;
+
+    if (!isSecretAdmin) {
+      const auth = await requireAuth();
+      if (!auth.ok) return auth.response;
+      if (!auth.user.isAdmin) {
+        return NextResponse.json(
+          { error: 'Forbidden: Staff admin privileges required' },
+          { status: 403 }
+        );
+      }
+      verifiedStaffActor = {
+        id: auth.userId,
+        type: 'user',
+        tenantId: 'global',
+        email: auth.user.email,
+        roles: [auth.user.role || 'super_admin'],
+      };
+    }
+
     const body = await req.json();
     const { action, requestId, staffActor, staff2FaToken, rejectionReason } = body;
 
@@ -30,7 +65,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const defaultStaffActor: ActionActor = staffActor || {
+    const effectiveStaffActor: ActionActor = verifiedStaffActor || staffActor || {
       id: 'staff_master_admin',
       type: 'user',
       tenantId: 'global',
@@ -46,13 +81,13 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const result = await approveStaffRequest(requestId, defaultStaffActor, staff2FaToken);
+      const result = await approveStaffRequest(requestId, effectiveStaffActor, staff2FaToken);
       return NextResponse.json({ success: true, result });
     }
 
     if (action === 'reject') {
       const reason = rejectionReason || 'Action rejected by security staff review.';
-      const updatedRequest = await rejectStaffRequest(requestId, defaultStaffActor, reason);
+      const updatedRequest = await rejectStaffRequest(requestId, effectiveStaffActor, reason);
       return NextResponse.json({ success: true, request: updatedRequest });
     }
 

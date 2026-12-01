@@ -267,11 +267,12 @@ services:
       ADMIN_SECRET: ${ADMIN_SECRET:-}
       ADMIN_SETUP_SECRET: ${ADMIN_SETUP_SECRET:-}
       ACTION_GATEWAY_SECRET: ${ACTION_GATEWAY_SECRET:-}
+      AUDIT_SIGNING_KEY: ${AUDIT_SIGNING_KEY:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
       GOTRUE_URL: http://auth:9999
-      SKIP_MIGRATIONS: "false"
-      MIGRATIONS_STRICT: "false"
+      SKIP_MIGRATIONS: ${SKIP_MIGRATIONS:-false}
+      MIGRATIONS_STRICT: ${MIGRATIONS_STRICT:-false}
 
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:80/api/health"]

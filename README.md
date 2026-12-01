@@ -1,4 +1,4 @@
-﻿# ELSxGlobal · VaultHost Platform
+# ELSxGlobal · VaultHost Platform
 
 > **Enterprise-grade managed hosting & cloud SaaS** — Self-contained, production-hardened, single-command deployable.
 
@@ -535,7 +535,7 @@ docker compose logs app | grep -i migration
 
 # Check applied migrations in DB
 docker exec supabase-db psql -U postgres -d postgres \
-  -c "SELECT filename, applied_at FROM public.schema_migrations ORDER BY applied_at;"
+  -c "SELECT version, name, applied_at FROM public._supabase_migrations ORDER BY applied_at;"
 
 # Run migrations manually
 docker exec elsxglobal-app node /app/scripts/migrate.mjs
@@ -634,7 +634,7 @@ docker exec -it supabase-db psql -U postgres
 
 # Check which migrations have been applied
 docker exec supabase-db psql -U postgres -d postgres \
-  -c "SELECT filename, applied_at FROM public.schema_migrations ORDER BY applied_at DESC LIMIT 10;"
+  -c "SELECT version, name, applied_at FROM public._supabase_migrations ORDER BY applied_at DESC LIMIT 10;"
 
 # Run migrations manually
 docker exec elsxglobal-app node /app/scripts/migrate.mjs

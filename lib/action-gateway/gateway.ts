@@ -1,3 +1,23 @@
+/**
+ * @module lib/action-gateway/gateway.ts
+ *
+ * Action Gateway Orchestrator — ELSxGlobal / VaultHost
+ * ═════════════════════════════════════════════════════
+ *
+ * Risk-tiered execution control plane for all infrastructure mutations
+ * (human users and AI agents via MCP).
+ *
+ * PERSISTENCE (Write-Through: Memory + PostgreSQL)
+ * -------------------------------------------------
+ * - Confirmation tokens (Tier 1)   -> `action_gateway_confirmation_tokens`
+ * - Step-up challenges (Tier 2)    -> `action_gateway_step_up_challenges`
+ * - Staff approval queue (Tier 3)  -> `action_gateway_pending_approvals`
+ *
+ * Reads check memory first then PostgreSQL (so pending approvals survive
+ * container restarts/deployments). When DB env vars are absent (e.g. unit tests),
+ * operations transparently use the process-memory store without errors.
+ */
+
 import crypto from 'crypto';
 import {
   ActionIntent,
@@ -20,10 +40,157 @@ declare global {
   var __vaulthost_step_up_challenges: Map<string, { intentId: string; actorId: string; expiresAt: number }> | undefined;
 }
 
-// In-memory queues and stores persistent across Next.js route bundles
-const pendingApprovals: Map<string, ApprovalRequest> = globalThis.__vaulthost_pending_approvals ?? (globalThis.__vaulthost_pending_approvals = new Map());
-const confirmationTokens: Map<string, { intentId: string; expiresAt: number; diff: DiffPreview }> = globalThis.__vaulthost_confirmation_tokens ?? (globalThis.__vaulthost_confirmation_tokens = new Map());
-const stepUpChallenges: Map<string, { intentId: string; actorId: string; expiresAt: number }> = globalThis.__vaulthost_step_up_challenges ?? (globalThis.__vaulthost_step_up_challenges = new Map());
+const pendingApprovals: Map<string, ApprovalRequest> =
+  globalThis.__vaulthost_pending_approvals ?? (globalThis.__vaulthost_pending_approvals = new Map());
+const confirmationTokens: Map<string, { intentId: string; expiresAt: number; diff: DiffPreview }> =
+  globalThis.__vaulthost_confirmation_tokens ?? (globalThis.__vaulthost_confirmation_tokens = new Map());
+const stepUpChallenges: Map<string, { intentId: string; actorId: string; expiresAt: number }> =
+  globalThis.__vaulthost_step_up_challenges ?? (globalThis.__vaulthost_step_up_challenges = new Map());
+
+async function getGatewayDb() {
+  if (process.env.VITEST || process.env.NODE_ENV === 'test') return null;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY;
+  if (!key || key.includes('placeholder')) return null;
+  try {
+    const { createServiceClient } = await import('@/lib/supabase/server');
+    return createServiceClient();
+  } catch {
+    return null;
+  }
+}
+
+function timingSafeMatch(provided: string, expected: string | undefined): boolean {
+  if (!provided || !expected) return false;
+  try {
+    const bufA = Buffer.from(provided, 'utf8');
+    const bufB = Buffer.from(expected, 'utf8');
+    return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+  } catch {
+    return false;
+  }
+}
+
+// ─── Persistence Helpers ──────────────────────────────────────────────────────
+
+async function saveConfirmationToken(
+  token: string,
+  entry: { intentId: string; expiresAt: number; diff: DiffPreview }
+): Promise<void> {
+  confirmationTokens.set(token, entry);
+  const db = await getGatewayDb();
+  if (!db) return;
+  try {
+    await db.from('action_gateway_confirmation_tokens').upsert({
+      token,
+      intent_id: entry.intentId,
+      diff_preview: entry.diff,
+      expires_at: new Date(entry.expiresAt).toISOString(),
+    });
+  } catch {
+    // Non-fatal: in-memory copy already stored
+  }
+}
+
+async function consumeConfirmationToken(
+  token: string,
+  intentId: string
+): Promise<{ intentId: string; expiresAt: number; diff: DiffPreview } | null> {
+  const mem = confirmationTokens.get(token);
+  if (mem) {
+    if (mem.intentId !== intentId || Date.now() > mem.expiresAt) return null;
+    confirmationTokens.delete(token);
+  }
+
+  const db = await getGatewayDb();
+  if (!db) return mem ?? null;
+
+  try {
+    const { data, error } = await db
+      .from('action_gateway_confirmation_tokens')
+      .select('*')
+      .eq('token', token)
+      .is('used_at', null)
+      .maybeSingle();
+
+    if (!error && data) {
+      const expiresAt = new Date(data.expires_at).getTime();
+      if (data.intent_id !== intentId || Date.now() > expiresAt) return null;
+      await db
+        .from('action_gateway_confirmation_tokens')
+        .update({ used_at: new Date().toISOString() })
+        .eq('token', token);
+      return {
+        intentId: data.intent_id,
+        expiresAt,
+        diff: data.diff_preview as DiffPreview,
+      };
+    }
+  } catch {
+    // Fall back to in-memory result if present
+  }
+  return mem ?? null;
+}
+
+async function saveStepUpChallenge(
+  token: string,
+  entry: { intentId: string; actorId: string; expiresAt: number }
+): Promise<void> {
+  stepUpChallenges.set(token, entry);
+  const db = await getGatewayDb();
+  if (!db) return;
+  try {
+    await db.from('action_gateway_step_up_challenges').upsert({
+      token,
+      intent_id: entry.intentId,
+      actor_id: entry.actorId,
+      expires_at: new Date(entry.expiresAt).toISOString(),
+    });
+  } catch {
+    // Non-fatal
+  }
+}
+
+async function savePendingApproval(req: ApprovalRequest): Promise<void> {
+  pendingApprovals.set(req.requestId, req);
+  const db = await getGatewayDb();
+  if (!db) return;
+  try {
+    await db.from('action_gateway_pending_approvals').upsert(
+      {
+        request_id: req.requestId,
+        intent_id: req.intent.intentId,
+        intent_json: req.intent,
+        risk_tier: req.riskTier,
+        actor_id: req.intent.actor.id,
+        tenant_id: req.intent.actor.tenantId,
+        action_verb: req.intent.actionVerb,
+        resource_uri: req.intent.resourceUri,
+        diff_preview: req.diff,
+        status: req.status,
+      },
+      { onConflict: 'request_id' }
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
+function mapDbRowToApprovalRequest(row: Record<string, any>): ApprovalRequest {
+  return {
+    requestId: row.request_id,
+    intent: row.intent_json as ActionIntent,
+    riskTier: 3,
+    status:
+      row.status === 'pending'
+        ? 'pending_staff_approval'
+        : (row.status as ApprovalRequest['status']),
+    diff: row.diff_preview as DiffPreview,
+    requestedAt: row.created_at,
+    approvedBy: row.approver1_id ?? undefined,
+    approvedAt: row.approver1_at ?? undefined,
+    rejectionReason: row.rejection_reason ?? undefined,
+  };
+}
 
 export interface GatewayExecutionOptions {
   confirmationToken?: string;
@@ -44,7 +211,9 @@ export async function processActionIntent(
   const timestamp = new Date().toISOString();
 
   // 1. Structural & Policy Validation
-  const isExecutionPhase = Boolean(options.approverStaffId || options.confirmationToken || options.stepUpAuthToken);
+  const isExecutionPhase = Boolean(
+    options.approverStaffId || options.confirmationToken || options.stepUpAuthToken
+  );
   const validation = validateActionIntent(intent, { skipIdempotencyCheck: isExecutionPhase });
   if (!validation.valid) {
     const auditLog = await recordAuditLog({
@@ -71,8 +240,6 @@ export async function processActionIntent(
   // 2. Risk Classification
   const classification = classifyRisk(intent, options.tenantPolicyOverrides);
   const tier = classification.riskTier;
-
-  // 3. Execution Planes by Risk Tier
 
   // TIER 0: Read-Only / Observability
   if (tier === 0) {
@@ -102,9 +269,8 @@ export async function processActionIntent(
   // TIER 1: Low-Mutation (Diff Preview & User Confirmation)
   if (tier === 1) {
     if (options.confirmationToken) {
-      // Validate confirmation token
-      const tokenData = confirmationTokens.get(options.confirmationToken);
-      if (!tokenData || tokenData.intentId !== intent.intentId || Date.now() > tokenData.expiresAt) {
+      const tokenData = await consumeConfirmationToken(options.confirmationToken, intent.intentId);
+      if (!tokenData) {
         return {
           status: 'rejected',
           intentId: intent.intentId,
@@ -115,8 +281,6 @@ export async function processActionIntent(
         };
       }
 
-      // Token verified: execute mutation
-      confirmationTokens.delete(options.confirmationToken);
       const executionOutput = await dispatchServiceHandler(intent);
       const auditLog = await recordAuditLog({
         actor: intent.actor,
@@ -145,11 +309,10 @@ export async function processActionIntent(
       };
     }
 
-    // No confirmation token provided: generate Diff Preview
     const diff = await generateDiffPreview(intent);
-    confirmationTokens.set(diff.confirmationToken, {
+    await saveConfirmationToken(diff.confirmationToken, {
       intentId: intent.intentId,
-      expiresAt: Date.now() + 15 * 60 * 1000, // 15 mins
+      expiresAt: Date.now() + 15 * 60 * 1000,
       diff,
     });
 
@@ -167,8 +330,7 @@ export async function processActionIntent(
   // TIER 2: High-Mutation / Scaling / Deployment (Step-Up 2FA Challenge)
   if (tier === 2) {
     if (options.stepUpAuthToken) {
-      // Verify step-up auth token
-      const isTokenValid = verifyStepUpAuth(intent.actor.id, options.stepUpAuthToken);
+      const isTokenValid = await verifyStepUpAuth(intent.actor.id, options.stepUpAuthToken);
       if (!isTokenValid) {
         return {
           status: 'rejected',
@@ -180,7 +342,6 @@ export async function processActionIntent(
         };
       }
 
-      // Execute high-mutation
       const executionOutput = await dispatchServiceHandler(intent);
       const auditLog = await recordAuditLog({
         actor: intent.actor,
@@ -204,7 +365,6 @@ export async function processActionIntent(
       };
     }
 
-    // Issue Step-up Auth Challenge
     const challenge: StepUpAuthChallenge = {
       challengeId: `chal_${crypto.randomUUID()}`,
       challengeType: 'totp_2fa',
@@ -213,7 +373,7 @@ export async function processActionIntent(
       expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     };
 
-    stepUpChallenges.set(challenge.challengeId, {
+    await saveStepUpChallenge(challenge.challengeId, {
       intentId: intent.intentId,
       actorId: intent.actor.id,
       expiresAt: Date.now() + 5 * 60 * 1000,
@@ -233,7 +393,6 @@ export async function processActionIntent(
   // TIER 3: Destructive / Teardown / High Blast Radius (Human Staff Dual-Auth)
   if (tier === 3) {
     if (options.approverStaffId && options.staff2FaToken) {
-      // Verify staff credentials
       const isStaffValid = verifyStaffAuthorization(options.approverStaffId, options.staff2FaToken);
       if (!isStaffValid) {
         return {
@@ -246,7 +405,6 @@ export async function processActionIntent(
         };
       }
 
-      // Execute destructive action under dual-auth
       const executionOutput = await dispatchServiceHandler(intent);
       const auditLog = await recordAuditLog({
         actor: intent.actor,
@@ -271,7 +429,6 @@ export async function processActionIntent(
       };
     }
 
-    // Enqueue to Staff Approval Queue
     const diff = await generateDiffPreview(intent);
     const requestId = `req_${crypto.randomUUID()}`;
     const approvalRequest: ApprovalRequest = {
@@ -283,7 +440,7 @@ export async function processActionIntent(
       requestedAt: timestamp,
     };
 
-    pendingApprovals.set(requestId, approvalRequest);
+    await savePendingApproval(approvalRequest);
 
     const auditLog = await recordAuditLog({
       actor: intent.actor,
@@ -319,18 +476,62 @@ export async function processActionIntent(
 }
 
 /**
- * Fetches all pending Tier 3 approval requests, optionally filtered by tenant.
+ * Fetches all pending Tier 3 approval requests, reading PostgreSQL first
+ * so the queue survives container restarts, merged with in-memory items.
  */
 export async function getPendingApprovals(tenantId?: string): Promise<ApprovalRequest[]> {
+  const db = await getGatewayDb();
+  if (db) {
+    try {
+      try { await db.rpc('expire_pending_approvals'); } catch { /* ignore if RPC not yet deployed */ }
+      let query = db
+        .from('action_gateway_pending_approvals')
+        .select('*')
+        .in('status', ['pending', 'pending_staff_approval'])
+        .order('created_at', { ascending: false });
+
+      if (tenantId) query = query.eq('tenant_id', tenantId);
+      const { data, error } = await query;
+
+      if (!error && data) {
+        const mapped = data.map(mapDbRowToApprovalRequest);
+        for (const r of mapped) {
+          pendingApprovals.set(r.requestId, r);
+        }
+        return mapped;
+      }
+    } catch {
+      // Fallback to memory below
+    }
+  }
+
   const requests = Array.from(pendingApprovals.values()).filter(
     (req) => req.status === 'pending_staff_approval'
   );
+  return tenantId ? requests.filter((req) => req.intent.actor.tenantId === tenantId) : requests;
+}
 
-  if (tenantId) {
-    return requests.filter((req) => req.intent.actor.tenantId === tenantId);
+async function getApprovalById(requestId: string): Promise<ApprovalRequest | undefined> {
+  const mem = pendingApprovals.get(requestId);
+  if (mem) return mem;
+
+  const db = await getGatewayDb();
+  if (!db) return undefined;
+  try {
+    const { data, error } = await db
+      .from('action_gateway_pending_approvals')
+      .select('*')
+      .eq('request_id', requestId)
+      .maybeSingle();
+    if (!error && data) {
+      const mapped = mapDbRowToApprovalRequest(data);
+      pendingApprovals.set(requestId, mapped);
+      return mapped;
+    }
+  } catch {
+    // Ignore
   }
-
-  return requests;
+  return undefined;
 }
 
 /**
@@ -341,7 +542,7 @@ export async function approveStaffRequest(
   staffActor: ActionActor,
   staff2FaToken: string
 ): Promise<ActionExecutionResult> {
-  const request = pendingApprovals.get(requestId);
+  const request = await getApprovalById(requestId);
   if (!request) {
     throw new Error(`Approval request '${requestId}' not found`);
   }
@@ -359,6 +560,18 @@ export async function approveStaffRequest(
     request.status = 'approved';
     request.approvedBy = staffActor.id;
     request.approvedAt = new Date().toISOString();
+
+    const db = await getGatewayDb();
+    if (db) {
+      await db
+        .from('action_gateway_pending_approvals')
+        .update({
+          status: 'approved',
+          approver1_id: staffActor.id,
+          approver1_at: request.approvedAt,
+        })
+        .eq('request_id', requestId);
+    }
   }
 
   return result;
@@ -372,13 +585,27 @@ export async function rejectStaffRequest(
   staffActor: ActionActor,
   rejectionReason: string
 ): Promise<ApprovalRequest> {
-  const request = pendingApprovals.get(requestId);
+  const request = await getApprovalById(requestId);
   if (!request) {
     throw new Error(`Approval request '${requestId}' not found`);
   }
 
   request.status = 'rejected';
   request.rejectionReason = rejectionReason;
+  const rejectedAt = new Date().toISOString();
+
+  const db = await getGatewayDb();
+  if (db) {
+    await db
+      .from('action_gateway_pending_approvals')
+      .update({
+        status: 'rejected',
+        rejected_by: staffActor.id,
+        rejected_at: rejectedAt,
+        rejection_reason: rejectionReason,
+      })
+      .eq('request_id', requestId);
+  }
 
   await recordAuditLog({
     actor: request.intent.actor,
@@ -396,7 +623,7 @@ export async function rejectStaffRequest(
 }
 
 /**
- * Simulates before/after state diff generation for previewing mutations.
+ * Generates before/after state diff preview for Tier 1/3 mutations.
  */
 async function generateDiffPreview(intent: ActionIntent): Promise<DiffPreview> {
   const confirmationToken = `conf_${crypto.randomUUID()}`;
@@ -434,10 +661,10 @@ async function generateDiffPreview(intent: ActionIntent): Promise<DiffPreview> {
 /**
  * Verifies step-up 2FA challenge token or administrative step-up credential.
  */
-function verifyStepUpAuth(actorId: string, token: string): boolean {
+async function verifyStepUpAuth(actorId: string, token: string): Promise<boolean> {
   if (!token || !actorId) return false;
 
-  // 1. Check if token is a valid active challenge ID
+  // 1. Check in-memory active challenge
   const challenge = stepUpChallenges.get(token);
   if (challenge) {
     if (challenge.actorId === actorId && Date.now() <= challenge.expiresAt) {
@@ -447,60 +674,62 @@ function verifyStepUpAuth(actorId: string, token: string): boolean {
     return false;
   }
 
-  // 2. Check timing-safe admin secret override
-  const adminSecret = process.env.ADMIN_SECRET;
-  if (adminSecret) {
+  // 2. Check PostgreSQL persisted challenge
+  const db = await getGatewayDb();
+  if (db) {
     try {
-      const bufA = Buffer.from(token, 'utf8');
-      const bufB = Buffer.from(adminSecret, 'utf8');
-      if (bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB)) {
-        return true;
+      const { data, error } = await db
+        .from('action_gateway_step_up_challenges')
+        .select('*')
+        .eq('token', token)
+        .is('verified_at', null)
+        .maybeSingle();
+
+      if (!error && data) {
+        const valid =
+          data.actor_id === actorId && Date.now() <= new Date(data.expires_at).getTime();
+        if (valid) {
+          await db
+            .from('action_gateway_step_up_challenges')
+            .update({ verified_at: new Date().toISOString() })
+            .eq('token', token);
+          return true;
+        }
+        return false;
       }
     } catch {
-      return false;
+      // Ignore and check secret fallback below
     }
   }
 
-  return false;
+  // 3. Check timing-safe admin / gateway secret override
+  return (
+    timingSafeMatch(token, process.env.ADMIN_SECRET) ||
+    timingSafeMatch(token, process.env.ACTION_GATEWAY_SECRET)
+  );
 }
 
 /**
  * Verifies staff member authorization and second-factor approval.
+ * NEVER falls back to SUPABASE_SERVICE_ROLE_KEY.
  */
 function verifyStaffAuthorization(staffId: string, staffToken: string): boolean {
   if (!staffId || !staffToken) return false;
-
-  const adminSecret = process.env.ADMIN_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (adminSecret) {
-    try {
-      const bufA = Buffer.from(staffToken, 'utf8');
-      const bufB = Buffer.from(adminSecret, 'utf8');
-      if (bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB)) {
-        return true;
-      }
-    } catch {
-      return false;
-    }
-  }
-
-  return false;
+  return (
+    timingSafeMatch(staffToken, process.env.ADMIN_SECRET) ||
+    timingSafeMatch(staffToken, process.env.ACTION_GATEWAY_SECRET)
+  );
 }
 
 /**
  * Internal Service Dispatcher
- * Calls internal microservices or databases based on target service.
  */
 async function dispatchServiceHandler(intent: ActionIntent): Promise<unknown> {
-  // In production, delegates to compute worker controller, DNS zone manager, S3/R2 storage driver, etc.
   return {
     success: true,
     service: intent.targetService,
     verb: intent.actionVerb,
     resource: intent.resourceUri,
     acknowledgedAt: new Date().toISOString(),
-    executionDetails: {
-      appliedParameters: intent.parameters,
-      reasoningTrace: intent.reasoningTrace || 'Autonomous plan execution',
-    },
   };
 }

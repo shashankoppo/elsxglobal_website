@@ -1,14 +1,26 @@
-﻿export const dynamic = 'force-dynamic';
+export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { queryAuditLogs, AuditLogFilter } from '@/lib/action-gateway/audit-logger';
 import { RiskTier, TargetService } from '@/lib/action-gateway/types';
+import { requireAuth, hasValidAdminSecret } from '@/lib/supabase/auth-helpers';
 
 export async function GET(req: NextRequest) {
   try {
+    const isSecretAdmin = hasValidAdminSecret(req);
     const { searchParams } = new URL(req.url);
-    const tenantId = searchParams.get('tenantId') || undefined;
-    const actorId = searchParams.get('actorId') || undefined;
+    let effectiveTenantId = searchParams.get('tenantId') || undefined;
+    let effectiveActorId = searchParams.get('actorId') || undefined;
+
+    if (!isSecretAdmin) {
+      const auth = await requireAuth();
+      if (!auth.ok) return auth.response;
+      // Non-admins may only query their own tenant's audit logs
+      if (!auth.user.isAdmin) {
+        effectiveTenantId = auth.tenantId;
+      }
+    }
+
     const targetService = (searchParams.get('targetService') as TargetService) || undefined;
     const riskTierParam = searchParams.get('riskTier');
     const riskTier = riskTierParam !== null ? (parseInt(riskTierParam, 10) as RiskTier) : undefined;
@@ -16,8 +28,8 @@ export async function GET(req: NextRequest) {
     const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 100;
 
     const filter: AuditLogFilter = {
-      tenantId,
-      actorId,
+      tenantId: effectiveTenantId,
+      actorId: effectiveActorId,
       targetService,
       riskTier,
       outcome,

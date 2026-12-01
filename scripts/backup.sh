@@ -53,7 +53,7 @@ SIZE_HUMAN=$(du -sh "$FILEPATH" | awk '{print $1}')
 MANIFEST_FILE="${FILEPATH%.dump}.json"
 PG_VERSION=$(docker exec supabase-db psql -U postgres -tAc 'SELECT version()' 2>/dev/null | head -1 || echo 'unknown')
 MIGRATION_COUNT=$(docker exec supabase-db psql -U postgres -d postgres -tAc \
-  "SELECT COUNT(*) FROM public.schema_migrations;" 2>/dev/null | tr -d ' ' || echo "0")
+  "SELECT COUNT(*) FROM public._supabase_migrations;" 2>/dev/null | tr -d ' ' || echo "0")
 
 cat > "$MANIFEST_FILE" <<EOF
 {

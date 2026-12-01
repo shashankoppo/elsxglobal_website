@@ -288,18 +288,17 @@ BEGIN
     ) VALUES (
       v_admin_id, '00000000-0000-0000-0000-000000000000'::uuid, 'authenticated', 'authenticated',
       'admin@elsxglobal.com', v_admin_hash, now(),
-      '{"provider":"email","providers":["email"]}'::jsonb,
-      '{"full_name":"Master Admin","role":"superadmin"}'::jsonb,
+      '{"provider":"email","providers":["email"],"role":"superadmin"}'::jsonb,
+      '{"full_name":"Master Admin"}'::jsonb,
       true, now(), now()
     );
   ELSE
-    UPDATE auth.users
-    SET encrypted_password = v_admin_hash,
-        email_confirmed_at = COALESCE(email_confirmed_at, now()),
-        raw_app_meta_data = '{"provider":"email","providers":["email"]}'::jsonb,
-        is_super_admin = true
-    WHERE email = 'admin@elsxglobal.com';
     SELECT id INTO v_admin_id FROM auth.users WHERE email = 'admin@elsxglobal.com';
+    UPDATE auth.users
+    SET email_confirmed_at = COALESCE(email_confirmed_at, now()),
+        raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb) || '{"provider":"email","providers":["email"],"role":"superadmin"}'::jsonb,
+        is_super_admin = true
+    WHERE id = v_admin_id;
   END IF;
 
   -- Ensure identity exists for admin
@@ -349,12 +348,10 @@ BEGIN
       false, now(), now()
     );
   ELSE
-    UPDATE auth.users
-    SET encrypted_password = v_client_hash,
-        email_confirmed_at = COALESCE(email_confirmed_at, now()),
-        raw_app_meta_data = '{"provider":"email","providers":["email"]}'::jsonb
-    WHERE email = 'client@elsxglobal.com';
     SELECT id INTO v_client_id FROM auth.users WHERE email = 'client@elsxglobal.com';
+    UPDATE auth.users
+    SET email_confirmed_at = COALESCE(email_confirmed_at, now())
+    WHERE id = v_client_id;
   END IF;
 
 

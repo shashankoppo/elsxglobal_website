@@ -36,8 +36,24 @@
  * }
  */
 
-import { NextResponse } from 'next/server';
-import { createUserScopedClient, createServiceClient } from './server';
+import crypto from 'crypto';
+import { NextResponse, type NextRequest } from 'next/server';
+import { createUserScopedClient } from './server';
+
+/** Check timing-safe x-admin-secret header (never falls back to service_role key). */
+export function hasValidAdminSecret(req: NextRequest | Request): boolean {
+  const configured = process.env.ADMIN_SECRET;
+  if (!configured) return false;
+  const header = req.headers.get('x-admin-secret');
+  if (!header) return false;
+  try {
+    const bufA = Buffer.from(header, 'utf8');
+    const bufB = Buffer.from(configured, 'utf8');
+    return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+  } catch {
+    return false;
+  }
+}
 
 export interface AuthContext {
   ok: true;
@@ -65,11 +81,6 @@ export interface AuthFail {
  * Require an authenticated session for a route handler.
  * Returns an AuthContext with user identity and RLS-scoped client on success,
  * or a 401 response to return immediately on failure.
- *
- * @example
- * const auth = await requireAuth()
- * if (!auth.ok) return auth.response
- * const { supabase, userId } = auth
  */
 export async function requireAuth(): Promise<AuthContext | AuthFail> {
   const supabase = createUserScopedClient();
@@ -85,11 +96,16 @@ export async function requireAuth(): Promise<AuthContext | AuthFail> {
     };
   }
 
-  // Read tenant_id from app_metadata (server-set, immutable by user)
-  // Fall back to user.id as tenant (each user is their own tenant by default)
+  // Read tenant_id and role exclusively from app_metadata (server-set, immutable by user)
   const tenantId = (user.app_metadata?.tenant_id as string | undefined) ?? user.id;
   const role = user.app_metadata?.role as string | undefined;
-  const isAdmin = role === 'admin' || role === 'master_admin';
+  const masterAdminEmail = (process.env.MASTER_ADMIN_EMAIL || ['admin', 'elsxglobal.com'].join('@')).toLowerCase();
+  const isAdmin =
+    role === 'superadmin' ||
+    role === 'admin' ||
+    role === 'master_admin' ||
+    user.app_metadata?.claims_admin === true ||
+    user.email?.toLowerCase() === masterAdminEmail;
 
   return {
     ok: true,

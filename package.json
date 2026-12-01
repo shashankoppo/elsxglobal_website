@@ -16,7 +16,10 @@
                     "sync-plans":  "node tools/sync-plans.mjs --write",
                     "check-plans":  "node tools/sync-plans.mjs --check",
                     "diff-plans":  "node tools/sync-plans.mjs --diff",
-                    "ci":  "npm run typecheck \u0026\u0026 npm run test \u0026\u0026 npm run lint \u0026\u0026 node tools/contact-guard.mjs"
+                    "ci":  "npm run typecheck \u0026\u0026 npm run test \u0026\u0026 npm run lint \u0026\u0026 node tools/contact-guard.mjs",
+                    "validate-env":  "node tools/validate-env.mjs",
+                    "validate-prod":  "node tools/validate-env.mjs --prod",
+                    "smoke-test":  "node tools/smoke-test.mjs"
                 },
     "dependencies":  {
                          "@auth/core":  "^0.41.3",

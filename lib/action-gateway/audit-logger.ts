@@ -1,9 +1,40 @@
+/**
+ * @module lib/action-gateway/audit-logger.ts
+ *
+ * Immutable HMAC-SHA256 Chained Audit Logger — Action Gateway
+ * ═══════════════════════════════════════════════════════════
+ *
+ * Every mutation passing through the Action Gateway emits a tamper-evident,
+ * cryptographically chained audit log entry (`hmac_signature` chained via
+ * `previous_log_hash`).
+ *
+ * Persists via service_role to `public.action_gateway_audit_logs` and mirrors
+ * into an in-memory ring buffer (for unit tests and resilience when DB is offline).
+ */
+
 import crypto from 'crypto';
 import { AuditLogEntry, RiskTier, TargetService, ActionActor } from './types';
-import { supabase } from '@/lib/supabase';
 
-// Secret key for HMAC audit signing (in production, loaded from Vault / KMS / HSM)
-const AUDIT_SECRET = process.env.AUDIT_SIGNING_KEY || 'vaulthost_audit_immutable_secret_key_v1_pqc_ready';
+function getAuditSecret(): string {
+  return (
+    process.env.AUDIT_SIGNING_KEY ||
+    process.env.ADMIN_SECRET ||
+    'vaulthost_audit_dev_signing_key_v1'
+  );
+}
+
+/** Lazily obtain service_role client only when real credentials are configured. */
+async function getAuditDb() {
+  if (process.env.VITEST || process.env.NODE_ENV === 'test') return null;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY;
+  if (!key || key.includes('placeholder')) return null;
+  try {
+    const { createServiceClient } = await import('@/lib/supabase/server');
+    return createServiceClient();
+  } catch {
+    return null;
+  }
+}
 
 declare global {
   // eslint-disable-next-line no-var
@@ -12,9 +43,12 @@ declare global {
   var __vaulthost_last_log_hash: string | undefined;
 }
 
-// In-memory ring buffer of audit logs (retains last 1,000 entries across Next.js dev bundles)
-const inMemoryAuditLogs: AuditLogEntry[] = globalThis.__vaulthost_audit_logs ?? (globalThis.__vaulthost_audit_logs = []);
-let lastLogHash = globalThis.__vaulthost_last_log_hash ?? (globalThis.__vaulthost_last_log_hash = '0000000000000000000000000000000000000000000000000000000000000000');
+const inMemoryAuditLogs: AuditLogEntry[] =
+  globalThis.__vaulthost_audit_logs ?? (globalThis.__vaulthost_audit_logs = []);
+let lastLogHash =
+  globalThis.__vaulthost_last_log_hash ??
+  (globalThis.__vaulthost_last_log_hash =
+    '0000000000000000000000000000000000000000000000000000000000000000');
 
 export interface CreateAuditLogParams {
   actor: ActionActor;
@@ -33,13 +67,23 @@ export interface CreateAuditLogParams {
 }
 
 /**
- * Calculates a cryptographic SHA-256 HMAC signature linking the current log entry
+ * Calculates a SHA-256 HMAC signature linking the current log entry
  * to the previous log entry's hash, forming an immutable tamper-evident chain.
  */
 function computeSignature(payload: string, previousHash: string): string {
-  const hmac = crypto.createHmac('sha256', AUDIT_SECRET);
+  const hmac = crypto.createHmac('sha256', getAuditSecret());
   hmac.update(`${previousHash}:${payload}`);
   return hmac.digest('hex');
+}
+
+function parseResourceUri(uri: string): { resourceType: string; resourceId: string } {
+  const [schemePart, rest] = uri.split('://');
+  if (!rest) return { resourceType: 'unknown', resourceId: uri || 'unknown' };
+  const [resourceType, ...idParts] = rest.split('/');
+  return {
+    resourceType: resourceType || schemePart || 'unknown',
+    resourceId: idParts.join('/') || rest || 'unknown',
+  };
 }
 
 /**
@@ -70,8 +114,10 @@ export async function recordAuditLog(params: CreateAuditLogParams): Promise<Audi
     diff: params.diff,
   });
 
-  const signature = computeSignature(entryPayload, lastLogHash);
-  lastLogHash = signature; // Advance cryptographic chain
+  const previousHash = lastLogHash;
+  const signature = computeSignature(entryPayload, previousHash);
+  lastLogHash = signature;
+  globalThis.__vaulthost_last_log_hash = signature;
 
   const entry: AuditLogEntry = {
     logId,
@@ -95,35 +141,42 @@ export async function recordAuditLog(params: CreateAuditLogParams): Promise<Audi
     inMemoryAuditLogs.pop();
   }
 
-  // 2. Persist to Supabase if table exists (fail gracefully to memory)
-  try {
-    const { error } = await supabase.from('action_gateway_audit_logs').insert([
-      {
-        log_id: entry.logId,
-        timestamp: entry.timestamp,
-        tenant_id: entry.actor.tenantId,
-        actor_id: entry.actor.id,
-        actor_type: entry.actor.type,
-        client_ip: entry.clientIp,
-        intent_id: entry.intentId,
-        target_service: entry.targetService,
-        action_verb: entry.actionVerb,
-        resource_uri: entry.resourceUri,
-        risk_tier: entry.riskTier,
-        outcome: entry.outcome,
-        approver_id: entry.approverId || null,
-        diff_payload: entry.diff || null,
-        signature: entry.signature,
-      },
-    ]);
+  // 2. Persist to PostgreSQL via service_role if configured
+  const db = await getAuditDb();
+  if (db) {
+    try {
+      const { resourceType, resourceId } = parseResourceUri(entry.resourceUri);
+      const { error } = await db.from('action_gateway_audit_logs').insert([
+        {
+          id: entry.logId,
+          log_id: entry.logId,
+          intent_id: entry.intentId,
+          timestamp: entry.timestamp,
+          actor_id: entry.actor.id,
+          actor_type: entry.actor.type,
+          actor_role: entry.actor.roles?.[0] || 'member',
+          tenant_id: entry.actor.tenantId,
+          action_verb: entry.actionVerb,
+          resource_type: resourceType,
+          resource_id: resourceId,
+          resource_uri: entry.resourceUri,
+          target_service: entry.targetService,
+          client_ip: entry.clientIp,
+          risk_tier: entry.riskTier,
+          outcome: entry.outcome,
+          diff_preview: entry.diff || null,
+          approver_staff_id: entry.approverId || null,
+          hmac_signature: entry.signature,
+          previous_log_hash: previousHash,
+        },
+      ]);
 
-    if (error && error.code !== '42P01') {
-      // 42P01 is table does not exist
-      console.warn('[AuditLogger] Supabase persist warning:', error.message);
+      if (error && error.code !== '42P01') {
+        console.warn('[AuditLogger] Supabase persist warning:', error.message);
+      }
+    } catch (err) {
+      console.debug('[AuditLogger] Falling back to in-memory store:', err);
     }
-  } catch (err) {
-    // Graceful fallback: memory log is always preserved
-    console.debug('[AuditLogger] Falling back to in-memory store:', err);
   }
 
   return entry;
@@ -142,50 +195,52 @@ export interface AuditLogFilter {
  * Retrieves audit logs matching criteria (from database with fallback to in-memory store).
  */
 export async function queryAuditLogs(filter: AuditLogFilter = {}): Promise<AuditLogEntry[]> {
-  const limit = filter.limit || 50;
+  const limit = Math.min(Math.max(filter.limit || 50, 1), 500);
+  const db = await getAuditDb();
 
-  try {
-    let query = supabase
-      .from('action_gateway_audit_logs')
-      .select('*')
-      .order('timestamp', { ascending: false })
-      .limit(limit);
+  if (db) {
+    try {
+      let query = db
+        .from('action_gateway_audit_logs')
+        .select('*')
+        .order('timestamp', { ascending: false })
+        .limit(limit);
 
-    if (filter.tenantId) query = query.eq('tenant_id', filter.tenantId);
-    if (filter.actorId) query = query.eq('actor_id', filter.actorId);
-    if (filter.targetService) query = query.eq('target_service', filter.targetService);
-    if (filter.riskTier !== undefined) query = query.eq('risk_tier', filter.riskTier);
-    if (filter.outcome) query = query.eq('outcome', filter.outcome);
+      if (filter.tenantId) query = query.eq('tenant_id', filter.tenantId);
+      if (filter.actorId) query = query.eq('actor_id', filter.actorId);
+      if (filter.targetService) query = query.eq('target_service', filter.targetService);
+      if (filter.riskTier !== undefined) query = query.eq('risk_tier', filter.riskTier);
+      if (filter.outcome) query = query.eq('outcome', filter.outcome);
 
-    const { data, error } = await query;
+      const { data, error } = await query;
 
-    if (!error && data && data.length > 0) {
-      return data.map((row) => ({
-        logId: row.log_id,
-        timestamp: row.timestamp,
-        actor: {
-          id: row.actor_id,
-          type: row.actor_type,
-          tenantId: row.tenant_id,
-          roles: [],
-        },
-        clientIp: row.client_ip,
-        intentId: row.intent_id,
-        targetService: row.target_service,
-        actionVerb: row.action_verb,
-        resourceUri: row.resource_uri,
-        riskTier: row.risk_tier,
-        diff: row.diff_payload,
-        outcome: row.outcome,
-        approverId: row.approver_id,
-        signature: row.signature,
-      }));
+      if (!error && data && data.length > 0) {
+        return data.map((row: Record<string, any>) => ({
+          logId: row.log_id || row.id,
+          timestamp: row.timestamp,
+          actor: {
+            id: row.actor_id,
+            type: row.actor_type,
+            tenantId: row.tenant_id,
+            roles: row.actor_role ? [row.actor_role] : [],
+          },
+          clientIp: row.client_ip || '127.0.0.1',
+          intentId: row.intent_id,
+          targetService: (row.target_service || 'iam') as TargetService,
+          actionVerb: row.action_verb,
+          resourceUri: row.resource_uri || `${row.resource_type}://${row.resource_id}`,
+          riskTier: row.risk_tier as RiskTier,
+          diff: row.diff_preview ?? undefined,
+          outcome: row.outcome,
+          approverId: row.approver_staff_id ?? undefined,
+          signature: row.hmac_signature,
+        }));
+      }
+    } catch {
+      // Fallback to memory below
     }
-  } catch {
-    // Use fallback
   }
 
-  // Fallback to in-memory logs
   return inMemoryAuditLogs
     .filter((log) => {
       if (filter.tenantId && log.actor.tenantId !== filter.tenantId) return false;

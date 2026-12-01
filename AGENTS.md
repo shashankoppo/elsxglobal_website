@@ -1,4 +1,4 @@
-﻿# AGENTS.md — ELSxGlobal + VaultHost AI Context
+# AGENTS.md — ELSxGlobal + VaultHost AI Context
 
 > This file is the MASTER CONTEXT for every AI assistant, human engineer, or automated
 > agent working on this codebase. Read it fully before making ANY change.
@@ -180,7 +180,7 @@ WHY: Next.js NEXT_PUBLIC_ variables are replaced inline in the JS bundle
 ### 3.4 — Migration System
 ```
 RUNNER:  scripts/migrate.mjs (runs on every app container boot)
-PATTERN: Tracks applied migrations in public.schema_migrations table
+PATTERN: Tracks applied migrations in public._supabase_migrations table
 
 RULES (every migration must follow):
   - Filename: YYYYMMDDHHMMSS_description.sql (UTC timestamp)
@@ -317,30 +317,24 @@ Contact         lib/contact.ts (ONLY — never hardcode contact elsewhere)
 
 Each item has a priority: P0 (fix before next deploy) | P1 (this sprint) | P2 (backlog)
 
-### P0 — Must fix before production
+### Deployment Verification (before / after EVERY deploy or update)
+- **Pre-flight:** `npm run validate-prod` (or `node tools/validate-env.mjs --prod`) — verifies secrets, JWT key signatures, public Supabase URL, and Razorpay configuration.
+- **Post-deploy:** `npm run smoke-test -- https://www.elsxglobal.com` — verifies `/api/health`, SSR routes, Auth proxy, and 401/403 guards.
+- **B-03 [DEPLOY ACTION]:** Set `NEXT_PUBLIC_SUPABASE_URL` to your public HTTPS domain in Coolify BEFORE triggering image build.
 
-| ID | Location | Issue | Fix |
-|----|----------|-------|-----|
-| B-01 | nginx.conf | No `/realtime/` route — WebSocket subscriptions broken | Add upstream block + location |
-| B-02 | Action Gateway | Approval state in memory — lost on restart | Persist to `action_gateway_pending` table |
-| B-03 | NEXT_PUBLIC_SUPABASE_URL | Must be set to public domain in Coolify before build | Set + rebuild |
+### Resolved in Hardening Pass
+- ~~B-01~~ `nginx.conf` + `next.config.js`: Added `/realtime/v1/` WebSocket upgrade route & rewrite.
+- ~~B-02 / B-07~~ `20261129120000_action_gateway_persistence.sql` + `lib/action-gateway/{gateway,audit-logger}.ts`: PostgreSQL persistence wired for pending approvals, confirmation tokens, step-up challenges, and aligned audit logs.
+- ~~B-04 / B-08~~ `lib/supabase/server.ts` + `auth-helpers.ts`: Replaced service-role default with `createUserScopedClient()` (RLS enforced) + `createServiceClient()` (admin-only); moved `tenant_id` / `role` reads to `app_metadata`.
 
-### P1 — This sprint
+### P1 / P2 — Open Content & Ops Backlog
 
-| ID | Location | Issue | Fix |
-|----|----------|-------|-----|
-| B-04 | cloud routes | Use service_role for all cloud reads (bypasses RLS) | Create user-scoped client per request |
-| B-05 | F-02 | Mumbai office page placeholder content | Update with real content |
-| B-06 | F-04 | Unsourced headline numbers (₹12,400Cr+/day, $4.2B+) | Add to lib/claims with attestation |
-
-### P2 — Backlog
-
-| ID | Location | Issue |
-|----|----------|-------|
-| B-07 | Action Gateway | No persistence for pending approvals |
-| B-08 | Hosting services | cloud routes use service_role, bypassing user-scoped RLS |
-| B-09 | studio | No healthcheck — cannot be a dependency |
-| B-10 | F-06 | Simulated status page — replace with real probes |
+| ID | Location | Issue | Fix / Next Step |
+|----|----------|-------|-----------------|
+| B-05 | F-02 | Mumbai office page placeholder content | Update with founder-verified office content |
+| B-06 | F-04 | Unsourced headline numbers (₹12,400Cr+/day, $4.2B+) | Add to `lib/claims` with attestation |
+| B-09 | `docker-compose.yml` (`studio`) | No healthcheck on Studio container | Add optional wget healthcheck |
+| B-10 | F-06 | Simulated status page | Replace with off-platform real probes |
 
 ---
 
@@ -479,7 +473,7 @@ auth.sessions        -- Active sessions
 auth.refresh_tokens  -- JWT refresh tokens
 
 -- Supabase internal
-public.schema_migrations  -- Applied migrations tracker (migrate.mjs writes here)
+public._supabase_migrations  -- Applied migrations tracker (migrate.mjs writes here)
 ```
 
 ---

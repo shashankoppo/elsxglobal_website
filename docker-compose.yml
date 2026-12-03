@@ -15,13 +15,6 @@ services:
     image: supabase/postgres:17.6.1.136
     restart: unless-stopped
     shm_size: 256mb
-    deploy:
-      resources:
-        limits:
-          memory: 2G
-          cpus: '2.0'
-        reservations:
-          memory: 512M
     volumes:
       # Official Supabase initialization scripts (run during initdb)
       - ./supabase/db/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
@@ -36,10 +29,10 @@ services:
       # Custom configuration volume
       - db_config:/etc/postgresql-custom
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
-      interval: 5s
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 10s
       timeout: 5s
-      retries: 40
+      retries: 20
       start_period: 60s
     environment:
       POSTGRES_HOST: /var/run/postgresql
@@ -49,6 +42,7 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:-postgres_standalone_pwd_2026}
       POSTGRES_DB: ${POSTGRES_DB:-postgres}
       PGDATABASE: ${POSTGRES_DB:-postgres}
+      JWT_SECRET: ${JWT_SECRET:-elsxglobal-standalone-jwt-secret-2026-very-secure-key}
       JWT_EXP: ${JWT_EXPIRY:-3600}
     command:
       [
@@ -66,20 +60,14 @@ services:
     container_name: supabase-auth
     image: supabase/gotrue:v2.197.0
     restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-        reservations:
-          memory: 128M
     depends_on:
       db:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9999/health"]
       timeout: 10s
       interval: 10s
-      retries: 25
+      retries: 30
       start_period: 30s
     environment:
       GOTRUE_API_HOST: 0.0.0.0
@@ -105,13 +93,13 @@ services:
     restart: unless-stopped
     depends_on:
       db:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD", "postgrest", "--ready"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
-      retries: 20
-      start_period: 15s
+      retries: 30
+      start_period: 20s
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:-postgres_standalone_pwd_2026}
       PGRST_DB_URI: "host=db port=5432 dbname=postgres user=authenticator"
@@ -131,8 +119,6 @@ services:
     image: supabase/storage-api:v1.19.0
     restart: unless-stopped
     depends_on:
-      db:
-        condition: service_healthy
       rest:
         condition: service_healthy
     environment:
@@ -151,7 +137,7 @@ services:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5000/status"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 15
       start_period: 20s
     volumes:
       - storage_data:/var/lib/storage
@@ -163,12 +149,12 @@ services:
     restart: unless-stopped
     depends_on:
       db:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 15
       start_period: 15s
     environment:
       PG_META_PORT: 8080
@@ -249,8 +235,6 @@ services:
     expose:
       - 80
     depends_on:
-      db:
-        condition: service_healthy
       api-gw:
         condition: service_healthy
     environment:
@@ -276,10 +260,10 @@ services:
 
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:80/api/health"]
-      interval: 30s
+      interval: 20s
       timeout: 10s
-      retries: 3
-      start_period: 40s
+      retries: 6
+      start_period: 60s
     networks:
       - default
       - coolify

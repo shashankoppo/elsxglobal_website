@@ -823,8 +823,8 @@ async function main() {
     process.exit(0);
   }
 
-  // Connect to database
-  const connected = await waitForDatabase(5, 3000);
+  // Connect to database (45s retry budget for cold boots)
+  const connected = await waitForDatabase(15, 3000);
   if (!connected) {
     console.error(`\n[migration] ERROR: Could not connect to database after retries.`);
     if (process.env.MIGRATIONS_STRICT === 'true') {

@@ -1,4 +1,4 @@
-﻿# Security Policy — ELSxGlobal + VaultHost
+# Security Policy — ELSxGlobal + VaultHost
 
 ## Architecture: Defense in Depth
 

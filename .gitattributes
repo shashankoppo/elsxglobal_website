@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.sh eol=lf
+*.conf eol=lf
+*.yml eol=lf
+*.yaml eol=lf
+*.json eol=lf
+*.sql eol=lf
+*.mjs eol=lf
+*.ts eol=lf
+*.tsx eol=lf
+Dockerfile eol=lf

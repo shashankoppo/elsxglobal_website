@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';

@@ -1,4 +1,4 @@
-﻿C:\Users\Shashank patel\Desktop\elsxglobal website + vaulthost\project\app\page.tsx
+C:\Users\Shashank patel\Desktop\elsxglobal website + vaulthost\project\app\page.tsx
 C:\Users\Shashank patel\Desktop\elsxglobal website + vaulthost\project\app\about\page.tsx
 C:\Users\Shashank patel\Desktop\elsxglobal website + vaulthost\project\app\admin\page.tsx
 C:\Users\Shashank patel\Desktop\elsxglobal website + vaulthost\project\app\admin\login\page.tsx

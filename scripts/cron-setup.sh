@@ -40,28 +40,28 @@ CRON_CONTENT="# ================================================================
 # Managed by: $SCRIPT_DIR/cron-setup.sh
 # =================================================================
 
-# Nightly backup at 2:00 AM UTC
+# Nightly backup at 2:00 AM UTC (works for both Docker Compose and Coolify)
 0 2 * * * $SCRIPT_DIR/backup.sh nightly >> $LOG_DIR/backup.log 2>&1
 
-# Health check every 5 minutes (logs only errors)
-*/5 * * * * $SCRIPT_DIR/health-monitor.sh --quiet >> $LOG_DIR/health.log 2>&1
+# Health check + auto-heal every 5 minutes (restarts crashed containers, logs issues)
+*/5 * * * * $SCRIPT_DIR/health-monitor.sh --auto-heal --quiet >> $LOG_DIR/health.log 2>&1
 
-# Weekly Docker cleanup (Sunday 3:00 AM UTC)
-0 3 * * 0 docker system prune -f >> $LOG_DIR/cleanup.log 2>&1
+# Weekly safe Docker cleanup (Sunday 3:00 AM UTC — prunes dangling images & >7d cache only)
+0 3 * * 0 docker image prune -f >> $LOG_DIR/cleanup.log 2>&1 && docker builder prune -f --filter "until=168h" >> $LOG_DIR/cleanup.log 2>&1
 
 # Monthly log rotation force
 0 0 1 * * /usr/sbin/logrotate -f /etc/logrotate.d/elsxglobal >> $LOG_DIR/logrotate.log 2>&1
 "
 
-# Install without overwriting existing entries
-(crontab -l 2>/dev/null | grep -v "ELSxGlobal" | grep -v "elsxglobal"; echo "$CRON_CONTENT") | crontab -
+# Install without overwriting existing unrelated entries
+(crontab -l 2>/dev/null | grep -v "ELSxGlobal" | grep -v "elsxglobal" | grep -v "autopilot.sh"; echo "$CRON_CONTENT") | crontab -
 ok "Cron jobs installed"
 
 echo ""
 info "Installed cron jobs:"
 info "  • Nightly DB backup at 2:00 AM UTC → $BACKUP_DIR/"
-info "  • Health check every 5 minutes → $LOG_DIR/health.log"
-info "  • Weekly Docker cleanup on Sundays at 3:00 AM UTC"
+info "  • Health monitor + auto-heal every 5 minutes → $LOG_DIR/health.log"
+info "  • Weekly safe Docker image & build-cache cleanup (Sundays 3:00 AM UTC)"
 info "  • Monthly log rotation on 1st of each month"
 echo ""
 echo -e "${BOLD}${GREEN}✓ Cron setup complete!${NC}"

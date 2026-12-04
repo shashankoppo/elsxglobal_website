@@ -12,7 +12,7 @@
 
 .PHONY: help dev build up down restart deploy logs logs-app logs-db logs-auth \
         status health backup restore migrate shell psql studio typecheck lint \
-        install clean setup env pull top version
+        install clean setup env pull top version autopilot maintain coolify validate smoke
 
 COMPOSE   := docker compose
 PROJECT   := elsxglobal
@@ -87,71 +87,73 @@ env:
 	@[ -f .env ] && echo ".env already exists (not overwriting)" || (cp .env.example .env && echo ".env created from .env.example")
 
 # =================================================================
-# DOCKER LIFECYCLE
+# 1-CLICK AUTOMATION & DOCKER LIFECYCLE
 # =================================================================
+autopilot:
+	bash ./scripts/autopilot.sh --install --cron
+
+coolify:
+	bash ./scripts/autopilot.sh --coolify --cron
+
+maintain:
+	bash ./scripts/autopilot.sh --maintain
+
+validate:
+	node tools/validate-env.mjs
+
+smoke:
+	node tools/smoke-test.mjs $(APP_URL)
+
 setup:
-	@echo "→ Pulling all Docker images..."
-	$(COMPOSE) pull
-	@echo "→ Starting all services..."
-	$(COMPOSE) up -d
-	@echo "→ Waiting 15 seconds for services to initialize..."
-	@sleep 15
-	$(COMPOSE) ps
+	bash ./scripts/autopilot.sh --install
 
 up:
-	$(COMPOSE) up -d
+	$(MANAGE) start
 
 down:
-	$(COMPOSE) down
+	$(MANAGE) stop
 
 restart:
-	$(COMPOSE) restart
+	$(MANAGE) restart
 
 pull:
-	$(COMPOSE) pull
+	$(COMPOSE) pull --ignore-buildable
 
 deploy:
-	git pull origin main
-	$(COMPOSE) pull --ignore-buildable
-	$(COMPOSE) up -d --build
+	$(MANAGE) deploy
 
 clean:
-	docker system prune -f
+	$(MANAGE) cleanup
 
 # =================================================================
 # OBSERVABILITY
 # =================================================================
 status:
-	$(COMPOSE) ps
+	$(MANAGE) status
 
 health:
-	@curl -sf $(APP_URL)/api/health | python3 -m json.tool 2>/dev/null || \
-	 curl -sf $(APP_URL)/api/health || echo "App health endpoint unreachable"
+	$(MANAGE) health
 
 logs:
-	$(COMPOSE) logs -f --tail=100
+	$(MANAGE) logs
 
 logs-app:
-	$(COMPOSE) logs -f --tail=200 app
+	$(MANAGE) logs app 200
 
 logs-db:
-	$(COMPOSE) logs -f --tail=100 db
+	$(MANAGE) logs db 100
 
 logs-auth:
-	$(COMPOSE) logs -f --tail=100 auth
+	$(MANAGE) logs auth 100
 
 top:
-	docker stats
+	$(MANAGE) top
 
 version:
-	@echo "App:         $$(cat package.json | python3 -c "import sys,json; print(json.load(sys.stdin)['version'])" 2>/dev/null || echo N/A)"
-	@echo "Node.js:     $$(docker exec elsxglobal-app node --version 2>/dev/null || echo N/A)"
-	@echo "PostgreSQL:  $$(docker exec supabase-db psql -U postgres -tAc 'SELECT version()' 2>/dev/null | head -c 60 || echo N/A)"
-	@echo "Docker:      $$(docker version --format '{{.Server.Version}}' 2>/dev/null)"
-	@echo "Compose:     $$(docker compose version --short 2>/dev/null)"
+	$(MANAGE) version
 
 # =================================================================
-# DATABASE
+# DATABASE & SHELL
 # =================================================================
 backup:
 	$(MANAGE) backup
@@ -163,13 +165,10 @@ migrate:
 	$(MANAGE) migrate
 
 psql:
-	docker exec -it supabase-db psql -U postgres -d postgres
+	$(MANAGE) psql
 
-# =================================================================
-# SHELL ACCESS
-# =================================================================
 shell:
-	docker exec -it elsxglobal-app /bin/bash
+	$(MANAGE) shell app
 
 studio:
 	$(MANAGE) studio-url

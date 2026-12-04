@@ -120,7 +120,7 @@ services:
     restart: unless-stopped
     depends_on:
       rest:
-        condition: service_healthy
+        condition: service_started
     environment:
       ANON_KEY: ${ANON_KEY:-${NEXT_PUBLIC_SUPABASE_ANON_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzMyMDAwMDAwLCJleHAiOjIwNDc1NjQ4MDB9.u46bXnr3d1siODG_oAQx9izfi2MwZjNSzvHHeq-lbAY}}
       SERVICE_KEY: ${SERVICE_KEY:-${SERVICE_ROLE_KEY:-${SUPABASE_SERVICE_ROLE_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoic3VwYWJhc2UiLCJpYXQiOjE3MzIwMDAwMDAsImV4cCI6MjA0NzU2NDgwMH0.cch63X_YwGR7pgYfqc_D2ui-AqrzU4dNYApYKAydJhI}}}
@@ -172,9 +172,9 @@ services:
     restart: unless-stopped
     depends_on:
       meta:
-        condition: service_healthy
+        condition: service_started
       auth:
-        condition: service_healthy
+        condition: service_started
     environment:
       HOSTNAME: "0.0.0.0"
       STUDIO_PG_META_URL: http://meta:8080
@@ -201,9 +201,9 @@ services:
     restart: unless-stopped
     depends_on:
       auth:
-        condition: service_healthy
+        condition: service_started
       rest:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8000/health"]
       interval: 10s
@@ -235,8 +235,10 @@ services:
     expose:
       - 80
     depends_on:
+      db:
+        condition: service_started
       api-gw:
-        condition: service_healthy
+        condition: service_started
     environment:
       NODE_ENV: production
       PORT: 80
@@ -260,10 +262,10 @@ services:
 
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:80/api/health"]
-      interval: 20s
+      interval: 15s
       timeout: 10s
-      retries: 6
-      start_period: 60s
+      retries: 10
+      start_period: 90s
     networks:
       - default
       - coolify

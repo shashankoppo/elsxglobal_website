@@ -60,12 +60,16 @@ const getUrl = () =>
   'http://api-gw:8000';
 
 const getAnonKey = () =>
+  (process.env.ANON_KEY && !process.env.ANON_KEY.includes('placeholder')
+    ? process.env.ANON_KEY
+    : undefined) ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  process.env.ANON_KEY ||
   '';
 
 const getServiceKey = () =>
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  (process.env.SUPABASE_SERVICE_ROLE_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY.includes('placeholder')
+    ? process.env.SUPABASE_SERVICE_ROLE_KEY
+    : undefined) ||
   process.env.SERVICE_ROLE_KEY ||
   process.env.SERVICE_KEY ||
   '';

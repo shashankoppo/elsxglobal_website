@@ -58,7 +58,9 @@ services:
   # ── 2. Supabase Auth (GoTrue) ─────────────────────────────────
   auth:
     container_name: supabase-auth
-    image: supabase/gotrue:v2.197.0
+    build:
+      context: ./supabase/auth
+      dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
       db:
@@ -70,6 +72,7 @@ services:
       retries: 30
       start_period: 30s
     environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_standalone_pwd_2026}
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: 9999
       API_EXTERNAL_URL: ${API_EXTERNAL_URL:-https://www.elsxglobal.com}
@@ -89,7 +92,9 @@ services:
   # ── 3. PostgREST (Auto-REST API) ──────────────────────────────
   rest:
     container_name: supabase-rest
-    image: postgrest/postgrest:v14.18
+    build:
+      context: ./supabase/rest
+      dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
       db:

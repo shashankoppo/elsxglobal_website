@@ -45,7 +45,7 @@ Severity: **P0** ship/blocker · **P1** this sprint · **P2** backlog.
 | ID | Sev | Finding | Evidence | Fix direction |
 |----|-----|---------|----------|---------------|
 | O-01 | P0 | Orchestration was a thin re-export; lifecycle not explicit | was `lib/orchestration/index.ts` | **Shipped:** lifecycle state machine + plane summary |
-| O-02 | P1 | Auto fulfill needs active `infrastructure_nodes`; empty fleet → silent manual | `orderFulfillment.ts` | Admin node health + explicit mode banner |
+| O-02 | — | Auto fulfill needs active `infrastructure_nodes`; empty fleet → silent manual | `orderFulfillment.ts` | **Shipped:** `get-fulfillment-plane` + Nodes tab banner |
 | O-03 | P1 | Observability = `/api/status` probes; no metrics/logs/traces product | `app/api/status` | OTel ingest (90-day roadmap) |
 | O-04 | P2 | Cold boot 2–5 min health chain is correct but undocumented in UI | AGENTS.md §3.6 | Ops runbook link in admin diagnostics |
 
@@ -53,7 +53,7 @@ Severity: **P0** ship/blocker · **P1** this sprint · **P2** backlog.
 
 | ID | Sev | Finding | Evidence | Fix direction |
 |----|-----|---------|----------|---------------|
-| S-01 | P0 | GST e-invoice / GSTR export still partial/demo | admin billing, A-02 | Real `hosting_invoices` + tax_records |
+| S-01 | — | GST e-invoice / GSTR export still partial/demo | admin billing, A-02 | **Shipped:** `export-gstr1` from live invoices; empty period ≠ sample rows |
 | S-02 | P1 | Support SLA clocks incomplete | `support_tickets` | A-04 first_response_at / resolved_at |
 | S-03 | P1 | Credit notes after exceptional refund missing | refund path | A-06 table + PDF stub |
 | S-04 | — | Refunds exceptional-admin only (correct policy) | `refund-order` | Keep Founder policy |
@@ -66,7 +66,7 @@ Severity: **P0** ship/blocker · **P1** this sprint · **P2** backlog.
 | D-02 | — | `user_metadata.role` not trusted | `adminPrivilege.ts` | Keep |
 | D-03 | — | Verify+webhook double fulfill raced safely | `claim_order_for_fulfillment` | Keep |
 | D-04 | P0 | Pre-A-01: any `admin_users` row ≈ full admin API | `app/api/admin/route.ts` | **Shipped:** action permission matrix |
-| D-05 | P1 | Scoped roles require `app_metadata` mirror for middleware | `middleware.ts` | Admin promote flow must set app_metadata |
+| D-05 | — | Scoped roles require `app_metadata` mirror for middleware | `middleware.ts` | **Shipped:** `set-admin-role` / `revoke-admin` + admin-setup mirror via GoTrue |
 | D-06 | P1 | Webhook replay: HMAC ok; need idempotent event log depth | razorpay webhook | Persist event ids |
 
 ### A5. God / chaos (worst-case)
@@ -83,7 +83,7 @@ Severity: **P0** ship/blocker · **P1** this sprint · **P2** backlog.
 
 | ID | Sev | Finding | Evidence | Fix direction |
 |----|-----|---------|----------|---------------|
-| H-01 | P0 | Usage writers missing historically | `usage_records` readers only | **Shipped:** `usageMeter` + `/api/platform/meter` + workers deploy hook |
+| H-01 | — | Usage writers missing historically | `usage_records` readers only | **Shipped:** writers + meter API + hourly collect + registry rates |
 | H-02 | P0 | Fine-grained staff IAM missing | binary admin | **Shipped:** A-01 roles |
 | H-03 | P1 | No org/account hierarchy | single user tenant | Agency orgs 61–90d |
 | H-04 | P1 | No Cost Explorer / budgets | — | After meter writers stabilize |
@@ -137,25 +137,28 @@ Full rows: `lib/orchestration/competitive-matrix.ts` (also exposed via `/api/pla
 | Multi-role RBAC (A-01) | `lib/billing/adminPrivilege.ts` + middleware + admin route | Shipped |
 | Role CHECK migration | `20261208020000_admin_rbac_roles.sql` | Shipped |
 
-**Still open (roadmap):** credential delivery SLA UI, renew automation, storage/tunnel cron collectors, GST export, org IAM, OTel.
+**Still open (roadmap):** renew automation, org IAM, OTel, A-04 SLA clocks, A-06 credit notes, deeper customer 360.
+
+**Shipped this pass (2026-12-08 plane close):** D-05 role sync, S-01 GST export, O-02 mode banner, A-03 collectors + registry rates, `deliver-credentials`, OSS adapter hardening (Proxmox/Hestia/Ptero/CyberPanel).
 
 ---
 
 ## D. Recommended next 3 sprints
 
-1. **Sprint 1 — Billing truth:** A-02 GST from real invoices; meter cron for storage/tunnel; wallet deduction on PAYG; D-05 admin promote sets `app_metadata.admin_role`.
-2. **Sprint 2 — Ops depth:** Node health + fulfillment mode banner; credential delivery workflow; A-04 ticket SLA clocks; customer 360 joins (A-05).
-3. **Sprint 3 — Scale path:** Retainer hour tracking; budgets/alerts from `usage_records`; org accounts (agency); basic OTel ingest.
+1. **Sprint 1 — Support & refunds truth:** A-04 ticket SLA clocks; A-06 credit notes after exceptional refund; wallet PAYG ledger loop polish.
+2. **Sprint 2 — Customer depth:** A-05 customer 360 joins; retainer hour tracking; budgets/alerts from `usage_records`.
+3. **Sprint 3 — Scale path:** Org accounts (agency); basic OTel ingest; renew automation.
 
 ---
 
 ## E. Residual risks
 
-1. Scoped admins without mirrored `app_metadata` cannot pass middleware (by design) — promote UX must be documented.
-2. Meter unit prices are placeholder paise until a rate-card SSOT exists.
-3. Auto provisioning without real nodes remains manual — marketing must not imply live hypervisor fleet.
-4. Next.js patch level / middleware CVEs historically flagged in phase0 baseline — track separately from this plane audit.
-5. Do not expand claims to “every AWS service.”
+1. Scoped admins without mirrored `app_metadata` cannot pass middleware (by design) — use `set-admin-role` after registry insert.
+2. Meter rates are registry-derived overage estimates — not a full hyperscaler rate card / Cost Explorer.
+3. Auto provisioning without real healthy nodes remains manual — marketing must not imply live hypervisor fleet.
+4. Adapters are production-oriented against configured panels; empty credentials still fail closed (correct).
+5. Next.js patch level / middleware CVEs historically flagged in phase0 baseline — track separately from this plane audit.
+6. Do not expand claims to “every AWS service.”
 
 ---
 

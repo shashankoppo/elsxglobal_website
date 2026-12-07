@@ -10,13 +10,24 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
   const [editing, setEditing] = useState<any | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState<string | null>(null);
+  const [planeBanner, setPlaneBanner] = useState<string>('Loading fulfillment mode…');
+  const [effectiveMode, setEffectiveMode] = useState<'manual' | 'auto'>('manual');
 
   const fetchNodes = async () => {
     setLoading(true);
-    const res = await adminFetch('get-nodes');
-    if (res.ok) {
-      const { data } = await res.json();
+    const [nodesRes, planeRes] = await Promise.all([
+      adminFetch('get-nodes'),
+      adminFetch('get-fulfillment-plane'),
+    ]);
+    if (nodesRes.ok) {
+      const { data } = await nodesRes.json();
       setNodes(data || []);
+    }
+    if (planeRes.ok) {
+      const json = await planeRes.json();
+      const d = json.data || {};
+      setPlaneBanner(d.banner || 'MANUAL fulfillment');
+      setEffectiveMode(d.effectiveMode === 'auto' ? 'auto' : 'manual');
     }
     setLoading(false);
   };
@@ -73,6 +84,15 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
 
   return (
     <div className="animate-fade-in space-y-4">
+      <div
+        className={`rounded-lg border px-3 py-2 text-[12px] font-medium ${
+          effectiveMode === 'auto'
+            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+            : 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+        }`}
+      >
+        Fulfillment plane: {planeBanner}
+      </div>
       <div className="flex items-center justify-between pb-4 border-b border-border/50">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground">Infrastructure Nodes &amp; Bare-Metal Servers</h1>

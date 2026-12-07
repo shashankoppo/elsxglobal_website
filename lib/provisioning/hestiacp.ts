@@ -1,82 +1,131 @@
 import { ProvisioningAdapter } from './index';
+import crypto from 'crypto';
+import { CONTACT } from '@/lib/contact';
 
 export class HestiaCPAdapter implements ProvisioningAdapter {
   id = 'hestiacp';
   name = 'HestiaCP';
-  private config: Record<string, any>;
+  private config: Record<string, unknown>;
 
-  constructor(config: Record<string, any>) {
-    this.config = config;
+  constructor(config: Record<string, unknown>) {
+    this.config = config || {};
   }
 
-  private async executeCommand(cmd: string, args: string[]): Promise<any> {
-    if (!this.config.hestiacp_url || !this.config.hestiacp_username || !this.config.hestiacp_password) {
+  private requireConfig(): { url: string; user: string; password: string } {
+    const url = String(this.config.hestiacp_url || '').replace(/\/+$/, '');
+    const user = String(this.config.hestiacp_username || this.config.hestiacp_user || '');
+    const password = String(this.config.hestiacp_password || this.config.hestiacp_access_key || '');
+    if (!url || !user || !password) {
       throw new Error('HestiaCP configuration is missing (url, username, or password)');
     }
+    return { url, user, password };
+  }
+
+  private async executeCommand(cmd: string, args: string[]): Promise<{ success: true } | never> {
+    const { url, user, password } = this.requireConfig();
 
     const formData = new URLSearchParams();
-    formData.append('hash', `${this.config.hestiacp_username}:${this.config.hestiacp_password}`);
+    // Prefer access-key hash when provided; else user:password (Hestia API)
+    const hash = String(this.config.hestiacp_access_key || `${user}:${password}`);
+    formData.append('hash', hash);
     formData.append('returncode', 'yes');
     formData.append('cmd', cmd);
     args.forEach((arg, i) => formData.append(`arg${i + 1}`, arg));
 
-    const res = await fetch(`${this.config.hestiacp_url}/api/`, {
+    const res = await fetch(`${url}/api/`, {
       method: 'POST',
       body: formData,
+      signal: AbortSignal.timeout(30_000),
     });
-    
+
     const text = await res.text();
-    if (text.trim() === '0' || text.trim() === '') {
+    const trimmed = text.trim();
+    if (trimmed === '0' || trimmed === '') {
       return { success: true };
-    } else {
-      throw new Error(`HestiaCP Error: ${text}`);
+    }
+    throw new Error(`HestiaCP command ${cmd} failed`);
+  }
+
+  async healthCheck(): Promise<{ ok: boolean; detail: string }> {
+    try {
+      const { url } = this.requireConfig();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(`${url}/`, { method: 'GET', signal: controller.signal });
+      clearTimeout(timer);
+      return { ok: res.status > 0, detail: `HTTP ${res.status}` };
+    } catch (e: unknown) {
+      return { ok: false, detail: e instanceof Error ? e.message : 'unreachable' };
     }
   }
 
-  async createService(orderId: string, params: Record<string, any>): Promise<{ success: boolean; data?: any; error?: string }> {
+  async createService(
+    orderId: string,
+    params: Record<string, unknown>
+  ): Promise<{ success: boolean; data?: Record<string, unknown>; error?: string }> {
     try {
-      console.log(`[HestiaCP] Creating account for ${params.domain} (Order ${orderId})`);
       const username = `u${orderId.replace(/-/g, '').slice(0, 10)}`;
-      const password = require('crypto').randomBytes(16).toString('hex');
-      const pkg = 'default';
+      const password = crypto.randomBytes(16).toString('hex');
+      const pkg = String(this.config.hestiacp_package || params.package || 'default');
+      const email = String(params.email || CONTACT.email.general);
+      const domain = params.domain ? String(params.domain) : '';
 
-      await this.executeCommand('v-add-user', [username, password, params.email || 'admin@example.com', pkg, 'VaultHost', 'Client']);
+      await this.executeCommand('v-add-user', [
+        username,
+        password,
+        email,
+        pkg,
+        'VaultHost',
+        'Client',
+      ]);
 
-      if (params.domain) {
-        await this.executeCommand('v-add-web-domain', [username, params.domain]);
+      if (domain) {
+        await this.executeCommand('v-add-web-domain', [username, domain]);
       }
 
-      return { 
-        success: true, 
-        data: { 
-          server_id: username, 
-          controlPanelUrl: this.config.hestiacp_url,
+      const { url } = this.requireConfig();
+      return {
+        success: true,
+        data: {
+          server_id: username,
+          controlPanelUrl: url,
           username,
-          password
-        } 
+          password,
+          hostname: domain || username,
+        },
       };
-    } catch (error: any) {
-      return { success: false, error: error.message };
+    } catch (error: unknown) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'HestiaCP provisioning failed',
+      };
     }
   }
 
   async suspendService(serviceId: string): Promise<{ success: boolean; error?: string }> {
     try {
-      console.log(`[HestiaCP] Suspending ${serviceId}`);
       await this.executeCommand('v-suspend-user', [serviceId]);
       return { success: true };
-    } catch (error: any) {
-      return { success: false, error: error.message };
+    } catch (error: unknown) {
+      return { success: false, error: error instanceof Error ? error.message : 'suspend failed' };
+    }
+  }
+
+  async startService(serviceId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      await this.executeCommand('v-unsuspend-user', [serviceId]);
+      return { success: true };
+    } catch (error: unknown) {
+      return { success: false, error: error instanceof Error ? error.message : 'unsuspend failed' };
     }
   }
 
   async terminateService(serviceId: string): Promise<{ success: boolean; error?: string }> {
     try {
-      console.log(`[HestiaCP] Terminating ${serviceId}`);
       await this.executeCommand('v-delete-user', [serviceId]);
       return { success: true };
-    } catch (error: any) {
-      return { success: false, error: error.message };
+    } catch (error: unknown) {
+      return { success: false, error: error instanceof Error ? error.message : 'terminate failed' };
     }
   }
 }

@@ -59,18 +59,18 @@ Legend: **G** = good / shipped · **P** = partial · **M** = missing · **D** = 
 
 ---
 
-## 4. P0 admin gaps still open (post this pass)
+## 4. P0 admin gaps — status (updated 2026-12-08)
 
-| ID | Gap | Hyperscaler bar | Next step |
-|----|-----|-----------------|-----------|
-| A-01 | Multi-admin RBAC (roles: billing, support, ops, master) | IAM groups | `admin_users.role` + route guards |
-| A-02 | GST invoice series + e-invoice / GSTR export real data | Tax console | Replace demo GST rows with `hosting_invoices` + `tax_records` |
-| A-03 | Usage meter writers for Workers/Storage/Tunnel | CloudWatch/Billing | Cron + insert into usage tables used by portal |
-| A-04 | Ticket SLA clocks + macros + CSAT | Support Center | Extend `support_tickets` with `first_response_at`, `resolved_at` |
-| A-05 | Customer 360 deep link (orders↔services↔invoices↔tickets↔payments) | Account console | Single admin drawer already partial — finish joins |
-| A-06 | Credit notes after exceptional refund | Billing | Table + PDF stub |
+| ID | Gap | Hyperscaler bar | Status |
+|----|-----|-----------------|--------|
+| A-01 | Multi-admin RBAC (roles: billing, support, ops, master) | IAM groups | **Shipped** — `adminPrivilege` + action guards; org IAM still open |
+| A-02 | GST invoice series + e-invoice / GSTR export real data | Tax console | **Shipped** — `export-gstr1` from `hosting_invoices` + `tax_records` (no demo rows) |
+| A-03 | Usage meter writers for Workers/Storage/Tunnel | CloudWatch/Billing | **Shipped** — writers + `/api/platform/meter` + `/collect` + cron hook |
+| A-04 | Ticket SLA clocks + macros + CSAT | Support Center | Open |
+| A-05 | Customer 360 deep link (orders↔services↔invoices↔tickets↔payments) | Account console | Partial |
+| A-06 | Credit notes after exceptional refund | Billing | Open |
 
-Shipped in this pass toward A-04/A-05/A-02 surface: `update-ticket` (priority, assignee, internal notes), `update-invoice-status` (paid/void on `hosting_invoices`), ticket ops detail UI.
+Also shipped: D-05 `set-admin-role` app_metadata mirror; fulfillment mode banner; credential delivery action; OSS adapter hardening.
 
 ---
 

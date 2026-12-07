@@ -63,10 +63,11 @@ export class ProxmoxAdapter implements ProvisioningAdapter {
   private async fetchProxmox(endpoint: string, method: string, body?: any): Promise<Response> {
     let pveUrl = this.config.proxmox_url;
     const pveTokenId = this.config.proxmox_token_id;
-    const pveSecret = this.config.proxmox_secret;
+    // Accept both historical key names used across admin UI / engine
+    const pveSecret = this.config.proxmox_token_secret || this.config.proxmox_secret;
 
     if (!pveUrl || !pveTokenId || !pveSecret) {
-      throw new Error('Proxmox VE configuration is missing (proxmox_url, proxmox_token_id, or proxmox_secret)');
+      throw new Error('Proxmox VE configuration is missing (proxmox_url, proxmox_token_id, or proxmox_token_secret)');
     }
 
     if (!pveUrl.startsWith('http://') && !pveUrl.startsWith('https://')) {

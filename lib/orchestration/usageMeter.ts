@@ -8,6 +8,8 @@
  * Prices are PAISE integers. Never floats.
  */
 
+import { resolveMeterUnitPricePaise } from '@/lib/orchestration/meterRates';
+
 export type MeterProductType =
   | 'workers'
   | 'storage'
@@ -71,15 +73,15 @@ export type MeterSupabase = {
   };
 };
 
-/** Default unit prices in paise — conservative placeholders until rate cards are live. */
+/** Default unit prices in paise — derived from plan-registry paid starters (meterRates). */
 export const DEFAULT_UNIT_PRICE_PAISE: Record<MeterProductType, number> = {
-  workers: 1, // ₹0.01 per request bucket unit
-  storage: 10, // ₹0.10 per GB-hour
-  tunnels: 50, // ₹0.50 per tunnel-hour
-  containers: 100,
-  ai_tokens: 1,
-  bandwidth: 5,
-  managed_db: 200,
+  workers: resolveMeterUnitPricePaise('workers'),
+  storage: resolveMeterUnitPricePaise('storage'),
+  tunnels: resolveMeterUnitPricePaise('tunnels'),
+  containers: resolveMeterUnitPricePaise('containers'),
+  ai_tokens: resolveMeterUnitPricePaise('ai_tokens'),
+  bandwidth: resolveMeterUnitPricePaise('bandwidth'),
+  managed_db: resolveMeterUnitPricePaise('managed_db'),
 };
 
 export function computeAmountPaise(quantity: number, unitPricePaise: number): number {

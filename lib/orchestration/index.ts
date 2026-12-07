@@ -53,6 +53,16 @@ export {
 } from '@/lib/orchestration/usageMeter';
 
 export {
+  resolveMeterUnitPricePaise,
+  METER_RATE_CARD,
+} from '@/lib/orchestration/meterRates';
+
+export {
+  runHourlyMeterCollectors,
+  type CollectorRunResult,
+} from '@/lib/orchestration/meterCollectors';
+
+export {
   COMPETITIVE_SERVICE_MATRIX,
   summarizeMatrix,
   type CompetitiveFamilyRow,

@@ -256,17 +256,32 @@ export async function POST(req: Request) {
 
     let data: any = null;
     let insertErrorMsg: string | null = null;
-    try {
+
+    const tryInsert = async (payload: Record<string, unknown>) => {
       const res = await supabaseDb
         .from('hosting_orders')
-        .insert(orderPayload)
+        .insert(payload)
         .select('id, total, subtotal, discount_amount, tax_amount')
         .single();
-      if (!res.error && res.data) {
-        data = res.data;
-      } else {
-        insertErrorMsg = res.error?.message || 'Order insert failed';
+      if (!res.error && res.data) return res.data;
+      const msg = res.error?.message || 'Order insert failed';
+      insertErrorMsg = msg;
+      // Older DBs may lack term_months — retry without the column
+      if (/term_months/i.test(msg) && 'term_months' in payload) {
+        const { term_months: _omit, ...rest } = payload;
+        const retry = await supabaseDb
+          .from('hosting_orders')
+          .insert(rest)
+          .select('id, total, subtotal, discount_amount, tax_amount')
+          .single();
+        if (!retry.error && retry.data) return retry.data;
+        insertErrorMsg = retry.error?.message || insertErrorMsg;
       }
+      return null;
+    };
+
+    try {
+      data = await tryInsert(orderPayload as Record<string, unknown>);
     } catch (e: any) {
       insertErrorMsg = e?.message || 'Order insert failed';
     }
@@ -276,12 +291,31 @@ export async function POST(req: Request) {
         data = await pgInsertRow('hosting_orders', orderPayload);
         healPostgrestSchema().catch(() => {});
       } catch (pgErr: any) {
-        return NextResponse.json({ error: pgErr?.message || insertErrorMsg || 'Failed to create order' }, { status: 400 });
+        const pgMsg = String(pgErr?.message || '');
+        if (/term_months/i.test(pgMsg)) {
+          try {
+            const { term_months: _omit, ...rest } = orderPayload as Record<string, unknown>;
+            data = await pgInsertRow('hosting_orders', rest);
+          } catch {
+            /* fall through */
+          }
+        }
+        if (!data) {
+          console.error('[checkout/create] insert failed', insertErrorMsg || pgMsg);
+          return NextResponse.json(
+            { error: 'Unable to create order. Please try again or contact support.' },
+            { status: 400 }
+          );
+        }
       }
     }
 
     if (!data) {
-      return NextResponse.json({ error: insertErrorMsg || 'Failed to create order' }, { status: 400 });
+      console.error('[checkout/create] insert failed', insertErrorMsg);
+      return NextResponse.json(
+        { error: 'Unable to create order. Please try again or contact support.' },
+        { status: 400 }
+      );
     }
 
     // Coupon uses + wallet credits are committed inside fulfillOrder AFTER atomic claim

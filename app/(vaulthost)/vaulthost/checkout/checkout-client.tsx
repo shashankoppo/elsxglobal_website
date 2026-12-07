@@ -20,6 +20,7 @@ import {
   type CanonicalBillingCycle as BillingCycle,
   type MonthlyTermMonths,
 } from '@/lib/billing/pricingMath';
+import { CONTACT } from '@/lib/contact';
 
 interface Plan {
   id: string;
@@ -133,13 +134,38 @@ export function CheckoutClient() {
         }
 
         const [psRes, sessionRes, addonsRes] = await Promise.allSettled([
-          supabase.from('public_payment_settings').select('*').maybeSingle(),
+          fetch('/api/payments/methods').then(async (r) => (r.ok ? r.json() : null)),
           supabase.auth.getSession(),
           supabase.from('hosting_addons').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
         ]);
 
-        if (psRes.status === 'fulfilled' && psRes.value?.data) {
-          setPaymentSettings(psRes.value.data);
+        let methods = psRes.status === 'fulfilled' ? psRes.value : null;
+        // Fallback: direct public view if API unavailable (local/offline)
+        if (!methods) {
+          try {
+            const { data } = await supabase.from('public_payment_settings').select('*').maybeSingle();
+            if (data) {
+              methods = {
+                ...data,
+                razorpay_enabled: Boolean(data.razorpay_enabled),
+                upi_enabled: Boolean(data.upi_enabled && data.upi_id),
+                bank_transfer_enabled: Boolean(data.bank_transfer_enabled),
+                has_any_method: Boolean(
+                  data.razorpay_enabled || (data.upi_enabled && data.upi_id) || data.bank_transfer_enabled
+                ),
+              };
+            }
+          } catch {
+            /* empty */
+          }
+        }
+
+        if (methods) {
+          setPaymentSettings(methods);
+          // Auto-select so Pay is not stuck disabled
+          if (methods.razorpay_enabled) setPaymentMethod('razorpay');
+          else if (methods.upi_enabled) setPaymentMethod('upi_manual');
+          else if (methods.bank_transfer_enabled) setPaymentMethod('bank_transfer');
         }
 
         const authUser =
@@ -644,8 +670,19 @@ export function CheckoutClient() {
             </h2>
 
             <div className="space-y-3 mb-6">
+              {!paymentSettings?.has_any_method && (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+                  <p className="font-medium text-destructive mb-1">Payment methods unavailable</p>
+                  <p className="text-muted-foreground text-xs">
+                    Online checkout is temporarily unavailable. Contact {CONTACT.email.sales} or{' '}
+                    {CONTACT.phone.primary} to complete your order.
+                  </p>
+                </div>
+              )}
+
               {paymentSettings?.razorpay_enabled && (
                 <button
+                  type="button"
                   onClick={() => setPaymentMethod('razorpay')}
                   className={`w-full p-4 rounded-xl border-2 flex items-center gap-3 transition-colors text-left ${paymentMethod === 'razorpay' ? 'border-primary bg-primary/5' : 'border-border'}`}
                 >
@@ -660,6 +697,7 @@ export function CheckoutClient() {
               {paymentSettings?.upi_enabled && (
                 <div>
                   <button
+                    type="button"
                     onClick={() => setPaymentMethod('upi_manual')}
                     className={`w-full p-4 rounded-xl border-2 flex items-center gap-3 transition-colors text-left ${paymentMethod === 'upi_manual' ? 'border-primary bg-primary/5' : 'border-border'}`}
                   >
@@ -687,6 +725,7 @@ export function CheckoutClient() {
 
               {paymentSettings?.bank_transfer_enabled && (
                 <button
+                  type="button"
                   onClick={() => setPaymentMethod('bank_transfer')}
                   className={`w-full p-4 rounded-xl border-2 flex items-center gap-3 transition-colors text-left ${paymentMethod === 'bank_transfer' ? 'border-primary bg-primary/5' : 'border-border'}`}
                 >
@@ -764,8 +803,7 @@ export function CheckoutClient() {
             {/* Trust badges */}
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-good" />256-bit SSL Secure</span>
-              <span className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" />30-Day Money-Back Guarantee</span>
-              <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-good" />PCI-DSS Compliant</span>
+              <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-good" />PCI-DSS compliant via Razorpay</span>
               <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-good" />24/7 Human Support</span>
             </div>
           </div>

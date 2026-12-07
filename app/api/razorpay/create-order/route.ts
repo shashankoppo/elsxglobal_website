@@ -24,7 +24,7 @@ export async function POST(req: Request) {
       'http://api-gw:8000';
     const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY || '';
 
-    let key_id = process.env.RAZORPAY_KEY_ID;
+    let key_id = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
     let key_secret = process.env.RAZORPAY_KEY_SECRET;
 
     if (!supabaseUrl || !supabaseServiceKey) {

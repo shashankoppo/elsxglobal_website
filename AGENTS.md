@@ -203,15 +203,17 @@ TIERS:
   Tier 2 — Medium risk: requires explicit admin approval (button in admin panel)
   Tier 3 — Critical: requires two separate admin approvals (dual-control)
 
-AUTH: Requires JWT session. Mutations require isMasterAdmin().
+AUTH: Requires JWT session. Approvals mutations require isMasterAdmin().
 STATE: PostgreSQL persistence (action_gateway_* tables) + in-memory mirror.
 
 ORCHESTRATION (billing fulfillment — separate plane):
-  Entry: lib/orchestration → fulfillOrder
+  Entry: lib/orchestration → fulfillOrder (+ lifecycle state machine)
   Modes: FULFILLMENT_MODE=manual (default) | auto (+ active infrastructure_nodes)
   Manual: admin credential delivery / create-manual-service
   Auto: ProvisioningEngine adapters (Proxmox / Hestia / Ptero / CyberPanel)
   Coupons & wallet credits commit ONLY after atomic claim (never at checkout create).
+  Meter writers: lib/orchestration/usageMeter → usage_records (POST /api/platform/meter)
+  Staff RBAC: app_metadata role/admin_role via lib/billing/adminPrivilege
 ```
 
 ### 3.6 — Startup Sequence
@@ -342,8 +344,8 @@ Each item has a priority: P0 (fix before next deploy) | P1 (this sprint) | P2 (b
 | ~~B-09~~ | `docker-compose.yml` (`studio`) | ~~No healthcheck on Studio container~~ | Resolved — node HTTP healthcheck on Studio |
 | ~~B-10~~ | F-06 | ~~Simulated status page~~ | Resolved — `/api/status` live probes + status page wired |
 | ~~P-free~~ | plan-registry + cloud-pricing | ~~Free edge/tunnel/storage/AI SKUs~~ | Retired; paid Starters + retainers; see `docs/audit/hyperscaler-ops-gap-2026-03.md` |
-| A-01 | Admin RBAC | Multi-role admin (billing/support/ops) | Still open — hyperscaler gap P0 |
-| A-03 | Usage writers | Meter Workers/Storage/Tunnel | Still open — hyperscaler gap P0 |
+| ~~A-01~~ | Admin RBAC | ~~Multi-role admin (billing/support/ops)~~ | Partial — roles + action guards shipped 2026-12; org IAM still open |
+| ~~A-03~~ | Usage writers | ~~Meter Workers/Storage/Tunnel~~ | Partial — writers + /api/platform/meter + workers deploy hook; cron collectors still open |
 
 ---
 

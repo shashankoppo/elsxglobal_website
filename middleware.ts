@@ -32,12 +32,13 @@
  *     If unauthenticated: redirect to /auth/login
  *
  *   /admin/*
- *     Requires: authenticated + isMasterAdmin()
+ *     Requires: authenticated + isStaffAdmin() (master or scoped app_metadata role)
  *     If unauthenticated: redirect to /auth/login
- *     If authenticated but not admin: redirect to /portal
+ *     If authenticated but not staff admin: redirect to admin login
  *
  *   /api/admin/*
- *     Requires: isMasterAdmin() OR isValidAdminSecret(x-admin-secret header)
+ *     Requires: isStaffAdmin() OR isValidAdminSecret(x-admin-secret header)
+ *     Fine-grained action RBAC enforced inside the admin route handler (A-01)
  *     If neither: 403 JSON
  *
  *   /api/cloud/*
@@ -68,18 +69,26 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { buildPublicRedirectUrl } from '@/lib/http/origin'
-import { isMasterAdminFromAppMetadata } from '@/lib/billing/adminPrivilege'
+import {
+  isMasterAdminFromAppMetadata,
+  isStaffAdminFromAppMetadata,
+} from '@/lib/billing/adminPrivilege'
 import { AUTH_COOKIE_NAME, getAuthCookieOptions } from '@/lib/supabase/auth-cookie'
 import crypto from 'crypto'
 
 // ----------------------------------------------------------------
-// isMasterAdmin: ONLY use app_metadata (server-set by GoTrue admin API).
+// Admin checks: ONLY use app_metadata (server-set by GoTrue admin API).
 // user_metadata is user-editable — NEVER use it for auth decisions.
 // Single source of truth: lib/billing/adminPrivilege.ts (AGENTS.md 2.2).
 // ----------------------------------------------------------------
 function isMasterAdmin(user: Parameters<typeof isMasterAdminFromAppMetadata>[0] | null): boolean {
   if (!user) return false
   return isMasterAdminFromAppMetadata(user)
+}
+
+function isStaffAdmin(user: Parameters<typeof isStaffAdminFromAppMetadata>[0] | null): boolean {
+  if (!user) return false
+  return isStaffAdminFromAppMetadata(user)
 }
 
 // Timing-safe header secret comparison. NOTE: SUPABASE_SERVICE_ROLE_KEY
@@ -231,14 +240,14 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/admin/reset')
 
   if (isAdminRoute && !isAdminPublicRoute) {
-    if (!user || !isMasterAdmin(user)) {
+    if (!user || !isStaffAdmin(user)) {
       return NextResponse.redirect(
         buildPublicRedirectUrl('/admin/login', request.headers, request.url, '/admin/login')
       )
     }
   }
 
-  if (pathname.startsWith('/admin/login') && user && isMasterAdmin(user)) {
+  if (pathname.startsWith('/admin/login') && user && isStaffAdmin(user)) {
     return NextResponse.redirect(
       buildPublicRedirectUrl('/admin/overview/', request.headers, request.url, '/admin/overview/')
     )
@@ -248,7 +257,7 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith('/api/admin/') || pathname === '/api/admin') {
     if (!isValidAdminSecret(request)) {
       if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-      if (!isMasterAdmin(user)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      if (!isStaffAdmin(user)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
   }
 

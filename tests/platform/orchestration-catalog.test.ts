@@ -34,5 +34,13 @@ describe('Orchestration catalog (API-first + MCP sync)', () => {
     expect(paths).toContain('/api/checkout/create');
     expect(paths).toContain('/api/webhooks/razorpay');
     expect(paths).toContain('/api/platform/catalog');
+    expect(paths).toContain('/api/platform/meter');
+  });
+
+  it('embeds orchestration plane honesty summary', () => {
+    const catalog = buildOrchestrationCatalog();
+    expect(catalog.plane.mode).toMatch(/manual|auto/);
+    expect(catalog.plane.lifecycle.claimRpc).toBe('claim_order_for_fulfillment');
+    expect(catalog.plane.honesty).toMatch(/not AWS\/GCP\/Cloudflare/i);
   });
 });

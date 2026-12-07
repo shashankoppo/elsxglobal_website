@@ -9,6 +9,7 @@
  */
 
 import { VAULTHOST_MCP_TOOLS, type McpToolDefinition } from '@/lib/mcp/server';
+import { getOrchestrationPlaneSummary } from '@/lib/orchestration';
 
 export interface ApiCapability {
   path: string;
@@ -43,6 +44,12 @@ export const API_CAPABILITIES: readonly ApiCapability[] = [
     methods: ['GET'],
     service: 'platform',
     description: 'Orchestration catalog: MCP tools + API capabilities + sync status',
+  },
+  {
+    path: '/api/platform/meter',
+    methods: ['POST'],
+    service: 'billing',
+    description: 'Usage meter writer (workers/storage/tunnels → usage_records)',
   },
   {
     path: '/api/action-gateway/mcp',
@@ -162,6 +169,7 @@ export interface OrchestrationCatalog {
   version: string;
   generatedAt: string;
   apiFirst: true;
+  plane: ReturnType<typeof getOrchestrationPlaneSummary>;
   mcp: {
     endpoint: string;
     protocol: 'json-rpc-2.0';
@@ -190,9 +198,10 @@ export function buildOrchestrationCatalog(): OrchestrationCatalog {
   const unexpectedMissing = missing.filter((n) => !allowedUnmapped.has(n));
 
   return {
-    version: '2026.12.1',
+    version: '2026.12.8',
     generatedAt: new Date().toISOString(),
     apiFirst: true,
+    plane: getOrchestrationPlaneSummary(),
     mcp: {
       endpoint: '/api/action-gateway/mcp',
       protocol: 'json-rpc-2.0',

@@ -2,7 +2,12 @@ import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
-import { isMasterAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
+import {
+  isMasterAdminFromAppMetadata,
+  normalizeAdminUsersRole,
+  resolveAdminRoleFromAppMetadata,
+  type AdminRole,
+} from '@/lib/billing/adminPrivilege';
 
 export interface AdminAuthResult {
   authorized: boolean;
@@ -10,6 +15,8 @@ export interface AdminAuthResult {
   status: number;
   supabaseAdmin: SupabaseClient | null;
   userId?: string | null;
+  /** Canonical staff role after app_metadata (+ optional admin_users) resolution. */
+  role?: AdminRole;
 }
 
 function safeCompare(a: string, b: string): boolean {
@@ -49,13 +56,14 @@ export async function verifyAdminRequest(request: Request): Promise<AdminAuthRes
     auth: { persistSession: false },
   });
 
-  // 1. Direct Secret Header Match (Timing-Safe)
+  // 1. Direct Secret Header Match (Timing-Safe) — treated as master for automation
   if (adminSecretHeader && configuredSecret && safeCompare(adminSecretHeader, configuredSecret)) {
     return {
       authorized: true,
       status: 200,
       supabaseAdmin,
       userId: 'admin-service-account',
+      role: 'master',
     };
   }
 
@@ -118,6 +126,18 @@ export async function verifyAdminRequest(request: Request): Promise<AdminAuthRes
         status: 200,
         supabaseAdmin,
         userId: user.id,
+        role: 'master',
+      };
+    }
+
+    const metadataRole = resolveAdminRoleFromAppMetadata(user);
+    if (metadataRole !== 'none') {
+      return {
+        authorized: true,
+        status: 200,
+        supabaseAdmin,
+        userId: user.id,
+        role: metadataRole,
       };
     }
 
@@ -128,12 +148,16 @@ export async function verifyAdminRequest(request: Request): Promise<AdminAuthRes
       .maybeSingle();
 
     if (adminRecord && adminRecord.is_active) {
-      return {
-        authorized: true,
-        status: 200,
-        supabaseAdmin,
-        userId: user.id,
-      };
+      const dbRole = normalizeAdminUsersRole(adminRecord.role);
+      if (dbRole !== 'none') {
+        return {
+          authorized: true,
+          status: 200,
+          supabaseAdmin,
+          userId: user.id,
+          role: dbRole,
+        };
+      }
     }
   } catch (err) {
     console.warn('Session admin check warning:', err);

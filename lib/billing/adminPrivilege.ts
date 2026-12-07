@@ -1,7 +1,209 @@
 /**
  * Admin privilege checks — app_metadata ONLY (AGENTS.md 2.2).
  * Pure helpers safe to unit-test without Next.js runtime.
+ *
+ * Multi-role RBAC (A-01):
+ *   master / superadmin / admin  → full control plane
+ *   billing_admin                → orders, invoices, refunds, payment settings
+ *   support_admin                → tickets, customer 360 read, password reset
+ *   ops_admin                    → nodes, provisioning, cloud resources, diagnostics
+ *   readonly_admin               → read-only dashboards / exports
+ *
+ * Privilege source remains GoTrue app_metadata (server-set). user_metadata is NEVER trusted.
  */
+
+export type AdminRole =
+  | 'master'
+  | 'billing_admin'
+  | 'support_admin'
+  | 'ops_admin'
+  | 'readonly_admin'
+  | 'none';
+
+/** Capability keys used by admin API action guards. */
+export type AdminPermission =
+  | 'admin.access'
+  | 'admin.read'
+  | 'admin.stats'
+  | 'admin.orders.read'
+  | 'admin.orders.write'
+  | 'admin.refund'
+  | 'admin.invoices.write'
+  | 'admin.payment_settings'
+  | 'admin.tickets.read'
+  | 'admin.tickets.write'
+  | 'admin.users.read'
+  | 'admin.users.suspend'
+  | 'admin.users.reset'
+  | 'admin.plans.write'
+  | 'admin.coupons.write'
+  | 'admin.services.write'
+  | 'admin.cloud.write'
+  | 'admin.nodes.write'
+  | 'admin.provision'
+  | 'admin.diagnostics'
+  | 'admin.site_settings'
+  | 'admin.integrations'
+  | 'admin.approvals'
+  | 'admin.activity'
+  | 'admin.export';
+
+const MASTER_ROLES = new Set(['superadmin', 'admin', 'master_admin', 'master']);
+
+const SCOPED_ROLE_ALIASES: Record<string, AdminRole> = {
+  billing: 'billing_admin',
+  billing_admin: 'billing_admin',
+  support: 'support_admin',
+  support_admin: 'support_admin',
+  ops: 'ops_admin',
+  ops_admin: 'ops_admin',
+  readonly: 'readonly_admin',
+  readonly_admin: 'readonly_admin',
+  viewer: 'readonly_admin',
+};
+
+const ROLE_PERMISSIONS: Record<Exclude<AdminRole, 'none'>, ReadonlySet<AdminPermission>> = {
+  master: new Set<AdminPermission>([
+    'admin.access',
+    'admin.read',
+    'admin.stats',
+    'admin.orders.read',
+    'admin.orders.write',
+    'admin.refund',
+    'admin.invoices.write',
+    'admin.payment_settings',
+    'admin.tickets.read',
+    'admin.tickets.write',
+    'admin.users.read',
+    'admin.users.suspend',
+    'admin.users.reset',
+    'admin.plans.write',
+    'admin.coupons.write',
+    'admin.services.write',
+    'admin.cloud.write',
+    'admin.nodes.write',
+    'admin.provision',
+    'admin.diagnostics',
+    'admin.site_settings',
+    'admin.integrations',
+    'admin.approvals',
+    'admin.activity',
+    'admin.export',
+  ]),
+  billing_admin: new Set<AdminPermission>([
+    'admin.access',
+    'admin.read',
+    'admin.stats',
+    'admin.orders.read',
+    'admin.orders.write',
+    'admin.refund',
+    'admin.invoices.write',
+    'admin.payment_settings',
+    'admin.users.read',
+    'admin.coupons.write',
+    'admin.activity',
+    'admin.export',
+  ]),
+  support_admin: new Set<AdminPermission>([
+    'admin.access',
+    'admin.read',
+    'admin.stats',
+    'admin.orders.read',
+    'admin.tickets.read',
+    'admin.tickets.write',
+    'admin.users.read',
+    'admin.users.reset',
+    'admin.activity',
+    'admin.export',
+  ]),
+  ops_admin: new Set<AdminPermission>([
+    'admin.access',
+    'admin.read',
+    'admin.stats',
+    'admin.orders.read',
+    'admin.services.write',
+    'admin.cloud.write',
+    'admin.nodes.write',
+    'admin.provision',
+    'admin.diagnostics',
+    'admin.activity',
+    'admin.export',
+  ]),
+  readonly_admin: new Set<AdminPermission>([
+    'admin.access',
+    'admin.read',
+    'admin.stats',
+    'admin.orders.read',
+    'admin.tickets.read',
+    'admin.users.read',
+    'admin.activity',
+    'admin.export',
+  ]),
+};
+
+/** Map admin API `action` strings → required permission. Unlisted actions require master. */
+export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
+  stats: 'admin.stats',
+  'get-orders': 'admin.orders.read',
+  'order-detail': 'admin.orders.read',
+  'get-tickets': 'admin.tickets.read',
+  'reply-ticket': 'admin.tickets.write',
+  'update-ticket': 'admin.tickets.write',
+  'get-invoices': 'admin.orders.read',
+  'update-invoice-status': 'admin.invoices.write',
+  'get-leads': 'admin.read',
+  'list-users': 'admin.users.read',
+  'get-user-detail': 'admin.users.read',
+  'suspend-user': 'admin.users.suspend',
+  'unsuspend-user': 'admin.users.suspend',
+  'force-logout-user': 'admin.users.suspend',
+  'send-password-reset': 'admin.users.reset',
+  'approve-order': 'admin.orders.write',
+  'sync-services': 'admin.services.write',
+  'refund-order': 'admin.refund',
+  'list-plans': 'admin.read',
+  'save-plan': 'admin.plans.write',
+  'delete-plan': 'admin.plans.write',
+  'list-addons': 'admin.read',
+  'save-addon': 'admin.plans.write',
+  'delete-addon': 'admin.plans.write',
+  'list-coupons': 'admin.read',
+  'save-coupon': 'admin.coupons.write',
+  'delete-coupon': 'admin.coupons.write',
+  'list-services': 'admin.read',
+  'list-cloud-resources': 'admin.read',
+  'update-cloud-resource': 'admin.cloud.write',
+  'delete-cloud-resource': 'admin.cloud.write',
+  'update-service': 'admin.services.write',
+  'get-payment-settings': 'admin.payment_settings',
+  'save-payment-settings': 'admin.payment_settings',
+  'get-site-settings': 'admin.site_settings',
+  'save-site-settings': 'admin.site_settings',
+  'get-provisioning-settings': 'admin.provision',
+  'save-provisioning-settings': 'admin.provision',
+  'get-integrations': 'admin.integrations',
+  'save-integrations': 'admin.integrations',
+  'get-nodes': 'admin.read',
+  'save-node': 'admin.nodes.write',
+  'delete-node': 'admin.nodes.write',
+  'test-node-connection': 'admin.nodes.write',
+  'bulk-update-orders': 'admin.orders.write',
+  'bulk-delete-orders': 'admin.orders.write',
+  'log-activity': 'admin.activity',
+  'get-activity-log': 'admin.activity',
+  'export-orders-csv': 'admin.export',
+  'global-search': 'admin.read',
+  'get-email-log': 'admin.read',
+  'get-transactions': 'admin.orders.read',
+  'update-transaction': 'admin.orders.write',
+  'create-manual-service': 'admin.provision',
+  'trigger-provision': 'admin.provision',
+  'admin-service-power': 'admin.services.write',
+  'test-backend-service': 'admin.diagnostics',
+  'repair-postgrest': 'admin.diagnostics',
+  'sync-catalog-plans': 'admin.plans.write',
+  'system-diagnostics': 'admin.diagnostics',
+};
 
 export function isMasterAdminFromAppMetadata(user: {
   email?: string | null;
@@ -11,9 +213,60 @@ export function isMasterAdminFromAppMetadata(user: {
   const role = user.app_metadata?.role;
   return (
     user.email?.toLowerCase() === masterAdminEmail ||
-    role === 'superadmin' ||
-    role === 'admin' ||
-    role === 'master_admin' ||
+    (typeof role === 'string' && MASTER_ROLES.has(role)) ||
     user.app_metadata?.claims_admin === true
   );
+}
+
+/**
+ * Any staff admin (master or scoped). Used by middleware for /admin UI + /api/admin gate.
+ * Scoped roles must still be set in app_metadata by GoTrue admin API.
+ */
+export function isStaffAdminFromAppMetadata(user: {
+  email?: string | null;
+  app_metadata?: Record<string, unknown> | null;
+}): boolean {
+  return resolveAdminRoleFromAppMetadata(user) !== 'none';
+}
+
+export function resolveAdminRoleFromAppMetadata(user: {
+  email?: string | null;
+  app_metadata?: Record<string, unknown> | null;
+}): AdminRole {
+  if (isMasterAdminFromAppMetadata(user)) return 'master';
+
+  const meta = user.app_metadata || {};
+  const raw =
+    (typeof meta.admin_role === 'string' && meta.admin_role) ||
+    (typeof meta.role === 'string' && meta.role) ||
+    '';
+
+  const normalized = raw.toLowerCase().trim();
+  if (!normalized) return 'none';
+  if (MASTER_ROLES.has(normalized)) return 'master';
+  return SCOPED_ROLE_ALIASES[normalized] || 'none';
+}
+
+/** Map DB `admin_users.role` into the canonical AdminRole set. */
+export function normalizeAdminUsersRole(dbRole: string | null | undefined): AdminRole {
+  if (!dbRole) return 'none';
+  const normalized = dbRole.toLowerCase().trim();
+  if (MASTER_ROLES.has(normalized) || normalized === 'admin') return 'master';
+  return SCOPED_ROLE_ALIASES[normalized] || 'none';
+}
+
+export function permissionsForRole(role: AdminRole): ReadonlySet<AdminPermission> {
+  if (role === 'none') return new Set();
+  return ROLE_PERMISSIONS[role];
+}
+
+export function canPerformAdminAction(role: AdminRole, action: string): boolean {
+  if (role === 'none') return false;
+  if (role === 'master') return true;
+  const required = ADMIN_ACTION_PERMISSIONS[action] || 'admin.approvals';
+  return permissionsForRole(role).has(required);
+}
+
+export function hasAdminPermission(role: AdminRole, permission: AdminPermission): boolean {
+  return permissionsForRole(role).has(permission);
 }

@@ -7,6 +7,8 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import { WorkerdClient } from '@/lib/workers/workerd';
+import { recordWorkerInvocations } from '@/lib/orchestration/usageMeter';
+import { createClient } from '@supabase/supabase-js';
 
 export interface WorkerBinding {
   type: string;
@@ -183,6 +185,27 @@ export async function POST(req: NextRequest) {
           status: 'running',
           updated_at: new Date().toISOString(),
         });
+
+        // A-03: deploy counts as one billable worker event (service-role writer)
+        try {
+          const serviceUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+          const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+          if (serviceUrl && serviceKey) {
+            const admin = createClient(serviceUrl, serviceKey, {
+              auth: { persistSession: false },
+            });
+            await recordWorkerInvocations(admin as never, {
+              userId: user.id,
+              requestCount: 1,
+              serviceId: workerId,
+            });
+          }
+        } catch (meterErr: unknown) {
+          console.warn(
+            '[Workers Route] usage meter notice:',
+            meterErr instanceof Error ? meterErr.message : meterErr
+          );
+        }
 
         const deployedWorker: Worker = {
           id: workerId,

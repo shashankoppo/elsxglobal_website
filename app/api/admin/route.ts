@@ -7,7 +7,13 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import crypto from 'crypto';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
-import { isMasterAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
+import {
+  canPerformAdminAction,
+  isMasterAdminFromAppMetadata,
+  normalizeAdminUsersRole,
+  resolveAdminRoleFromAppMetadata,
+  type AdminRole,
+} from '@/lib/billing/adminPrivilege';
 import { createRazorpayRefund } from '@/lib/billing/razorpayRefund';
 import {
   maskPaymentSettingsForAdmin,
@@ -160,11 +166,11 @@ export async function POST(request: Request) {
     }
 
     const isMasterAdmin = isMasterAdminFromAppMetadata(user);
+    let staffRole: AdminRole = resolveAdminRoleFromAppMetadata(user);
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
-    
-    if (!isMasterAdmin) {
-      // Verify admin role
+
+    if (!isMasterAdmin && staffRole === 'none') {
       const { data: adminUser } = await supabaseAdmin
         .from('admin_users')
         .select('role, is_active')
@@ -174,6 +180,22 @@ export async function POST(request: Request) {
       if (!adminUser || !adminUser.is_active) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
+      staffRole = normalizeAdminUsersRole(adminUser.role);
+      if (staffRole === 'none') {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
+
+    if (isMasterAdmin) {
+      staffRole = 'master';
+    }
+
+    // A-01: action-level RBAC (master bypasses; scoped roles need mapped permission)
+    if (typeof action === 'string' && !canPerformAdminAction(staffRole, action)) {
+      return NextResponse.json(
+        { error: 'Forbidden: insufficient admin role for this action' },
+        { status: 403 }
+      );
     }
 
     const logActivity = async (

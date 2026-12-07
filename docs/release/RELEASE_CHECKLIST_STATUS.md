@@ -44,10 +44,9 @@ See `docs/runbooks/RUNBOOK-002-deployment.md`:
 5. SMTP for GoTrue + order email  
 6. `npm run validate-prod` then `npm run smoke-test -- https://www.elsxglobal.com`
 
-## Explicitly post-launch
+## Explicitly post-launch / ops-only
 
-- Full claim remediation (legacy baseline debt)  
-- Metadata for 125 client-only pages  
-- Lighthouse + axe on prod  
+- Full claim remediation (legacy baseline debt — home/SEO hotspots cleaned)  
+- Lighthouse + axe on prod (after Coolify go-live)  
 - Auto-provisioning hypervisor nodes (`FULFILLMENT_MODE=auto`)  
-- Live status probes (page currently labeled simulated)  
+- Push 3 local commits + Coolify secrets/rebuild  

@@ -11,8 +11,18 @@ import Link from 'next/link';
 
 export default function AIGatewayPortalPage() {
   const [activeTab, setActiveTab] = useState<'overview' | 'playground' | 'providers' | 'routes' | 'cache' | 'analytics'>('overview');
-  const [apiKey] = useState('vh_live_9f83a8b27c1094ea');
+  const [apiKey, setApiKey] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/cloud/ai-gateway')
+      .then((r) => r.json())
+      .then((data) => {
+        const key = data.apiKey || data.data?.apiKey || data.key || null;
+        setApiKey(typeof key === 'string' && key.length > 0 ? key : null);
+      })
+      .catch(() => setApiKey(null));
+  }, []);
   const [testPrompt, setTestPrompt] = useState('Calculate total GST (18%) and server amortized cost for 5x Bare Metal EPYC r5 instances');
   const [selectedModel, setSelectedModel] = useState('gpt-4o');
   const [testResult, setTestResult] = useState<any>(null);
@@ -150,12 +160,15 @@ export default function AIGatewayPortalPage() {
               </div>
 
               <div className="p-4 rounded-2xl bg-ink-surface border border-hairline font-mono text-xs space-y-2">
-                <span className="text-text-muted-v4 text-[11px] block">Gateway Master Token</span>
+                <span className="text-text-muted-v4 text-[11px] block">Gateway API Key</span>
                 <div className="flex items-center justify-between bg-ink-surface-2 p-2 rounded-xl border border-hairline">
-                  <code className="text-green-400 truncate">vh_live_9f83••••••••••••••••</code>
+                  <code className="text-green-400 truncate">
+                    {apiKey ? `${apiKey.slice(0, 10)}••••••••` : 'No key issued — create one in Profile → API Keys'}
+                  </code>
                   <button
-                    onClick={() => handleCopy(apiKey)}
-                    className="text-signal hover:underline text-xs ml-2 font-medium flex items-center gap-1"
+                    onClick={() => apiKey && handleCopy(apiKey)}
+                    disabled={!apiKey}
+                    className="text-signal hover:underline text-xs ml-2 font-medium flex items-center gap-1 disabled:opacity-40"
                   >
                     {copiedKey ? <><Check className="h-3 w-3" /> Copied</> : 'Copy Key'}
                   </button>
@@ -166,23 +179,23 @@ export default function AIGatewayPortalPage() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <PanelCard className="p-4">
                 <span className="text-xs text-text-muted-v4">Requests Today</span>
-                <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">4.82M</p>
-                <span className="text-[11px] text-green-400 font-mono">+12% vs yesterday</span>
+                <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">—</p>
+                <span className="text-[11px] text-text-muted-v4 font-mono">Metered when usage writers are live</span>
               </PanelCard>
               <PanelCard className="p-4">
                 <span className="text-xs text-text-muted-v4">Cache Hit Rate</span>
-                <p className="text-2xl font-bold font-mono text-signal mt-1">48.2%</p>
-                <span className="text-[11px] text-text-muted-v4 font-mono">Semantic &amp; Exact</span>
+                <p className="text-2xl font-bold font-mono text-signal mt-1">—</p>
+                <span className="text-[11px] text-text-muted-v4 font-mono">No fabricated analytics</span>
               </PanelCard>
               <PanelCard className="p-4">
                 <span className="text-xs text-text-muted-v4">Cost Saved</span>
-                <p className="text-2xl font-bold font-mono text-green-400 mt-1">$482.10</p>
-                <span className="text-[11px] text-text-muted-v4 font-mono">Today via Caching</span>
+                <p className="text-2xl font-bold font-mono text-green-400 mt-1">—</p>
+                <span className="text-[11px] text-text-muted-v4 font-mono">Awaiting usage pipeline</span>
               </PanelCard>
               <PanelCard className="p-4">
                 <span className="text-xs text-text-muted-v4">Active Routes</span>
-                <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">6</p>
-                <span className="text-[11px] text-signal font-mono">Across 5 Providers</span>
+                <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">—</p>
+                <span className="text-[11px] text-text-muted-v4 font-mono">Configured providers only</span>
               </PanelCard>
             </div>
 
@@ -191,11 +204,11 @@ export default function AIGatewayPortalPage() {
                 <Zap className="h-4 w-4 text-signal" /> Quick Integration
               </h3>
               <p className="text-xs text-text-secondary-v4 mb-4">
-                VaultAI Gateway is fully OpenAI-compatible. Just drop in your gateway URL and master key.
+                VaultAI Gateway is OpenAI-compatible. Use your issued gateway key — never a demo token.
               </p>
               <div className="bg-ink-surface-2 p-4 rounded-xl border border-hairline font-mono text-xs overflow-x-auto relative">
                 <button
-                  onClick={() => handleCopy(`import OpenAI from 'openai';\nconst ai = new OpenAI({ \n  baseURL: 'https://ai.vaulthost.cloud/v1/openai', \n  apiKey: 'vh_live_9f83a8b27c1094ea' \n});`)}
+                  onClick={() => handleCopy(`import OpenAI from 'openai';\nconst ai = new OpenAI({\n  baseURL: 'https://ai.vaulthost.cloud/v1/openai',\n  apiKey: process.env.VAULTHOST_AI_KEY\n});`)}
                   className="absolute top-3 right-3 text-text-muted-v4 hover:text-text-primary-v4"
                 >
                   <Copy className="h-4 w-4" />
@@ -204,7 +217,7 @@ export default function AIGatewayPortalPage() {
                   <span className="text-purple-400">import</span> OpenAI <span className="text-purple-400">from</span> <span className="text-green-400">&apos;openai&apos;</span>;<br/><br/>
                   <span className="text-purple-400">const</span> ai = <span className="text-purple-400">new</span> OpenAI(&#123;<br/>
                   {'  '}baseURL: <span className="text-green-400">&apos;https://ai.vaulthost.cloud/v1/openai&apos;</span>,<br/>
-                  {'  '}apiKey: <span className="text-green-400">&apos;vh_live_9f83a8b27c1094ea&apos;</span><br/>
+                  {'  '}apiKey: process.env.VAULTHOST_AI_KEY<br/>
                   &#125;);
                 </pre>
               </div>

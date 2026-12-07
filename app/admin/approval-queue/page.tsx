@@ -14,7 +14,7 @@ export default function AdminApprovalQueuePage() {
   const [selectedReq, setSelectedReq] = useState<ApprovalRequest | null>(null);
   const [activeTab, setActiveTab] = useState<'pending' | 'history'>('pending');
   const [approvingId, setApprovingId] = useState<string | null>(null);
-  const [staff2FaToken, setStaff2FaToken] = useState('Admin@2026!');
+  const [staff2FaToken, setStaff2FaToken] = useState('');
   const [rejectionModalOpen, setRejectionModalOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);

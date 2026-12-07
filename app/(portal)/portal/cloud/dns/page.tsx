@@ -10,17 +10,9 @@ import { PanelCard } from '@/components/ui/panel-card';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 
-const INITIAL_RECORDS = [
-  { id: 'r-1', type: 'A', name: '@', content: '103.21.244.10', ttl: 'Auto', proxied: true },
-  { id: 'r-2', type: 'CNAME', name: 'www', content: 'elsxglobal.cloud', ttl: 'Auto', proxied: true },
-  { id: 'r-3', type: 'CNAME', name: 'api', content: 'api-gateway-proxy.vaulthost.workers.dev', ttl: 'Auto', proxied: true },
-  { id: 'r-4', type: 'MX', name: '@', content: 'mail.titan.email (Priority 10)', ttl: '3600', proxied: false },
-  { id: 'r-5', type: 'TXT', name: '@', content: 'v=spf1 include:spf.titan.email ~all', ttl: 'Auto', proxied: false },
-];
-
 export default function DNSManagementPage() {
-  const [selectedDomain, setSelectedDomain] = useState('elsxglobal.cloud');
-  const [records, setRecords] = useState(INITIAL_RECORDS);
+  const [selectedDomain, setSelectedDomain] = useState('');
+  const [records, setRecords] = useState<any[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newType, setNewType] = useState('A');
   const [newName, setNewName] = useState('');
@@ -36,8 +28,9 @@ export default function DNSManagementPage() {
     fetch('/api/cloud/dns')
       .then(res => res.json())
       .then(data => {
-        if (data.records && Array.isArray(data.records) && data.records.length > 0) {
-          const mapped = data.records.map((r: any) => ({
+        const list = data.records || data.data?.records || data.data || [];
+        if (Array.isArray(list)) {
+          const mapped = list.map((r: any) => ({
             id: r.id,
             type: r.type,
             name: r.name,
@@ -46,6 +39,7 @@ export default function DNSManagementPage() {
             proxied: Boolean(r.proxied),
           }));
           setRecords(mapped);
+          if (mapped[0]?.name) setSelectedDomain(String(mapped[0].name));
         }
       })
       .catch(() => {});

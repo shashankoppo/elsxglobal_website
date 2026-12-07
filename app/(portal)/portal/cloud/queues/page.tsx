@@ -22,14 +22,8 @@ interface QueueItem {
   dlx: string | null;
 }
 
-const INITIAL_QUEUES: QueueItem[] = [
-  { id: 'q-01', name: 'email-notifications', messages: 142, consumers: 3, messageRate: 12.4, durable: true, status: 'active', dlx: null },
-  { id: 'q-02', name: 'image-processing', messages: 891, consumers: 1, messageRate: 2.1, durable: true, status: 'active', dlx: 'email-notifications-dlq' },
-  { id: 'q-03', name: 'webhook-retries', messages: 23, consumers: 2, messageRate: 0.8, durable: true, status: 'active', dlx: null },
-];
-
 export default function QueuesManagementPage() {
-  const [queues, setQueues] = useState<QueueItem[]>(INITIAL_QUEUES);
+  const [queues, setQueues] = useState<QueueItem[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
@@ -42,7 +36,7 @@ export default function QueuesManagementPage() {
   const [newDlxName, setNewDlxName] = useState('');
 
   const [showPublishModal, setShowPublishModal] = useState(false);
-  const [publishQueueTarget, setPublishQueueTarget] = useState(INITIAL_QUEUES[0].name);
+  const [publishQueueTarget, setPublishQueueTarget] = useState('');
   const [publishMessageBody, setPublishMessageBody] = useState('{\n  "to": "user@example.com",\n  "template": "welcome",\n  "timestamp": 1729012800\n}');
   const [publishHeaders, setPublishHeaders] = useState('{"x-retry-count": "0", "x-source": "web-portal"}');
 

@@ -43,7 +43,7 @@ const TIERS = [
 ];
 
 const FAQS = [
-  { q: 'Is there a free tier?', a: 'Yes. The Starter plan is free forever with 1 vCPU, 512MB RAM, and 100GB bandwidth. No credit card required.' },
+  { q: 'Is there a free tier?', a: 'No. VaultHost is a premium platform — edge, storage, tunnels, and AI gateway start at paid Starter tiers. Choose a 1–5 month prepaid term, 6 or 12 months, or a monthly support retainer.' },
   { q: 'Can I switch plans later?', a: 'Absolutely. You can upgrade or downgrade at any time. Changes take effect immediately and are prorated.' },
   { q: 'What does annual billing save?', a: 'Annual billing gives you 20% off compared to monthly. The discount is applied automatically.' },
   { q: 'Is AI-Ops included?', a: 'AI-Ops is included in Professional, Enterprise, and Infinite tiers. It is not available on Starter.' },
@@ -154,7 +154,7 @@ export default function PricingPage() {
                         tier.popular ? 'v4-btn-primary' : 'v4-btn-secondary'
                       }`}
                     >
-                      {price === 0 ? 'Start Free' : price === null ? 'Contact Sales' : 'Get Started'}
+                      {price === null ? 'Contact Sales' : 'Get Started'}
                     </Link>
                   </PanelCard>
                 </div>

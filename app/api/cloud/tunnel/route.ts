@@ -20,30 +20,8 @@ export interface Tunnel {
   connectedAt?: string;
 }
 
-let fallbackTunnels: Tunnel[] = [
-  {
-    id: 'tun-001',
-    name: 'dev-api-tunnel',
-    status: 'connected',
-    protocol: 'http',
-    subdomain: 'dev-api',
-    target: 'http://localhost:3000',
-    publicUrl: 'https://dev-api.vaulthost.cloud',
-    connectedAt: '2026-03-01T10:00:00Z',
-    token: 'vh_tun_tok_live_8a92f0c1',
-  },
-  {
-    id: 'tun-002',
-    name: 'grafana-metrics',
-    status: 'connected',
-    protocol: 'http',
-    subdomain: 'metrics-edge',
-    target: 'http://localhost:9090',
-    publicUrl: 'https://metrics-edge.vaulthost.cloud',
-    connectedAt: '2026-03-10T14:30:00Z',
-    token: 'vh_tun_tok_live_7b81e3d4',
-  },
-];
+/** In-memory only for same-request create echo when DB insert fails — never seed demo tunnels. */
+let fallbackTunnels: Tunnel[] = [];
 
 function generateFrpcConfig(tunnelName: string, protocol: string, token: string, subdomain?: string): string {
   return `[common]
@@ -64,14 +42,14 @@ export async function GET(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
 
-    let tunnels = fallbackTunnels;
+    let tunnels: Tunnel[] = [];
     try {
       const { data: dbTunnels, error } = await supabase
         .from('cloud_tunnels')
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (!error && dbTunnels && dbTunnels.length > 0) {
+      if (!error && dbTunnels) {
         tunnels = dbTunnels.map((t: any) => ({
           id: t.id,
           name: t.name,

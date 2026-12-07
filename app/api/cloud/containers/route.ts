@@ -30,78 +30,21 @@ export interface ContainerNamespace {
   createdAt: string;
 }
 
-let fallbackNamespaces: ContainerNamespace[] = [
-  {
-    id: 'ns-001',
-    name: 'production-workloads',
-    status: 'active',
-    cluster: 'k3s-edge-bom1',
-    region: 'Mumbai, India (ap-south)',
-    deployments: [
-      {
-        id: 'dep-01',
-        name: 'payment-service',
-        image: 'vaulthost/payment-service:v2.4.1',
-        replicas: 4,
-        availableReplicas: 4,
-        port: 8080,
-        domain: 'pay.internal.vaulthost.cloud',
-        cpu: '500m',
-        memory: '512Mi',
-        status: 'running',
-      },
-      {
-        id: 'dep-02',
-        name: 'notification-worker',
-        image: 'vaulthost/notifier:v1.1.0',
-        replicas: 2,
-        availableReplicas: 2,
-        port: 3000,
-        domain: 'notifier.internal.vaulthost.cloud',
-        cpu: '250m',
-        memory: '256Mi',
-        status: 'running',
-      },
-    ],
-    createdAt: '2026-01-15T08:00:00Z',
-  },
-  {
-    id: 'ns-002',
-    name: 'staging-microservices',
-    status: 'active',
-    cluster: 'k3s-edge-del1',
-    region: 'Delhi, India (ap-north)',
-    deployments: [
-      {
-        id: 'dep-03',
-        name: 'auth-gateway-stage',
-        image: 'vaulthost/auth:v3.0.0-rc2',
-        replicas: 1,
-        availableReplicas: 1,
-        port: 4000,
-        domain: 'auth-stage.internal.vaulthost.cloud',
-        cpu: '250m',
-        memory: '256Mi',
-        status: 'running',
-      },
-    ],
-    createdAt: '2026-02-20T11:30:00Z',
-  },
-];
+let fallbackNamespaces: ContainerNamespace[] = [];
 
 export async function GET(req: NextRequest) {
   try {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
 
-    let namespaces = fallbackNamespaces;
+    let namespaces: ContainerNamespace[] = [];
     try {
       const { data: dbContainers, error } = await supabase
         .from('cloud_containers')
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (!error && dbContainers && dbContainers.length > 0) {
+      if (!error && dbContainers) {
         namespaces = dbContainers.map((c: any) => ({
           id: c.id,
           name: c.name || c.namespace,

@@ -24,42 +24,9 @@ interface BucketItem {
   publicAccess: boolean;
 }
 
-const INITIAL_BUCKETS: BucketItem[] = [
-  {
-    id: 'b-01',
-    name: 'production-media-assets',
-    region: 'Auto (Anycast Edge)',
-    objects: '1,420,500',
-    size: '34.2 GB',
-    egressCost: '₹0.00 (Zero Egress)',
-    created: '2026-06-15',
-    publicAccess: true
-  },
-  {
-    id: 'b-02',
-    name: 'ai-training-embeddings',
-    region: 'Auto (Anycast Edge)',
-    objects: '2,400',
-    size: '12.4 GB',
-    egressCost: '₹0.00 (Zero Egress)',
-    created: '2026-07-20',
-    publicAccess: false
-  },
-  {
-    id: 'b-03',
-    name: 'database-automated-backups',
-    region: 'Auto (Anycast Edge)',
-    objects: '96',
-    size: '2.0 GB',
-    egressCost: '₹0.00 (Zero Egress)',
-    created: '2026-08-01',
-    publicAccess: false
-  },
-];
-
 export default function StorageManagementPage() {
-  const [buckets, setBuckets] = useState<BucketItem[]>(INITIAL_BUCKETS);
-  const [selectedBucket, setSelectedBucket] = useState<BucketItem | null>(INITIAL_BUCKETS[0]);
+  const [buckets, setBuckets] = useState<BucketItem[]>([]);
+  const [selectedBucket, setSelectedBucket] = useState<BucketItem | null>(null);
   const [search, setSearch] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showKeysModal, setShowKeysModal] = useState(false);
@@ -85,21 +52,28 @@ export default function StorageManagementPage() {
       const res = await fetch('/api/cloud/storage');
       if (res.ok) {
         const json = await res.json();
-        if (json.buckets && json.buckets.length > 0) {
-          setBuckets(json.buckets.map((b: any) => ({
+        const list = json.buckets || json.data?.buckets || json.data || [];
+        if (Array.isArray(list)) {
+          const mapped = list.map((b: any) => ({
             ...b,
-            size: `${b.sizeGb} GB`,
-            objects: b.objects.toLocaleString(),
+            size: b.sizeGb != null ? `${b.sizeGb} GB` : (b.size || '—'),
+            objects: typeof b.objects === 'number' ? b.objects.toLocaleString() : (b.objects ?? '—'),
             egressCost: '₹0.00 (Zero Egress)',
-          })));
-          if (!selectedBucket) setSelectedBucket(json.buckets[0]);
+          }));
+          setBuckets(mapped);
+          setSelectedBucket(mapped[0] || null);
+        } else {
+          setBuckets([]);
+          setSelectedBucket(null);
         }
-        if (json.credentials) {
-          setCredentials(json.credentials);
-        }
+        if (json.credentials) setCredentials(json.credentials);
+      } else {
+        setBuckets([]);
+        setSelectedBucket(null);
       }
     } catch {
-      // Fallback
+      setBuckets([]);
+      setSelectedBucket(null);
     }
   };
 

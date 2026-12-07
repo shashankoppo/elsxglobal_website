@@ -818,12 +818,14 @@ export function UsersTab({
 // ─── TICKETS ─────────────────────────────────────────────────
 export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter, setStatusFilter, actionLoading, updateTicketStatus, admin, showToast, statusColors }: {
   tickets: Record<string, unknown>[]; searchQuery: string; setSearchQuery: (v: string) => void; statusFilter: string; setStatusFilter: (v: string) => void;
-  actionLoading: string | null; updateTicketStatus: (id: string, s: string) => void; admin: { email: string; name: string } | null; showToast: (t: 'success' | 'error', m: string) => void; statusColors: Record<string, string>;
+  actionLoading: string | null; updateTicketStatus: (id: string, s: string, extra?: Record<string, string>) => void; admin: { email: string; name: string } | null; showToast: (t: 'success' | 'error', m: string) => void; statusColors: Record<string, string>;
 }) {
   const [expandedTicket, setExpandedTicket] = useState<string | null>(null);
   const [ticketReplies, setTicketReplies] = useState<Record<string, unknown>[]>([]);
   const [replyText, setReplyText] = useState('');
   const [replyLoading, setReplyLoading] = useState(false);
+  const [assignDraft, setAssignDraft] = useState<Record<string, string>>({});
+  const [notesDraft, setNotesDraft] = useState<Record<string, string>>({});
 
   const loadTicketReplies = async (ticketId: string) => {
     const supabase = createClient();
@@ -846,7 +848,11 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
   };
 
   const filteredTickets = tickets.filter((t) => {
-    const matchesSearch = !searchQuery || (t.subject as string)?.toLowerCase().includes(searchQuery.toLowerCase());
+    const q = searchQuery.toLowerCase();
+    const matchesSearch = !searchQuery
+      || (t.subject as string)?.toLowerCase().includes(q)
+      || (t.user_email as string)?.toLowerCase().includes(q)
+      || (t.assigned_to as string)?.toLowerCase().includes(q);
     const matchesStatus = statusFilter === 'all' || t.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -856,17 +862,17 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
       <div className="flex items-center justify-between pb-4 border-b border-border/50">
         <div>
           <h1 className="text-xl font-semibold text-foreground">Support Queue</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Triage, reply, and resolve customer tickets</p>
+          <p className="text-[13px] text-muted-foreground mt-1">Assign owners, set priority, keep internal notes, reply, and close with auditability</p>
         </div>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Filter by subject..." className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
+          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Filter by subject, email, or assignee..." className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
         </div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-foreground w-[160px]">
-          <option value="all">All Statuses</option><option value="open">Open</option><option value="pending">Pending</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
+          <option value="all">All Statuses</option><option value="open">Open</option><option value="pending">Pending</option><option value="answered">Answered</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
         </select>
       </div>
 
@@ -889,8 +895,22 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
               </div>
 
               <div className="flex items-center gap-1.5 px-3 pb-3 flex-wrap">
+                <select
+                  value={(ticket.priority as string) || 'normal'}
+                  onChange={(e) => updateTicketStatus(ticket.id as string, ticket.status as string, { priority: e.target.value })}
+                  className="px-2 py-1 rounded text-[10px] uppercase tracking-wider bg-background border border-border"
+                  disabled={actionLoading === ticket.id}
+                >
+                  <option value="low">Low</option>
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
                 {ticket.status !== 'resolved' && ticket.status !== 'closed' && (
                   <>
+                    <button onClick={() => updateTicketStatus(ticket.id as string, 'pending')} disabled={actionLoading === ticket.id} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 transition-colors">
+                      Pending
+                    </button>
                     <button onClick={() => updateTicketStatus(ticket.id as string, 'resolved')} disabled={actionLoading === ticket.id} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-green-500/10 text-green-600 hover:bg-green-500/20 transition-colors">
                       {actionLoading === ticket.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}Resolve
                     </button>
@@ -899,19 +919,63 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                     </button>
                   </>
                 )}
-                {ticket.status === 'resolved' && (
+                {(ticket.status === 'resolved' || ticket.status === 'closed') && (
                   <button onClick={() => updateTicketStatus(ticket.id as string, 'open')} disabled={actionLoading === ticket.id} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 transition-colors">
                     <RefreshCw className="h-3 w-3" />Reopen
                   </button>
                 )}
                 <button onClick={() => handleTicketExpand(ticket.id as string)} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-primary/10 text-primary hover:bg-primary/20 transition-colors ml-auto">
                   {expandedTicket === ticket.id ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-                  <MessageSquare className="h-3 w-3" />Thread
+                  <MessageSquare className="h-3 w-3" />Ops detail
                 </button>
               </div>
 
               {expandedTicket === ticket.id && (
-                <div className="px-3 pb-3 pt-2 border-t border-border/50 space-y-2">
+                <div className="px-3 pb-3 pt-2 border-t border-border/50 space-y-3">
+                  <div className="grid sm:grid-cols-2 gap-2 text-[12px]">
+                    <div className="rounded-md border border-border/60 p-2 space-y-1">
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Customer</p>
+                      <p className="font-mono text-[11px]">{(ticket.user_email as string) || (ticket.user_id as string)?.slice(0, 8) || '—'}</p>
+                      <p className="text-muted-foreground line-clamp-3">{ticket.description as string}</p>
+                    </div>
+                    <div className="rounded-md border border-border/60 p-2 space-y-2">
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Assignment &amp; notes</p>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          placeholder="Assignee email"
+                          value={assignDraft[ticket.id as string] ?? ((ticket.assigned_to as string) || '')}
+                          onChange={(e) => setAssignDraft((d) => ({ ...d, [ticket.id as string]: e.target.value }))}
+                          className="flex-1 px-2 py-1 rounded-md bg-background border border-border text-[12px]"
+                        />
+                        <button
+                          type="button"
+                          className="px-2 py-1 rounded-md bg-muted text-[10px] font-semibold uppercase"
+                          onClick={() => updateTicketStatus(ticket.id as string, ticket.status as string, {
+                            assigned_to: assignDraft[ticket.id as string] ?? admin?.email ?? '',
+                          })}
+                        >
+                          Save
+                        </button>
+                      </div>
+                      <textarea
+                        rows={2}
+                        placeholder="Internal ops notes (not visible to customer)"
+                        value={notesDraft[ticket.id as string] ?? ((ticket.internal_notes as string) || '')}
+                        onChange={(e) => setNotesDraft((d) => ({ ...d, [ticket.id as string]: e.target.value }))}
+                        className="w-full px-2 py-1 rounded-md bg-background border border-border text-[12px]"
+                      />
+                      <button
+                        type="button"
+                        className="px-2 py-1 rounded-md bg-primary/10 text-primary text-[10px] font-semibold uppercase"
+                        onClick={() => updateTicketStatus(ticket.id as string, ticket.status as string, {
+                          internal_notes: notesDraft[ticket.id as string] ?? '',
+                        })}
+                      >
+                        Save notes
+                      </button>
+                    </div>
+                  </div>
                   <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
                     {ticketReplies.length > 0 ? ticketReplies.map((reply) => (
                       <div key={reply.id as string} className={`flex ${reply.sender_type === 'admin' ? 'justify-end' : 'justify-start'}`}>

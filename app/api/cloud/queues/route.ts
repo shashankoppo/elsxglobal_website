@@ -19,30 +19,7 @@ export interface CloudQueue {
   createdAt: string;
 }
 
-let fallbackQueues: CloudQueue[] = [
-  {
-    id: 'queue-001',
-    name: 'order-processing-queue',
-    messagesAvailable: 142,
-    messagesInFlight: 8,
-    messagesDelayed: 0,
-    deliveryDelaySeconds: 0,
-    maxRetries: 3,
-    deadLetterQueue: 'order-processing-dlq',
-    createdAt: '2026-02-01T08:00:00Z',
-  },
-  {
-    id: 'queue-002',
-    name: 'email-dispatch-queue',
-    messagesAvailable: 28,
-    messagesInFlight: 4,
-    messagesDelayed: 12,
-    deliveryDelaySeconds: 60,
-    maxRetries: 5,
-    deadLetterQueue: 'email-dispatch-dlq',
-    createdAt: '2026-02-15T14:00:00Z',
-  },
-];
+let fallbackQueues: CloudQueue[] = [];
 
 export async function GET(req: NextRequest) {
   try {
@@ -52,7 +29,7 @@ export async function GET(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
 
-    let queues = fallbackQueues;
+    let queues: CloudQueue[] = [];
     try {
       const { data: dbQueues, error } = await supabase
         .from('cloud_queues')

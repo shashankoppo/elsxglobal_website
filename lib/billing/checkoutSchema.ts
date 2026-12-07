@@ -5,6 +5,8 @@ export const checkoutSchema = z.object({
   planName: z.string().min(1, 'planName is required'),
   planTier: z.string().optional().default('cloud'),
   billingCycle: z.enum(['pay_as_you_go', 'payg', 'monthly', 'semi_annual', 'annual']).default('monthly'),
+  /** Prepaid months when billingCycle is monthly (1–5). Ignored for 6/12/PAYG. */
+  termMonths: z.coerce.number().int().min(1).max(5).optional().default(1),
   domain: z.string()
     .regex(/^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/, 'Invalid domain name format')
     .optional()

@@ -173,7 +173,7 @@ export function EnterpriseNavbarV4() {
               href="/vaulthost"
               className="inline-flex items-center gap-1 px-3 py-2 rounded-btn v4-btn-primary text-sm v4-focus-ring whitespace-nowrap"
             >
-              <span className="hidden sm:inline">Start Free</span>
+              <span className="hidden sm:inline">Get Started</span>
               <span className="sm:hidden">Start</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -288,7 +288,7 @@ export function EnterpriseNavbarV4() {
                 className="flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl text-sm font-bold mt-2"
                 style={{ background: 'hsl(var(--v4-signal))', color: 'hsl(215,35%,6%)' }}
               >
-                Start Free <ArrowRight className="h-4 w-4" />
+                Get Started <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           </div>

@@ -219,7 +219,9 @@ export async function fulfillOrder(
     } else if (order.billing_cycle === 'semi_annual') {
       renewalDate.setMonth(renewalDate.getMonth() + 6);
     } else {
-      renewalDate.setMonth(renewalDate.getMonth() + 1);
+      // Monthly prepaid: honour term_months (1–5); default 1
+      const months = Math.min(5, Math.max(1, Number(order.term_months) || 1));
+      renewalDate.setMonth(renewalDate.getMonth() + months);
     }
 
     // Check if a service record already exists for this order (idempotency)

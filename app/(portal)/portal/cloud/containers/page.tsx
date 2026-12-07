@@ -25,13 +25,8 @@ interface ContainerNamespaceItem {
   createdAt: string;
 }
 
-const INITIAL_CONTAINERS: ContainerNamespaceItem[] = [
-  { id: 'ns-01', displayName: 'Production App', namespace: 'tenant-prod-01', plan: 'Pro', status: 'active', cpuUsed: '1.2', cpuLimit: '8', memUsed: '2.4', memLimit: '16', pods: 4, region: 'Mumbai, India (ap-south)', createdAt: '2026-09-01' },
-  { id: 'ns-02', displayName: 'Staging Env', namespace: 'tenant-stg-01', plan: 'Starter', status: 'active', cpuUsed: '0.4', cpuLimit: '2', memUsed: '0.8', memLimit: '4', pods: 1, region: 'Delhi, India (ap-north)', createdAt: '2026-10-15' },
-];
-
 export default function ContainersManagementPage() {
-  const [containers, setContainers] = useState<ContainerNamespaceItem[]>(INITIAL_CONTAINERS);
+  const [containers, setContainers] = useState<ContainerNamespaceItem[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
 

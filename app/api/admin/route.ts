@@ -330,9 +330,52 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (action === 'update-ticket') {
+      const { ticketId, status, priority, assigned_to, internal_notes, category } = payload;
+      if (!ticketId) return NextResponse.json({ error: 'ticketId required' }, { status: 400 });
+      const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (typeof status === 'string' && status.trim()) updates.status = status.trim();
+      if (typeof priority === 'string' && priority.trim()) updates.priority = priority.trim();
+      if (typeof assigned_to === 'string') updates.assigned_to = assigned_to.trim() || null;
+      if (typeof internal_notes === 'string') updates.internal_notes = internal_notes;
+      if (typeof category === 'string') updates.category = category.trim() || null;
+      const { data, error } = await supabaseAdmin
+        .from('support_tickets')
+        .update(updates)
+        .eq('id', ticketId)
+        .select('*')
+        .maybeSingle();
+      if (error) throw error;
+      return NextResponse.json({ ok: true, data });
+    }
+
     if (action === 'get-invoices') {
       const data = await resilientList(supabaseAdmin, 'hosting_invoices', 'created_at', false, 50);
       return NextResponse.json({ data });
+    }
+
+    if (action === 'update-invoice-status') {
+      const { invoiceId, status } = payload;
+      if (!invoiceId || !status) {
+        return NextResponse.json({ error: 'invoiceId and status required' }, { status: 400 });
+      }
+      const allowed = ['draft', 'unpaid', 'paid', 'void', 'overdue', 'cancelled'];
+      if (!allowed.includes(status)) {
+        return NextResponse.json({ error: 'Invalid invoice status' }, { status: 400 });
+      }
+      const updates: Record<string, unknown> = {
+        status,
+        updated_at: new Date().toISOString(),
+      };
+      if (status === 'paid') updates.paid_at = new Date().toISOString();
+      const { data, error } = await supabaseAdmin
+        .from('hosting_invoices')
+        .update(updates)
+        .eq('id', invoiceId)
+        .select('*')
+        .maybeSingle();
+      if (error) throw error;
+      return NextResponse.json({ ok: true, data });
     }
 
     if (action === 'get-leads') {
@@ -883,7 +926,65 @@ export async function POST(request: Request) {
       const data = await resilientList(supabaseAdmin, 'hosting_services', 'created_at', false);
       return NextResponse.json({ data });
     }
-    
+
+    const CLOUD_RESOURCE_TABLES: Record<string, string> = {
+      workers: 'cloud_workers',
+      storage: 'cloud_storage_buckets',
+      dns_zones: 'cloud_dns_zones',
+      dns_records: 'cloud_dns_records',
+      tunnels: 'cloud_tunnels',
+      containers: 'cloud_containers',
+      databases: 'cloud_databases',
+      pages: 'cloud_pages_projects',
+      kv: 'cloud_kv_namespaces',
+      queues: 'cloud_queues',
+      ai_providers: 'cloud_ai_providers',
+      hosting_services: 'hosting_services',
+    };
+
+    if (action === 'list-cloud-resources') {
+      const resource = String(payload.resource || '');
+      const table = CLOUD_RESOURCE_TABLES[resource];
+      if (!table) return NextResponse.json({ error: 'Unknown cloud resource' }, { status: 400 });
+      try {
+        const data = await resilientList(supabaseAdmin, table, 'created_at', false, 200);
+        return NextResponse.json({ data: data || [] });
+      } catch {
+        return NextResponse.json({ data: [] });
+      }
+    }
+
+    if (action === 'update-cloud-resource') {
+      const resource = String(payload.resource || '');
+      const table = CLOUD_RESOURCE_TABLES[resource];
+      const id = payload.id;
+      const updates = payload.updates && typeof payload.updates === 'object' ? payload.updates : null;
+      if (!table || !id || !updates) {
+        return NextResponse.json({ error: 'resource, id, and updates required' }, { status: 400 });
+      }
+      const safe: Record<string, unknown> = {};
+      if (typeof (updates as { status?: unknown }).status === 'string') {
+        safe.status = (updates as { status: string }).status;
+      }
+      if (Object.keys(safe).length === 0) {
+        return NextResponse.json({ error: 'No allowed fields to update' }, { status: 400 });
+      }
+      safe.updated_at = new Date().toISOString();
+      const { data, error } = await supabaseAdmin.from(table).update(safe).eq('id', id).select('*').maybeSingle();
+      if (error) throw error;
+      return NextResponse.json({ ok: true, data });
+    }
+
+    if (action === 'delete-cloud-resource') {
+      const resource = String(payload.resource || '');
+      const table = CLOUD_RESOURCE_TABLES[resource];
+      const id = payload.id;
+      if (!table || !id) return NextResponse.json({ error: 'resource and id required' }, { status: 400 });
+      const { error } = await supabaseAdmin.from(table).delete().eq('id', id);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
     if (action === 'update-service') {
       const validatedPayload = updateServiceSchema.parse(payload);
       const { serviceId, action: _action, ...updates } = validatedPayload;

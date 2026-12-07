@@ -10,49 +10,13 @@ import { PanelCard } from '@/components/ui/panel-card';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 
-const INITIAL_WORKERS = [
-  {
-    id: 'w-01',
-    name: 'api-gateway-proxy',
-    route: 'api.mycompany.com/*',
-    requests24h: '840,210',
-    latencyP95: '2.4ms',
-    errorRate: '0.01%',
-    status: 'Active',
-    lastDeployed: '4 hours ago',
-    envVars: 3,
-  },
-  {
-    id: 'w-02',
-    name: 'geo-auth-middleware',
-    route: 'auth.mycompany.com/verify',
-    requests24h: '392,100',
-    latencyP95: '1.8ms',
-    errorRate: '0.00%',
-    status: 'Active',
-    lastDeployed: '2 days ago',
-    envVars: 2,
-  },
-  {
-    id: 'w-03',
-    name: 'dynamic-image-optimizer',
-    route: 'cdn.mycompany.com/images/*',
-    requests24h: '188,530',
-    latencyP95: '4.2ms',
-    errorRate: '0.03%',
-    status: 'Active',
-    lastDeployed: '5 days ago',
-    envVars: 1,
-  },
-];
-
 export default function WorkersManagementPage() {
-  const [workers, setWorkers] = useState(INITIAL_WORKERS);
+  const [workers, setWorkers] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newWorkerName, setNewWorkerName] = useState('');
   const [newWorkerTemplate, setNewWorkerTemplate] = useState('api');
-  const [selectedWorker, setSelectedWorker] = useState<any>(INITIAL_WORKERS[0]);
+  const [selectedWorker, setSelectedWorker] = useState<any>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [gatewayModalOpen, setGatewayModalOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
@@ -65,20 +29,21 @@ export default function WorkersManagementPage() {
     fetch('/api/cloud/workers')
       .then(res => res.json())
       .then(data => {
-        if (data.workers && Array.isArray(data.workers) && data.workers.length > 0) {
-          const mapped = data.workers.map((w: any) => ({
+        const list = data.workers || data.data?.workers || data.data || [];
+        if (Array.isArray(list)) {
+          const mapped = list.map((w: any) => ({
             id: w.id,
             name: w.name,
-            route: w.route_pattern || `${w.name}.edge.vaulthost.cloud/*`,
-            requests24h: '1.24M',
-            latencyP95: `${w.execution_duration_ms || 2.4}ms`,
-            errorRate: '0.01%',
-            status: w.status === 'suspended' ? 'Suspended' : 'Active',
-            lastDeployed: 'Recently',
-            envVars: 2,
+            route: w.route_pattern || w.route || `${w.name}.edge.vaulthost.cloud/*`,
+            requests24h: w.requests_24h != null ? String(w.requests_24h) : '—',
+            latencyP95: w.execution_duration_ms != null ? `${w.execution_duration_ms}ms` : '—',
+            errorRate: w.error_rate != null ? String(w.error_rate) : '—',
+            status: w.status === 'suspended' ? 'Suspended' : (w.status || 'Active'),
+            lastDeployed: w.deployed_at || w.updated_at || '—',
+            envVars: w.env_vars ? Object.keys(w.env_vars).length : 0,
           }));
           setWorkers(mapped);
-          setSelectedWorker(mapped[0]);
+          setSelectedWorker(mapped[0] || null);
         }
       })
       .catch(() => {});

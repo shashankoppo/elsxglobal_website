@@ -15,8 +15,10 @@ import {
   calculateCheckoutTotals,
   calculateCustomComputeMonthly,
   CYCLE_CONFIG as cycleConfig,
+  MONTHLY_TERM_OPTIONS,
   normalizeCycle,
   type CanonicalBillingCycle as BillingCycle,
+  type MonthlyTermMonths,
 } from '@/lib/billing/pricingMath';
 
 interface Plan {
@@ -36,6 +38,7 @@ export function CheckoutClient() {
 
   const [plan, setPlan] = useState<Plan | null>(null);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const [termMonths, setTermMonths] = useState<MonthlyTermMonths>(1);
   const [loading, setLoading] = useState(true);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [domain, setDomain] = useState('');
@@ -182,6 +185,7 @@ export function CheckoutClient() {
     panelMonthly: panelPrice,
     addonMonthlyTotal: addonTotal,
     billingCycle,
+    termMonths,
     planTier: plan?.tier,
     coupon,
     availableCreditInr: walletBalanceInr,
@@ -220,7 +224,7 @@ export function CheckoutClient() {
   useEffect(() => {
     setOrderId(null);
     setFulfilledImmediately(false);
-  }, [planId, billingCycle, panel, includeGst, useCredits, coupon?.code, addonsKey]);
+  }, [planId, billingCycle, termMonths, panel, includeGst, useCredits, coupon?.code, addonsKey]);
 
   const handleCreateOrder = async () => {
     if (!user) {
@@ -244,6 +248,7 @@ export function CheckoutClient() {
           planName: plan.name,
           planTier: plan.tier,
           billingCycle,
+          termMonths: billingCycle === 'monthly' ? termMonths : undefined,
           domain,
           os,
           panel,
@@ -831,13 +836,38 @@ export function CheckoutClient() {
                       Pay As You Go authorizes a 30-day prepaid cap (₹{math.subtotalBeforeCoupon.toLocaleString('en-IN')}). Usage meters at <span className="font-mono text-foreground">₹{math.hourlyRate}/hr</span>; unused balance stays in your wallet.
                     </p>
                   )}
+                  {billingCycle === 'monthly' && (
+                    <div className="mt-3">
+                      <label className="text-sm font-medium mb-2 block">Prepaid term (1–5 months)</label>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {MONTHLY_TERM_OPTIONS.map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setTermMonths(m)}
+                            className={`p-2 rounded-lg border-2 text-center transition-all ${
+                              termMonths === m
+                                ? 'border-primary bg-primary/10 shadow-sm'
+                                : 'border-border/60 hover:border-border'
+                            }`}
+                          >
+                            <p className="text-xs font-semibold">{m}</p>
+                            <p className="text-[10px] text-muted-foreground">{m === 1 ? 'mo' : 'mos'}</p>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-2">
+                        You pay for {termMonths} month{termMonths > 1 ? 's' : ''} upfront at the monthly rate (no 6/12 discount). Service renews after {termMonths} month{termMonths > 1 ? 's' : ''}.
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
               {/* Price breakdown */}
               <div className="space-y-2 mb-4 pb-4 border-b border-border">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Base ({math.isFixedAnnualProduct ? '1 Year' : cycle.label})</span>
+                  <span className="text-muted-foreground">Base ({math.isFixedAnnualProduct ? '1 Year' : billingCycle === 'monthly' ? `${termMonths} mo` : cycle.label})</span>
                   <span>
                     {billingCycle === 'pay_as_you_go' && !math.isFixedAnnualProduct
                       ? `₹${math.hourlyRate}/hr (cap ₹${math.baseTermAmount.toLocaleString('en-IN')})`

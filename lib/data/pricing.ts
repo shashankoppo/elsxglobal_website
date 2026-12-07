@@ -43,7 +43,7 @@ export const hostingTiers: HostingTier[] = [
     ],
     features: [
       { label: 'NVMe SSD Storage', description: 'All shared plans use NVMe SSD storage for 10x faster I/O than traditional SSDs.' },
-      { label: 'Free CDN', description: 'Global CDN included on all plans for faster page loads worldwide.' },
+      { label: 'CDN included', description: 'Global CDN included on paid hosting plans for faster page loads worldwide.' },
       { label: 'Unlimited Bandwidth', description: 'No bandwidth caps on Business and Enterprise plans.' },
       { label: '1-Click Installer', description: 'Install WordPress, Joomla, Drupal, and 400+ apps with one click.' },
     ],

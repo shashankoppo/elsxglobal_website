@@ -8,33 +8,8 @@ import {
 } from 'lucide-react';
 import { PanelCard } from '@/components/ui/panel-card';
 
-const INITIAL_TUNNELS = [
-  {
-    id: 'tun-01',
-    name: 'homelab-k8s-ingress',
-    hostname: 'k8s.elsxglobal.cloud',
-    localTarget: 'http://localhost:8080',
-    status: 'ONLINE',
-    uptime: '14 days',
-    connections: 4,
-    token: 'vh_tun_tok_live_8a92f0c1',
-    created: '2026-08-10'
-  },
-  {
-    id: 'tun-02',
-    name: 'internal-crm-backend',
-    hostname: 'crm.elsxglobal.cloud',
-    localTarget: 'http://192.168.1.45:3000',
-    status: 'ONLINE',
-    uptime: '28 days',
-    connections: 2,
-    token: 'vh_tun_tok_live_7b81e3d4',
-    created: '2026-07-28'
-  },
-];
-
 export default function TunnelsManagementPage() {
-  const [tunnels, setTunnels] = useState(INITIAL_TUNNELS);
+  const [tunnels, setTunnels] = useState<any[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newTunnelName, setNewTunnelName] = useState('');
   const [newTarget, setNewTarget] = useState('http://localhost:3000');
@@ -49,17 +24,18 @@ export default function TunnelsManagementPage() {
     fetch('/api/cloud/tunnel')
       .then(res => res.json())
       .then(data => {
-        if (data.tunnels && Array.isArray(data.tunnels) && data.tunnels.length > 0) {
-          const mapped = data.tunnels.map((t: any) => ({
+        const list = data.tunnels || data.data?.tunnels || data.data || [];
+        if (Array.isArray(list)) {
+          const mapped = list.map((t: any) => ({
             id: t.id,
             name: t.name,
-            hostname: t.publicUrl ? t.publicUrl.replace('https://', '') : `${t.name}.edge.vaulthost.cloud`,
-            localTarget: t.target || 'http://localhost:8080',
-            status: t.status === 'connected' ? 'ONLINE' : t.status === 'provisioning' ? 'PROVISIONING' : 'OFFLINE',
-            uptime: t.connectedAt ? 'Connected' : 'Just now',
-            connections: t.status === 'connected' ? 2 : 0,
-            token: t.token || `vh_tun_tok_${t.id}`,
-            created: t.createdAt ? t.createdAt.split('T')[0] : 'Today'
+            hostname: t.publicUrl ? t.publicUrl.replace('https://', '') : (t.hostname || `${t.name}.edge.vaulthost.cloud`),
+            localTarget: t.target || t.local_target || 'http://localhost:8080',
+            status: t.status === 'connected' || t.status === 'ONLINE' ? 'ONLINE' : t.status === 'provisioning' ? 'PROVISIONING' : (t.status || 'OFFLINE'),
+            uptime: t.connectedAt || t.uptime || '—',
+            connections: t.connections ?? 0,
+            token: t.token || null,
+            created: (t.createdAt || t.created_at || '—').toString().split('T')[0],
           }));
           setTunnels(mapped);
         }
@@ -96,25 +72,41 @@ subdomain = ${t.name}
     document.body.removeChild(element);
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTunnelName.trim()) return;
-
-    const fakeToken = `vh_tun_${Math.random().toString(36).substring(2, 18)}_${Date.now()}`;
-    const newT = {
-      id: `tun-0${tunnels.length + 1}`,
-      name: newTunnelName.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
-      hostname: `${newTunnelName.toLowerCase()}.edge.vaulthost.cloud`,
-      localTarget: newTarget,
-      status: 'HEALTHY',
-      uptime: 'Just now',
-      connections: 1,
-      token: fakeToken,
-      created: 'Today'
-    };
-
-    setTunnels([newT, ...tunnels]);
-    setCreatedToken(fakeToken);
+    try {
+      const res = await fetch('/api/cloud/tunnel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newTunnelName.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+          target: newTarget,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return;
+      const t = data.tunnel || data.data || data;
+      if (t?.token) setCreatedToken(String(t.token));
+      const listRes = await fetch('/api/cloud/tunnel');
+      const listData = await listRes.json().catch(() => ({}));
+      const list = listData.tunnels || listData.data?.tunnels || listData.data || [];
+      if (Array.isArray(list)) {
+        setTunnels(list.map((row: any) => ({
+          id: row.id,
+          name: row.name,
+          hostname: row.hostname || row.publicUrl || `${row.name}.edge.vaulthost.cloud`,
+          localTarget: row.target || row.local_target || newTarget,
+          status: row.status || 'PROVISIONING',
+          uptime: '—',
+          connections: row.connections ?? 0,
+          token: row.token || null,
+          created: (row.created_at || row.createdAt || '—').toString().split('T')[0],
+        })));
+      }
+    } catch {
+      /* keep empty — never invent tokens */
+    }
   };
 
   const handleCopy = (text: string) => {

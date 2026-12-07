@@ -19,15 +19,20 @@ const cloudNav = [
   { href: '/portal/cloud', label: 'Cloud Overview', icon: Layers },
   { href: '/portal/cloud/workers', label: 'Edge Workers', icon: Zap },
   { href: '/portal/cloud/storage', label: 'VaultR2 Storage', icon: HardDrive },
-  { href: '/portal/cloud/database', label: 'VaultD1 SQL', icon: Database },
+  { href: '/portal/cloud/database', label: 'Managed DB', icon: Database },
   { href: '/portal/cloud/dns', label: 'Anycast DNS', icon: Globe },
   { href: '/portal/cloud/ai', label: 'VaultAI Gateway', icon: Bot },
   { href: '/portal/cloud/tunnels', label: 'VaultTunnels', icon: Lock },
+  { href: '/portal/cloud/containers', label: 'Containers', icon: Server },
+  { href: '/portal/cloud/queues', label: 'Queues', icon: Layers },
+  { href: '/portal/cloud/kv', label: 'VaultKV', icon: Database },
+  { href: '/portal/cloud/pages', label: 'VaultPages', icon: Globe },
 ];
 
 const operationsNav = [
   { href: '/portal/service', label: 'Hosting Slices', icon: Server },
-  { href: '/portal/invoice', label: 'Invoices & Billing', icon: Receipt },
+  { href: '/portal/billing', label: 'Billing', icon: CreditCard },
+  { href: '/portal/invoice', label: 'Invoices', icon: Receipt },
   { href: '/portal/support', label: 'Support Tickets', icon: Mail },
   { href: '/portal/profile', label: 'Profile & Security', icon: Shield },
 ];

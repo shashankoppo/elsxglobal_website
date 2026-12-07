@@ -23,27 +23,8 @@ export interface KvEntry {
   updatedAt: string;
 }
 
-let fallbackNamespaces: KvNamespace[] = [
-  { id: 'kv-ns-001', name: 'AUTH_SESSIONS', entryCount: 14200, sizeBytes: 2450000, createdAt: '2026-01-10T00:00:00Z' },
-  { id: 'kv-ns-002', name: 'EDGE_CONFIG', entryCount: 45, sizeBytes: 12000, createdAt: '2026-02-01T00:00:00Z' },
-];
-
-let fallbackEntries: Record<string, Record<string, KvEntry>> = {
-  'kv-ns-001': {
-    'sess_9f81a': { key: 'sess_9f81a', value: JSON.stringify({ userId: 'u_101', role: 'admin' }), ttlSeconds: 86400, updatedAt: '2026-03-01T12:00:00Z' },
-  },
-  'AUTH_SESSIONS': {
-    'sess_9f81a': { key: 'sess_9f81a', value: JSON.stringify({ userId: 'u_101', role: 'admin' }), ttlSeconds: 86400, updatedAt: '2026-03-01T12:00:00Z' },
-  },
-  'kv-ns-002': {
-    'maintenance_mode': { key: 'maintenance_mode', value: 'false', updatedAt: '2026-03-10T08:00:00Z' },
-    'rate_limit_default': { key: 'rate_limit_default', value: '1000', updatedAt: '2026-03-10T08:00:00Z' },
-  },
-  'EDGE_CONFIG': {
-    'maintenance_mode': { key: 'maintenance_mode', value: 'false', updatedAt: '2026-03-10T08:00:00Z' },
-    'rate_limit_default': { key: 'rate_limit_default', value: '1000', updatedAt: '2026-03-10T08:00:00Z' },
-  },
-};
+let fallbackNamespaces: KvNamespace[] = [];
+let fallbackEntries: Record<string, Record<string, KvEntry>> = {};
 
 export async function GET(req: NextRequest) {
   try {
@@ -125,7 +106,7 @@ export async function GET(req: NextRequest) {
     }
 
     // List all namespaces
-    let namespaces = fallbackNamespaces;
+    let namespaces: KvNamespace[] = [];
     try {
       const { data: dbNamespaces, error } = await supabase
         .from('cloud_kv_namespaces')

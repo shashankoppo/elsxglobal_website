@@ -8,36 +8,7 @@ import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import { managedSupabase, ManagedProject } from '@/lib/saas/managed-supabase';
 
-let fallbackProjects: ManagedProject[] = [
-  {
-    id: 'prj-bom-prod01',
-    userId: 'user_active_session',
-    name: 'Production Core DB',
-    region: 'ap-south-1 (Mumbai)',
-    status: 'active_healthy',
-    dbHost: 'db.bom-prod01.vaulthost.cloud',
-    dbPort: 5432,
-    dbName: 'postgres',
-    apiUrl: 'https://bom-prod01.supabase.vaulthost.cloud',
-    anonKey: 'eyJh...bom_prod_anon_key',
-    plan: 'pro',
-    createdAt: '2026-02-15T10:00:00Z',
-  },
-  {
-    id: 'prj-del-stage02',
-    userId: 'user_active_session',
-    name: 'Staging Auth & Analytics',
-    region: 'ap-south-1 (Mumbai)',
-    status: 'active_healthy',
-    dbHost: 'db.del-stage02.vaulthost.cloud',
-    dbPort: 5432,
-    dbName: 'postgres',
-    apiUrl: 'https://del-stage02.supabase.vaulthost.cloud',
-    anonKey: 'eyJh...del_stage_anon_key',
-    plan: 'free',
-    createdAt: '2026-03-01T14:30:00Z',
-  },
-];
+let fallbackProjects: ManagedProject[] = [];
 
 export async function GET(req: NextRequest) {
   try {
@@ -45,7 +16,7 @@ export async function GET(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     const userId = user?.id || 'user_active_session';
 
-    let projects = fallbackProjects.filter(p => p.userId === userId || p.userId === 'user_active_session');
+    let projects: ManagedProject[] = [];
 
     try {
       const liveProjects = await managedSupabase.listProjects(userId);

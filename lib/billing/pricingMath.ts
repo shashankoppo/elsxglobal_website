@@ -12,9 +12,25 @@
 export type CanonicalBillingCycle = 'pay_as_you_go' | 'monthly' | 'semi_annual' | 'annual';
 export type ShortBillingCycle = 'payg' | 'monthly' | 'semi_annual' | 'annual';
 
+/** Prepaid month count when cycle is `monthly` (not 6/12). */
+export const MONTHLY_TERM_OPTIONS = [1, 2, 3, 4, 5] as const;
+export type MonthlyTermMonths = (typeof MONTHLY_TERM_OPTIONS)[number];
+
 export const HOURS_PER_MONTH = 730;
 export const SEMI_ANNUAL_DISCOUNT = 0.05; // 5% off
 export const ANNUAL_DISCOUNT = 0.167;     // ~16.7% off (2 months free)
+
+export function normalizeTermMonths(
+  cycle: CanonicalBillingCycle,
+  raw?: number | string | null
+): number {
+  if (cycle === 'semi_annual') return 6;
+  if (cycle === 'annual') return 12;
+  if (cycle === 'pay_as_you_go') return 1;
+  const n = Math.round(Number(raw) || 1);
+  if (!MONTHLY_TERM_OPTIONS.includes(n as MonthlyTermMonths)) return 1;
+  return n;
+}
 
 export const CYCLE_CONFIG: Record<
   CanonicalBillingCycle,
@@ -40,10 +56,11 @@ export const CYCLE_CONFIG: Record<
   monthly: {
     id: 'monthly',
     shortId: 'monthly',
-    label: '1 Month',
+    label: 'Monthly',
     multiplier: 1,
     discount: 0,
     suffix: 'mo',
+    badge: '1–5 mo term',
   },
   semi_annual: {
     id: 'semi_annual',
@@ -141,6 +158,8 @@ export interface CheckoutMathInput {
   panelMonthly?: number;
   addonMonthlyTotal?: number;
   billingCycle: CanonicalBillingCycle;
+  /** 1–5 when billingCycle is monthly; ignored for 6/12/PAYG. */
+  termMonths?: number | null;
   planTier?: string | null;
   coupon?: { discount_type: string; discount_value: number } | null;
   availableCreditInr?: number;
@@ -174,7 +193,13 @@ export function calculateCheckoutTotals(input: CheckoutMathInput): CheckoutMathR
   const addonMonthlyTotal = Math.max(0, Number(input.addonMonthlyTotal) || 0);
 
   // Domain registrations & SSL certificates are billed per year (1 unit = 1 yr registration)
-  const effectiveMultiplier = fixedAnnual ? 1 : cycle.multiplier;
+  // Monthly cycle: customer picks prepaid term 1–5 months (no "all monthly" flat list).
+  const termMonths = normalizeTermMonths(input.billingCycle, input.termMonths);
+  const effectiveMultiplier = fixedAnnual
+    ? 1
+    : input.billingCycle === 'monthly'
+      ? termMonths
+      : cycle.multiplier;
   const effectiveDiscount = fixedAnnual ? 0 : cycle.discount;
 
   const grossBeforeDiscount = Math.round(

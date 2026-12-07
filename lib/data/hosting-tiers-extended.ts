@@ -45,7 +45,7 @@ export const hostingSubTiers: Record<string, HostingSubTierData> = {
       { icon: KeyRound, title: 'Free SSL Certificate', desc: 'Wildcard SSL included at no extra cost — your site is secure from day one.' },
       { icon: Mail, title: '5 Email Accounts', desc: 'Professional email on your domain with webmail, IMAP, and spam protection.' },
       { icon: ShieldCheck, title: 'Daily Backups', desc: 'Automated daily backups with 7-day retention and one-click restore.' },
-      { icon: Zap, title: 'Free CDN', desc: 'Global edge delivery to speed up your site for visitors worldwide.' },
+      { icon: Zap, title: 'CDN included', desc: 'Global edge delivery on paid plans to speed up your site for visitors worldwide.' },
     ],
     specs: [
       { label: 'Websites', value: '1' },

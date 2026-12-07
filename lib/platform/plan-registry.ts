@@ -77,7 +77,7 @@ export type PlanCategory =
   | 'reseller' | 'email_hosting' | 'website_builder'
   | 'edge_compute' | 'object_storage' | 'ai_services'
   | 'containers' | 'managed_db' | 'dns' | 'tunnels' | 'pages'
-  | 'kv_store' | 'queues' | 'cloud_vpn';
+  | 'kv_store' | 'queues' | 'cloud_vpn' | 'retainer';
 
 export type PlanMaturity = 'ga' | 'beta' | 'alpha' | 'roadmap';
 
@@ -204,6 +204,10 @@ export function validatePlanForOrder(
   if (!plan) return { valid: false, error: `Unknown plan: ${planId}` };
   if (plan.is_active === false) return { valid: false, error: `Plan ${planId} is not active` };
   if (plan.maturity === 'roadmap') return { valid: false, error: `Plan ${planId} is not yet available` };
+  // Premium positioning: no free edge/DNS/tunnel/storage SKUs for purchase.
+  if ((plan.price_monthly_paise ?? 0) <= 0 && (plan.price_annual_paise ?? 0) <= 0) {
+    return { valid: false, error: `Plan ${planId} is not purchasable` };
+  }
   const cycles = plan.available_billing_cycles ?? ['monthly', 'annual'];
   if (!cycles.includes(billingCycle)) {
     return { valid: false, error: `Billing cycle ${billingCycle} not available for plan ${planId}` };
@@ -319,20 +323,31 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // EDGE COMPUTE (Workers)
+  // EDGE COMPUTE (Workers) — no free tier (aligned with paid Cloudflare/AWS edge)
   // ═══════════════════════════════════════════════════════════════════════════
   {
     id: 'workers-free',
-    name: 'Workers Free',
+    name: 'Workers Free (Retired)',
     tier: 'free',
     category: 'edge_compute',
     price_monthly_paise: 0,
     price_annual_paise:  0,
-    features: ['100K req/day', '10ms CPU limit', 'Basic KV access', 'Global Anycast 300+ PoPs', 'Community support'],
-    short_description: 'Get started with edge compute at zero cost.',
-    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+    features: ['Retired — use Workers Starter'],
+    short_description: 'Retired free SKU. Preserved for order history only.',
+    is_active: false, is_popular: false, sort_order: 5, maturity: 'ga',
     available_billing_cycles: ['monthly'],
     max_per_user: 1,
+  },
+  {
+    id: 'workers-starter',
+    name: 'Workers Starter',
+    tier: 'starter',
+    category: 'edge_compute',
+    price_monthly_paise: 49900,
+    price_annual_paise:  41900,
+    features: ['500K req/day', '50ms CPU limit', 'KV access', 'Global Anycast', 'Email support'],
+    short_description: 'Paid entry edge compute for production pilots.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
   },
   {
     id: 'workers-pro',
@@ -358,19 +373,30 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // OBJECT STORAGE
+  // OBJECT STORAGE — no free tier
   // ═══════════════════════════════════════════════════════════════════════════
   {
     id: 'storage-free',
-    name: 'Storage Free',
+    name: 'Storage Free (Retired)',
     tier: 'free',
     category: 'object_storage',
     price_monthly_paise: 0,
     price_annual_paise:  0,
-    features: ['10 GB NVMe storage', 'Zero egress fees', '1M API ops/mo', 'S3 API compatible', 'Community support'],
-    short_description: 'Zero-egress S3 object storage for prototypes.',
-    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+    features: ['Retired — use Storage Starter'],
+    short_description: 'Retired free SKU. Preserved for order history only.',
+    is_active: false, is_popular: false, sort_order: 5, maturity: 'ga',
     available_billing_cycles: ['monthly'], max_per_user: 1,
+  },
+  {
+    id: 'storage-starter',
+    name: 'Storage Starter',
+    tier: 'starter',
+    category: 'object_storage',
+    price_monthly_paise: 29900,
+    price_annual_paise:  24900,
+    features: ['25 GB NVMe storage', 'Zero egress fees', '2M API ops/mo', 'S3 API compatible', 'Email support'],
+    short_description: 'Paid zero-egress S3 storage for production starters.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
   },
   {
     id: 'storage-pro',
@@ -459,19 +485,30 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // TUNNELS
+  // TUNNELS — no free tier (ngrok/CF Zero Trust charge for usable tunnels)
   // ═══════════════════════════════════════════════════════════════════════════
   {
     id: 'tunnel-free',
-    name: 'Tunnel Free',
+    name: 'Tunnel Free (Retired)',
     tier: 'free',
     category: 'tunnels',
     price_monthly_paise: 0,
     price_annual_paise: 0,
-    features: ['1 TCP/HTTP tunnel', 'Random subdomain', '10 GB transfer/mo', '1 Mbps bandwidth', 'Community support'],
-    short_description: 'Expose a local port to the internet for testing.',
-    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+    features: ['Retired — use Tunnel Starter'],
+    short_description: 'Retired free SKU. Preserved for order history only.',
+    is_active: false, is_popular: false, sort_order: 5, maturity: 'ga',
     available_billing_cycles: ['monthly'], max_per_user: 1,
+  },
+  {
+    id: 'tunnel-starter',
+    name: 'Tunnel Starter',
+    tier: 'starter',
+    category: 'tunnels',
+    price_monthly_paise: 19900,
+    price_annual_paise:  16900,
+    features: ['3 TCP/HTTP tunnels', 'VaultTunnel subdomain', '50 GB transfer/mo', '10 Mbps bandwidth', 'Email support'],
+    short_description: 'Paid starter tunnels for staging and remote access.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
   },
   {
     id: 'tunnel-pro',
@@ -486,19 +523,30 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // AI GATEWAY
+  // AI GATEWAY — no free tier
   // ═══════════════════════════════════════════════════════════════════════════
   {
     id: 'ai-gateway-free',
-    name: 'AI Gateway Free',
+    name: 'AI Gateway Free (Retired)',
     tier: 'free',
     category: 'ai_services',
     price_monthly_paise: 0,
     price_annual_paise: 0,
-    features: ['10K requests/mo', '1 AI Provider', 'Basic request logging', 'Standard latency analytics', 'Community support'],
-    short_description: 'Unified AI API gateway for developers and hobbyists.',
-    is_active: true, is_popular: false, sort_order: 10, maturity: 'beta',
+    features: ['Retired — use AI Gateway Starter'],
+    short_description: 'Retired free SKU. Preserved for order history only.',
+    is_active: false, is_popular: false, sort_order: 5, maturity: 'beta',
     available_billing_cycles: ['monthly'], max_per_user: 1,
+  },
+  {
+    id: 'ai-gateway-starter',
+    name: 'AI Gateway Starter',
+    tier: 'starter',
+    category: 'ai_services',
+    price_monthly_paise: 49900,
+    price_annual_paise:  41900,
+    features: ['100K requests/mo', '3 AI Providers', 'Request logging', 'Latency analytics', 'Email support'],
+    short_description: 'Paid AI gateway for production routing and observability.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'beta',
   },
   {
     id: 'ai-gateway-pro',
@@ -510,6 +558,46 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
     features: ['1M requests/mo', 'All AI Providers', 'Full request logging', 'Model fallback + retry', 'SLA + Priority support'],
     short_description: 'Production AI gateway with model fallback and full observability.',
     is_active: true, is_popular: true, sort_order: 20, maturity: 'beta',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // MONTHLY RETAINER MODULES (ops / support capacity — not infrastructure)
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'retainer-support-starter',
+    name: 'Support Retainer Starter',
+    tier: 'starter',
+    category: 'retainer',
+    price_monthly_paise: 99900,
+    price_annual_paise:  84900,
+    features: ['8 engineering hours / month', 'Business-hours Slack/email', 'Ticket SLA 8h first response', 'Runbook reviews', 'Unused hours do not roll over'],
+    short_description: 'Monthly support capacity for small production fleets.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+    available_billing_cycles: ['monthly'],
+  },
+  {
+    id: 'retainer-support-pro',
+    name: 'Support Retainer Pro',
+    tier: 'pro',
+    category: 'retainer',
+    price_monthly_paise: 249900,
+    price_annual_paise:  212900,
+    features: ['20 engineering hours / month', 'Priority queue + WhatsApp', 'Ticket SLA 2h first response', 'Monthly architecture review', 'Change window coordination'],
+    short_description: 'Priority monthly ops retainer for growing teams.',
+    is_active: true, is_popular: true, sort_order: 20, maturity: 'ga',
+    available_billing_cycles: ['monthly'],
+  },
+  {
+    id: 'retainer-devops',
+    name: 'Managed DevOps Retainer',
+    tier: 'business',
+    category: 'retainer',
+    price_monthly_paise: 499900,
+    price_annual_paise:  424900,
+    features: ['40 engineering hours / month', 'On-call coverage (IST business + escalation)', 'Infra as code + CI/CD ownership', 'Incident postmortems', 'Quarterly capacity planning'],
+    short_description: 'Hands-on DevOps retainer for mission-critical workloads.',
+    is_active: true, is_popular: false, sort_order: 30, maturity: 'ga',
+    available_billing_cycles: ['monthly'],
   },
 
 ] as const;

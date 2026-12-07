@@ -335,6 +335,9 @@ Each item has a priority: P0 (fix before next deploy) | P1 (this sprint) | P2 (b
 | B-06 | F-04 | Unsourced headline numbers (₹12,400Cr+/day, $4.2B+) | Add to `lib/claims` with attestation |
 | ~~B-09~~ | `docker-compose.yml` (`studio`) | ~~No healthcheck on Studio container~~ | Resolved — node HTTP healthcheck on Studio |
 | ~~B-10~~ | F-06 | ~~Simulated status page~~ | Resolved — `/api/status` live probes + status page wired |
+| ~~P-free~~ | plan-registry + cloud-pricing | ~~Free edge/tunnel/storage/AI SKUs~~ | Retired; paid Starters + retainers; see `docs/audit/hyperscaler-ops-gap-2026-03.md` |
+| A-01 | Admin RBAC | Multi-role admin (billing/support/ops) | Still open — hyperscaler gap P0 |
+| A-03 | Usage writers | Meter Workers/Storage/Tunnel | Still open — hyperscaler gap P0 |
 
 ---
 

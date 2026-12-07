@@ -11,10 +11,31 @@ import {
 
 // ─── INVOICES ────────────────────────────────────────────────
 export function InvoicesTab({ invoices, statusColors, showToast, onRefresh }: { invoices: Record<string, unknown>[]; statusColors: Record<string, string>; showToast: (t: 'success'|'error', m: string) => void; onRefresh: () => void }) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const setInvoiceStatus = async (invoiceId: string, status: string) => {
+    setBusyId(invoiceId);
+    const res = await adminFetch('update-invoice-status', { invoiceId, status });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      showToast('error', (err as { error?: string }).error || 'Invoice update failed');
+    } else {
+      showToast('success', `Invoice marked ${status}`);
+      onRefresh();
+    }
+    setBusyId(null);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between pb-4 border-b border-border/50">
-        <div><h1 className="text-xl font-semibold text-foreground">Billing & Invoices</h1><p className="text-[13px] text-muted-foreground mt-1">Track and manage customer invoices</p></div>
+        <div>
+          <h1 className="text-xl font-semibold text-foreground">Billing &amp; Invoices</h1>
+          <p className="text-[13px] text-muted-foreground mt-1">Mark paid/void, track GST totals, and reconcile hosting_invoices precisely</p>
+        </div>
+        <button onClick={onRefresh} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium transition-colors">
+          <RefreshCw className="h-3.5 w-3.5" />Refresh
+        </button>
       </div>
       {invoices.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Receipt className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No invoices generated yet.</p></div>
@@ -22,26 +43,47 @@ export function InvoicesTab({ invoices, statusColors, showToast, onRefresh }: { 
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">
           <div className="overflow-x-auto"><table className="w-full text-left border-collapse">
             <thead><tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
-              <th className="px-4 py-2 font-medium">Invoice #</th><th className="px-4 py-2 font-medium text-right">Amount</th><th className="px-4 py-2 font-medium text-right">Tax</th><th className="px-4 py-2 font-medium text-right">Total</th><th className="px-4 py-2 font-medium">Status</th><th className="px-4 py-2 font-medium text-right">Date</th><th className="px-4 py-2 font-medium text-center">Actions</th>
+              <th className="px-4 py-2 font-medium">Invoice #</th>
+              <th className="px-4 py-2 font-medium">Order</th>
+              <th className="px-4 py-2 font-medium text-right">Amount</th>
+              <th className="px-4 py-2 font-medium text-right">Tax</th>
+              <th className="px-4 py-2 font-medium text-right">Total</th>
+              <th className="px-4 py-2 font-medium">Status</th>
+              <th className="px-4 py-2 font-medium text-right">Date</th>
+              <th className="px-4 py-2 font-medium text-center">Actions</th>
             </tr></thead>
             <tbody className="text-[12px]">
               {invoices.map((inv) => (
                 <tr key={inv.id as string} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
                   <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">{inv.invoice_number as string}</td>
-                  <td className="px-4 py-2.5 text-right">Rs {(inv.amount as number).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
-                  <td className="px-4 py-2.5 text-right text-muted-foreground">Rs {(inv.tax_amount as number).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
-                  <td className="px-4 py-2.5 text-right font-medium text-foreground">Rs {(inv.total as number).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                  <td className="px-4 py-2.5 font-mono text-[10px] text-muted-foreground">{(inv.order_id as string)?.slice(0, 8) || '—'}</td>
+                  <td className="px-4 py-2.5 text-right">₹{(Number(inv.amount) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                  <td className="px-4 py-2.5 text-right text-muted-foreground">₹{(Number(inv.tax_amount) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                  <td className="px-4 py-2.5 text-right font-medium text-foreground">₹{(Number(inv.total) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
                   <td className="px-4 py-2.5"><span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${statusColors[inv.status as string] || 'text-muted-foreground bg-muted'}`}>{inv.status as string}</span></td>
-                  <td className="px-4 py-2.5 text-right text-muted-foreground whitespace-nowrap">{new Date(inv.created_at as string).toLocaleDateString()}</td>
+                  <td className="px-4 py-2.5 text-right text-muted-foreground whitespace-nowrap">{inv.created_at ? new Date(inv.created_at as string).toLocaleDateString() : '—'}</td>
                   <td className="px-4 py-2.5 text-center">
-                    {(inv.status === 'unpaid' || inv.status === 'draft') ? (
-                      <button onClick={async () => {
-                        const supabase = createClient();
-                        const { error } = await supabase.from('invoices').update({ status: 'paid' }).eq('id', inv.id);
-                        if (error) showToast('error', error.message);
-                        else { showToast('success', 'Invoice marked as paid'); onRefresh(); }
-                      }} className="px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-green-500/10 text-green-600 hover:bg-green-500/20 transition-colors">Mark Paid</button>
-                    ) : '—'}
+                    <div className="inline-flex items-center gap-1">
+                      {(inv.status === 'unpaid' || inv.status === 'draft' || inv.status === 'overdue') && (
+                        <button
+                          disabled={busyId === inv.id}
+                          onClick={() => setInvoiceStatus(inv.id as string, 'paid')}
+                          className="px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-green-500/10 text-green-600 hover:bg-green-500/20 transition-colors disabled:opacity-50"
+                        >
+                          {busyId === inv.id ? '…' : 'Mark Paid'}
+                        </button>
+                      )}
+                      {inv.status !== 'void' && inv.status !== 'paid' && (
+                        <button
+                          disabled={busyId === inv.id}
+                          onClick={() => setInvoiceStatus(inv.id as string, 'void')}
+                          className="px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-muted text-muted-foreground hover:bg-muted/80 transition-colors disabled:opacity-50"
+                        >
+                          Void
+                        </button>
+                      )}
+                      {inv.status === 'paid' ? '—' : null}
+                    </div>
                   </td>
                 </tr>
               ))}

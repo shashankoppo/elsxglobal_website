@@ -7,6 +7,7 @@ import {
   calculateCheckoutTotals,
   calculateCustomComputeMonthly,
   normalizeCycle,
+  normalizeTermMonths,
 } from '@/lib/billing/pricingMath';
 import {
   pgListTable,
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
       planName,
       planTier,
       billingCycle,
+      termMonths,
       domain,
       os,
       panel,
@@ -186,6 +188,7 @@ export async function POST(req: Request) {
     }
 
     const normalizedCycle = normalizeCycle(billingCycle);
+    const resolvedTermMonths = normalizeTermMonths(normalizedCycle, termMonths);
     const panelMonthly =
       panel === 'cpanel' ? 1500 : panel === 'plesk' ? 800 : panel === 'directadmin' ? 500 : 0;
     const addonMonthlyTotal = addons.reduce(
@@ -193,11 +196,20 @@ export async function POST(req: Request) {
       0
     );
 
+    // Block retired free SKUs even if DB still has price 0 from older syncs
+    if (baseMonthly <= 0 && !validCoupon && !(use_credits && availableCreditInr > 0)) {
+      return NextResponse.json(
+        { error: 'This plan is not available for purchase. Choose a paid starter or higher tier.' },
+        { status: 400 }
+      );
+    }
+
     const math = calculateCheckoutTotals({
       baseMonthly,
       panelMonthly,
       addonMonthlyTotal,
       billingCycle: normalizedCycle,
+      termMonths: resolvedTermMonths,
       planTier: resolvedTier,
       coupon: validCoupon,
       availableCreditInr,
@@ -212,6 +224,7 @@ export async function POST(req: Request) {
       plan_name: planName,
       plan_tier: resolvedTier,
       billing_cycle: normalizedCycle,
+      term_months: resolvedTermMonths,
       subtotal: math.subtotalBeforeCoupon,
       discount_amount: math.couponDiscount + math.creditApplied,
       tax_amount: math.taxAmount,
@@ -236,6 +249,7 @@ export async function POST(req: Request) {
         coupon_discount: math.couponDiscount,
         credit_applied: math.creditApplied,
         hourly_rate: math.hourlyRate,
+        term_months: resolvedTermMonths,
         billing_mode: normalizedCycle === 'pay_as_you_go' ? 'hourly_metered' : 'commitment',
       }),
       status: 'pending_payment',

@@ -279,7 +279,14 @@ services:
       MIGRATIONS_STRICT: ${MIGRATIONS_STRICT:-false}
 
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:80/api/health"]
+      # Node-only probe — avoids apt-get curl during image build (DNS flaky on Coolify hosts)
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:80/api/health',(r)=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
       interval: 15s
       timeout: 10s
       retries: 10

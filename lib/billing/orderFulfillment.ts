@@ -22,7 +22,7 @@
  *   claim_order_for_fulfillment(order_id):
  *     UPDATE hosting_orders
  *     SET status = 'provisioning', payment_status = 'paid'
- *     WHERE id = p_order_id AND status IN ('pending', 'processing')
+ *     WHERE id = p_order_id AND status IN ('pending', 'pending_payment', 'processing')
  *     RETURNING *
  *
  * If two workers call this simultaneously:
@@ -132,17 +132,22 @@ export async function fulfillOrder(
   const manualOnly = await shouldUseManualFulfillment(supabaseAdmin, opts.manualOnly);
 
   try {
-    // â”€â”€ ATOMIC CLAIM â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-    // claim_order_for_fulfillment() does:
-    //   UPDATE hosting_orders SET status='provisioning', payment_status='paid'
-    //   WHERE id=$1 AND status IN ('pending','processing') RETURNING *
-    // If another worker (webhook vs /verify race) got here first, returns null.
+    // ATOMIC CLAIM — accepts pending / pending_payment / processing
     let order: any = null;
+    let claimErrorMsg: string | null = null;
     try {
       const { data: claimed, error: claimErr } = await supabaseAdmin
         .rpc('claim_order_for_fulfillment', { p_order_id: orderId });
-      if (!claimErr && claimed) order = claimed;
-    } catch {}
+      if (claimErr) {
+        claimErrorMsg = claimErr.message;
+        console.warn('[fulfillOrder] RPC claim error:', claimErr.message);
+      } else if (claimed) {
+        order = claimed;
+      }
+    } catch (e: any) {
+      claimErrorMsg = e?.message || 'rpc claim failed';
+      console.warn('[fulfillOrder] RPC claim exception:', claimErrorMsg);
+    }
 
     // Fallback: direct PG if PostgREST is unavailable
     if (!order) {
@@ -151,24 +156,28 @@ export async function fulfillOrder(
         const res = await client.query(
           `UPDATE public.hosting_orders
            SET status = 'provisioning', payment_status = 'paid', updated_at = now()
-           WHERE id = $1 AND status IN ('pending', 'processing')
+           WHERE id = $1 AND status IN ('pending', 'pending_payment', 'processing')
            RETURNING *`,
           [orderId]
         );
         if (res.rowCount > 0) order = res.rows[0];
-      }).catch(() => {});
+      }).catch((e: any) => {
+        console.warn('[fulfillOrder] PG claim fallback failed:', e?.message);
+      });
     }
 
     // No row returned = already claimed by another worker or order doesn't exist
     if (!order) {
-      // Check if it already exists and is fulfilled (idempotent success)
       let existingOrder: any = null;
       try {
         const { data } = await supabaseAdmin.from('hosting_orders').select('id,status').eq('id', orderId).maybeSingle();
         existingOrder = data;
       } catch {}
-      if (existingOrder && ['provisioning','paid','active','completed'].includes(existingOrder.status)) {
+      if (existingOrder && ['provisioning', 'paid', 'active', 'completed'].includes(existingOrder.status)) {
         return { success: true, message: 'Order already fulfilled' };
+      }
+      if (claimErrorMsg) {
+        console.error('[fulfillOrder] claim failed for', orderId, claimErrorMsg);
       }
       return { success: false, error: 'Order not found or already being processed' };
     }
@@ -199,7 +208,65 @@ export async function fulfillOrder(
       console.error('Failed to parse order notes:', e);
     }
 
-    // Resolve specs from custom configuration or catalog plan
+    // Commit coupon / wallet credits only after atomic claim (winner only)
+    if (config.coupon_code && !config.coupon_committed) {
+      try {
+        const { data: couponRow } = await supabaseAdmin
+          .from('hosting_coupons')
+          .select('id, current_uses')
+          .eq('code', String(config.coupon_code).toUpperCase())
+          .maybeSingle();
+        if (couponRow?.id) {
+          await supabaseAdmin
+            .from('hosting_coupons')
+            .update({ current_uses: (couponRow.current_uses || 0) + 1 })
+            .eq('id', couponRow.id);
+          config.coupon_committed = true;
+        }
+      } catch (e) {
+        console.warn('[fulfillOrder] coupon commit warn:', e);
+      }
+    }
+    if (Number(config.credit_applied) > 0 && !config.credit_committed && order.user_id) {
+      try {
+        const deductPaise = Math.round(Number(config.credit_applied) * 100);
+        const { data: bal } = await supabaseAdmin
+          .from('credit_balances')
+          .select('balance_paise')
+          .eq('user_id', order.user_id)
+          .maybeSingle();
+        if (bal && deductPaise > 0) {
+          const newBalance = Math.max(0, Number(bal.balance_paise || 0) - deductPaise);
+          await supabaseAdmin
+            .from('credit_balances')
+            .update({ balance_paise: newBalance, updated_at: new Date().toISOString() })
+            .eq('user_id', order.user_id);
+          await supabaseAdmin.from('credit_ledger').insert({
+            user_id: order.user_id,
+            amount_paise: -deductPaise,
+            balance_after_paise: newBalance,
+            type: 'usage_deduction',
+            description: `Applied to order ${order.id}`,
+            reference_id: order.id,
+          });
+          config.credit_committed = true;
+        }
+      } catch (e) {
+        console.warn('[fulfillOrder] credit commit warn:', e);
+      }
+    }
+    if (config.coupon_committed || config.credit_committed) {
+      try {
+        await supabaseAdmin
+          .from('hosting_orders')
+          .update({ notes: JSON.stringify(config), updated_at: new Date().toISOString() })
+          .eq('id', order.id);
+      } catch {
+        /* non-fatal */
+      }
+    }
+
+    // Resolve specs from custom configuration or catalog plan (registry SSOT)
     let specsJson: Record<string, any> = {};
     if (config.custom_vcpu || config.custom_ram || config.custom_storage) {
       specsJson = {

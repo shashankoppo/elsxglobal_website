@@ -204,8 +204,14 @@ TIERS:
   Tier 3 — Critical: requires two separate admin approvals (dual-control)
 
 AUTH: Requires JWT session. Mutations require isMasterAdmin().
-STATE: Currently stored in process memory — lost on restart.
-TODO:  Persist approval state to action_gateway_pending DB table.
+STATE: PostgreSQL persistence (action_gateway_* tables) + in-memory mirror.
+
+ORCHESTRATION (billing fulfillment — separate plane):
+  Entry: lib/orchestration → fulfillOrder
+  Modes: FULFILLMENT_MODE=manual (default) | auto (+ active infrastructure_nodes)
+  Manual: admin credential delivery / create-manual-service
+  Auto: ProvisioningEngine adapters (Proxmox / Hestia / Ptero / CyberPanel)
+  Coupons & wallet credits commit ONLY after atomic claim (never at checkout create).
 ```
 
 ### 3.6 — Startup Sequence
@@ -502,11 +508,12 @@ public._supabase_migrations  -- Applied migrations tracker (migrate.mjs writes h
      - Calls claim_order_for_fulfillment(order_id) → atomic SQL
 
 4. claim_order_for_fulfillment(order_id):
-   UPDATE hosting_orders
-   SET status='provisioning', payment_status='paid'
-   WHERE id=$1 AND status IN ('pending','processing')
-   RETURNING *
-   → Returns row if claimed; NULL if already claimed by other worker
+ UPDATE hosting_orders
+ SET status='provisioning', payment_status='paid'
+ WHERE id=$1 AND status IN ('pending','pending_payment','processing')
+ RETURNING *
+ → Returns row if claimed; NULL if already claimed by other worker
+ Coupons/credits commit ONLY after successful claim (never at checkout create).
 
 5. Winner: creates hosting_service + invoice + sends email
    Loser: returns { success: true, message: 'already fulfilled' }

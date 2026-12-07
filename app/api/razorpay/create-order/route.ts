@@ -114,9 +114,9 @@ export async function POST(req: Request) {
       key_id
     });
   } catch (error: any) {
-    console.error('Razorpay Order Creation Error:', error);
+    console.error('Razorpay Order Creation Error:', error?.message || error);
     return NextResponse.json(
-      { error: error.message || 'Internal Server Error' },
+      { error: 'Unable to start payment. Contact support.' },
       { status: 500 }
     );
   }

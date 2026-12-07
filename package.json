@@ -6,7 +6,6 @@
         "dev": "next dev",
         "dev:port": "next dev --port 3001",
         "build": "next build",
-        "build:analyze": "ANALYZE=true next build",
         "migrate": "node scripts/migrate.mjs",
         "start": "node scripts/migrate.mjs && next start",
         "lint": "next lint",

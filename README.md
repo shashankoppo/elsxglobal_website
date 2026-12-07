@@ -25,6 +25,8 @@
 15. [Contributing and Code Standards](#15-contributing-and-code-standards)
 16. [Quick Reference Commands](#16-quick-reference-commands)
 
+Also see: [AGENTS.md](./AGENTS.md) (invariants), [OPERATIONS.md](./OPERATIONS.md) (ops), [docs/audit/hyperscaler-ops-gap-2026-03.md](./docs/audit/hyperscaler-ops-gap-2026-03.md).
+
 ---
 
 ## 1. What This Is

@@ -13,9 +13,7 @@ import {
   pgListTable,
   pgFindOneByColumn,
   pgInsertRow,
-  pgUpdateWhere,
   healPostgrestSchema,
-  withPgClient,
 } from '@/lib/db/pgFallback';
 
 export async function POST(req: Request) {
@@ -286,55 +284,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: insertErrorMsg || 'Failed to create order' }, { status: 400 });
     }
 
-    // Increment coupon usage atomically
-    if (validCoupon) {
-      const nextUses = (validCoupon.current_uses || 0) + 1;
-      const { error: cUpErr } = await supabaseDb
-        .from('hosting_coupons')
-        .update({ current_uses: nextUses })
-        .eq('id', validCoupon.id);
-      if (cUpErr) {
-        await pgUpdateWhere('hosting_coupons', { current_uses: nextUses }, 'id', validCoupon.id).catch(() => {});
-      }
-    }
+    // Coupon uses + wallet credits are committed inside fulfillOrder AFTER atomic claim
+    // so abandoned checkouts cannot burn coupons/credits.
 
-    // Deduct wallet credits if applied
-    if (math.creditApplied > 0) {
-      const deductPaise = math.creditApplied * 100;
-      const newBalancePaise = Math.max(0, availableCreditInr * 100 - deductPaise);
-      const { error: balErr } = await supabaseDb
-        .from('credit_balances')
-        .update({ balance_paise: newBalancePaise, updated_at: new Date().toISOString() })
-        .eq('user_id', authUser.id);
-      if (balErr) {
-        await withPgClient(async (c) => {
-          await c.query(
-            `UPDATE public.credit_balances SET balance_paise = $1, updated_at = now() WHERE user_id = $2`,
-            [newBalancePaise, authUser.id]
-          );
-        }).catch(() => {});
-      }
-      const ledgerEntry = {
-        user_id: authUser.id,
-        amount_paise: -deductPaise,
-        balance_after_paise: newBalancePaise,
-        type: 'usage_deduction',
-        description: `Applied to order ${data.id} (${planName})`,
-        reference_id: data.id,
-      };
-      const { error: ledErr } = await supabaseDb.from('credit_ledger').insert(ledgerEntry);
-      if (ledErr) {
-        await pgInsertRow('credit_ledger', ledgerEntry).catch(() => {});
-      }
-    }
-
-    // If order total is ₹0 (free tier, 100% coupon, or paid fully with wallet credits), fulfill immediately
+    // ₹0 payable (100% coupon or wallet) → fulfill immediately via orchestration plane
     if (isZeroPayable) {
-      const { fulfillOrder } = await import('@/lib/billing/orderFulfillment');
+      const { fulfillOrder } = await import('@/lib/orchestration');
       await fulfillOrder(
         data.id,
-        math.creditApplied > 0 ? 'wallet_credits' : 'free_tier',
-        `free-${Date.now()}`
+        math.creditApplied > 0 ? 'wallet_credits' : 'coupon',
+        `zero-payable-${Date.now()}`
       );
     }
 
@@ -347,6 +306,7 @@ export async function POST(req: Request) {
       fulfilledImmediately: isZeroPayable,
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('[checkout/create]', error?.message || error);
+    return NextResponse.json({ error: 'Checkout failed. Contact support.' }, { status: 500 });
   }
 }

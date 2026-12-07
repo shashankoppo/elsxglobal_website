@@ -108,9 +108,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, message: result.message || 'Payment verified and service provisioned' });
   } catch (error: any) {
-    console.error('Razorpay Verification Error:', error);
+    console.error('Razorpay Verification Error:', error?.message || error);
     return NextResponse.json(
-      { error: error.message || 'Internal Server Error' },
+      { error: 'Payment verification failed. Contact support.' },
       { status: 500 }
     );
   }

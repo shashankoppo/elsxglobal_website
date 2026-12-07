@@ -155,6 +155,7 @@ const ADMIN_IDENTITY_ALLOWLIST = new Set([
   'middleware.ts',
   'app/api/admin/route.ts',
   'lib/billing/adminAuth.ts',
+  'lib/billing/adminPrivilege.ts',
   'app/admin/reset/page.tsx',
 ]);
 

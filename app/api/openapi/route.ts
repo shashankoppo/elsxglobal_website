@@ -169,10 +169,22 @@ export async function GET() {
           },
         },
       },
+      '/api/platform/catalog': {
+        get: {
+          summary: 'Orchestration catalog (MCP tools + HTTP capabilities + sync status)',
+          description: 'Single source for agents and operators. Requires session or x-admin-secret.',
+          tags: ['Platform Orchestration'],
+          responses: {
+            '200': { description: 'Catalog with mcp.tools and capabilities[]' },
+            '401': { description: 'Unauthorized' },
+            '409': { description: 'MCP↔HTTP sync drift detected' },
+          },
+        },
+      },
       '/api/action-gateway/mcp': {
         post: {
           summary: 'Model Context Protocol (MCP) JSON-RPC 2.0 Server',
-          description: 'Standard protocol for external LLM orchestrators (Claude, Gemini, OpenAI) to list tools and execute verified actions.',
+          description: 'Verified session or x-admin-secret required. Tenant bound from app_metadata (headers alone are rejected). Methods: initialize, ping, tools/list, tools/call.',
           tags: ['Action Gateway & Decoupled Intelligence'],
           requestBody: {
             required: true,
@@ -184,7 +196,7 @@ export async function GET() {
                   properties: {
                     jsonrpc: { type: 'string', enum: ['2.0'] },
                     id: { type: 'string' },
-                    method: { type: 'string', enum: ['tools/list', 'tools/call'] },
+                    method: { type: 'string', enum: ['initialize', 'ping', 'tools/list', 'tools/call'] },
                     params: { type: 'object' },
                   },
                 },
@@ -193,6 +205,7 @@ export async function GET() {
           },
           responses: {
             '200': { description: 'JSON-RPC 2.0 response with tool output' },
+            '401': { description: 'Missing verified session' },
           },
         },
       },

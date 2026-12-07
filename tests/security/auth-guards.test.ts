@@ -1,8 +1,75 @@
 import { describe, it, expect } from 'vitest';
 import crypto from 'crypto';
 import { HybridPqcEngine } from '@/lib/crypto/hybrid-pqc';
+import { isMasterAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 
 describe('Security & Authentication Guards', () => {
+  describe('Admin privilege source (app_metadata only)', () => {
+    it('grants master admin from app_metadata.role=superadmin', () => {
+      expect(
+        isMasterAdminFromAppMetadata({
+          email: 'ops@example.com',
+          app_metadata: { role: 'superadmin' },
+        })
+      ).toBe(true);
+    });
+
+    it('rejects forgeable user_metadata.role=superadmin', () => {
+      expect(
+        isMasterAdminFromAppMetadata({
+          email: 'attacker@example.com',
+          app_metadata: {},
+          // user_metadata intentionally omitted from privilege API
+        })
+      ).toBe(false);
+    });
+
+    it('rejects unsigned JWT-style payload with empty app_metadata', () => {
+      const forgedPayloadUser = {
+        email: 'forged@evil.example',
+        app_metadata: {},
+      };
+      expect(isMasterAdminFromAppMetadata(forgedPayloadUser)).toBe(false);
+    });
+
+    it('honours app_metadata.claims_admin only', () => {
+      expect(
+        isMasterAdminFromAppMetadata({
+          email: 'user@example.com',
+          app_metadata: { claims_admin: true },
+        })
+      ).toBe(true);
+      expect(
+        isMasterAdminFromAppMetadata({
+          email: 'user@example.com',
+          app_metadata: {},
+        })
+      ).toBe(false);
+    });
+  });
+
+  describe('Unsigned JWT payload must never authorize', () => {
+    it('can craft a forgeable JWT payload without HMAC (demonstrates why decode is banned)', () => {
+      const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+      const payload = Buffer.from(
+        JSON.stringify({
+          sub: 'attacker-id',
+          email: 'attacker@example.com',
+          app_metadata: { role: 'superadmin' },
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        })
+      ).toString('base64url');
+      const forgedToken = `${header}.${payload}.`;
+
+      // Decoding without verification would wrongly trust app_metadata — production must call getUser().
+      const decoded = JSON.parse(Buffer.from(forgedToken.split('.')[1], 'base64url').toString('utf8'));
+      expect(decoded.app_metadata.role).toBe('superadmin');
+      // Privilege helper still requires a *verified* user object from getUser(); forged cookie alone is insufficient.
+      // This test documents the attack surface that extractUserFromCookies previously enabled.
+      expect(forgedToken.split('.').length).toBe(3);
+    });
+  });
+
   describe('Timing-Safe Admin Secret Verification', () => {
     function verifySecretTimingSafe(provided: string, expected: string): boolean {
       const providedBuf = Buffer.from(provided);

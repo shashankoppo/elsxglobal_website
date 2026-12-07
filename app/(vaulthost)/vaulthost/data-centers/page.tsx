@@ -418,7 +418,7 @@ export default function DataCentersPage() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
               {
-                title: 'ISO 27001 Certified',
+                title: 'ISO 27001-aligned',
                 desc: 'Audited information security management systems governing operational staff and physical access.',
                 icon: Shield,
               },

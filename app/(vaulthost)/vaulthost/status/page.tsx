@@ -37,6 +37,11 @@ export default function StatusPage() {
     <div className="v4-page">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <h1 className="text-4xl font-bold text-text-primary-v4 mb-8">Platform Status</h1>
+
+        <div className="mb-6 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-text-secondary-v4">
+          <strong className="text-amber-400">Illustrative / simulated.</strong>{' '}
+          Figures below are not live probes. Real off-platform monitoring will replace this view post-launch.
+        </div>
         
         {/* Status Banner */}
         <div className={`p-6 rounded-lg flex items-center gap-4 mb-12 ${allOperational ? 'bg-green-500/10 border border-green-500/30' : 'bg-amber-500/10 border border-amber-500/30'}`}>
@@ -47,10 +52,10 @@ export default function StatusPage() {
           )}
           <div>
             <div className={`text-xl font-bold ${allOperational ? 'text-green-500' : 'text-amber-500'}`}>
-              {allOperational ? 'All Systems Operational' : 'Degraded Performance on Some Systems'}
+              {allOperational ? 'All Systems Operational (simulated)' : 'Degraded Performance on Some Systems (simulated)'}
             </div>
             <div className="text-sm text-text-muted-v4 mt-1">
-              As of {new Date().toLocaleString()}
+              Illustrative snapshot · {new Date().toLocaleString()}
             </div>
           </div>
         </div>

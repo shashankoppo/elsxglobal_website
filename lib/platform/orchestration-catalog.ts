@@ -1,0 +1,205 @@
+/**
+ * @module lib/platform/orchestration-catalog
+ *
+ * Single orchestration catalog — keeps HTTP API paths, MCP tools, and
+ * Action Gateway services synchronized for agents and operators.
+ *
+ * API-first contract: `/api/platform/catalog` exposes this structure.
+ * MCP tools are sourced from `lib/mcp/server.ts` (never duplicated here).
+ */
+
+import { VAULTHOST_MCP_TOOLS, type McpToolDefinition } from '@/lib/mcp/server';
+
+export interface ApiCapability {
+  path: string;
+  methods: Array<'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD'>;
+  service: string;
+  description: string;
+  mcpTool?: string;
+}
+
+/** Canonical HTTP surface mapped 1:1 to cloud + gateway + platform routes. */
+export const API_CAPABILITIES: readonly ApiCapability[] = [
+  {
+    path: '/api/health',
+    methods: ['GET', 'HEAD'],
+    service: 'platform',
+    description: 'Process health, auth/DB reachability (no internal URLs leaked)',
+  },
+  {
+    path: '/api/openapi',
+    methods: ['GET'],
+    service: 'platform',
+    description: 'OpenAPI 3.1 machine-readable contract',
+  },
+  {
+    path: '/api/platform/catalog',
+    methods: ['GET'],
+    service: 'platform',
+    description: 'Orchestration catalog: MCP tools + API capabilities + sync status',
+  },
+  {
+    path: '/api/action-gateway/mcp',
+    methods: ['POST'],
+    service: 'action_gateway',
+    description: 'MCP JSON-RPC 2.0 (initialize, tools/list, tools/call, ping)',
+  },
+  {
+    path: '/api/action-gateway/intent',
+    methods: ['POST'],
+    service: 'action_gateway',
+    description: 'Canonical ActionIntent execution plane',
+  },
+  {
+    path: '/api/action-gateway/approvals',
+    methods: ['GET', 'POST'],
+    service: 'action_gateway',
+    description: 'Dual-control staff approval queue (admin)',
+  },
+  {
+    path: '/api/action-gateway/audit',
+    methods: ['GET'],
+    service: 'action_gateway',
+    description: 'Tamper-evident action audit ledger',
+  },
+  {
+    path: '/api/cloud/dns',
+    methods: ['GET', 'POST'],
+    service: 'dns',
+    description: 'VaultDNS zone and record management',
+    mcpTool: 'vaulthost_dns_manage',
+  },
+  {
+    path: '/api/cloud/workers',
+    methods: ['GET', 'POST'],
+    service: 'compute',
+    description: 'Edge Workers deploy and lifecycle',
+    mcpTool: 'vaulthost_workers_deploy',
+  },
+  {
+    path: '/api/cloud/storage',
+    methods: ['GET', 'POST'],
+    service: 'storage',
+    description: 'VaultR2 S3-compatible object storage',
+    mcpTool: 'vaulthost_storage_manage',
+  },
+  {
+    path: '/api/cloud/managed-db',
+    methods: ['GET', 'POST'],
+    service: 'database',
+    description: 'Managed / edge database operations',
+    mcpTool: 'vaulthost_sql_query',
+  },
+  {
+    path: '/api/cloud/tunnel',
+    methods: ['GET', 'POST'],
+    service: 'network',
+    description: 'VaultTunnel secure ingress',
+    mcpTool: 'vaulthost_tunnel_manage',
+  },
+  {
+    path: '/api/cloud/vps',
+    methods: ['GET', 'POST'],
+    service: 'compute',
+    description: 'VPS lifecycle via provisioning adapters',
+    mcpTool: 'vaulthost_vps_manage',
+  },
+  {
+    path: '/api/cloud/ai-gateway',
+    methods: ['GET', 'POST'],
+    service: 'ai_gateway',
+    description: 'Multi-model AI gateway',
+    mcpTool: 'vaulthost_ai_chat',
+  },
+  {
+    path: '/api/cloud/containers',
+    methods: ['GET', 'POST'],
+    service: 'compute',
+    description: 'Container / K3s namespace management',
+    mcpTool: 'vaulthost_container_manage',
+  },
+  {
+    path: '/api/cloud/pages',
+    methods: ['GET', 'POST'],
+    service: 'compute',
+    description: 'VaultPages git-based deploys',
+    mcpTool: 'vaulthost_pages_deploy',
+  },
+  {
+    path: '/api/cloud/kv',
+    methods: ['GET', 'POST'],
+    service: 'storage',
+    description: 'VaultKV distributed key-value store',
+    mcpTool: 'vaulthost_kv_operate',
+  },
+  {
+    path: '/api/checkout/create',
+    methods: ['POST'],
+    service: 'billing',
+    description: 'Create hosting order + Razorpay checkout session',
+  },
+  {
+    path: '/api/razorpay/verify',
+    methods: ['POST'],
+    service: 'billing',
+    description: 'Browser payment verify → atomic fulfillment',
+  },
+  {
+    path: '/api/webhooks/razorpay',
+    methods: ['POST'],
+    service: 'billing',
+    description: 'Razorpay server webhook → atomic fulfillment',
+  },
+] as const;
+
+export interface OrchestrationCatalog {
+  version: string;
+  generatedAt: string;
+  apiFirst: true;
+  mcp: {
+    endpoint: string;
+    protocol: 'json-rpc-2.0';
+    methods: string[];
+    toolCount: number;
+    tools: McpToolDefinition[];
+  };
+  capabilities: readonly ApiCapability[];
+  sync: {
+    mcpToolsWithHttpMapping: number;
+    mcpToolsMissingHttpMapping: string[];
+    httpCapabilitiesWithMcp: number;
+    ok: boolean;
+  };
+}
+
+/** Build the live orchestration catalog and validate MCP↔HTTP sync. */
+export function buildOrchestrationCatalog(): OrchestrationCatalog {
+  const tools = VAULTHOST_MCP_TOOLS;
+  const mappedToolNames = new Set(
+    API_CAPABILITIES.map((c) => c.mcpTool).filter((n): n is string => Boolean(n))
+  );
+  const missing = tools.filter((t) => !mappedToolNames.has(t.name)).map((t) => t.name);
+  // billing + domain tools may intentionally lack a single /api/cloud/* twin
+  const allowedUnmapped = new Set(['vaulthost_billing_query', 'vaulthost_domain_manage']);
+  const unexpectedMissing = missing.filter((n) => !allowedUnmapped.has(n));
+
+  return {
+    version: '2026.12.1',
+    generatedAt: new Date().toISOString(),
+    apiFirst: true,
+    mcp: {
+      endpoint: '/api/action-gateway/mcp',
+      protocol: 'json-rpc-2.0',
+      methods: ['initialize', 'ping', 'tools/list', 'tools/call'],
+      toolCount: tools.length,
+      tools,
+    },
+    capabilities: API_CAPABILITIES,
+    sync: {
+      mcpToolsWithHttpMapping: tools.length - missing.length,
+      mcpToolsMissingHttpMapping: missing,
+      httpCapabilitiesWithMcp: API_CAPABILITIES.filter((c) => c.mcpTool).length,
+      ok: unexpectedMissing.length === 0,
+    },
+  };
+}

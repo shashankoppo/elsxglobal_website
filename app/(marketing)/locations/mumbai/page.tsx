@@ -21,8 +21,8 @@ export default function MumbaiOfficePage() {
           <ScrollReveal className="md:col-span-2">
             <h2 className="text-3xl font-semibold text-text-primary-v4 mb-8">Why Mumbai?</h2>
             <div className="space-y-6 text-text-secondary-v4">
-              <p>Located in the heart of the BKC tech corridor, our Mumbai office is strategically positioned to serve the nation's leading financial institutions and rapid-growth fintech startups.</p>
-              <p>With close proximity to the BSE, NSE, and regulatory bodies, our engineering teams possess deep domain knowledge in building compliant, high-performance financial software.</p>
+              <p>Our Mumbai presence supports BFSI, fintech, and enterprise clients across India&apos;s financial capital — with engineering focused on compliant, high-performance systems.</p>
+              <p>Teams collaborate with clients near major exchanges and regulatory bodies. For a site visit or meeting, contact us and we will confirm the current office location.</p>
             </div>
             
             <h3 className="text-xl font-medium text-text-primary-v4 mt-12 mb-6">Services Offered Here</h3>
@@ -43,16 +43,16 @@ export default function MumbaiOfficePage() {
               <div className="flex gap-4">
                 <MapPin className="w-5 h-5 text-signal shrink-0 mt-1" />
                 <div>
-                  <p className="font-medium text-text-primary-v4">Address</p>
-                  <p className="text-text-secondary-v4 text-sm mt-1">Bandra Kurla Complex (BKC),<br/>Mumbai 400051, Maharashtra</p>
+                  <p className="font-medium text-text-primary-v4">Location</p>
+                  <p className="text-text-secondary-v4 text-sm mt-1">Mumbai, Maharashtra, India<br/>Exact address shared on request</p>
                 </div>
               </div>
               
               <div className="flex gap-4">
                 <Users className="w-5 h-5 text-signal shrink-0 mt-1" />
                 <div>
-                  <p className="font-medium text-text-primary-v4">Team</p>
-                  <p className="text-text-secondary-v4 text-sm mt-1">45+ Engineers & Consultants</p>
+                  <p className="font-medium text-text-primary-v4">Focus</p>
+                  <p className="text-text-secondary-v4 text-sm mt-1">BFSI, Fintech &amp; Enterprise delivery</p>
                 </div>
               </div>
               

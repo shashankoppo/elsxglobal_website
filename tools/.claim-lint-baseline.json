@@ -1,0 +1,3654 @@
+{
+  "generatedAt": "2026-12-07T10:18:21.344Z",
+  "total": 608,
+  "violations": [
+    {
+      "file": "app/(marketing)/about/layout.tsx",
+      "line": 7,
+      "value": "₹120Cr",
+      "category": "currency"
+    },
+    {
+      "file": "app/(marketing)/about/layout.tsx",
+      "line": 7,
+      "value": "200+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/about/layout.tsx",
+      "line": 7,
+      "value": "100+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/about/layout.tsx",
+      "line": 7,
+      "value": "98%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/about/layout.tsx",
+      "line": 18,
+      "value": "₹120 crore",
+      "category": "currency"
+    },
+    {
+      "file": "app/(marketing)/about/page.tsx",
+      "line": 197,
+      "value": "100+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/ai-solutions/page.tsx",
+      "line": 104,
+      "value": "40%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/ai-solutions/page.tsx",
+      "line": 106,
+      "value": "95%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/ai-solutions/page.tsx",
+      "line": 107,
+      "value": "60+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/careers/page.tsx",
+      "line": 60,
+      "value": "200+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/case-studies/page.tsx",
+      "line": 117,
+      "value": "500+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/case-studies/page.tsx",
+      "line": 120,
+      "value": "32%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/case-studies/page.tsx",
+      "line": 130,
+      "value": "90%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/case-studies/page.tsx",
+      "line": 150,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/case-studies/page.tsx",
+      "line": 160,
+      "value": "75%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/case-studies/page.tsx",
+      "line": 170,
+      "value": "20%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/cloud/page.tsx",
+      "line": 35,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/cloud/page.tsx",
+      "line": 39,
+      "value": "35%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/compare/page.tsx",
+      "line": 57,
+      "value": "12m+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/docs/api/page.tsx",
+      "line": 197,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/docs/customer/page.tsx",
+      "line": 37,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/docs/customer/page.tsx",
+      "line": 39,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/docs/docs-client.tsx",
+      "line": 51,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/elsxbpo/page.tsx",
+      "line": 21,
+      "value": "99.2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/elsxbpo/page.tsx",
+      "line": 59,
+      "value": "99.2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/elsxbpo/page.tsx",
+      "line": 71,
+      "value": "80%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/elsxbpo/page.tsx",
+      "line": 72,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/elsxkpo/layout.tsx",
+      "line": 7,
+      "value": "92%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/elsxkpo/page.tsx",
+      "line": 18,
+      "value": "92%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/elsxkpo/page.tsx",
+      "line": 21,
+      "value": "40+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 122,
+      "value": "50%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 151,
+      "value": "200+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 155,
+      "value": "200+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 188,
+      "value": "340+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 295,
+      "value": "₹2.3Cr",
+      "category": "currency"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 301,
+      "value": "94.2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 301,
+      "value": "1.8%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 305,
+      "value": "92%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 307,
+      "value": "340+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 437,
+      "value": "94.2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 458,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 460,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 460,
+      "value": "60%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 461,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 490,
+      "value": "30+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 535,
+      "value": "₹2,400Cr+",
+      "category": "currency"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 536,
+      "value": "40%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 537,
+      "value": "35%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 538,
+      "value": "340%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 539,
+      "value": "200+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 540,
+      "value": "28%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 607,
+      "value": "64%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 607,
+      "value": "99.98%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 612,
+      "value": "₹18Cr",
+      "category": "currency"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 612,
+      "value": "93%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 617,
+      "value": "41%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 694,
+      "value": "50%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 694,
+      "value": "90%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/home-client.tsx",
+      "line": 705,
+      "value": "340+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/industries/e-commerce-retail/page.tsx",
+      "line": 69,
+      "value": "340%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/industries/fintech-banking/page.tsx",
+      "line": 62,
+      "value": "₹2,400Cr+",
+      "category": "currency"
+    },
+    {
+      "file": "app/(marketing)/industries/healthcare-pharma/page.tsx",
+      "line": 91,
+      "value": "40%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/industries/logistics-supply-chain/page.tsx",
+      "line": 61,
+      "value": "28%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/industries/manufacturing-iot/page.tsx",
+      "line": 50,
+      "value": "35%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/layout.tsx",
+      "line": 11,
+      "value": "40+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/locations/bangalore/page.tsx",
+      "line": 55,
+      "value": "60+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/locations/dubai/page.tsx",
+      "line": 62,
+      "value": "12+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/locations/gurgaon/page.tsx",
+      "line": 55,
+      "value": "30+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/locations/pune/page.tsx",
+      "line": 55,
+      "value": "35+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/page.tsx",
+      "line": 8,
+      "value": "340+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/pricing/layout.tsx",
+      "line": 7,
+      "value": "Rs 0,",
+      "category": "currency"
+    },
+    {
+      "file": "app/(marketing)/pricing/layout.tsx",
+      "line": 7,
+      "value": "Rs 3,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(marketing)/pricing/layout.tsx",
+      "line": 7,
+      "value": "Rs 24,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(marketing)/pricing/layout.tsx",
+      "line": 7,
+      "value": "Rs 4",
+      "category": "currency"
+    },
+    {
+      "file": "app/(marketing)/pricing/layout.tsx",
+      "line": 7,
+      "value": "Rs 12",
+      "category": "currency"
+    },
+    {
+      "file": "app/(marketing)/pricing/layout.tsx",
+      "line": 7,
+      "value": "20%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/pricing/page.tsx",
+      "line": 48,
+      "value": "20%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/pricing/page.tsx",
+      "line": 81,
+      "value": "20%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/pricing/page.tsx",
+      "line": 218,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/privacy/page.tsx",
+      "line": 32,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/services/custom-software/mobile-apps/page.tsx",
+      "line": 75,
+      "value": "180+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(marketing)/services/custom-software/mobile-apps/page.tsx",
+      "line": 83,
+      "value": "99.9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/terms/page.tsx",
+      "line": 36,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/terms/page.tsx",
+      "line": 52,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/terms/page.tsx",
+      "line": 52,
+      "value": "5%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(marketing)/terms/page.tsx",
+      "line": 52,
+      "value": "50%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(portal)/portal/billing/page.tsx",
+      "line": 453,
+      "value": "₹1,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/billing/page.tsx",
+      "line": 489,
+      "value": "₹4,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/billing/page.tsx",
+      "line": 522,
+      "value": "₹8,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/ai/page.tsx",
+      "line": 16,
+      "value": "18%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/ai/page.tsx",
+      "line": 54,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/ai/page.tsx",
+      "line": 107,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/ai/page.tsx",
+      "line": 170,
+      "value": "12%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/ai/page.tsx",
+      "line": 174,
+      "value": "48.2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/database/page.tsx",
+      "line": 35,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/database/page.tsx",
+      "line": 76,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/dns/page.tsx",
+      "line": 415,
+      "value": "98.2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/kv/page.tsx",
+      "line": 366,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/kv/page.tsx",
+      "line": 446,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/page.tsx",
+      "line": 16,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/page.tsx",
+      "line": 53,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/page.tsx",
+      "line": 60,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/page.tsx",
+      "line": 64,
+      "value": "48.2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/page.tsx",
+      "line": 104,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/page.tsx",
+      "line": 136,
+      "value": "18.4%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/page.tsx",
+      "line": 138,
+      "value": "48.2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/page.tsx",
+      "line": 139,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/storage/page.tsx",
+      "line": 34,
+      "value": "₹0.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/storage/page.tsx",
+      "line": 44,
+      "value": "₹0.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/storage/page.tsx",
+      "line": 54,
+      "value": "₹0.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/storage/page.tsx",
+      "line": 93,
+      "value": "₹0.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/storage/page.tsx",
+      "line": 137,
+      "value": "₹0.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/storage/page.tsx",
+      "line": 185,
+      "value": "₹0.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/storage/page.tsx",
+      "line": 407,
+      "value": "₹0.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/storage/page.tsx",
+      "line": 433,
+      "value": "₹1.50",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/storage/page.tsx",
+      "line": 434,
+      "value": "₹0.90",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/storage/page.tsx",
+      "line": 435,
+      "value": "₹0.30",
+      "category": "currency"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/workers/page.tsx",
+      "line": 272,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(portal)/portal/cloud/workers/page.tsx",
+      "line": 289,
+      "value": "12.4%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ai-gateway/page.tsx",
+      "line": 24,
+      "value": "60%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ai-gateway/page.tsx",
+      "line": 34,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ai-gateway/page.tsx",
+      "line": 60,
+      "value": "60%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ai-gateway/page.tsx",
+      "line": 68,
+      "value": "60%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ai-gateway/page.tsx",
+      "line": 76,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ai-ops/ai-ops-content.tsx",
+      "line": 88,
+      "value": "34%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ai-pipelines/page.tsx",
+      "line": 87,
+      "value": "50+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ai-pipelines/page.tsx",
+      "line": 172,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ai-pipelines/page.tsx",
+      "line": 184,
+      "value": "₹1,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/analytics/page.tsx",
+      "line": 101,
+      "value": "42.8%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/analytics/page.tsx",
+      "line": 120,
+      "value": "52%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/analytics/page.tsx",
+      "line": 121,
+      "value": "28%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/analytics/page.tsx",
+      "line": 122,
+      "value": "12%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/analytics/page.tsx",
+      "line": 187,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/analytics/page.tsx",
+      "line": 198,
+      "value": "₹299",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/analytics/page.tsx",
+      "line": 208,
+      "value": "₹999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/bot-management/page.tsx",
+      "line": 24,
+      "value": "99.7%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/bot-management/page.tsx",
+      "line": 28,
+      "value": "0.01%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/bot-management/page.tsx",
+      "line": 36,
+      "value": "50+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/bot-management/page.tsx",
+      "line": 127,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/bot-management/page.tsx",
+      "line": 140,
+      "value": "₹999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/checkout/checkout-client.tsx",
+      "line": 57,
+      "value": "Rs 1,500",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/checkout/checkout-client.tsx",
+      "line": 58,
+      "value": "Rs 800",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/checkout/checkout-client.tsx",
+      "line": 59,
+      "value": "Rs 500",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/checkout/checkout-client.tsx",
+      "line": 804,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/checkout/checkout-client.tsx",
+      "line": 874,
+      "value": "18%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/checkout/checkout-client.tsx",
+      "line": 889,
+      "value": "18%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ci-cd/ci-cd-content.tsx",
+      "line": 46,
+      "value": "rs. 10",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/cloud/cloud-content.tsx",
+      "line": 10,
+      "value": "38+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/cloud/cloud-content.tsx",
+      "line": 22,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/cloud/layout.tsx",
+      "line": 5,
+      "value": "₹1,480",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/cloud/layout.tsx",
+      "line": 6,
+      "value": "₹1,480",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/cloud/page.tsx",
+      "line": 123,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/cloud/page.tsx",
+      "line": 127,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/cloud/page.tsx",
+      "line": 131,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/compare-client.tsx",
+      "line": 184,
+      "value": "17%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 35,
+      "value": "₹1,480",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 35,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 36,
+      "value": "₹1,550",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 37,
+      "value": "₹1,520",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 38,
+      "value": "₹1,540",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 39,
+      "value": "₹1,100",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 40,
+      "value": "₹750",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 41,
+      "value": "₹1,200",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 61,
+      "value": "₹2,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 91,
+      "value": "₹7,000+",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 117,
+      "value": "85%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/compare/page.tsx",
+      "line": 315,
+      "value": "₹399",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/containers/page.tsx",
+      "line": 36,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/data-centers-client.tsx",
+      "line": 23,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/data-centers-client.tsx",
+      "line": 24,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/data-centers-client.tsx",
+      "line": 25,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/data-centers-client.tsx",
+      "line": 26,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/data-centers-client.tsx",
+      "line": 27,
+      "value": "99.95%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/data-centers-client.tsx",
+      "line": 28,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/data-centers-client.tsx",
+      "line": 46,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/data-centers-client.tsx",
+      "line": 52,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/data-centers-client.tsx",
+      "line": 77,
+      "value": "50%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/data-centers-client.tsx",
+      "line": 77,
+      "value": "50%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/page.tsx",
+      "line": 101,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/page.tsx",
+      "line": 104,
+      "value": "100+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/page.tsx",
+      "line": 117,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/page.tsx",
+      "line": 127,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/page.tsx",
+      "line": 131,
+      "value": "12+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/page.tsx",
+      "line": 139,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/page.tsx",
+      "line": 338,
+      "value": "40+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/page.tsx",
+      "line": 350,
+      "value": "12+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/page.tsx",
+      "line": 368,
+      "value": "40+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/data-centers/page.tsx",
+      "line": 468,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ddos/page.tsx",
+      "line": 36,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ddos/page.tsx",
+      "line": 86,
+      "value": "99.9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ddos/page.tsx",
+      "line": 86,
+      "value": "0.001%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/dedicated/page.tsx",
+      "line": 118,
+      "value": "5%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/dedicated/page.tsx",
+      "line": 320,
+      "value": "₹4,800",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/dedicated/page.tsx",
+      "line": 340,
+      "value": "₹3,000",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/dedicated/page.tsx",
+      "line": 501,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/dedicated/page.tsx",
+      "line": 508,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/dns/page.tsx",
+      "line": 19,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/dns/page.tsx",
+      "line": 35,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/domains-client.tsx",
+      "line": 86,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 21,
+      "value": "400+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 42,
+      "value": "₹899",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 43,
+      "value": "₹699",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 44,
+      "value": "₹3,499",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 45,
+      "value": "₹999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 46,
+      "value": "₹1,099",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 47,
+      "value": "₹1,299",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 48,
+      "value": "₹5,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 228,
+      "value": "₹899",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 228,
+      "value": "₹999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 234,
+      "value": "₹899",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 234,
+      "value": "₹2,199",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 235,
+      "value": "₹499",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 236,
+      "value": "150%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 240,
+      "value": "₹950",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 240,
+      "value": "₹1,350",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/domains/page.tsx",
+      "line": 246,
+      "value": "₹1,650",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/edge/edge-content.tsx",
+      "line": 13,
+      "value": "38+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/edge/edge-content.tsx",
+      "line": 21,
+      "value": "38+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/edge/edge-content.tsx",
+      "line": 47,
+      "value": "38+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/edge/edge-content.tsx",
+      "line": 47,
+      "value": "310+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
+      "line": 20,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
+      "line": 28,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
+      "line": 40,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
+      "line": 59,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
+      "line": 204,
+      "value": "65%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
+      "line": 205,
+      "value": "95%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/email/page.tsx",
+      "line": 30,
+      "value": "₹49",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/email/page.tsx",
+      "line": 47,
+      "value": "₹99",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/email/page.tsx",
+      "line": 65,
+      "value": "₹199",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/email/page.tsx",
+      "line": 83,
+      "value": "₹399",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/email/page.tsx",
+      "line": 93,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/email/page.tsx",
+      "line": 148,
+      "value": "₹149",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/email/page.tsx",
+      "line": 148,
+      "value": "99.9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/email/page.tsx",
+      "line": 156,
+      "value": "99.9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/email-routing/page.tsx",
+      "line": 165,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/email-routing/page.tsx",
+      "line": 176,
+      "value": "₹149",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/images/page.tsx",
+      "line": 24,
+      "value": "60%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/images/page.tsx",
+      "line": 105,
+      "value": "93%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/images/page.tsx",
+      "line": 124,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/images/page.tsx",
+      "line": 135,
+      "value": "₹699",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 83,
+      "value": "50+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 207,
+      "value": "₹0.08",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 212,
+      "value": "₹0.60",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 217,
+      "value": "₹8.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 222,
+      "value": "₹0.24",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 227,
+      "value": "₹0.80",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 232,
+      "value": "₹0.005",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 237,
+      "value": "₹0.02",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 257,
+      "value": "₹0.08",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 257,
+      "value": "₹0.60",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 257,
+      "value": "₹8",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 262,
+      "value": "₹2.20",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 262,
+      "value": "₹25",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 267,
+      "value": "₹12.50",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 267,
+      "value": "₹50",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 272,
+      "value": "₹1.50",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
+      "line": 272,
+      "value": "₹7",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/[slug]/page.tsx",
+      "line": 121,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/kb-data.ts",
+      "line": 39,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/kb-data.ts",
+      "line": 90,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/kb-data.ts",
+      "line": 142,
+      "value": "80%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/kb-data.ts",
+      "line": 158,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/kb-data.ts",
+      "line": 318,
+      "value": "50%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/kb-data.ts",
+      "line": 318,
+      "value": "80%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/kb-data.ts",
+      "line": 318,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/kb-data.ts",
+      "line": 351,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/page.tsx",
+      "line": 81,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/page.tsx",
+      "line": 128,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/page.tsx",
+      "line": 175,
+      "value": "80%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/page.tsx",
+      "line": 190,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/page.tsx",
+      "line": 336,
+      "value": "50%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/page.tsx",
+      "line": 336,
+      "value": "80%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/page.tsx",
+      "line": 336,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/page.tsx",
+      "line": 366,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/page.tsx",
+      "line": 410,
+      "value": "30+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kb/page.tsx",
+      "line": 617,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/kv/page.tsx",
+      "line": 58,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/layout.tsx",
+      "line": 9,
+      "value": "38+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/layout.tsx",
+      "line": 12,
+      "value": "38+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/load-balancer/page.tsx",
+      "line": 107,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/load-balancer/page.tsx",
+      "line": 121,
+      "value": "₹499",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/load-balancer/page.tsx",
+      "line": 134,
+      "value": "₹1,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/managed-databases/page.tsx",
+      "line": 37,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/managed-supabase/page.tsx",
+      "line": 177,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/managed-supabase/page.tsx",
+      "line": 211,
+      "value": "10,000+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/managed-supabase/page.tsx",
+      "line": 247,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/managed-supabase/page.tsx",
+      "line": 281,
+      "value": "₹999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/managed-supabase/page.tsx",
+      "line": 298,
+      "value": "99.9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/managed-supabase/page.tsx",
+      "line": 315,
+      "value": "₹3,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/managed-supabase/page.tsx",
+      "line": 332,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/migration/migration-client.tsx",
+      "line": 70,
+      "value": "500+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/migration/migration-client.tsx",
+      "line": 71,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/migration/page.tsx",
+      "line": 7,
+      "value": "500+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/monitoring/page.tsx",
+      "line": 26,
+      "value": "50+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/monitoring/page.tsx",
+      "line": 111,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/monitoring/page.tsx",
+      "line": 122,
+      "value": "₹499",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/monitoring/page.tsx",
+      "line": 133,
+      "value": "₹1,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/page.tsx",
+      "line": 8,
+      "value": "38+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/pages/page.tsx",
+      "line": 36,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/pages/page.tsx",
+      "line": 74,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/pricing/page.tsx",
+      "line": 7,
+      "value": "₹790",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/pricing/page.tsx",
+      "line": 7,
+      "value": "₹1,480",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/pricing/page.tsx",
+      "line": 18,
+      "value": "5%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/pricing/page.tsx",
+      "line": 18,
+      "value": "16.7%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/pricing/pricing-client.tsx",
+      "line": 137,
+      "value": "5%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/security/page.tsx",
+      "line": 91,
+      "value": "1.2B+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/security/page.tsx",
+      "line": 92,
+      "value": "99.97%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/serverless/page.tsx",
+      "line": 102,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/shared/layout.tsx",
+      "line": 5,
+      "value": "₹790",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/shared/layout.tsx",
+      "line": 6,
+      "value": "₹790",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/shared/layout.tsx",
+      "line": 6,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ssl/page.tsx",
+      "line": 49,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ssl/page.tsx",
+      "line": 80,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ssl/page.tsx",
+      "line": 161,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ssl/page.tsx",
+      "line": 401,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ssl/page.tsx",
+      "line": 405,
+      "value": "₹499",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ssl/page.tsx",
+      "line": 453,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ssl/page.tsx",
+      "line": 454,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/ssl/page.tsx",
+      "line": 477,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 7,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 8,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 9,
+      "value": "99.998%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 10,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 11,
+      "value": "99.997%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 12,
+      "value": "99.95%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 13,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 14,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 15,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 16,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 17,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
+      "line": 18,
+      "value": "99.998%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/storage/page.tsx",
+      "line": 26,
+      "value": "₹1.5",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/storage/page.tsx",
+      "line": 143,
+      "value": "₹1,500",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/storage/page.tsx",
+      "line": 144,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/storage/page.tsx",
+      "line": 145,
+      "value": "₹1,500",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/storage/page.tsx",
+      "line": 149,
+      "value": "₹1,900",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/storage/page.tsx",
+      "line": 150,
+      "value": "₹73,100",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/storage/page.tsx",
+      "line": 151,
+      "value": "₹75,000+",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/storage/page.tsx",
+      "line": 155,
+      "value": "₹1,500",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/storage/page.tsx",
+      "line": 156,
+      "value": "₹58,500",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/storage/page.tsx",
+      "line": 157,
+      "value": "₹60,000+",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/stream/page.tsx",
+      "line": 24,
+      "value": "30+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/stream/page.tsx",
+      "line": 26,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/stream/page.tsx",
+      "line": 49,
+      "value": "30+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/stream/page.tsx",
+      "line": 138,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/stream/page.tsx",
+      "line": 149,
+      "value": "₹1,499",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/stream/page.tsx",
+      "line": 159,
+      "value": "₹4,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultanalytics/page.tsx",
+      "line": 60,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultanalytics/page.tsx",
+      "line": 96,
+      "value": "20+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultanalytics/page.tsx",
+      "line": 102,
+      "value": "50+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultanalytics/page.tsx",
+      "line": 171,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultanalytics/page.tsx",
+      "line": 196,
+      "value": "₹299",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultanalytics/page.tsx",
+      "line": 230,
+      "value": "₹999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultanalytics/page.tsx",
+      "line": 264,
+      "value": "₹2,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultanalytics/page.tsx",
+      "line": 269,
+      "value": "5,000,000+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultanalytics/page.tsx",
+      "line": 281,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultautomation/page.tsx",
+      "line": 42,
+      "value": "400+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultautomation/page.tsx",
+      "line": 50,
+      "value": "400+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultautomation/page.tsx",
+      "line": 196,
+      "value": "₹999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultautomation/page.tsx",
+      "line": 202,
+      "value": "₹4,000",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultautomation/page.tsx",
+      "line": 208,
+      "value": "₹1,320",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultautomation/page.tsx",
+      "line": 237,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultautomation/page.tsx",
+      "line": 248,
+      "value": "400+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultautomation/page.tsx",
+      "line": 271,
+      "value": "₹999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultautomation/page.tsx",
+      "line": 288,
+      "value": "99.9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultautomation/page.tsx",
+      "line": 305,
+      "value": "₹3,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultautomation/page.tsx",
+      "line": 322,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 46,
+      "value": "90%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 54,
+      "value": "1,000+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 148,
+      "value": "₹625+",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 148,
+      "value": "84%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 166,
+      "value": "₹99",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 167,
+      "value": "₹625",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 167,
+      "value": "₹1,040",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 186,
+      "value": "₹59,400",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 187,
+      "value": "₹3,75,000+",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 239,
+      "value": "₹99",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 241,
+      "value": "₹495",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 274,
+      "value": "₹149",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 292,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 311,
+      "value": "200+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultchat/page.tsx",
+      "line": 327,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultgit/page.tsx",
+      "line": 54,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultgit/page.tsx",
+      "line": 91,
+      "value": "₹99",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultgit/page.tsx",
+      "line": 92,
+      "value": "₹1,750",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultgit/page.tsx",
+      "line": 227,
+      "value": "₹499",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultgit/page.tsx",
+      "line": 261,
+      "value": "₹1,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultgit/page.tsx",
+      "line": 278,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaultgit/page.tsx",
+      "line": 295,
+      "value": "₹4,999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 20,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 20,
+      "value": "100+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 23,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 68,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 70,
+      "value": "₹0.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 72,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 73,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 86,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 174,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 186,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 193,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 214,
+      "value": "400+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 286,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 286,
+      "value": "60%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 289,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 400,
+      "value": "400+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 427,
+      "value": "₹0.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 440,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 476,
+      "value": "₹999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 477,
+      "value": "₹1,670+",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 551,
+      "value": "70%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 580,
+      "value": "₹0 b",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 580,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 580,
+      "value": "15+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 608,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 687,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 773,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 814,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 833,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 883,
+      "value": "95%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vaulthost-home-content.tsx",
+      "line": 1097,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vectorize/page.tsx",
+      "line": 73,
+      "value": "100M+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vps/layout.tsx",
+      "line": 5,
+      "value": "₹1,480",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vps/page.tsx",
+      "line": 80,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vps/page.tsx",
+      "line": 162,
+      "value": "5%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vps/page.tsx",
+      "line": 451,
+      "value": "₹5,850",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vps/page.tsx",
+      "line": 451,
+      "value": "4.1%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vps/page.tsx",
+      "line": 452,
+      "value": "₹6,100",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vps/page.tsx",
+      "line": 453,
+      "value": "₹5,980",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/vps/page.tsx",
+      "line": 457,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/website-builder/page.tsx",
+      "line": 30,
+      "value": "₹99",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/website-builder/page.tsx",
+      "line": 40,
+      "value": "100+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/website-builder/page.tsx",
+      "line": 51,
+      "value": "₹299",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/website-builder/page.tsx",
+      "line": 73,
+      "value": "₹699",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/website-builder/page.tsx",
+      "line": 106,
+      "value": "100+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/website-builder/page.tsx",
+      "line": 164,
+      "value": "₹490",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/website-builder/page.tsx",
+      "line": 172,
+      "value": "100+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/website-builder/page.tsx",
+      "line": 184,
+      "value": "99.9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/website-builder/page.tsx",
+      "line": 286,
+      "value": "100+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/layout.tsx",
+      "line": 5,
+      "value": "₹199",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/layout.tsx",
+      "line": 7,
+      "value": "₹199",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/page.tsx",
+      "line": 28,
+      "value": "₹199",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/page.tsx",
+      "line": 47,
+      "value": "₹499",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/page.tsx",
+      "line": 67,
+      "value": "₹999",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/page.tsx",
+      "line": 86,
+      "value": "₹2,499",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/page.tsx",
+      "line": 98,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/page.tsx",
+      "line": 153,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/page.tsx",
+      "line": 154,
+      "value": "99.5%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/page.tsx",
+      "line": 155,
+      "value": "99.9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/page.tsx",
+      "line": 188,
+      "value": "₹1,490",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/wordpress/page.tsx",
+      "line": 208,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/workers/layout.tsx",
+      "line": 5,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/workers/layout.tsx",
+      "line": 7,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/workers/page.tsx",
+      "line": 18,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/workers/page.tsx",
+      "line": 30,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/workers/page.tsx",
+      "line": 38,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/workers/page.tsx",
+      "line": 85,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/zero-trust/page.tsx",
+      "line": 129,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/(vaulthost)/vaulthost/zero-trust/page.tsx",
+      "line": 143,
+      "value": "₹149",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/approval-queue/page.tsx",
+      "line": 138,
+      "value": "94%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 584,
+      "value": "28.4%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 585,
+      "value": "14.1%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 586,
+      "value": "45.8%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 587,
+      "value": "19.2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 588,
+      "value": "8.7%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 589,
+      "value": "11.5%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 962,
+      "value": "19.4%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1028,
+      "value": "₹1,006,700",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1556,
+      "value": "9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1556,
+      "value": "9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1556,
+      "value": "18%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1586,
+      "value": "₹852,400.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1591,
+      "value": "9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1592,
+      "value": "₹38,358.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1597,
+      "value": "9%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1598,
+      "value": "₹38,358.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1603,
+      "value": "18%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1604,
+      "value": "₹76,716.00",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1904,
+      "value": "₹2,400",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1905,
+      "value": "₹1,200",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/billing/page.tsx",
+      "line": 1906,
+      "value": "₹4,800",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/components/ai-governance-tab.tsx",
+      "line": 240,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/admin/components/ai-governance-tab.tsx",
+      "line": 242,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/admin/components/ai-governance-tab.tsx",
+      "line": 269,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/ai-governance-tab.tsx",
+      "line": 283,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/ai-governance-tab.tsx",
+      "line": 351,
+      "value": "48.2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/ai-governance-tab.tsx",
+      "line": 354,
+      "value": "58%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/ai-governance-tab.tsx",
+      "line": 491,
+      "value": "rs 429",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/components/ai-governance-tab.tsx",
+      "line": 767,
+      "value": "95%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/cloud-tab.tsx",
+      "line": 102,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/admin/components/cloud-tab.tsx",
+      "line": 175,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/admin/components/cloud-tab.tsx",
+      "line": 581,
+      "value": "99.7%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/dns-tab.tsx",
+      "line": 128,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/admin/components/dns-tab.tsx",
+      "line": 141,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/admin/components/dns-tab.tsx",
+      "line": 290,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/dns-tab.tsx",
+      "line": 306,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/admin/components/overview-tab.tsx",
+      "line": 68,
+      "value": "Rs 0",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 131,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 303,
+      "value": "0.001%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 331,
+      "value": "78%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 332,
+      "value": "12%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 333,
+      "value": "8%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 334,
+      "value": "2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 343,
+      "value": "78%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 351,
+      "value": "12%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 359,
+      "value": "8%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 367,
+      "value": "2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 375,
+      "value": "94.2%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/security-tab.tsx",
+      "line": 378,
+      "value": "99.8%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/storage-tab.tsx",
+      "line": 245,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/components/storage-tab.tsx",
+      "line": 302,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "app/admin/components/storage-tab.tsx",
+      "line": 315,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/admin/components/storage-tab.tsx",
+      "line": 334,
+      "value": "rs 42.1",
+      "category": "currency"
+    },
+    {
+      "file": "app/api/cloud/ai-gateway/route.ts",
+      "line": 188,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/api/cloud/pages/route.ts",
+      "line": 59,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/api/cloud/security/route.ts",
+      "line": 52,
+      "value": "0.001%",
+      "category": "percentage"
+    },
+    {
+      "file": "app/api/openapi/route.ts",
+      "line": 26,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/layout.tsx",
+      "line": 74,
+      "value": "₹120Cr",
+      "category": "currency"
+    },
+    {
+      "file": "app/layout.tsx",
+      "line": 74,
+      "value": "200+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/layout.tsx",
+      "line": 74,
+      "value": "100+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/layout.tsx",
+      "line": 87,
+      "value": "200+",
+      "category": "plus_count"
+    },
+    {
+      "file": "app/layout.tsx",
+      "line": 87,
+      "value": "100+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/home/complexity-solver-client.tsx",
+      "line": 12,
+      "value": "500+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/home/complexity-solver-client.tsx",
+      "line": 12,
+      "value": "40+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/home/complexity-solver-client.tsx",
+      "line": 13,
+      "value": "340+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 25,
+      "value": "₹2,400Cr+",
+      "category": "currency"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 25,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 26,
+      "value": "40%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 26,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 27,
+      "value": "35%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 27,
+      "value": "99.8%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 28,
+      "value": "340%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 29,
+      "value": "10M+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 29,
+      "value": "200+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 29,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 33,
+      "value": "200+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 34,
+      "value": "68%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 35,
+      "value": "92%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 36,
+      "value": "340+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 42,
+      "value": "40+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 43,
+      "value": "99.999%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 45,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 61,
+      "value": "65%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 86,
+      "value": "340+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 259,
+      "value": "99.9%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/home/ElsxHero.tsx",
+      "line": 290,
+      "value": "340+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/hosting/cloud-calculator.tsx",
+      "line": 35,
+      "value": "5%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/hosting/cloud-calculator.tsx",
+      "line": 40,
+      "value": "16.7%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/hosting/cloud-calculator.tsx",
+      "line": 97,
+      "value": "5%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/hosting/cloud-calculator.tsx",
+      "line": 174,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/cloud-calculator.tsx",
+      "line": 198,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 16,
+      "value": "₹5,850",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 17,
+      "value": "₹6,100",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 18,
+      "value": "₹5,980",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 35,
+      "value": "Rs 1,200",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 36,
+      "value": "Rs 1,100",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 46,
+      "value": "Rs 0",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 47,
+      "value": "Rs 30,000",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 48,
+      "value": "Rs 28,500",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 53,
+      "value": "Rs 800",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 54,
+      "value": "Rs 750",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 59,
+      "value": "Rs 2,50,000",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 60,
+      "value": "Rs 2,20,000",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 65,
+      "value": "Rs 2,400",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 66,
+      "value": "Rs 2,200",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 76,
+      "value": "₹5,850",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 76,
+      "value": "₹0",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 77,
+      "value": "Rs 41,400",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/comparison-matrix.tsx",
+      "line": 78,
+      "value": "Rs 38,350",
+      "category": "currency"
+    },
+    {
+      "file": "components/hosting/ProductPricingSection.tsx",
+      "line": 99,
+      "value": "5%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/hosting/tier-page.tsx",
+      "line": 38,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/hosting/tier-page.tsx",
+      "line": 77,
+      "value": "5%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/site/enterprise-assistant.tsx",
+      "line": 22,
+      "value": "40%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/site/enterprise-assistant.tsx",
+      "line": 199,
+      "value": "160%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/site/enterprise-assistant.tsx",
+      "line": 200,
+      "value": "160%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/site/lead-dialog.tsx",
+      "line": 71,
+      "value": "1000+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/site/lead-dialog.tsx",
+      "line": 85,
+      "value": "₹5",
+      "category": "currency"
+    },
+    {
+      "file": "components/site/lead-dialog.tsx",
+      "line": 85,
+      "value": "₹5",
+      "category": "currency"
+    },
+    {
+      "file": "components/site/lead-dialog.tsx",
+      "line": 85,
+      "value": "₹20",
+      "category": "currency"
+    },
+    {
+      "file": "components/site/lead-dialog.tsx",
+      "line": 85,
+      "value": "₹50",
+      "category": "currency"
+    },
+    {
+      "file": "components/ui/scroll-to-top.tsx",
+      "line": 32,
+      "value": "55%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/ui/sla-section.tsx",
+      "line": 5,
+      "value": "99.99%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/infrastructure-slider.tsx",
+      "line": 22,
+      "value": "38+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/vaulthost/interactive/ActionGatewayVisualizer.tsx",
+      "line": 79,
+      "value": "94%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/ActionGatewayVisualizer.tsx",
+      "line": 103,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/AIGatewayTester.tsx",
+      "line": 43,
+      "value": "99.4%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/AIGatewayTester.tsx",
+      "line": 46,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/AIGatewayTester.tsx",
+      "line": 206,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/D1SQLConsole.tsx",
+      "line": 124,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSApiPlayground.tsx",
+      "line": 63,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSApiPlayground.tsx",
+      "line": 148,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSApiPlayground.tsx",
+      "line": 290,
+      "value": "98.4%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSApiPlayground.tsx",
+      "line": 292,
+      "value": "64%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSApiPlayground.tsx",
+      "line": 292,
+      "value": "28%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSApiPlayground.tsx",
+      "line": 292,
+      "value": "6%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSApiPlayground.tsx",
+      "line": 292,
+      "value": "2%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSApiPlayground.tsx",
+      "line": 447,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSApiPlayground.tsx",
+      "line": 467,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSApiPlayground.tsx",
+      "line": 496,
+      "value": "300+",
+      "category": "plus_count"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSApiPlayground.tsx",
+      "line": 520,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/DNSPropagationChecker.tsx",
+      "line": 180,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/R2BucketExplorer.tsx",
+      "line": 151,
+      "value": "100%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/interactive/S3CodePlayground.tsx",
+      "line": 263,
+      "value": "₹0.00",
+      "category": "currency"
+    },
+    {
+      "file": "components/vaulthost/interactive/WorkersPlayground.tsx",
+      "line": 136,
+      "value": "50%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/threat-map-v4.tsx",
+      "line": 9,
+      "value": "99.97%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/threat-map-v4.tsx",
+      "line": 104,
+      "value": "50%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/threat-map-v4.tsx",
+      "line": 104,
+      "value": "50%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/threat-map.tsx",
+      "line": 104,
+      "value": "50%",
+      "category": "percentage"
+    },
+    {
+      "file": "components/vaulthost/threat-map.tsx",
+      "line": 104,
+      "value": "50%",
+      "category": "percentage"
+    }
+  ]
+}

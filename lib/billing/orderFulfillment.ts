@@ -70,8 +70,42 @@ export interface FulfillmentResult {
 }
 
 export interface FulfillOptions {
-  /** If true, marks service active without invoking automated hypervisor adapters (for manual/custom builds) */
+  /** If true, marks service for manual setup without invoking automated hypervisor adapters */
   manualOnly?: boolean;
+}
+
+/**
+ * Day-1 / launch default: prefer manual fulfillment unless infrastructure nodes exist
+ * or FULFILLMENT_MODE=auto is explicitly set.
+ */
+async function shouldUseManualFulfillment(
+  supabaseAdmin: { from: (relation: string) => any },
+  forcedManual?: boolean
+): Promise<boolean> {
+  if (forcedManual) return true;
+
+  const mode = (process.env.FULFILLMENT_MODE || 'manual').toLowerCase();
+  if (mode === 'manual') return true;
+  if (mode !== 'auto') return true;
+
+  try {
+    const { count, error } = await supabaseAdmin
+      .from('infrastructure_nodes')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'active');
+    if (error) {
+      console.warn('[fulfillOrder] infra node check failed — defaulting to manual:', error.message);
+      return true;
+    }
+    if (!count || count < 1) {
+      console.info('[fulfillOrder] No active infrastructure_nodes — using manual fulfillment');
+      return true;
+    }
+    return false;
+  } catch (err) {
+    console.warn('[fulfillOrder] infra node check exception — defaulting to manual:', err);
+    return true;
+  }
 }
 
 /**
@@ -95,6 +129,7 @@ export async function fulfillOrder(
   }
 
   const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+  const manualOnly = await shouldUseManualFulfillment(supabaseAdmin, opts.manualOnly);
 
   try {
     // â”€â”€ ATOMIC CLAIM â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -201,21 +236,23 @@ export async function fulfillOrder(
     let serviceId = existingServiceId;
 
     if (!serviceId) {
+      // Manual day-1: paid + pending_provisioning until admin delivers credentials.
+      // Do not mark active until credentials exist (avoids empty "active" services).
       const svcPayload = {
         user_id: order.user_id,
         order_id: orderId,
         plan_name: order.plan_name,
         tier: order.plan_tier || 'cloud',
         billing_cycle: order.billing_cycle,
-        status: opts.manualOnly ? 'active' : 'pending_provisioning',
+        status: 'pending_provisioning',
         renewal_date: renewalDate.toISOString(),
         domain: order.domain || null,
         hostname: config.hostname || order.domain || null,
         os_template: config.os_selection || order.os_selection || 'ubuntu-22.04',
         ssh_public_key: config.ssh_public_key || null,
         location: config.server_location || order.server_location || 'pune',
-        provisioning_mode: opts.manualOnly ? 'manual' : 'auto',
-        setup_status: opts.manualOnly ? 'awaiting_credentials' : 'provisioning',
+        provisioning_mode: manualOnly ? 'manual' : 'auto',
+        setup_status: manualOnly ? 'awaiting_credentials' : 'provisioning',
         specs_json: specsJson,
         ssh_port: 22,
         control_panel_url: null,
@@ -288,14 +325,27 @@ export async function fulfillOrder(
       }
     }
 
-    // 6. Trigger Automated Provisioning unless manualOnly was selected
-    if (serviceId && !opts.manualOnly) {
+    // 6. Trigger automated provisioning only when infra is available
+    if (serviceId && !manualOnly) {
       ProvisioningEngine.provisionService(serviceId).catch((err) => {
         console.error(`Background provisioning failed for service ${serviceId}:`, err);
+        // Keep order paid; flip service to manual awaiting credentials so launch is not blocked
+        supabaseAdmin
+          .from('hosting_services')
+          .update({
+            provisioning_mode: 'manual',
+            setup_status: 'awaiting_credentials',
+            status: 'pending_provisioning',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', serviceId)
+          .then(({ error }) => {
+            if (error) console.error('[fulfillOrder] failed to mark service manual after provision error:', error.message);
+          });
       });
     }
 
-    console.log(`âœ… Order ${orderId} fulfilled via ${paymentMethod} (manualOnly=${Boolean(opts.manualOnly)}).`);
+    console.log(`Order ${orderId} fulfilled via ${paymentMethod} (manualOnly=${manualOnly}).`);
 
     // 7. Send confirmation email (non-blocking)
     const userEmail = config?.user_email || order.user_email || null;
@@ -305,7 +355,7 @@ export async function fulfillOrder(
         process.env.NEXT_PUBLIC_SUPABASE_URL ||
         'http://api-gw:8000';
       const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.ANON_KEY;
-      if (supabasePublicUrl && supabaseAnonKey) {
+      if (supabasePublicUrl && supabaseAnonKey && !String(supabaseAnonKey).includes('placeholder')) {
         fetch(`${supabasePublicUrl}/functions/v1/send-email`, {
           method: 'POST',
           headers: {
@@ -319,21 +369,26 @@ export async function fulfillOrder(
             planName: order.plan_name,
           }),
         }).catch((err) => {
-          console.error('Failed to send fulfillment email:', err);
+          console.error('Failed to send fulfillment email (non-blocking):', err);
         });
+      } else {
+        console.warn('[fulfillOrder] Skipping confirmation email — missing or placeholder Supabase URL/anon key');
       }
     }
 
     return {
       success: true,
-      message: opts.manualOnly ? 'Order fulfilled for manual setup' : 'Order fulfilled & provisioning started',
+      message: manualOnly
+        ? 'Order fulfilled — awaiting manual credential setup'
+        : 'Order fulfilled & provisioning started',
       serviceId: serviceId ?? undefined,
       invoiceId,
     };
 
   } catch (error: any) {
     console.error(`Fulfillment Error for order ${orderId}:`, error);
-    return { success: false, error: error.message || 'Internal Fulfillment Error' };
+    // Never leak raw PG / internal messages to API callers
+    return { success: false, error: 'Payment processing failed. Contact support.' };
   }
 }
 

@@ -9,8 +9,11 @@ import {
   Shield, Globe, Zap, Lock, Activity,
   CheckCircle2,
 } from 'lucide-react';
+import { getClaim } from '@/lib/claims';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+const HERO_TXN = getClaim('daily_transactions_value');
+const HERO_UPTIME = getClaim('uptime_sla');
 
 type Sector = 'bfsi' | 'healthcare' | 'manufacturing' | 'ecommerce' | 'govtech';
 
@@ -251,7 +254,10 @@ export function ElsxHero() {
               </div>
 
               <div className="border-t border-hairline grid grid-cols-2 divide-x divide-hairline">
-                {[{ v: '$4.2B+', l: 'Revenue Enabled' }, { v: '99.999%', l: 'Platform Uptime' }].map((m) => (
+                {[
+                  { v: HERO_TXN?.value ?? '—', l: HERO_TXN?.label ?? 'Daily Transaction Volume' },
+                  { v: HERO_UPTIME?.value ?? '99.9%', l: HERO_UPTIME?.label ?? 'Platform Uptime SLA' },
+                ].map((m) => (
                   <div key={m.l} className="px-6 py-4">
                     <p className="text-lg font-bold text-text-primary-v4 tracking-tight">{m.v}</p>
                     <p className="text-[11px] text-text-muted-v4 mt-0.5">{m.l}</p>

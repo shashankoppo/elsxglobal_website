@@ -45,8 +45,9 @@
  *     If neither: 401 JSON
  *
  *   /api/action-gateway/*
- *     Requires: authenticated session
- *     For non-GET mutations: additionally requires isMasterAdmin()
+ *     Requires: authenticated session OR isValidAdminSecret()
+ *     MCP + intent: authenticated tenant may POST (agent/API-first plane)
+ *     Approvals mutations: additionally requires isMasterAdmin() or admin secret
  *     If unauthenticated: 401 JSON
  *
  * ADMIN SECRET AUTHENTICATION
@@ -238,9 +239,18 @@ export async function middleware(request: NextRequest) {
     if (!user && !isValidAdminSecret(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
-    // Approve/reject mutations require admin
-    if (request.method !== 'GET' && !isValidAdminSecret(request) && !isMasterAdmin(user)) {
+    // Dual-control approvals only — MCP/intent stay available to authenticated tenants
+    const isApprovalsMutation =
+      pathname.startsWith('/api/action-gateway/approvals') && request.method !== 'GET'
+    if (isApprovalsMutation && !isValidAdminSecret(request) && !isMasterAdmin(user)) {
       return NextResponse.json({ error: 'Forbidden: Admin required' }, { status: 403 })
+    }
+  }
+
+  // ── 6. Platform orchestration catalog (/api/platform/*) ─────────
+  if (pathname.startsWith('/api/platform')) {
+    if (!user && !isValidAdminSecret(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
   }
 
@@ -254,5 +264,6 @@ export const config = {
     '/api/admin/:path*',
     '/api/cloud/:path*',
     '/api/action-gateway/:path*',
+    '/api/platform/:path*',
   ],
 }

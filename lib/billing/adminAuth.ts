@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
+import { isMasterAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 
 export interface AdminAuthResult {
   authorized: boolean;
@@ -23,11 +24,13 @@ function safeCompare(a: string, b: string): boolean {
 }
 
 /**
- * Validates admin request via x-admin-secret header OR active admin user session.
+ * Validates admin request via x-admin-secret header OR verified admin session.
+ * Auth uses supabase.auth.getUser() ONLY — no unsigned JWT decode fallback.
  */
 export async function verifyAdminRequest(request: Request): Promise<AdminAuthResult> {
   const adminSecretHeader = request.headers.get('x-admin-secret');
-  const configuredSecret = process.env.ADMIN_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // ADMIN_SECRET only — never fall back to service role key (AGENTS / SECURITY.md).
+  const configuredSecret = process.env.ADMIN_SECRET;
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -56,10 +59,19 @@ export async function verifyAdminRequest(request: Request): Promise<AdminAuthRes
     };
   }
 
-  // 2. Cookie session check
+  // 2. Cookie session — getUser() verifies HMAC with GoTrue
   try {
+    if (!supabaseAnonKey) {
+      return {
+        authorized: false,
+        error: 'Unauthorized: Admin authentication required',
+        status: 401,
+        supabaseAdmin: null,
+      };
+    }
+
     const cookieStore = cookies();
-    const supabase = createServerClient(supabaseUrl, supabaseAnonKey || '', {
+    const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
       cookieOptions: {
         name: 'elsxglobal-auth-token',
       },
@@ -88,71 +100,40 @@ export async function verifyAdminRequest(request: Request): Promise<AdminAuthRes
       },
     });
 
-    let user: any = null;
-    try {
-      const { data: authData } = await supabase.auth.getUser();
-      if (authData?.user) {
-        user = authData.user;
-      }
-    } catch {}
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    const user = !authError && authData?.user ? authData.user : null;
 
     if (!user) {
-      const allCookies = cookieStore.getAll();
-      for (const c of allCookies) {
-        if (c.name.includes('auth-token') && c.value) {
-          try {
-            const raw = c.value.startsWith('base64-')
-              ? Buffer.from(c.value.slice(7), 'base64').toString('utf8')
-              : decodeURIComponent(c.value);
-            const parsed = JSON.parse(raw);
-            const token = parsed?.access_token || parsed?.[0] || (typeof parsed === 'string' ? parsed : null);
-            if (token && typeof token === 'string' && token.includes('.')) {
-              const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString('utf8'));
-              if (payload && payload.sub) {
-                user = {
-                  id: payload.sub,
-                  email: payload.email,
-                  app_metadata: payload.app_metadata || {},
-                  user_metadata: payload.user_metadata || {},
-                };
-                break;
-              }
-            }
-          } catch {}
-        }
-      }
+      return {
+        authorized: false,
+        error: 'Unauthorized: Admin authentication required',
+        status: 401,
+        supabaseAdmin: null,
+      };
     }
 
-    if (user) {
-      const isMasterAdmin =
-        user.email?.toLowerCase() === 'admin@elsxglobal.com' ||
-        user.app_metadata?.role === 'superadmin' ||
-        user.user_metadata?.role === 'superadmin' ||
-        user.app_metadata?.role === 'admin';
+    if (isMasterAdminFromAppMetadata(user)) {
+      return {
+        authorized: true,
+        status: 200,
+        supabaseAdmin,
+        userId: user.id,
+      };
+    }
 
-      if (isMasterAdmin) {
-        return {
-          authorized: true,
-          status: 200,
-          supabaseAdmin,
-          userId: user.id,
-        };
-      }
+    const { data: adminRecord } = await supabaseAdmin
+      .from('admin_users')
+      .select('id, role, is_active')
+      .eq('user_id', user.id)
+      .maybeSingle();
 
-      const { data: adminRecord } = await supabaseAdmin
-        .from('admin_users')
-        .select('id, role, is_active')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (adminRecord && adminRecord.is_active) {
-        return {
-          authorized: true,
-          status: 200,
-          supabaseAdmin,
-          userId: user.id,
-        };
-      }
+    if (adminRecord && adminRecord.is_active) {
+      return {
+        authorized: true,
+        status: 200,
+        supabaseAdmin,
+        userId: user.id,
+      };
     }
   } catch (err) {
     console.warn('Session admin check warning:', err);

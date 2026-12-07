@@ -34,7 +34,7 @@ const providers = ['AWS', 'Azure', 'GCP', 'DigitalOcean', 'Cloudflare'];
 const reasons = [
   { title: '99.99% Uptime SLA', desc: 'Guaranteed reliability for mission-critical enterprise applications.' },
   { title: '24/7 NOC Monitoring', desc: 'Proactive incident response and continuous performance monitoring.' },
-  { title: 'ISO 27001 Certified', desc: 'Adhering to the highest standards of information security management.' },
+  { title: 'ISO 27001-aligned', desc: 'Adhering to the highest standards of information security management.' },
   { title: 'Multi-region Deployments', desc: 'Global distribution for low latency and robust disaster recovery.' },
   { title: 'Cost Optimization', desc: 'Avg 35% savings through resource right-sizing and architecture optimization.' }
 ];

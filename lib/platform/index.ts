@@ -55,3 +55,11 @@ export {
   type PlanMaturity,
   type BillingCycle,
 } from './plan-registry';
+
+// Orchestration catalog — MCP + HTTP sync surface
+export {
+  buildOrchestrationCatalog,
+  API_CAPABILITIES,
+  type OrchestrationCatalog,
+  type ApiCapability,
+} from './orchestration-catalog';

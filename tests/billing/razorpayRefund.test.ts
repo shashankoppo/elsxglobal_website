@@ -6,6 +6,15 @@ describe('createRazorpayRefund', () => {
   beforeEach(() => {
     vi.resetModules();
     process.env = { ...originalEnv };
+    // Avoid hanging on unreachable Supabase/PG during unit tests
+    delete process.env.SUPABASE_URL;
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    delete process.env.SERVICE_ROLE_KEY;
+    delete process.env.DATABASE_URL;
+    delete process.env.POSTGRES_URL;
+    delete process.env.POSTGRES_PASSWORD;
+    delete process.env.SUPABASE_DB_URL;
   });
 
   afterEach(() => {

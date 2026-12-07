@@ -246,7 +246,10 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
+  const [showWebhookSecret, setShowWebhookSecret] = useState(false);
   const [uploadingQr, setUploadingQr] = useState(false);
+  const [secretDirty, setSecretDirty] = useState(false);
+  const [webhookDirty, setWebhookDirty] = useState(false);
 
   useEffect(() => {
     const fetchSettings = async () => {
@@ -254,6 +257,8 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
       if (res.ok) {
         const data = await res.json();
         setSettings(data.settings || {});
+        setSecretDirty(false);
+        setWebhookDirty(false);
       } else {
         setSettings({});
       }
@@ -264,10 +269,45 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
 
   const handleSave = async () => {
     if (!settings) return;
+    const mode = settings.razorpay_mode === 'live' ? 'live' : 'sandbox';
+    const keyId = String(settings.razorpay_key_id || '').trim();
+    if (settings.razorpay_enabled && keyId) {
+      if (mode === 'live' && !keyId.startsWith('rzp_live_')) {
+        showToast('error', 'Live mode requires a Key ID starting with rzp_live_');
+        return;
+      }
+      if (mode === 'sandbox' && !keyId.startsWith('rzp_test_')) {
+        showToast('error', 'Test/sandbox mode requires a Key ID starting with rzp_test_');
+        return;
+      }
+    }
     setSaving(true);
-    const res = await adminFetch('save-payment-settings', { settings });
-    if (res.ok) showToast('success', 'Payment settings saved');
-    else { const err = await res.json().catch(() => ({})); showToast('error', err.error || 'Save failed'); }
+    const payload = {
+      ...settings,
+      razorpay_mode: mode,
+      // Omit blank secrets so server preserves existing values
+      razorpay_key_secret: secretDirty ? settings.razorpay_key_secret : '',
+      razorpay_webhook_secret: webhookDirty ? settings.razorpay_webhook_secret : '',
+    };
+    delete payload._health;
+    delete payload.razorpay_key_secret_configured;
+    delete payload.razorpay_key_secret_last4;
+    delete payload.razorpay_webhook_secret_configured;
+    delete payload.razorpay_webhook_secret_last4;
+    delete payload.stripe_secret_key_configured;
+    delete payload.stripe_webhook_secret_configured;
+
+    const res = await adminFetch('save-payment-settings', { settings: payload });
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (data.settings) setSettings(data.settings);
+      setSecretDirty(false);
+      setWebhookDirty(false);
+      showToast('success', 'Payment settings saved — checkout will use these credentials');
+    } else {
+      const err = await res.json().catch(() => ({}));
+      showToast('error', err.error || 'Save failed');
+    }
     setSaving(false);
   };
 
@@ -294,12 +334,19 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
 
   if (loading || !settings) return <div className="flex items-center justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
 
+  const health = settings._health || {};
+  const razorpayStatus = health.razorpay_ready
+    ? `Live for checkout (${health.credential_source === 'env' ? 'env bootstrap' : 'admin DB'})`
+    : settings.razorpay_enabled
+      ? 'Enabled but incomplete keys'
+      : 'Disabled';
+
   return (
     <div className="w-full max-w-5xl space-y-4">
       <div className="flex items-center justify-between pb-4 border-b border-border/50">
         <div>
           <h1 className="text-xl font-semibold text-foreground">Payment Gateways</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Configure Razorpay, Stripe, UPI, and bank transfer credentials</p>
+          <p className="text-[13px] text-muted-foreground mt-1">Admin panel is the operational source of truth; Coolify env is bootstrap only when DB keys are empty</p>
         </div>
         <button onClick={handleSave} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
           {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
@@ -307,16 +354,118 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
         </button>
       </div>
 
+      <div className="rounded-xl border border-border/60 bg-muted/10 p-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-[12px]">
+        <div>
+          <p className="text-muted-foreground text-[10px] uppercase tracking-wider mb-1">Razorpay checkout</p>
+          <p className={`font-medium ${health.razorpay_ready ? 'text-green-500' : 'text-amber-500'}`}>{razorpayStatus}</p>
+        </div>
+        <div>
+          <p className="text-muted-foreground text-[10px] uppercase tracking-wider mb-1">Mode / key match</p>
+          <p className={`font-medium ${health.mode_matches_key !== false ? 'text-foreground' : 'text-red-500'}`}>
+            {health.mode_matches_key === false ? 'Mismatch — fix Key ID or mode' : `${settings.razorpay_mode || 'sandbox'} OK`}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted-foreground text-[10px] uppercase tracking-wider mb-1">Webhook secret</p>
+          <p className="font-medium">{health.webhook_configured ? 'Configured' : 'Missing (verify still works; webhook needs it)'}</p>
+        </div>
+        <div>
+          <p className="text-muted-foreground text-[10px] uppercase tracking-wider mb-1">Last Razorpay order</p>
+          <p className="font-medium">{health.last_razorpay_payment_at ? new Date(health.last_razorpay_payment_at).toLocaleString() : 'None yet'}</p>
+        </div>
+      </div>
+
       <div className="v4-panel bg-zinc-900/50 rounded-2xl p-6 mb-6">
         <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 border border-blue-500/20"><CreditCard className="h-5 w-5 text-blue-500" /></div><div><h3 className="font-semibold">Razorpay</h3><p className="text-xs text-zinc-500">{settings.razorpay_enabled && settings.razorpay_key_id ? 'Connected' : 'Not configured'}</p></div></div>
-          <ToggleSwitch checked={settings.razorpay_enabled} onChange={(v) => setSettings({ ...settings, razorpay_enabled: v })} />
+          <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 border border-blue-500/20"><CreditCard className="h-5 w-5 text-blue-500" /></div><div><h3 className="font-semibold">Razorpay</h3><p className="text-xs text-zinc-500">{settings.razorpay_key_secret_configured || settings.razorpay_key_id ? razorpayStatus : 'Not configured'}</p></div></div>
+          <ToggleSwitch checked={!!settings.razorpay_enabled} onChange={(v) => setSettings({ ...settings, razorpay_enabled: v })} />
         </div>
         {settings.razorpay_enabled && (
           <div className="space-y-4 mt-4 pt-4 border-t border-border">
-            <div><label className="text-sm font-medium mb-1.5 block">Mode</label><div className="flex gap-2">{['sandbox', 'live'].map((mode) => <button key={mode} onClick={() => setSettings({ ...settings, razorpay_mode: mode })} className={`px-4 py-2 rounded-xl text-sm font-medium capitalize ${settings.razorpay_mode === mode ? 'v4-btn-primary rounded-btn' : 'liquid-glass'}`}>{mode}</button>)}</div></div>
-            <div><label className="text-sm font-medium mb-1.5 block">Key ID</label><input type="text" value={settings.razorpay_key_id || ''} onChange={(e) => setSettings({ ...settings, razorpay_key_id: e.target.value })} placeholder="rzp_test_xxxxxxxxxxxx" className="input-base font-mono" /></div>
-            <div><label className="text-sm font-medium mb-1.5 block">Key Secret</label><div className="relative"><input type={showSecret ? 'text' : 'password'} value={settings.razorpay_key_secret || ''} onChange={(e) => setSettings({ ...settings, razorpay_key_secret: e.target.value })} placeholder="••••••••••••••••" className="input-base font-mono pr-10" /><button onClick={() => setShowSecret(!showSecret)} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-foreground">{showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Mode</label>
+              <div className="flex gap-2">
+                {(['sandbox', 'live'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setSettings({ ...settings, razorpay_mode: mode })}
+                    className={`px-4 py-2 rounded-xl text-sm font-medium capitalize ${settings.razorpay_mode === mode ? 'v4-btn-primary rounded-btn' : 'liquid-glass'}`}
+                  >
+                    {mode === 'sandbox' ? 'Test' : 'Live'}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1.5">
+                Test keys start with <span className="font-mono">rzp_test_</span>; live keys with <span className="font-mono">rzp_live_</span>.
+              </p>
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Key ID</label>
+              <input
+                type="text"
+                value={settings.razorpay_key_id || ''}
+                onChange={(e) => setSettings({ ...settings, razorpay_key_id: e.target.value })}
+                placeholder={settings.razorpay_mode === 'live' ? 'rzp_live_xxxxxxxxxxxx' : 'rzp_test_xxxxxxxxxxxx'}
+                className="input-base font-mono"
+                autoComplete="off"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">
+                Key Secret
+                {settings.razorpay_key_secret_configured && !secretDirty && (
+                  <span className="ml-2 text-[11px] font-normal text-green-500">
+                    configured{settings.razorpay_key_secret_last4 ? ` · …${settings.razorpay_key_secret_last4}` : ''}
+                  </span>
+                )}
+              </label>
+              <div className="relative">
+                <input
+                  type={showSecret ? 'text' : 'password'}
+                  value={secretDirty ? (settings.razorpay_key_secret || '') : ''}
+                  onChange={(e) => {
+                    setSecretDirty(true);
+                    setSettings({ ...settings, razorpay_key_secret: e.target.value });
+                  }}
+                  placeholder={settings.razorpay_key_secret_configured && !secretDirty ? '•••••••••••••••• (leave blank to keep)' : 'Enter key secret'}
+                  className="input-base font-mono pr-10"
+                  autoComplete="new-password"
+                />
+                <button type="button" onClick={() => setShowSecret(!showSecret)} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-foreground">
+                  {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">
+                Webhook Secret
+                {settings.razorpay_webhook_secret_configured && !webhookDirty && (
+                  <span className="ml-2 text-[11px] font-normal text-green-500">
+                    configured{settings.razorpay_webhook_secret_last4 ? ` · …${settings.razorpay_webhook_secret_last4}` : ''}
+                  </span>
+                )}
+              </label>
+              <div className="relative">
+                <input
+                  type={showWebhookSecret ? 'text' : 'password'}
+                  value={webhookDirty ? (settings.razorpay_webhook_secret || '') : ''}
+                  onChange={(e) => {
+                    setWebhookDirty(true);
+                    setSettings({ ...settings, razorpay_webhook_secret: e.target.value });
+                  }}
+                  placeholder={settings.razorpay_webhook_secret_configured && !webhookDirty ? '•••••••••••••••• (leave blank to keep)' : 'whsec_… from Razorpay dashboard'}
+                  className="input-base font-mono pr-10"
+                  autoComplete="new-password"
+                />
+                <button type="button" onClick={() => setShowWebhookSecret(!showWebhookSecret)} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-foreground">
+                  {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1.5">
+                Endpoint: <span className="font-mono">/api/webhooks/razorpay</span> · events: payment.captured, payment.failed
+              </p>
+            </div>
           </div>
         )}
       </div>
@@ -328,9 +477,39 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
         </div>
         {settings.stripe_enabled && (
           <div className="space-y-4 mt-4 pt-4 border-t border-border">
-            <div><label className="text-sm font-medium mb-1.5 block">Publishable Key</label><input type="text" value={settings.stripe_publishable_key || ''} onChange={(e) => setSettings({ ...settings, stripe_publishable_key: e.target.value })} placeholder="pk_test_xxxxxxxxxxxx" className="input-base font-mono" /></div>
-            <div><label className="text-sm font-medium mb-1.5 block">Secret Key</label><div className="relative"><input type={showSecret ? 'text' : 'password'} value={settings.stripe_secret_key || ''} onChange={(e) => setSettings({ ...settings, stripe_secret_key: e.target.value })} placeholder="sk_test_xxxxxxxxxxxx" className="input-base font-mono pr-10" /><button onClick={() => setShowSecret(!showSecret)} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-foreground">{showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div>
-            <div><label className="text-sm font-medium mb-1.5 block">Webhook Secret</label><div className="relative"><input type={showSecret ? 'text' : 'password'} value={settings.stripe_webhook_secret || ''} onChange={(e) => setSettings({ ...settings, stripe_webhook_secret: e.target.value })} placeholder="whsec_xxxxxxxxxxxx" className="input-base font-mono pr-10" /><button onClick={() => setShowSecret(!showSecret)} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-foreground">{showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></div>
+            <div><label className="text-sm font-medium mb-1.5 block">Publishable Key</label><input type="text" value={settings.stripe_publishable_key || ''} onChange={(e) => setSettings({ ...settings, stripe_publishable_key: e.target.value })} placeholder="pk_test_xxxxxxxxxxxx" className="input-base font-mono" autoComplete="off" /></div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">
+                Secret Key
+                {settings.stripe_secret_key_configured && (
+                  <span className="ml-2 text-[11px] font-normal text-green-500">configured (leave blank to keep)</span>
+                )}
+              </label>
+              <input
+                type="password"
+                value={settings.stripe_secret_key || ''}
+                onChange={(e) => setSettings({ ...settings, stripe_secret_key: e.target.value })}
+                placeholder={settings.stripe_secret_key_configured ? '•••••••• (leave blank to keep)' : 'sk_test_xxxxxxxxxxxx'}
+                className="input-base font-mono"
+                autoComplete="new-password"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">
+                Webhook Secret
+                {settings.stripe_webhook_secret_configured && (
+                  <span className="ml-2 text-[11px] font-normal text-green-500">configured (leave blank to keep)</span>
+                )}
+              </label>
+              <input
+                type="password"
+                value={settings.stripe_webhook_secret || ''}
+                onChange={(e) => setSettings({ ...settings, stripe_webhook_secret: e.target.value })}
+                placeholder={settings.stripe_webhook_secret_configured ? '•••••••• (leave blank to keep)' : 'whsec_xxxxxxxxxxxx'}
+                className="input-base font-mono"
+                autoComplete="new-password"
+              />
+            </div>
           </div>
         )}
       </div>

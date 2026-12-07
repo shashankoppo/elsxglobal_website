@@ -4,7 +4,8 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
-import { pgFindOneByColumn, pgGetSingleRow } from '@/lib/db/pgFallback';
+import { getRazorpayCredentials } from '@/lib/billing/paymentSettings';
+import { pgFindOneByColumn } from '@/lib/db/pgFallback';
 
 export async function POST(req: Request) {
   try {
@@ -28,65 +29,58 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
     }
 
-    let key_secret = process.env.RAZORPAY_KEY_SECRET;
-
-    let settings: any = null;
-    try {
-      const { data: sData, error: sErr } = await supabaseAdmin
-        .from('payment_settings')
-        .select('razorpay_key_secret')
-        .eq('id', 1)
-        .maybeSingle();
-      if (!sErr && sData) settings = sData;
-    } catch {}
-    if (!settings) {
-      settings = await pgGetSingleRow('payment_settings', 1).catch(() => null);
-    }
-    if (settings?.razorpay_key_secret) {
-      key_secret = settings.razorpay_key_secret;
-    }
-
-    if (!key_secret) {
+    const creds = await getRazorpayCredentials();
+    if (!creds.keySecret) {
       console.error('Razorpay secret is missing. Cannot verify signature.');
-      return NextResponse.json({ error: 'Payment gateway configuration is missing on the server.' }, { status: 500 });
+      return NextResponse.json(
+        { error: 'Payment gateway configuration is missing on the server.' },
+        { status: 500 }
+      );
     }
 
     const generated_signature = crypto
-      .createHmac('sha256', key_secret)
+      .createHmac('sha256', creds.keySecret)
       .update(razorpay_order_id + '|' + razorpay_payment_id)
       .digest('hex');
 
     const expectedBuf = Buffer.from(generated_signature, 'utf8');
-    const signatureBuf = Buffer.from(razorpay_signature, 'utf8');
-    const isValid = expectedBuf.length === signatureBuf.length && crypto.timingSafeEqual(expectedBuf, signatureBuf);
+    const signatureBuf = Buffer.from(String(razorpay_signature), 'utf8');
+    const isValid =
+      expectedBuf.length === signatureBuf.length && crypto.timingSafeEqual(expectedBuf, signatureBuf);
 
     if (!isValid) {
       return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
     }
 
-    // Verify order exists (with direct PG fallback by id and razorpay_order_id)
-    let order: any = null;
+    let order: Record<string, unknown> | null = null;
     try {
       const { data: oData, error: orderErr } = await supabaseAdmin
         .from('hosting_orders')
         .select('id, user_id, status, razorpay_order_id')
         .eq('id', orderId)
         .maybeSingle();
-      if (!orderErr && oData) order = oData;
-    } catch {}
+      if (!orderErr && oData) order = oData as Record<string, unknown>;
+    } catch {
+      /* fall through */
+    }
     if (!order) {
-      order = await pgFindOneByColumn('hosting_orders', 'id', orderId).catch(() => null);
+      order = (await pgFindOneByColumn('hosting_orders', 'id', orderId).catch(() => null)) as Record<
+        string,
+        unknown
+      > | null;
     }
     if (!order && razorpay_order_id) {
-      order = await pgFindOneByColumn('hosting_orders', 'razorpay_order_id', razorpay_order_id).catch(() => null);
+      order = (await pgFindOneByColumn(
+        'hosting_orders',
+        'razorpay_order_id',
+        razorpay_order_id
+      ).catch(() => null)) as Record<string, unknown> | null;
     }
 
     if (!order) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    // STRICT: razorpay_order_id in DB must exist and match request exactly.
-    // Null in DB = order was never sent to Razorpay → reject immediately.
     if (!order.razorpay_order_id) {
       return NextResponse.json({ error: 'Order has no Razorpay transaction associated' }, { status: 400 });
     }
@@ -94,21 +88,27 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Order transaction mismatch' }, { status: 400 });
     }
 
-    // Idempotency: reject already-fulfilled orders to prevent race-condition double-provisioning
-    if (['completed', 'paid', 'active', 'provisioning'].includes(order.status)) {
+    const orderStatus = String(order.status || '');
+    if (['completed', 'paid', 'active', 'provisioning'].includes(orderStatus)) {
       return NextResponse.json({ success: true, message: 'Order already fulfilled' });
     }
 
-    // Hand off to the centralized fulfillment engine
-    const result = await fulfillOrder(order.id, 'razorpay', razorpay_payment_id);
+    const result = await fulfillOrder(String(order.id), 'razorpay', razorpay_payment_id);
 
     if (!result.success) {
-      return NextResponse.json({ error: result.error || 'Fulfillment Failed' }, { status: 500 });
+      return NextResponse.json(
+        { error: 'Payment received but fulfillment is pending. Contact support with your payment ID.' },
+        { status: 500 }
+      );
     }
 
-    return NextResponse.json({ success: true, message: result.message || 'Payment verified and service provisioned' });
-  } catch (error: any) {
-    console.error('Razorpay Verification Error:', error?.message || error);
+    return NextResponse.json({
+      success: true,
+      message: result.message || 'Payment verified and service provisioned',
+    });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error('Razorpay Verification Error:', msg);
     return NextResponse.json(
       { error: 'Payment verification failed. Contact support.' },
       { status: 500 }

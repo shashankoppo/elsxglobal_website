@@ -11,27 +11,17 @@ export type RazorpayRefundResult =
   | { ok: true; refundId: string; skipped?: boolean }
   | { ok: false; error: string };
 
-function getRazorpayCredentials(): { keyId: string; keySecret: string } | null {
-  const keyId =
-    process.env.RAZORPAY_KEY_ID ||
-    process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
-    '';
-  const keySecret = process.env.RAZORPAY_KEY_SECRET || '';
-  if (!keyId || !keySecret || keyId.includes('placeholder') || keySecret.includes('placeholder')) {
-    return null;
-  }
-  return { keyId, keySecret };
-}
-
 export async function createRazorpayRefund(opts: {
   paymentId: string;
   amountPaise?: number | null;
   notes?: Record<string, string>;
 }): Promise<RazorpayRefundResult> {
-  const creds = getRazorpayCredentials();
-  if (!creds) {
+  const { getRazorpayCredentials } = await import('@/lib/billing/paymentSettings');
+  const resolved = await getRazorpayCredentials({ loadTimeoutMs: 1200 });
+  if (!resolved.keyId || !resolved.keySecret) {
     return { ok: false, error: 'Razorpay credentials are not configured' };
   }
+  const creds = { keyId: resolved.keyId, keySecret: resolved.keySecret };
   if (!opts.paymentId || !opts.paymentId.startsWith('pay_')) {
     return { ok: false, error: 'Invalid Razorpay payment id' };
   }

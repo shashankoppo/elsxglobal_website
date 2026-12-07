@@ -9,6 +9,11 @@ import crypto from 'crypto';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
 import { isMasterAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import { createRazorpayRefund } from '@/lib/billing/razorpayRefund';
+import {
+  maskPaymentSettingsForAdmin,
+  mergePaymentSettingsForSave,
+  resolveRazorpayCredentials,
+} from '@/lib/billing/paymentSettings';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { CORE_HOSTING_PLANS } from '@/lib/data/all-plans';
 import { CLOUD_PRICING } from '@/lib/data/cloud-pricing';
@@ -1004,16 +1009,52 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
-    // Settings
+    // Settings — never echo full Razorpay/Stripe secrets to the admin client
     if (action === 'get-payment-settings') {
       const settings = await resilientSingleSetting(supabaseAdmin, 'payment_settings');
-      return NextResponse.json({ settings });
+      const creds = resolveRazorpayCredentials(settings);
+      let lastPaymentAt: string | null = null;
+      try {
+        const { data: lastPaid } = await supabaseAdmin
+          .from('hosting_orders')
+          .select('updated_at, created_at')
+          .in('status', ['paid', 'provisioning', 'active'])
+          .not('razorpay_order_id', 'is', null)
+          .order('updated_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        lastPaymentAt = (lastPaid?.updated_at || lastPaid?.created_at || null) as string | null;
+      } catch {
+        /* non-fatal */
+      }
+      const masked = maskPaymentSettingsForAdmin(settings, creds);
+      return NextResponse.json({
+        settings: {
+          ...masked,
+          _health: {
+            ...masked._health,
+            last_razorpay_payment_at: lastPaymentAt,
+          },
+        },
+      });
     }
 
     if (action === 'save-payment-settings') {
-      const { settings } = payload;
-      await resilientUpsertSetting(supabaseAdmin, 'payment_settings', settings);
-      return NextResponse.json({ ok: true });
+      const { settings: incoming } = payload as { settings?: Record<string, unknown> };
+      if (!incoming || typeof incoming !== 'object') {
+        return NextResponse.json({ error: 'Invalid payment settings payload' }, { status: 400 });
+      }
+      const existing = await resilientSingleSetting(supabaseAdmin, 'payment_settings');
+      const { row, error: mergeError } = mergePaymentSettingsForSave(existing, incoming);
+      if (mergeError) {
+        return NextResponse.json({ error: mergeError }, { status: 400 });
+      }
+      await resilientUpsertSetting(supabaseAdmin, 'payment_settings', row as Record<string, unknown>);
+      const refreshed = await resilientSingleSetting(supabaseAdmin, 'payment_settings');
+      return NextResponse.json({
+        ok: true,
+        settings: maskPaymentSettingsForAdmin(refreshed),
+      });
     }
 
     if (action === 'get-site-settings') {

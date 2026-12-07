@@ -72,6 +72,8 @@ export function CheckoutClient() {
     { id: 'chicago', label: 'Chicago, USA', desc: 'North America' },
   ];
   const [paymentSettings, setPaymentSettings] = useState<any>(null);
+  const [methodsLoading, setMethodsLoading] = useState(true);
+  const [methodsError, setMethodsError] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'upi_manual' | 'bank_transfer' | null>(null);
   const [proofUrl, setProofUrl] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
@@ -134,7 +136,10 @@ export function CheckoutClient() {
         }
 
         const [psRes, sessionRes, addonsRes] = await Promise.allSettled([
-          fetch('/api/payments/methods').then(async (r) => (r.ok ? r.json() : null)),
+          fetch('/api/payments/methods', { cache: 'no-store' }).then(async (r) => {
+            if (!r.ok) throw new Error('methods_http_' + r.status);
+            return r.json();
+          }),
           supabase.auth.getSession(),
           supabase.from('hosting_addons').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
         ]);
@@ -162,11 +167,16 @@ export function CheckoutClient() {
 
         if (methods) {
           setPaymentSettings(methods);
-          // Auto-select so Pay is not stuck disabled
+          setMethodsError(null);
+          // Auto-select best available method so Pay is not stuck disabled
           if (methods.razorpay_enabled) setPaymentMethod('razorpay');
           else if (methods.upi_enabled) setPaymentMethod('upi_manual');
           else if (methods.bank_transfer_enabled) setPaymentMethod('bank_transfer');
+          else setPaymentMethod(null);
+        } else {
+          setMethodsError('Could not load payment methods. Retry or contact support.');
         }
+        setMethodsLoading(false);
 
         const authUser =
           sessionRes.status === 'fulfilled' ? sessionRes.value?.data?.session?.user || null : null;
@@ -192,6 +202,7 @@ export function CheckoutClient() {
         }
       } finally {
         setLoading(false);
+        setMethodsLoading(false);
       }
     };
     init();
@@ -670,13 +681,44 @@ export function CheckoutClient() {
             </h2>
 
             <div className="space-y-3 mb-6">
-              {!paymentSettings?.has_any_method && (
+              {methodsLoading && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Loading payment methods…
+                </div>
+              )}
+
+              {!methodsLoading && (methodsError || !paymentSettings?.has_any_method) && (
                 <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
                   <p className="font-medium text-destructive mb-1">Payment methods unavailable</p>
-                  <p className="text-muted-foreground text-xs">
-                    Online checkout is temporarily unavailable. Contact {CONTACT.email.sales} or{' '}
-                    {CONTACT.phone.primary} to complete your order.
+                  <p className="text-muted-foreground text-xs mb-3">
+                    {methodsError ||
+                      `Online checkout is temporarily unavailable. Contact ${CONTACT.email.sales} or ${CONTACT.phone.primary} to complete your order.`}
                   </p>
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-primary hover:underline"
+                    onClick={async () => {
+                      setMethodsLoading(true);
+                      setMethodsError(null);
+                      try {
+                        const r = await fetch('/api/payments/methods', { cache: 'no-store' });
+                        if (!r.ok) throw new Error('retry_failed');
+                        const methods = await r.json();
+                        setPaymentSettings(methods);
+                        if (methods.razorpay_enabled) setPaymentMethod('razorpay');
+                        else if (methods.upi_enabled) setPaymentMethod('upi_manual');
+                        else if (methods.bank_transfer_enabled) setPaymentMethod('bank_transfer');
+                        else setPaymentMethod(null);
+                      } catch {
+                        setMethodsError('Still unable to load payment methods. Please refresh the page.');
+                      } finally {
+                        setMethodsLoading(false);
+                      }
+                    }}
+                  >
+                    Retry loading methods
+                  </button>
                 </div>
               )}
 
@@ -786,17 +828,28 @@ export function CheckoutClient() {
               <button
                 type="button"
                 onClick={handlePaymentSubmit}
-                disabled={!paymentMethod || submitting || ((paymentMethod === 'upi_manual' || paymentMethod === 'bank_transfer') && !proofUrl)}
+                disabled={
+                  methodsLoading ||
+                  !paymentMethod ||
+                  submitting ||
+                  ((paymentMethod === 'upi_manual' || paymentMethod === 'bank_transfer') && !proofUrl)
+                }
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50"
               >
-                {razorpayLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-                {razorpayLoading
-                  ? 'Opening Razorpay...'
-                  : submitting
-                    ? 'Processing...'
-                    : billingCycle === 'pay_as_you_go' && !math.isFixedAnnualProduct
-                      ? `Authorize Prepaid Cap ₹${amount.toLocaleString('en-IN')} (₹${math.hourlyRate}/hr)`
-                      : `Pay ₹${amount.toLocaleString('en-IN')} Now`}
+                {methodsLoading || razorpayLoading || submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Lock className="h-4 w-4" />
+                )}
+                {methodsLoading
+                  ? 'Loading payment options…'
+                  : razorpayLoading
+                    ? 'Opening Razorpay...'
+                    : submitting
+                      ? 'Processing...'
+                      : billingCycle === 'pay_as_you_go' && !math.isFixedAnnualProduct
+                        ? `Authorize Prepaid Cap ₹${amount.toLocaleString('en-IN')} (₹${math.hourlyRate}/hr)`
+                        : `Pay ₹${amount.toLocaleString('en-IN')} Now`}
               </button>
             )}
 

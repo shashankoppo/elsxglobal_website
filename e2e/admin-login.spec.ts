@@ -36,5 +36,12 @@ test.describe('admin session', () => {
     await page.goto('/admin/orders/');
     await expect(page).toHaveURL(/\/admin\/orders\/?/ );
     await expect(page.getByRole('heading', { name: /Orders/i })).toBeVisible();
+
+    // Regression: settings / cloud must not kick back to login
+    for (const path of ['/admin/cloud/', '/admin/settings-site/', '/admin/billing/']) {
+      await page.goto(path);
+      await expect(page, `stayed authed on ${path}`).not.toHaveURL(/\/admin\/login/);
+      await expect(page.getByRole('button', { name: /sign out/i })).toBeVisible();
+    }
   });
 });

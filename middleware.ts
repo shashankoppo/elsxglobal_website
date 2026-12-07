@@ -172,11 +172,25 @@ export async function middleware(request: NextRequest) {
       },
     })
 
-    try {
-      const { data: authData } = await supabase.auth.getUser()
-      if (authData?.user) user = authData.user
-    } catch {
-      // Network / GoTrue unreachable — user stays null, protected routes will deny
+    // Retry getUser — sidebar Link prefetch storms can briefly overwhelm GoTrue /
+    // api-gw and a single failure was treating the admin as logged out (redirect loop).
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const { data: authData, error: authError } = await supabase.auth.getUser()
+        if (authData?.user) {
+          user = authData.user
+          break
+        }
+        // Invalid/expired session — do not retry
+        if (authError && /invalid|expired|missing|session/i.test(authError.message || '')) {
+          break
+        }
+      } catch {
+        // Network blip — retry
+      }
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 50 * (attempt + 1)))
+      }
     }
   }
 

@@ -424,6 +424,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                       <Link
                         key={item.id}
                         href={item.link}
+                        prefetch={false}
                         onClick={() => { setSidebarOpen(false); setSearchQuery(''); setStatusFilter('all'); }}
                         className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-[13px] font-medium transition-colors ${activeTabId === item.id ? 'bg-[#1f2937] text-white' : 'text-[#9ca3af] hover:text-white hover:bg-[#1f2937]/50'}`}
                       >

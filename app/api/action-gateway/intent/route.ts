@@ -2,12 +2,81 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { processActionIntent } from '@/lib/action-gateway/gateway';
-import { ActionIntent } from '@/lib/action-gateway/types';
+import { ActionActor, ActionIntent } from '@/lib/action-gateway/types';
+import { hasValidAdminSecret, requireAuth } from '@/lib/supabase/auth-helpers';
+
+/**
+ * Map verified session privileges → Action Gateway roles.
+ * Never trust client-supplied roles (validator treats super_admin as tenant bypass).
+ */
+function rolesFromVerifiedAuth(user: {
+  role: string | undefined;
+  isAdmin: boolean;
+}): string[] {
+  if (!user.isAdmin) return ['developer'];
+  if (user.role === 'admin' || user.role === 'master_admin') return ['admin'];
+  // superadmin, claims_admin, or master email
+  return ['super_admin', 'admin'];
+}
+
+/**
+ * Bind actor from verified session / admin secret.
+ * Client-supplied intent.actor is discarded entirely (AGENTS.md 2.1 / 2.2).
+ */
+async function resolveBoundActor(req: NextRequest): Promise<
+  | { ok: true; actor: ActionActor }
+  | { ok: false; response: NextResponse }
+> {
+  const clientIp =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+
+  if (hasValidAdminSecret(req)) {
+    const tenantId = req.headers.get('x-vaulthost-tenant');
+    if (!tenantId) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: 'x-vaulthost-tenant required with x-admin-secret' },
+          { status: 400 }
+        ),
+      };
+    }
+    return {
+      ok: true,
+      actor: {
+        id: req.headers.get('x-vaulthost-actor') || 'admin-service-account',
+        type: 'system',
+        tenantId,
+        // Tenant-scoped admin — resource URI must still match tenantId
+        roles: ['admin'],
+        clientIp,
+      },
+    };
+  }
+
+  const auth = await requireAuth();
+  if (!auth.ok) return { ok: false, response: auth.response };
+
+  return {
+    ok: true,
+    actor: {
+      id: auth.userId,
+      type: 'user',
+      tenantId: auth.tenantId,
+      email: auth.user.email,
+      roles: rolesFromVerifiedAuth(auth.user),
+      clientIp,
+    },
+  };
+}
 
 export async function POST(req: NextRequest) {
   try {
+    const bound = await resolveBoundActor(req);
+    if (!bound.ok) return bound.response;
+
     const body = await req.json();
-    const intent = (body.intent || (body.intentId ? body : null)) as ActionIntent;
+    const rawIntent = (body.intent || (body.intentId ? body : null)) as ActionIntent | null;
     const options = body.options || {
       confirmationToken: body.confirmationToken,
       stepUpAuthToken: body.stepUpAuthToken,
@@ -15,19 +84,18 @@ export async function POST(req: NextRequest) {
       staffPasscode: body.staffPasscode,
     };
 
-    if (!intent || !intent.intentId) {
+    if (!rawIntent || !rawIntent.intentId) {
       return NextResponse.json(
         { error: 'Missing required field: intent or valid intentId' },
         { status: 400 }
       );
     }
 
-    // Attach client IP from request headers if available
-    const forwardedFor = req.headers.get('x-forwarded-for');
-    const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : '127.0.0.1';
-    if (!intent.actor.clientIp) {
-      intent.actor.clientIp = clientIp;
-    }
+    // Overwrite actor — never forward client id / tenantId / roles
+    const intent: ActionIntent = {
+      ...rawIntent,
+      actor: bound.actor,
+    };
 
     const result = await processActionIntent(intent, options);
 

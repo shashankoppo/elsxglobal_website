@@ -7,6 +7,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import crypto from 'crypto';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
+import { isMasterAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { CORE_HOSTING_PLANS } from '@/lib/data/all-plans';
 import { CLOUD_PRICING } from '@/lib/data/cloud-pricing';
@@ -152,12 +153,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const masterAdminEmail = (process.env.MASTER_ADMIN_EMAIL || 'admin@elsxglobal.com').toLowerCase();
-    const isMasterAdmin =
-      user.email?.toLowerCase() === masterAdminEmail ||
-      user.app_metadata?.role === 'superadmin' ||
-      user.app_metadata?.role === 'admin' ||
-      user.app_metadata?.claims_admin === true;
+    const isMasterAdmin = isMasterAdminFromAppMetadata(user);
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
     
@@ -583,6 +579,11 @@ export async function POST(request: Request) {
     if (action === 'update-service') {
       const validatedPayload = updateServiceSchema.parse(payload);
       const { serviceId, action: _action, ...updates } = validatedPayload;
+      // Credential delivery: IP without explicit setup_status promotes pending services to ready
+      if (updates.ip_address && updates.setup_status === undefined) {
+        updates.setup_status = 'ready';
+        if (updates.status === undefined) updates.status = 'active';
+      }
       const { error } = await supabaseAdmin.from('hosting_services').update(updates).eq('id', serviceId);
       if (error) {
         if (isPostgrestUnavailable(error)) {

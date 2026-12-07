@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-07T10:27:53.208Z",
-  "total": 603,
+  "generatedAt": "2026-12-07T10:44:48.271Z",
+  "total": 584,
   "violations": [
     {
       "file": "app/(marketing)/about/page.tsx",
@@ -154,177 +154,123 @@
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 122,
+      "line": 130,
       "value": "50%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 151,
-      "value": "200+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(marketing)/home-client.tsx",
-      "line": 155,
-      "value": "200+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(marketing)/home-client.tsx",
-      "line": 188,
-      "value": "340+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(marketing)/home-client.tsx",
-      "line": 295,
+      "line": 303,
       "value": "₹2.3Cr",
       "category": "currency"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 301,
+      "line": 309,
       "value": "94.2%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 301,
+      "line": 309,
       "value": "1.8%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 305,
+      "line": 313,
       "value": "92%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 307,
-      "value": "340+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(marketing)/home-client.tsx",
-      "line": 437,
+      "line": 445,
       "value": "94.2%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 458,
-      "value": "300+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(marketing)/home-client.tsx",
-      "line": 460,
+      "line": 468,
       "value": "15+",
       "category": "plus_count"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 460,
+      "line": 468,
       "value": "60%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 461,
+      "line": 469,
       "value": "100%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 490,
+      "line": 498,
       "value": "30+",
       "category": "plus_count"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 535,
-      "value": "₹2,400Cr+",
-      "category": "currency"
-    },
-    {
-      "file": "app/(marketing)/home-client.tsx",
-      "line": 536,
+      "line": 544,
       "value": "40%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 537,
+      "line": 545,
       "value": "35%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 538,
+      "line": 546,
       "value": "340%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 539,
-      "value": "200+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(marketing)/home-client.tsx",
-      "line": 540,
+      "line": 548,
       "value": "28%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 607,
+      "line": 615,
       "value": "64%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 607,
-      "value": "99.98%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(marketing)/home-client.tsx",
-      "line": 612,
+      "line": 620,
       "value": "₹18Cr",
       "category": "currency"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 612,
+      "line": 620,
       "value": "93%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 617,
+      "line": 625,
       "value": "41%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 694,
+      "line": 702,
       "value": "50%",
       "category": "percentage"
     },
     {
       "file": "app/(marketing)/home-client.tsx",
-      "line": 694,
+      "line": 702,
       "value": "90%",
       "category": "percentage"
-    },
-    {
-      "file": "app/(marketing)/home-client.tsx",
-      "line": 705,
-      "value": "340+",
-      "category": "plus_count"
     },
     {
       "file": "app/(marketing)/industries/e-commerce-retail/page.tsx",
@@ -1515,8 +1461,8 @@
       "category": "currency"
     },
     {
-      "file": "app/(vaulthost)/vaulthost/kb/[slug]/page.tsx",
-      "line": 121,
+      "file": "app/(vaulthost)/vaulthost/kb/[slug]/article-client.tsx",
+      "line": 115,
       "value": "300+",
       "category": "plus_count"
     },
@@ -1888,74 +1834,8 @@
     },
     {
       "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 7,
-      "value": "99.999%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 8,
-      "value": "100%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 9,
-      "value": "99.998%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 10,
-      "value": "99.999%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 11,
-      "value": "99.997%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 12,
-      "value": "99.95%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 13,
-      "value": "99.99%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 14,
-      "value": "99.99%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 15,
-      "value": "100%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 16,
-      "value": "99.99%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 17,
-      "value": "100%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/status/page.tsx",
-      "line": 18,
-      "value": "99.998%",
+      "line": 88,
+      "value": "99.9%",
       "category": "percentage"
     },
     {
@@ -3067,6 +2947,12 @@
       "line": 26,
       "value": "300+",
       "category": "plus_count"
+    },
+    {
+      "file": "app/api/status/route.ts",
+      "line": 137,
+      "value": "99.9%",
+      "category": "percentage"
     },
     {
       "file": "app/layout.tsx",

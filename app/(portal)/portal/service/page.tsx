@@ -279,12 +279,23 @@ export default function ServicesManagementPage() {
     if (!matchesSearch) return false;
     if (activeFilter === 'active') return svc.status === 'active' || svc.status === 'running';
     if (activeFilter === 'stopped') return svc.status === 'stopped' || svc.status === 'suspended';
-    if (activeFilter === 'setup') return svc.setup_status === 'awaiting_setup' || svc.status === 'pending_provisioning';
+    if (activeFilter === 'setup') {
+      return (
+        svc.setup_status === 'awaiting_setup' ||
+        svc.setup_status === 'awaiting_credentials' ||
+        svc.status === 'pending_provisioning'
+      );
+    }
     return true;
   });
 
   const activeCount = services.filter((s) => s.status === 'active' || s.status === 'running').length;
-  const setupNeededCount = services.filter((s) => s.setup_status === 'awaiting_setup' || !s.ip_address && !s.ip).length;
+  const setupNeededCount = services.filter(
+    (s) =>
+      s.setup_status === 'awaiting_setup' ||
+      s.setup_status === 'awaiting_credentials' ||
+      (!s.ip_address && !s.ip)
+  ).length;
 
   return (
     <div className="space-y-6">

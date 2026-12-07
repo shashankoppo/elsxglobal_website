@@ -375,7 +375,11 @@ export async function POST(request: Request) {
         if (body.control_panel_url !== undefined) updates.control_panel_url = body.control_panel_url;
         if (body.manual_setup_notes !== undefined) updates.manual_setup_notes = body.manual_setup_notes;
         if (body.access_endpoints !== undefined) updates.access_endpoints = body.access_endpoints;
-        if (body.ip_address && service.setup_status === 'awaiting_setup') {
+        // Day-1 fulfillment uses awaiting_credentials; BYO registration uses awaiting_setup
+        const pendingSetup =
+          service.setup_status === 'awaiting_setup' ||
+          service.setup_status === 'awaiting_credentials';
+        if (body.ip_address && pendingSetup) {
           updates.setup_status = 'ready';
         }
 

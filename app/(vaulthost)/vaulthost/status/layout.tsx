@@ -3,7 +3,7 @@ import { createMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = createMetadata({
   title: 'Platform Status — VaultHost',
-  description: 'Illustrative VaultHost platform status snapshot. Live probe-backed status will replace this view post-launch.',
+  description: 'Live VaultHost platform status from deployment probes — app health, auth, database, and API contract checks.',
   keywords: ['VaultHost status', 'cloud status India', 'hosting uptime'],
   canonical: 'https://elsxglobal.com/vaulthost/status/',
   robots: { index: true, follow: true },

@@ -14,6 +14,15 @@ describe('Security & Authentication Guards', () => {
       ).toBe(true);
     });
 
+    it('grants master admin from app_metadata.role=admin (AGENTS.md 2.2)', () => {
+      expect(
+        isMasterAdminFromAppMetadata({
+          email: 'ops@example.com',
+          app_metadata: { role: 'admin' },
+        })
+      ).toBe(true);
+    });
+
     it('rejects forgeable user_metadata.role=superadmin', () => {
       expect(
         isMasterAdminFromAppMetadata({

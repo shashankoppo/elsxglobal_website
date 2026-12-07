@@ -334,7 +334,7 @@ Each item has a priority: P0 (fix before next deploy) | P1 (this sprint) | P2 (b
 | B-05 | F-02 | Mumbai office page placeholder content | Update with founder-verified office content |
 | B-06 | F-04 | Unsourced headline numbers (₹12,400Cr+/day, $4.2B+) | Add to `lib/claims` with attestation |
 | ~~B-09~~ | `docker-compose.yml` (`studio`) | ~~No healthcheck on Studio container~~ | Resolved — node HTTP healthcheck on Studio |
-| B-10 | F-06 | Simulated status page | Replace with off-platform real probes |
+| ~~B-10~~ | F-06 | ~~Simulated status page~~ | Resolved — `/api/status` live probes + status page wired |
 
 ---
 

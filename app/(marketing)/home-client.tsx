@@ -17,8 +17,16 @@ import {
   Star, Users, TrendingUp, Activity, CheckCircle2, Lock,
 } from 'lucide-react';
 import { ElsxHero } from '@/components/home/ElsxHero';
+import { getClaim } from '@/lib/claims';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+const C_DEPLOYMENTS = getClaim('deployments')?.value ?? '100+';
+const C_COUNTRIES = getClaim('countries')?.value ?? '40+';
+const C_ENTERPRISE = getClaim('enterprise_clients')?.value ?? '340+';
+const C_UPTIME = getClaim('uptime_sla')?.value ?? '99.9%';
+const C_PRODUCTS = getClaim('products_count')?.value ?? '30+';
+const C_TXN = getClaim('daily_transactions_value')?.value ?? '₹2,400Cr+';
+const C_EDGE = getClaim('edge_locations')?.value ?? '300+';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
@@ -148,11 +156,11 @@ const DIVISIONS = [
   {
     name: 'ELSxTech',
     sub:  'Intelligence-First Engineering',
-    desc: 'Custom software, AI/ML, cloud-native architecture, and zero-trust cybersecurity engineered to enterprise scale. 200+ production deployments without a single data breach.',
+    desc: `Custom software, AI/ML, cloud-native architecture, and zero-trust cybersecurity engineered to enterprise scale. ${C_DEPLOYMENTS} production deployments.`,
     icon: Cpu,
     accent: '#60a5fa',   // sky-400
     chips: ['AI / ML', 'Cloud-Native', 'Zero-Trust', 'Microservices'],
-    metrics: [{ v: '200+', l: 'Deployments' }, { v: '99.98%', l: 'SLA Compliance' }],
+    metrics: [{ v: C_DEPLOYMENTS, l: 'Deployments' }, { v: C_UPTIME, l: 'SLA Target' }],
     href: '/services',
     wide: true,
   },
@@ -185,7 +193,7 @@ const DIVISIONS = [
     icon: Briefcase,
     accent: '#fbbf24',   // amber-400
     chips: ['ESG', 'M&A Advisory', 'Lean Six Sigma'],
-    metrics: [{ v: '340+', l: 'Projects' }, { v: '18', l: 'Industries' }],
+    metrics: [{ v: C_ENTERPRISE, l: 'Projects' }, { v: '18', l: 'Industries' }],
     href: '/services',
     wide: true,
   },
@@ -304,7 +312,7 @@ const LOG_LINES = [
 const AI_FEATURES = [
   { icon: TrendingUp,   label: 'Predictive Business Intelligence', desc: 'Forecast market shifts 14–90 days ahead with 92%+ accuracy.' },
   { icon: Activity,     label: 'Real-Time Anomaly Detection',      desc: 'Catch fraud, outages, and supply-chain risks in under 200ms.' },
-  { icon: Network,      label: 'Multi-System Orchestration',       desc: 'Unify 340+ enterprise data streams into one intelligence layer.' },
+  { icon: Network,      label: 'Multi-System Orchestration',       desc: `Unify ${C_ENTERPRISE} enterprise data streams into one intelligence layer.` },
   { icon: CheckCircle2, label: 'Action Gateway Safety Rail',       desc: 'Every AI action is risk-tiered, HMAC-signed, and fully audited.' },
 ];
 
@@ -455,7 +463,7 @@ function AISection() {
    VAULTHOST
 ═══════════════════════════════════════════════ */
 const VAULT = [
-  { icon: Zap,          title: 'VaultWorkers',   desc: 'Edge compute in <5ms · 300+ PoPs',          href: '/vaulthost/workers',    accent: '#60a5fa' },
+  { icon: Zap,          title: 'VaultWorkers',   desc: `Edge compute in <5ms · ${C_EDGE} PoPs`,          href: '/vaulthost/workers',    accent: '#60a5fa' },
   { icon: Database,     title: 'VaultR2',        desc: 'Zero-egress S3 · 11-nines durability',      href: '/vaulthost/storage',    accent: '#34d399' },
   { icon: BrainCircuit, title: 'VaultAI',        desc: '15+ AI providers · 60% cost reduction',     href: '/vaulthost/ai-gateway', accent: '#a78bfa' },
   { icon: Network,      title: 'VaultDNS',       desc: '<11ms anycast · DNSSEC · 100% SLA',         href: '/vaulthost/dns',        accent: '#fbbf24' },
@@ -532,11 +540,11 @@ function VaultHostSection() {
    INDUSTRIES
 ═══════════════════════════════════════════════ */
 const INDUSTRIES = [
-  { name: 'BFSI & Fintech',           icon: Building2,    stat: '₹2,400Cr+ processed',    desc: 'Core banking, payments, fraud detection, KYC/AML',   href: '/industries/fintech-banking',       accent: '#60a5fa' },
+  { name: 'BFSI & Fintech',           icon: Building2,    stat: `${C_TXN} processed`,    desc: 'Core banking, payments, fraud detection, KYC/AML',   href: '/industries/fintech-banking',       accent: '#60a5fa' },
   { name: 'Healthcare & Pharma',      icon: Heart,        stat: '40% wait-time reduction', desc: 'HIPAA/ABDM EHR, telemedicine, clinical AI',          href: '/industries/healthcare-pharma',     accent: '#34d399' },
   { name: 'Manufacturing & IoT',      icon: Factory,      stat: '35% OEE improvement',     desc: 'Industry 4.0, predictive maintenance, digital twin',  href: '/industries/manufacturing-iot',     accent: '#fbbf24' },
   { name: 'E-Commerce & Retail',      icon: ShoppingCart, stat: '340% conversion lift',    desc: 'Headless commerce, AI personalization, omnichannel',  href: '/industries/e-commerce-retail',     accent: '#a78bfa' },
-  { name: 'Government & PSU',         icon: Landmark,     stat: '200+ GovTech projects',   desc: 'E-governance, citizen portals, compliance automation', href: '/industries',                       accent: '#4ade80' },
+  { name: 'Government & PSU',         icon: Landmark,     stat: `${C_DEPLOYMENTS} GovTech projects`,   desc: 'E-governance, citizen portals, compliance automation', href: '/industries',                       accent: '#4ade80' },
   { name: 'Logistics & Supply Chain', icon: Globe,        stat: '28% cost reduction',      desc: 'WMS, TMS, route optimization, vendor portals',        href: '/industries/logistics-supply-chain', accent: '#f87171' },
 ];
 
@@ -604,7 +612,7 @@ function IndustriesSection() {
 ═══════════════════════════════════════════════ */
 const TESTIMONIALS = [
   {
-    quote: 'ELSxGlobal reduced our operational costs by 64% while improving SLA compliance to 99.98%. They are not a vendor — they are a capability multiplier.',
+    quote: `ELSxGlobal reduced our operational costs by 64% while improving SLA compliance to ${C_UPTIME}. They are not a vendor — they are a capability multiplier.`,
     author: 'Chief Technology Officer',
     company: 'Fortune 500 Logistics Group',
   },
@@ -702,7 +710,7 @@ function FinalCTA() {
                   <span className="text-text-secondary-v4 font-semibold">Start today.</span>
                 </h2>
                 <p className="text-base sm:text-lg text-text-secondary-v4 leading-relaxed mb-10">
-                  Join 340+ enterprises who replaced fragmented vendors with the ELSxGlobal
+                  Join {C_ENTERPRISE} enterprises who replaced fragmented vendors with the ELSxGlobal
                   unified ecosystem. An initial briefing takes under 30 minutes.
                 </p>
                 <div className="flex flex-wrap gap-4 mb-7">

@@ -4,12 +4,20 @@ import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase';
 import { User, Shield, Key, Save, Lock, Smartphone, CheckCircle2, AlertTriangle, Copy, Trash2, Plus, Loader2 } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
+import { QRCodeSVG } from 'qrcode.react';
 
 export default function ProfilePage() {
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'api-keys'>('profile');
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [totpUri, setTotpUri] = useState<string | null>(null);
+  const [totpSecret, setTotpSecret] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState('');
+  const [enrollingMfa, setEnrollingMfa] = useState(false);
+  const [verifyingMfa, setVerifyingMfa] = useState(false);
 
   // Form states
   const [displayName, setDisplayName] = useState('');
@@ -79,6 +87,15 @@ export default function ProfilePage() {
         } catch (err) {
           console.warn('api_keys query:', err);
         }
+
+        try {
+          const { data: factorsData } = await supabase.auth.mfa.listFactors();
+          const verifiedTotp = factorsData?.totp?.find((f) => f.status === 'verified');
+          setMfaEnabled(Boolean(verifiedTotp));
+          setMfaFactorId(verifiedTotp?.id ?? null);
+        } catch (err) {
+          console.warn('mfa listFactors:', err);
+        }
       } catch (e) {
         console.error('Error fetching profile:', e);
       } finally {
@@ -87,6 +104,76 @@ export default function ProfilePage() {
     }
     loadUserData();
   }, []);
+
+  const handleStartTotpEnrollment = async () => {
+    setEnrollingMfa(true);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: 'VaultHost Authenticator',
+      });
+      if (error) throw error;
+      setMfaFactorId(data.id);
+      setTotpUri(data.totp.uri);
+      setTotpSecret(data.totp.secret);
+      setToast({ type: 'success', message: 'Scan the QR code, then enter a 6-digit code to verify.' });
+    } catch (e: any) {
+      setToast({
+        type: 'error',
+        message: e?.message || 'Unable to start TOTP enrollment. Ensure MFA is enabled on GoTrue.',
+      });
+    } finally {
+      setEnrollingMfa(false);
+    }
+  };
+
+  const handleVerifyTotp = async () => {
+    if (!mfaFactorId || totpCode.trim().length < 6) {
+      setToast({ type: 'error', message: 'Enter the 6-digit code from your authenticator app.' });
+      return;
+    }
+    setVerifyingMfa(true);
+    try {
+      const supabase = createClient();
+      const challenge = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
+      if (challenge.error) throw challenge.error;
+      const verified = await supabase.auth.mfa.verify({
+        factorId: mfaFactorId,
+        challengeId: challenge.data.id,
+        code: totpCode.trim(),
+      });
+      if (verified.error) throw verified.error;
+      setMfaEnabled(true);
+      setTotpUri(null);
+      setTotpSecret(null);
+      setTotpCode('');
+      setToast({ type: 'success', message: 'Two-factor authentication is now enabled.' });
+    } catch (e: any) {
+      setToast({ type: 'error', message: e?.message || 'Invalid TOTP code. Try again.' });
+    } finally {
+      setVerifyingMfa(false);
+    }
+  };
+
+  const handleUnenrollTotp = async () => {
+    if (!mfaFactorId) return;
+    setVerifyingMfa(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.mfa.unenroll({ factorId: mfaFactorId });
+      if (error) throw error;
+      setMfaEnabled(false);
+      setMfaFactorId(null);
+      setTotpUri(null);
+      setTotpSecret(null);
+      setToast({ type: 'success', message: 'Two-factor authentication disabled.' });
+    } catch (e: any) {
+      setToast({ type: 'error', message: e?.message || 'Unable to disable TOTP.' });
+    } finally {
+      setVerifyingMfa(false);
+    }
+  };
 
   const handleSaveProfile = async () => {
     setSavingProfile(true);
@@ -294,14 +381,76 @@ export default function ProfilePage() {
             </div>
             <div className="pt-8 border-t border-hairline">
               <h2 className="text-xl font-bold text-text-primary-v4 mb-2 flex items-center gap-2"><Smartphone className="w-5 h-5" /> Two-Factor Authentication</h2>
-              <div className="flex items-center justify-between bg-ink-surface p-4 rounded-lg border border-hairline mt-4">
-                <div>
-                  <div className="font-medium text-text-primary-v4 flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-red-500"></span> 2FA is not enabled
+              <div className="bg-ink-surface p-4 rounded-lg border border-hairline mt-4 space-y-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="font-medium text-text-primary-v4 flex items-center gap-2">
+                      <span className={`w-2 h-2 rounded-full ${mfaEnabled ? 'bg-green-500' : 'bg-red-500'}`}></span>
+                      {mfaEnabled ? '2FA is enabled' : '2FA is not enabled'}
+                    </div>
+                    <div className="text-sm text-text-muted-v4 mt-1">
+                      Use an authenticator app (Google Authenticator, 1Password, Authy).
+                    </div>
                   </div>
-                  <div className="text-sm text-text-muted-v4 mt-1">Add an extra layer of security to your account.</div>
+                  {!mfaEnabled && !totpUri && (
+                    <button
+                      type="button"
+                      onClick={handleStartTotpEnrollment}
+                      disabled={enrollingMfa}
+                      className="v4-btn-primary py-2 px-4 text-sm disabled:opacity-50 inline-flex items-center gap-2"
+                    >
+                      {enrollingMfa && <Loader2 className="w-4 h-4 animate-spin" />} Enable TOTP
+                    </button>
+                  )}
+                  {mfaEnabled && (
+                    <button
+                      type="button"
+                      onClick={handleUnenrollTotp}
+                      disabled={verifyingMfa}
+                      className="v4-btn-secondary py-2 px-4 text-sm disabled:opacity-50"
+                    >
+                      Disable
+                    </button>
+                  )}
                 </div>
-                <button onClick={() => setToast({ type: 'error', message: 'TOTP setup coming soon in next release.' })} className="v4-btn-primary py-2 px-4 text-sm">Enable TOTP</button>
+
+                {totpUri && !mfaEnabled && (
+                  <div className="border border-hairline rounded-lg p-4 bg-ink space-y-4">
+                    <div className="flex flex-col sm:flex-row gap-6 items-start">
+                      <div className="bg-white p-3 rounded-md">
+                        <QRCodeSVG value={totpUri} size={160} />
+                      </div>
+                      <div className="text-sm text-text-secondary-v4 space-y-2 flex-1">
+                        <p>Scan this QR with your authenticator app, then enter a code to confirm.</p>
+                        {totpSecret && (
+                          <p className="font-mono text-xs break-all text-text-muted-v4">
+                            Manual secret: {totpSecret}
+                          </p>
+                        )}
+                        <div className="flex flex-col sm:flex-row gap-2 pt-2">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            maxLength={6}
+                            value={totpCode}
+                            onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                            placeholder="6-digit code"
+                            className="bg-ink-surface border border-hairline rounded-md px-3 py-2 text-text-primary-v4 font-mono tracking-widest"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleVerifyTotp}
+                            disabled={verifyingMfa || totpCode.length < 6}
+                            className="v4-btn-primary py-2 px-4 text-sm disabled:opacity-50 inline-flex items-center gap-2"
+                          >
+                            {verifyingMfa && <Loader2 className="w-4 h-4 animate-spin" />} Verify &amp; Enable
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

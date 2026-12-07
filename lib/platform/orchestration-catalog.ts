@@ -27,6 +27,12 @@ export const API_CAPABILITIES: readonly ApiCapability[] = [
     description: 'Process health, auth/DB reachability (no internal URLs leaked)',
   },
   {
+    path: '/api/status',
+    methods: ['GET'],
+    service: 'platform',
+    description: 'Public live component status probes for status page',
+  },
+  {
     path: '/api/openapi',
     methods: ['GET'],
     service: 'platform',

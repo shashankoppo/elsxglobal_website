@@ -11,10 +11,13 @@
 | `npm run test` | PASS | Vitest green (incl. orchestration catalog) |
 | `node tools/contact-guard.mjs` | PASS | 0 violations |
 | `node tools/claim-lint.mjs` | PASS (baseline) | Legacy findings baselined via `tools/.claim-lint-baseline.json`; **no new** violations allowed |
-| `node tools/route-audit.mjs` | IMPROVED | Parent-layout metadata inheritance fixed; product layouts added for status/DC/dns/storage/tunnel/AI |
+| `node tools/route-audit.mjs` | PASS | 0 missing metadata; 0 client-only without wrapper; 0 dynamic without staticParams |
 | Unit tests | PASS | Security + orchestration suites |
-| Lighthouse ≥ 95 | DEFERRED | Requires live prod URL after Coolify deploy |
+| Lighthouse ≥ 95 | DEFERRED | Run on prod after Coolify secrets + rebuild |
 | axe 0 serious/critical | DEFERRED | Run `@axe-core/cli` against prod after smoke-test |
+| Live status probes (B-10) | PASS | `/api/status` + status page |
+| Portal TOTP | PASS | GoTrue MFA enroll/verify/unenroll on profile |
+| KB static params | PASS | `generateStaticParams` from `KB_ARTICLES` |
 | Secrets in diff / gitleaks | MANUAL | Do not commit `.env`; run gitleaks in CI before merge |
 | DB migration expand/contract | PASS | Latest migrations use `IF NOT EXISTS` / additive columns |
 | Health endpoint after deploy | OPS | `GET /api/health` → 200 when auth+DB connected |

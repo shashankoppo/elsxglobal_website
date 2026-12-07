@@ -486,7 +486,9 @@ runcmd:
                 ? 'text-error bg-error/10 border-error/20'
                 : 'text-warn bg-warn/10 border-warn/20'
             }`}>
-              {service.setup_status === 'awaiting_setup' ? 'Awaiting Manual Setup' : (service.status as string)}
+              {service.setup_status === 'awaiting_setup' || service.setup_status === 'awaiting_credentials'
+                ? 'Awaiting Manual Setup'
+                : (service.status as string)}
             </span>
 
             {service.web_console_url && (

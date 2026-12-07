@@ -68,19 +68,17 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { buildPublicRedirectUrl } from '@/lib/http/origin'
+import { isMasterAdminFromAppMetadata } from '@/lib/billing/adminPrivilege'
 import crypto from 'crypto'
 
 // ----------------------------------------------------------------
 // isMasterAdmin: ONLY use app_metadata (server-set by GoTrue admin API).
 // user_metadata is user-editable — NEVER use it for auth decisions.
+// Single source of truth: lib/billing/adminPrivilege.ts (AGENTS.md 2.2).
 // ----------------------------------------------------------------
-function isMasterAdmin(user: any): boolean {
+function isMasterAdmin(user: Parameters<typeof isMasterAdminFromAppMetadata>[0] | null): boolean {
   if (!user) return false
-  return (
-    user.email?.toLowerCase() === 'admin@elsxglobal.com' ||
-    user.app_metadata?.role === 'superadmin' ||
-    user.app_metadata?.claims_admin === true
-  )
+  return isMasterAdminFromAppMetadata(user)
 }
 
 // Timing-safe header secret comparison. NOTE: SUPABASE_SERVICE_ROLE_KEY

@@ -341,7 +341,12 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Setup Status</label>
                 <select value={(editingService.setup_status as string) || 'ready'} onChange={(e) => setEditingService({ ...editingService, setup_status: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]">
-                  <option value="ready">Ready</option><option value="pending_manual">Pending Manual Setup</option><option value="configuring">Configuring</option><option value="awaiting_ip">Awaiting IP Allocation</option>
+                  <option value="ready">Ready</option>
+                  <option value="awaiting_credentials">Awaiting Credentials</option>
+                  <option value="awaiting_setup">Awaiting Setup</option>
+                  <option value="pending_manual">Pending Manual Setup</option>
+                  <option value="configuring">Configuring</option>
+                  <option value="awaiting_ip">Awaiting IP Allocation</option>
                 </select>
               </div>
               <div>

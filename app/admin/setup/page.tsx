@@ -19,7 +19,7 @@ type Step = 'check' | 'form' | 'creating' | 'success' | 'exists' | 'error';
 export default function AdminSetupPage() {
   const router = useRouter();
   const [step, setStep] = useState<Step>('check');
-  const [form, setForm] = useState({ email: '', password: '', fullName: '' });
+  const [form, setForm] = useState({ email: '', password: '', fullName: '', setupSecret: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -43,6 +43,10 @@ export default function AdminSetupPage() {
       setErrorMsg('Email and password are required');
       return;
     }
+    if (!form.setupSecret.trim()) {
+      setErrorMsg('ADMIN_SETUP_SECRET from Coolify is required');
+      return;
+    }
     if (form.password.length < 8) {
       setErrorMsg('Password must be at least 8 characters');
       return;
@@ -56,6 +60,7 @@ export default function AdminSetupPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-setup-secret': form.setupSecret.trim(),
         },
         body: JSON.stringify({
           action: 'setup',
@@ -204,6 +209,24 @@ export default function AdminSetupPage() {
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Setup Secret</label>
+              <div className="relative">
+                <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <input
+                  type="password"
+                  value={form.setupSecret}
+                  onChange={(e) => setForm({ ...form, setupSecret: e.target.value })}
+                  placeholder="Paste ADMIN_SETUP_SECRET from Coolify"
+                  autoComplete="off"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground mt-1.5">
+                Reveal value in Coolify → Environment Variables → ADMIN_SETUP_SECRET
+              </p>
             </div>
 
             {errorMsg && (

@@ -1,37 +1,7 @@
 {
-  "generatedAt": "2026-12-07T10:18:21.344Z",
-  "total": 608,
+  "generatedAt": "2026-12-07T10:27:53.208Z",
+  "total": 603,
   "violations": [
-    {
-      "file": "app/(marketing)/about/layout.tsx",
-      "line": 7,
-      "value": "₹120Cr",
-      "category": "currency"
-    },
-    {
-      "file": "app/(marketing)/about/layout.tsx",
-      "line": 7,
-      "value": "200+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(marketing)/about/layout.tsx",
-      "line": 7,
-      "value": "100+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(marketing)/about/layout.tsx",
-      "line": 7,
-      "value": "98%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(marketing)/about/layout.tsx",
-      "line": 18,
-      "value": "₹120 crore",
-      "category": "currency"
-    },
     {
       "file": "app/(marketing)/about/page.tsx",
       "line": 197,
@@ -3155,7 +3125,7 @@
     {
       "file": "components/home/ElsxHero.tsx",
       "line": 25,
-      "value": "99.999%",
+      "value": "99.9%",
       "category": "percentage"
     },
     {
@@ -3239,7 +3209,7 @@
     {
       "file": "components/home/ElsxHero.tsx",
       "line": 43,
-      "value": "99.999%",
+      "value": "99.9%",
       "category": "percentage"
     },
     {

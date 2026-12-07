@@ -196,6 +196,19 @@ services:
       AUTH_JWT_SECRET: ${JWT_SECRET:-elsxglobal-standalone-jwt-secret-2026-very-secure-key}
     expose:
       - "3000"
+    # B-09: optional healthcheck — Studio is not on the critical boot path
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:3000/',(r)=>process.exit(r.statusCode&&r.statusCode<500?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
   # ── 7. Universal API Gateway (Hardened Nginx) ─────────────────
   api-gw:

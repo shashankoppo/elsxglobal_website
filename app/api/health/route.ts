@@ -93,5 +93,7 @@ export async function GET() {
 }
 
 export async function HEAD() {
-  return new Response(null, { status: 200 });
+  // Mirror GET healthfulness so load balancers using HEAD stay accurate
+  const res = await GET();
+  return new Response(null, { status: res.status });
 }

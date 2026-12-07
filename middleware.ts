@@ -100,8 +100,13 @@ function isValidAdminSecret(req: NextRequest): boolean {
 }
 
 export async function middleware(request: NextRequest) {
+  // Mitigate CVE-2025-29927 class attacks: never trust inbound middleware bypass headers
+  const inboundHeaders = new Headers(request.headers)
+  inboundHeaders.delete('x-middleware-subrequest')
+  inboundHeaders.delete('x-middleware-subrequest-id')
+
   let supabaseResponse = NextResponse.next({
-    request: { headers: request.headers },
+    request: { headers: inboundHeaders },
   })
 
   const supabaseUrl =

@@ -11,7 +11,7 @@
 | `npm run test` | PASS | Vitest green (incl. orchestration catalog) |
 | `node tools/contact-guard.mjs` | PASS | 0 violations |
 | `node tools/claim-lint.mjs` | PASS (baseline) | Legacy findings baselined via `tools/.claim-lint-baseline.json`; **no new** violations allowed |
-| `node tools/route-audit.mjs` | WARN | 0 duplicate URLs; 125 pages missing metadata (post-launch SEO) |
+| `node tools/route-audit.mjs` | IMPROVED | Parent-layout metadata inheritance fixed; product layouts added for status/DC/dns/storage/tunnel/AI |
 | Unit tests | PASS | Security + orchestration suites |
 | Lighthouse ≥ 95 | DEFERRED | Requires live prod URL after Coolify deploy |
 | axe 0 serious/critical | DEFERRED | Run `@axe-core/cli` against prod after smoke-test |

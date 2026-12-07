@@ -103,17 +103,25 @@ function auditRoutes() {
 
     if (type === 'page') {
       const pageHasMeta = !clientOnly && exportsMetadata(content);
-      const siblingLayoutPath = path.join(path.dirname(filePath), 'layout.tsx');
+      // Walk sibling + ancestor layouts (Next.js inherits metadata from parents)
       let layoutHasMeta = false;
       let layoutIsServer = false;
-
-      if (fs.existsSync(siblingLayoutPath)) {
-        const layoutContent = fs.readFileSync(siblingLayoutPath, 'utf8');
-        layoutIsServer = !isClientComponent(layoutContent);
-        layoutHasMeta = layoutIsServer && exportsMetadata(layoutContent);
-        if (!hasStaticParams) {
-          hasStaticParams = exportsGenerateStaticParams(layoutContent);
+      let dir = path.dirname(filePath);
+      while (dir.startsWith(APP_DIR) || dir === APP_DIR) {
+        const layoutPath = path.join(dir, 'layout.tsx');
+        if (fs.existsSync(layoutPath)) {
+          const layoutContent = fs.readFileSync(layoutPath, 'utf8');
+          const layoutServer = !isClientComponent(layoutContent);
+          if (layoutServer) layoutIsServer = true;
+          if (layoutServer && exportsMetadata(layoutContent)) layoutHasMeta = true;
+          if (!hasStaticParams) {
+            hasStaticParams = exportsGenerateStaticParams(layoutContent);
+          }
         }
+        if (dir === APP_DIR) break;
+        const parent = path.dirname(dir);
+        if (parent === dir) break;
+        dir = parent;
       }
 
       hasMetadata = pageHasMeta || layoutHasMeta;

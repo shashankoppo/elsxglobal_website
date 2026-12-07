@@ -22,7 +22,7 @@ const SECTORS: Record<Sector, {
   kpi1: string; kpi1l: string; kpi2: string; kpi2l: string;
   compliance: string;
 }> = {
-  bfsi:          { label: 'BFSI & Banking',      stat: '₹2,400Cr+', statSub: 'Daily settlement volume',  kpi1: '<2ms',   kpi1l: 'Fraud Telemetry',  kpi2: '99.999%', kpi2l: 'Uptime SLA',       compliance: 'PCI-DSS Level 1 · RBI Cyber Framework · SOC 2 Type II' },
+  bfsi:          { label: 'BFSI & Banking',      stat: '₹2,400Cr+', statSub: 'Daily settlement volume',  kpi1: '<2ms',   kpi1l: 'Fraud Telemetry',  kpi2: '99.9%', kpi2l: 'Uptime SLA',       compliance: 'PCI-DSS compliant payment processing via Razorpay · RBI Cyber Framework · SOC 2 Type II-aligned' },
   healthcare:    { label: 'Healthcare & Pharma',  stat: '40%',       statSub: 'Wait-time reduction',      kpi1: '100%',   kpi1l: 'Audit Traceability',kpi2: '0',       kpi2l: 'Data Breaches',   compliance: 'HIPAA · ABDM · HL7 FHIR · ISO 27001' },
   manufacturing: { label: 'Manufacturing & IoT',  stat: '35%',       statSub: 'OEE improvement',          kpi1: '99.8%',  kpi1l: 'Defect Catch Rate', kpi2: '0',       kpi2l: 'Downtime',        compliance: 'ISO 9001 · IEC 62443 · Zero-Downtime SLA' },
   ecommerce:     { label: 'Retail & E-Commerce',  stat: '340%',      statSub: 'Conversion lift',          kpi1: '<18ms',  kpi1l: 'Global TTFB',       kpi2: '11-nine', kpi2l: 'Durability',      compliance: 'SOC 2 Type II · GDPR · Unmetered DDoS' },
@@ -40,7 +40,7 @@ const TRUST = [
   { icon: Shield,       label: 'ISO 27001' },
   { icon: CheckCircle2, label: 'SOC 2 Type II' },
   { icon: Globe,        label: '40+ Countries' },
-  { icon: Zap,          label: '99.999% SLA' },
+  { icon: Zap,          label: '99.9% SLA target' },
   { icon: Lock,         label: 'Post-Quantum TLS' },
   { icon: Activity,     label: '300+ Edge PoPs' },
 ];

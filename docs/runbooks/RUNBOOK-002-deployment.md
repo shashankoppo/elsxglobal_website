@@ -12,6 +12,13 @@ Set these in Coolify **before** triggering an image build (`NEXT_PUBLIC_*` are b
 6. SMTP for GoTrue (`SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` / …) so auth + order emails work
 7. Optional: `FULFILLMENT_MODE=manual` (default) until `infrastructure_nodes` are registered; set `auto` only with live hypervisor nodes
 
+Generate matching secrets locally (do not commit output):
+
+```bash
+npm run generate-secrets
+# or: node tools/generate-prod-secrets.mjs --json
+```
+
 Post-deploy:
 
 ```bash

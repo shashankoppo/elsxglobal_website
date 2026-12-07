@@ -11,7 +11,7 @@ export const parentOrganization = {
   alternateName: 'EvolucentSphere',
   url: PARENT_URL,
   logo: `${PARENT_URL}/logo.png`,
-  description: 'India\'s premier technology conglomerate delivering AI-driven BPO, KPO, IT services, and consultancy solutions globally. Founded in 2020, headquartered in Jabalpur, Madhya Pradesh. ₹120Cr valuation, 200+ experts, 100+ enterprise clients.',
+  description: 'India-based technology group delivering AI-driven BPO, KPO, IT services, and consultancy solutions globally. Founded in 2020, headquartered in Jabalpur, Madhya Pradesh.',
   foundingDate: '2020',
   founder: [
     { '@type': 'Person', name: 'Harsh Raj Patel', jobTitle: 'Co-Founder & CEO' },
@@ -51,7 +51,7 @@ export const defaultOrganization = {
   alternateName: 'EvolucentSphere Global',
   url: BASE_URL,
   logo: `${BASE_URL}/logo.png`,
-  description: 'ELSxGlobal by EvolucentSphere Pvt. Ltd. — India\'s #1 enterprise transformation ecosystem. AI, BPO, KPO, Consultancy + VaultHost cloud. 200+ experts, 100+ clients, ₹120Cr valuation. Offices in Jabalpur, Indore, Pune, Eindhoven, Chicago.',
+  description: 'ELSxGlobal by EvolucentSphere Pvt. Ltd. — enterprise transformation ecosystem spanning AI, BPO, KPO, consultancy, and VaultHost cloud. Offices in Jabalpur, Indore, Pune, Eindhoven, and Chicago.',
   foundingDate: '2020-01-01',
   parentOrganization: {
     '@type': 'Organization',
@@ -213,7 +213,7 @@ export function createMetadata(config: SEOPageConfig): Metadata {
       type: config.type || 'website',
       locale: 'en_US',
       url: config.canonical,
-      siteName: 'ELSxGlobal — India\'s Best Enterprise Tech Partner',
+      siteName: 'ELSxGlobal — Enterprise Technology Partner',
       title: ogTitle,
       description: ogDesc,
       images: [
@@ -249,7 +249,7 @@ export function createMetadata(config: SEOPageConfig): Metadata {
       },
     },
     category: 'technology',
-    classification: 'India\'s Best Enterprise Technology Solutions',
+    classification: 'Enterprise Technology Solutions',
     other: {
       'geo.region': 'IN-MP',
       'geo.placename': 'Jabalpur, Madhya Pradesh, India',
@@ -505,7 +505,7 @@ export const services = {
     name: 'VaultHost - Managed Hosting',
     title: "India's Best Managed Hosting & Cloud Infrastructure | VaultHost",
     description: "India's best managed hosting and cloud infrastructure. Dedicated servers, VPS, cloud hosting, and managed WordPress hosting. Enterprise-grade hosting from Rs 99/mo.",
-    keywords: ['managed hosting India', 'cloud hosting Mumbai', 'dedicated server hosting', 'VPS hosting India', 'managed WordPress hosting', 'enterprise hosting solutions', "India's best hosting"],
+    keywords: ['managed hosting India', 'cloud hosting Mumbai', 'dedicated server hosting', 'VPS hosting India', 'managed WordPress hosting', 'enterprise hosting solutions', 'VaultHost cloud India'],
     path: '/vaulthost',
   },
 };
@@ -691,12 +691,10 @@ export const parentCompanyInfo = {
   url: 'https://evolucentsphere.com',
   founded: '2020',
   headquarters: 'Jabalpur, Madhya Pradesh, India',
-  valuation: '₹120Cr',
-  targetValuation: '₹500Cr by 2026',
   employees: '201-500',
   email: CONTACT.email.general,
   phone1: CONTACT.phone.primary,
   phone2: CONTACT.phone.secondary,
-  description: 'India\'s premier technology conglomerate delivering AI-driven BPO, KPO, IT services, software development, and strategic consultancy to enterprises worldwide. Founded in 2009, EvolucentSphere has grown into a multi-division ecosystem serving clients across India, UAE, USA, UK, Singapore, and beyond.',
+  description: 'India-based technology company delivering AI-driven BPO, KPO, IT services, software development, and strategic consultancy worldwide. EvolucentSphere operates a multi-division ecosystem serving clients across India, UAE, USA, UK, Singapore, and beyond.',
   divisions: ecosystemDivisions,
 };

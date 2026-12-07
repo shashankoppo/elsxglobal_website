@@ -496,47 +496,122 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
 }
 
 // ─── USERS ───────────────────────────────────────────────────
-export function UsersTab({ users: initialUsers }: { users: Record<string, unknown>[] }) {
+export function UsersTab({
+  users: initialUsers,
+  showToast,
+  onRefresh,
+}: {
+  users: Record<string, unknown>[];
+  showToast?: (t: 'success' | 'error', m: string) => void;
+  onRefresh?: () => void;
+}) {
   const [usersList, setUsersList] = useState(initialUsers);
   const [searchQuery, setSearchQuery] = useState('');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [detailUserId, setDetailUserId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<{
+    user: Record<string, unknown>;
+    orders: Record<string, unknown>[];
+    services: Record<string, unknown>[];
+    invoices: Record<string, unknown>[];
+    tickets: Record<string, unknown>[];
+  } | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
-  useEffect(() => { setUsersList(initialUsers); }, [initialUsers]);
+  useEffect(() => {
+    setUsersList(initialUsers);
+  }, [initialUsers]);
 
-  const handleToggleSuspend = async (user: Record<string, any>) => {
-    setActionLoading(user.user_id as string);
-    const supabase = createClient();
-    const newStatus = !user.is_suspended;
-    await supabase.from('users').update({ is_suspended: newStatus }).eq('id', user.user_id);
-    setUsersList(prev => prev.map(u => u.user_id === user.user_id ? { ...u, is_suspended: newStatus } : u));
+  const toast = (type: 'success' | 'error', message: string) => {
+    if (showToast) showToast(type, message);
+    else if (type === 'error') alert(message);
+  };
+
+  const openDetail = async (userId: string) => {
+    setDetailUserId(userId);
+    setDetailLoading(true);
+    setDetail(null);
+    const res = await adminFetch('get-user-detail', { userId });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast('error', body.error || 'Failed to load user');
+      setDetailUserId(null);
+    } else {
+      setDetail(body);
+    }
+    setDetailLoading(false);
+  };
+
+  const handleToggleSuspend = async (row: Record<string, unknown>) => {
+    const userId = String(row.user_id || '');
+    setActionLoading(userId);
+    const action = row.is_suspended ? 'unsuspend-user' : 'suspend-user';
+    const res = await adminFetch(action, { userId });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast('error', body.error || 'Suspend update failed');
+    } else {
+      const next = !row.is_suspended;
+      setUsersList((prev) =>
+        prev.map((u) => (u.user_id === userId ? { ...u, is_suspended: next } : u))
+      );
+      if (detail?.user?.user_id === userId) {
+        setDetail({ ...detail, user: { ...detail.user, is_suspended: next } });
+      }
+      toast('success', next ? 'User suspended' : 'User reactivated');
+      onRefresh?.();
+    }
     setActionLoading(null);
   };
 
   const handlePasswordReset = async (email: string, userId: string) => {
     setActionLoading(`reset-${userId}`);
-    const supabase = createClient();
-    await supabase.auth.resetPasswordForEmail(email);
-    alert('Password reset email sent to ' + email);
+    const res = await adminFetch('send-password-reset', { userId, email });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) toast('error', body.error || 'Reset failed');
+    else toast('success', body.message || `Password reset initiated for ${email}`);
     setActionLoading(null);
   };
 
-  const filteredUsers = usersList.filter(u => !searchQuery || (u.email as string)?.toLowerCase().includes(searchQuery.toLowerCase()));
+  const handleForceLogout = async (userId: string) => {
+    setActionLoading(`logout-${userId}`);
+    const res = await adminFetch('force-logout-user', { userId });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) toast('error', body.error || 'Force logout failed');
+    else toast('success', 'All sessions revoked');
+    setActionLoading(null);
+  };
+
+  const filteredUsers = usersList.filter(
+    (u) => !searchQuery || (u.email as string)?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 relative">
       <div className="flex items-center justify-between pb-4 border-b border-border/50">
         <div>
           <h1 className="text-xl font-semibold text-foreground">Identity & Access</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Manage customer accounts, suspension, and credentials</p>
+          <p className="text-[13px] text-muted-foreground mt-1">
+            Suspend, reset credentials, and inspect customer orders/services
+          </p>
         </div>
         <div className="relative w-64">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Filter by email..." className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Filter by email..."
+            className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all"
+          />
         </div>
       </div>
-      
+
       {filteredUsers.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Users className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No registered users with orders yet.</p></div>
+        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5">
+          <Users className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
+          <p className="text-[13px] text-muted-foreground">No registered users found.</p>
+        </div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
@@ -550,27 +625,88 @@ export function UsersTab({ users: initialUsers }: { users: Record<string, unknow
                 </tr>
               </thead>
               <tbody className="text-[12px]">
-                {filteredUsers.map((user, i) => (
-                  <tr key={(user.user_id as string) || i} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
+                {filteredUsers.map((userRow, i) => (
+                  <tr
+                    key={(userRow.user_id as string) || i}
+                    className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0"
+                  >
                     <td className="px-4 py-2.5">
-                      <p className="font-medium text-foreground">{(user.email as string) || '—'}</p>
-                      <p className="text-[11px] text-muted-foreground">{user.email_confirmed_at ? 'Verified' : 'Unverified'} {user.is_suspended ? '· Suspended' : ''}</p>
+                      <button
+                        type="button"
+                        onClick={() => openDetail(String(userRow.user_id))}
+                        className="text-left hover:underline"
+                      >
+                        <p className="font-medium text-foreground">{(userRow.email as string) || '—'}</p>
+                      </button>
+                      <p className="text-[11px] text-muted-foreground">
+                        {userRow.email_confirmed_at ? 'Verified' : 'Unverified'}
+                        {userRow.is_suspended ? ' · Suspended' : ''}
+                      </p>
                     </td>
                     <td className="px-4 py-2.5 text-muted-foreground">
-                      <p>Joined: {user.created_at ? new Date(user.created_at as string).toLocaleDateString() : (user.joined ? new Date(user.joined as string).toLocaleDateString() : '—')}</p>
-                      <p className="text-[11px]">Last login: {user.last_sign_in_at ? new Date(user.last_sign_in_at as string).toLocaleDateString() : '—'}</p>
+                      <p>
+                        Joined:{' '}
+                        {userRow.created_at
+                          ? new Date(userRow.created_at as string).toLocaleDateString()
+                          : '—'}
+                      </p>
+                      <p className="text-[11px]">
+                        Last login:{' '}
+                        {userRow.last_sign_in_at
+                          ? new Date(userRow.last_sign_in_at as string).toLocaleDateString()
+                          : '—'}
+                      </p>
                     </td>
                     <td className="px-4 py-2.5 text-right">
-                      <p className="font-medium text-foreground">{user.orders as number || 0} orders · Rs {Number(user.total_spent || 0).toLocaleString('en-IN')}</p>
-                      <p className="text-[11px] text-muted-foreground">{user.active_services as number || 0} instances · {user.open_tickets as number || 0} tickets</p>
+                      <p className="font-medium text-foreground">
+                        {(userRow.orders as number) || 0} orders · Rs{' '}
+                        {Number(userRow.total_spent || 0).toLocaleString('en-IN')}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {(userRow.active_services as number) || (userRow.services as number) || 0}{' '}
+                        instances · {(userRow.open_tickets as number) || 0} tickets
+                      </p>
                     </td>
                     <td className="px-4 py-2.5">
-                      <div className="flex items-center justify-center gap-1">
-                        <button onClick={() => handleToggleSuspend(user)} disabled={actionLoading === user.user_id} className={`px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider transition-colors ${user.is_suspended ? 'bg-green-500/10 text-green-600 hover:bg-green-500/20' : 'bg-amber-500/10 text-amber-600 hover:bg-amber-500/20'}`}>
-                          {actionLoading === user.user_id ? <Loader2 className="h-3 w-3 animate-spin mx-auto" /> : (user.is_suspended ? 'Activate' : 'Suspend')}
+                      <div className="flex items-center justify-center gap-1 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => openDetail(String(userRow.user_id))}
+                          className="px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-muted text-foreground hover:bg-muted/80"
+                        >
+                          Detail
                         </button>
-                        <button onClick={() => handlePasswordReset(user.email as string, user.user_id as string)} disabled={actionLoading === `reset-${user.user_id}`} className="px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 transition-colors">
-                          {actionLoading === `reset-${user.user_id}` ? <Loader2 className="h-3 w-3 animate-spin mx-auto" /> : 'Reset'}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSuspend(userRow)}
+                          disabled={actionLoading === userRow.user_id}
+                          className={`px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider transition-colors ${
+                            userRow.is_suspended
+                              ? 'bg-green-500/10 text-green-600 hover:bg-green-500/20'
+                              : 'bg-amber-500/10 text-amber-600 hover:bg-amber-500/20'
+                          }`}
+                        >
+                          {actionLoading === userRow.user_id ? (
+                            <Loader2 className="h-3 w-3 animate-spin mx-auto" />
+                          ) : userRow.is_suspended ? (
+                            'Activate'
+                          ) : (
+                            'Suspend'
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handlePasswordReset(String(userRow.email || ''), String(userRow.user_id))
+                          }
+                          disabled={actionLoading === `reset-${userRow.user_id}`}
+                          className="px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 transition-colors"
+                        >
+                          {actionLoading === `reset-${userRow.user_id}` ? (
+                            <Loader2 className="h-3 w-3 animate-spin mx-auto" />
+                          ) : (
+                            'Reset'
+                          )}
                         </button>
                       </div>
                     </td>
@@ -578,6 +714,100 @@ export function UsersTab({ users: initialUsers }: { users: Record<string, unknow
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {detailUserId && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={() => setDetailUserId(null)}>
+          <div
+            className="w-full max-w-lg h-full bg-background border-l border-border shadow-2xl overflow-y-auto p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold">Customer detail</h2>
+                <p className="text-xs text-muted-foreground font-mono">{detailUserId}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailUserId(null)}
+                className="p-1.5 rounded-md hover:bg-muted"
+              >
+                <XIcon className="h-4 w-4" />
+              </button>
+            </div>
+
+            {detailLoading || !detail ? (
+              <div className="flex items-center justify-center py-16">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              </div>
+            ) : (
+              <>
+                <div className="rounded-lg border border-border p-3 space-y-1">
+                  <p className="font-medium">{String(detail.user.email || '—')}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {detail.user.is_suspended ? 'Suspended' : 'Active'} · Joined{' '}
+                    {detail.user.created_at
+                      ? new Date(String(detail.user.created_at)).toLocaleString()
+                      : '—'}
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSuspend(detail.user)}
+                      className="px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-500/10 text-amber-600"
+                    >
+                      {detail.user.is_suspended ? 'Unsuspend' : 'Suspend'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePasswordReset(String(detail.user.email || ''), String(detail.user.user_id))
+                      }
+                      className="px-2.5 py-1 rounded text-[11px] font-semibold bg-blue-500/10 text-blue-600"
+                    >
+                      Send password reset
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleForceLogout(String(detail.user.user_id))}
+                      disabled={actionLoading === `logout-${detail.user.user_id}`}
+                      className="px-2.5 py-1 rounded text-[11px] font-semibold bg-red-500/10 text-red-600"
+                    >
+                      Force logout
+                    </button>
+                  </div>
+                </div>
+
+                {[
+                  { title: 'Orders', rows: detail.orders, cols: ['plan_name', 'status', 'total'] },
+                  { title: 'Services', rows: detail.services, cols: ['plan_name', 'status', 'hostname'] },
+                  { title: 'Invoices', rows: detail.invoices, cols: ['status', 'amount'] },
+                  { title: 'Tickets', rows: detail.tickets, cols: ['subject', 'status'] },
+                ].map((section) => (
+                  <div key={section.title} className="rounded-lg border border-border overflow-hidden">
+                    <div className="px-3 py-2 bg-muted/30 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      {section.title} ({section.rows.length})
+                    </div>
+                    {section.rows.length === 0 ? (
+                      <p className="px-3 py-3 text-xs text-muted-foreground">None</p>
+                    ) : (
+                      <ul className="divide-y divide-border/50 text-xs">
+                        {section.rows.slice(0, 12).map((row, idx) => (
+                          <li key={String(row.id || idx)} className="px-3 py-2 flex justify-between gap-2">
+                            <span className="truncate">
+                              {section.cols.map((c) => String(row[c] ?? '')).filter(Boolean).join(' · ') ||
+                                String(row.id)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+              </>
+            )}
           </div>
         </div>
       )}

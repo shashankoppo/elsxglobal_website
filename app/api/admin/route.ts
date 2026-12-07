@@ -8,6 +8,7 @@ import { z } from 'zod';
 import crypto from 'crypto';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
 import { isMasterAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
+import { createRazorpayRefund } from '@/lib/billing/razorpayRefund';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { CORE_HOSTING_PLANS } from '@/lib/data/all-plans';
 import { CLOUD_PRICING } from '@/lib/data/cloud-pricing';
@@ -169,6 +170,25 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
     }
+
+    const logActivity = async (
+      type: string,
+      description: string,
+      metadata: Record<string, unknown> = {}
+    ) => {
+      try {
+        await supabaseAdmin.from('admin_activity_log').insert({
+          admin_email: user.email,
+          admin_user_id: user.id,
+          type,
+          description,
+          metadata,
+          created_at: new Date().toISOString(),
+        });
+      } catch {
+        // Non-fatal — never block the primary action on audit insert failure
+      }
+    };
 
     // --- HANDLE ACTIONS ---
 
@@ -335,6 +355,12 @@ export async function POST(request: Request) {
         );
         const userServices = (servicesList || []).filter((s: any) => s.user_id === u.id);
         const totalSpent = userOrders.reduce((sum: number, o: any) => sum + (Number(o.total) || 0), 0);
+        const bannedUntil = (u as { banned_until?: string | null }).banned_until;
+        const isBanned = Boolean(bannedUntil && new Date(bannedUntil).getTime() > Date.now());
+        const isSuspended =
+          u.app_metadata?.suspended === true ||
+          u.app_metadata?.suspended === 'true' ||
+          isBanned;
 
         return {
           user_id: u.id,
@@ -344,13 +370,183 @@ export async function POST(request: Request) {
           last_sign_in_at: u.last_sign_in_at,
           orders: userOrders.length,
           services: userServices.length,
+          active_services: userServices.filter((s: any) => s.status === 'active').length,
           total_spent: totalSpent,
           open_tickets: userTickets.length,
-          is_suspended: false,
+          is_suspended: isSuspended,
+          banned_until: bannedUntil || null,
         };
       });
 
       return NextResponse.json({ users: enrichedUsers });
+    }
+
+    if (action === 'get-user-detail') {
+      const userId = String(payload.userId || '');
+      if (!userId) return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+
+      const { data: authUser, error: getErr } = await supabaseAdmin.auth.admin.getUserById(userId);
+      if (getErr || !authUser?.user) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      }
+      const u = authUser.user;
+      const email = u.email || '';
+
+      const [ordersRes, servicesRes, invoicesRes, ticketsRes] = await Promise.all([
+        supabaseAdmin
+          .from('hosting_orders')
+          .select('*')
+          .or(`user_id.eq.${userId},user_email.eq.${email}`)
+          .order('created_at', { ascending: false })
+          .limit(50),
+        supabaseAdmin
+          .from('hosting_services')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(50),
+        supabaseAdmin
+          .from('hosting_invoices')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(50),
+        supabaseAdmin
+          .from('support_tickets')
+          .select('*')
+          .or(`user_id.eq.${userId},user_email.eq.${email}`)
+          .order('created_at', { ascending: false })
+          .limit(50),
+      ]);
+
+      const bannedUntil = (u as { banned_until?: string | null }).banned_until;
+      const isBanned = Boolean(bannedUntil && new Date(bannedUntil).getTime() > Date.now());
+
+      return NextResponse.json({
+        user: {
+          user_id: u.id,
+          email: u.email,
+          email_confirmed_at: u.email_confirmed_at,
+          created_at: u.created_at,
+          last_sign_in_at: u.last_sign_in_at,
+          app_metadata: u.app_metadata || {},
+          is_suspended: u.app_metadata?.suspended === true || isBanned,
+          banned_until: bannedUntil || null,
+        },
+        orders: ordersRes.data || [],
+        services: servicesRes.data || [],
+        invoices: invoicesRes.data || [],
+        tickets: ticketsRes.data || [],
+      });
+    }
+
+    if (action === 'suspend-user' || action === 'unsuspend-user') {
+      const userId = String(payload.userId || '');
+      if (!userId) return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+      if (userId === user.id) {
+        return NextResponse.json({ error: 'Cannot suspend your own admin account' }, { status: 400 });
+      }
+
+      const suspend = action === 'suspend-user';
+      const { data: existing, error: getErr } = await supabaseAdmin.auth.admin.getUserById(userId);
+      if (getErr || !existing?.user) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      }
+
+      const nextMeta = {
+        ...(existing.user.app_metadata || {}),
+        suspended: suspend,
+        suspended_at: suspend ? new Date().toISOString() : null,
+        suspended_by: suspend ? user.email : null,
+      };
+
+      const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+        app_metadata: nextMeta,
+        ban_duration: suspend ? '876000h' : 'none',
+      } as Parameters<typeof supabaseAdmin.auth.admin.updateUserById>[1]);
+      if (updErr) throw updErr;
+
+      if (suspend) {
+        try {
+          await (supabaseAdmin.auth.admin as { signOut?: (id: string, scope?: string) => Promise<unknown> }).signOut?.(
+            userId,
+            'global'
+          );
+        } catch {
+          // Optional on older GoTrue builds
+        }
+      }
+
+      await logActivity(suspend ? 'user_suspend' : 'user_unsuspend', `${suspend ? 'Suspended' : 'Unsuspended'} ${existing.user.email}`, {
+        userId,
+        email: existing.user.email,
+      });
+
+      return NextResponse.json({ ok: true, suspended: suspend });
+    }
+
+    if (action === 'force-logout-user') {
+      const userId = String(payload.userId || '');
+      if (!userId) return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+
+      const adminApi = supabaseAdmin.auth.admin as {
+        signOut?: (id: string, scope?: string) => Promise<{ error: Error | null }>;
+        getUserById: (id: string) => Promise<{ data: { user: { email?: string } | null } }>;
+      };
+      if (typeof adminApi.signOut !== 'function') {
+        return NextResponse.json(
+          { error: 'Force logout is not supported by this Auth version' },
+          { status: 501 }
+        );
+      }
+      const { error: soErr } = await adminApi.signOut(userId, 'global');
+      if (soErr) throw soErr;
+
+      const { data: target } = await adminApi.getUserById(userId);
+      await logActivity('user_force_logout', `Forced logout for ${target?.user?.email || userId}`, { userId });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'send-password-reset') {
+      const userId = String(payload.userId || '');
+      const email = String(payload.email || '').trim().toLowerCase();
+      if (!userId && !email) {
+        return NextResponse.json({ error: 'userId or email is required' }, { status: 400 });
+      }
+
+      let targetEmail = email;
+      if (userId) {
+        const { data: authUser, error: getErr } = await supabaseAdmin.auth.admin.getUserById(userId);
+        if (getErr || !authUser?.user?.email) {
+          return NextResponse.json({ error: 'User not found' }, { status: 404 });
+        }
+        targetEmail = authUser.user.email;
+      }
+
+      const siteUrl =
+        process.env.NEXT_PUBLIC_SITE_URL ||
+        process.env.NEXT_PUBLIC_SUPABASE_URL ||
+        'https://www.elsxglobal.com';
+      const { data: linkData, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
+        type: 'recovery',
+        email: targetEmail,
+        options: {
+          redirectTo: `${siteUrl.replace(/\/$/, '')}/portal/reset-password/`,
+        },
+      });
+      if (linkErr) throw linkErr;
+
+      await logActivity('user_password_reset', `Password reset link generated for ${targetEmail}`, {
+        userId: userId || linkData?.user?.id,
+        email: targetEmail,
+      });
+
+      return NextResponse.json({
+        ok: true,
+        message: 'Password reset link generated. Delivery depends on Auth SMTP configuration.',
+        // Do not return the raw link to the browser in production responses beyond ok —
+        // operators should use Auth email. Link omitted from JSON for safety.
+      });
     }
 
     if (action === 'approve-order') {
@@ -370,6 +566,12 @@ export async function POST(request: Request) {
             .update({ status: 'active', updated_at: new Date().toISOString() })
             .eq('id', orderId);
         }
+        await logActivity('order_approve', `Approved/fulfilled order ${orderId}`, {
+          orderId,
+          newStatus,
+          manualOnly: Boolean(manualOnly),
+          serviceId: res.serviceId,
+        });
         return NextResponse.json({
           ok: true,
           serviceId: res.serviceId,
@@ -384,6 +586,7 @@ export async function POST(request: Request) {
         .eq('id', orderId);
       if (error) throw error;
 
+      await logActivity('order_status', `Set order ${orderId} to ${newStatus}`, { orderId, newStatus });
       return NextResponse.json({ ok: true });
     }
 
@@ -411,27 +614,131 @@ export async function POST(request: Request) {
 
     if (action === 'refund-order') {
       const { orderId, refundReason } = refundOrderSchema.parse(payload);
-      // Store the refund reason in metadata or a specific column if it exists
-      const { error } = await supabaseAdmin.from('hosting_orders').update({ 
-        status: 'refunded',
-        metadata: JSON.stringify({ refund_reason: refundReason, refunded_at: new Date().toISOString() })
-      }).eq('id', orderId);
-      if (error) throw error;
+      const markOnly = Boolean(payload.markOnly);
 
-      await supabaseAdmin.from('hosting_services').update({ status: 'suspended' }).eq('order_id', orderId);
-      
-      const { data: order } = await supabaseAdmin.from('hosting_orders').select('*').eq('id', orderId).single();
-      if (order) {
-        await supabaseAdmin.from('hosting_invoices').insert({
-          user_id: order.user_id,
-          order_id: order.id,
-          amount: -(Number(order.total) || 0),
-          status: 'refunded',
-          due_date: new Date().toISOString(),
+      const { data: order, error: orderErr } = await supabaseAdmin
+        .from('hosting_orders')
+        .select('*')
+        .eq('id', orderId)
+        .single();
+      if (orderErr || !order) {
+        return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+      }
+
+      if (order.status === 'refunded') {
+        return NextResponse.json({ ok: true, message: 'already refunded' });
+      }
+
+      let existingMeta: Record<string, unknown> = {};
+      try {
+        existingMeta =
+          typeof order.metadata === 'string'
+            ? JSON.parse(order.metadata)
+            : order.metadata && typeof order.metadata === 'object'
+              ? (order.metadata as Record<string, unknown>)
+              : {};
+      } catch {
+        existingMeta = {};
+      }
+
+      if (existingMeta.razorpay_refund_id) {
+        return NextResponse.json({
+          ok: true,
+          message: 'already refunded',
+          refundId: existingMeta.razorpay_refund_id,
         });
       }
 
-      return NextResponse.json({ ok: true });
+      let refundId: string | null = null;
+      const paymentId = order.razorpay_payment_id as string | null;
+
+      if (!markOnly && paymentId) {
+        // Order.total is INR rupees in many rows; Razorpay wants paise.
+        // Prefer explicit paise columns when present.
+        const amountPaise =
+          Number(order.amount_paise) ||
+          Number(order.total_paise) ||
+          (Number(order.total) > 0 ? Math.round(Number(order.total) * 100) : null);
+
+        const rzp = await createRazorpayRefund({
+          paymentId,
+          amountPaise,
+          notes: {
+            order_id: orderId,
+            reason: refundReason,
+            admin: user.email || 'admin',
+          },
+        });
+        if (!rzp.ok) {
+          return NextResponse.json({ error: rzp.error }, { status: 502 });
+        }
+        refundId = rzp.refundId;
+      } else if (!markOnly && !paymentId) {
+        return NextResponse.json(
+          {
+            error:
+              'No razorpay_payment_id on order. Pass markOnly:true to record a manual refund without Razorpay.',
+          },
+          { status: 400 }
+        );
+      }
+
+      const nextMeta = {
+        ...existingMeta,
+        refund_reason: refundReason,
+        refunded_at: new Date().toISOString(),
+        refunded_by: user.email,
+        razorpay_refund_id: refundId,
+        mark_only: markOnly || !paymentId,
+      };
+
+      const { error } = await supabaseAdmin
+        .from('hosting_orders')
+        .update({
+          status: 'refunded',
+          payment_status: 'refunded',
+          metadata: nextMeta,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', orderId);
+      if (error) throw error;
+
+      const { data: services } = await supabaseAdmin
+        .from('hosting_services')
+        .select('id, node_id, external_id, status')
+        .eq('order_id', orderId);
+
+      await supabaseAdmin
+        .from('hosting_services')
+        .update({ status: 'suspended', updated_at: new Date().toISOString() })
+        .eq('order_id', orderId);
+
+      for (const svc of services || []) {
+        if (svc.node_id || svc.external_id) {
+          try {
+            await ProvisioningEngine.suspendService(svc.id);
+          } catch {
+            // Best-effort hypervisor suspend
+          }
+        }
+      }
+
+      await supabaseAdmin.from('hosting_invoices').insert({
+        user_id: order.user_id,
+        order_id: order.id,
+        amount: -(Number(order.total) || 0),
+        status: 'refunded',
+        due_date: new Date().toISOString(),
+      });
+
+      await logActivity('order_refund', `Refunded order ${orderId}`, {
+        orderId,
+        refundId,
+        refundReason,
+        markOnly: markOnly || !paymentId,
+      });
+
+      return NextResponse.json({ ok: true, refundId });
     }
 
     // Plans & Addons
@@ -790,7 +1097,20 @@ export async function POST(request: Request) {
     }
 
     if (action === 'get-activity-log') {
-      const { data } = await supabaseAdmin.from('admin_activity_log').select('*').order('created_at', { ascending: false }).limit(50);
+      const limit = Math.min(Number(payload.limit) || 100, 200);
+      const typeFilter = payload.type ? String(payload.type) : null;
+      let query = supabaseAdmin
+        .from('admin_activity_log')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (typeFilter) query = query.eq('type', typeFilter);
+      const { data, error } = await query;
+      if (error && isPostgrestUnavailable(error)) {
+        healPostgrestSchema().catch(() => {});
+        return NextResponse.json({ data: [] });
+      }
+      if (error) throw error;
       return NextResponse.json({ data: data || [] });
     }
 

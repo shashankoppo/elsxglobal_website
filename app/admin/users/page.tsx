@@ -14,5 +14,5 @@ export default function AdminPage() {
     updateTicketStatus, filteredOrders, statusColors
   } = context;
 
-  return <UsersTab users={users} />;
+  return <UsersTab users={users} showToast={showToast} onRefresh={fetchUsers} />;
 }

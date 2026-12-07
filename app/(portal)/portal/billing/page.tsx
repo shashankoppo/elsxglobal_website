@@ -131,16 +131,15 @@ export default function BillingPage() {
     fetchBillingData();
   }, []);
 
-  const handleAddCredits = (amountToAdd: number) => {
-    setCreditBalance(prev => prev + amountToAdd);
-    setLifetimeCredited(prev => prev + amountToAdd);
-    showToast(`₹${amountToAdd.toLocaleString('en-IN')} successfully added to prepaid wallet!`);
+  const handleAddCredits = (_amountToAdd: number) => {
+    showToast('Wallet top-up is not enabled yet. Contact support or pay via checkout for new services.');
     setIsAddCreditModalOpen(false);
   };
 
   const handleConfirmCancel = () => {
-    setSubscription(prev => prev ? ({ ...prev, status: 'cancelled', autoRenew: false }) : null);
-    showToast('Subscription has been marked for cancellation at the end of the period.');
+    showToast(
+      'Self-serve cancellation is not enabled yet. Open a support ticket or email billing support to cancel at period end.'
+    );
     setIsCancelModalOpen(false);
   };
 
@@ -659,7 +658,11 @@ export default function BillingPage() {
                 
                 <button 
                   className="v4-btn-secondary flex items-center gap-2 py-2 px-4 text-sm border-dashed"
-                  onClick={() => alert('Add Payment Method modal coming soon')}
+                  onClick={() =>
+                    showToast(
+                      'Saved payment methods are managed via Razorpay Checkout on new orders. Contact support for card updates.'
+                    )
+                  }
                 >
                   <Plus className="w-4 h-4" /> Add Payment Method
                 </button>

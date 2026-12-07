@@ -375,13 +375,26 @@ export default function AdminBillingPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Data States
-  const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>(INITIAL_SUBSCRIPTIONS);
-  const [creditLedger, setCreditLedger] = useState<CreditLedgerItem[]>(INITIAL_CREDIT_LEDGER);
-  const [balances, setBalances] = useState<CustomerCreditBalance[]>(INITIAL_BALANCES);
-  const [resellers, setResellers] = useState<ResellerItem[]>(INITIAL_RESELLERS);
-  const [failedPayments, setFailedPayments] = useState<FailedPaymentItem[]>(INITIAL_FAILED_PAYMENTS);
-  const [upcomingRenewals, setUpcomingRenewals] = useState<RenewalItem[]>(INITIAL_UPCOMING_RENEWALS);
+  // Production starts empty — mock seeds only when explicitly enabled for demos.
+  const useBillingDemo = process.env.NEXT_PUBLIC_ENABLE_BILLING_DEMO === 'true';
+  const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>(
+    useBillingDemo ? INITIAL_SUBSCRIPTIONS : []
+  );
+  const [creditLedger, setCreditLedger] = useState<CreditLedgerItem[]>(
+    useBillingDemo ? INITIAL_CREDIT_LEDGER : []
+  );
+  const [balances, setBalances] = useState<CustomerCreditBalance[]>(
+    useBillingDemo ? INITIAL_BALANCES : []
+  );
+  const [resellers, setResellers] = useState<ResellerItem[]>(
+    useBillingDemo ? INITIAL_RESELLERS : []
+  );
+  const [failedPayments, setFailedPayments] = useState<FailedPaymentItem[]>(
+    useBillingDemo ? INITIAL_FAILED_PAYMENTS : []
+  );
+  const [upcomingRenewals, setUpcomingRenewals] = useState<RenewalItem[]>(
+    useBillingDemo ? INITIAL_UPCOMING_RENEWALS : []
+  );
   const [liveInvoices, setLiveInvoices] = useState<any[]>([]);
 
   // Subscriptions Filter & Search

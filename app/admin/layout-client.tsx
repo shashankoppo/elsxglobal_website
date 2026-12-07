@@ -17,7 +17,7 @@ import Link from 'next/link';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { CONTACT } from '@/lib/contact';
 
-export type Tab = 'overview' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets' | 'invoices' | 'leads' | 'payments' | 'billing' | 'emails' | 'settings-payment' | 'settings-provisioning' | 'settings-site' | 'settings-integrations' | 'settings-nodes' | 'cloud' | 'approval-queue' | 'actions' | 'ai-governance' | 'security' | 'workers' | 'storage' | 'dns';
+export type Tab = 'overview' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets' | 'invoices' | 'leads' | 'payments' | 'billing' | 'emails' | 'settings-payment' | 'settings-provisioning' | 'settings-site' | 'settings-integrations' | 'settings-nodes' | 'cloud' | 'approval-queue' | 'actions' | 'activity' | 'ai-governance' | 'security' | 'workers' | 'storage' | 'dns';
 
 interface AdminInfo { email: string; name: string; }
 
@@ -52,14 +52,14 @@ export const navSections: { label: string; items: { id: Tab; link: string; label
     ],
   },
   {
-    label: 'Cloud & Edge Fleet',
+    label: 'Cloud & Edge Fleet (Demo)',
     items: [
-      { id: 'cloud', link: '/admin/cloud/', label: 'Cloud Infrastructure', icon: Globe },
-      { id: 'ai-governance', link: '/admin/ai-governance/', label: 'AI Governance & Gateway', icon: Sparkles },
-      { id: 'security', link: '/admin/security/', label: 'DDoS, WAF & Bot Defense', icon: ShieldAlert },
-      { id: 'workers', link: '/admin/workers/', label: 'Edge Workers & Isolates', icon: Zap },
-      { id: 'storage', link: '/admin/storage/', label: 'VaultR2 Buckets', icon: HardDrive },
-      { id: 'dns', link: '/admin/dns/', label: 'Anycast DNS & Purge', icon: Network },
+      { id: 'cloud', link: '/admin/cloud/', label: 'Cloud Infrastructure · Demo', icon: Globe },
+      { id: 'ai-governance', link: '/admin/ai-governance/', label: 'AI Governance · Demo', icon: Sparkles },
+      { id: 'security', link: '/admin/security/', label: 'DDoS / WAF · Demo', icon: ShieldAlert },
+      { id: 'workers', link: '/admin/workers/', label: 'Edge Workers · Demo', icon: Zap },
+      { id: 'storage', link: '/admin/storage/', label: 'VaultR2 · Demo', icon: HardDrive },
+      { id: 'dns', link: '/admin/dns/', label: 'Anycast DNS · Demo', icon: Network },
     ],
   },
   {
@@ -89,6 +89,7 @@ export const navSections: { label: string; items: { id: Tab; link: string; label
   {
     label: 'System',
     items: [
+      { id: 'activity', link: '/admin/activity/', label: 'Ops Activity Log', icon: ShieldCheck },
       { id: 'emails', link: '/admin/emails/', label: 'Email Log', icon: Send },
       { id: 'settings-payment', link: '/admin/settings-payment/', label: 'Payment Settings', icon: CreditCard },
       { id: 'settings-provisioning', link: '/admin/settings-provisioning/', label: 'Provisioning', icon: Server },
@@ -416,7 +417,13 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
             {/* Nav sections */}
             <nav className="px-2 py-3 flex-1 overflow-y-auto admin-scroll">
-              {navSections.map((section) => (
+              {navSections
+                .filter(
+                  (section) =>
+                    process.env.NEXT_PUBLIC_ENABLE_FLEET_DEMO === 'true' ||
+                    !section.label.includes('(Demo)')
+                )
+                .map((section) => (
                 <div key={section.label} className="mb-4">
                   <p className="px-2 mb-1 text-[#6b7280] text-[10px] uppercase tracking-wider font-semibold">{section.label}</p>
                   <div className="space-y-0.5">

@@ -76,7 +76,34 @@ export default function InvoiceListPage() {
   }
 
   const handleExport = () => {
-    alert("Exporting invoices to CSV...")
+    if (!invoices.length) return
+    const headers = ['id', 'status', 'amount', 'created_at', 'due_date', 'plan']
+    const lines = [
+      headers.join(','),
+      ...invoices.map((inv) => {
+        const plan =
+          inv.hosting_orders?.plan_name ||
+          inv.hosting_orders?.plan_tier ||
+          ''
+        return [
+          inv.id,
+          inv.status || '',
+          inv.amount ?? '',
+          inv.created_at || '',
+          inv.due_date || '',
+          plan,
+        ]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(',')
+      }),
+    ]
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `vaulthost-invoices-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
   }
 
   const totalSpend = invoices.reduce((acc, inv) => acc + Number(inv.amount || 0), 0)

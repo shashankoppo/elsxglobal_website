@@ -41,7 +41,7 @@ export function VaultHostFooter() {
           <div className="grid lg:grid-cols-2 gap-8 items-center">
             <div>
               <h3 className="text-xl font-semibold mb-1 text-text-primary-v4">Ready to launch your infrastructure?</h3>
-              <p className="text-sm text-text-secondary-v4">Get started with VaultHost today. 30-day money-back guarantee.</p>
+              <p className="text-sm text-text-secondary-v4">Get started with VaultHost today. Premium INR+GST hosting — all sales final.</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 lg:justify-end">
               <Link href="/vaulthost/pricing" className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-btn v4-btn-primary text-sm font-medium">

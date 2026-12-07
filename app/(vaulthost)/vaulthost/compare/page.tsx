@@ -101,13 +101,13 @@ export default function ComparePage() {
       godaddy: { text: 'Lock-in (Heavy Renewal Spike)' },
     },
     {
-      criterion: 'Money-Back Guarantee',
-      vaulthost: { text: '30-Day Full Refund', boolean: true },
-      aws: { text: 'No Refunds', boolean: false },
-      azure: { text: 'No Refunds', boolean: false },
-      gcp: { text: 'No Refunds', boolean: false },
-      digitalocean: { text: 'No Refunds', boolean: false },
-      hostinger: { text: '30-Day Policy', boolean: true },
+      criterion: 'Refund Policy',
+      vaulthost: { text: 'All Sales Final', boolean: true },
+      aws: { text: 'No Refunds', boolean: true },
+      azure: { text: 'No Refunds', boolean: true },
+      gcp: { text: 'No Refunds', boolean: true },
+      digitalocean: { text: 'No Refunds', boolean: true },
+      hostinger: { text: '30-Day Policy', boolean: false },
       godaddy: { text: 'Conditional / Non-refundable', boolean: false },
     },
   ];
@@ -312,7 +312,7 @@ export default function ComparePage() {
               Experience the VaultHost Advantage
             </h2>
             <p className="text-text-secondary-v4 max-w-2xl mx-auto mb-10 text-base sm:text-lg">
-              Get started with our high-speed cloud infrastructure in Mumbai starting at just ₹399/mo. 30-day money-back guarantee.
+              Get started with our high-speed cloud infrastructure in Mumbai. INR+GST billing, local support — all sales final once ordered.
             </p>
             <div className="flex flex-col sm:flex-row justify-center gap-4">
               <Link href="/portal/signup" className="v4-btn-primary inline-flex items-center justify-center rounded-btn px-8 py-3.5 text-base font-semibold">

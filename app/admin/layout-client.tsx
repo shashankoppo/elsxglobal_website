@@ -292,8 +292,14 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const refundOrder = async (orderId: string, reason: string) => {
     setActionLoading(orderId);
     const res = await adminFetch('refund-order', { orderId, refundReason: reason });
-    if (res.ok) { showToast('success', 'Order refunded and service suspended'); fetchOrders(); fetchStats(); }
-    else { const d = await res.json().catch(() => ({})); showToast('error', d.error || 'Refund failed'); }
+    if (res.ok) {
+      showToast('success', 'Exceptional refund recorded — services suspended (not a customer entitlement)');
+      fetchOrders();
+      fetchStats();
+    } else {
+      const d = await res.json().catch(() => ({}));
+      showToast('error', d.error || 'Exceptional refund failed');
+    }
     setActionLoading(null);
   };
 

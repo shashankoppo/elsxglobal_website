@@ -198,24 +198,26 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
       ) : refundModal ? (
         <div className="rounded-lg bg-background border border-border shadow-sm animate-fade-in max-w-xl mx-auto mt-8">
           <div className="flex items-center justify-between p-4 border-b border-border/50 bg-muted/10">
-            <h3 className="text-[14px] font-semibold text-foreground">Initiate Refund</h3>
+            <h3 className="text-[14px] font-semibold text-foreground">Exceptional refund (internal only)</h3>
             <button onClick={() => { setRefundModal(null); setRefundReason(''); }} className="px-3 py-1.5 rounded-md bg-muted text-muted-foreground hover:text-foreground text-[12px] font-medium transition-colors">
               Cancel
             </button>
           </div>
           <div className="p-4">
             <div className="bg-amber-500/10 border border-amber-500/20 rounded-md p-3 mb-4">
-              <p className="text-[12px] text-amber-600 font-medium">Warning: This action is irreversible.</p>
-              <p className="text-[11px] text-amber-600/80 mt-1">Marking this order as refunded will immediately suspend associated services and record a refund transaction.</p>
+              <p className="text-[12px] text-amber-600 font-medium">Public policy: all sales are final. Customers are not entitled to refunds.</p>
+              <p className="text-[11px] text-amber-600/80 mt-1">
+                Use this only for rare goodwill/chargeback/ops exceptions. It will suspend services and may call Razorpay. Requires a written audit reason.
+              </p>
             </div>
             <div className="mb-4">
-              <label className="text-[12px] font-medium mb-1.5 block text-foreground">Justification / Reason</label>
-              <textarea value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="Provide an audit trail reason..." className="w-full bg-background border border-border rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" rows={3} />
+              <label className="text-[12px] font-medium mb-1.5 block text-foreground">Exception justification (required)</label>
+              <textarea value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Chargeback case #… / founder-approved goodwill — never customer entitlement" className="w-full bg-background border border-border rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" rows={3} />
             </div>
             <div className="flex justify-end gap-2">
               <button onClick={() => { setRefundModal(null); setRefundReason(''); }} className="px-4 py-1.5 rounded-md bg-muted text-foreground text-[12px] font-medium hover:bg-muted/80 transition-colors">Abort</button>
-              <button onClick={() => { refundOrder(refundModal, refundReason); setRefundModal(null); setRefundReason(''); }} disabled={actionLoading === refundModal || !refundReason.trim()} className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-destructive text-destructive-foreground text-[12px] font-medium hover:bg-destructive/90 disabled:opacity-50 transition-colors">
-                {actionLoading === refundModal ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />} Execute Refund
+              <button onClick={() => { refundOrder(refundModal, refundReason); setRefundModal(null); setRefundReason(''); }} disabled={actionLoading === refundModal || refundReason.trim().length < 12} className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-destructive text-destructive-foreground text-[12px] font-medium hover:bg-destructive/90 disabled:opacity-50 transition-colors">
+                {actionLoading === refundModal ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />} Record exceptional refund
               </button>
             </div>
           </div>
@@ -277,7 +279,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                         )}
                         {(order.status === 'paid' || order.status === 'active') && (
                           <div className="inline-flex items-center border-l border-border/50 pl-1 ml-1">
-                            <button onClick={() => setRefundModal(order.id as string)} disabled={actionLoading === order.id} className="p-1 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 transition-colors" title="Refund">
+                            <button onClick={() => setRefundModal(order.id as string)} disabled={actionLoading === order.id} className="p-1 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 transition-colors" title="Exceptional refund (internal — sales are final)">
                               <RotateCcw className="h-3.5 w-3.5" />
                             </button>
                           </div>

@@ -167,7 +167,7 @@ export function HostingSubTierPage({ data }: { data: HostingSubTierData }) {
       <section className="relative py-16">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
           <h2 className="text-2xl font-semibold tracking-tight mb-4 text-text-primary-v4">Ready to Launch with {data.title}?</h2>
-          <p className="text-text-secondary-v4 mb-8">Get started in minutes. Free migration, no setup fees, and a 30-day money-back guarantee.</p>
+          <p className="text-text-secondary-v4 mb-8">Get started in minutes. Free migration assistance and no setup fees. Orders are non-refundable once placed.</p>
           <a href="/vaulthost/checkout" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium">
             Order Now <ArrowRight className="h-4 w-4" />
           </a>

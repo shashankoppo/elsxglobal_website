@@ -49,12 +49,12 @@ export const hostingTiers: HostingTier[] = [
     ],
     faqs: [
       { question: 'Can I host multiple websites on shared hosting?', answer: 'Yes. The Business plan supports 10 websites and the Enterprise plan supports unlimited websites.' },
-      { question: 'Do you offer a money-back guarantee?', answer: 'Yes, all shared hosting plans come with a 30-day money-back guarantee.' },
+      { question: 'Do you offer a money-back guarantee?', answer: 'No. All VaultHost orders are non-refundable once placed. Contact sales before purchase if you need help choosing a plan.' },
       { question: 'Is SSH access available?', answer: 'Yes, SSH access is included on all shared hosting plans for secure file management.' },
     ],
     seoMeta: {
       title: 'Shared Hosting India — Fast, Reliable, Enterprise | VaultHost',
-      description: 'Enterprise shared hosting with NVMe SSD, free SSL, control panel, and 24/7 support. Plans from ₹790/mo. 30-day money-back guarantee.',
+      description: 'Enterprise shared hosting with NVMe SSD, free SSL, control panel, and 24/7 support. Plans from ₹790/mo. All sales final.',
       keywords: ['shared hosting India', 'managed shared hosting', 'cPanel hosting India', 'best shared hosting'],
       canonical: 'https://elsxglobal.com/vaulthost/shared',
     },
@@ -204,7 +204,7 @@ export const hostingTiers: HostingTier[] = [
       'SEO ranking boost',
       '99.9% browser compatibility',
       'Free re-issuance anytime',
-      '30-day money-back guarantee',
+      'All sales final (non-refundable orders)',
     ],
     features: [
       { label: 'Domain Validation', description: 'DV certificates issued within minutes — no paperwork required.' },

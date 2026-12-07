@@ -33,11 +33,11 @@ const SECTIONS = [
   },
   {
     title: '5. Hosting Services (VaultHost)',
-    body: 'Hosting plans are subject to resource limits, fair use policies, and acceptable content guidelines. We guarantee 99.99% uptime (excluding scheduled maintenance). Service credits are available for qualifying downtime. A 30-day money-back guarantee applies to new hosting purchases. Abuse of resources may result in suspension or termination.',
+    body: 'Hosting plans are subject to resource limits, fair use policies, and acceptable content guidelines. We target 99.99% uptime (excluding scheduled maintenance). Service credits may be issued for qualifying downtime at our discretion. All hosting and cloud purchases are final once the order is placed. Abuse of resources may result in suspension or termination.',
   },
   {
     title: '6. Payment & Billing',
-    body: 'Fees are billed in advance on a recurring basis (monthly, semi-annual, or annual). We accept payments via Razorpay, UPI, and bank transfer. Overdue accounts may be suspended after a 7-day grace period. Refunds are processed per our refund policy. Prices may change with 30 days notice for renewals.',
+    body: 'Fees are billed in advance on a recurring basis (monthly, semi-annual, or annual). We accept payments via Razorpay, UPI, and bank transfer. Overdue accounts may be suspended after a 7-day grace period. Orders are non-refundable once placed. Prices may change with 30 days notice for renewals.',
   },
   {
     title: '7. Intellectual Property',
@@ -53,7 +53,7 @@ const SECTIONS = [
   },
   {
     title: '10. Termination',
-    body: 'You may terminate your account at any time. We may suspend or terminate accounts for violations of these terms, non-payment, or illegal activity. Upon termination, your data will be retained for 30 days, then permanently deleted, except where legal retention is required. No refunds are provided for partial billing periods after the 30-day guarantee.',
+    body: 'You may terminate your account at any time. We may suspend or terminate accounts for violations of these terms, non-payment, or illegal activity. Upon termination, your data will be retained for 30 days, then permanently deleted, except where legal retention is required. No refunds are provided for unused time or partial billing periods. All sales are final once an order is placed.',
   },
   {
     title: '11. Limitation of Liability',

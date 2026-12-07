@@ -17,7 +17,7 @@ export const metadata: Metadata = createMetadata({
     { question: 'What is included in the monthly price?', answer: 'All VaultHost plans include NVMe/SSD storage, generous unmetered/high-cap bandwidth, DDoS protection, SSL certificate, and 24/7 engineering support. No surprise egress bills.' },
     { question: 'What billing cycles do you support?', answer: 'Choose Pay As You Go (hourly metered at monthly/730), 1 Month, 6 Months (5% off), or 12 Months (~16.7% off / 2 months free).' },
     { question: 'Can I upgrade my plan later?', answer: 'Yes, you can upgrade at any time. We prorate the difference and apply it immediately with minimal or zero downtime.' },
-    { question: 'Is there a money-back guarantee?', answer: 'Yes, eligible plans come with a 30-day money-back guarantee.' },
+    { question: 'Is there a money-back guarantee?', answer: 'No. VaultHost orders are non-refundable once placed. Choose your plan carefully; contact sales before purchase if you need help sizing.' },
     { question: 'What payment methods do you accept?', answer: 'We accept Razorpay (credit/debit cards, net banking, wallets), UPI (Google Pay, PhonePe, Paytm), wallet credits, and bank transfer (NEFT/IMPS).' },
     { question: 'Do you offer custom enterprise plans?', answer: 'Yes. Configure custom vCPU/RAM/NVMe in real time or contact our sales team for dedicated bare-metal clusters.' },
     { question: 'Is there a setup fee?', answer: 'No. All standard plans have zero setup fees.' },

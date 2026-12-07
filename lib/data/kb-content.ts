@@ -736,7 +736,7 @@ For EV (Extended Validation) or OV (Organization Validation) certificates, brows
     excerpt: 'Understanding your billing cycle, payment options, and invoices.',
     seoMeta: {
       title: 'Payment Methods and Billing — Complete Guide | VaultHost KB',
-      description: 'Learn about VaultHost payment methods (Razorpay, UPI/QR, bank transfer), billing cycles, invoices, refunds, and how manual payment verification works.',
+      description: 'Learn about VaultHost payment methods (Razorpay, UPI/QR, bank transfer), billing cycles, invoices, our no-refund policy, and how manual payment verification works.',
       keywords: ['payment methods', 'billing guide', 'upi payment', 'razorpay', 'invoice', 'hosting payment'],
     },
     content: `## Payment Methods
@@ -790,9 +790,9 @@ For UPI and bank transfer payments:
 
 ### Refunds
 
-- 30-day money-back guarantee on all shared and WordPress hosting
-- Refunds processed within 5-7 business days
-- Domain registrations and SSL certificates are non-refundable
+- VaultHost orders are **non-refundable** once placed (all sales final)
+- Choose plans carefully; contact sales before purchase for sizing help
+- Domain registrations, SSL certificates, and add-ons are non-refundable
 
 ### Auto-Renewal
 

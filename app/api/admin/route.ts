@@ -612,6 +612,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, synced });
     }
 
+    // Exceptional internal refund only — public policy is all sales final / non-refundable.
     if (action === 'refund-order') {
       const { orderId, refundReason } = refundOrderSchema.parse(payload);
       const markOnly = Boolean(payload.markOnly);

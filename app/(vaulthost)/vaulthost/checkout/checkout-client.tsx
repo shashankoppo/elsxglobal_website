@@ -942,9 +942,18 @@ export function CheckoutClient() {
               </div>
 
               {/* Trust mini-badges */}
-              <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                <ShieldCheck className="h-3.5 w-3.5 text-good" />
-                <span>Secure checkout · 30-day refund</span>
+              <div className="flex flex-col items-center gap-1.5 text-xs text-muted-foreground text-center">
+                <div className="flex items-center justify-center gap-2">
+                  <ShieldCheck className="h-3.5 w-3.5 text-good" />
+                  <span>Secure checkout · All sales final</span>
+                </div>
+                <p className="text-[11px] leading-snug max-w-xs">
+                  By placing this order you agree that fees are non-refundable once paid. See{' '}
+                  <a href="/terms/" className="underline hover:text-foreground">
+                    Terms
+                  </a>
+                  .
+                </p>
               </div>
             </div>
           </div>

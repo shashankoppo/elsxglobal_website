@@ -1,6 +1,10 @@
 /**
  * Razorpay payment refund helper (server-only).
  * Amounts are in PAISE. Idempotent when refund_id already stored on the order.
+ *
+ * Public policy: VaultHost orders are non-refundable. This helper exists only for
+ * exceptional internal ops (chargebacks / founder-approved goodwill), never as a
+ * customer-facing entitlement.
  */
 
 export type RazorpayRefundResult =

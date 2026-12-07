@@ -53,7 +53,7 @@ export default function AdminActivityPage() {
             Ops Activity Log
           </h1>
           <p className="text-[13px] text-muted-foreground mt-1">
-            Audit trail for suspend, refund, approve, provision, and other admin actions
+            Audit trail for suspend, exceptional refunds, approve, provision, and other admin actions
           </p>
         </div>
         <div className="flex items-center gap-2">

@@ -925,7 +925,7 @@ export default function AdminBillingPage() {
         {[
           { id: 'overview', label: 'Revenue Overview', icon: TrendingUp },
           { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard, count: subscriptions.length },
-          { id: 'credits', label: 'Credits & Refunds', icon: Wallet, count: creditLedger.length },
+          { id: 'credits', label: 'Credits & Adjustments', icon: Wallet, count: creditLedger.length },
           { id: 'resellers', label: 'Resellers & Partners', icon: Building2, count: resellers.length },
           { id: 'tax', label: 'Tax & Compliance (GST)', icon: FileText },
         ].map(tab => {

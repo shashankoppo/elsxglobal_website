@@ -1,4 +1,5 @@
 import { createBrowserClient } from '@supabase/ssr';
+import { getAuthCookieOptions } from '@/lib/supabase/auth-cookie';
 
 export function createClient() {
   let url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -24,9 +25,10 @@ export function createClient() {
   }
   const key = rawKey && !rawKey.includes('placeholder') ? rawKey : 'placeholder';
 
+  const hostname =
+    typeof window !== 'undefined' ? window.location.hostname : undefined;
+
   return createBrowserClient(url, key, {
-    cookieOptions: {
-      name: 'elsxglobal-auth-token',
-    },
+    cookieOptions: getAuthCookieOptions(hostname),
   });
 }

@@ -69,6 +69,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { buildPublicRedirectUrl } from '@/lib/http/origin'
 import { isMasterAdminFromAppMetadata } from '@/lib/billing/adminPrivilege'
+import { AUTH_COOKIE_NAME, getAuthCookieOptions } from '@/lib/supabase/auth-cookie'
 import crypto from 'crypto'
 
 // ----------------------------------------------------------------
@@ -107,10 +108,9 @@ export async function middleware(request: NextRequest) {
     request: { headers: inboundHeaders },
   })
 
-  const supabaseUrl =
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    'http://api-gw:8000'
+  // Prefer internal Docker gateway — NEVER hairpin via NEXT_PUBLIC public URL
+  // (public URL from inside the container causes flaky getUser → instant logout).
+  const supabaseUrl = process.env.SUPABASE_URL || 'http://api-gw:8000'
   const rawAnonKey =
     (process.env.ANON_KEY && !process.env.ANON_KEY.includes('placeholder')
       ? process.env.ANON_KEY
@@ -121,17 +121,23 @@ export async function middleware(request: NextRequest) {
     console.error('CRITICAL: NEXT_PUBLIC_SUPABASE_ANON_KEY is not set')
   }
 
+  const requestHost =
+    request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+    request.headers.get('host') ||
+    request.nextUrl.hostname
+  const authCookieOptions = getAuthCookieOptions(requestHost)
+
   // ── Get VERIFIED user from GoTrue ────────────────────────────────
   // This is the ONLY source of truth for auth decisions.
   // We do NOT fall back to unverified JWT cookie parsing for access control.
   let user: any = null
   if (anonKey) {
     const supabase = createServerClient(supabaseUrl, anonKey, {
-      cookieOptions: { name: 'elsxglobal-auth-token' },
+      cookieOptions: authCookieOptions,
       cookies: {
         getAll() {
           const all = request.cookies.getAll()
-          const hasAuthToken = all.some((c) => c.name.startsWith('elsxglobal-auth-token'))
+          const hasAuthToken = all.some((c) => c.name.startsWith(AUTH_COOKIE_NAME))
           if (!hasAuthToken) {
             const legacy = all.filter(
               (c) =>
@@ -144,7 +150,7 @@ export async function middleware(request: NextRequest) {
                 ...legacy.map((c) => ({
                   name: c.name.replace(
                     /^sb-(elsxglobal|api-gw)-auth-token/,
-                    'elsxglobal-auth-token'
+                    AUTH_COOKIE_NAME
                   ),
                   value: c.value,
                 })),
@@ -157,7 +163,10 @@ export async function middleware(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({ request: { headers: request.headers } })
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
+            supabaseResponse.cookies.set(name, value, {
+              ...authCookieOptions,
+              ...options,
+            })
           )
         },
       },

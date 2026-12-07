@@ -44,7 +44,11 @@ export default function AdminLoginPage() {
       window.location.href = '/admin/overview/';
       
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Login failed';
+      let message = err instanceof Error ? err.message : 'Login failed';
+      if (/Unexpected token|is not valid JSON|Failed to fetch/i.test(message)) {
+        message =
+          'Auth request blocked or returned HTML. Use https://www.elsxglobal.com/admin/login/ (same host as Auth) or Redeploy the latest auth/CSP fix.';
+      }
       setError(message);
       if (message.toLowerCase().includes('invalid')) {
         setNeedsSetup(true);
@@ -87,19 +91,21 @@ export default function AdminLoginPage() {
         <div className="relative rounded-2xl p-8 bg-card border border-border backdrop-blur-xl shadow-2xl">
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="text-sm font-medium text-foreground/70 mb-1.5 block">Email</label>
+              <label htmlFor="admin-email" className="text-sm font-medium text-foreground/70 mb-1.5 block">Email</label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
+                <input id="admin-email" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
+                  autoComplete="username"
                   placeholder={CONTACT.email.general}
                   className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-all" />
               </div>
             </div>
             <div>
-              <label className="text-sm font-medium text-foreground/70 mb-1.5 block">Password</label>
+              <label htmlFor="admin-password" className="text-sm font-medium text-foreground/70 mb-1.5 block">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} required
+                <input id="admin-password" name="password" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} required
+                  autoComplete="current-password"
                   placeholder="••••••••"
                   className="w-full pl-11 pr-11 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-all" />
                 <button type="button" onClick={() => setShowPassword(!showPassword)}

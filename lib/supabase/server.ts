@@ -53,11 +53,11 @@ import { createServerClient as createSSRClient, type CookieOptions } from '@supa
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import type { NextRequest } from 'next/server';
+import { getAuthCookieOptions } from '@/lib/supabase/auth-cookie';
 
 const getUrl = () =>
-  process.env.SUPABASE_URL ||
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  'http://api-gw:8000';
+  // Prefer internal gateway; avoid public NEXT_PUBLIC hairpin inside Docker.
+  process.env.SUPABASE_URL || 'http://api-gw:8000';
 
 const getAnonKey = () =>
   (process.env.ANON_KEY && !process.env.ANON_KEY.includes('placeholder')
@@ -138,7 +138,7 @@ export function createUserScopedClient() {
   }
 
   return createSSRClient(url, key, {
-    cookieOptions: { name: 'elsxglobal-auth-token' },
+    cookieOptions: getAuthCookieOptions(process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL).hostname : undefined),
     cookies: buildCookieAdapter(),
   });
 }

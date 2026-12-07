@@ -33,6 +33,7 @@ export type AdminPermission =
   | 'admin.tickets.read'
   | 'admin.tickets.write'
   | 'admin.users.read'
+  | 'admin.users.write'
   | 'admin.users.suspend'
   | 'admin.users.reset'
   | 'admin.plans.write'
@@ -75,6 +76,7 @@ const ROLE_PERMISSIONS: Record<Exclude<AdminRole, 'none'>, ReadonlySet<AdminPerm
     'admin.tickets.read',
     'admin.tickets.write',
     'admin.users.read',
+    'admin.users.write',
     'admin.users.suspend',
     'admin.users.reset',
     'admin.plans.write',
@@ -154,10 +156,17 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'get-leads': 'admin.read',
   'list-users': 'admin.users.read',
   'get-user-detail': 'admin.users.read',
+  'list-admins': 'admin.users.read',
+  'set-admin-role': 'admin.users.write',
+  'revoke-admin': 'admin.users.write',
   'suspend-user': 'admin.users.suspend',
   'unsuspend-user': 'admin.users.suspend',
   'force-logout-user': 'admin.users.suspend',
   'send-password-reset': 'admin.users.reset',
+  'export-gstr1': 'admin.export',
+  'get-fulfillment-plane': 'admin.read',
+  'run-meter-collectors': 'admin.diagnostics',
+  'deliver-credentials': 'admin.provision',
   'approve-order': 'admin.orders.write',
   'sync-services': 'admin.services.write',
   'refund-order': 'admin.refund',

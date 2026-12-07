@@ -796,65 +796,37 @@ export default function AdminBillingPage() {
     showToast('Subscriptions CSV downloaded');
   };
 
-  // Handle Export GST-R1 CSV
-  const handleExportGstCsv = () => {
-    const headers = [
-      'GSTIN/UIN of Recipient',
-      'Receiver Name',
-      'Invoice Number',
-      'Invoice date',
-      'Invoice Value',
-      'Place Of Supply',
-      'Reverse Charge',
-      'Applicable % of Tax Rate',
-      'Invoice Type',
-      'E-Commerce GSTIN',
-      'Rate',
-      'Taxable Value',
-      'Cess Amount',
-    ];
-
-    const liveRows = liveInvoices
-      .filter((inv) => !taxPeriod || String(inv.created_at || '').startsWith(taxPeriod))
-      .map((inv) => {
-        const totalInr = Number(inv.total_inr ?? inv.amount ?? 0);
-        const subtotalInr = Number(inv.subtotal_inr ?? (totalInr / 1.18));
-        const invDate = inv.created_at ? new Date(inv.created_at).toLocaleDateString('en-GB').replace(/\//g, '-') : '';
-        return [
-          inv.gst_number || 'URP',
-          `"${String(inv.customer_name || inv.billing_name || 'VaultHost Customer').replace(/"/g, '""')}"`,
-          inv.invoice_number || `${invoiceSeriesPrefix}-${String(inv.id).slice(0, 8)}`,
-          invDate,
-          totalInr.toFixed(2),
-          inv.place_of_supply || '27-Maharashtra',
-          'N',
-          '',
-          inv.gst_number ? 'Regular' : 'B2C Small',
-          '',
-          Number(inv.tax_inr || inv.tax || 0) > 0 ? '18.00' : '0.00',
-          subtotalInr.toFixed(2),
-          '0.00',
-        ];
+  // Handle Export GST-R1 CSV — live hosting_invoices only (S-01). Never fabricate sample rows.
+  const handleExportGstCsv = async () => {
+    try {
+      const res = await adminFetch('export-gstr1', {
+        taxPeriod,
+        seriesPrefix: invoiceSeriesPrefix,
       });
-
-    const sampleGstRows = [
-      ['27AAACG0182E1Z8', 'CloudOps Solutions India Pvt Ltd', `${invoiceSeriesPrefix}/2026-27/0478`, '01-11-2026', '10618.82', '27-Maharashtra', 'N', '', 'Regular', '', '18.00', '8999.00', '0.00'],
-      ['29AABCN4421P1Z4', 'Nexus Edge Technologies', `${invoiceSeriesPrefix}/2026-27/0479`, '04-11-2026', '28910.00', '29-Karnataka', 'N', '', 'Regular', '', '18.00', '24500.00', '0.00'],
-      ['07AAACV9281D1ZX', 'Vigyan Digital Services', `${invoiceSeriesPrefix}/2026-27/0480`, '05-11-2026', '17110.00', '07-Delhi', 'N', '', 'Regular', '', '18.00', '14500.00', '0.00'],
-      ['URP', 'Arjun Verma (B2C)', `${invoiceSeriesPrefix}/2026-27/0481`, '09-11-2026', '2358.82', '27-Maharashtra', 'N', '', 'B2C Small', '', '18.00', '1999.00', '0.00'],
-      ['27AABTZ7721K1ZM', 'MediScan Diagnostic Ltd', `${invoiceSeriesPrefix}/2026-27/0482`, '10-11-2026', '4956.00', '27-Maharashtra', 'N', '', 'Regular', '', '18.00', '4200.00', '0.00'],
-    ];
-
-    const exportRows = liveRows.length > 0 ? liveRows : sampleGstRows;
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...exportRows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `GSTR1_VaultHost_${taxPeriod}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast(`GST-R1 export generated (${exportRows.length} rows) for ${taxPeriod}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(json.error || 'GST export failed');
+        return;
+      }
+      const csv = typeof json.csv === 'string' ? json.csv : '';
+      const count = Number(json.summary?.count ?? 0);
+      if (!csv || count === 0) {
+        showToast(json.message || `No paid invoices for ${taxPeriod} — empty export (not demo data)`);
+        return;
+      }
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `GSTR1_VaultHost_${taxPeriod || 'all'}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`GST-R1 export generated (${count} rows) for ${taxPeriod || 'all periods'}`);
+    } catch {
+      showToast('GST export failed');
+    }
   };
 
   const getStatusBadge = (status: SubscriptionItem['status']) => {

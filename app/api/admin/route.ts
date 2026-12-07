@@ -10,10 +10,19 @@ import { fulfillOrder } from '@/lib/billing/orderFulfillment';
 import {
   canPerformAdminAction,
   isMasterAdminFromAppMetadata,
-  normalizeAdminUsersRole,
   resolveAdminRoleFromAppMetadata,
   type AdminRole,
 } from '@/lib/billing/adminPrivilege';
+import {
+  parseAssignableStaffRole,
+  syncStaffAdminRole,
+} from '@/lib/billing/adminRoleSync';
+import { buildGstExportRows, gstRowsToCsv, summarizeGstRows } from '@/lib/billing/gstExport';
+import {
+  getOrchestrationPlaneSummary,
+  resolveFulfillmentMode,
+} from '@/lib/orchestration';
+import { runHourlyMeterCollectors } from '@/lib/orchestration/meterCollectors';
 import { createRazorpayRefund } from '@/lib/billing/razorpayRefund';
 import {
   maskPaymentSettingsForAdmin,
@@ -165,25 +174,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    // D-05: privilege ONLY from app_metadata (GoTrue admin API). Never admin_users.role alone.
     const isMasterAdmin = isMasterAdminFromAppMetadata(user);
     let staffRole: AdminRole = resolveAdminRoleFromAppMetadata(user);
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
-    if (!isMasterAdmin && staffRole === 'none') {
-      const { data: adminUser } = await supabaseAdmin
-        .from('admin_users')
-        .select('role, is_active')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (!adminUser || !adminUser.is_active) {
-        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-      }
-      staffRole = normalizeAdminUsersRole(adminUser.role);
-      if (staffRole === 'none') {
-        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-      }
+    if (staffRole === 'none') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     if (isMasterAdmin) {
@@ -449,6 +447,251 @@ export async function POST(request: Request) {
       });
 
       return NextResponse.json({ users: enrichedUsers });
+    }
+
+    // D-05: staff registry + GoTrue app_metadata mirror
+    if (action === 'list-admins') {
+      const { data, error } = await supabaseAdmin
+        .from('admin_users')
+        .select('id, user_id, email, role, is_active, created_at, updated_at')
+        .order('created_at', { ascending: false });
+      if (error) {
+        if (isPostgrestUnavailable(error)) {
+          const rows = await pgListTable('admin_users', 'created_at', false);
+          return NextResponse.json({ data: rows });
+        }
+        throw error;
+      }
+      return NextResponse.json({ data: data || [] });
+    }
+
+    if (action === 'set-admin-role') {
+      if (staffRole !== 'master') {
+        return NextResponse.json({ error: 'Forbidden: master admin required' }, { status: 403 });
+      }
+      const role = parseAssignableStaffRole(String(payload.role || ''));
+      if (!role) {
+        return NextResponse.json(
+          { error: 'Invalid role. Use admin|billing_admin|support_admin|ops_admin|readonly_admin' },
+          { status: 400 }
+        );
+      }
+      const result = await syncStaffAdminRole(supabaseAdmin as never, {
+        userId: payload.userId || payload.user_id,
+        email: payload.email,
+        role,
+        actorEmail: user.email,
+      });
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: 400 });
+      }
+      await logActivity('admin_role_assign', `Assigned ${role} to ${result.userId}`, {
+        target_user_id: result.userId,
+        role,
+      });
+      return NextResponse.json({ ok: true, userId: result.userId, role: result.role });
+    }
+
+    if (action === 'revoke-admin') {
+      if (staffRole !== 'master') {
+        return NextResponse.json({ error: 'Forbidden: master admin required' }, { status: 403 });
+      }
+      const targetId = String(payload.userId || payload.user_id || '');
+      if (targetId && targetId === user.id) {
+        return NextResponse.json({ error: 'Cannot revoke your own admin role' }, { status: 400 });
+      }
+      const result = await syncStaffAdminRole(supabaseAdmin as never, {
+        userId: targetId || undefined,
+        email: payload.email,
+        role: 'none',
+        actorEmail: user.email,
+      });
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: 400 });
+      }
+      await logActivity('admin_role_revoke', `Revoked admin for ${result.userId}`, {
+        target_user_id: result.userId,
+      });
+      return NextResponse.json({ ok: true, userId: result.userId, role: 'none' });
+    }
+
+    if (action === 'export-gstr1') {
+      const taxPeriod = String(payload.taxPeriod || payload.tax_period || '').slice(0, 7);
+      const seriesPrefix = String(payload.seriesPrefix || payload.series_prefix || 'VH');
+      const invoices = await resilientList(supabaseAdmin, 'hosting_invoices', 'created_at', false);
+      let taxMap = new Map<string, Record<string, unknown>>();
+      try {
+        const taxRows = await resilientList(supabaseAdmin, 'tax_records', 'created_at', false);
+        taxMap = new Map(
+          (taxRows || [])
+            .filter((r: Record<string, unknown>) => r.invoice_id)
+            .map((r: Record<string, unknown>) => [String(r.invoice_id), r])
+        );
+      } catch {
+        /* optional */
+      }
+      const rows = buildGstExportRows(invoices as never[], {
+        taxPeriod: taxPeriod || undefined,
+        seriesPrefix,
+        taxRecordsByInvoiceId: taxMap as never,
+      });
+
+      // Persist tax_records for rows missing a record (idempotent-ish upsert by invoice)
+      for (const row of rows) {
+        if (!row.invoiceId || !row.userId || !row.taxPeriod) continue;
+        if (taxMap.has(row.invoiceId)) continue;
+        try {
+          await supabaseAdmin.from('tax_records').insert({
+            invoice_id: row.invoiceId,
+            user_id: row.userId,
+            gst_number: row.gstin === 'URP' ? null : row.gstin,
+            cgst_paise: row.cgstPaise,
+            sgst_paise: row.sgstPaise,
+            igst_paise: row.igstPaise,
+            total_tax_paise: row.cgstPaise + row.sgstPaise + row.igstPaise,
+            tax_period: row.taxPeriod,
+          });
+        } catch {
+          /* non-fatal */
+        }
+      }
+
+      const summary = summarizeGstRows(rows);
+      const csv = gstRowsToCsv(rows);
+      await logActivity('gst_export', `GSTR-1 export ${taxPeriod || 'all'} (${rows.length} rows)`, {
+        tax_period: taxPeriod,
+        count: rows.length,
+      });
+      return NextResponse.json({
+        ok: true,
+        taxPeriod: taxPeriod || null,
+        summary,
+        csv,
+        rows,
+        // Honest empty — never fabricate sample GST rows
+        message:
+          rows.length === 0
+            ? 'No paid invoices in period — export is empty (not demo data)'
+            : undefined,
+      });
+    }
+
+    if (action === 'get-fulfillment-plane') {
+      const mode = resolveFulfillmentMode();
+      let activeNodes = 0;
+      let onlineNodes = 0;
+      try {
+        const nodes = await resilientList(supabaseAdmin, 'infrastructure_nodes', 'created_at', false);
+        activeNodes = (nodes || []).filter((n: { status?: string }) =>
+          ['active', 'online'].includes(String(n.status || '').toLowerCase())
+        ).length;
+        onlineNodes = (nodes || []).filter(
+          (n: { status?: string }) => String(n.status || '').toLowerCase() === 'online'
+        ).length;
+      } catch {
+        /* empty fleet */
+      }
+      const effectiveMode =
+        mode === 'auto' && activeNodes > 0 ? 'auto' : 'manual';
+      const plane = getOrchestrationPlaneSummary();
+      return NextResponse.json({
+        data: {
+          configuredMode: mode,
+          effectiveMode,
+          activeNodes,
+          onlineNodes,
+          autoEligible: mode === 'auto' && activeNodes > 0,
+          banner:
+            effectiveMode === 'auto'
+              ? `AUTO fulfillment armed (${activeNodes} active node(s))`
+              : mode === 'auto' && activeNodes === 0
+                ? 'FULFILLMENT_MODE=auto but no active infrastructure_nodes — operating MANUAL'
+                : 'MANUAL fulfillment (default) — deliver credentials via admin console',
+          plane,
+        },
+      });
+    }
+
+    if (action === 'run-meter-collectors') {
+      const result = await runHourlyMeterCollectors(supabaseAdmin as never);
+      await logActivity('meter_collect', 'Hourly meter collectors ran', {
+        storageTicks: result.storageTicks,
+        tunnelTicks: result.tunnelTicks,
+        failed: result.failed,
+      });
+      return NextResponse.json({ ok: true, ...result });
+    }
+
+    if (action === 'deliver-credentials') {
+      const serviceId = String(payload.serviceId || payload.service_id || '');
+      if (!serviceId) {
+        return NextResponse.json({ error: 'serviceId required' }, { status: 400 });
+      }
+      const updates: Record<string, unknown> = {
+        updated_at: new Date().toISOString(),
+        setup_status: 'ready',
+        status: 'active',
+        provisioning_mode: payload.provisioning_mode || 'manual',
+      };
+      for (const key of [
+        'ip_address',
+        'ipv6_address',
+        'hostname',
+        'domain',
+        'username',
+        'password',
+        'ssh_port',
+        'ssh_public_key',
+        'web_console_url',
+        'control_panel_url',
+        'os_template',
+        'manual_setup_notes',
+        'access_endpoints',
+        'node_id',
+        'adapter',
+      ] as const) {
+        if (payload[key] !== undefined) updates[key] = payload[key];
+      }
+      if (updates.ip_address && updates.username) {
+        const port = Number(updates.ssh_port || 22) || 22;
+        const endpoints =
+          typeof updates.access_endpoints === 'object' && updates.access_endpoints
+            ? { ...(updates.access_endpoints as object) }
+            : {};
+        updates.access_endpoints = {
+          ...endpoints,
+          ssh: `ssh ${updates.username}@${updates.ip_address} -p ${port}`,
+          ...(updates.web_console_url ? { web_console: updates.web_console_url } : {}),
+          ...(updates.control_panel_url ? { control_panel: updates.control_panel_url } : {}),
+        };
+      }
+      const { data: updated, error } = await supabaseAdmin
+        .from('hosting_services')
+        .update(updates)
+        .eq('id', serviceId)
+        .select('*')
+        .single();
+      if (error) {
+        if (isPostgrestUnavailable(error)) {
+          await pgUpsertRow(
+            'hosting_services',
+            { id: serviceId, ...updates },
+            'id'
+          );
+        } else {
+          throw error;
+        }
+      }
+      if (payload.order_id || updated?.order_id) {
+        await supabaseAdmin
+          .from('hosting_orders')
+          .update({ status: 'active', updated_at: new Date().toISOString() })
+          .eq('id', payload.order_id || updated?.order_id);
+      }
+      await logActivity('credential_delivery', `Credentials delivered for service ${serviceId}`, {
+        service_id: serviceId,
+      });
+      return NextResponse.json({ ok: true, service: updated || { id: serviceId, ...updates } });
     }
 
     if (action === 'get-user-detail') {

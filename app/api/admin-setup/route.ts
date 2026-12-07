@@ -333,15 +333,26 @@ export async function POST(request: Request) {
         email: email.toLowerCase(),
         password,
         email_confirm: true,
+        app_metadata: { role: 'admin' },
       });
 
       if (authError) {
         throw authError;
       }
       userId = authUser.user.id;
+    } else {
+      // D-05: existing user — mirror master privilege into app_metadata (never user_metadata)
+      const { data: existingUser } = await supabaseAdmin.auth.admin.getUserById(userId);
+      const prevMeta = (existingUser?.user?.app_metadata || {}) as Record<string, unknown>;
+      const { error: metaErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+        app_metadata: { ...prevMeta, role: 'admin' },
+      });
+      if (metaErr) {
+        console.warn('[admin-setup] Warning mirroring app_metadata:', metaErr.message);
+      }
     }
 
-    // Upsert into admin_users table
+    // Upsert into admin_users table (registry) — privilege still requires app_metadata
     const { error: upsertError } = await supabaseAdmin.from('admin_users').upsert(
       {
         user_id: userId,

@@ -390,8 +390,10 @@ npm run typecheck       # tsc --noEmit (must be 0 errors)
 npm run test            # vitest run (must be 25/25)
 npm run lint            # next lint (must be 0 errors)
 node tools/contact-guard.mjs  # 0 contact-info violations
+node tools/migration-guard.mjs # no confirmed_at writes; policy hygiene
 
 # Plan Management
+# See also: docs/ops/database-bootstrap.md
 node tools/sync-plans.mjs --write   # generate DB migration from registry
 node tools/sync-plans.mjs --check   # validate DB matches registry
 node tools/sync-plans.mjs --diff    # show what has drifted

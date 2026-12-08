@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS auth.users (
   phone_change    text DEFAULT '',
   phone_change_token varchar(255) DEFAULT '',
   phone_change_sent_at timestamptz,
-  confirmed_at    timestamptz DEFAULT now(),
+  -- confirmed_at is GENERATED ALWAYS in GoTrue ≥ v2.197 — never define or write it
   email_change_token_current varchar(255) DEFAULT '',
   email_change_confirm_status smallint DEFAULT 0,
   banned_until    timestamptz,
@@ -135,7 +135,7 @@ ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS aud varchar(255) DEFAULT 'authen
 ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS "role" varchar(255) DEFAULT 'authenticated';
 ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS encrypted_password varchar(255);
 ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz DEFAULT now();
-ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS confirmed_at timestamptz DEFAULT now();
+-- NEVER: ADD COLUMN confirmed_at (GENERATED ALWAYS in GoTrue ≥ v2.197 → 428C9)
 ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS invited_at timestamptz;
 ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS confirmation_token varchar(255);
 ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS confirmation_sent_at timestamptz;

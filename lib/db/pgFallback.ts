@@ -281,6 +281,42 @@ export async function ensurePaymentSettingsTable(): Promise<{ ok: boolean; detai
   }
 }
 
+export async function ensureSiteSettingsTable(): Promise<{ ok: boolean; detail?: string }> {
+  try {
+    await withPgClient(async (client) => {
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS public.site_settings (
+          id int PRIMARY KEY DEFAULT 1,
+          org_name text NOT NULL DEFAULT 'EvolucentSphere',
+          tagline text DEFAULT 'Enterprise Technology Solutions',
+          support_email text DEFAULT 'contact@evolucentsphere.com',
+          support_phone text DEFAULT '+917247558873',
+          trust_badges jsonb NOT NULL DEFAULT '[]'::jsonb,
+          seo_defaults jsonb DEFAULT '{}'::jsonb,
+          updated_at timestamptz NOT NULL DEFAULT now(),
+          CONSTRAINT site_settings_single_row CHECK (id = 1)
+        );
+
+        ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
+        GRANT ALL ON TABLE public.site_settings TO postgres, service_role, authenticator;
+        GRANT SELECT ON TABLE public.site_settings TO anon, authenticated;
+        GRANT INSERT, UPDATE ON TABLE public.site_settings TO authenticated;
+
+        INSERT INTO public.site_settings (id) VALUES (1)
+        ON CONFLICT (id) DO NOTHING;
+
+        NOTIFY pgrst, 'reload schema';
+        NOTIFY pgrst, 'reload config';
+      `);
+    });
+    lastRepairAttempt = 0;
+    await healPostgrestSchema();
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, detail: err?.message || 'ensureSiteSettingsTable failed' };
+  }
+}
+
 export async function pgGetSingleRow(table: string, idValue: string | number = 1): Promise<Record<string, any> | null> {
   if (!ALLOWED_TABLES.has(table)) throw new Error(`Table not allowed: ${table}`);
   const t = assertSafeIdentifier(table);

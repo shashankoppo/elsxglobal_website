@@ -168,8 +168,8 @@ async function executeViaPg(connectionString, sql) {
           [
             cachedComposeDbPassword,
             process.env.POSTGRES_PASSWORD,
-            'postgres_standalone_pwd_2026',
-            'postgres',
+            // Legacy volume recovery only — never primary source of truth
+            process.env.POSTGRES_PASSWORD ? null : 'postgres_standalone_pwd_2026',
           ].filter(Boolean)
         )
       )
@@ -195,6 +195,133 @@ async function executeViaPg(connectionString, sql) {
     }
   }
   throw lastErr;
+}
+
+/**
+ * Apply migration SQL + tracking row in ONE transaction (direct PG only).
+ * Prevents "DDL applied but version not recorded" re-apply storms.
+ */
+async function applyMigrationAtomic(version, name, sqlContent) {
+  if (!DATABASE_URL || DATABASE_URL.includes('placeholder')) {
+    await runQuery(sqlContent);
+    const safeName = name.replace(/'/g, "''");
+    const safeVersion = version.replace(/'/g, "''");
+    await runQuery(
+      `INSERT INTO _supabase_migrations (version, name) VALUES ('${safeVersion}', '${safeName}') ON CONFLICT (version) DO NOTHING;`
+    );
+    return;
+  }
+
+  const pg = await import('pg');
+  const Client = pg.default?.Client || pg.Client;
+  const isLocalComposeDb =
+    Boolean(process.env.POSTGRES_PASSWORD) &&
+    (DATABASE_URL.includes('@db:5432/') || DATABASE_URL.includes('@db/'));
+
+  const pwd =
+    cachedComposeDbPassword ||
+    process.env.POSTGRES_PASSWORD ||
+    (() => {
+      try {
+        return decodeURIComponent(new URL(DATABASE_URL).password || '');
+      } catch {
+        return '';
+      }
+    })();
+
+  const client = new Client(
+    isLocalComposeDb
+      ? {
+          host: 'db',
+          port: 5432,
+          user: process.env.POSTGRES_USER || 'postgres',
+          password: pwd,
+          database: process.env.POSTGRES_DB || 'postgres',
+          connectionTimeoutMillis: 15000,
+        }
+      : {
+          connectionString: DATABASE_URL,
+          ssl:
+            DATABASE_URL.includes('sslmode=require') ||
+            DATABASE_URL.includes('supabase.co') ||
+            DATABASE_URL.includes('aws.')
+              ? { rejectUnauthorized: false }
+              : undefined,
+          connectionTimeoutMillis: 15000,
+        }
+  );
+
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(sqlContent);
+    await client.query(
+      `INSERT INTO public._supabase_migrations (version, name) VALUES ($1, $2) ON CONFLICT (version) DO NOTHING`,
+      [version, name]
+    );
+    await client.query('COMMIT');
+    if (isLocalComposeDb && pwd) cachedComposeDbPassword = pwd;
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      /* ignore */
+    }
+    throw err;
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
+/**
+ * Post-migration assert — critical relations for billing/admin must exist.
+ */
+async function assertCriticalSchema() {
+  const required = [
+    'payment_settings',
+    'site_settings',
+    'hosting_orders',
+    'hosting_plans',
+    'hosting_services',
+    'admin_users',
+  ];
+  const sql = `
+    SELECT want.name AS name
+    FROM unnest(ARRAY[${required.map((t) => `'${t}'`).join(',')}]) AS want(name)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM information_schema.tables t
+      WHERE t.table_schema = 'public' AND t.table_name = want.name
+    );
+  `;
+  try {
+    const result = await runQuery(sql);
+    const rows = result?.rows || result?.data || [];
+    const missing = (Array.isArray(rows) ? rows : []).map((r) => r.name).filter(Boolean);
+    if (missing.length) {
+      const msg = `Critical tables missing after migrations: ${missing.join(', ')}`;
+      console.error(`[migration] SCHEMA ASSERT FAILED: ${msg}`);
+      if (process.env.MIGRATIONS_STRICT === 'true') {
+        throw new Error(msg);
+      }
+      return { ok: false, missing };
+    }
+    // claim function
+    const fn = await runQuery(
+      `SELECT 1 AS ok FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public' AND p.proname = 'claim_order_for_fulfillment' LIMIT 1;`
+    );
+    const fnRows = fn?.rows || fn?.data || [];
+    if (!Array.isArray(fnRows) || fnRows.length === 0) {
+      console.warn('[migration] SCHEMA ASSERT: claim_order_for_fulfillment() missing');
+    } else {
+      console.log('[migration] SCHEMA ASSERT: critical tables + claim function OK');
+    }
+    return { ok: true, missing: [] };
+  } catch (err) {
+    console.warn(`[migration] SCHEMA ASSERT warning: ${err.message || err}`);
+    if (process.env.MIGRATIONS_STRICT === 'true') throw err;
+    return { ok: false, missing: ['assert_failed'] };
+  }
 }
 
 /**
@@ -499,7 +626,7 @@ async function ensureServiceRoles() {
       phone_change    text DEFAULT '',
       phone_change_token varchar(255) DEFAULT '',
       phone_change_sent_at timestamptz,
-      confirmed_at    timestamptz DEFAULT now(),
+      -- confirmed_at is GENERATED ALWAYS in GoTrue ≥ v2.197 — never define/write it
       email_change_token_current varchar(255) DEFAULT '',
       email_change_confirm_status smallint DEFAULT 0,
       banned_until    timestamptz,
@@ -517,7 +644,7 @@ async function ensureServiceRoles() {
     ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS "role" varchar(255) DEFAULT 'authenticated';
     ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS encrypted_password varchar(255);
     ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz DEFAULT now();
-    ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS confirmed_at timestamptz DEFAULT now();
+    -- NEVER ADD confirmed_at (GENERATED ALWAYS in GoTrue ≥ v2.197 → 428C9)
     ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS invited_at timestamptz;
     ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS confirmation_token varchar(255);
     ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS confirmation_sent_at timestamptz;
@@ -868,16 +995,7 @@ async function main() {
     const startTime = Date.now();
 
     try {
-      // Execute the migration SQL
-      await runQuery(sqlContent);
-
-      // Record migration in tracking table
-      const safeName = file.replace(/'/g, "''");
-      const safeVersion = version.replace(/'/g, "''");
-      await runQuery(
-        `INSERT INTO _supabase_migrations (version, name) VALUES ('${safeVersion}', '${safeName}') ON CONFLICT (version) DO NOTHING;`
-      );
-
+      await applyMigrationAtomic(version, file, sqlContent);
       const elapsedMs = Date.now() - startTime;
       console.log(`[migration] ✓ Applied ${file} (${elapsedMs}ms)`);
       appliedCount++;
@@ -902,6 +1020,7 @@ async function main() {
     console.log(`\n[migration] Successfully applied ${appliedCount} new migration(s)!`);
   }
   await reloadPostgrestSchema();
+  await assertCriticalSchema();
 
   console.log(`[migration] Database migration routine complete.\n`);
   process.exit(0);

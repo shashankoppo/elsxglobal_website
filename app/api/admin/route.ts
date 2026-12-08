@@ -35,6 +35,7 @@ import {
   isPostgrestUnavailable,
   healPostgrestSchema,
   ensurePaymentSettingsTable,
+  ensureSiteSettingsTable,
   pgGetSingleRow,
   pgListTable,
   pgUpsertRow,
@@ -58,6 +59,13 @@ async function ensureSettingTable(table: string): Promise<void> {
     const ensured = await ensurePaymentSettingsTable();
     if (!ensured.ok) {
       throw new Error(ensured.detail || 'Failed to ensure payment_settings table');
+    }
+    return;
+  }
+  if (table === 'site_settings') {
+    const ensured = await ensureSiteSettingsTable();
+    if (!ensured.ok) {
+      throw new Error(ensured.detail || 'Failed to ensure site_settings table');
     }
     return;
   }

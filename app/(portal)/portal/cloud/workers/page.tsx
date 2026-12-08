@@ -178,8 +178,8 @@ export default function WorkersManagementPage() {
         setPendingWorker(null);
       }
     } catch {
-      setWorkers([pendingWorker, ...workers]);
       setShowCreateModal(false);
+      setLogs((prev) => ['Worker was not created.', ...prev]);
     }
   };
 
@@ -213,8 +213,8 @@ export default function WorkersManagementPage() {
         setPendingWorker(null);
       }
     } catch {
-      setWorkers([pendingWorker, ...workers]);
       setShowCreateModal(false);
+      setLogs((prev) => ['Worker was not created.', ...prev]);
     }
   };
 

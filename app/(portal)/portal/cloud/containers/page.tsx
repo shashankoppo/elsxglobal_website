@@ -145,7 +145,11 @@ export default function ContainersManagementPage() {
       });
 
       const data = await res.json();
-      if (data.status === 'executed' || res.ok) {
+      if (!res.ok) {
+        showToast('error', data.error || 'Purchase a plan before creating a namespace.');
+        return;
+      }
+      if (data.status === 'executed') {
         setContainers([newNs, ...containers]);
         setShowCreateModal(false);
         setNewDisplayName('');
@@ -155,10 +159,8 @@ export default function ContainersManagementPage() {
         setGatewayModalOpen(true);
       }
     } catch {
-      setContainers([newNs, ...containers]);
       setShowCreateModal(false);
-      setNewDisplayName('');
-      showToast('success', `Namespace ${newNs.displayName} created`);
+      showToast('error', 'Namespace was not created.');
     }
   };
 
@@ -273,9 +275,8 @@ export default function ContainersManagementPage() {
       setScaleTarget(null);
       showToast('success', `Verified: Scaled ${target.displayName} to ${pods} pods`);
     } else if (pendingAction.type === 'create' && pendingAction.item) {
-      setContainers([pendingAction.item, ...containers]);
       setShowCreateModal(false);
-      showToast('success', `Verified: Created ${pendingAction.item.displayName}`);
+      showToast('error', 'Namespace was not created. Purchase a plan, then submit again.');
     }
     setPendingAction(null);
   };

@@ -117,7 +117,7 @@ export default function QueuesManagementPage() {
     };
 
     try {
-      await fetch('/api/cloud/queues', {
+      const res = await fetch('/api/cloud/queues', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -128,7 +128,15 @@ export default function QueuesManagementPage() {
           dlxName: newDlxName.trim() || undefined,
         }),
       });
-    } catch {}
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('error', data.error || 'Purchase a plan before creating a queue.');
+        return;
+      }
+    } catch {
+      showToast('error', 'Queue was not created.');
+      return;
+    }
 
     setQueues([newQueue, ...queues]);
     setShowCreateModal(false);

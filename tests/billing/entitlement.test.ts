@@ -7,6 +7,9 @@ describe('cloud create entitlement', () => {
     expect(actionNeedsPurchase('create_bucket')).toBe(true);
     expect(actionNeedsPurchase('deploy_worker')).toBe(true);
     expect(actionNeedsPurchase('deploy')).toBe(true);
+    expect(actionNeedsPurchase('create_queue')).toBe(true);
+    expect(actionNeedsPurchase('create_namespace')).toBe(true);
+    expect(actionNeedsPurchase('add_rule')).toBe(true);
   });
 
   it('does not charge a purchase check for power actions on an owned server', () => {

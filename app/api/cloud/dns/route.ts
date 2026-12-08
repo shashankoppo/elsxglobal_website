@@ -115,6 +115,10 @@ export async function POST(req: NextRequest) {
     const tenantId = user.id;
 
     // Check if an explicit Action Gateway intent is passed
+    const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
+    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action);
+    if (blocked) return blocked;
+
     if (intent) {
       const result = await processActionIntent(intent as ActionIntent, options);
       return ok(result);

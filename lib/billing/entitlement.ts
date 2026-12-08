@@ -4,6 +4,14 @@ import { createServiceClient } from '@/lib/supabase/server';
 
 const ENTITLED_ORDER = ['paid', 'provisioning', 'active', 'completed', 'pending_provisioning'];
 
+export async function blockIfUnpaidCreate(
+  user: Identity | null,
+  verb: string | undefined | null
+): Promise<NextResponse | null> {
+  if (!actionNeedsPurchase(verb)) return null;
+  return blockUnpaidCloudCreate(user);
+}
+
 export function actionNeedsPurchase(action: string | undefined | null): boolean {
   const value = String(action || '').toLowerCase();
   return /create|deploy|provision|add_rule|add_zone/.test(value);

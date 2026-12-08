@@ -155,24 +155,22 @@ export default function PagesManagementPage() {
       });
 
       const data = await res.json();
-      if (data.status === 'executed' || res.ok) {
+      if (!res.ok) {
+        showToast('error', data.error || 'Purchase a plan before creating a project.');
+        return;
+      }
+      if (data.status === 'executed') {
         setProjects([newProject, ...projects]);
         setShowCreateModal(false);
         resetCreateForm();
-        showToast('success', `Created project ${newProject.name}. Build initiated.`);
-        // Simulate build completion after 4 seconds
-        setTimeout(() => {
-          setProjects(prev => prev.map(p => p.id === newProject.id ? { ...p, status: 'live', buildTime: '42s' } : p));
-        }, 4000);
+        showToast('success', `Created project ${newProject.name}.`);
       } else {
         setGatewayResult(data);
         setGatewayModalOpen(true);
       }
     } catch {
-      setProjects([newProject, ...projects]);
       setShowCreateModal(false);
-      resetCreateForm();
-      showToast('success', `Created project ${newProject.name}`);
+      showToast('error', 'Project was not created.');
     }
   };
 

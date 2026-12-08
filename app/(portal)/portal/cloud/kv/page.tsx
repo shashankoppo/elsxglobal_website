@@ -150,12 +150,20 @@ export default function KvManagementPage() {
     };
 
     try {
-      await fetch('/api/cloud/kv', {
+      const res = await fetch('/api/cloud/kv', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'create_namespace', name: formattedName, description: newNsDescription }),
       });
-    } catch {}
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('error', data.error || 'Purchase a plan before creating a namespace.');
+        return;
+      }
+    } catch {
+      showToast('error', 'Namespace was not created.');
+      return;
+    }
 
     setNamespaces([newNs, ...namespaces]);
     setSelectedNamespace(newNs);

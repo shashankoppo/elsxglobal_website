@@ -148,6 +148,10 @@ export async function POST(req: NextRequest) {
     const actorId = user?.id || 'user_active_session';
     const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
 
+    const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
+    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action);
+    if (blocked) return blocked;
+
     if (intent) {
       const result = await processActionIntent(intent as ActionIntent, options);
       return ok(result);

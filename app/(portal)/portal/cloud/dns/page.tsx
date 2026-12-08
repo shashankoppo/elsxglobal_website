@@ -96,10 +96,7 @@ export default function DNSManagementPage() {
         setGatewayModalOpen(true);
       }
     } catch {
-      setRecords([newRec, ...records]);
       setShowAddModal(false);
-      setNewName('');
-      setNewContent('');
     }
   };
 
@@ -133,7 +130,6 @@ export default function DNSManagementPage() {
         setPendingRecord(null);
       }
     } catch {
-      setRecords([pendingRecord, ...records]);
       setShowAddModal(false);
     }
   };
@@ -168,7 +164,6 @@ export default function DNSManagementPage() {
         setPendingRecord(null);
       }
     } catch {
-      setRecords([pendingRecord, ...records]);
       setShowAddModal(false);
     }
   };

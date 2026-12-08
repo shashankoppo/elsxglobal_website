@@ -310,10 +310,6 @@ export async function PUT(req: NextRequest) {
       if (project) {
         project.latestDeployment = deployment;
         project.status = 'building';
-        setTimeout(() => {
-          project.status = 'active';
-          if (project.latestDeployment) project.latestDeployment.status = 'success';
-        }, 3000);
       }
 
       try {

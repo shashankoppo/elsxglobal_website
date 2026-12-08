@@ -214,32 +214,34 @@ export default function PagesManagementPage() {
         setGatewayModalOpen(true);
       }
     } catch {
-      executeDeploy(project.id);
+      showToast('error', 'Deploy was not queued');
     }
   };
 
   const executeDeploy = async (projectId: string) => {
     try {
-      await fetch('/api/cloud/pages', {
+      const res = await fetch('/api/cloud/pages', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'deploy', projectId }),
       });
-    } catch {}
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('error', data.error?.message || data.error || 'Deploy was not queued');
+        return;
+      }
+    } catch {
+      showToast('error', 'Deploy was not queued');
+      return;
+    }
 
     setProjects(prev => prev.map(p => p.id === projectId ? {
       ...p,
       status: 'building',
       lastDeployAt: 'Just now',
-      commitSha: Math.random().toString(16).substring(2, 9),
     } : p));
 
-    showToast('success', `Deployment queued for ${projectId}`);
-
-    setTimeout(() => {
-      setProjects(prev => prev.map(p => p.id === projectId ? { ...p, status: 'live', buildTime: '38s' } : p));
-      showToast('success', `Deployment completed for ${projectId}`);
-    }, 3500);
+    showToast('success', 'Deploy request saved. A build does not finish in the browser.');
   };
 
   // 3. Delete Project (Risk Tier 1)

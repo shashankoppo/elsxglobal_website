@@ -171,7 +171,7 @@ export default function PortalDashboardPage() {
           ].map((action) => (
             <Link
               key={action.id}
-              href={services.length === 1 ? `/portal/service/${services[0].id}?action=${action.id}` : `/portal/service`}
+              href={action.id === 'install' ? '/portal/deploy' : services.length === 1 ? `/portal/service/${services[0].id}?action=${action.id}` : '/portal/service'}
               className="group liquid-glass-card rounded-2xl p-4 sm:p-5 text-left hover:border-signal/30 transition-all flex flex-col hover:-translate-y-1"
             >
               <div className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl ${action.bg} border mb-3 sm:mb-4 group-hover:scale-110 transition-transform`}>

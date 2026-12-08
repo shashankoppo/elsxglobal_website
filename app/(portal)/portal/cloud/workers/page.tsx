@@ -62,7 +62,7 @@ export default function WorkersManagementPage() {
     if (!selectedWorker) return;
     setDeploying(true);
     try {
-      await fetch('/api/cloud/workers', {
+      const res = await fetch('/api/cloud/workers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -74,9 +74,14 @@ export default function WorkersManagementPage() {
           options: { autoExecuteIfApproved: true },
         }),
       });
-      const nowLog = `[${new Date().toISOString().split('T')[1].slice(0, 8)}] POST /deploy - 200 OK (24ms) - Deployed to 300+ PoPs`;
-      setLogs(prev => [nowLog, ...prev]);
-    } catch {}
+      const data = await res.json().catch(() => ({}));
+      const line = res.ok
+        ? 'Deploy request accepted. This is not a finished global rollout.'
+        : (data.error || 'Deploy was refused. Purchase a plan first.');
+      setLogs(prev => [line, ...prev]);
+    } catch {
+      setLogs(prev => ['Deploy request failed.', ...prev]);
+    }
     finally {
       setDeploying(false);
     }

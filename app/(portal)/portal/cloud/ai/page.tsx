@@ -60,10 +60,16 @@ export default function AIGatewayPortalPage() {
       });
       const data = await res.json();
       setTestResult(data);
-      if (data.cached) {
-        showToast('success', 'Semantic Cache Hit! 0ms Origin wait & 100% cost reduction.');
+      if (!res.ok || data.success === false) {
+        const message = typeof data.error === 'string' ? data.error : data.error?.message;
+        showToast('error', message || 'The model did not answer. Check the AI gateway configuration.');
+        return;
+      }
+      const payload = data.data || data;
+      if (payload.response) {
+        showToast('success', payload.fellBack ? `Answered by fallback model ${payload.model}` : `Answered by ${payload.model || payload.provider}`);
       } else {
-        showToast('success', `Completed in ${data.latencyMs}ms via ${data.provider}`);
+        showToast('error', 'No completion was returned.');
       }
     } catch {
       showToast('error', 'Gateway test failed');

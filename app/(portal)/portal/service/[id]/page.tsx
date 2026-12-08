@@ -540,7 +540,7 @@ runcmd:
                 </button>
               </div>
             ) : (
-              <p className="text-xs text-text-muted-v4">Set IPv4 in Access tab</p>
+              <p className="text-xs text-text-muted-v4">No address yet. The server appears here after the order is approved and an IP is saved. Steps: /vaulthost/kb/access-your-vps</p>
             )}
           </div>
 

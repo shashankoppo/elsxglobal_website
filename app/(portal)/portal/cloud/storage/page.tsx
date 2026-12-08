@@ -218,12 +218,7 @@ export default function StorageManagementPage() {
 
   const handleSimulatedUpload = () => {
     if (!selectedBucket) return;
-    const fakeFileName = `asset-upload-${Date.now().toString().slice(-4)}.webp`;
-    showToast('success', `File '${fakeFileName}' uploaded to s3://${selectedBucket.name} via Anycast edge`);
-    setSelectedBucket(prev => prev ? {
-      ...prev,
-      objects: typeof prev.objects === 'number' ? prev.objects + 1 : (parseInt(String(prev.objects).replace(/,/g, '')) + 1).toLocaleString(),
-    } : null);
+    showToast('error', 'Browser upload is not a stored object. Use the S3 endpoint and access key from this page after the bucket exists.');
   };
 
   const filteredBuckets = buckets.filter(b =>

@@ -30,7 +30,7 @@ export function DNSApiPlayground() {
     switch (action) {
       case 'create':
         if (lang === 'curl') {
-          return `curl -X POST "https://api.vaulthost.cloud/v1/zones/${zone}/dns_records" \\
+          return `curl -X POST "https://api.elsxglobal.com/v1/zones/${zone}/dns_records" \\
   -H "Authorization: Bearer vh_live_9f83a8b27c1094ea" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -43,7 +43,7 @@ export function DNSApiPlayground() {
   }'`;
         }
         if (lang === 'typescript') {
-          return `const response = await fetch("https://api.vaulthost.cloud/v1/zones/${zone}/dns_records", {
+          return `const response = await fetch("https://api.elsxglobal.com/v1/zones/${zone}/dns_records", {
   method: "POST",
   headers: {
     "Authorization": "Bearer " + process.env.VAULTHOST_API_KEY,
@@ -66,7 +66,7 @@ console.log("DNS Record active in <2s across 300+ PoPs:", result.record_id);`;
           return `import requests
 
 res = requests.post(
-    "https://api.vaulthost.cloud/v1/zones/${zone}/dns_records",
+    "https://api.elsxglobal.com/v1/zones/${zone}/dns_records",
     headers={"Authorization": "Bearer vh_live_9f83a8b27c1094ea"},
     json={
         "type": "${recordType}",
@@ -98,7 +98,7 @@ func main() {
         "proxied": ${proxied},
     })
 
-    req, _ := http.NewRequest("POST", "https://api.vaulthost.cloud/v1/zones/${zone}/dns_records", bytes.NewBuffer(payload))
+    req, _ := http.NewRequest("POST", "https://api.elsxglobal.com/v1/zones/${zone}/dns_records", bytes.NewBuffer(payload))
     req.Header.Set("Authorization", "Bearer vh_live_9f83a8b27c1094ea")
     req.Header.Set("Content-Type", "application/json")
 
@@ -111,11 +111,11 @@ func main() {
 
       case 'list':
         if (lang === 'curl') {
-          return `curl -X GET "https://api.vaulthost.cloud/v1/zones/${zone}/dns_records?type=${recordType}&per_page=50" \\
+          return `curl -X GET "https://api.elsxglobal.com/v1/zones/${zone}/dns_records?type=${recordType}&per_page=50" \\
   -H "Authorization: Bearer vh_live_9f83a8b27c1094ea"`;
         }
         if (lang === 'typescript') {
-          return `const res = await fetch("https://api.vaulthost.cloud/v1/zones/${zone}/dns_records?type=${recordType}", {
+          return `const res = await fetch("https://api.elsxglobal.com/v1/zones/${zone}/dns_records?type=${recordType}", {
   headers: { "Authorization": "Bearer " + process.env.VAULTHOST_API_KEY }
 });
 const { records, total_count } = await res.json();
@@ -124,19 +124,19 @@ console.log(\`Retrieved \${total_count} records\`);`;
         if (lang === 'python') {
           return `import requests
 res = requests.get(
-    "https://api.vaulthost.cloud/v1/zones/${zone}/dns_records",
+    "https://api.elsxglobal.com/v1/zones/${zone}/dns_records",
     headers={"Authorization": "Bearer vh_live_9f83a8b27c1094ea"}
 )
 for r in res.json()['records']:
     print(f"{r['name']} -> {r['content']} ({r['type']})")`;
         }
         return `// Query records via Go client
-req, _ := http.NewRequest("GET", "https://api.vaulthost.cloud/v1/zones/${zone}/dns_records", nil)
+req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dns_records", nil)
 req.Header.Set("Authorization", "Bearer vh_live_...")`;
 
       case 'purge':
         if (lang === 'curl') {
-          return `curl -X POST "https://api.vaulthost.cloud/v1/zones/${zone}/purge_cache" \\
+          return `curl -X POST "https://api.elsxglobal.com/v1/zones/${zone}/purge_cache" \\
   -H "Authorization: Bearer vh_live_9f83a8b27c1094ea" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -146,7 +146,7 @@ req.Header.Set("Authorization", "Bearer vh_live_...")`;
         }
         if (lang === 'typescript') {
           return `// Instant Edge Cache Invalidation across 300+ PoPs
-const res = await fetch("https://api.vaulthost.cloud/v1/zones/${zone}/purge_cache", {
+const res = await fetch("https://api.elsxglobal.com/v1/zones/${zone}/purge_cache", {
   method: "POST",
   headers: {
     "Authorization": "Bearer " + process.env.VAULTHOST_API_KEY,
@@ -159,7 +159,7 @@ console.log("Edge cache evicted in <150ms globally");`;
         if (lang === 'python') {
           return `import requests
 res = requests.post(
-    "https://api.vaulthost.cloud/v1/zones/${zone}/purge_cache",
+    "https://api.elsxglobal.com/v1/zones/${zone}/purge_cache",
     headers={"Authorization": "Bearer vh_live_..."},
     json={"purge_everything": True}
 )
@@ -167,15 +167,15 @@ print("Purge status:", res.json()['status'])`;
         }
         return `// Purge cache Go snippet
 payload := []byte(\`{"purge_everything": true}\`)
-req, _ := http.NewRequest("POST", "https://api.vaulthost.cloud/v1/zones/${zone}/purge_cache", bytes.NewBuffer(payload))`;
+req, _ := http.NewRequest("POST", "https://api.elsxglobal.com/v1/zones/${zone}/purge_cache", bytes.NewBuffer(payload))`;
 
       case 'analytics':
         if (lang === 'curl') {
-          return `curl -X GET "https://api.vaulthost.cloud/v1/zones/${zone}/dns_analytics/report?since=-1d" \\
+          return `curl -X GET "https://api.elsxglobal.com/v1/zones/${zone}/dns_analytics/report?since=-1d" \\
   -H "Authorization: Bearer vh_live_9f83a8b27c1094ea"`;
         }
         if (lang === 'typescript') {
-          return `const res = await fetch("https://api.vaulthost.cloud/v1/zones/${zone}/dns_analytics/report", {
+          return `const res = await fetch("https://api.elsxglobal.com/v1/zones/${zone}/dns_analytics/report", {
   headers: { "Authorization": "Bearer " + process.env.VAULTHOST_API_KEY }
 });
 const analytics = await res.json();
@@ -184,13 +184,13 @@ console.log("Queries today:", analytics.total_queries, "Average Latency:", analy
         if (lang === 'python') {
           return `import requests
 res = requests.get(
-    "https://api.vaulthost.cloud/v1/zones/${zone}/dns_analytics/report",
+    "https://api.elsxglobal.com/v1/zones/${zone}/dns_analytics/report",
     headers={"Authorization": "Bearer vh_live_..."}
 )
 print("Anycast QPS:", res.json()['peak_qps'])`;
         }
         return `// Analytics query
-req, _ := http.NewRequest("GET", "https://api.vaulthost.cloud/v1/zones/${zone}/dns_analytics/report", nil)`;
+req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dns_analytics/report", nil)`;
     }
   };
 
@@ -271,9 +271,9 @@ req, _ := http.NewRequest("GET", "https://api.vaulthost.cloud/v1/zones/${zone}/d
             totalRecords: 4,
             records: [
               { name: `@.${zone}`, type: 'A', content: '103.21.244.12', proxied: true, ttl: 1 },
-              { name: `api.${zone}`, type: 'CNAME', content: 'edge-gateway.vaulthost.cloud', proxied: true, ttl: 1 },
+              { name: `api.${zone}`, type: 'CNAME', content: 'edge-gateway.elsxglobal.com', proxied: true, ttl: 1 },
               { name: `_dmarc.${zone}`, type: 'TXT', content: 'v=DMARC1; p=reject; sp=reject;', proxied: false, ttl: 300 },
-              { name: `mail.${zone}`, type: 'MX', content: 'smtp.vaulthost.cloud', priority: 10, ttl: 300 }
+              { name: `mail.${zone}`, type: 'MX', content: 'smtp.elsxglobal.com', priority: 10, ttl: 300 }
             ]
           }
         });

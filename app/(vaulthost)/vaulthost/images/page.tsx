@@ -91,7 +91,7 @@ export default function ImagesPage() {
             </div>
             <div className="p-6 overflow-x-auto text-center">
               <p className="text-sm font-mono text-slate-300 mb-4 break-all">
-                https://images.vaulthost.cloud/your-image.jpg<span className="text-emerald-400">?w=800&h=600&fit=cover&format=webp&q=85</span>
+                https://images.elsxglobal.com/your-image.jpg<span className="text-emerald-400">?w=800&h=600&fit=cover&format=webp&q=85</span>
               </p>
               <div className="flex flex-col md:flex-row items-center justify-center gap-8 mt-8">
                 <div className="text-center">

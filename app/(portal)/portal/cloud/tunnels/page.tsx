@@ -29,7 +29,7 @@ export default function TunnelsManagementPage() {
           const mapped = list.map((t: any) => ({
             id: t.id,
             name: t.name,
-            hostname: t.publicUrl ? t.publicUrl.replace('https://', '') : (t.hostname || `${t.name}.edge.vaulthost.cloud`),
+            hostname: t.publicUrl ? t.publicUrl.replace('https://', '') : (t.hostname || `${t.name}.edge.elsxglobal.com`),
             localTarget: t.target || t.local_target || 'http://localhost:8080',
             status: t.status === 'connected' || t.status === 'ONLINE' ? 'ONLINE' : t.status === 'provisioning' ? 'PROVISIONING' : (t.status || 'OFFLINE'),
             uptime: t.connectedAt || t.uptime || '—',
@@ -44,7 +44,7 @@ export default function TunnelsManagementPage() {
   }, []);
 
   const generateFrpcToml = (t: any) => `[common]
-server_addr = ingress.vaulthost.cloud
+server_addr = ingress.elsxglobal.com
 server_port = 7000
 token = ${t.token || 'vh_tun_' + t.id}
 
@@ -95,7 +95,7 @@ subdomain = ${t.name}
         setTunnels(list.map((row: any) => ({
           id: row.id,
           name: row.name,
-          hostname: row.hostname || row.publicUrl || `${row.name}.edge.vaulthost.cloud`,
+          hostname: row.hostname || row.publicUrl || `${row.name}.edge.elsxglobal.com`,
           localTarget: row.target || row.local_target || newTarget,
           status: row.status || 'PROVISIONING',
           uptime: '—',

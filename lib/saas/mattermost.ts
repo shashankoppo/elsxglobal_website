@@ -64,7 +64,7 @@ export class MattermostClient {
 
   private async getBaseUrl(): Promise<string> {
     const url = await this.getConfigValue('mattermost_url', 'MATTERMOST_URL');
-    return (url || 'https://chat.vaulthost.cloud').replace(/\/+$/, '');
+    return (url || 'https://chat.elsxglobal.com').replace(/\/+$/, '');
   }
 
   private async getAdminToken(): Promise<string | undefined> {

@@ -66,7 +66,7 @@ export class GiteaClient {
 
   private async getBaseUrl(): Promise<string> {
     const url = await this.getConfigValue('gitea_base_url', 'GITEA_BASE_URL');
-    return (url || 'https://git.vaulthost.cloud').replace(/\/+$/, '');
+    return (url || 'https://git.elsxglobal.com').replace(/\/+$/, '');
   }
 
   private async getAdminToken(): Promise<string | undefined> {

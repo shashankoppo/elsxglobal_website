@@ -107,7 +107,7 @@ const INITIAL_SUBSCRIPTIONS: SubscriptionItem[] = [
   {
     id: 'sub_01HGB8A9C2',
     userId: 'usr_88a9c2',
-    customerEmail: 'devops@enterprise.vaulthost.cloud',
+    customerEmail: 'devops@enterprise.elsxglobal.com',
     customerName: 'VaultHost Enterprise Fleet',
     planId: 'k3s-cluster-ha',
     planName: 'VaultContainers Enterprise K3s',
@@ -459,7 +459,7 @@ export default function AdminBillingPage() {
           const mapped: SubscriptionItem[] = json.subscriptions.map((s: any) => ({
             id: s.id,
             userId: s.user_id,
-            customerEmail: s.user_email || s.user_id?.slice(0, 8) + '@client.vaulthost.cloud',
+            customerEmail: s.user_email || s.user_id?.slice(0, 8) + '@client.elsxglobal.com',
             customerName: s.customer_name || 'Client ' + s.user_id?.slice(0, 6),
             planId: s.plan_id,
             planName: s.hosting_plans?.name || s.plan_id,
@@ -482,7 +482,7 @@ export default function AdminBillingPage() {
           const mappedLedger: CreditLedgerItem[] = json.ledger.map((l: any) => ({
             id: l.id,
             userId: l.user_id,
-            customerEmail: l.user_email || l.user_id?.slice(0, 8) + '@client.vaulthost.cloud',
+            customerEmail: l.user_email || l.user_id?.slice(0, 8) + '@client.elsxglobal.com',
             amountPaise: l.amount_paise,
             balanceAfterPaise: l.balance_after_paise,
             type: l.type,
@@ -495,7 +495,7 @@ export default function AdminBillingPage() {
         if (json.balances && json.balances.length > 0) {
           const mappedBalances: CustomerCreditBalance[] = json.balances.map((b: any) => ({
             userId: b.user_id,
-            customerEmail: b.user_email || b.user_id?.slice(0, 8) + '@client.vaulthost.cloud',
+            customerEmail: b.user_email || b.user_id?.slice(0, 8) + '@client.elsxglobal.com',
             customerName: b.customer_name || 'Customer ' + b.user_id?.slice(0, 6),
             balancePaise: b.balance_paise,
             lifetimeCreditedPaise: b.lifetime_credited_paise,
@@ -523,7 +523,7 @@ export default function AdminBillingPage() {
           setUpcomingRenewals(
             svcs.slice(0, 12).map((s: any) => ({
               id: s.id,
-              customerEmail: s.domain || s.hostname || `tenant-${String(s.user_id || '').slice(0, 6)}@vaulthost.cloud`,
+              customerEmail: s.domain || s.hostname || `tenant-${String(s.user_id || '').slice(0, 6)}@elsxglobal.com`,
               planName: s.plan_name || 'Managed Compute',
               renewalDate: String(s.next_renewal_at || s.renewal_date).slice(0, 10),
               amountPaise: Math.round((Number(s.price_monthly || s.amount || 999) || 999) * 100),

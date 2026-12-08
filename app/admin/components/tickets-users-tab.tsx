@@ -223,7 +223,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Hostname (FQDN)</label>
-                <input type="text" value={manualForm.hostname} onChange={(e) => setManualForm({ ...manualForm, hostname: e.target.value })} placeholder="node-in-01.vaulthost.cloud" className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
+                <input type="text" value={manualForm.hostname} onChange={(e) => setManualForm({ ...manualForm, hostname: e.target.value })} placeholder="node-in-01.elsxglobal.com" className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Primary Domain</label>
@@ -281,11 +281,11 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Web Console / IPMI / noVNC URL</label>
-                <input type="text" value={manualForm.web_console_url} onChange={(e) => setManualForm({ ...manualForm, web_console_url: e.target.value })} placeholder="https://console.vaulthost.cloud/..." className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]" />
+                <input type="text" value={manualForm.web_console_url} onChange={(e) => setManualForm({ ...manualForm, web_console_url: e.target.value })} placeholder="https://console.elsxglobal.com/..." className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]" />
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Control Panel URL</label>
-                <input type="text" value={manualForm.control_panel_url} onChange={(e) => setManualForm({ ...manualForm, control_panel_url: e.target.value })} placeholder="https://panel.vaulthost.cloud:8083" className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]" />
+                <input type="text" value={manualForm.control_panel_url} onChange={(e) => setManualForm({ ...manualForm, control_panel_url: e.target.value })} placeholder="https://panel.elsxglobal.com:8083" className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]" />
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Datacenter Location</label>

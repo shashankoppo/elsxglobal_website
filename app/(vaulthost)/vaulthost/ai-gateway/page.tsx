@@ -160,7 +160,7 @@ export default function AIGatewayPage() {
               <div className="text-center relative">
                 <div className="w-12 h-12 mx-auto bg-ink-surface-2 border border-signal text-signal rounded-full flex items-center justify-center font-bold text-lg mb-6 z-10 relative">1</div>
                 <h4 className="text-lg font-medium text-text-primary-v4 mb-2">Change your Base URL</h4>
-                <p className="text-text-muted-v4 text-sm">Point your app to <code className="text-signal bg-ink-surface px-1 rounded break-all">https://ai.vaulthost.cloud/v1</code> instead of the provider's URL.</p>
+                <p className="text-text-muted-v4 text-sm">Point your app to <code className="text-signal bg-ink-surface px-1 rounded break-all">https://ai.elsxglobal.com/v1</code> instead of the provider's URL.</p>
               </div>
             </ScrollReveal>
             <ScrollReveal delay={0.2}>
@@ -213,7 +213,7 @@ export default function AIGatewayPage() {
                   <div className="w-3 h-3 rounded-full bg-green-500/20 border border-green-500/50"></div>
                 </div>
                 <pre className="text-xs sm:text-sm font-mono text-gray-300 overflow-x-auto leading-relaxed">
-                  <code dangerouslySetInnerHTML={{ __html: `import OpenAI from "openai";\n\nconst openai = new OpenAI({\n  <span class="text-green-400">baseURL: "https://ai.vaulthost.cloud/v1/openai",</span>\n  <span class="text-green-400">apiKey: "vh_gw_your_vault_key",</span>\n});\n\nconst completion = await openai.chat.completions.create({\n  model: "gpt-4-turbo",\n  messages: [{ role: "user", content: "Hello Gateway!" }],\n});` }} />
+                  <code dangerouslySetInnerHTML={{ __html: `import OpenAI from "openai";\n\nconst openai = new OpenAI({\n  <span class="text-green-400">baseURL: "https://ai.elsxglobal.com/v1/openai",</span>\n  <span class="text-green-400">apiKey: "vh_gw_your_vault_key",</span>\n});\n\nconst completion = await openai.chat.completions.create({\n  model: "gpt-4-turbo",\n  messages: [{ role: "user", content: "Hello Gateway!" }],\n});` }} />
                 </pre>
               </div>
             </div>

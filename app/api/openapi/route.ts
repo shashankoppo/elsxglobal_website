@@ -22,7 +22,7 @@ export async function GET() {
     },
     servers: [
       {
-        url: 'https://api.vaulthost.cloud/v1',
+        url: 'https://api.elsxglobal.com/v1',
         description: 'Global Anycast Edge Gateway (300+ PoPs)',
       },
       {

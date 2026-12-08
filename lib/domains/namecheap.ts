@@ -157,7 +157,7 @@ export class NamecheapClient {
 
   /**
    * Checks the registration availability of a list of domain names.
-   * @param domains List of domain names (e.g. ['vaulthost.cloud', 'example.org'])
+   * @param domains List of domain names (e.g. ['elsxglobal.com', 'example.org'])
    */
   async checkAvailability(domains: string[]): Promise<NamecheapResponse<DomainAvailability[]>> {
     try {

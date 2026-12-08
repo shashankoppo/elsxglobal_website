@@ -252,7 +252,7 @@ export async function PUT(req: NextRequest) {
             replicas: Number(replicas ?? 1),
             availableReplicas: Number(replicas ?? 1),
             port: Number(port ?? 80),
-            domain: domain || `${deploymentName}.${targetNs.name}.vaulthost.cloud`,
+            domain: domain || `${deploymentName}.${targetNs.name}.elsxglobal.com`,
             cpu: '250m',
             memory: '256Mi',
             status: 'running',

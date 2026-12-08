@@ -55,7 +55,7 @@ export class ResellerClubAdapter implements DomainRegistrarAdapter {
       throw new Error('ResellerClub API key or Reseller ID is not configured');
     }
     
-    const url = `https://httpapi.com/api/domains/register.json?auth-userid=${this.config.domains_reseller_id}&api-key=${this.config.domains_api_key}&domain-name=${domain}&years=1&ns=ns1.vaulthost.cloud&ns=ns2.vaulthost.cloud&customer-id=${this.config.domains_customer_id || '0'}&invoice-option=NoInvoice`;
+    const url = `https://httpapi.com/api/domains/register.json?auth-userid=${this.config.domains_reseller_id}&api-key=${this.config.domains_api_key}&domain-name=${domain}&years=1&ns=ns1.elsxglobal.com&ns=ns2.elsxglobal.com&customer-id=${this.config.domains_customer_id || '0'}&invoice-option=NoInvoice`;
     const res = await fetch(url, { method: 'POST' });
     const data = await res.json();
     

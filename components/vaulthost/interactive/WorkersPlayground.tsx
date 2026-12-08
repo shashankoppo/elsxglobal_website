@@ -72,7 +72,7 @@ const TEMPLATES: Record<string, { name: string; lang: string; code: string }> = 
       variant = isVariantB ? "B" : "A";
     }
 
-    const response = await fetch(\`https://origin.vaulthost.cloud/\${variant.toLowerCase()}\`);
+    const response = await fetch(\`https://origin.elsxglobal.com/\${variant.toLowerCase()}\`);
     const newHeaders = new Headers(response.headers);
     newHeaders.set("Set-Cookie", \`vh_variant=\${variant.toLowerCase()}; Path=/; Max-Age=86400\`);
     newHeaders.set("x-ab-variant", variant);

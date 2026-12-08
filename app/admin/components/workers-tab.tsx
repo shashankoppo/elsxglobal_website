@@ -117,7 +117,7 @@ export function WorkersTab({ showToast }: { showToast: (type: 'success' | 'error
                   name: w.name,
                   tenantId: 'ten-portal',
                   tenantName: 'Portal Managed',
-                  routePattern: w.route_pattern || `${w.name}.vaulthost.cloud/*`,
+                  routePattern: w.route_pattern || `${w.name}.elsxglobal.com/*`,
                   activeVersion: 'v1.0.0',
                   replicas: 'Global Anycast',
                   cpuTimeMs: 4.2,

@@ -67,7 +67,7 @@ export class MetabaseClient {
 
   private async getBaseUrl(): Promise<string> {
     const url = await this.getConfigValue('metabase_base_url', 'METABASE_BASE_URL');
-    return (url || 'https://bi.vaulthost.cloud').replace(/\/+$/, '');
+    return (url || 'https://bi.elsxglobal.com').replace(/\/+$/, '');
   }
 
   async authenticate(): Promise<string> {

@@ -90,12 +90,35 @@ export default function ServicesManagementPage() {
 
       let dbServices: ServiceItem[] = [];
       if (user) {
-        const { data } = await supabase
-          .from('hosting_services')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: false });
+        const [{ data }, { data: orders }] = await Promise.all([
+          supabase
+            .from('hosting_services')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('hosting_orders')
+            .select('id, plan_name, plan_tier, status, domain, total, created_at, billing_cycle, server_location')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false }),
+        ]);
         if (data) dbServices = data as ServiceItem[];
+        const linked = new Set(dbServices.map((s) => (s as { order_id?: string }).order_id).filter(Boolean));
+        const pendingOrders = ((orders || []) as Array<Record<string, unknown>>)
+          .filter((o) => !linked.has(String(o.id)) && !['cancelled', 'refunded'].includes(String(o.status)))
+          .filter((o) => !dbServices.some((s) => (s as { order_id?: string }).order_id === o.id))
+          .map((o) => ({
+            id: String(o.id),
+            plan_name: String(o.plan_name || 'Order'),
+            tier: String(o.plan_tier || ''),
+            domain: (o.domain as string) || null,
+            status: String(o.status || 'pending_payment'),
+            location: (o.server_location as string) || null,
+            created_at: String(o.created_at || new Date().toISOString()),
+            price: Number(o.total || 0),
+            setup_status: 'awaiting_activation',
+          }));
+        dbServices = [...pendingOrders, ...dbServices];
       }
 
       // Enrich with /api/cloud/vps live state where available
@@ -439,7 +462,7 @@ export default function ServicesManagementPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
-                          href={`/portal/service/${svc.id}`}
+                          href={svc.setup_status === 'awaiting_activation' ? '/portal/billing' : `/portal/service/${svc.id}`}
                           className="text-base font-bold text-text-primary-v4 hover:text-signal transition-colors truncate"
                         >
                           {svc.plan_name}
@@ -547,10 +570,10 @@ export default function ServicesManagementPage() {
                       </button>
                     )}
                     <Link
-                      href={`/portal/service/${svc.id}`}
+                      href={svc.setup_status === 'awaiting_activation' ? '/portal/billing' : `/portal/service/${svc.id}`}
                       className="px-3.5 py-1.5 v4-btn-primary rounded-lg text-xs font-semibold"
                     >
-                      Manage System
+                      {svc.setup_status === 'awaiting_activation' ? 'View billing' : 'Manage System'}
                     </Link>
                   </div>
                 </div>

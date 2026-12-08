@@ -612,9 +612,9 @@ export default function VaultHostHomeContent() {
             {/* CLI Fast-Track Command */}
             <div className="mt-6 inline-flex items-center gap-3 px-4 py-2.5 rounded-xl bg-ink-surface-2/90 border border-hairline font-mono text-xs sm:text-sm text-text-secondary-v4 max-w-full sm:max-w-xl mx-auto shadow-md overflow-x-auto">
               <span className="text-signal select-none font-bold">$</span>
-              <code className="text-good font-semibold whitespace-nowrap text-xs sm:text-sm">curl -fsSL https://get.vaulthost.cloud | sh</code>
+              <code className="text-good font-semibold whitespace-nowrap text-xs sm:text-sm">curl -fsSL https://get.elsxglobal.com | sh</code>
               <button
-                onClick={() => copyToClipboard('curl -fsSL https://get.vaulthost.cloud | sh')}
+                onClick={() => copyToClipboard('curl -fsSL https://get.elsxglobal.com | sh')}
                 className="ml-auto flex items-center gap-1 text-[11px] text-text-muted-v4 hover:text-signal transition-colors px-2 py-0.5 rounded bg-ink border border-hairline shrink-0"
                 title="Copy command"
               >

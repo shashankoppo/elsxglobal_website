@@ -34,7 +34,7 @@ export default function WorkersManagementPage() {
           const mapped = list.map((w: any) => ({
             id: w.id,
             name: w.name,
-            route: w.route_pattern || w.route || `${w.name}.edge.vaulthost.cloud/*`,
+            route: w.route_pattern || w.route || `${w.name}.edge.elsxglobal.com/*`,
             requests24h: w.requests_24h != null ? String(w.requests_24h) : '—',
             latencyP95: w.execution_duration_ms != null ? `${w.execution_duration_ms}ms` : '—',
             errorRate: w.error_rate != null ? String(w.error_rate) : '—',
@@ -94,7 +94,7 @@ export default function WorkersManagementPage() {
     const newW = {
       id: `w-0${workers.length + 1}`,
       name: newWorkerName.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
-      route: `${newWorkerName.toLowerCase()}.edge.vaulthost.cloud/*`,
+      route: `${newWorkerName.toLowerCase()}.edge.elsxglobal.com/*`,
       requests24h: '0',
       latencyP95: '1.9ms',
       errorRate: '0.00%',

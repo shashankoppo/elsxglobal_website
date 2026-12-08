@@ -141,45 +141,69 @@ export async function fulfillOrder(
       if (claimErr) {
         claimErrorMsg = claimErr.message;
         console.warn('[fulfillOrder] RPC claim error:', claimErr.message);
-      } else if (claimed) {
+      } else if (claimed && !Array.isArray(claimed)) {
         order = claimed;
+      } else if (Array.isArray(claimed) && claimed[0]) {
+        order = claimed[0];
       }
     } catch (e: any) {
       claimErrorMsg = e?.message || 'rpc claim failed';
       console.warn('[fulfillOrder] RPC claim exception:', claimErrorMsg);
     }
 
-    // Fallback: direct PG if PostgREST is unavailable
+    // Fallback: direct PG. Ensure payment_status exists, match id as text, accept checkout statuses.
     if (!order) {
       const { withPgClient } = await import('@/lib/db/pgFallback');
       await withPgClient(async (client: any) => {
+        await client.query(`
+          ALTER TABLE public.hosting_orders ADD COLUMN IF NOT EXISTS payment_status text DEFAULT 'unpaid';
+          ALTER TABLE public.hosting_orders ADD COLUMN IF NOT EXISTS transaction_id text;
+        `);
         const res = await client.query(
           `UPDATE public.hosting_orders
-           SET status = 'provisioning', payment_status = 'paid', updated_at = now()
-           WHERE id = $1 AND status IN ('pending', 'pending_payment', 'processing')
+           SET status = 'provisioning',
+               payment_status = 'paid',
+               updated_at = now()
+           WHERE id::text = $1
+             AND lower(status) IN ('pending', 'pending_payment', 'processing', 'paid')
            RETURNING *`,
-          [orderId]
+          [String(orderId)]
         );
-        if (res.rowCount > 0) order = res.rows[0];
+        if (res.rowCount > 0) {
+          order = res.rows[0];
+          return;
+        }
+        const existing = await client.query(
+          `SELECT id, status FROM public.hosting_orders WHERE id::text = $1 LIMIT 1`,
+          [String(orderId)]
+        );
+        if (!existing.rowCount) {
+          claimErrorMsg = 'order-missing';
+        } else {
+          claimErrorMsg = `status:${existing.rows[0].status}`;
+        }
       }).catch((e: any) => {
+        claimErrorMsg = e?.message || claimErrorMsg;
         console.warn('[fulfillOrder] PG claim fallback failed:', e?.message);
       });
     }
 
-    // No row returned = already claimed by another worker or order doesn't exist
     if (!order) {
-      let existingOrder: any = null;
-      try {
-        const { data } = await supabaseAdmin.from('hosting_orders').select('id,status').eq('id', orderId).maybeSingle();
-        existingOrder = data;
-      } catch {}
-      if (existingOrder && ['provisioning', 'paid', 'active', 'completed'].includes(existingOrder.status)) {
-        return { success: true, message: 'Order already fulfilled' };
+      if (claimErrorMsg && claimErrorMsg.startsWith('status:')) {
+        const st = claimErrorMsg.slice(7);
+        if (['provisioning', 'paid', 'active', 'completed'].includes(st)) {
+          return { success: true, message: 'Order already fulfilled' };
+        }
+        return {
+          success: false,
+          error: `Order is ${st} and cannot be approved from this state`,
+        };
       }
-      if (claimErrorMsg) {
-        console.error('[fulfillOrder] claim failed for', orderId, claimErrorMsg);
+      if (claimErrorMsg === 'order-missing') {
+        return { success: false, error: 'Order not found' };
       }
-      return { success: false, error: 'Order not found or already being processed' };
+      console.error('[fulfillOrder] claim failed for', orderId, claimErrorMsg);
+      return { success: false, error: 'Could not claim this order. Retry in a few seconds.' };
     }
 
     // Now patch remaining billing columns (payment_method, transaction_id)

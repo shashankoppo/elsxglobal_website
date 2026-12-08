@@ -30,14 +30,14 @@ const GLOBAL_POPS: Omit<PopResult, 'latencyMs' | 'ip' | 'dnssec' | 'status'>[] =
 const RECORD_DEFAULTS: Record<string, { direct: string; proxied: string }> = {
   A: { direct: '198.51.100.42', proxied: '104.28.19.4' },
   AAAA: { direct: '2001:db8::8a2e:370:7334', proxied: '2606:4700:3033::6815:1304' },
-  CNAME: { direct: 'origin-lb.internal.net', proxied: 'edge.vaulthost.cloud' },
-  MX: { direct: '10 mail.vaulthost.cloud', proxied: '10 mail.vaulthost.cloud' },
-  TXT: { direct: '"v=spf1 include:_spf.vaulthost.cloud ~all"', proxied: '"v=spf1 include:_spf.vaulthost.cloud ~all"' },
+  CNAME: { direct: 'origin-lb.internal.net', proxied: 'edge.elsxglobal.com' },
+  MX: { direct: '10 mail.elsxglobal.com', proxied: '10 mail.elsxglobal.com' },
+  TXT: { direct: '"v=spf1 include:_spf.elsxglobal.com ~all"', proxied: '"v=spf1 include:_spf.elsxglobal.com ~all"' },
   CAA: { direct: '0 issue "letsencrypt.org"', proxied: '0 issue "letsencrypt.org"' },
 };
 
 export function DNSPropagationChecker() {
-  const [domain, setDomain] = useState('edge.vaulthost.cloud');
+  const [domain, setDomain] = useState('edge.elsxglobal.com');
   const [recordType, setRecordType] = useState('A');
   const [isProxied, setIsProxied] = useState(true);
   const [isChecking, setIsChecking] = useState(false);

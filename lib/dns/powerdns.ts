@@ -127,7 +127,7 @@ export class PowerDNSClient {
       const payload = {
         name: canonicalName,
         kind: 'Native',
-        nameservers: ['ns1.vaulthost.cloud.', 'ns2.vaulthost.cloud.'],
+        nameservers: ['ns1.elsxglobal.com.', 'ns2.elsxglobal.com.'],
       };
 
       const res = await this.fetchAPI('/api/v1/servers/localhost/zones', 'POST', payload);

@@ -149,9 +149,9 @@ export default function AIGatewayPortalPage() {
               <div className="p-4 rounded-2xl bg-ink-surface border border-hairline font-mono text-xs space-y-2">
                 <span className="text-text-muted-v4 text-[11px] block">Universal API Base URL</span>
                 <div className="flex items-center justify-between bg-ink-surface-2 p-2 rounded-xl border border-hairline">
-                  <code className="text-signal truncate">https://ai.vaulthost.cloud/v1</code>
+                  <code className="text-signal truncate">https://ai.elsxglobal.com/v1</code>
                   <button
-                    onClick={() => handleCopy('https://ai.vaulthost.cloud/v1')}
+                    onClick={() => handleCopy('https://ai.elsxglobal.com/v1')}
                     className="text-text-muted-v4 hover:text-text-primary-v4 text-xs ml-2"
                   >
                     <Copy className="h-3.5 w-3.5" />
@@ -208,7 +208,7 @@ export default function AIGatewayPortalPage() {
               </p>
               <div className="bg-ink-surface-2 p-4 rounded-xl border border-hairline font-mono text-xs overflow-x-auto relative">
                 <button
-                  onClick={() => handleCopy(`import OpenAI from 'openai';\nconst ai = new OpenAI({\n  baseURL: 'https://ai.vaulthost.cloud/v1/openai',\n  apiKey: process.env.VAULTHOST_AI_KEY\n});`)}
+                  onClick={() => handleCopy(`import OpenAI from 'openai';\nconst ai = new OpenAI({\n  baseURL: 'https://ai.elsxglobal.com/v1/openai',\n  apiKey: process.env.VAULTHOST_AI_KEY\n});`)}
                   className="absolute top-3 right-3 text-text-muted-v4 hover:text-text-primary-v4"
                 >
                   <Copy className="h-4 w-4" />
@@ -216,7 +216,7 @@ export default function AIGatewayPortalPage() {
                 <pre className="text-text-primary-v4">
                   <span className="text-purple-400">import</span> OpenAI <span className="text-purple-400">from</span> <span className="text-green-400">&apos;openai&apos;</span>;<br/><br/>
                   <span className="text-purple-400">const</span> ai = <span className="text-purple-400">new</span> OpenAI(&#123;<br/>
-                  {'  '}baseURL: <span className="text-green-400">&apos;https://ai.vaulthost.cloud/v1/openai&apos;</span>,<br/>
+                  {'  '}baseURL: <span className="text-green-400">&apos;https://ai.elsxglobal.com/v1/openai&apos;</span>,<br/>
                   {'  '}apiKey: process.env.VAULTHOST_AI_KEY<br/>
                   &#125;);
                 </pre>

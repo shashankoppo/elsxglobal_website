@@ -109,7 +109,7 @@ const uploadVideo = async (file: File) => {
   const formData = new FormData();
   formData.append('file', file);
   
-  const response = await fetch('https://stream.vaulthost.cloud/upload', {
+  const response = await fetch('https://stream.elsxglobal.com/upload', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer YOUR_API_KEY' },
     body: formData

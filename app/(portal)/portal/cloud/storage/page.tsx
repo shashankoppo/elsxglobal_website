@@ -275,12 +275,12 @@ export default function StorageManagementPage() {
           <Key className="h-4 w-4 text-signal shrink-0" />
           <div>
             <span className="text-text-muted-v4 text-[11px] block">S3 Compatible API Endpoint</span>
-            <span className="text-text-primary-v4 font-bold text-xs">https://r2.vaulthost.cloud</span>
+            <span className="text-text-primary-v4 font-bold text-xs">https://r2.elsxglobal.com</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => handleCopy('endpoint', 'https://r2.vaulthost.cloud')}
+            onClick={() => handleCopy('endpoint', 'https://r2.elsxglobal.com')}
             className="px-3 py-1.5 rounded-lg bg-ink-surface-2 border border-hairline text-text-secondary-v4 hover:text-text-primary-v4 transition-colors text-xs flex items-center gap-1.5"
           >
             {copiedKey === 'endpoint' ? <Check className="h-3.5 w-3.5 text-good" /> : <Copy className="h-3.5 w-3.5" />}

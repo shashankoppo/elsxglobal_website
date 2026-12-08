@@ -176,7 +176,7 @@ export default function InferencePage() {
                   <div className="w-3 h-3 rounded-full bg-green-500/20 border border-green-500/50"></div>
                 </div>
                 <pre className="text-sm font-mono text-gray-300">
-                  <code dangerouslySetInnerHTML={{ __html: `const res = await fetch('https://ai.vaulthost.cloud/inference/llama-3-70b', {\n  method: 'POST',\n  headers: {\n    'Authorization': 'Bearer vh_...', \n    'Content-Type': 'application/json'\n  },\n  body: JSON.stringify({\n    messages: [\n      { role: "system", content: "You are a helpful assistant." },\n      { role: "user", content: "Write a python script..." }\n    ],\n    stream: true\n  })\n});` }} />
+                  <code dangerouslySetInnerHTML={{ __html: `const res = await fetch('https://ai.elsxglobal.com/inference/llama-3-70b', {\n  method: 'POST',\n  headers: {\n    'Authorization': 'Bearer vh_...', \n    'Content-Type': 'application/json'\n  },\n  body: JSON.stringify({\n    messages: [\n      { role: "system", content: "You are a helpful assistant." },\n      { role: "user", content: "Write a python script..." }\n    ],\n    stream: true\n  })\n});` }} />
                 </pre>
               </div>
             </div>

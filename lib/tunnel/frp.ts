@@ -124,16 +124,16 @@ export class FRPClient {
    * @param tunnel Tunnel configuration details
    */
   generateFrpcConfig(tunnel: Tunnel): string {
-    const serverUrl = this.config.frp_server_url || process.env.FRP_SERVER_URL || 'http://frp.vaulthost.cloud:7400';
-    let serverHost = 'frp.vaulthost.cloud';
+    const serverUrl = this.config.frp_server_url || process.env.FRP_SERVER_URL || 'http://frp.elsxglobal.com:7400';
+    let serverHost = 'frp.elsxglobal.com';
     try {
       const parsed = new URL(serverUrl.startsWith('http') ? serverUrl : `http://${serverUrl}`);
       serverHost = parsed.hostname || serverHost;
     } catch {
-      serverHost = serverUrl.split(':')[0] || 'frp.vaulthost.cloud';
+      serverHost = serverUrl.split(':')[0] || 'frp.elsxglobal.com';
     }
 
-    const baseDomain = this.config.frp_base_domain || process.env.FRP_BASE_DOMAIN || 'tunnel.vaulthost.cloud';
+    const baseDomain = this.config.frp_base_domain || process.env.FRP_BASE_DOMAIN || 'tunnel.elsxglobal.com';
 
     if (tunnel.protocol === 'http' || tunnel.protocol === 'https') {
       return [
@@ -178,7 +178,7 @@ export class FRPClient {
     }
   ): Promise<FRPResponse<{ tunnel: Tunnel; configToml: string }>> {
     try {
-      const baseDomain = (await this.getConfigValue('frp_base_domain', 'FRP_BASE_DOMAIN')) || 'tunnel.vaulthost.cloud';
+      const baseDomain = (await this.getConfigValue('frp_base_domain', 'FRP_BASE_DOMAIN')) || 'tunnel.elsxglobal.com';
       const subdomain = (opts.subdomain || opts.name).toLowerCase().replace(/[^a-z0-9-]/g, '-');
       const token = crypto.randomBytes(16).toString('hex');
       const tunnelId = crypto.randomUUID();

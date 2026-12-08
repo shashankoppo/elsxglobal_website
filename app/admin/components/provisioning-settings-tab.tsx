@@ -367,7 +367,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
               type="text"
               value={settings.powerdns_url || ''}
               onChange={(e) => setSettings({ ...settings, powerdns_url: e.target.value })}
-              placeholder="http://ns1.vaulthost.cloud:8081"
+              placeholder="http://ns1.elsxglobal.com:8081"
               className="input-base text-[13px] py-1.5"
             />
           </div>
@@ -408,7 +408,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
               type="text"
               value={settings.minio_endpoint || ''}
               onChange={(e) => setSettings({ ...settings, minio_endpoint: e.target.value })}
-              placeholder="https://s3.vaulthost.cloud"
+              placeholder="https://s3.elsxglobal.com"
               className="input-base text-[13px] py-1.5"
             />
           </div>
@@ -461,7 +461,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
               type="text"
               value={settings.litellm_base_url || ''}
               onChange={(e) => setSettings({ ...settings, litellm_base_url: e.target.value })}
-              placeholder="https://ai.vaulthost.cloud"
+              placeholder="https://ai.elsxglobal.com"
               className="input-base text-[13px] py-1.5"
             />
           </div>
@@ -503,7 +503,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
                 type="text"
                 value={settings.frp_server_url || ''}
                 onChange={(e) => setSettings({ ...settings, frp_server_url: e.target.value })}
-                placeholder="https://frp.vaulthost.cloud:7000"
+                placeholder="https://frp.elsxglobal.com:7000"
                 className="input-base text-[13px] py-1.5"
               />
             </div>
@@ -513,7 +513,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
                 type="text"
                 value={settings.frp_base_domain || ''}
                 onChange={(e) => setSettings({ ...settings, frp_base_domain: e.target.value })}
-                placeholder="tunnel.vaulthost.cloud"
+                placeholder="tunnel.elsxglobal.com"
                 className="input-base text-[13px] py-1.5"
               />
             </div>
@@ -620,7 +620,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
               type="text"
               value={settings.coolify_base_url || ''}
               onChange={(e) => setSettings({ ...settings, coolify_base_url: e.target.value })}
-              placeholder="https://coolify.vaulthost.cloud"
+              placeholder="https://coolify.elsxglobal.com"
               className="input-base text-[13px] py-1.5"
             />
           </div>
@@ -661,7 +661,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
               type="text"
               value={settings.k3s_api_url || ''}
               onChange={(e) => setSettings({ ...settings, k3s_api_url: e.target.value })}
-              placeholder="https://k3s.vaulthost.cloud:6443"
+              placeholder="https://k3s.elsxglobal.com:6443"
               className="input-base text-[13px] py-1.5"
             />
           </div>
@@ -702,7 +702,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
               type="text"
               value={settings.workerd_api_url || ''}
               onChange={(e) => setSettings({ ...settings, workerd_api_url: e.target.value })}
-              placeholder="http://workers.vaulthost.cloud:8787"
+              placeholder="http://workers.elsxglobal.com:8787"
               className="input-base text-[13px] py-1.5"
             />
           </div>

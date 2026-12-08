@@ -59,7 +59,7 @@ export class N8nClient {
 
   private async getBaseUrl(): Promise<string> {
     const url = await this.getConfigValue('n8n_base_url', 'N8N_BASE_URL');
-    return (url || 'https://automation.vaulthost.cloud').replace(/\/+$/, '');
+    return (url || 'https://automation.elsxglobal.com').replace(/\/+$/, '');
   }
 
   private async getApiKey(): Promise<string | undefined> {

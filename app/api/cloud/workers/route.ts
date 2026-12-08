@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
 
     if (action === 'deploy_worker') {
       const name = worker?.name || body.name;
-      const route = worker?.route || body.route || body.routes || 'api.vaulthost.cloud/*';
+      const route = worker?.route || body.route || body.routes || 'api.elsxglobal.com/*';
       const scriptCode = worker?.scriptCode || worker?.script || code || body.script || '// VaultHost edge worker';
 
       if (!name || !route) {

@@ -34,7 +34,7 @@ import { readFileSync } from "fs";
 
 const s3 = new S3Client({
   region: "auto",
-  endpoint: "https://r2.vaulthost.cloud",
+  endpoint: "https://r2.elsxglobal.com",
   credentials: {
     accessKeyId: process.env.VH_R2_ACCESS_KEY_ID!,
     secretAccessKey: process.env.VH_R2_SECRET_ACCESS_KEY!,
@@ -57,7 +57,7 @@ const response = await s3.send(new PutObjectCommand({
 console.log("Uploaded successfully. ETag:", response.ETag);`;
         }
         if (lang === 'curl') {
-          return `curl -X PUT "https://r2.vaulthost.cloud/${bucket}/${key}" \\
+          return `curl -X PUT "https://r2.elsxglobal.com/${bucket}/${key}" \\
   -H "Authorization: AWS4-HMAC-SHA256 Credential=vh_live_9f83.../20260928/auto/s3/aws4_request..." \\
   -H "Content-Type: application/pdf" \\
   -H "x-amz-content-sha256: UNSIGNED-PAYLOAD" \\
@@ -69,7 +69,7 @@ from botocore.config import Config
 
 s3 = boto3.client(
     's3',
-    endpoint_url='https://r2.vaulthost.cloud',
+    endpoint_url='https://r2.elsxglobal.com',
     aws_access_key_id='vh_live_9f83a8b27c1094ea',
     aws_secret_access_key='vh_sec_e830192a...',
     config=Config(signature_version='s3v4')
@@ -100,7 +100,7 @@ func main() {
     customResolver := aws.EndpointResolverWithOptionsFunc(
         func(service, region string, options ...interface{}) (aws.Endpoint, error) {
             return aws.Endpoint{
-                URL:           "https://r2.vaulthost.cloud",
+                URL:           "https://r2.elsxglobal.com",
                 SigningRegion: "auto",
             }, nil
         })
@@ -129,7 +129,7 @@ func main() {
 
 const s3 = new S3Client({
   region: "auto",
-  endpoint: "https://r2.vaulthost.cloud",
+  endpoint: "https://r2.elsxglobal.com",
   credentials: {
     accessKeyId: process.env.VH_R2_ACCESS_KEY_ID!,
     secretAccessKey: process.env.VH_R2_SECRET_ACCESS_KEY!,
@@ -145,14 +145,14 @@ const response = await s3.send(new GetObjectCommand({
 const dataStream = response.Body;`;
         }
         if (lang === 'curl') {
-          return `curl -X GET "https://r2.vaulthost.cloud/${bucket}/${key}" \\
+          return `curl -X GET "https://r2.elsxglobal.com/${bucket}/${key}" \\
   -H "Authorization: AWS4-HMAC-SHA256 ..." \\
   --output downloaded-file.pdf`;
         }
         if (lang === 'python') {
           return `import boto3
 
-s3 = boto3.client('s3', endpoint_url='https://r2.vaulthost.cloud')
+s3 = boto3.client('s3', endpoint_url='https://r2.elsxglobal.com')
 response = s3.get_object(Bucket='${bucket}', Key='${key}')
 content = response['Body'].read()
 print(f"Downloaded {len(content)} bytes without egress charges")`;
@@ -169,7 +169,7 @@ print(f"Downloaded {len(content)} bytes without egress charges")`;
 
 const s3 = new S3Client({
   region: "auto",
-  endpoint: "https://r2.vaulthost.cloud",
+  endpoint: "https://r2.elsxglobal.com",
   credentials: { ... }
 });
 
@@ -182,7 +182,7 @@ const { Contents, KeyCount } = await s3.send(new ListObjectsV2Command({
 console.log(\`Found \${KeyCount} objects in \${bucket}\`);`;
         }
         if (lang === 'curl') {
-          return `curl -X GET "https://r2.vaulthost.cloud/${bucket}?list-type=2&prefix=uploads/&max-keys=100" \\
+          return `curl -X GET "https://r2.elsxglobal.com/${bucket}?list-type=2&prefix=uploads/&max-keys=100" \\
   -H "Authorization: AWS4-HMAC-SHA256 ..."`;
         }
         if (lang === 'python') {
@@ -202,7 +202,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const s3 = new S3Client({
   region: "auto",
-  endpoint: "https://r2.vaulthost.cloud",
+  endpoint: "https://r2.elsxglobal.com",
   credentials: { ... }
 });
 
@@ -218,7 +218,7 @@ console.log("Direct browser upload URL:", presignedUploadUrl);`;
         if (lang === 'curl') {
           return `# Step 1: Request presigned URL from backend
 # Step 2: Directly upload binary from client browser:
-curl -X PUT "https://r2.vaulthost.cloud/${bucket}/${key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=900..." \\
+curl -X PUT "https://r2.elsxglobal.com/${bucket}/${key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=900..." \\
   --upload-file local-file.pdf`;
         }
         if (lang === 'python') {
@@ -284,7 +284,7 @@ req, err := presignClient.PresignPutObject(context.TODO(), &s3.PutObjectInput{
         };
       } else {
         resBody = {
-          presignedUrl: `https://r2.vaulthost.cloud/${bucket}/${key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=vh_live...&X-Amz-Expires=900`,
+          presignedUrl: `https://r2.elsxglobal.com/${bucket}/${key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=vh_live...&X-Amz-Expires=900`,
           expiresInSeconds: 900,
           authorizedAction: "s3:PutObject",
           directBrowserUploadAllowed: true
@@ -408,7 +408,7 @@ req, err := presignClient.PresignPutObject(context.TODO(), &s3.PutObjectInput{
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[11px] text-signal font-mono break-all sm:break-normal">Endpoint: https://r2.vaulthost.cloud</span>
+            <span className="text-[11px] text-signal font-mono break-all sm:break-normal">Endpoint: https://r2.elsxglobal.com</span>
             <button
               onClick={handleCopy}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs bg-ink-surface border border-hairline text-text-secondary-v4 hover:text-signal transition-colors"

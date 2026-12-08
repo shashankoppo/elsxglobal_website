@@ -25,7 +25,7 @@ let fallbackTunnels: Tunnel[] = [];
 
 function generateFrpcConfig(tunnelName: string, protocol: string, token: string, subdomain?: string): string {
   return `[common]
-server_addr = ingress.vaulthost.cloud
+server_addr = ingress.elsxglobal.com
 server_port = 7000
 token = ${token}
 
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
           protocol: t.protocol || 'http',
           subdomain: t.subdomain || t.name,
           target: t.target || 'http://localhost:8080',
-          publicUrl: t.public_url || `https://${t.subdomain || t.name}.vaulthost.cloud`,
+          publicUrl: t.public_url || `https://${t.subdomain || t.name}.elsxglobal.com`,
           token: t.token,
           createdAt: t.created_at,
           connectedAt: t.connected_at || t.created_at,
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
 
       const token = crypto.randomUUID();
       const finalSubdomain = subdomain || finalName.toLowerCase().replace(/[^a-z0-9-]/g, '-');
-      const publicUrl = `https://${finalSubdomain}.vaulthost.cloud`;
+      const publicUrl = `https://${finalSubdomain}.elsxglobal.com`;
       const frpcConfig = generateFrpcConfig(finalName, protocol, token, finalSubdomain);
 
       const actionIntent: ActionIntent = {

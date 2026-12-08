@@ -26,7 +26,7 @@ export function R2BucketExplorer() {
   const handleGenerateUrl = (file: any) => {
     setSelectedFile(file);
     const fakeToken = Math.random().toString(36).substring(2, 15);
-    setPresignedUrl(`https://${bucketName}.r2.vaulthost.cloud/${file.name}?X-Amz-Expires=${ttlMinutes * 60}&token=${fakeToken}`);
+    setPresignedUrl(`https://${bucketName}.r2.elsxglobal.com/${file.name}?X-Amz-Expires=${ttlMinutes * 60}&token=${fakeToken}`);
   };
 
   const handleSimulatedUpload = () => {

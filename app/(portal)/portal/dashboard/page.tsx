@@ -42,6 +42,23 @@ export default function PortalDashboardPage() {
           supabase.from('hosting_invoices').select('*, hosting_orders(*)').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(5),
           supabase.from('support_tickets').select('*').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(5),
         ]);
+        const { data: openOrders } = await supabase
+          .from('hosting_orders')
+          .select('id, plan_name, status, domain, created_at')
+          .eq('user_id', authData.user.id)
+          .order('created_at', { ascending: false })
+          .limit(10);
+        const serviceOrderIds = new Set((s.data || []).map((row: { order_id?: string }) => row.order_id).filter(Boolean));
+        const orderCards = (openOrders || [])
+          .filter((o: { id: string; status: string }) => !serviceOrderIds.has(o.id) && !['cancelled', 'refunded'].includes(o.status))
+          .map((o: { id: string; plan_name: string; status: string; domain?: string; created_at: string }) => ({
+            id: o.id,
+            plan_name: o.plan_name,
+            status: o.status,
+            domain: o.domain || 'Awaiting activation',
+            created_at: o.created_at,
+          }));
+        s = { data: [...orderCards, ...(s.data || [])] };
       } catch (err) {
         console.error('Failed to fetch dashboard data:', err);
         s = { data: [] };
@@ -188,7 +205,7 @@ export default function PortalDashboardPage() {
           ) : (
             <div className="space-y-2">
               {services.slice(0, 5).map((s) => (
-                <Link key={s.id} href={`/portal/service/${s.id}`} className="group flex items-center justify-between text-sm hover:bg-ink-surface p-2.5 sm:p-3 rounded-xl border border-transparent hover:border-hairline transition-all gap-2">
+                <Link key={s.id} href={['pending', 'pending_payment', 'processing'].includes(s.status) ? '/portal/service' : `/portal/service/${s.id}`} className="group flex items-center justify-between text-sm hover:bg-ink-surface p-2.5 sm:p-3 rounded-xl border border-transparent hover:border-hairline transition-all gap-2">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg bg-background flex items-center justify-center border border-hairline shadow-sm shrink-0">
                       <Globe className="h-4 w-4 sm:h-5 sm:w-5 text-text-secondary-v4 group-hover:text-signal transition-colors" />

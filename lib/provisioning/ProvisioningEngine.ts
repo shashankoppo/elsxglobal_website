@@ -210,7 +210,7 @@ export class ProvisioningEngine {
       service.hostname ||
       service.domain ||
       order.domain ||
-      `srv-${serviceId.slice(0, 8)}.vaulthost.cloud`;
+      `srv-${serviceId.slice(0, 8)}.elsxglobal.com`;
 
     const sshKey = orderNotes.ssh_public_key || service.ssh_public_key || undefined;
     const osTemplate = orderNotes.os_selection || order.os_selection || service.os_template || 'ubuntu-22.04';

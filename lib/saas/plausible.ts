@@ -61,7 +61,7 @@ export class PlausibleClient {
 
   private async getBaseUrl(): Promise<string> {
     const url = await this.getConfigValue('plausible_base_url', 'PLAUSIBLE_BASE_URL');
-    return (url || 'https://analytics.vaulthost.cloud').replace(/\/+$/, '');
+    return (url || 'https://analytics.elsxglobal.com').replace(/\/+$/, '');
   }
 
   private async getApiKey(): Promise<string | undefined> {
@@ -182,7 +182,7 @@ export class PlausibleClient {
   }
 
   generateSnippet(domain: string): string {
-    const baseUrl = 'https://analytics.vaulthost.cloud';
+    const baseUrl = 'https://analytics.elsxglobal.com';
     return `<script defer data-domain="${domain}" src="${baseUrl}/js/script.js"></script>`;
   }
 }

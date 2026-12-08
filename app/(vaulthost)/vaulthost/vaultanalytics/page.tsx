@@ -68,7 +68,7 @@ export default function VaultAnalyticsPage() {
                   </ul>
                 </div>
                 <div className="p-4 rounded-xl bg-ink-surface-2 border border-hairline font-mono text-xs text-text-muted-v4 truncate">
-                  &lt;script defer data-domain=&quot;yourdomain.com&quot; src=&quot;https://analytics.vaulthost.cloud/js/script.js&quot;&gt;&lt;/script&gt;
+                  &lt;script defer data-domain=&quot;yourdomain.com&quot; src=&quot;https://analytics.elsxglobal.com/js/script.js&quot;&gt;&lt;/script&gt;
                 </div>
               </div>
             </ScrollReveal>

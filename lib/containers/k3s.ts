@@ -206,7 +206,7 @@ export class K3sClient {
       const image = values.image || `${chartName}:latest`;
       const port = Number(values.port || 80);
       const replicas = Number(values.replicas || 1);
-      const host = values.host || `${appName}.${namespace}.vaulthost.cloud`;
+      const host = values.host || `${appName}.${namespace}.elsxglobal.com`;
 
       // 1. Create / update Deployment
       const deploymentManifest = {

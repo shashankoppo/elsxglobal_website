@@ -439,7 +439,7 @@ export default function SslPage() {
                   <td className="py-3 px-4 font-medium text-text-primary-v4">Dedicated Anycast IP</td>
                   <td className="py-3 px-4 text-text-muted-v4">Shared Edge Pool</td>
                   <td className="py-3 px-4 text-text-muted-v4">Shared Edge Pool</td>
-                  <td className="py-3 px-4 text-purple-300">Dedicated IPv4 &amp; IPv6 Pool</td>
+                  <td className="py-3 px-4 text-purple-300">Static IPv4 add-on</td>
                 </tr>
                 <tr>
                   <td className="py-3 px-4 font-medium text-text-primary-v4">HSTS Preloading &amp; Custom Ciphers</td>

@@ -78,7 +78,7 @@ const DEFAULT_COMPARE_PLANS: HostingPlan[] = [
     ram: '4 GB',
     storage: '80 GB NVMe',
     bandwidth: '3 TB',
-    features: ['Full Root Access', 'KVM Virtualization', 'Dedicated IPv4 + IPv6', '1-Click Snapshots', 'Mumbai Datacenter', 'DDoS Protection'],
+    features: ['Full Root Access', 'KVM Virtualization', 'Static IPv4 add-on', '1-Click Snapshots', 'Mumbai Datacenter', 'DDoS Protection'],
     specs: { cpu: 2, ram: 4 },
     is_popular: false,
     is_active: true,

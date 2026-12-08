@@ -517,7 +517,9 @@ runcmd:
         {/* Direct Access Bar */}
         <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-8 pt-6 border-t border-hairline">
           <div>
-            <p className="text-[11px] text-text-muted-v4 uppercase tracking-wider font-semibold mb-1">Public IPv4 / Port</p>
+            <p className="text-[11px] text-text-muted-v4 uppercase tracking-wider font-semibold mb-1">
+              {(service.specs_json as { static_ip?: boolean } | null)?.static_ip ? 'Static IPv4 add-on' : 'Address (not static unless add-on)'}
+            </p>
             <div className="flex items-center gap-2">
               <p className="font-mono text-sm text-text-primary-v4">
                 {ipAddr ? `${ipAddr}:${sshPort}` : 'Not assigned yet'}

@@ -228,7 +228,9 @@ export class ProvisioningEngine {
     });
 
     if (result.success) {
-      const ipAddress = result.data?.ip || service.ip_address || null;
+      const addonIds = Array.isArray(orderNotes.addons) ? orderNotes.addons.map((id: unknown) => String(id)) : [];
+      const staticIp = addonIds.some((id) => /static|dedicated-ip|dedicated_ip/i.test(id));
+      const ipAddress = staticIp ? (result.data?.ip || service.ip_address || null) : null;
       const sshPort = result.data?.ssh_port || service.ssh_port || 22;
       const username = result.data?.username || service.username || (adapter.id === 'proxmox' ? 'vaultuser' : 'root');
       const password = result.data?.password || service.password || null;
@@ -261,6 +263,8 @@ export class ProvisioningEngine {
           vcpu,
           ram_gb: specs.ramGb,
           disk_gb: specs.diskGb,
+          static_ip: staticIp,
+          connectivity_ip: staticIp ? null : (result.data?.ip || null),
         },
         access_endpoints: accessEndpoints,
         updated_at: new Date().toISOString(),

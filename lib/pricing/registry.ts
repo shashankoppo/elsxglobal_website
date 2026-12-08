@@ -90,7 +90,7 @@ export const PRICING_REGISTRY: Record<string, PricingPlan> = {
       '8 vCPU Cores',
       '16 GB DDR5 RAM',
       '320 GB NVMe Storage',
-      'Dedicated IPv4',
+      'Static IPv4 add-on',
       'DDoS Protection',
       '24/7 Priority Support',
     ],

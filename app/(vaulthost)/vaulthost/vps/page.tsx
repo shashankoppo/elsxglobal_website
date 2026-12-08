@@ -384,9 +384,9 @@ export default function VpsHostingPage() {
               <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
                 <Globe className="h-5 w-5" />
               </div>
-              <h3 className="text-base font-semibold text-text-primary-v4 mb-2">Dedicated IPv4 + Routed /64 IPv6</h3>
+              <h3 className="text-base font-semibold text-text-primary-v4 mb-2">Static IPv4 is an add-on</h3>
               <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                Clean, unblacklisted static IPv4 addresses paired with a dedicated /64 IPv6 block per instance. Custom reverse DNS (rDNS) configurable from UI.
+                A server does not include a reserved static IPv4. Add the Dedicated IP add-on when you need an address that stays yours for SSL, mail, or direct access.
               </p>
             </PanelCard>
           </div>

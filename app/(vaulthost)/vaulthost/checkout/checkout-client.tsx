@@ -78,6 +78,7 @@ export function CheckoutClient() {
   const [proofUrl, setProofUrl] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [purchasesPaused, setPurchasesPaused] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [fulfilledImmediately, setFulfilledImmediately] = useState(false);
@@ -93,6 +94,18 @@ export function CheckoutClient() {
   const includeGst = true;
   const [useCredits, setUseCredits] = useState(false);
   const [walletBalanceInr, setWalletBalanceInr] = useState(0);
+
+  useEffect(() => {
+    fetch('/api/checkout/availability', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data && data.open === false) {
+          setPurchasesPaused(true);
+          setError(data.message || 'We are not onboarding new customers for a while. Please try again later.');
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const init = async () => {
@@ -819,7 +832,7 @@ export function CheckoutClient() {
               <button
                 type="button"
                 onClick={handlePaymentSubmit}
-                disabled={submitting}
+                disabled={submitting || purchasesPaused}
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-good text-black font-semibold disabled:opacity-50"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
@@ -830,6 +843,7 @@ export function CheckoutClient() {
                 type="button"
                 onClick={handlePaymentSubmit}
                 disabled={
+                  purchasesPaused ||
                   methodsLoading ||
                   !paymentMethod ||
                   submitting ||

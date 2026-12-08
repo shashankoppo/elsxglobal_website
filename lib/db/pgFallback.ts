@@ -300,6 +300,9 @@ export async function ensureSiteSettingsTable(): Promise<{ ok: boolean; detail?:
           CONSTRAINT site_settings_single_row CHECK (id = 1)
         );
 
+        ALTER TABLE public.site_settings
+          ADD COLUMN IF NOT EXISTS new_customer_purchases_open boolean NOT NULL DEFAULT true;
+
         ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
         GRANT ALL ON TABLE public.site_settings TO postgres, service_role, authenticator;
         GRANT SELECT ON TABLE public.site_settings TO anon, authenticated;

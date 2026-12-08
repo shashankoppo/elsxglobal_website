@@ -79,6 +79,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
+    const supabaseDbEarly = supabaseServiceKey
+      ? createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } })
+      : supabase;
+    const { newCustomerPurchaseBlock } = await import('@/lib/billing/onboarding');
+    const pauseMessage = await newCustomerPurchaseBlock(supabaseDbEarly, authUser.id);
+    if (pauseMessage) {
+      return NextResponse.json({ error: pauseMessage, code: 'ONBOARDING_PAUSED' }, { status: 403 });
+    }
+
     const supabaseDb = supabaseServiceKey
       ? createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } })
       : supabase;

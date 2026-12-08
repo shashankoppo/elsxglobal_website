@@ -592,6 +592,18 @@ export function SiteSettingsTab({ showToast }: { showToast: (t: 'success' | 'err
     <div className="w-full max-w-5xl">
       <div className="flex items-center justify-between mb-6"><div><h1 className="text-2xl font-semibold tracking-tight text-white">Site Settings</h1><p className="text-sm text-zinc-500">Organization metadata and trust badge management</p></div><Settings className="h-6 w-6 text-signal" /></div>
       <div className="v4-panel bg-zinc-900/50 rounded-2xl p-6 mb-6">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h3 className="font-semibold">New customer purchases</h3>
+            <p className="text-xs text-zinc-500 mt-1">Accounts can still be created. When this is off, a first purchase stops with a “not onboarding right now” message. Customers who already paid can buy again.</p>
+          </div>
+          <ToggleSwitch
+            checked={settings.new_customer_purchases_open !== false}
+            onChange={(v) => setSettings({ ...settings, new_customer_purchases_open: v })}
+          />
+        </div>
+      </div>
+      <div className="v4-panel bg-zinc-900/50 rounded-2xl p-6 mb-6">
         <h3 className="font-semibold mb-4">Organization Metadata</h3>
         <div className="grid sm:grid-cols-2 gap-4">
           <div><label className="text-sm font-medium mb-1.5 block">Organization Name</label><input type="text" value={settings.org_name || ''} onChange={(e) => setSettings({ ...settings, org_name: e.target.value })} className="input-base" /></div>

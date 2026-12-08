@@ -37,16 +37,71 @@ function assertSafeIdentifier(name: string): string {
   return `"${name}"`;
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientDbConnectError(err: unknown): boolean {
+  const e = err as { code?: string; message?: string };
+  const code = String(e?.code || '');
+  const msg = String(e?.message || err || '');
+  return (
+    code === 'EAI_AGAIN' ||
+    code === 'ENOTFOUND' ||
+    code === 'ECONNREFUSED' ||
+    code === 'ETIMEDOUT' ||
+    code === 'ECONNRESET' ||
+    /getaddrinfo EAI_AGAIN|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ECONNRESET/i.test(msg)
+  );
+}
+
+/**
+ * Compose service name is `db` (stable on the project network).
+ * container_name `supabase-db` is legacy and flaky under Coolify multi-network DNS (EAI_AGAIN).
+ * Always prefer `@db` first; only keep `@supabase-db` as a last-resort alternate.
+ */
+function expandDbUrl(url: string): { preferred: string[]; lastResort: string[] } {
+  const preferred: string[] = [];
+  const lastResort: string[] = [];
+  if (url.includes('@supabase-db:') || url.includes('@supabase-db/')) {
+    preferred.push(url.replace(/@supabase-db(?=[:/])/g, '@db'));
+    lastResort.push(url);
+  } else if (url.includes('@db:') || url.includes('@db/')) {
+    preferred.push(url);
+  } else {
+    preferred.push(url);
+  }
+  return { preferred, lastResort };
+}
+
 export function getCandidateDatabaseUrls(): string[] {
   const dbPass = process.env.POSTGRES_PASSWORD || 'postgres_standalone_pwd_2026';
-  const candidates = [
+  const raw = [
     process.env.DATABASE_URL,
     process.env.SUPABASE_DB_URL,
     process.env.POSTGRES_URL,
     `postgresql://postgres:${dbPass}@db:5432/postgres`,
-    `postgresql://postgres:${dbPass}@supabase-db:5432/postgres`,
-  ];
-  return candidates.filter((u): u is string => Boolean(u && !u.includes('placeholder')));
+  ].filter((u): u is string => Boolean(u && !u.includes('placeholder')));
+
+  const seen = new Set<string>();
+  const preferred: string[] = [];
+  const lastResort: string[] = [];
+
+  for (const url of raw) {
+    const expanded = expandDbUrl(url);
+    for (const variant of expanded.preferred) {
+      if (seen.has(variant)) continue;
+      seen.add(variant);
+      preferred.push(variant);
+    }
+    for (const variant of expanded.lastResort) {
+      if (seen.has(variant)) continue;
+      seen.add(variant);
+      lastResort.push(variant);
+    }
+  }
+
+  return [...preferred, ...lastResort];
 }
 
 export function isPostgrestUnavailable(errOrRes: any): boolean {
@@ -55,8 +110,23 @@ export function isPostgrestUnavailable(errOrRes: any): boolean {
   const msg = String(errOrRes.message || errOrRes?.error?.message || errOrRes || '');
   return (
     code.startsWith('PGRST00') ||
-    /schema cache|PGRST00|503 Service Unavailable|HTTP 503|fetch failed|ECONNREFUSED/i.test(msg)
+    /schema cache|PGRST00|503 Service Unavailable|HTTP 503|fetch failed|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|ETIMEDOUT|TypeError:\s*fetch/i.test(
+      msg
+    )
   );
+}
+
+/** Safe message for admin/API clients — never includes Docker hostnames or PG internals. */
+export function publicDbErrorMessage(err: unknown): string {
+  const msg = String((err as { message?: string })?.message || err || '');
+  if (
+    /getaddrinfo|EAI_AGAIN|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ECONNRESET|fetch failed|Direct PostgreSQL|supabase-db|api-gw|:5432|password authentication|relation |column /i.test(
+      msg
+    )
+  ) {
+    return 'Database temporarily unreachable. Wait a few seconds and retry.';
+  }
+  return msg || 'Internal Server Error';
 }
 
 export async function withPgClient<T>(fn: (client: any) => Promise<T>): Promise<T> {
@@ -65,31 +135,43 @@ export async function withPgClient<T>(fn: (client: any) => Promise<T>): Promise<
   const Client = pg.default?.Client || pg.Client;
   const urls = getCandidateDatabaseUrls();
   let lastError: any = null;
+  const maxAttemptsPerUrl = 3;
 
   for (const connectionString of urls) {
-    const client = new Client({
-      connectionString,
-      connectionTimeoutMillis: 4000,
-      ssl:
-        connectionString.includes('sslmode=require') ||
-        connectionString.includes('supabase.co') ||
-        connectionString.includes('aws.')
-          ? { rejectUnauthorized: false }
-          : undefined,
-    });
-    try {
-      await client.connect();
+    for (let attempt = 1; attempt <= maxAttemptsPerUrl; attempt++) {
+      const client = new Client({
+        connectionString,
+        connectionTimeoutMillis: 4000,
+        ssl:
+          connectionString.includes('sslmode=require') ||
+          connectionString.includes('supabase.co') ||
+          connectionString.includes('aws.')
+            ? { rejectUnauthorized: false }
+            : undefined,
+      });
       try {
-        return await fn(client);
-      } finally {
+        await client.connect();
+        try {
+          return await fn(client);
+        } finally {
+          await client.end().catch(() => {});
+        }
+      } catch (err: any) {
+        lastError = err;
         await client.end().catch(() => {});
+        if (!isTransientDbConnectError(err) || attempt === maxAttemptsPerUrl) {
+          break;
+        }
+        // Docker embedded DNS often returns EAI_AGAIN under brief load — backoff + retry.
+        await sleep(100 * attempt);
       }
-    } catch (err: any) {
-      lastError = err;
     }
   }
 
-  throw lastError || new Error('Direct PostgreSQL connection unavailable');
+  // Never leak internal hostnames / DNS codes to callers that may surface them in UI.
+  const safe = new Error('Direct PostgreSQL connection unavailable');
+  (safe as any).cause = lastError;
+  throw safe;
 }
 
 let lastRepairAttempt = 0;

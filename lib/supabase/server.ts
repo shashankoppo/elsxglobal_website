@@ -55,9 +55,16 @@ import { cookies } from 'next/headers';
 import type { NextRequest } from 'next/server';
 import { getAuthCookieOptions } from '@/lib/supabase/auth-cookie';
 
-const getUrl = () =>
-  // Prefer internal gateway; avoid public NEXT_PUBLIC hairpin inside Docker.
-  process.env.SUPABASE_URL || 'http://api-gw:8000';
+const getUrl = () => {
+  // Prefer internal gateway; never hairpin through the public site from inside Docker.
+  // Coolify sometimes copies NEXT_PUBLIC_SUPABASE_URL into SUPABASE_URL — reject that.
+  const raw = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  if (raw && /elsxglobal\.com/i.test(raw)) {
+    return 'http://api-gw:8000';
+  }
+  if (raw) return raw;
+  return 'http://api-gw:8000';
+};
 
 const getAnonKey = () =>
   (process.env.ANON_KEY && !process.env.ANON_KEY.includes('placeholder')

@@ -265,6 +265,7 @@ export async function POST(request: Request) {
       process.env.SUPABASE_DB_URL,
       process.env.POSTGRES_URL,
       `postgresql://postgres:${dbPassword}@db:5432/postgres`,
+      // Prefer Compose service name `db`; supabase-db container_name is last-resort only
       `postgresql://postgres:${dbPassword}@supabase-db:5432/postgres`,
       `postgresql://postgres:${dbPassword}@10.0.7.2:5432/postgres`,
       `postgresql://postgres:${dbPassword}@172.17.0.1:5432/postgres`,

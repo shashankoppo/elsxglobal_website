@@ -54,6 +54,13 @@ services:
       ]
     expose:
       - "${POSTGRES_PORT:-5432}"
+    networks:
+      default:
+        # Service name is `db`; container_name is supabase-db. Alias both so
+        # Coolify/env DATABASE_URL variants keep resolving under Docker DNS flakes.
+        aliases:
+          - db
+          - supabase-db
 
   # ── 2. Supabase Auth (GoTrue) ─────────────────────────────────
   auth:
@@ -261,9 +268,12 @@ services:
       NODE_ENV: production
       PORT: 80
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      # Compose service name `db` only — container_name supabase-db causes Coolify DNS EAI_AGAIN.
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@db:5432/postgres
+      # Browser build-arg (public HTTPS in prod). Server code must NOT use this for service clients.
       NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-http://api-gw:8000}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-${ANON_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzMyMDAwMDAwLCJleHAiOjIwNDc1NjQ4MDB9.u46bXnr3d1siODG_oAQx9izfi2MwZjNSzvHHeq-lbAY}}
+      # Internal Docker DNS for admin/API/service-role clients (never the public domain).
       SUPABASE_URL: http://api-gw:8000
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-${SERVICE_ROLE_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoic3VwYWJhc2UiLCJpYXQiOjE3MzIwMDAwMDAsImV4cCI6MjA0NzU2NDgwMH0.cch63X_YwGR7pgYfqc_D2ui-AqrzU4dNYApYKAydJhI}}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://www.elsxglobal.com}

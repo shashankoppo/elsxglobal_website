@@ -1,9 +1,6 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
-import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import crypto from 'crypto';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
@@ -33,6 +30,7 @@ import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { CORE_HOSTING_PLANS } from '@/lib/data/all-plans';
 import { CLOUD_PRICING } from '@/lib/data/cloud-pricing';
 import { getAnnualPricing } from '@/lib/billing/pricingMath';
+import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
 import {
   isPostgrestUnavailable,
   healPostgrestSchema,
@@ -41,28 +39,42 @@ import {
   pgUpsertRow,
   pgDeleteById,
   withPgClient,
+  publicDbErrorMessage,
 } from '@/lib/db/pgFallback';
 
 async function resilientSingleSetting(supabaseAdmin: any, table: string) {
-  const { data, error } = await supabaseAdmin.from(table).select('*').eq('id', 1).maybeSingle();
-  if (!error) return data || {};
-  if (isPostgrestUnavailable(error)) {
-    healPostgrestSchema().catch(() => {});
-    return (await pgGetSingleRow(table, 1)) || {};
+  let lastError: any = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const { data, error } = await supabaseAdmin.from(table).select('*').eq('id', 1).maybeSingle();
+    if (!error) return data || {};
+    lastError = error;
+    if (!isPostgrestUnavailable(error)) return data || {};
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 150));
   }
-  return data || {};
+  healPostgrestSchema().catch(() => {});
+  try {
+    return (await pgGetSingleRow(table, 1)) || {};
+  } catch (pgErr) {
+    throw lastError || pgErr;
+  }
 }
 
 async function resilientUpsertSetting(supabaseAdmin: any, table: string, settings: Record<string, any>) {
   const row = { id: 1, ...(settings || {}), updated_at: new Date().toISOString() };
-  const { error } = await supabaseAdmin.from(table).upsert(row, { onConflict: 'id' });
-  if (!error) return;
-  if (isPostgrestUnavailable(error)) {
-    healPostgrestSchema().catch(() => {});
-    await pgUpsertRow(table, row, 'id');
-    return;
+  let lastError: any = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const { error } = await supabaseAdmin.from(table).upsert(row, { onConflict: 'id' });
+    if (!error) return;
+    lastError = error;
+    if (!isPostgrestUnavailable(error)) throw error;
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 150));
   }
-  throw error;
+  healPostgrestSchema().catch(() => {});
+  try {
+    await pgUpsertRow(table, row, 'id');
+  } catch (pgErr) {
+    throw lastError || pgErr;
+  }
 }
 
 async function resilientList(supabaseAdmin: any, table: string, orderCol = 'created_at', ascending = false, limit?: number) {
@@ -128,43 +140,16 @@ export async function POST(request: Request) {
     const payload = await request.json();
     const { action } = payload;
 
-    const cookieStore = cookies();
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!supabaseUrl || !supabaseServiceKey || !supabaseAnonKey) {
+    // Server-side clients MUST use internal SUPABASE_URL (api-gw), never the public
+    // NEXT_PUBLIC hairpin — that path flakes and forces a direct-PG fallback to supabase-db.
+    let supabase;
+    let supabaseAdmin;
+    try {
+      supabase = createUserScopedClient();
+      supabaseAdmin = createServiceClient();
+    } catch {
       return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
     }
-
-    const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
-      cookieOptions: {
-        name: 'elsxglobal-auth-token',
-      },
-      cookies: {
-        getAll() {
-          const all = cookieStore.getAll();
-          const hasAuthToken = all.some((c) => c.name.startsWith('elsxglobal-auth-token'));
-          if (!hasAuthToken) {
-            const legacy = all.filter(
-              (c) =>
-                c.name.startsWith('sb-elsxglobal-auth-token') ||
-                c.name.startsWith('sb-api-gw-auth-token')
-            );
-            if (legacy.length > 0) {
-              return [
-                ...all,
-                ...legacy.map((c) => ({
-                  name: c.name.replace(/^sb-(elsxglobal|api-gw)-auth-token/, 'elsxglobal-auth-token'),
-                  value: c.value,
-                })),
-              ];
-            }
-          }
-          return all;
-        },
-      },
-    });
 
     // Auth decisions use getUser() ONLY — never unsigned JWT payload decode (AGENTS.md 2.1).
     const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -177,8 +162,6 @@ export async function POST(request: Request) {
     // D-05: privilege ONLY from app_metadata (GoTrue admin API). Never admin_users.role alone.
     const isMasterAdmin = isMasterAdminFromAppMetadata(user);
     let staffRole: AdminRole = resolveAdminRoleFromAppMetadata(user);
-
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
     if (staffRole === 'none') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -2064,6 +2047,6 @@ export async function POST(request: Request) {
 
   } catch (err: any) {
     console.error('Admin API Error:', err);
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: publicDbErrorMessage(err) }, { status: 500 });
   }
 }

@@ -32,7 +32,7 @@ export default function VaultDNSPage() {
                 <div className="text-xs sm:text-sm text-gray-400">Uptime SLA</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl sm:text-3xl lg:text-4xl font-light text-white mb-2 v4-display">300+</div>
+                <div className="text-2xl sm:text-3xl lg:text-4xl font-light text-white mb-2 v4-display">regional</div>
                 <div className="text-xs sm:text-sm text-gray-400">Anycast PoPs</div>
               </div>
               <div className="text-center">

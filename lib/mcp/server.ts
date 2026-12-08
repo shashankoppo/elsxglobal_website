@@ -52,7 +52,7 @@ export const VAULTHOST_MCP_TOOLS: McpToolDefinition[] = [
   // 2. vaulthost_workers_deploy
   {
     name: 'vaulthost_workers_deploy',
-    description: 'Deploy or manage serverless V8 edge compute workers across 300+ global PoPs.',
+    description: 'Deploy or manage workers on a paid VaultHost plan. A global PoP count is not verified.',
     riskTier: 2,
     targetService: 'compute',
     inputSchema: {

@@ -15,7 +15,7 @@ export default function VaultWorkersPage() {
       <PageHeroV4 
         eyebrow="VaultWorkers"
         title={<>Run Code at the <span className="text-signal">Edge</span> — Not the Data Center</>}
-        description="Deploy JavaScript, TypeScript, Python, and Rust functions that execute within milliseconds of your users — at 300+ locations globally. Zero cold starts. Zero servers to manage."
+        description="Deploy JavaScript, TypeScript, Python, and Rust functions that execute within milliseconds of your users — at regional locations globally. Zero cold starts. Zero servers to manage."
       />
 
       {/* Stats Bar */}
@@ -27,7 +27,7 @@ export default function VaultWorkersPage() {
               <div className="text-xs sm:text-sm text-text-muted-v4">Latency</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">300+</div>
+              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">regional</div>
               <div className="text-xs sm:text-sm text-text-muted-v4">Edge Locations</div>
             </div>
             <div>
@@ -75,14 +75,14 @@ export default function VaultWorkersPage() {
               <PanelCard className="v4-panel h-full flex flex-col p-6">
                 <Zap className="w-8 h-8 text-signal mb-4" />
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Zero Cold Starts</h3>
-                <p className="text-text-secondary-v4">Powered by V8 isolates, your code boots in under 5ms. No container boot times, just instant execution.</p>
+                <p className="text-text-secondary-v4">Powered by V8 isolates, your code boots in after the server is provisioned. No container boot times, just instant execution.</p>
               </PanelCard>
             </ScrollReveal>
             <ScrollReveal delay={0.1}>
               <PanelCard className="v4-panel h-full flex flex-col p-6">
                 <Globe className="w-8 h-8 text-signal mb-4" />
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Global Edge</h3>
-                <p className="text-text-secondary-v4">Your functions run in 300+ PoPs around the world automatically. No regions to configure.</p>
+                <p className="text-text-secondary-v4">Your functions run in regional PoPs around the world automatically. No regions to configure.</p>
               </PanelCard>
             </ScrollReveal>
             <ScrollReveal delay={0.2}>

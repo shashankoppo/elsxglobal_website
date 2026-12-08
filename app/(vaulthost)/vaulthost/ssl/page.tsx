@@ -46,7 +46,7 @@ export default function SslPage() {
             Automated SSL/TLS. <span className="text-signal">Post-Quantum Ready.</span>
           </>
         }
-        description="Zero-configuration SSL certificates automatically provisioned, renewed, and served from our 300+ edge locations. Featuring hybrid post-quantum key exchange (ML-KEM-768) and 0-RTT session resumption."
+        description="Zero-configuration SSL certificates automatically provisioned, renewed, and served from our regional edge locations. Featuring hybrid post-quantum key exchange (ML-KEM-768) and 0-RTT session resumption."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -158,7 +158,7 @@ export default function SslPage() {
               </div>
               <h3 className="text-lg font-semibold text-text-primary-v4 mb-2">Edge TLS Termination &amp; 0-RTT</h3>
               <p className="text-sm text-text-secondary-v4 leading-relaxed">
-                Handshakes terminate at the nearest of our 300+ PoPs, dramatically cutting latency for visitors thousands of miles from your origin server. TLS 1.3 0-RTT session resumption eliminates round-trip handshakes for returning users.
+                Handshakes terminate at the nearest of our regional PoPs, dramatically cutting latency for visitors thousands of miles from your origin server. TLS 1.3 0-RTT session resumption eliminates round-trip handshakes for returning users.
               </p>
               <div className="mt-4 pt-4 border-t border-hairline/60 flex items-center justify-between text-xs font-mono text-text-muted-v4">
                 <span>Session Tickets: Key rotation 1h</span>
@@ -474,7 +474,7 @@ export default function SslPage() {
                 Secure Your Domains with Zero Configuration
               </h2>
               <p className="text-sm sm:text-base text-text-secondary-v4 mb-8 leading-relaxed">
-                Add your domain to VaultHost and get instant, post-quantum protected SSL across 300+ edge locations. No manual renewals. Ever.
+                Add your domain to VaultHost and get instant, post-quantum protected SSL across regional edge locations. No manual renewals. Ever.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link

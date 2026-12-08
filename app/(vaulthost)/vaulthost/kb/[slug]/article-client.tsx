@@ -125,7 +125,7 @@ export function ArticleClient({ slug }: { slug: string }) {
                 <div>
                   <h3 className="text-xl font-bold text-text-primary-v4 mb-3">1. Architectural Overview &amp; Context</h3>
                   <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4 mb-3">
-                    Modern cloud workloads necessitate distributed reliability without introducing unnecessary operational friction. When implementing {article.title.toLowerCase()}, VaultHost orchestrates lower-level system primitives directly across 300+ global edge Points of Presence (PoPs), eliminating single-region bottlenecks and latency overheads.
+                    Modern cloud workloads necessitate distributed reliability without introducing unnecessary operational friction. When implementing {article.title.toLowerCase()}, VaultHost orchestrates lower-level system primitives directly across regional global edge Points of Presence (PoPs), eliminating single-region bottlenecks and latency overheads.
                   </p>
                   <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4">
                     By abstracting manual node provisioning into deterministic, software-defined control planes, system architects achieve resilient failover capabilities. Every transaction routes through BGP Anycast mesh networks, guaranteeing predictable response execution even during upstream carrier degradation.

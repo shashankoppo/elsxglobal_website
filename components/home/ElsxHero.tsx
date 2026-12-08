@@ -42,7 +42,7 @@ const TRUST = [
   { icon: Globe,        label: '40+ Countries' },
   { icon: Zap,          label: '99.9% SLA target' },
   { icon: Lock,         label: 'Post-Quantum TLS' },
-  { icon: Activity,     label: '300+ Edge PoPs' },
+  { icon: Activity,     label: 'regional Edge PoPs' },
 ];
 
 export function ElsxHero() {

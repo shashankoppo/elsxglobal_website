@@ -130,7 +130,7 @@ export const KB_ARTICLES: KBArticle[] = [
     categoryLabel: 'Edge Compute',
     readTime: '6 min',
     difficulty: 'Intermediate',
-    excerpt: 'Read and write distributed key-value pairs stored directly across our 300+ edge PoPs with consistent replication.',
+    excerpt: 'Read and write distributed key-value pairs stored directly across our regional edge PoPs with consistent replication.',
     tags: ['VaultKV', 'Caching', 'Workers', 'Redis'],
     date: 'Nov 01, 2026',
   },

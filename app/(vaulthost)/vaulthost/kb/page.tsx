@@ -164,7 +164,7 @@ const GUIDES: KBGuide[] = [
     categoryLabel: 'Edge Compute',
     readTime: '6 min',
     difficulty: 'Intermediate',
-    excerpt: 'Read and write distributed key-value pairs stored directly across our 300+ edge PoPs with consistent replication.',
+    excerpt: 'Read and write distributed key-value pairs stored directly across our regional edge PoPs with consistent replication.',
     tags: ['VaultKV', 'Caching', 'Workers', 'Redis'],
   },
   {
@@ -653,7 +653,7 @@ export default function KnowledgeBasePage() {
                 Ready to Build on VaultHost?
               </h2>
               <p className="text-sm sm:text-base text-text-secondary-v4 mb-8 leading-relaxed">
-                Put these guides into practice. Launch edge workers, spin up NVMe servers, and store distributed data across 300+ PoPs in seconds.
+                Put these guides into practice. Launch edge workers, spin up NVMe servers, and store distributed data across regional PoPs in seconds.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link

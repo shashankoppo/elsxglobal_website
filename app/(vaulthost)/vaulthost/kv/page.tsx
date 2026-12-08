@@ -55,7 +55,7 @@ export default function VaultKVPage() {
               <PanelCard className="v4-panel h-full flex flex-col p-6">
                 <Globe className="w-8 h-8 text-signal mb-4" />
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Global Replication</h3>
-                <p className="text-text-secondary-v4">Data is eventually consistent and replicated to all 300+ VaultHost edge locations automatically.</p>
+                <p className="text-text-secondary-v4">Data is eventually consistent and replicated to all regional VaultHost edge locations automatically.</p>
               </PanelCard>
             </ScrollReveal>
             <ScrollReveal delay={0.1}>

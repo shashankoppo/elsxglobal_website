@@ -71,7 +71,7 @@ export const VAULTHOST_MENU: NavMenu = {
     {
       heading: 'Compute',
       items: [
-        { label: 'Workers (Edge)', href: '/vaulthost/workers', desc: 'Run code at 300+ PoPs', icon: Zap },
+        { label: 'Workers (Edge)', href: '/vaulthost/workers', desc: 'Run code on a paid plan', icon: Zap },
         { label: 'Serverless', href: '/vaulthost/serverless', desc: 'Auto-scaling functions', icon: Cloud },
         { label: 'Containers (K8s)', href: '/vaulthost/containers', desc: 'Managed Kubernetes', icon: Boxes },
         { label: 'VPS Hosting', href: '/vaulthost/vps', desc: 'Virtual machines', icon: Cpu },
@@ -96,7 +96,7 @@ export const VAULTHOST_MENU: NavMenu = {
     {
       heading: 'Network & Security',
       items: [
-        { label: 'CDN (Edge)', href: '/vaulthost/edge', desc: '300+ PoPs', icon: Globe },
+        { label: 'CDN (Edge)', href: '/vaulthost/edge', desc: 'Edge product, not a verified global fleet', icon: Globe },
         { label: 'DNS', href: '/vaulthost/dns', desc: 'Fastest authoritative DNS', icon: Network },
         { label: 'DDoS Protection', href: '/vaulthost/ddos', desc: 'Free, unmetered', icon: ShieldCheck },
         { label: 'Load Balancer', href: '/vaulthost/load-balancer', desc: 'Global traffic routing', icon: Network },

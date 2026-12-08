@@ -101,10 +101,6 @@ export class ManagedSupabaseClient {
       }
       return await res.text();
     } catch (err: any) {
-      // If offline or management API not reachable, provide fallback / simulated execution
-      if (!token || err.message?.includes('fetch failed')) {
-        return null;
-      }
       throw err;
     }
   }

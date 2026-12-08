@@ -118,27 +118,12 @@ export async function POST(req: NextRequest) {
       let createdProject: ManagedProject;
       try {
         createdProject = await managedSupabase.createProject(actorId, name, region, dbPassword, plan);
-      } catch {
-        createdProject = {
-          id: `prj-${Date.now().toString(36)}`,
-          userId: actorId,
-          name,
-          region,
-          status: 'active_healthy',
-          dbHost: `db.${name.toLowerCase().replace(/[^a-z0-9]/g, '-')}.elsxglobal.com`,
-          dbPort: 5432,
-          dbName: 'postgres',
-          apiUrl: `https://${name.toLowerCase().replace(/[^a-z0-9]/g, '-')}.supabase.elsxglobal.com`,
-          anonKey: `eyJh...${Date.now()}_anon_key`,
-          plan,
-          createdAt: new Date().toISOString(),
-        };
+      } catch (createErr: unknown) {
+        const message = createErr instanceof Error ? createErr.message : 'Database provider did not create a project';
+        return err('UPSTREAM_UNAVAILABLE', message, { status: 503 });
       }
 
-      fallbackProjects.unshift(createdProject);
-
-      try {
-        await supabase.from('cloud_databases').insert({
+      const { error: insertError } = await supabase.from('cloud_databases').insert({
           id: createdProject.id,
           user_id: actorId,
           tenant_id: tenantId,
@@ -149,7 +134,9 @@ export async function POST(req: NextRequest) {
           api_url: createdProject.apiUrl,
           plan: createdProject.plan,
         });
-      } catch {}
+      if (insertError) {
+        return err('PERSIST_FAILED', 'The provider project was not recorded.', { status: 503 });
+      }
 
       return ok({
         status: 'executed',

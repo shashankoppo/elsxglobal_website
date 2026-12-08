@@ -23,7 +23,7 @@ export async function GET() {
     servers: [
       {
         url: 'https://api.elsxglobal.com/v1',
-        description: 'Global Anycast Edge Gateway (300+ PoPs)',
+        description: 'Global Anycast Edge Gateway (regional PoPs)',
       },
       {
         url: 'http://localhost:3001',

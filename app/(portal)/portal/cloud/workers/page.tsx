@@ -243,7 +243,7 @@ export default function WorkersManagementPage() {
             <Zap className="h-6 w-6 text-signal" /> Edge Workers &amp; Functions
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5">
-            Run V8 isolate functions in 300+ Anycast PoPs worldwide with &lt;5ms cold starts.
+            Run V8 isolate functions in regional Anycast PoPs worldwide with &lt;5ms cold starts.
           </p>
         </div>
 

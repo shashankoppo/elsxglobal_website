@@ -26,7 +26,7 @@ const C_ENTERPRISE = getClaim('enterprise_clients')?.value ?? '340+';
 const C_UPTIME = getClaim('uptime_sla')?.value ?? '99.9%';
 const C_PRODUCTS = getClaim('products_count')?.value ?? '30+';
 const C_TXN = getClaim('daily_transactions_value')?.value ?? '₹2,400Cr+';
-const C_EDGE = getClaim('edge_locations')?.value ?? '300+';
+const C_EDGE = getClaim('edge_locations')?.value ?? 'regional';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },

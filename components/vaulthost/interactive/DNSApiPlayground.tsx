@@ -60,7 +60,7 @@ export function DNSApiPlayground() {
 });
 
 const result = await response.json();
-console.log("DNS Record active in <2s across 300+ PoPs:", result.record_id);`;
+console.log("DNS Record active in <2s across regional PoPs:", result.record_id);`;
         }
         if (lang === 'python') {
           return `import requests
@@ -145,7 +145,7 @@ req.Header.Set("Authorization", "Bearer vh_live_...")`;
   }'`;
         }
         if (lang === 'typescript') {
-          return `// Instant Edge Cache Invalidation across 300+ PoPs
+          return `// Instant Edge Cache Invalidation across regional PoPs
 const res = await fetch("https://api.elsxglobal.com/v1/zones/${zone}/purge_cache", {
   method: "POST",
   headers: {
@@ -444,7 +444,7 @@ req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dn
         ) : (
           <div className="sm:col-span-2 flex items-center">
             <div className="p-3 rounded-xl bg-ink-surface-2 border border-hairline text-xs text-text-muted-v4 w-full">
-              {action === 'purge' && "Purge operation flushes L2/L3 caches across all 300+ edge locations in <150ms."}
+              {action === 'purge' && "Purge operation flushes L2/L3 caches across all regional edge locations in <150ms."}
               {action === 'list' && "Zone query filters against active authoritative records with instantaneous DNSSEC status."}
               {action === 'analytics' && "Direct Anycast telemetry query: returns real-time QPS, cache hit %, and latency breakdown."}
             </div>
@@ -493,7 +493,7 @@ req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dn
           >
             {executing ? (
               <>
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Propagating to 300+ PoPs...
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Propagating to regional PoPs...
               </>
             ) : (
               <>

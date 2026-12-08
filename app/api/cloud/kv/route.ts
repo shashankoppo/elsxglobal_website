@@ -196,16 +196,13 @@ export async function POST(req: NextRequest) {
           sizeBytes: 0,
           createdAt: new Date().toISOString(),
         };
-        fallbackNamespaces.unshift(newNs);
-        fallbackEntries[newNs.id] = {};
-        fallbackEntries[newNs.name] = {};
-
-        try {
-          await supabase.from('cloud_kv_namespaces').insert({
+        const { error: insertError } = await supabase.from('cloud_kv_namespaces').insert({
             tenant_id: tenantId,
             name: nsName,
           });
-        } catch {}
+        if (insertError) {
+          return err('PERSIST_FAILED', 'The namespace was not saved.', { status: 503 });
+        }
 
         return ok({
           status: 'executed',

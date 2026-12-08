@@ -819,7 +819,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
           'Unlimited queries / month',
           'Unlimited DNS zones',
           'Custom vanity nameservers (ns1.yourdomain.com)',
-          'Anycast BGP routing across 300+ PoPs',
+          'Routing in the region where the service is provisioned',
           '100% uptime SLA guarantee',
         ],
         limits: { queries: 'Unlimited', zones: 'Unlimited', ddos: 'Enterprise DDoS Shield' },

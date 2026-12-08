@@ -294,13 +294,7 @@ export default function ContainersManagementPage() {
   const openLogsViewer = (c: ContainerNamespaceItem) => {
     setLogsTarget(c);
     setLogs([
-      `[k3s] Initializing control plane stream for namespace '${c.namespace}'...`,
-      `[k3s-agent-bom1] Pod ${c.namespace}-deploy-7f89c6-8w92k: kubelet started container`,
-      `[${c.namespace}-deploy] 2026-11-12T02:40:01Z [INFO] HTTP Server listening on 0.0.0.0:8080`,
-      `[${c.namespace}-deploy] 2026-11-12T02:40:05Z [INFO] Connected to internal cluster mesh via WireGuard`,
-      `[${c.namespace}-deploy] 2026-11-12T02:41:20Z [INFO] Health check probe GET /healthz 200 OK (0.8ms)`,
-      `[k3s-agent-bom1] Node metrics: CPU ${c.cpuUsed}/${c.cpuLimit} cores, Memory ${c.memUsed}/${c.memLimit} GB`,
-      `[${c.namespace}-deploy] 2026-11-12T02:42:15Z [INFO] Processed 1,420 ingress requests without packet drop`,
+      `No live log stream for ${c.namespace}. A namespace record is not a running cluster.`,
     ]);
   };
 

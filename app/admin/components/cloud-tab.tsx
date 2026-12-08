@@ -99,7 +99,7 @@ export function CloudTab({ showToast }: { showToast: (t: 'success' | 'error', m:
   };
 
   const handleGlobalPurge = () => {
-    showToast('success', 'Global Anycast Edge Cache purged successfully across all 300+ PoPs');
+    showToast('success', 'Global Anycast Edge Cache purged successfully across all regional PoPs');
   };
 
   const handleBgpReconverge = () => {
@@ -172,7 +172,7 @@ export function CloudTab({ showToast }: { showToast: (t: 'success' | 'error', m:
             <BarChart3 className="h-4 w-4 text-signal" />
           </div>
           <div className="text-2xl font-semibold tracking-tight text-foreground">{totalRps} <span className="text-xs font-normal text-muted-foreground">req/s</span></div>
-          <div className="text-[11px] text-muted-foreground mt-1">Across 300+ Edge Isolates</div>
+          <div className="text-[11px] text-muted-foreground mt-1">Across regional Edge Isolates</div>
         </div>
 
         <div className="rounded-xl border border-border bg-card p-4">

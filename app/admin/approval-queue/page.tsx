@@ -18,7 +18,6 @@ export default function AdminApprovalQueuePage() {
   const [rejectionModalOpen, setRejectionModalOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [simulating, setSimulating] = useState(false);
 
   // Fetch pending requests
   const fetchApprovals = async () => {
@@ -109,53 +108,6 @@ export default function AdminApprovalQueuePage() {
     }
   };
 
-  // Seed simulated Tier 3 request for instant demonstration
-  const handleSeedDemoRequest = async () => {
-    setSimulating(true);
-    try {
-      const mockIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: 'agent_cluster_autopilot_v2',
-          type: 'ai_agent',
-          tenantId: 'tenant_acme_corp',
-          email: 'agent@acme.ai',
-          roles: ['ai_agent'],
-          delegationToken: 'del_acme_scoped_worker_token',
-        },
-        targetService: 'database',
-        actionVerb: 'drop_table',
-        resourceUri: 'vaulthost://tenants/tenant_acme_corp/services/database/prod_analytics_legacy',
-        parameters: {
-          database: 'prod_analytics_legacy',
-          table: 'historical_aggregates_2024',
-          cascade: true,
-          estimatedReclaimedStorageMb: 42000,
-          environment: 'production',
-        },
-        idempotencyKey: `seed_${Date.now()}`,
-        reasoningTrace:
-          'Storage budget threshold exceeded (94%). All 2024 rows have been aggregated into cold parquet storage in VaultR2. Proposing drop of unindexed raw SQL table to prevent automated billing surcharge.',
-        confidenceScore: 0.98,
-        createdAt: new Date().toISOString(),
-      };
-
-      await fetch('/api/action-gateway/intent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ intent: mockIntent }),
-      });
-
-      await fetchApprovals();
-      setStatusMessage({
-        type: 'success',
-        text: 'Simulated Tier 3 ActionIntent generated and held in Staff Approval Queue.',
-      });
-    } finally {
-      setSimulating(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       {/* Header Banner */}
@@ -179,14 +131,6 @@ export default function AdminApprovalQueuePage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            onClick={handleSeedDemoRequest}
-            disabled={simulating}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-signal/10 hover:bg-signal/20 text-signal border border-signal/30 transition-colors"
-          >
-            <Sparkles className="w-4 h-4" />
-            {simulating ? 'Generating...' : 'Simulate Tier 3 AI Intent'}
-          </button>
           <button
             onClick={fetchApprovals}
             disabled={loading}
@@ -228,13 +172,6 @@ export default function AdminApprovalQueuePage() {
               All AI agents and execution pipelines are currently within safe baseline parameters. No pending Tier 3 destructive mutations.
             </p>
           </div>
-          <button
-            onClick={handleSeedDemoRequest}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium bg-signal text-black font-semibold hover:opacity-95 transition-opacity"
-          >
-            <Sparkles className="w-4 h-4" />
-            Simulate Action Gateway Intent (Verification)
-          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

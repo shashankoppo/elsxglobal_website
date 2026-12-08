@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
         `[00:00:39] Generating static pages (18/18) [completed in 2.8s]`,
         `[00:00:40] Finalizing page optimization ...`,
         `[00:00:42] Output directory size: 48.2 MB`,
-        `[00:00:43] Syncing artifacts to Anycast Edge Storage (300+ PoPs)...`,
+        `[00:00:43] Syncing artifacts to Anycast Edge Storage (regional PoPs)...`,
         `[00:00:44] Purging CDN cache for edge zones...`,
         `[00:00:45] Deployment successful! Target live on Anycast Edge mesh.`,
       ];
@@ -222,10 +222,7 @@ export async function POST(req: NextRequest) {
         },
         createdAt: new Date().toISOString(),
       };
-      fallbackProjects.unshift(newProject);
-
-      try {
-        await supabase.from('cloud_pages_projects').insert({
+      const { error: insertError } = await supabase.from('cloud_pages_projects').insert({
           tenant_id: tenantId,
           name: projectName,
           git_repo: finalGitRepo,
@@ -233,9 +230,11 @@ export async function POST(req: NextRequest) {
           build_command: buildCommand,
           output_dir: outputDir,
           domain: projectDomain,
-          status: 'active',
+          status: 'queued',
         });
-      } catch {}
+      if (insertError) {
+        return err('PERSIST_FAILED', 'The project was not saved. Nothing is live.', { status: 503 });
+      }
 
       return ok({
         status: 'executed',

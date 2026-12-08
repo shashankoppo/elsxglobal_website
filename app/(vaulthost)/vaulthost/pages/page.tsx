@@ -33,7 +33,7 @@ export default function VaultPagesPage() {
               <div className="text-sm text-text-muted-v4">Free BW/mo</div>
             </div>
             <div>
-              <div className="text-3xl font-medium text-text-primary-v4 mb-1">300+</div>
+              <div className="text-3xl font-medium text-text-primary-v4 mb-1">regional</div>
               <div className="text-sm text-text-muted-v4">Edge PoPs</div>
             </div>
           </div>
@@ -71,7 +71,7 @@ export default function VaultPagesPage() {
               { num: '1', title: 'Connect Repo', desc: 'Link your GitHub, GitLab, or Bitbucket account securely.' },
               { num: '2', title: 'Configure Build', desc: 'We automatically detect your framework and settings.' },
               { num: '3', title: 'Push Code', desc: 'Every git push triggers a fast, cached build process.' },
-              { num: '4', title: 'Live Globally', desc: 'Your site is instantly distributed across 300+ locations.' }
+              { num: '4', title: 'Live Globally', desc: 'Your site is instantly distributed across regional locations.' }
             ].map((step, i) => (
               <ScrollReveal key={i} delay={i * 0.1}>
                 <div className="p-6 relative">

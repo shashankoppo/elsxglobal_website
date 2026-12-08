@@ -371,7 +371,7 @@ export default function KvManagementPage() {
             <Database className="h-6 w-6 text-signal" /> VaultKV
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5">
-            Ultra-low latency distributed key-value storage engine replicated across 300+ Anycast PoPs with automated TTL expiration.
+            Ultra-low latency distributed key-value storage engine replicated across regional Anycast PoPs with automated TTL expiration.
           </p>
         </div>
 
@@ -451,7 +451,7 @@ export default function KvManagementPage() {
               </div>
               <h3 className="text-lg font-bold text-text-primary-v4 mb-2">No KV namespace selected</h3>
               <p className="text-sm text-text-secondary-v4 max-w-md mx-auto mb-6">
-                Create or select a namespace to manage key-value pairs with low-latency replication across 300+ edge locations.
+                Create or select a namespace to manage key-value pairs with low-latency replication across regional edge locations.
               </p>
               <button
                 onClick={() => setShowCreateNsModal(true)}

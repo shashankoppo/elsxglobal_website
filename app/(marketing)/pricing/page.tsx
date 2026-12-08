@@ -215,7 +215,7 @@ export default function PricingPage() {
                     <td className="py-3 px-4 font-mono text-xs">3 Locations</td>
                     <td className="py-3 px-4 font-mono text-xs text-signal font-bold">12 Locations</td>
                     <td className="py-3 px-4 font-mono text-xs">38 Locations</td>
-                    <td className="py-3 px-4 font-mono text-xs">All (300+)</td>
+                    <td className="py-3 px-4 font-mono text-xs">All (regional)</td>
                   </tr>
                   <tr>
                     <td className="py-3 px-4 font-medium text-text-primary-v4">AI-Ops Diagnostics</td>

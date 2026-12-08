@@ -377,7 +377,7 @@ export default function AdminBillingPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Production starts empty — mock seeds only when explicitly enabled for demos.
-  const useBillingDemo = process.env.NEXT_PUBLIC_ENABLE_BILLING_DEMO === 'true';
+  const useBillingDemo = false;
   const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>(
     useBillingDemo ? INITIAL_SUBSCRIPTIONS : []
   );

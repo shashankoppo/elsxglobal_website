@@ -103,10 +103,9 @@ export class MetabaseClient {
       this.sessionToken = token;
       this.tokenExpiresAt = now + 10 * 60 * 1000;
       return token;
-    } catch {
-      this.sessionToken = `mb_sess_fallback_${Date.now()}`;
-      this.tokenExpiresAt = now + 10 * 60 * 1000;
-      return this.sessionToken;
+    } catch (authErr: unknown) {
+      const message = authErr instanceof Error ? authErr.message : 'Metabase login failed';
+      throw new Error(message);
     }
   }
 

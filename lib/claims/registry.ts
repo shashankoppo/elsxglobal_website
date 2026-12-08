@@ -66,10 +66,10 @@ export const CLAIMS_REGISTRY: Record<string, Claim> = {
   },
   edge_locations: {
     id: 'edge_locations',
-    value: '300+',
+    value: 'Not published',
     label: 'Edge Locations',
-    description: 'Estimated Anycast edge Points of Presence (PoPs) across global network.',
-    status: 'estimated',
+    description: 'A global PoP count is not verified. Do not market a 300-location fleet.',
+    status: 'target',
     owner: 'Infrastructure Engineering',
     asOf: '2026-11-26',
     reviewBy: '2026-12-26',

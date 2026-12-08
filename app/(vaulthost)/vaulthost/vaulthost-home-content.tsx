@@ -17,7 +17,7 @@ import { createClient } from '@/lib/supabase';
 
 /* ══ REAL-TIME TICKER READOUTS ══ */
 const TYPING_TEXTS = [
-  '300+ Anycast Edge PoPs across 100+ countries.',
+  'regional Anycast Edge PoPs across 100+ countries.',
   'VaultWorkers: sub-5ms cold starts at global scale.',
   'VaultR2: Zero egress bandwidth fees forever.',
   'VaultAI Gateway: 15+ LLM providers via a single endpoint.',
@@ -65,7 +65,7 @@ function TypingReadout() {
 
 /* ══ PLATFORM TELEMETRY STATS ══ */
 const PLATFORM_STATS = [
-  { value: '300+', label: 'Anycast Edge PoPs', sub: 'Autonomous BGP routing globally' },
+  { value: 'regional', label: 'Anycast Edge PoPs', sub: 'Autonomous BGP routing globally' },
   { value: '<5ms', label: 'Edge Cold Start', sub: 'V8 isolate execution' },
   { value: '₹0.00', label: 'Egress Fees', sub: 'Zero bandwidth tax on VaultR2' },
   { value: '12 Tbps', label: 'DDoS Scrubbing', sub: 'Always-on unmetered mitigation' },
@@ -83,7 +83,7 @@ const PRODUCT_CATEGORIES = [
     products: [
       {
         title: 'VaultWorkers',
-        desc: 'Execute JavaScript, TypeScript, Python & Rust at 300+ global edge locations. Sub-5ms cold starts.',
+        desc: 'Execute JavaScript, TypeScript, Python & Rust at regional global edge locations. cold starts depend on the host.',
         href: '/vaulthost/workers',
         icon: Zap,
         badge: 'Edge V8',
@@ -190,7 +190,7 @@ const PRODUCT_CATEGORIES = [
       },
       {
         title: 'Global Edge CDN',
-        desc: 'Content delivery across 300+ PoPs with HTTP/3, QUIC, tiered cache, and Brotli compression.',
+        desc: 'Content delivery across regional PoPs with HTTP/3, QUIC, tiered cache, and Brotli compression.',
         href: '/vaulthost/edge',
         icon: Globe,
         badge: 'HTTP/3 & QUIC',
@@ -577,7 +577,7 @@ export default function VaultHostHomeContent() {
             </h1>
             <p className="mt-5 text-base sm:text-lg text-text-secondary-v4 max-w-2xl mx-auto leading-relaxed">
               Planetary edge infrastructure engineered for high-performance applications.
-              Execute serverless V8 isolates across 300+ Anycast PoPs in under 5ms, store petabytes with ₹0 bandwidth taxes, and route 15+ AI models through an unshakeable execution plane.
+              Execute serverless V8 isolates across regional Anycast PoPs in after the server is provisioned, store petabytes with ₹0 bandwidth taxes, and route configured models through an unshakeable execution plane.
             </p>
 
             {/* CTAs and Actions */}
@@ -684,7 +684,7 @@ export default function VaultHostHomeContent() {
                       Select Ingress Region to Test Sub-5ms Anycast Routing
                     </h3>
                     <p className="text-xs text-text-muted-v4 mt-0.5">
-                      Requests hit the nearest of 300+ BGP Anycast edge PoPs with automatic DDoS scrubbing and instant V8 execution.
+                      Requests hit the nearest of regional BGP Anycast edge PoPs with automatic DDoS scrubbing and instant V8 execution.
                     </p>
                   </div>
 
@@ -1094,7 +1094,7 @@ export default function VaultHostHomeContent() {
                 authorized, verified, and audited changes with instant rollback capability.
               </p>
               <div className="p-3 rounded-xl bg-ink font-mono text-xs sm:text-sm text-text-muted-v4 border border-hairline overflow-x-auto">
-                <code>Status: Deployed (300+ PoPs in 24s)</code>
+                <code>Status: Deployed (regional PoPs in 24s)</code>
               </div>
             </PanelCard>
           </div>

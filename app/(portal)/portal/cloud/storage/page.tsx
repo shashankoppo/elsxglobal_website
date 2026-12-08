@@ -392,7 +392,7 @@ export default function StorageManagementPage() {
                   className="mt-4 border-2 border-dashed border-hairline rounded-xl p-6 flex flex-col items-center justify-center text-center hover:border-signal transition-colors bg-ink cursor-pointer group"
                 >
                   <Upload className="w-6 h-6 text-text-muted-v4 group-hover:text-signal mb-2 transition-colors" />
-                  <span className="text-sm font-medium text-text-primary-v4">Click to simulate upload</span>
+                  <span className="text-sm font-medium text-text-primary-v4">Uploads use the S3 endpoint, not this button</span>
                   <span className="text-xs text-text-muted-v4 mt-1">Multi-part S3 upload to Anycast edge</span>
                 </div>
 

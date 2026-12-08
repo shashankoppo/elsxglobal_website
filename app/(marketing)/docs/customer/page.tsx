@@ -36,7 +36,7 @@ export default function CustomerDocsPage() {
               </div>
               <h3 className="text-base font-bold text-text-primary-v4">99.999% Edge SLA</h3>
               <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                VaultHost DNS and Edge Worker networks operate across 300+ anycast PoPs worldwide with contractual five-nines uptime guarantees and financial remedies.
+                VaultHost DNS and Edge Worker networks operate across regional anycast PoPs worldwide with contractual five-nines uptime guarantees and financial remedies.
               </p>
             </PanelCard>
 

@@ -99,7 +99,7 @@ export default function VaultServerlessPage() {
             <div className="p-6">
               <Globe className="w-10 h-10 text-signal mx-auto mb-4" />
               <h4 className="font-bold text-text-primary-v4 mb-2">Global Deploy</h4>
-              <p className="text-text-secondary-v4 text-sm">Your code deploys to all 300+ PoPs in seconds, running at the edge.</p>
+              <p className="text-text-secondary-v4 text-sm">Your code deploys to all regional PoPs in seconds, running at the edge.</p>
             </div>
           </div>
         </div>

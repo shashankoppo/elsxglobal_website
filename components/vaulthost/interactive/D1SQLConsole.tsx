@@ -121,7 +121,7 @@ export function D1SQLConsole() {
             <Table className="h-3.5 w-3.5 text-signal" /> Query Results ({results.length} rows)
           </span>
           <span className="text-good font-mono text-[11px] bg-good/10 px-2 py-0.5 rounded-full border border-good/20">
-            Executed in {execTime} across 300+ edge replicas
+            Executed in {execTime} across regional edge replicas
           </span>
         </div>
 

@@ -164,17 +164,16 @@ export async function POST(req: NextRequest) {
         deployments: [],
         createdAt: new Date().toISOString(),
       };
-      fallbackNamespaces.unshift(newNs);
-
-      try {
-        await supabase.from('cloud_containers').insert({
+      const { error: insertError } = await supabase.from('cloud_containers').insert({
           tenant_id: tenantId,
           name: finalName,
           status: 'provisioning',
           cluster,
           region,
         });
-      } catch {}
+      if (insertError) {
+        return err('PERSIST_FAILED', 'The namespace was not saved. No cluster was started.', { status: 503 });
+      }
 
       return ok({
         status: 'executed',

@@ -98,7 +98,7 @@ export default function DataCentersPage() {
         eyebrowIcon="globe"
         title={
           <>
-            Planetary Anycast Edge with <span className="text-signal">300+ PoPs</span>
+            Planetary Anycast Edge with <span className="text-signal">regional PoPs</span>
           </>
         }
         description="VaultHost’s bare-metal and edge network spans 100+ countries across 6 continents. Connected via Tier-1 transit backbones with direct peering at major internet exchange points (IXPs)."
@@ -114,7 +114,7 @@ export default function DataCentersPage() {
             href="#directory"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
           >
-            Explore 300+ PoPs
+            Explore regional PoPs
           </a>
         </div>
       </PageHeroV4>
@@ -124,7 +124,7 @@ export default function DataCentersPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             <div className="p-4 rounded-xl border border-hairline bg-ink-surface-2/60">
-              <div className="text-3xl lg:text-4xl font-bold v4-display text-text-primary-v4">300+</div>
+              <div className="text-3xl lg:text-4xl font-bold v4-display text-text-primary-v4">regional</div>
               <div className="text-xs uppercase tracking-wider text-text-muted-v4 mt-1 font-mono">Anycast Edge PoPs</div>
             </div>
             <div className="p-4 rounded-xl border border-hairline bg-ink-surface-2/60">
@@ -465,7 +465,7 @@ export default function DataCentersPage() {
                 Deploy Your Workloads to the Nearest PoP
               </h2>
               <p className="text-sm sm:text-base text-text-secondary-v4 mb-8 leading-relaxed">
-                Route global traffic to edge nodes in under 20ms. Provision compute, storage, and caching across 300+ PoPs in minutes.
+                Route global traffic to edge nodes in under 20ms. Provision compute, storage, and caching across regional PoPs in minutes.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link

@@ -17,7 +17,7 @@ export default function VaultEdgePage() {
             Your Users Deserve <span className="text-signal">Sub-10ms Responses.</span>
           </>
         }
-        description="VaultHost's anycast edge network spans 300+ points of presence across 6 continents. Every request is served from the location closest to your user — not from a single origin data center."
+        description="VaultHost's anycast edge network spans regional points of presence across 6 continents. Every request is served from the location closest to your user — not from a single origin data center."
       />
 
       {/* Stats Bar */}
@@ -25,7 +25,7 @@ export default function VaultEdgePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
             <div>
-              <div className="text-3xl font-bold text-text-primary-v4">300+</div>
+              <div className="text-3xl font-bold text-text-primary-v4">regional</div>
               <div className="text-text-muted-v4 text-sm mt-1">PoPs Globally</div>
             </div>
             <div>
@@ -56,7 +56,7 @@ export default function VaultEdgePage() {
                     Traditional hosting uses a single IP mapped to a single server (Unicast), leading to high latency for users far away.
                   </p>
                   <p className="text-text-secondary-v4 text-lg">
-                    VaultEdge uses <strong>Anycast</strong> to advertise the same IP address from all 300+ PoPs worldwide. Traffic automatically and instantly routes to the nearest physical location, slashing latency and absorbing massive DDoS attacks.
+                    VaultEdge uses <strong>Anycast</strong> to advertise the same IP address from all regional PoPs worldwide. Traffic automatically and instantly routes to the nearest physical location, slashing latency and absorbing massive DDoS attacks.
                   </p>
                 </div>
                 <div className="w-full lg:w-1/2 flex flex-col gap-6">

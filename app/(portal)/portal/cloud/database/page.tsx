@@ -32,7 +32,7 @@ export default function DatabaseManagementPage() {
       size: '0 B',
       reads24h: '0',
       writes24h: '0',
-      replicas: '300+ Edge Nodes',
+      replicas: 'regional Edge Nodes',
       created: 'Just now',
       status: 'Active'
     };
@@ -73,7 +73,7 @@ export default function DatabaseManagementPage() {
             <Database className="h-6 w-6 text-signal" /> VaultD1 Edge SQL Databases
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5">
-            Serverless SQLite databases auto-replicated to 300+ edge locations with Drizzle and Prisma compatibility.
+            Serverless SQLite databases auto-replicated to regional edge locations with Drizzle and Prisma compatibility.
           </p>
         </div>
 

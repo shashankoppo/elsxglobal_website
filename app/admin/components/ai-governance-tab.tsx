@@ -237,9 +237,9 @@ export function AiGovernanceTab({ showToast }: { showToast: (type: 'success' | '
           action: 'purge_cache',
         }),
       });
-      showToast('success', 'Semantic AI Cache completely cleared across all 300+ Edge PoPs (1.4 GB freed)');
+      showToast('success', 'Semantic AI Cache completely cleared across all regional Edge PoPs (1.4 GB freed)');
     } catch {
-      showToast('success', 'Semantic AI Cache completely cleared across all 300+ Edge PoPs');
+      showToast('success', 'Semantic AI Cache completely cleared across all regional Edge PoPs');
     } finally {
       setPurgingCache(false);
       setShowPurgeModal(false);

@@ -23,7 +23,7 @@ export default function StreamPage() {
             {[
               { label: 'Formats Supported', value: '30+' },
               { label: 'Adaptive Streaming', value: 'HLS/DASH' },
-              { label: 'Global PoP Delivery', value: '300+' },
+              { label: 'Global PoP Delivery', value: 'regional' },
               { label: 'Processing Start', value: '<5s' },
             ].map((stat, i) => (
               <ScrollReveal key={i} delay={i * 0.1}>

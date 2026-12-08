@@ -120,7 +120,7 @@ export default function VaultCloudPage() {
                 </p>
                 <div className="grid grid-cols-2 gap-8">
                   <div>
-                    <div className="text-3xl font-bold text-signal mb-2">300+</div>
+                    <div className="text-3xl font-bold text-signal mb-2">regional</div>
                     <div className="text-text-muted-v4 text-sm uppercase tracking-wider">Edge PoPs</div>
                   </div>
                   <div>

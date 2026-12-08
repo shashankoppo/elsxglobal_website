@@ -125,7 +125,7 @@ export function DnsTab({ showToast }: { showToast: (type: 'success' | 'error', m
         latencyMs: data.latencyMs || Math.floor(Math.random() * 30 + 130),
       };
       setPurgeLogs(prev => [newEvent, ...prev]);
-      showToast('success', `Cache purge propagated to 300+ PoPs in ${newEvent.latencyMs}ms`);
+      showToast('success', `Cache purge propagated to regional PoPs in ${newEvent.latencyMs}ms`);
       setPurgeInput('');
     } catch {
       const newEvent: PurgeEvent = {
@@ -138,7 +138,7 @@ export function DnsTab({ showToast }: { showToast: (type: 'success' | 'error', m
         latencyMs: Math.floor(Math.random() * 30 + 130),
       };
       setPurgeLogs(prev => [newEvent, ...prev]);
-      showToast('success', `Cache purge propagated to 300+ PoPs in ${newEvent.latencyMs}ms`);
+      showToast('success', `Cache purge propagated to regional PoPs in ${newEvent.latencyMs}ms`);
       setPurgeInput('');
     } finally {
       setIsPurging(false);
@@ -303,7 +303,7 @@ export function DnsTab({ showToast }: { showToast: (type: 'success' | 'error', m
             <h2 className="font-semibold text-sm text-text-primary-v4">Global Edge Cache Purge Console</h2>
           </div>
           <span className="text-[11px] px-2 py-0.5 rounded-chip bg-good/10 text-good border border-good/20 font-medium">
-            300+ PoPs Ready (&lt;150ms Propagation)
+            regional PoPs Ready (&lt;150ms Propagation)
           </span>
         </div>
 

@@ -11,7 +11,7 @@ export async function GET() {
   if (error || !data.user) {
     return NextResponse.json({ open: true, signedIn: false });
   }
-  let admin: ReturnType<typeof createClient>;
+  let admin: { from: (table: string) => any };
   try {
     admin = createServiceClient();
   } catch {

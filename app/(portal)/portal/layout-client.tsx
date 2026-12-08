@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
+import posthog from 'posthog-js';
 import { createClient } from '@/lib/supabase';
 import { Logo } from '@/components/site/logo';
 import {
@@ -54,13 +55,18 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
     const init = async () => {
       const supabase = createClient();
       const { data } = await supabase.auth.getUser();
-      if (data.user) setUser({ email: data.user.email || '' });
+      if (data.user) {
+        setUser({ email: data.user.email || '' });
+        // Re-establish identity for users who are already logged in on page load
+        posthog.identify(data.user.id, { email: data.user.email || undefined });
+      }
     };
     init();
   }, []);
 
   const handleSignOut = async () => {
     await createClient().auth.signOut();
+    posthog.reset();
     window.location.href = '/';
   };
 

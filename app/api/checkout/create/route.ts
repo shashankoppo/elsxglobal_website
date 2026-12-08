@@ -9,6 +9,8 @@ import {
   normalizeCycle,
   normalizeTermMonths,
 } from '@/lib/billing/pricingMath';
+import { captureServerEvent } from '@/lib/posthog-server';
+import { logServer, flushServerLogs } from '@/lib/posthog-logs';
 import {
   pgListTable,
   pgFindOneByColumn,
@@ -340,6 +342,31 @@ export async function POST(req: Request) {
         `zero-payable-${Date.now()}`
       );
     }
+
+    await captureServerEvent({
+      distinctId: authUser.id,
+      event: 'order_created',
+      properties: {
+        order_id: data.id,
+        plan_id: planId,
+        plan_tier: resolvedTier,
+        billing_cycle: normalizedCycle,
+        term_months: resolvedTermMonths,
+        total_inr: data.total,
+        addon_count: addons.length,
+        coupon_applied: Boolean(validCoupon),
+        credits_applied: math.creditApplied > 0,
+        fulfilled_immediately: isZeroPayable,
+      },
+    });
+
+    logServer('info', 'Checkout order created', {
+      order_id: String(data.id),
+      plan_id: planId,
+      billing_cycle: normalizedCycle,
+      fulfilled_immediately: isZeroPayable,
+    });
+    await flushServerLogs();
 
     return NextResponse.json({
       id: data.id,

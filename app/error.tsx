@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import posthog from 'posthog-js';
 import Link from 'next/link';
 import { RefreshCw, Home, AlertTriangle } from 'lucide-react';
 
@@ -14,6 +15,7 @@ export default function GlobalError({
   useEffect(() => {
     // Log to console for debugging
     console.error('[GlobalError]', error);
+    posthog.captureException(error);
   }, [error]);
 
   return (

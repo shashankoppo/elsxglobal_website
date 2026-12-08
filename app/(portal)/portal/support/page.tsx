@@ -7,6 +7,7 @@ import { SkeletonCard } from '@/components/ui/skeleton-loaders';
 import { Mail, Plus, Clock, MessageSquare, Loader2, BookOpen, ChevronRight, LifeBuoy, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { fadeUp, stagger } from '@/lib/animations';
+import posthog from 'posthog-js';
 
 export default function SupportTicketsPage() {
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
@@ -81,6 +82,7 @@ export default function SupportTicketsPage() {
       }
 
       if (data) {
+        posthog.capture('support_ticket_created', { priority: newPriority });
         setTickets([data, ...tickets]);
         setShowNew(false);
         setNewTitle('');

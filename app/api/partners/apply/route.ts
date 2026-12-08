@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { programById } from '@/lib/partners/programs';
 import { validatePartnerTax } from '@/lib/partners/taxIdentity';
 import { createServiceClient, createUserScopedClient } from '@/lib/supabase/server';
+import { captureServerEvent } from '@/lib/posthog-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,6 +65,11 @@ export async function POST(request: Request) {
         { status: 503 }
       );
     }
+    await captureServerEvent({
+      distinctId: userId,
+      event: 'partner_application_submitted',
+      properties: { program: program.id, jurisdiction: tax.jurisdiction, application_id: data?.id },
+    });
     return NextResponse.json({ ok: true, id: data?.id, program: program.name });
   } catch {
     return NextResponse.json({ error: 'Partner applications are not available yet' }, { status: 503 });

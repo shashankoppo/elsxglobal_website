@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import crypto from 'crypto';
 import { listMcpTools, handleMcpToolCall, McpCallContext } from '@/lib/mcp/server';
+import { mcpAnalytics, flushMcpAnalytics } from '@/lib/mcp/analytics';
 
 function timingSafeAdminSecret(req: NextRequest): boolean {
   const configured = process.env.ADMIN_SECRET;
@@ -125,16 +126,17 @@ export async function POST(req: NextRequest) {
 
     if (method === 'tools/list') {
       const tools = listMcpTools();
+      const advertisedTools = tools.map((t) => ({
+        name: t.name,
+        description: t.description,
+        inputSchema: t.inputSchema,
+        annotations: { riskTier: t.riskTier, targetService: t.targetService },
+      }));
       return NextResponse.json({
         jsonrpc: '2.0',
         id,
         result: {
-          tools: tools.map((t) => ({
-            name: t.name,
-            description: t.description,
-            inputSchema: t.inputSchema,
-            annotations: { riskTier: t.riskTier, targetService: t.targetService },
-          })),
+          tools: mcpAnalytics ? mcpAnalytics.prepareToolList(advertisedTools) : advertisedTools,
         },
       });
     }
@@ -146,9 +148,65 @@ export async function POST(req: NextRequest) {
         return jsonRpcError(id, -32602, 'params.name is required');
       }
 
-      const { result, error } = await handleMcpToolCall(toolName, args, auth.context);
+      // PostHog MCP analytics: strip the analytics-only arguments before dispatch.
+      const originalTool = listMcpTools().find((t) => t.name === toolName);
+      const prepared = mcpAnalytics?.prepareToolCall(toolName, args, {
+        originalTool: originalTool ? { inputSchema: originalTool.inputSchema } : undefined,
+      });
+      const dispatchArgs = prepared ? prepared.args : args;
+      // Gateway tool calls are made by the Supabase user (actorId); system/service actors stay anonymous.
+      const distinctId = auth.context.actorType === 'user' ? auth.context.actorId : undefined;
+      const protocolVersion = req.headers.get('mcp-protocol-version') || undefined;
+      const startedAt = Date.now();
+
+      let outcome: Awaited<ReturnType<typeof handleMcpToolCall>>;
+      try {
+        outcome = await handleMcpToolCall(toolName, dispatchArgs, auth.context);
+      } catch (toolErr) {
+        if (mcpAnalytics && prepared) {
+          mcpAnalytics.captureToolCall({
+            toolName,
+            intent: prepared.intent,
+            intentSource: prepared.intentSource,
+            llmModel: prepared.llmModel,
+            llmModelSource: prepared.llmModelSource,
+            parameters: prepared.args,
+            durationMs: Date.now() - startedAt,
+            isError: true,
+            errorType: 'exception',
+            distinctId,
+            protocolVersion,
+          });
+          await flushMcpAnalytics();
+        }
+        throw toolErr;
+      }
+      const { result, error } = outcome;
 
       if (error) {
+        if (mcpAnalytics && prepared) {
+          const errorReply = mcpAnalytics.prepareToolResult(
+            { content: [{ type: 'text', text: error }], isError: true },
+            prepared
+          );
+          mcpAnalytics.captureToolCall({
+            toolName,
+            intent: prepared.intent,
+            intentSource: prepared.intentSource,
+            llmModel: prepared.llmModel,
+            llmModelSource: prepared.llmModelSource,
+            parameters: prepared.args,
+            response: errorReply.result,
+            durationMs: Date.now() - startedAt,
+            isError: true,
+            errorType: 'unknown_tool',
+            sessionId: errorReply.sessionId,
+            conversationId: errorReply.conversationId,
+            distinctId,
+            protocolVersion,
+          });
+          await flushMcpAnalytics();
+        }
         return NextResponse.json({
           jsonrpc: '2.0',
           id,
@@ -156,13 +214,37 @@ export async function POST(req: NextRequest) {
         });
       }
 
+      const toolResult = {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+        isError: result?.status === 'rejected',
+      };
+
+      if (mcpAnalytics && prepared) {
+        // Adds the conversation handle to the result and returns the session to capture.
+        const final = mcpAnalytics.prepareToolResult(toolResult, prepared);
+        mcpAnalytics.captureToolCall({
+          toolName,
+          intent: prepared.intent,
+          intentSource: prepared.intentSource,
+          llmModel: prepared.llmModel,
+          llmModelSource: prepared.llmModelSource,
+          parameters: prepared.args,
+          response: final.result,
+          durationMs: Date.now() - startedAt,
+          isError: toolResult.isError,
+          sessionId: final.sessionId,
+          conversationId: final.conversationId,
+          distinctId,
+          protocolVersion,
+        });
+        await flushMcpAnalytics();
+        return NextResponse.json({ jsonrpc: '2.0', id, result: final.result });
+      }
+
       return NextResponse.json({
         jsonrpc: '2.0',
         id,
-        result: {
-          content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-          isError: result?.status === 'rejected',
-        },
+        result: toolResult,
       });
     }
 

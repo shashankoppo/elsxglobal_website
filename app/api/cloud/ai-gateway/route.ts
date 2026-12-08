@@ -95,7 +95,13 @@ export async function GET() {
       return err('UNAUTHORIZED', 'Authentication required to access AI Gateway', { status: 401 });
     }
 
-    let providers = DEFAULT_PROVIDERS.map((p) => ({ ...p, status: 'degraded' as const, rateLimitTpm: 'not measured', rateLimitRpm: 'not measured', p95LatencyMs: 0 }));
+    let providers: AIProvider[] = DEFAULT_PROVIDERS.map((p) => ({
+      ...p,
+      status: 'degraded',
+      rateLimitTpm: 'not measured',
+      rateLimitRpm: 'not measured',
+      p95LatencyMs: 0,
+    }));
     providersLive = false;
     try {
       const litellm = new LiteLLMClient();
@@ -106,7 +112,7 @@ export async function GET() {
         providers = DEFAULT_PROVIDERS.map((p) => ({
           ...p,
           availableModels: liveModelIds.slice(0, 8),
-          status: 'operational' as const,
+          status: 'operational',
         }));
       }
     } catch (e: unknown) {

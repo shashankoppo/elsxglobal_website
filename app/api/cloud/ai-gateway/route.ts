@@ -7,6 +7,7 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import { LiteLLMClient } from '@/lib/ai/litellm';
+import { modelChain } from '@/lib/ai/router';
 
 export interface AIProvider {
   id: string;
@@ -83,6 +84,7 @@ const DEFAULT_PROVIDERS: AIProvider[] = [
 ];
 
 let semanticCache: CacheEntry[] = [];
+let providersLive = false;
 
 export async function GET() {
   try {
@@ -93,18 +95,22 @@ export async function GET() {
       return err('UNAUTHORIZED', 'Authentication required to access AI Gateway', { status: 401 });
     }
 
-    let providers = [...DEFAULT_PROVIDERS];
+    let providers = DEFAULT_PROVIDERS.map((p) => ({ ...p, status: 'degraded' as const, rateLimitTpm: 'not measured', rateLimitRpm: 'not measured', p95LatencyMs: 0 }));
+    providersLive = false;
     try {
       const litellm = new LiteLLMClient();
       const modelsRes = await litellm.listModels();
-      if (modelsRes.success && Array.isArray(modelsRes.data)) {
-        const liveModelIds = modelsRes.data.map((m: any) => m.id);
-        if (liveModelIds.length > 0) {
-          providers[0].availableModels = liveModelIds.slice(0, 5);
-        }
+      if (modelsRes.success && Array.isArray(modelsRes.data) && modelsRes.data.length > 0) {
+        providersLive = true;
+        const liveModelIds = modelsRes.data.map((m: { id: string }) => m.id);
+        providers = DEFAULT_PROVIDERS.map((p) => ({
+          ...p,
+          availableModels: liveModelIds.slice(0, 8),
+          status: 'operational' as const,
+        }));
       }
-    } catch (e: any) {
-      console.warn('[AI Gateway] LiteLLM client query notice:', e.message);
+    } catch (e: unknown) {
+      console.warn('[AI Gateway] LiteLLM list failed:', e instanceof Error ? e.message : e);
     }
 
     const totalSpend = providers.reduce((sum, p) => sum + p.spend24h, 0);
@@ -149,6 +155,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'test_prompt' || action === 'completion' || action === 'chat') {
+      const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
+      const blocked = await blockUnpaidCloudCreate(user);
+      if (blocked) return blocked;
+
       const queryPrompt = prompt || (Array.isArray(messages) ? messages[messages.length - 1]?.content : typeof messages === 'string' ? messages : '');
       if (!queryPrompt) {
         return err('BAD_REQUEST', 'Prompt or messages are required.', { status: 400 });
@@ -175,70 +185,40 @@ export async function POST(req: NextRequest) {
         return ok(gatewayResult, { status: 202 });
       }
 
-      // Check semantic cache
-      const promptHash = crypto.createHash('sha256').update(String(queryPrompt).trim().toLowerCase()).digest('hex').slice(0, 8);
-      const isCached = semanticCache.some(c => c.promptPreview.toLowerCase().includes(String(queryPrompt).toLowerCase().slice(0, 15)));
-
-      const estimatedTokens = Math.max(30, Math.ceil(String(queryPrompt).length / 4) + 60);
-      const costPerToken = 0.00003;
-
-      if (isCached) {
-        return ok({
-          cached: true,
-          cacheHitRate: '100% (Semantic Cache Hit)',
-          latencyMs: 1.8,
-          model,
-          provider,
-          tokensUsed: 0,
-          tokensSaved: estimatedTokens,
-          costUsd: 0,
-          costSavedUsd: Number((estimatedTokens * costPerToken).toFixed(4)),
-          response: `[VaultHost Semantic Cache Hit] ${queryPrompt}\n\nEdge cached response returned with 0ms origin wait time.`,
-          gateway: gatewayResult,
-        });
+      const chain = modelChain(String(provider), String(model));
+      const litellm = new LiteLLMClient();
+      const chatMessages = Array.isArray(messages) && messages.length
+        ? messages
+        : [{ role: 'user' as const, content: String(queryPrompt) }];
+      let lastError = 'No provider configured';
+      for (const candidate of chain) {
+        const start = Date.now();
+        const llmRes = await litellm.chat(candidate, chatMessages);
+        const latencyMs = Date.now() - start;
+        const text = llmRes.data?.choices?.[0]?.message?.content;
+        if (llmRes.success && text) {
+          const usage = llmRes.data?.usage;
+          return ok({
+            cached: false,
+            latencyMs,
+            model: candidate,
+            requestedModel: model,
+            provider,
+            fellBack: candidate !== model,
+            tokensUsed: usage?.total_tokens ?? null,
+            response: text,
+            providersLive,
+            gateway: gatewayResult,
+          });
+        }
+        lastError = llmRes.error || lastError;
       }
 
-      // Try LiteLLM backend
-      let realResponseText: string | null = null;
-      let latencyMs = 120;
-      try {
-        const litellm = new LiteLLMClient();
-        const start = Date.now();
-        const llmRes = await litellm.chat(
-          model,
-          [{ role: 'user', content: String(queryPrompt) }]
-        );
-        latencyMs = Date.now() - start;
-        if (llmRes.success && llmRes.data?.choices?.[0]?.message?.content) {
-          realResponseText = llmRes.data.choices[0].message.content;
-        }
-      } catch {}
-
-      const outputText = realResponseText || `VaultHost AI Gateway successfully routed query to ${provider}/${model}.\nTelemetry: tokens=${estimatedTokens}, cache_indexed=true, secure_attested=true.`;
-
-      // Record fresh cache entry
-      semanticCache.unshift({
-        hash: `h_${promptHash}`,
-        promptPreview: String(queryPrompt).slice(0, 60) + (String(queryPrompt).length > 60 ? '...' : ''),
-        responsePreview: outputText.slice(0, 80),
-        model,
-        tokensSaved: estimatedTokens,
-        costSavedUsd: Number((estimatedTokens * costPerToken).toFixed(4)),
-        timestamp: 'Just now',
-      });
-
-      return ok({
-        cached: false,
-        latencyMs,
-        model,
-        provider,
-        tokensUsed: estimatedTokens,
-        tokensSaved: 0,
-        costUsd: Number((estimatedTokens * costPerToken).toFixed(4)),
-        costSavedUsd: 0,
-        response: outputText,
-        gateway: gatewayResult,
-      });
+      return err(
+        'UPSTREAM_UNAVAILABLE',
+        'No model returned a completion. Set LITELLM_BASE_URL and LITELLM_MASTER_KEY. A failed route does not invent an answer.',
+        { status: 503, details: { lastError: lastError.slice(0, 300) } }
+      );
     }
 
     if (action === 'purge_cache') {

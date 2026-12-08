@@ -251,9 +251,9 @@ export const COMPETITIVE_SERVICE_MATRIX: readonly CompetitiveFamilyRow[] = [
     alibaba: 'Bailian / PAI',
     hostinger: '—',
     godaddy: '—',
-    vaulthost: 'have',
-    evidence: 'ai_services plans in plan-registry',
-    notes: 'Paid SKUs; fulfillment mostly manual/gateway — not GPU fleet claim',
+    vaulthost: 'building',
+    evidence: 'LiteLLM proxy + paid entitlement + fallback chain in lib/ai/router.ts',
+    notes: 'Routes to configured models only. No synthetic completion. Not a Bedrock or Vertex fleet.',
   },
 ];
 

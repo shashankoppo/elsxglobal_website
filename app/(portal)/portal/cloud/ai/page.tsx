@@ -117,10 +117,10 @@ export default function AIGatewayPortalPage() {
             <span className="text-xs text-text-primary-v4 font-medium">VaultAI Gateway</span>
           </div>
           <h1 className="text-2xl font-bold text-text-primary-v4 mt-1 flex items-center gap-2.5">
-            <Bot className="h-6 w-6 text-signal" /> Universal AI Gateway
+            <Bot className="h-6 w-6 text-signal" /> AI gateway
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5">
-            Proxy, cache, rate-limit, and audit every LLM call across 15+ providers with semantic deduplication.
+            This is not Bedrock, Vertex, or Workers AI. A reply is returned only when LITELLM_BASE_URL and LITELLM_MASTER_KEY point at a live proxy. Otherwise the test fails.
           </p>
         </div>
 

@@ -35,6 +35,7 @@ const operationsNav = [
   { href: '/portal/billing', label: 'Billing', icon: CreditCard },
   { href: '/portal/invoice', label: 'Invoices', icon: Receipt },
   { href: '/portal/support', label: 'Support Tickets', icon: Mail },
+  { href: '/vaulthost/kb', label: 'Knowledge base', icon: Mail },
   { href: '/portal/partners', label: 'Partner programs', icon: Handshake },
   { href: '/portal/reseller', label: 'Reseller console', icon: Handshake },
   { href: '/portal/profile', label: 'Profile & Security', icon: Shield },
@@ -65,7 +66,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (search.trim()) router.push(`/portal/support?q=${encodeURIComponent(search)}`);
+    if (search.trim()) router.push(`/vaulthost/kb?q=${encodeURIComponent(search)}`);
   };
 
   return (

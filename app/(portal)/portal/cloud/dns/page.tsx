@@ -18,7 +18,6 @@ export default function DNSManagementPage() {
   const [newName, setNewName] = useState('');
   const [newContent, setNewContent] = useState('');
   const [newProxied, setNewProxied] = useState(true);
-  const [dnssecEnabled, setDnssecEnabled] = useState(true);
   const [gatewayModalOpen, setGatewayModalOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
   const [pendingRecord, setPendingRecord] = useState<any>(null);
@@ -197,10 +196,10 @@ export default function DNSManagementPage() {
             <span className="text-xs text-text-primary-v4 font-medium">Anycast DNS &amp; Domains</span>
           </div>
           <h1 className="text-2xl font-bold text-text-primary-v4 mt-1 flex items-center gap-2.5">
-            <Globe className="h-6 w-6 text-signal" /> Authoritative DNS &amp; Traffic Proxy
+            <Globe className="h-6 w-6 text-signal" /> DNS records
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5">
-            Global Anycast resolution in &lt;11ms with automated DDoS mitigation and DNSSEC signing.
+            The only public site is elsxglobal.com. This page does not run a separate DNS network, and it does not sign DNSSEC until a real zone is delegated.
           </p>
         </div>
       </div>
@@ -213,27 +212,22 @@ export default function DNSManagementPage() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-text-primary-v4 font-mono">{selectedDomain}</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-good/15 text-good border border-good/20 font-mono">
-                Active Zone
+              <span className="font-bold text-sm text-text-primary-v4 font-mono">{selectedDomain || 'elsxglobal.com'}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-ink-surface-2 text-text-muted-v4 border border-hairline font-mono">
+                No delegated zone
               </span>
             </div>
             <p className="text-xs text-text-muted-v4 mt-0.5">
-              Assigned Nameservers: <code className="text-signal">ns1.vaulthost.net</code>, <code className="text-signal">ns2.vaulthost.net</code>
+              Nameservers are not ns1.vaulthost.net. Use the DNS host that actually serves elsxglobal.com.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 bg-ink-surface-2 px-3 py-1.5 rounded-xl border border-hairline text-xs">
-            <ShieldCheck className={`h-4 w-4 ${dnssecEnabled ? 'text-good' : 'text-text-muted-v4'}`} />
+            <ShieldCheck className="h-4 w-4 text-text-muted-v4" />
             <span className="text-text-secondary-v4">DNSSEC:</span>
-            <button
-              onClick={() => setDnssecEnabled(!dnssecEnabled)}
-              className={`font-semibold font-mono ${dnssecEnabled ? 'text-good' : 'text-text-muted-v4'}`}
-            >
-              {dnssecEnabled ? 'PROTECTED' : 'DISABLED'}
-            </button>
+            <span className="font-semibold font-mono text-text-muted-v4">Not configured</span>
           </div>
         </div>
       </div>
@@ -388,82 +382,18 @@ export default function DNSManagementPage() {
         </div>
       </div>
 
-      {/* Zone Analytics & DNSSEC */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 v4-panel p-5 border border-hairline rounded-2xl bg-ink-surface">
-          <h3 className="text-sm font-bold text-text-primary-v4 mb-4 flex items-center gap-2">
-            <Globe className="h-4 w-4 text-signal" /> Zone Analytics (24h)
-          </h3>
-          <div className="grid grid-cols-3 gap-4 mb-6">
-            <div>
-              <span className="text-[11px] text-text-muted-v4 uppercase tracking-wider block mb-1">Total Queries</span>
-              <span className="text-xl font-bold font-mono text-text-primary-v4">892.4K</span>
-            </div>
-            <div>
-              <span className="text-[11px] text-text-muted-v4 uppercase tracking-wider block mb-1">Cache Hit Rate</span>
-              <span className="text-xl font-bold font-mono text-signal">98.2%</span>
-            </div>
-            <div>
-              <span className="text-[11px] text-text-muted-v4 uppercase tracking-wider block mb-1">Avg Response</span>
-              <span className="text-xl font-bold font-mono text-green-400">8ms</span>
-            </div>
-          </div>
-          <div>
-            <span className="text-[11px] text-text-muted-v4 uppercase tracking-wider block mb-2">Top Queried Records</span>
-            <div className="space-y-2">
-              <div className="flex justify-between items-center text-xs font-mono">
-                <span className="text-text-secondary-v4">elsxglobal.cloud (A)</span>
-                <span className="text-text-primary-v4">412K</span>
-              </div>
-              <div className="w-full bg-ink-surface-2 h-1.5 rounded-full overflow-hidden mb-3">
-                <div className="bg-signal h-full w-[46%]"></div>
-              </div>
-              
-              <div className="flex justify-between items-center text-xs font-mono">
-                <span className="text-text-secondary-v4">api.elsxglobal.cloud (CNAME)</span>
-                <span className="text-text-primary-v4">380K</span>
-              </div>
-              <div className="w-full bg-ink-surface-2 h-1.5 rounded-full overflow-hidden">
-                <div className="bg-signal h-full w-[42%]"></div>
-              </div>
-            </div>
-          </div>
+          <h3 className="text-sm font-bold text-text-primary-v4 mb-2">Query analytics</h3>
+          <p className="text-sm text-text-secondary-v4">
+            No query log is collected. Figures such as 892.4K queries or elsxglobal.cloud are not this platform. The public name is elsxglobal.com.
+          </p>
+          <Link href="/vaulthost/kb/access-your-vps" className="inline-block mt-3 text-xs text-signal">How access works after you buy a server</Link>
         </div>
-
-        <div className="v4-panel p-5 border border-hairline rounded-2xl bg-ink-surface flex flex-col">
-          <h3 className="text-sm font-bold text-text-primary-v4 mb-4 flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-signal" /> DNSSEC Status
-          </h3>
-          
-          <div className="flex-1 flex flex-col justify-center">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs text-text-secondary-v4">Status</span>
-              <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${dnssecEnabled ? 'bg-green-400/10 text-green-400 border border-green-400/20' : 'bg-red-400/10 text-red-400 border border-red-400/20'}`}>
-                {dnssecEnabled ? 'ENABLED' : 'DISABLED'}
-              </span>
-            </div>
-            
-            {dnssecEnabled && (
-              <div className="space-y-3 p-3 bg-ink-surface-2 rounded-xl border border-hairline font-mono text-[10px] break-all">
-                <div>
-                  <span className="text-text-muted-v4 block mb-0.5">Key Tag</span>
-                  <span className="text-text-primary-v4">34291</span>
-                </div>
-                <div>
-                  <span className="text-text-muted-v4 block mb-0.5">Algorithm</span>
-                  <span className="text-text-primary-v4">13 (ECDSA Curve P-256 with SHA-256)</span>
-                </div>
-                <div>
-                  <span className="text-text-muted-v4 block mb-0.5">DS Record</span>
-                  <span className="text-text-primary-v4">34291 13 2 4E7B...</span>
-                </div>
-              </div>
-            )}
-            
-            <p className="text-[10px] text-text-muted-v4 mt-4 text-center">
-              Protects against DNS spoofing and cache poisoning.
-            </p>
-          </div>
+        <div className="v4-panel p-5 border border-hairline rounded-2xl bg-ink-surface">
+          <h3 className="text-sm font-bold text-text-primary-v4 mb-2">DNSSEC</h3>
+          <p className="text-sm text-text-secondary-v4">Not signed. A key tag is shown only after a real zone is delegated and signed.</p>
+          <Link href="/vaulthost/kb" className="inline-block mt-3 text-xs text-signal">Knowledge base</Link>
         </div>
       </div>
 

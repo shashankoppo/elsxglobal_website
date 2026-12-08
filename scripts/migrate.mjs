@@ -284,6 +284,7 @@ async function assertCriticalSchema() {
     'hosting_plans',
     'hosting_services',
     'admin_users',
+    'provisioning_settings',
   ];
   const sql = `
     SELECT want.name AS name
@@ -305,7 +306,6 @@ async function assertCriticalSchema() {
       }
       return { ok: false, missing };
     }
-    // claim function
     const fn = await runQuery(
       `SELECT 1 AS ok FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
        WHERE n.nspname = 'public' AND p.proname = 'claim_order_for_fulfillment' LIMIT 1;`
@@ -313,9 +313,12 @@ async function assertCriticalSchema() {
     const fnRows = fn?.rows || fn?.data || [];
     if (!Array.isArray(fnRows) || fnRows.length === 0) {
       console.warn('[migration] SCHEMA ASSERT: claim_order_for_fulfillment() missing');
-    } else {
-      console.log('[migration] SCHEMA ASSERT: critical tables + claim function OK');
+      if (process.env.MIGRATIONS_STRICT === 'true') {
+        throw new Error('claim_order_for_fulfillment() missing');
+      }
+      return { ok: false, missing: ['claim_order_for_fulfillment'] };
     }
+    console.log('[migration] SCHEMA ASSERT: critical tables + claim function OK');
     return { ok: true, missing: [] };
   } catch (err) {
     console.warn(`[migration] SCHEMA ASSERT warning: ${err.message || err}`);

@@ -37,14 +37,22 @@ INSERT INTO public.provisioning_settings (id) VALUES (1) ON CONFLICT (id) DO NOT
 ALTER TABLE public.provisioning_settings ENABLE ROW LEVEL SECURITY;
 
 -- Allow only admins to select/update
+DROP POLICY IF EXISTS "Admins can view provisioning settings" ON public.provisioning_settings;
 CREATE POLICY "Admins can view provisioning settings" 
   ON public.provisioning_settings FOR SELECT 
   USING (
     auth.uid() IN (SELECT user_id FROM public.admin_users)
   );
 
+DROP POLICY IF EXISTS "Admins can update provisioning settings" ON public.provisioning_settings;
 CREATE POLICY "Admins can update provisioning settings" 
   ON public.provisioning_settings FOR UPDATE 
   USING (
     auth.uid() IN (SELECT user_id FROM public.admin_users)
   );
+
+DROP POLICY IF EXISTS "provisioning_settings_service_role" ON public.provisioning_settings;
+CREATE POLICY "provisioning_settings_service_role" ON public.provisioning_settings
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+GRANT ALL ON TABLE public.provisioning_settings TO postgres, service_role, authenticator;

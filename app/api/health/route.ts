@@ -1,7 +1,36 @@
 import { NextResponse } from 'next/server';
 import { withPgClient, healPostgrestSchema } from '@/lib/db/pgFallback';
+import { probeAndHealSchema } from '@/lib/db/schemaHealth';
 
 export const dynamic = 'force-dynamic';
+
+let lastSchemaProbeAt = 0;
+let cachedSchema: { ready: boolean; missingCount: number; claimFunction: boolean; healed: boolean } | null =
+  null;
+
+async function getSchemaStatus(directPgOk: boolean) {
+  if (!directPgOk) {
+    return { ready: false, missingCount: -1, claimFunction: false, healed: false };
+  }
+  const now = Date.now();
+  // Probe at most every 30s — also self-heals payment/site settings if missing.
+  if (cachedSchema && now - lastSchemaProbeAt < 30_000) {
+    return cachedSchema;
+  }
+  try {
+    const result = await probeAndHealSchema({ heal: true });
+    cachedSchema = {
+      ready: result.ready,
+      missingCount: result.missing.length,
+      claimFunction: result.claimFunction,
+      healed: result.healed,
+    };
+    lastSchemaProbeAt = now;
+    return cachedSchema;
+  } catch {
+    return { ready: false, missingCount: -1, claimFunction: false, healed: false };
+  }
+}
 
 export async function GET() {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -11,7 +40,6 @@ export async function GET() {
 
   let dbStatus = 'unconfigured';
   let latencyMs = -1;
-  let dbError = false;
   let directPgStatus = 'unconfigured';
   let healAttempted = false;
 
@@ -26,10 +54,17 @@ export async function GET() {
     }
   }
 
-  if (supabaseUrl && anonKey) {
+  // Prefer internal gateway; reject public hairpin the same way createServiceClient does.
+  const restBase = (() => {
+    const raw = (supabaseUrl || '').replace(/\/+$/, '');
+    if (raw && /elsxglobal\.com/i.test(raw)) return 'http://api-gw:8000';
+    return raw;
+  })();
+
+  if (restBase && anonKey) {
     const start = Date.now();
     try {
-      const res = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/rest/v1/`, {
+      const res = await fetch(`${restBase}/rest/v1/`, {
         headers: {
           apikey: anonKey,
           Authorization: `Bearer ${anonKey}`,
@@ -41,7 +76,6 @@ export async function GET() {
         dbStatus = 'connected';
       } else {
         dbStatus = 'error';
-        dbError = true;
         if (res.status === 503 && directPgStatus === 'connected') {
           healAttempted = true;
           await healPostgrestSchema().catch(() => {});
@@ -50,7 +84,6 @@ export async function GET() {
     } catch {
       latencyMs = Date.now() - start;
       dbStatus = 'unreachable';
-      dbError = true;
     }
   }
 
@@ -66,20 +99,22 @@ export async function GET() {
     authError = true;
   }
 
-  // Determine overall health. If DB or auth unreachable → 503 so Docker marks unhealthy.
+  const schema = await getSchemaStatus(directPgStatus === 'connected');
+
+  // Core liveness: PostgREST + auth. Schema readiness is reported separately so
+  // Coolify does not thrash restarts while migrate/heal finishes.
   const isHealthy = dbStatus === 'connected' && !authError;
   const httpStatus = isHealthy ? 200 : 503;
 
   return NextResponse.json(
     {
-      status: isHealthy ? 'healthy' : 'degraded',
+      status: isHealthy ? (schema.ready ? 'healthy' : 'degraded') : 'degraded',
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
       version: process.env.npm_package_version || '0.1.0',
-      // Intentionally omit internal URLs, keys, and raw error strings from public response
       auth: { status: authStatus },
       database: {
-        configured: Boolean(supabaseUrl && anonKey),
+        configured: Boolean(restBase && anonKey),
         hasServiceRoleKey: hasServiceKey,
         hasDirectDbUrl: hasDbUrl,
         directPostgres: directPgStatus,
@@ -87,13 +122,19 @@ export async function GET() {
         status: dbStatus,
         latencyMs,
       },
+      // No table names / hostnames — only readiness signals
+      schema: {
+        ready: schema.ready,
+        missingCount: schema.missingCount,
+        claimFunction: schema.claimFunction,
+        healed: schema.healed,
+      },
     },
     { status: httpStatus }
   );
 }
 
 export async function HEAD() {
-  // Mirror GET healthfulness so load balancers using HEAD stay accurate
   const res = await GET();
   return new Response(null, { status: res.status });
 }

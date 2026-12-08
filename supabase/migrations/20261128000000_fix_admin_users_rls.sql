@@ -7,6 +7,9 @@
 -- Remove the broken policy that was USING(false) for authenticated
 -- (which also implicitly blocked service_role in some PG configs)
 DROP POLICY IF EXISTS "read_admin_users" ON admin_users;
+DROP POLICY IF EXISTS "admin_users_service_role_all" ON admin_users;
+DROP POLICY IF EXISTS "admin_users_authenticated_deny" ON admin_users;
+DROP POLICY IF EXISTS "admin_users_anon_deny" ON admin_users;
 
 -- service_role reads all (needed for internal admin-auth checks)
 CREATE POLICY "admin_users_service_role_all" ON admin_users

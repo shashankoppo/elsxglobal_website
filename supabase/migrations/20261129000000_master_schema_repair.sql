@@ -72,19 +72,24 @@ CREATE TABLE IF NOT EXISTS public.cloud_databases (
 ALTER TABLE public.cloud_databases ENABLE ROW LEVEL SECURITY;
 
 -- Users can only see their own databases
+DROP POLICY IF EXISTS "cloud_db_select_own" ON public.cloud_databases;
 CREATE POLICY "cloud_db_select_own" ON public.cloud_databases FOR SELECT
   TO authenticated USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "cloud_db_insert_own" ON public.cloud_databases;
 CREATE POLICY "cloud_db_insert_own" ON public.cloud_databases FOR INSERT
   TO authenticated WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "cloud_db_update_own" ON public.cloud_databases;
 CREATE POLICY "cloud_db_update_own" ON public.cloud_databases FOR UPDATE
   TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "cloud_db_delete_own" ON public.cloud_databases;
 CREATE POLICY "cloud_db_delete_own" ON public.cloud_databases FOR DELETE
   TO authenticated USING (auth.uid() = user_id);
 
 -- Service role full access
+DROP POLICY IF EXISTS "cloud_db_service_role" ON public.cloud_databases;
 CREATE POLICY "cloud_db_service_role" ON public.cloud_databases FOR ALL
   TO service_role USING (true) WITH CHECK (true);
 

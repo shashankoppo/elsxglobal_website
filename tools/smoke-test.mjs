@@ -44,9 +44,22 @@ async function main() {
     const res = await fetchNoRedirect('/api/health');
     if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
     const body = await res.json();
-    if (body.status !== 'healthy') throw new Error(`status=${body.status}`);
+    if (body.status !== 'healthy' && body.status !== 'degraded') {
+      throw new Error(`status=${body.status}`);
+    }
     if (body.database?.status !== 'connected') throw new Error(`db=${body.database?.status}`);
     if (body.auth?.status !== 'connected') throw new Error(`auth=${body.auth?.status}`);
+  });
+
+  await check('GET /api/health schema ready (critical tables + claim fn)', async () => {
+    const res = await fetchNoRedirect('/api/health');
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const body = await res.json();
+    if (body.schema?.ready !== true) {
+      throw new Error(
+        `schema.ready=${body.schema?.ready} missingCount=${body.schema?.missingCount} claim=${body.schema?.claimFunction}`
+      );
+    }
   });
 
   await check('GET / returns 200 SSR HTML', async () => {

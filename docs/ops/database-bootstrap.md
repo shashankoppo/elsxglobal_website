@@ -30,6 +30,16 @@ db healthy → migrate.mjs → assertCriticalSchema → NOTIFY pgrst → Next.js
 |------|------|
 | `20261208140000_ensure_payment_settings_table.sql` | Payment SoT table + grants |
 | `20261208143000_industry_schema_bootstrap.sql` | site_settings, claim fn, grant matrix, tax FK align |
+| `20261208150000_schema_harden_advanced.sql` | Policy DROP-first, provisioning_settings, claim+RLS, grants |
+
+## Health contract
+
+`GET /api/health` returns:
+
+- `database.status` / `auth.status` — liveness (drives HTTP 200/503)
+- `schema.ready` — critical tables + `claim_order_for_fulfillment` present
+- `schema.healed` — true when health probe auto-created missing settings tables
+- `schema.missingCount` — count only (no table names leaked)
 
 ## Coolify / ops checklist
 

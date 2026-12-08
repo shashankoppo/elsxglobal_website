@@ -225,7 +225,9 @@ export function calculateCheckoutTotals(input: CheckoutMathInput): CheckoutMathR
   }
 
   const afterCoupon = Math.max(0, subtotalBeforeCoupon - couponDiscount);
-  const taxAmount = input.includeGst ? Math.round(afterCoupon * 0.18) : 0;
+  // Default ON: VaultHost bills INR+GST. Only skip when explicitly false (legacy/tests).
+  const taxAmount =
+    input.includeGst === false ? 0 : Math.round(afterCoupon * 0.18);
   const totalWithTax = afterCoupon + taxAmount;
 
   let creditApplied = 0;

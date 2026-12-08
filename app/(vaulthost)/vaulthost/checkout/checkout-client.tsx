@@ -89,7 +89,8 @@ export function CheckoutClient() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [hostname, setHostname] = useState('');
   const [sshPublicKey, setSshPublicKey] = useState('');
-  const [includeGst, setIncludeGst] = useState(false);
+  // Founder rule: INR+GST billing — always included (not optional).
+  const includeGst = true;
   const [useCredits, setUseCredits] = useState(false);
   const [walletBalanceInr, setWalletBalanceInr] = useState(0);
 
@@ -1004,12 +1005,12 @@ export function CheckoutClient() {
                 )}
               </div>
 
-              {/* Tax & Wallet Options */}
+              {/* Tax (always on) & Wallet Options */}
               <div className="space-y-2 mb-4">
-                <label className="flex items-center justify-between text-xs cursor-pointer p-2 rounded-lg bg-muted/20">
-                  <span className="text-muted-foreground">Include 18% GST Tax Invoice</span>
-                  <input type="checkbox" checked={includeGst} onChange={(e) => setIncludeGst(e.target.checked)} className="rounded" />
-                </label>
+                <div className="flex items-center justify-between text-xs p-2 rounded-lg bg-muted/20">
+                  <span className="text-muted-foreground">18% GST tax invoice (INR billing — always included)</span>
+                  <span className="text-foreground font-medium">Required</span>
+                </div>
                 {walletBalanceInr > 0 && (
                   <label className="flex items-center justify-between text-xs cursor-pointer p-2 rounded-lg bg-good/5 border border-good/20">
                     <span className="text-good font-medium">Apply Wallet Credit (₹{walletBalanceInr.toLocaleString('en-IN')} avail)</span>

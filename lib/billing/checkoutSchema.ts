@@ -17,7 +17,8 @@ export const checkoutSchema = z.object({
   hostname: z.string().max(120).optional().or(z.literal('')),
   ssh_public_key: z.string().max(4096).optional().or(z.literal('')),
   coupon_code: z.string().max(64).optional().nullable(),
-  include_gst: z.boolean().optional().default(false),
+  // Founder rule: INR+GST billing — GST is never optional on checkout.
+  include_gst: z.boolean().optional().default(true),
   use_credits: z.boolean().optional().default(false),
   custom_vcpu: z.number().optional(),
   custom_ram: z.number().optional(),

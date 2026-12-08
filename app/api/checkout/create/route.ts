@@ -44,7 +44,7 @@ export async function POST(req: Request) {
       hostname,
       ssh_public_key,
       coupon_code,
-      include_gst,
+      include_gst: _includeGstIgnored,
       use_credits,
       addons,
       custom_vcpu,
@@ -212,7 +212,8 @@ export async function POST(req: Request) {
       coupon: validCoupon,
       availableCreditInr,
       applyWalletCredit: use_credits,
-      includeGst: include_gst,
+      // INR+GST is always on — ignore client attempts to disable tax.
+      includeGst: true,
     });
 
     const isZeroPayable = math.payableTotal === 0;

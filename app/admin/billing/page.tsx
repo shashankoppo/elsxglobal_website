@@ -63,7 +63,8 @@ export interface ResellerItem {
   customerCount: number;
   earnedCommissionPaise: number;
   status: 'active' | 'suspended' | 'pending';
-  gstNumber?: string;
+  /** Required for active reseller/partner accounts (INR+GST). */
+  gstNumber: string;
   createdAt: string;
 }
 
@@ -735,32 +736,55 @@ export default function AdminBillingPage() {
     }
   };
 
-  // Handle Create Reseller Submit
-  const handleCreateResellerSubmit = (e: React.FormEvent) => {
+  // Handle Create Reseller Submit — GSTIN required for partner/reseller program
+  const handleCreateResellerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newResellerData.companyName || !newResellerData.contactEmail) {
       showToast('Company name and contact email are required');
       return;
     }
 
+    const { validateGstin } = await import('@/lib/billing/gstin');
+    const gstCheck = validateGstin(newResellerData.gstNumber);
+    if (!gstCheck.ok) {
+      showToast(gstCheck.error);
+      return;
+    }
+
+    const res = await adminFetch('create-reseller', {
+      company_name: newResellerData.companyName,
+      contact_email: newResellerData.contactEmail,
+      margin_percent: Number(newResellerData.marginPercent) || 20,
+      credit_limit_inr: Number(newResellerData.creditLimitInr) || 10000,
+      gst_number: gstCheck.gstin,
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      showToast((err as { error?: string }).error || 'Failed to create reseller');
+      return;
+    }
+
+    const data = await res.json().catch(() => ({}));
+    const row = (data as { reseller?: Record<string, unknown> }).reseller;
     const created: ResellerItem = {
-      id: 'res_' + Math.floor(100 + Math.random() * 900),
-      userId: 'usr_res_' + Math.floor(1000 + Math.random() * 9000),
-      companyName: newResellerData.companyName,
-      contactEmail: newResellerData.contactEmail,
-      marginPercent: Number(newResellerData.marginPercent) || 20,
-      creditLimitPaise: Math.round(Number(newResellerData.creditLimitInr) * 100),
-      balancePaise: 0,
+      id: String(row?.id || 'res_' + Math.floor(100 + Math.random() * 900)),
+      userId: String(row?.user_id || ''),
+      companyName: String(row?.company_name || newResellerData.companyName),
+      contactEmail: String(row?.contact_email || newResellerData.contactEmail),
+      marginPercent: Number(row?.margin_percent ?? newResellerData.marginPercent) || 20,
+      creditLimitPaise: Number(row?.credit_limit_paise) || Math.round(Number(newResellerData.creditLimitInr) * 100),
+      balancePaise: Number(row?.balance_paise) || 0,
       customerCount: 0,
       earnedCommissionPaise: 0,
-      status: 'active',
-      gstNumber: newResellerData.gstNumber || undefined,
-      createdAt: new Date().toISOString().slice(0, 10),
+      status: (row?.status as ResellerItem['status']) || 'active',
+      gstNumber: gstCheck.gstin,
+      createdAt: String(row?.created_at || new Date().toISOString()).slice(0, 10),
     };
 
     setResellers(prev => [created, ...prev]);
     setIsCreateResellerOpen(false);
-    showToast(`Reseller account created for ${created.companyName}`);
+    showToast(`Reseller partner authorized for ${created.companyName}`);
     setNewResellerData({
       companyName: '',
       contactEmail: '',
@@ -1474,7 +1498,7 @@ export default function AdminBillingPage() {
                   <tr key={res.id} className="hover:bg-ink-surface/40">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-text-primary-v4">{res.companyName}</div>
-                      <div className="text-[11px] text-text-muted-v4 font-mono">{res.contactEmail} · {res.gstNumber || 'GST Pending'}</div>
+                      <div className="text-[11px] text-text-muted-v4 font-mono">{res.contactEmail} · GSTIN {res.gstNumber || 'MISSING'}</div>
                     </td>
                     <td className="px-4 py-3 font-mono font-semibold text-cyan-400">
                       {res.marginPercent.toFixed(1)}%
@@ -1814,14 +1838,24 @@ export default function AdminBillingPage() {
               </div>
 
               <div>
-                <label className="block text-text-muted-v4 mb-1 font-medium">GST Identification Number (Optional)</label>
+                <label className="block text-text-muted-v4 mb-1 font-medium">
+                  GST Identification Number <span className="text-danger">*</span>
+                </label>
                 <input
                   type="text"
                   placeholder="27AAACG0182E1Z8"
                   value={newResellerData.gstNumber}
                   onChange={e => setNewResellerData(prev => ({ ...prev, gstNumber: e.target.value.toUpperCase() }))}
                   className="w-full px-3 py-2 rounded bg-ink-surface border border-hairline text-xs font-mono text-text-primary-v4 focus:border-signal"
+                  required
+                  minLength={15}
+                  maxLength={15}
+                  pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}"
+                  title="15-character Indian GSTIN required for reseller/partner accounts"
                 />
+                <p className="mt-1 text-[10px] text-text-muted-v4">
+                  Required for reseller &amp; partner program (INR + GST billing / GSTR compliance).
+                </p>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-hairline">

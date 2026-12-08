@@ -551,6 +551,107 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, userId: result.userId, role: 'none' });
     }
 
+    if (action === 'list-resellers') {
+      const rows = await resilientList(supabaseAdmin, 'resellers', 'created_at', false);
+      return NextResponse.json({ resellers: rows || [] });
+    }
+
+    if (action === 'create-reseller') {
+      const { validateGstin } = await import('@/lib/billing/gstin');
+      const companyName = String(payload.company_name || payload.companyName || '').trim();
+      const contactEmail = String(payload.contact_email || payload.contactEmail || '')
+        .trim()
+        .toLowerCase();
+      const marginPercent = Number(payload.margin_percent ?? payload.marginPercent ?? 20);
+      const creditLimitInr = Number(payload.credit_limit_inr ?? payload.creditLimitInr ?? 10000);
+      const gstCheck = validateGstin(payload.gst_number ?? payload.gstNumber);
+
+      if (!companyName || !contactEmail) {
+        return NextResponse.json(
+          { error: 'company_name and contact_email are required' },
+          { status: 400 }
+        );
+      }
+      if (!gstCheck.ok) {
+        return NextResponse.json({ error: gstCheck.error }, { status: 400 });
+      }
+      if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 80) {
+        return NextResponse.json({ error: 'margin_percent must be between 0 and 80' }, { status: 400 });
+      }
+      if (!Number.isFinite(creditLimitInr) || creditLimitInr < 0) {
+        return NextResponse.json({ error: 'credit_limit_inr must be >= 0' }, { status: 400 });
+      }
+
+      // Partner contact must already be a registered portal user (auth.users).
+      let userId: string | null = null;
+      try {
+        const { withPgClient: pg } = await import('@/lib/db/pgFallback');
+        const found = await pg(async (client: { query: Function }) => {
+          const res = await client.query(
+            `SELECT id::text AS id FROM auth.users WHERE lower(email) = lower($1) LIMIT 1`,
+            [contactEmail]
+          );
+          return res.rows?.[0]?.id || null;
+        });
+        userId = found;
+      } catch {
+        try {
+          const { data: listed } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 200 });
+          const match = (listed?.users || []).find(
+            (u: { email?: string | null }) => (u.email || '').toLowerCase() === contactEmail
+          );
+          userId = match?.id || null;
+        } catch {
+          /* continue */
+        }
+      }
+      if (!userId) {
+        return NextResponse.json(
+          {
+            error:
+              'Contact email must already be a registered portal user before authorizing as reseller/partner',
+          },
+          { status: 400 }
+        );
+      }
+
+      const row = {
+        user_id: userId,
+        company_name: companyName,
+        contact_email: contactEmail,
+        margin_percent: marginPercent,
+        credit_limit_paise: Math.round(creditLimitInr * 100),
+        balance_paise: 0,
+        status: 'active',
+        gst_number: gstCheck.gstin,
+      };
+
+      const { data: inserted, error: insertErr } = await supabaseAdmin
+        .from('resellers')
+        .upsert(row, { onConflict: 'user_id' })
+        .select('*')
+        .maybeSingle();
+
+      if (insertErr) {
+        if (isPostgrestUnavailable(insertErr) || isMissingRelationError(insertErr)) {
+          healPostgrestSchema().catch(() => {});
+          const { pgUpsertRow: upsert } = await import('@/lib/db/pgFallback');
+          const saved = await upsert('resellers', { id: crypto.randomUUID(), ...row }, 'user_id');
+          await logActivity('reseller_create', `Authorized reseller ${companyName}`, {
+            gst_number: gstCheck.gstin,
+          });
+          return NextResponse.json({ ok: true, reseller: saved || row });
+        }
+        throw insertErr;
+      }
+
+      await logActivity('reseller_create', `Authorized reseller ${companyName}`, {
+        gst_number: gstCheck.gstin,
+        reseller_id: inserted?.id,
+      });
+      return NextResponse.json({ ok: true, reseller: inserted || row });
+    }
+
     if (action === 'export-gstr1') {
       const taxPeriod = String(payload.taxPeriod || payload.tax_period || '').slice(0, 7);
       const seriesPrefix = String(payload.seriesPrefix || payload.series_prefix || 'VH');

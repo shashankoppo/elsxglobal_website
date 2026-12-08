@@ -164,6 +164,8 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'force-logout-user': 'admin.users.suspend',
   'send-password-reset': 'admin.users.reset',
   'export-gstr1': 'admin.export',
+  'list-resellers': 'admin.export',
+  'create-reseller': 'admin.invoices.write',
   'get-fulfillment-plane': 'admin.read',
   'run-meter-collectors': 'admin.diagnostics',
   'deliver-credentials': 'admin.provision',

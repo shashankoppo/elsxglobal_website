@@ -232,6 +232,31 @@ export async function POST(request: Request) {
       );
     }
 
+    // PAM: non-master staff need a live grant for destructive actions. Master is standing privilege and is audited.
+    if (typeof action === 'string' && staffRole !== 'master') {
+      const { PAM_REQUIRED_ACTIONS } = await import('@/lib/iam/catalog');
+      const { pamGrantAllows } = await import('@/lib/iam/evaluate');
+      if (PAM_REQUIRED_ACTIONS.has(action)) {
+        const { data: grants } = await supabaseAdmin
+          .from('pam_grants')
+          .select('action, status, expires_at')
+          .eq('user_id', user.id)
+          .eq('action', action)
+          .eq('status', 'active');
+        const live = (grants || []).map((g: { action: string; status: string; expires_at: string }) => ({
+          action: g.action,
+          status: g.status,
+          expiresAt: g.expires_at,
+        }));
+        if (!pamGrantAllows(live, action)) {
+          return NextResponse.json(
+            { error: 'Privileged access required. Ask a master admin for a time-boxed PAM grant for this action.' },
+            { status: 403 }
+          );
+        }
+      }
+    }
+
     const logActivity = async (
       type: string,
       description: string,
@@ -549,6 +574,90 @@ export async function POST(request: Request) {
         target_user_id: result.userId,
       });
       return NextResponse.json({ ok: true, userId: result.userId, role: 'none' });
+    }
+
+    if (action === 'iam-list') {
+      const [bindings, grants] = await Promise.all([
+        resilientList(supabaseAdmin, 'iam_bindings', 'created_at', false),
+        resilientList(supabaseAdmin, 'pam_grants', 'created_at', false),
+      ]);
+      return NextResponse.json({ bindings: bindings || [], grants: grants || [] });
+    }
+
+    if (action === 'iam-bind') {
+      if (staffRole !== 'master') {
+        return NextResponse.json({ error: 'Only a master admin can grant entity access' }, { status: 403 });
+      }
+      const entityType = String(payload.entity_type || '');
+      const entityId = String(payload.entity_id || '').trim();
+      const role = String(payload.role || '');
+      const subjectId = String(payload.user_id || '').trim();
+      if (!['customer', 'partner', 'reseller', 'service'].includes(entityType)) {
+        return NextResponse.json({ error: 'Invalid entity type' }, { status: 400 });
+      }
+      if (!['owner', 'operator', 'billing', 'viewer'].includes(role) || !entityId || !subjectId) {
+        return NextResponse.json({ error: 'user_id, entity_id, and role are required' }, { status: 400 });
+      }
+      const row = {
+        user_id: subjectId,
+        entity_type: entityType,
+        entity_id: entityId,
+        role,
+        granted_by: user.id,
+      };
+      const { error: bindErr } = await supabaseAdmin.from('iam_bindings').upsert(row, {
+        onConflict: 'user_id,entity_type,entity_id,role',
+      });
+      if (bindErr) throw bindErr;
+      await logActivity('iam_bind', `Bound ${subjectId} as ${role} on ${entityType}:${entityId}`, row);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'pam-issue') {
+      if (staffRole !== 'master') {
+        return NextResponse.json({ error: 'Only a master admin can issue PAM grants' }, { status: 403 });
+      }
+      const subjectId = String(payload.user_id || '').trim();
+      const pamAction = String(payload.pam_action || payload.action_name || '').trim();
+      const reason = String(payload.reason || '').trim();
+      const { PAM_REQUIRED_ACTIONS, PAM_GRANT_MINUTES } = await import('@/lib/iam/catalog');
+      if (!subjectId || !PAM_REQUIRED_ACTIONS.has(pamAction) || reason.length < 8) {
+        return NextResponse.json(
+          { error: 'user_id, a privileged action, and a reason of at least 8 characters are required' },
+          { status: 400 }
+        );
+      }
+      const expires = new Date(Date.now() + PAM_GRANT_MINUTES * 60_000).toISOString();
+      const { error: pamErr } = await supabaseAdmin.from('pam_grants').insert({
+        user_id: subjectId,
+        action: pamAction,
+        reason,
+        status: 'active',
+        expires_at: expires,
+        approved_by: user.id,
+      });
+      if (pamErr) throw pamErr;
+      await logActivity('pam_issue', `PAM ${pamAction} for ${subjectId} until ${expires}`, {
+        subjectId,
+        pamAction,
+        expires,
+      });
+      return NextResponse.json({ ok: true, expires_at: expires });
+    }
+
+    if (action === 'pam-revoke') {
+      if (staffRole !== 'master') {
+        return NextResponse.json({ error: 'Only a master admin can revoke PAM grants' }, { status: 403 });
+      }
+      const id = String(payload.id || '');
+      if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
+      const { error: revErr } = await supabaseAdmin
+        .from('pam_grants')
+        .update({ status: 'revoked' })
+        .eq('id', id);
+      if (revErr) throw revErr;
+      await logActivity('pam_revoke', `Revoked PAM grant ${id}`, { id });
+      return NextResponse.json({ ok: true });
     }
 
     if (action === 'list-resellers') {

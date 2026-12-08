@@ -216,6 +216,10 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'repair-postgrest': 'admin.diagnostics',
   'sync-catalog-plans': 'admin.plans.write',
   'system-diagnostics': 'admin.diagnostics',
+  'iam-list': 'admin.users.read',
+  'iam-bind': 'admin.users.write',
+  'pam-issue': 'admin.users.write',
+  'pam-revoke': 'admin.users.write',
 };
 
 export function isMasterAdminFromAppMetadata(user: {

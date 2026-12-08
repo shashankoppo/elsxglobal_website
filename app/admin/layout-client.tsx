@@ -23,7 +23,7 @@ export type Tab =
   | 'settings-provisioning' | 'settings-site' | 'settings-integrations' | 'settings-nodes'
   | 'cloud' | 'approval-queue' | 'actions' | 'activity' | 'ai-governance' | 'security'
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
-  | 'kv' | 'queues' | 'dns-records' | 'partners';
+  | 'kv' | 'queues' | 'dns-records' | 'partners' | 'iam';
 
 interface AdminInfo { email: string; name: string; }
 
@@ -97,6 +97,7 @@ export const navSections: { label: string; items: { id: Tab; link: string; label
     label: 'Customers',
     items: [
       { id: 'users', link: '/admin/users/', label: 'Users', icon: Users },
+      { id: 'iam', link: '/admin/iam/', label: 'Identity & PAM', icon: ShieldCheck },
       { id: 'tickets', link: '/admin/tickets/', label: 'Support', icon: LifeBuoy, badge: 0 },
       { id: 'invoices', link: '/admin/invoices/', label: 'Invoices', icon: Receipt, badge: 0 },
     ],

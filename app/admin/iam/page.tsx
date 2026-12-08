@@ -1,0 +1,105 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { adminFetch } from '../components/admin-fetch';
+
+type Binding = { id?: string; user_id: string; entity_type: string; entity_id: string; role: string };
+type Grant = { id: string; user_id: string; action: string; status: string; expires_at: string | null; reason: string };
+
+export default function AdminIamPage() {
+  const [bindings, setBindings] = useState<Binding[]>([]);
+  const [grants, setGrants] = useState<Grant[]>([]);
+  const [msg, setMsg] = useState('');
+  const [form, setForm] = useState({ user_id: '', entity_type: 'customer', entity_id: '', role: 'viewer' });
+  const [pam, setPam] = useState({ user_id: '', pam_action: 'refund-order', reason: '' });
+
+  async function load() {
+    const res = await adminFetch('iam-list');
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setMsg((json as { error?: string }).error || 'Load failed');
+      return;
+    }
+    setBindings((json as { bindings?: Binding[] }).bindings || []);
+    setGrants((json as { grants?: Grant[] }).grants || []);
+  }
+
+  useEffect(() => { load(); }, []);
+
+  async function bind(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await adminFetch('iam-bind', form);
+    const json = await res.json().catch(() => ({}));
+    setMsg(res.ok ? 'Binding saved' : (json as { error?: string }).error || 'Bind failed');
+    if (res.ok) load();
+  }
+
+  async function issue(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await adminFetch('pam-issue', pam);
+    const json = await res.json().catch(() => ({}));
+    setMsg(res.ok ? `Grant active until ${(json as { expires_at?: string }).expires_at}` : (json as { error?: string }).error || 'Grant failed');
+    if (res.ok) load();
+  }
+
+  return (
+    <div className="p-6 max-w-4xl space-y-8">
+      <div>
+        <h1 className="text-xl font-semibold">Identity and privileged access</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Bind people to a customer, partner, reseller, or service. Issue a 60-minute grant before a scoped admin runs a destructive action. Master admins keep standing privilege and every grant is audited.
+        </p>
+      </div>
+      {msg && <p className="text-sm">{msg}</p>}
+      <form onSubmit={bind} className="grid gap-2 sm:grid-cols-2 rounded border border-border p-4">
+        <h2 className="sm:col-span-2 text-sm font-semibold">Entity binding</h2>
+        <input required placeholder="User id" value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm" />
+        <input required placeholder="Entity id" value={form.entity_id} onChange={(e) => setForm({ ...form, entity_id: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm" />
+        <select value={form.entity_type} onChange={(e) => setForm({ ...form, entity_type: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm">
+          <option value="customer">customer</option>
+          <option value="partner">partner</option>
+          <option value="reseller">reseller</option>
+          <option value="service">service</option>
+        </select>
+        <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm">
+          <option value="owner">owner</option>
+          <option value="operator">operator</option>
+          <option value="billing">billing</option>
+          <option value="viewer">viewer</option>
+        </select>
+        <button className="sm:col-span-2 w-fit rounded bg-signal px-3 py-2 text-sm font-semibold text-black" type="submit">Save binding</button>
+      </form>
+      <form onSubmit={issue} className="grid gap-2 sm:grid-cols-2 rounded border border-border p-4">
+        <h2 className="sm:col-span-2 text-sm font-semibold">PAM grant (60 minutes)</h2>
+        <input required placeholder="Staff user id" value={pam.user_id} onChange={(e) => setPam({ ...pam, user_id: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm" />
+        <select value={pam.pam_action} onChange={(e) => setPam({ ...pam, pam_action: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm">
+          {['refund-order', 'revoke-admin', 'set-admin-role', 'save-payment-settings', 'delete-node', 'bulk-delete-orders'].map((a) => (
+            <option key={a} value={a}>{a}</option>
+          ))}
+        </select>
+        <input required minLength={8} placeholder="Reason" value={pam.reason} onChange={(e) => setPam({ ...pam, reason: e.target.value })} className="sm:col-span-2 rounded border border-border bg-background px-3 py-2 text-sm" />
+        <button className="w-fit rounded bg-signal px-3 py-2 text-sm font-semibold text-black" type="submit">Issue grant</button>
+      </form>
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold">Bindings</h2>
+        {bindings.map((b) => (
+          <p key={`${b.user_id}-${b.entity_type}-${b.entity_id}-${b.role}`} className="text-xs font-mono">
+            {b.user_id} · {b.entity_type}:{b.entity_id} · {b.role}
+          </p>
+        ))}
+        {bindings.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
+      </section>
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold">Grants</h2>
+        {grants.map((g) => (
+          <div key={g.id} className="flex items-center justify-between gap-3 text-xs font-mono">
+            <span>{g.user_id} · {g.action} · {g.status} · {g.expires_at || ''}</span>
+            {g.status === 'active' && (
+              <button type="button" className="rounded bg-red-500/20 px-2 py-1" onClick={async () => { await adminFetch('pam-revoke', { id: g.id }); load(); }}>Revoke</button>
+            )}
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}

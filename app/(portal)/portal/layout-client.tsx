@@ -36,6 +36,7 @@ const operationsNav = [
   { href: '/portal/support', label: 'Support Tickets', icon: Mail },
   { href: '/portal/partners', label: 'Partner programs', icon: Handshake },
   { href: '/portal/profile', label: 'Profile & Security', icon: Shield },
+  { href: '/portal/access', label: 'Access', icon: Shield },
 ];
 
 export function PortalLayoutClient({ children }: { children: React.ReactNode }) {

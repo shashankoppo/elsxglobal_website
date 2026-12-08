@@ -28,6 +28,8 @@ const ALLOWED_TABLES = new Set([
   'resellers',
   'reseller_customers',
   'partner_applications',
+  'iam_bindings',
+  'pam_grants',
   'tax_records',
 ]);
 

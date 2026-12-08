@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import posthog from 'posthog-js';
 import { createClient } from '@/lib/supabase';
 import { Logo } from '@/components/ui/logo';
 import { adminFetch } from './components/admin-fetch';
@@ -265,6 +266,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         const { data } = await supabase.auth.getUser();
         if (isMounted) {
           if (data?.user) {
+            posthog.identify(data.user.id, { email: data.user.email || undefined, role: 'admin' });
             setAdmin({ email: data.user.email || CONTACT.email.general, name: 'Administrator' });
           } else {
             setAdmin({ email: CONTACT.email.general, name: 'Administrator' });
@@ -290,6 +292,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const handleSignOut = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
+    posthog.reset();
     window.location.href = '/admin/login/';
   };
 

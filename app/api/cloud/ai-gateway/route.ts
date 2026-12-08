@@ -8,6 +8,7 @@ import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import { LiteLLMClient } from '@/lib/ai/litellm';
 import { modelChain } from '@/lib/ai/router';
+import { captureServerAiEvent } from '@/lib/posthog-server';
 
 export interface AIProvider {
   id: string;
@@ -197,11 +198,41 @@ export async function POST(req: NextRequest) {
         ? messages
         : [{ role: 'user' as const, content: String(queryPrompt) }];
       let lastError = 'No provider configured';
+      // One trace per request (turn); every fallback attempt is a generation in it.
+      const aiTraceId = crypto.randomUUID();
+      const rawConversationId = body.conversation_id ?? body.conversationId;
+      const aiSessionId =
+        typeof rawConversationId === 'string' && /^[A-Za-z0-9\-_~.@()!':|]{1,200}$/.test(rawConversationId)
+          ? rawConversationId
+          : null;
       for (const candidate of chain) {
         const start = Date.now();
         const llmRes = await litellm.chat(candidate, chatMessages);
         const latencyMs = Date.now() - start;
         const text = llmRes.data?.choices?.[0]?.message?.content;
+        captureServerAiEvent({
+          distinctId: user.id,
+          event: '$ai_generation',
+          properties: {
+            $ai_trace_id: aiTraceId,
+            $ai_session_id: aiSessionId,
+            $ai_span_name: 'ai_gateway_chat',
+            $ai_model: candidate,
+            $ai_provider: 'litellm',
+            $ai_input: chatMessages,
+            $ai_input_tokens: llmRes.data?.usage?.prompt_tokens,
+            $ai_output_choices: text ? [{ role: 'assistant', content: text }] : [],
+            $ai_output_tokens: llmRes.data?.usage?.completion_tokens,
+            $ai_latency: latencyMs / 1000,
+            $ai_stream: false,
+            $ai_stop_reason: llmRes.data?.choices?.[0]?.finish_reason,
+            $ai_is_error: !(llmRes.success && text),
+            ...(llmRes.success && text ? {} : { $ai_error: (llmRes.error || 'Empty completion').slice(0, 300) }),
+            requested_model: model,
+            requested_provider: provider,
+            fell_back: candidate !== model,
+          },
+        });
         if (llmRes.success && text) {
           const usage = llmRes.data?.usage;
           return ok({

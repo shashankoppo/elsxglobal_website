@@ -7,6 +7,7 @@ import { LeadDialog } from '@/components/site/lead-dialog';
 import { WhatsAppButton } from '@/components/site/whatsapp-button';
 import { EnterpriseAssistant } from '@/components/site/enterprise-assistant';
 import { ScrollToTop } from '@/components/ui/scroll-to-top';
+import { PostHogInit } from '@/components/posthog-init';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { defaultOrganization, parentOrganization } from '@/lib/seo';
 const inter = Inter({
@@ -131,6 +132,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased bg-background text-foreground min-h-screen">
+        <PostHogInit />
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange storageKey="elsxglobal-theme">
           <LeadProvider>
             {children}

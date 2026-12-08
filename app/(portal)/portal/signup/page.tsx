@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Loader2, Mail, Lock, User, ArrowRight, Shield, Check } from 'lucide-react';
 import Link from 'next/link';
+import posthog from 'posthog-js';
 import { Logo } from '@/components/site/logo';
 
 function SignupContent() {
@@ -29,6 +30,10 @@ function SignupContent() {
         email, password, options: { data: { full_name: fullName } },
       });
       if (error) throw error;
+      if (data.user?.id && data.session) {
+        posthog.identify(data.user.id, { email, name: fullName });
+        posthog.capture('user_signed_up');
+      }
       if (data.session) {
         window.location.href = redirect;
         return;
@@ -37,6 +42,8 @@ function SignupContent() {
         // With autoconfirm enabled, immediately sign in to establish browser session
         const { error: signInErr } = await createClient().auth.signInWithPassword({ email, password });
         if (!signInErr) {
+          posthog.identify(data.user.id, { email, name: fullName });
+          posthog.capture('user_signed_up');
           window.location.href = redirect;
           return;
         }

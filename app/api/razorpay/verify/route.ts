@@ -6,6 +6,8 @@ import { createClient } from '@supabase/supabase-js';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
 import { getRazorpayCredentials } from '@/lib/billing/paymentSettings';
 import { pgFindOneByColumn } from '@/lib/db/pgFallback';
+import { captureServerEvent } from '@/lib/posthog-server';
+import { logServer, flushServerLogs } from '@/lib/posthog-logs';
 
 export async function POST(req: Request) {
   try {
@@ -49,6 +51,8 @@ export async function POST(req: Request) {
       expectedBuf.length === signatureBuf.length && crypto.timingSafeEqual(expectedBuf, signatureBuf);
 
     if (!isValid) {
+      logServer('warn', 'Razorpay payment signature verification failed', { order_id: String(orderId) });
+      await flushServerLogs();
       return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
     }
 
@@ -96,11 +100,24 @@ export async function POST(req: Request) {
     const result = await fulfillOrder(String(order.id), 'razorpay', razorpay_payment_id);
 
     if (!result.success) {
+      logServer('error', 'Razorpay payment verified but order fulfillment failed', {
+        order_id: String(order.id),
+      });
+      await flushServerLogs();
       return NextResponse.json(
         { error: 'Payment received but fulfillment is pending. Contact support with your payment ID.' },
         { status: 500 }
       );
     }
+
+    await captureServerEvent({
+      distinctId: order.user_id ? String(order.user_id) : undefined,
+      event: 'payment_completed',
+      properties: { order_id: String(order.id), payment_method: 'razorpay' },
+    });
+
+    logServer('info', 'Razorpay payment verified and order fulfilled', { order_id: String(order.id) });
+    await flushServerLogs();
 
     return NextResponse.json({
       success: true,

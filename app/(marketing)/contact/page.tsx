@@ -9,6 +9,7 @@ import { SectionLabelV4 } from '@/components/ui/section-label-v4';
 import { motion } from 'framer-motion';
 import { useScrollReveal, fadeUp, stagger } from '@/lib/animations';
 import { CONTACT } from '@/lib/contact';
+import posthog from 'posthog-js';
 
 const CONTACT_INFO = [
   { icon: Mail, label: 'Email', value: CONTACT.email.general, href: `mailto:${CONTACT.email.general}` },
@@ -89,6 +90,7 @@ export default function ContactPage() {
         }
       }
 
+      posthog.capture('contact_form_submitted', { service_interest: form.service });
       setSubmitted(true);
     } catch (err: any) {
       console.error('Contact submission error:', err);

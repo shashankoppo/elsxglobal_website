@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Loader2, Lock, Mail, ArrowRight, ShieldCheck, AlertCircle, Eye, EyeOff, Shield, Zap } from 'lucide-react';
 import Link from 'next/link';
+import posthog from 'posthog-js';
 import { LogoMark } from '@/components/ui/logo';
 import { createClient } from '@/lib/supabase/client';
 import { CONTACT } from '@/lib/contact';
@@ -41,6 +42,9 @@ export default function AdminLoginPage() {
       
       // We don't check role/admin_users here because the middleware does that securely
       // and will kick them back if they aren't an admin.
+      if (data.user?.id) {
+        posthog.identify(data.user.id, { email: data.user.email ?? email });
+      }
       window.location.href = '/admin/overview/';
       
     } catch (err) {

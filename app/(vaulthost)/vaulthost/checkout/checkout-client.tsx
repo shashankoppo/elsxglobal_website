@@ -21,6 +21,7 @@ import {
   type MonthlyTermMonths,
 } from '@/lib/billing/pricingMath';
 import { CONTACT } from '@/lib/contact';
+import posthog from 'posthog-js';
 
 interface Plan {
   id: string;
@@ -264,6 +265,7 @@ export function CheckoutClient() {
     if (ce || !data) { setCouponError('Invalid or expired coupon code.'); setCouponLoading(false); return; }
     if (data.valid_until && data.valid_until < now) { setCouponError('This coupon has expired.'); setCouponLoading(false); return; }
     if (data.max_uses && data.current_uses >= data.max_uses) { setCouponError('This coupon has reached its usage limit.'); setCouponLoading(false); return; }
+    posthog.capture('coupon_applied', { coupon_code: data.code, discount_type: data.discount_type, discount_value: data.discount_value, plan_id: planId });
     setCoupon(data);
     setOrderId(null);
     setFulfilledImmediately(false);
@@ -332,6 +334,15 @@ export function CheckoutClient() {
 
   const handlePaymentSubmit = async () => {
     if (!plan) return;
+    posthog.capture('checkout_payment_submitted', {
+      plan_id: plan.id,
+      plan_tier: plan.tier,
+      billing_cycle: billingCycle,
+      payment_method: amount === 0 ? 'free_or_credit' : paymentMethod,
+      amount_inr: amount,
+      addon_count: addons.length,
+      coupon_applied: Boolean(coupon),
+    });
     setSubmitting(true);
     setError(null);
     try {
@@ -420,6 +431,12 @@ export function CheckoutClient() {
         const err = await manualRes.json().catch(() => ({}));
         setError(err.error || 'Failed to submit payment'); setSubmitting(false); return;
       }
+
+      posthog.capture('manual_payment_submitted', {
+        payment_method: paymentMethod,
+        plan_id: plan.id,
+        amount_inr: amount,
+      });
 
       try {
         await fetch(`${supabaseUrl}/functions/v1/send-email`, {

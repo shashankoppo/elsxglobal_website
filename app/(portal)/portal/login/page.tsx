@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Loader2, Mail, Lock, ArrowRight, Shield, KeyRound } from 'lucide-react';
 import Link from 'next/link';
+import posthog from 'posthog-js';
 import { Logo } from '@/components/site/logo';
 
 function LoginContent() {
@@ -52,6 +53,10 @@ function LoginContent() {
         return;
       }
 
+      if (data.user?.id) {
+        posthog.identify(data.user.id, { email: data.user.email ?? email });
+        posthog.capture('user_logged_in', { mfa: false });
+      }
       finishLogin();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid credentials');
@@ -74,6 +79,10 @@ function LoginContent() {
         code: totpCode.trim(),
       });
       if (verified.error) throw verified.error;
+      if (verified.data.user?.id) {
+        posthog.identify(verified.data.user.id, { email: verified.data.user.email ?? email });
+        posthog.capture('user_logged_in', { mfa: true });
+      }
       finishLogin();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid authenticator code');

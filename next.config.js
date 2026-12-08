@@ -74,6 +74,9 @@ const nextConfig = {
     ...(process.platform === 'win32'
       ? { workerThreads: false, cpus: 4 }
       : {}),
+    // Keep native and large server SDKs out of the SWC compile. Next 13's
+    // compiler aborts on some of their generated JavaScript.
+    serverComponentsExternalPackages: ['ssh2', 'posthog-node', '@posthog/mcp'],
   },
   webpack: (config) => {
     if (process.platform === 'win32') {
@@ -81,6 +84,11 @@ const nextConfig = {
       // Force serial processing to reduce concurrent fs calls (Windows workaround)
       config.parallelism = 1;
     }
+    const current = config.externals;
+    config.externals = [
+      ...(Array.isArray(current) ? current : current ? [current] : []),
+      'ssh2',
+    ];
     return config;
   },
 };

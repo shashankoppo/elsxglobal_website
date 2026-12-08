@@ -166,6 +166,8 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'export-gstr1': 'admin.export',
   'list-resellers': 'admin.export',
   'create-reseller': 'admin.invoices.write',
+  'list-partner-applications': 'admin.read',
+  'review-partner-application': 'admin.invoices.write',
   'get-fulfillment-plane': 'admin.read',
   'run-meter-collectors': 'admin.diagnostics',
   'deliver-credentials': 'admin.provision',

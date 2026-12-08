@@ -421,6 +421,7 @@ export default function AdminBillingPage() {
     marginPercent: 20,
     creditLimitInr: 10000,
     gstNumber: '',
+    jurisdiction: 'IN',
   });
   const [viewingReseller, setViewingReseller] = useState<ResellerItem | null>(null);
 
@@ -744,8 +745,11 @@ export default function AdminBillingPage() {
       return;
     }
 
-    const { validateGstin } = await import('@/lib/billing/gstin');
-    const gstCheck = validateGstin(newResellerData.gstNumber);
+    const { validatePartnerTax } = await import('@/lib/partners/taxIdentity');
+    const gstCheck = validatePartnerTax({
+      jurisdiction: newResellerData.jurisdiction || 'IN',
+      taxId: newResellerData.gstNumber,
+    });
     if (!gstCheck.ok) {
       showToast(gstCheck.error);
       return;
@@ -756,7 +760,9 @@ export default function AdminBillingPage() {
       contact_email: newResellerData.contactEmail,
       margin_percent: Number(newResellerData.marginPercent) || 20,
       credit_limit_inr: Number(newResellerData.creditLimitInr) || 10000,
-      gst_number: gstCheck.gstin,
+      jurisdiction: gstCheck.jurisdiction,
+      tax_id: gstCheck.taxId,
+      gst_number: gstCheck.gstNumber || '',
     });
 
     if (!res.ok) {
@@ -778,7 +784,7 @@ export default function AdminBillingPage() {
       customerCount: 0,
       earnedCommissionPaise: 0,
       status: (row?.status as ResellerItem['status']) || 'active',
-      gstNumber: gstCheck.gstin,
+      gstNumber: gstCheck.taxId,
       createdAt: String(row?.created_at || new Date().toISOString()).slice(0, 10),
     };
 
@@ -791,6 +797,7 @@ export default function AdminBillingPage() {
       marginPercent: 20,
       creditLimitInr: 10000,
       gstNumber: '',
+      jurisdiction: 'IN',
     });
   };
 
@@ -1838,23 +1845,38 @@ export default function AdminBillingPage() {
               </div>
 
               <div>
+                <label className="block text-text-muted-v4 mb-1 font-medium">Jurisdiction</label>
+                <select
+                  value={newResellerData.jurisdiction || 'IN'}
+                  onChange={e => setNewResellerData(prev => ({ ...prev, jurisdiction: e.target.value }))}
+                  className="w-full px-3 py-2 rounded bg-ink-surface border border-hairline text-xs text-text-primary-v4"
+                >
+                  <option value="IN">India (GSTIN)</option>
+                  <option value="AE">UAE (TRN)</option>
+                  <option value="SG">Singapore</option>
+                  <option value="US">United States (EIN)</option>
+                  <option value="GB">United Kingdom (VAT)</option>
+                  <option value="EU">European Union (VAT)</option>
+                  <option value="AU">Australia (ABN)</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div>
                 <label className="block text-text-muted-v4 mb-1 font-medium">
-                  GST Identification Number <span className="text-danger">*</span>
+                  {(newResellerData.jurisdiction || 'IN') === 'IN' ? 'GSTIN' : 'Local tax identity'} <span className="text-danger">*</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="27AAACG0182E1Z8"
+                  placeholder={(newResellerData.jurisdiction || 'IN') === 'IN' ? '27AAACG0182E1Z8' : 'Tax registration'}
                   value={newResellerData.gstNumber}
                   onChange={e => setNewResellerData(prev => ({ ...prev, gstNumber: e.target.value.toUpperCase() }))}
                   className="w-full px-3 py-2 rounded bg-ink-surface border border-hairline text-xs font-mono text-text-primary-v4 focus:border-signal"
                   required
-                  minLength={15}
-                  maxLength={15}
-                  pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}"
-                  title="15-character Indian GSTIN required for reseller/partner accounts"
+                  minLength={(newResellerData.jurisdiction || 'IN') === 'IN' ? 15 : 5}
+                  maxLength={32}
                 />
                 <p className="mt-1 text-[10px] text-text-muted-v4">
-                  Required for reseller &amp; partner program (INR + GST billing / GSTR compliance).
+                  India requires a GSTIN. Other jurisdictions require that country’s tax identity. Program terms still apply.
                 </p>
               </div>
 

@@ -8,7 +8,7 @@ import { Logo } from '@/components/site/logo';
 import {
   LayoutDashboard, Server, Globe, Receipt, Bell, Menu, X,
   Search, User, LogOut, ChevronDown, Shield, Database, Mail,
-  CreditCard, Zap, HardDrive, Bot, Lock, Layers,
+  CreditCard, Zap, HardDrive, Bot, Lock, Layers, Handshake,
 } from 'lucide-react';
 
 const coreNav = [
@@ -34,6 +34,7 @@ const operationsNav = [
   { href: '/portal/billing', label: 'Billing', icon: CreditCard },
   { href: '/portal/invoice', label: 'Invoices', icon: Receipt },
   { href: '/portal/support', label: 'Support Tickets', icon: Mail },
+  { href: '/portal/partners', label: 'Partner programs', icon: Handshake },
   { href: '/portal/profile', label: 'Profile & Security', icon: Shield },
 ];
 

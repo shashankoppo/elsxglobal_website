@@ -557,14 +557,17 @@ export async function POST(request: Request) {
     }
 
     if (action === 'create-reseller') {
-      const { validateGstin } = await import('@/lib/billing/gstin');
+      const { validatePartnerTax } = await import('@/lib/partners/taxIdentity');
       const companyName = String(payload.company_name || payload.companyName || '').trim();
       const contactEmail = String(payload.contact_email || payload.contactEmail || '')
         .trim()
         .toLowerCase();
       const marginPercent = Number(payload.margin_percent ?? payload.marginPercent ?? 20);
       const creditLimitInr = Number(payload.credit_limit_inr ?? payload.creditLimitInr ?? 10000);
-      const gstCheck = validateGstin(payload.gst_number ?? payload.gstNumber);
+      const gstCheck = validatePartnerTax({
+        jurisdiction: String(payload.jurisdiction || payload.country || 'IN'),
+        taxId: String(payload.gst_number ?? payload.gstNumber ?? payload.tax_id ?? ''),
+      });
 
       if (!companyName || !contactEmail) {
         return NextResponse.json(
@@ -623,7 +626,10 @@ export async function POST(request: Request) {
         credit_limit_paise: Math.round(creditLimitInr * 100),
         balance_paise: 0,
         status: 'active',
-        gst_number: gstCheck.gstin,
+        program: 'reseller',
+        jurisdiction: gstCheck.jurisdiction,
+        tax_id: gstCheck.taxId,
+        gst_number: gstCheck.gstNumber,
       };
 
       const { data: inserted, error: insertErr } = await supabaseAdmin
@@ -638,7 +644,8 @@ export async function POST(request: Request) {
           const { pgUpsertRow: upsert } = await import('@/lib/db/pgFallback');
           const saved = await upsert('resellers', { id: crypto.randomUUID(), ...row }, 'user_id');
           await logActivity('reseller_create', `Authorized reseller ${companyName}`, {
-            gst_number: gstCheck.gstin,
+            tax_id: gstCheck.taxId,
+            jurisdiction: gstCheck.jurisdiction,
           });
           return NextResponse.json({ ok: true, reseller: saved || row });
         }
@@ -646,10 +653,41 @@ export async function POST(request: Request) {
       }
 
       await logActivity('reseller_create', `Authorized reseller ${companyName}`, {
-        gst_number: gstCheck.gstin,
+        tax_id: gstCheck.taxId,
+        jurisdiction: gstCheck.jurisdiction,
         reseller_id: inserted?.id,
       });
       return NextResponse.json({ ok: true, reseller: inserted || row });
+    }
+
+    if (action === 'list-partner-applications') {
+      const rows = await resilientList(supabaseAdmin, 'partner_applications', 'created_at', false);
+      return NextResponse.json({ applications: rows || [] });
+    }
+
+    if (action === 'review-partner-application') {
+      const id = String(payload.id || '');
+      const status = String(payload.status || '');
+      const note = String(payload.review_note || payload.note || '').slice(0, 2000);
+      if (!id || !['review', 'approved', 'rejected', 'pending'].includes(status)) {
+        return NextResponse.json({ error: 'id and a valid status are required' }, { status: 400 });
+      }
+      const patch = {
+        status,
+        review_note: note,
+        updated_at: new Date().toISOString(),
+      };
+      const { error: updErr } = await supabaseAdmin.from('partner_applications').update(patch).eq('id', id);
+      if (updErr) {
+        if (isPostgrestUnavailable(updErr) || isMissingRelationError(updErr)) {
+          const { pgUpdateWhere } = await import('@/lib/db/pgFallback');
+          await pgUpdateWhere('partner_applications', patch, 'id', id);
+        } else {
+          throw updErr;
+        }
+      }
+      await logActivity('partner_review', `Partner application ${id} → ${status}`, { id, status });
+      return NextResponse.json({ ok: true });
     }
 
     if (action === 'export-gstr1') {

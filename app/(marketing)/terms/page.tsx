@@ -75,6 +75,18 @@ const SECTIONS = [
     title: '15. Contact',
     body: `For questions about these terms, contact ${CONTACT.email.general} or ${CONTACT.phone.primary}. EvolucentSphere Pvt. Ltd., Jabalpur, Madhya Pradesh, India.`,
   },
+  {
+    title: '16. Partner programs',
+    body: 'Reseller, infrastructure-collaboration, and delivery-partner programs are optional addenda to these terms. ELSxGlobal sets customer price and remains merchant of record unless a written addendum says otherwise. Partners may not market VaultHost as cheaper than AWS, Azure, or Google Cloud. Incentives are defined per agreement and accrue only after acceptance. India partners must supply a GSTIN. Partners in other jurisdictions must supply that jurisdiction’s tax identity. Applications can be refused without a stated reason.',
+  },
+  {
+    title: '17. Infrastructure collaboration',
+    body: 'Capacity listed by a partner is sold on ELSxGlobal commercial terms. The partner operates only the resources they attest. Customer data may be processed solely to deliver the contracted resource. Missed partner SLA is settled as a credit against payout, capped by the collaboration agreement. ELSxGlobal may remove a listing that misses its attested target.',
+  },
+  {
+    title: '18. Orchestration and assistants',
+    body: 'Orders, nodes, and partner work items are fulfilled through the VaultHost orchestration plane. A paid order is claimed once. Partners do not provision around that plane. Automated assistants may draft steps. A named human remains accountable for customer-facing delivery and for any infrastructure the partner attests.',
+  },
 ];
 
 export default function TermsPage() {

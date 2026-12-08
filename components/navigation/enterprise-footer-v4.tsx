@@ -70,6 +70,7 @@ export function EnterpriseFooterV4() {
     { label: 'ELSxKPO (Intelligence)', href: '/elsxkpo' },
     { label: 'ELSxConsultancy (Strategy)', href: '/elsxconsultancy' },
     { label: 'VaultHost Cloud', href: '/vaulthost' },
+    { label: 'Partner programs', href: '/partners' },
   ];
   const serviceLinks = ENTERPRISE_MENU.columns[0].items
     .concat(ENTERPRISE_MENU.columns[1].items.slice(0, 3))

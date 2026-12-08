@@ -27,6 +27,7 @@ const ALLOWED_TABLES = new Set([
   'subscriptions',
   'resellers',
   'reseller_customers',
+  'partner_applications',
   'tax_records',
 ]);
 

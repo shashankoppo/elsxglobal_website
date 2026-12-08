@@ -1,0 +1,92 @@
+'use client';
+
+import { useState } from 'react';
+import { PARTNER_JURISDICTIONS, PARTNER_PROGRAMS, type PartnerProgramId } from '@/lib/partners/programs';
+
+export function PartnerApplyForm({ defaultProgram = 'reseller' }: { defaultProgram?: PartnerProgramId }) {
+  const [program, setProgram] = useState<PartnerProgramId>(defaultProgram);
+  const [jurisdiction, setJurisdiction] = useState('IN');
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setPending(true);
+    setError(null);
+    setStatus(null);
+    const form = new FormData(e.currentTarget);
+    const res = await fetch('/api/partners/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        program,
+        company_name: form.get('company_name'),
+        contact_name: form.get('contact_name'),
+        contact_email: form.get('contact_email'),
+        jurisdiction,
+        tax_id: form.get('tax_id'),
+        website: form.get('website'),
+        regions: form.get('regions'),
+        capacity_summary: form.get('capacity_summary'),
+        message: form.get('message'),
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setPending(false);
+    if (!res.ok) {
+      setError((json as { error?: string }).error || 'Application failed');
+      return;
+    }
+    setStatus('Application received. A partner lead will review it against the program terms.');
+    e.currentTarget.reset();
+  }
+
+  const taxLabel = jurisdiction === 'IN' ? 'GSTIN (required)' : 'Local tax identity (required)';
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4">
+      <div>
+        <label className="block text-xs font-medium mb-1">Program</label>
+        <select
+          value={program}
+          onChange={(e) => setProgram(e.target.value as PartnerProgramId)}
+          className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm"
+        >
+          {PARTNER_PROGRAMS.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <input name="company_name" required placeholder="Company" className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
+        <input name="contact_name" placeholder="Contact name" className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
+        <input name="contact_email" type="email" required placeholder="Work email" className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
+        <input name="website" placeholder="Website" className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <select
+          value={jurisdiction}
+          onChange={(e) => setJurisdiction(e.target.value)}
+          className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm"
+        >
+          {PARTNER_JURISDICTIONS.map((j) => (
+            <option key={j.code} value={j.code}>{j.label}</option>
+          ))}
+        </select>
+        <input name="tax_id" required placeholder={taxLabel} className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm font-mono uppercase" />
+      </div>
+      <input name="regions" placeholder="Regions you cover" className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
+      <textarea name="capacity_summary" placeholder="Capacity, team, or what you will sell" rows={3} className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
+      <textarea name="message" placeholder="Why this program" rows={3} className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
+      <p className="text-[11px] text-text-muted-v4">
+        Submitting accepts the partner terms: ELSxGlobal commercial control, orchestration-only fulfillment, and jurisdiction tax identity. India uses GSTIN. Other countries use their local tax id.
+      </p>
+      {error && <p className="text-sm text-red-400">{error}</p>}
+      {status && <p className="text-sm text-green-400">{status}</p>}
+      <button type="submit" disabled={pending} className="rounded bg-signal px-4 py-2 text-sm font-semibold text-black disabled:opacity-60">
+        {pending ? 'Sending…' : 'Submit application'}
+      </button>
+    </form>
+  );
+}

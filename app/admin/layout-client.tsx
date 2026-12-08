@@ -23,7 +23,7 @@ export type Tab =
   | 'settings-provisioning' | 'settings-site' | 'settings-integrations' | 'settings-nodes'
   | 'cloud' | 'approval-queue' | 'actions' | 'activity' | 'ai-governance' | 'security'
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
-  | 'kv' | 'queues' | 'dns-records';
+  | 'kv' | 'queues' | 'dns-records' | 'partners';
 
 interface AdminInfo { email: string; name: string; }
 
@@ -105,6 +105,7 @@ export const navSections: { label: string; items: { id: Tab; link: string; label
     label: 'Finance',
     items: [
       { id: 'billing', link: '/admin/billing/', label: 'Billing Control', icon: IndianRupee },
+      { id: 'partners', link: '/admin/partners/', label: 'Partner programs', icon: Users },
       { id: 'payments', link: '/admin/payments/', label: 'Transactions', icon: Wallet },
       { id: 'leads', link: '/admin/leads/', label: 'Odoo Leads', icon: DbIcon },
     ],

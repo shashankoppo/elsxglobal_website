@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { PERSONA_SURFACES } from '@/lib/iam/personas';
 
 type Who = {
   email?: string;
@@ -44,6 +46,19 @@ export default function AccessPage() {
           <p key={`${e.source}-${e.entityType}-${e.entityId}-${e.role}`} className="text-sm">
             {e.entityType}:{e.entityId} · {e.role} · {e.source}
           </p>
+        ))}
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold">Who can manage what</h2>
+        {PERSONA_SURFACES.map((p) => (
+          <article key={p.id} className="rounded border border-border p-4 space-y-1">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-semibold">{p.title}</h3>
+              <Link href={p.home} className="text-xs text-signal">{p.home}</Link>
+            </div>
+            <p className="text-xs text-muted-foreground">Can: {p.can.join(' · ')}</p>
+            <p className="text-xs text-muted-foreground">Not built: {p.missing.join(' · ')}</p>
+          </article>
         ))}
       </section>
       <section className="rounded border border-border p-4 space-y-2">

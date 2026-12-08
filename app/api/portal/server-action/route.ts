@@ -512,7 +512,10 @@ export async function POST(request: Request) {
         if (!localPart) {
           return NextResponse.json({ error: 'Mailbox address is required' }, { status: 400 });
         }
-        const domainName = service.domain || service.hostname || 'example.com';
+        const domainName = service.domain || service.hostname;
+        if (!domainName) {
+          return NextResponse.json({ error: 'This server has no domain for a mailbox' }, { status: 400 });
+        }
         const cleanLocal = localPart.split('@')[0].trim().toLowerCase();
         const fullEmail = `${cleanLocal}@${domainName}`;
 
@@ -522,12 +525,18 @@ export async function POST(request: Request) {
           passwordHash = `${salt}:${crypto.scryptSync(password, salt, 32).toString('hex')}`;
         }
 
-        let mailAdapterResult = { success: false };
-        try {
-          await provisionMailbox(domainName, cleanLocal, password, forward_to);
-          mailAdapterResult = { success: true };
-        } catch (e: any) {
-          console.warn('[create_email_account] adapter notice:', e.message);
+        const mailAdapterResult = await provisionMailbox(
+          domainName,
+          cleanLocal,
+          password,
+          forward_to,
+          service.username || undefined
+        );
+        if (!mailAdapterResult.success) {
+          return NextResponse.json(
+            { error: mailAdapterResult.error || 'The mail panel did not create the mailbox' },
+            { status: 502 }
+          );
         }
 
         const { data: mailRow, error: mailErr } = await supabaseAdmin
@@ -552,8 +561,8 @@ export async function POST(request: Request) {
         return NextResponse.json({
           ok: true,
           account: mailRow,
-          adapterSynced: mailAdapterResult.success,
-          message: `Mailbox ${fullEmail} created.`,
+          adapterSynced: true,
+          message: `Mailbox ${fullEmail} created on the mail panel.`,
         });
       }
 

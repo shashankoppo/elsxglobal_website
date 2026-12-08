@@ -43,7 +43,48 @@ export class HestiaCPAdapter implements ProvisioningAdapter {
     if (trimmed === '0' || trimmed === '') {
       return { success: true };
     }
-    throw new Error(`HestiaCP command ${cmd} failed`);
+    throw new Error(trimmed.slice(0, 300) || `HestiaCP command ${cmd} failed`);
+  }
+
+  async createMailbox(
+    panelUser: string,
+    domain: string,
+    localPart: string,
+    password?: string,
+    forwardTo?: string
+  ): Promise<{ success: boolean; error?: string }> {
+    if (!panelUser || !domain || !localPart) {
+      return { success: false, error: 'HestiaCP needs the panel user, domain, and mailbox name' };
+    }
+    if (!password && !forwardTo) {
+      return { success: false, error: 'A mailbox password or forward address is required' };
+    }
+    try {
+      try {
+        await this.executeCommand('v-add-mail-domain', [panelUser, domain]);
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : '';
+        if (!/exist/i.test(message)) throw error;
+      }
+      if (password) {
+        await this.executeCommand('v-add-mail-account', [panelUser, domain, localPart, password]);
+      }
+      if (forwardTo) {
+        await this.executeCommand('v-add-mail-account-forward', [panelUser, domain, localPart, forwardTo]);
+      }
+      return { success: true };
+    } catch (error: unknown) {
+      return { success: false, error: error instanceof Error ? error.message : 'HestiaCP did not create the mailbox' };
+    }
+  }
+
+  async deleteMailbox(panelUser: string, domain: string, localPart: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      await this.executeCommand('v-delete-mail-account', [panelUser, domain, localPart]);
+      return { success: true };
+    } catch (error: unknown) {
+      return { success: false, error: error instanceof Error ? error.message : 'HestiaCP did not delete the mailbox' };
+    }
   }
 
   async healthCheck(): Promise<{ ok: boolean; detail: string }> {

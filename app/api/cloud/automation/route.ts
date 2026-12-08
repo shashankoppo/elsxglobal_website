@@ -8,35 +8,7 @@ import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import { n8n, Workflow } from '@/lib/saas/n8n';
 
-let fallbackWorkflows: Workflow[] = [
-  {
-    id: 'wf-razorpay-sms',
-    name: 'Razorpay Payment â†’ Slack & Customer SMS',
-    active: true,
-    nodes: 5,
-    executions: 1240,
-    tags: ['billing', 'notifications'],
-    createdAt: '2026-02-10T08:00:00Z',
-  },
-  {
-    id: 'wf-crm-lead-sync',
-    name: 'Lead Webhook â†’ Supabase CRM & Email Welcome',
-    active: true,
-    nodes: 4,
-    executions: 489,
-    tags: ['leads', 'marketing'],
-    createdAt: '2026-02-18T12:00:00Z',
-  },
-  {
-    id: 'wf-pg-nightly-backup',
-    name: 'PostgreSQL Nightly Backup to VaultR2',
-    active: false,
-    nodes: 3,
-    executions: 31,
-    tags: ['devops', 'backup'],
-    createdAt: '2026-01-25T15:00:00Z',
-  },
-];
+let fallbackWorkflows: Workflow[] = [];
 
 export async function GET(req: NextRequest) {
   try {
@@ -44,14 +16,14 @@ export async function GET(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     const userId = user?.id || 'user_active_session';
 
-    let workflows = fallbackWorkflows;
+    let workflows: Workflow[] = [];
 
     try {
       const liveWorkflows = await n8n.listWorkflows(userId);
-      if (liveWorkflows && liveWorkflows.length > 0) {
-        workflows = liveWorkflows;
-      }
-    } catch {}
+      workflows = liveWorkflows || [];
+    } catch {
+      workflows = [];
+    }
 
     return ok({
       workflows,
@@ -114,15 +86,7 @@ export async function POST(req: NextRequest) {
         try {
           createdWf = await n8n.createWorkflow(name, nodes || [], connections || {}, actorId);
         } catch {
-          createdWf = {
-            id: `wf-${Date.now().toString(36)}`,
-            name,
-            active: false,
-            nodes: nodes?.length || 2,
-            executions: 0,
-            tags: [actorId],
-            createdAt: new Date().toISOString(),
-          };
+          return err('UPSTREAM_UNAVAILABLE', 'The automation server did not create that workflow.', { status: 503 });
         }
         fallbackWorkflows.unshift(createdWf);
 
@@ -169,7 +133,9 @@ export async function POST(req: NextRequest) {
         } else {
           await n8n.deactivateWorkflow(workflowId);
         }
-      } catch {}
+      } catch {
+        return err('UPSTREAM_UNAVAILABLE', 'The automation server did not change that workflow.', { status: 503 });
+      }
 
       const found = fallbackWorkflows.find(w => w.id === workflowId);
       if (found) {

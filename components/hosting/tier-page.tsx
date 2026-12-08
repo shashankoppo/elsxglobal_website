@@ -33,10 +33,10 @@ interface Plan {
 }
 
 const TRUST_BADGES = [
-  { icon: Shield, label: 'DDoS Protection', desc: 'Layer 3-7 mitigation' },
-  { icon: RefreshCw, label: 'Free Migration', desc: 'Zero-downtime transfer' },
-  { icon: Clock, label: '99.99% Uptime', desc: 'SLA backed' },
-  { icon: Headphones, label: '24/7 Support', desc: 'Real humans, anytime' },
+  { icon: Shield, label: 'INR + GST billing', desc: 'Invoices from paid orders' },
+  { icon: RefreshCw, label: 'Staff activation', desc: 'A node is required for auto provision' },
+  { icon: Clock, label: 'Status page', desc: 'Live probes of this platform' },
+  { icon: Headphones, label: 'Support tickets', desc: 'Reply times are not measured yet' },
 ];
 
 const CYCLE_ORDER: CanonicalBillingCycle[] = ['pay_as_you_go', 'monthly', 'semi_annual', 'annual'];

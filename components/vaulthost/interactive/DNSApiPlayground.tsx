@@ -31,15 +31,14 @@ export function DNSApiPlayground() {
       case 'create':
         if (lang === 'curl') {
           return `curl -X POST "https://api.elsxglobal.com/v1/zones/${zone}/dns_records" \\
-  -H "Authorization: Bearer vh_live_9f83a8b27c1094ea" \\
+  -H "Authorization: Bearer YOUR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "type": "${recordType}",
     "name": "${recordName}",
     "content": "${recordContent}",
     "ttl": 1,
-    "proxied": ${proxied},
-    "routing_policy": "geo_anycast"
+    "proxied": ${proxied}
   }'`;
         }
         if (lang === 'typescript') {
@@ -54,8 +53,7 @@ export function DNSApiPlayground() {
     name: "${recordName}",
     content: "${recordContent}",
     ttl: 1, // Auto-TTL
-    proxied: ${proxied},
-    routing_policy: "geo_anycast"
+    proxied: ${proxied}
   })
 });
 
@@ -67,7 +65,7 @@ console.log("DNS Record active in <2s across regional PoPs:", result.record_id);
 
 res = requests.post(
     "https://api.elsxglobal.com/v1/zones/${zone}/dns_records",
-    headers={"Authorization": "Bearer vh_live_9f83a8b27c1094ea"},
+    headers={"Authorization": "Bearer YOUR_API_KEY"},
     json={
         "type": "${recordType}",
         "name": "${recordName}",
@@ -99,7 +97,7 @@ func main() {
     })
 
     req, _ := http.NewRequest("POST", "https://api.elsxglobal.com/v1/zones/${zone}/dns_records", bytes.NewBuffer(payload))
-    req.Header.Set("Authorization", "Bearer vh_live_9f83a8b27c1094ea")
+    req.Header.Set("Authorization", "Bearer YOUR_API_KEY")
     req.Header.Set("Content-Type", "application/json")
 
     client := &http.Client{}
@@ -112,7 +110,7 @@ func main() {
       case 'list':
         if (lang === 'curl') {
           return `curl -X GET "https://api.elsxglobal.com/v1/zones/${zone}/dns_records?type=${recordType}&per_page=50" \\
-  -H "Authorization: Bearer vh_live_9f83a8b27c1094ea"`;
+  -H "Authorization: Bearer YOUR_API_KEY"`;
         }
         if (lang === 'typescript') {
           return `const res = await fetch("https://api.elsxglobal.com/v1/zones/${zone}/dns_records?type=${recordType}", {
@@ -125,7 +123,7 @@ console.log(\`Retrieved \${total_count} records\`);`;
           return `import requests
 res = requests.get(
     "https://api.elsxglobal.com/v1/zones/${zone}/dns_records",
-    headers={"Authorization": "Bearer vh_live_9f83a8b27c1094ea"}
+    headers={"Authorization": "Bearer YOUR_API_KEY"}
 )
 for r in res.json()['records']:
     print(f"{r['name']} -> {r['content']} ({r['type']})")`;
@@ -137,7 +135,7 @@ req.Header.Set("Authorization", "Bearer vh_live_...")`;
       case 'purge':
         if (lang === 'curl') {
           return `curl -X POST "https://api.elsxglobal.com/v1/zones/${zone}/purge_cache" \\
-  -H "Authorization: Bearer vh_live_9f83a8b27c1094ea" \\
+  -H "Authorization: Bearer YOUR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "purge_everything": true,
@@ -172,7 +170,7 @@ req, _ := http.NewRequest("POST", "https://api.elsxglobal.com/v1/zones/${zone}/p
       case 'analytics':
         if (lang === 'curl') {
           return `curl -X GET "https://api.elsxglobal.com/v1/zones/${zone}/dns_analytics/report?since=-1d" \\
-  -H "Authorization: Bearer vh_live_9f83a8b27c1094ea"`;
+  -H "Authorization: Bearer YOUR_API_KEY"`;
         }
         if (lang === 'typescript') {
           return `const res = await fetch("https://api.elsxglobal.com/v1/zones/${zone}/dns_analytics/report", {
@@ -204,108 +202,36 @@ req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dn
     setExecuting(true);
     setExecutionResult(null);
 
-    // Try calling the live route or simulate with high fidelity
+    const started = Date.now();
     try {
-      if (action === 'create') {
-        const res = await fetch('/api/cloud/dns', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'create_record',
-            zone: zone,
-            type: recordType,
-            name: recordName === '@' ? zone : `${recordName}.${zone}`,
-            content: recordContent,
-            ttl: 1,
-            proxied: proxied
-          })
-        });
-        const data = await res.json();
-        setExecutionResult({
-          status: 200,
-          statusText: "OK",
-          latencyMs: 11,
-          receipt: {
-            success: true,
-            recordId: data.record?.id || `rec_${Math.random().toString(36).substring(2, 9)}`,
-            fqdn: recordName === '@' ? zone : `${recordName}.${zone}`,
-            type: recordType,
-            content: recordContent,
-            proxied: proxied,
-            dnssecSigned: true,
-            anycastNodesUpdated: 312,
-            actionGatewayValidation: "TIER_0_PASSED"
-          }
-        });
-      } else if (action === 'purge') {
-        const res = await fetch('/api/cloud/dns', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'purge_cache',
-            zone: zone
-          })
-        });
-        const data = await res.json();
-        setExecutionResult({
-          status: 200,
-          statusText: "OK",
-          latencyMs: 14,
-          receipt: {
-            success: true,
-            action: "purge_cache",
-            zone,
-            evictedEdgeColos: 312,
-            propagationLatencyMs: 120,
-            hmacSignature: `sha256:${Math.random().toString(16).substring(2, 14)}...`
-          }
-        });
-      } else if (action === 'list') {
-        setExecutionResult({
-          status: 200,
-          statusText: "OK",
-          latencyMs: 9,
-          receipt: {
-            success: true,
-            zone,
-            totalRecords: 4,
-            records: [
-              { name: `@.${zone}`, type: 'A', content: '103.21.244.12', proxied: true, ttl: 1 },
-              { name: `api.${zone}`, type: 'CNAME', content: 'edge-gateway.elsxglobal.com', proxied: true, ttl: 1 },
-              { name: `_dmarc.${zone}`, type: 'TXT', content: 'v=DMARC1; p=reject; sp=reject;', proxied: false, ttl: 300 },
-              { name: `mail.${zone}`, type: 'MX', content: 'smtp.elsxglobal.com', priority: 10, ttl: 300 }
-            ]
-          }
-        });
-      } else {
-        setExecutionResult({
-          status: 200,
-          statusText: "OK",
-          latencyMs: 8,
-          receipt: {
-            success: true,
-            zone,
-            period: "Last 24 Hours",
-            totalQueries: 1420890,
-            cacheHitRate: "98.4%",
-            avgResolutionLatency: "11.2ms",
-            topQueryTypes: { A: "64%", AAAA: "28%", TXT: "6%", MX: "2%" },
-            ddosMitigatedAttacks: 0
-          }
-        });
-      }
+      const body = action === 'create'
+        ? { action: 'create_record', zone, type: recordType, name: recordName === '@' ? zone : `${recordName}.${zone}`, content: recordContent, ttl: 300, proxied }
+        : action === 'purge'
+          ? { action: 'purge_cache', zone }
+          : { action: 'list_records', zone };
+      const res = await fetch('/api/cloud/dns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({ error: 'The DNS API did not return JSON.' }));
+      setExecutionResult({
+        status: res.status,
+        statusText: res.ok ? 'OK' : 'Error',
+        latencyMs: Date.now() - started,
+        receipt: { sample: false, ...data },
+      });
     } catch {
       setExecutionResult({
-        status: 200,
-        statusText: "OK",
-        latencyMs: 12,
+        status: 0,
+        statusText: 'Not completed',
+        latencyMs: Date.now() - started,
         receipt: {
-          simulated: true,
+          sample: true,
+          message: 'This playground did not reach the DNS API. No zone was changed.',
           action,
           zone,
-          anycastPoPs: 312,
-          propagationStatus: "ACTIVE"
-        }
+        },
       });
     } finally {
       setExecuting(false);
@@ -513,7 +439,7 @@ req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dn
                 {executionResult.status} {executionResult.statusText}
               </span>
               <span className="text-text-muted-v4 text-[11px]">
-                Resolution Latency: <strong className="text-signal">{executionResult.latencyMs}ms</strong>
+                Call time: <strong className="text-signal">{executionResult.latencyMs}ms</strong>
               </span>
             </div>
             <span className="text-text-muted-v4 text-[10px]">

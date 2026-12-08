@@ -1,7 +1,7 @@
 /**
  * One-click app catalog.
- * A click records the choice on a server the user owns and returns the command to run over SSH.
- * It does not mark a site live and it does not SSH into the machine from this API.
+ * The portal route runs the command over SSH when the service has an address,
+ * a username, and a password. Otherwise it stores the command for the customer to run.
  */
 
 export interface OneClickApp {

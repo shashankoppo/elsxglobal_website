@@ -103,6 +103,33 @@ export class CyberPanelAdapter implements ProvisioningAdapter {
     }
   }
 
+  async createMailbox(domain: string, localPart: string, password?: string): Promise<{ success: boolean; error?: string }> {
+    if (!domain || !localPart || !password) {
+      return { success: false, error: 'CyberPanel needs a domain, mailbox name, and password' };
+    }
+    try {
+      const data = await this.api('/api/submitEmailCreation', {
+        domain,
+        username: localPart,
+        password,
+      });
+      if (data.status === 1) return { success: true };
+      return { success: false, error: data.error_message || 'CyberPanel did not create the mailbox' };
+    } catch (error: unknown) {
+      return { success: false, error: error instanceof Error ? error.message : 'CyberPanel did not create the mailbox' };
+    }
+  }
+
+  async deleteMailbox(domain: string, localPart: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const data = await this.api('/api/submitEmailDeletion', { domain, username: localPart });
+      if (data.status === 1) return { success: true };
+      return { success: false, error: data.error_message || 'CyberPanel did not delete the mailbox' };
+    } catch (error: unknown) {
+      return { success: false, error: error instanceof Error ? error.message : 'CyberPanel did not delete the mailbox' };
+    }
+  }
+
   async suspendService(serviceId: string): Promise<{ success: boolean; error?: string }> {
     try {
       const data = await this.api('/api/suspendWebsite', { domainName: serviceId });

@@ -82,7 +82,7 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12">
+    <div className="min-h-[100dvh] flex items-center justify-center px-4 py-8 sm:py-12">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2.5 mb-6">
@@ -101,7 +101,7 @@ function LoginContent() {
           </p>
         </div>
 
-        <div className="liquid-glass-strong rounded-2xl p-8">
+        <div className="liquid-glass-strong rounded-2xl p-5 sm:p-8">
           {!mfaStep ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>

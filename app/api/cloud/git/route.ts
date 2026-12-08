@@ -8,36 +8,8 @@ import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import { gitea, GiteaRepo, GiteaOrg } from '@/lib/saas/gitea';
 
-let fallbackRepos: GiteaRepo[] = [
-  {
-    id: 101,
-    name: 'core-banking-gateway',
-    full_name: 'vault-enterprise/core-banking-gateway',
-    private: true,
-    clone_url: 'https://git.elsxglobal.com/vault-enterprise/core-banking-gateway.git',
-    size: 48200,
-    stars: 12,
-  },
-  {
-    id: 102,
-    name: 'mobile-app-flutter',
-    full_name: 'vault-enterprise/mobile-app-flutter',
-    private: true,
-    clone_url: 'https://git.elsxglobal.com/vault-enterprise/mobile-app-flutter.git',
-    size: 112000,
-    stars: 5,
-  },
-];
-
-let fallbackOrgs: GiteaOrg[] = [
-  {
-    id: 1,
-    name: 'vault-enterprise',
-    full_name: 'VaultHost Enterprise Group',
-    visibility: 'private',
-    repos: 2,
-  },
-];
+let fallbackRepos: GiteaRepo[] = [];
+let fallbackOrgs: GiteaOrg[] = [];
 
 export async function GET(req: NextRequest) {
   try {
@@ -45,15 +17,15 @@ export async function GET(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     const userId = user?.id || 'vault-enterprise';
 
-    let repos = fallbackRepos;
-    let orgs = fallbackOrgs;
+    let repos: GiteaRepo[] = [];
+    const orgs = fallbackOrgs;
 
     try {
       const liveRepos = await gitea.listUserRepos(userId);
-      if (liveRepos && liveRepos.length > 0) {
-        repos = liveRepos;
-      }
-    } catch {}
+      repos = liveRepos || [];
+    } catch {
+      repos = [];
+    }
 
     return ok({
       repos,
@@ -118,13 +90,7 @@ export async function POST(req: NextRequest) {
         try {
           createdOrg = await gitea.createOrg(actorId, targetOrg);
         } catch {
-          createdOrg = {
-            id: Math.floor(Math.random() * 9000 + 100),
-            name: targetOrg,
-            full_name: targetOrg,
-            visibility: 'private',
-            repos: 0,
-          };
+          return err('UPSTREAM_UNAVAILABLE', 'The git server did not create that organization.', { status: 503 });
         }
         fallbackOrgs.push(createdOrg);
 
@@ -166,15 +132,7 @@ export async function POST(req: NextRequest) {
       try {
         createdRepo = await gitea.createRepo(actorId, repoName, isPrivate, description);
       } catch {
-        createdRepo = {
-          id: Math.floor(Math.random() * 9000 + 100),
-          name: repoName,
-          full_name: `${actorId}/${repoName}`,
-          private: isPrivate,
-          clone_url: `https://git.elsxglobal.com/${actorId}/${repoName}.git`,
-          size: 1024,
-          stars: 0,
-        };
+        return err('UPSTREAM_UNAVAILABLE', 'The git server did not create that repository.', { status: 503 });
       }
 
       fallbackRepos.unshift(createdRepo);

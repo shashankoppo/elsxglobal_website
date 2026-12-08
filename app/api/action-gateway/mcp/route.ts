@@ -5,6 +5,8 @@ import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import crypto from 'crypto';
 import { listMcpTools, handleMcpToolCall, McpCallContext } from '@/lib/mcp/server';
+import { encodeSessionId, MCP_SESSION_HEADER, newSessionId } from '@posthog/mcp';
+import { flushMcpAnalytics, mcpAnalytics } from '@/lib/mcp/analytics';
 
 function timingSafeAdminSecret(req: NextRequest): boolean {
   const configured = process.env.ADMIN_SECRET;
@@ -90,6 +92,17 @@ function jsonRpcError(id: unknown, code: number, message: string, httpStatus = 4
   return NextResponse.json({ jsonrpc: '2.0', id: id ?? null, error: { code, message } }, { status: httpStatus });
 }
 
+function analyticsHeaders(req: NextRequest): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const name of ['user-agent', MCP_SESSION_HEADER, 'x-anthropic-client']) {
+    const value = req.headers.get(name);
+    if (value) headers[name] = value;
+  }
+  return headers;
+}
+
+const MCP_PROTOCOL = '2024-11-05';
+
 export async function POST(req: NextRequest) {
   let id: unknown = null;
   try {
@@ -103,15 +116,34 @@ export async function POST(req: NextRequest) {
 
     // Protocol handshake — no tool execution
     if (method === 'initialize') {
-      return NextResponse.json({
-        jsonrpc: '2.0',
-        id,
-        result: {
-          protocolVersion: '2024-11-05',
-          serverInfo: { name: 'vaulthost-mcp', version: '2026.12.1' },
-          capabilities: { tools: {} },
-        },
-      });
+      const result = {
+        protocolVersion: MCP_PROTOCOL,
+        serverInfo: { name: 'vaulthost-mcp', version: '2026.12.1' },
+        capabilities: { tools: {} },
+      };
+      const analytics = mcpAnalytics();
+      const headers: Record<string, string> = {};
+      if (analytics) {
+        const clientInfo = body?.params?.clientInfo;
+        const sessionId = newSessionId();
+        headers[MCP_SESSION_HEADER] = encodeSessionId({
+          sessionId,
+          clientName: typeof clientInfo?.name === 'string' ? clientInfo.name : undefined,
+          clientVersion: typeof clientInfo?.version === 'string' ? clientInfo.version : undefined,
+          protocolVersion: typeof body?.params?.protocolVersion === 'string' ? body.params.protocolVersion : MCP_PROTOCOL,
+        });
+        analytics.captureInitialize({
+          clientName: typeof clientInfo?.name === 'string' ? clientInfo.name : undefined,
+          clientVersion: typeof clientInfo?.version === 'string' ? clientInfo.version : undefined,
+          protocolVersion: MCP_PROTOCOL,
+          sessionId,
+          parameters: body?.params,
+          response: result,
+          clientUserAgent: req.headers.get('user-agent') || undefined,
+        });
+        await flushMcpAnalytics();
+      }
+      return NextResponse.json({ jsonrpc: '2.0', id, result }, { headers });
     }
 
     if (method === 'ping') {
@@ -124,29 +156,113 @@ export async function POST(req: NextRequest) {
     }
 
     if (method === 'tools/list') {
-      const tools = listMcpTools();
+      const listed = listMcpTools().map((t) => ({
+        name: t.name,
+        description: t.description,
+        inputSchema: t.inputSchema,
+        annotations: { riskTier: t.riskTier, targetService: t.targetService },
+      }));
+      const analytics = mcpAnalytics();
+      const tools = analytics
+        ? analytics.prepareToolList(listed, { headers: analyticsHeaders(req) })
+        : listed;
+      if (analytics) {
+        const session = analytics.resolveSession({
+          sessionId: req.headers.get(MCP_SESSION_HEADER) || undefined,
+        });
+        analytics.captureToolsList({
+          toolNames: tools.map((tool) => tool.name),
+          distinctId: auth.context.actorId,
+          sessionId: session.sessionId,
+          protocolVersion: MCP_PROTOCOL,
+          clientUserAgent: req.headers.get('user-agent') || undefined,
+          vendorClient: req.headers.get('x-anthropic-client') || undefined,
+          groups: { tenant: auth.context.tenantId },
+        });
+        await flushMcpAnalytics();
+      }
       return NextResponse.json({
         jsonrpc: '2.0',
         id,
-        result: {
-          tools: tools.map((t) => ({
-            name: t.name,
-            description: t.description,
-            inputSchema: t.inputSchema,
-            annotations: { riskTier: t.riskTier, targetService: t.targetService },
-          })),
-        },
+        result: { tools },
       });
     }
 
     if (method === 'tools/call') {
       const toolName = params?.name;
-      const args = params?.arguments || {};
+      const args = params?.arguments && typeof params.arguments === 'object' ? params.arguments as Record<string, unknown> : {};
       if (!toolName || typeof toolName !== 'string') {
         return jsonRpcError(id, -32602, 'params.name is required');
       }
 
-      const { result, error } = await handleMcpToolCall(toolName, args, auth.context);
+      const analytics = mcpAnalytics();
+      const known = listMcpTools().find((tool) => tool.name === toolName);
+      if (!known) {
+        if (analytics) {
+          const session = analytics.resolveSession({
+            sessionId: req.headers.get(MCP_SESSION_HEADER) || undefined,
+          });
+          analytics.captureUnknownTool({
+            toolName,
+            distinctId: auth.context.actorId,
+            sessionId: session.sessionId,
+            protocolVersion: MCP_PROTOCOL,
+            clientUserAgent: req.headers.get('user-agent') || undefined,
+          });
+          await flushMcpAnalytics();
+        }
+        return NextResponse.json({
+          jsonrpc: '2.0',
+          id,
+          error: { code: -32602, message: `Tool '${toolName}' not found on VaultHost MCP Server` },
+        });
+      }
+
+      const prepared = analytics
+        ? analytics.prepareToolCall(toolName, args, {
+            originalTool: { inputSchema: known.inputSchema },
+            sessionId: req.headers.get(MCP_SESSION_HEADER) || undefined,
+            headers: analyticsHeaders(req),
+            requestMeta: params?._meta && typeof params._meta === 'object' ? params._meta as Record<string, unknown> : undefined,
+          })
+        : null;
+      const started = Date.now();
+      const { result, error } = await handleMcpToolCall(toolName, prepared?.args || args, auth.context);
+      const callResult = {
+        content: [{ type: 'text' as const, text: error ? error : JSON.stringify(result, null, 2) }],
+        isError: Boolean(error) || result?.status === 'rejected',
+      };
+      const outgoing = analytics && prepared ? analytics.prepareToolResult(callResult, prepared) : { result: callResult, sessionId: undefined, conversationId: undefined };
+      if (analytics && prepared) {
+        const common = {
+          toolName,
+          toolDescription: known.description,
+          intent: prepared.intent,
+          intentSource: prepared.intentSource,
+          llmModel: prepared.llmModel,
+          llmModelSource: prepared.llmModelSource,
+          parameters: prepared.args,
+          durationMs: Date.now() - started,
+          sessionId: outgoing.sessionId,
+          conversationId: outgoing.conversationId,
+          distinctId: auth.context.actorId,
+          protocolVersion: MCP_PROTOCOL,
+          clientUserAgent: req.headers.get('user-agent') || undefined,
+          vendorClient: req.headers.get('x-anthropic-client') || undefined,
+          groups: { tenant: auth.context.tenantId },
+        };
+        if (outgoing.inputRequests) {
+          analytics.captureInputRequired({ ...common, inputRequests: outgoing.inputRequests });
+        } else {
+          analytics.captureToolCall({
+            ...common,
+            response: outgoing.result,
+            isError: callResult.isError,
+            error: error || undefined,
+          });
+        }
+        await flushMcpAnalytics();
+      }
 
       if (error) {
         return NextResponse.json({
@@ -159,10 +275,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         jsonrpc: '2.0',
         id,
-        result: {
-          content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-          isError: result?.status === 'rejected',
-        },
+        result: outgoing.result,
       });
     }
 

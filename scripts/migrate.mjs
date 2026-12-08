@@ -444,6 +444,8 @@ async function ensureServiceRoles() {
       END IF;
       IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'supabase_admin') THEN
         CREATE ROLE supabase_admin WITH LOGIN SUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS PASSWORD '${sanitizedPassword}';
+      ELSE
+        ALTER ROLE supabase_admin WITH LOGIN SUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS PASSWORD '${sanitizedPassword}';
       END IF;
 
       IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'authenticator') THEN

@@ -40,9 +40,9 @@ export class SdkHttpTransport {
   private maxRetries: number;
 
   constructor(config?: SdkConfig) {
-    this.apiKey = config?.apiKey || process.env.VAULTHOST_API_KEY || 'vh_live_demo';
+    this.apiKey = config?.apiKey || process.env.VAULTHOST_API_KEY || '';
     this.baseUrl = (config?.baseUrl || process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '');
-    this.tenantId = config?.tenantId || 'tenant_default_prod';
+    this.tenantId = config?.tenantId || '';
     this.timeoutMs = config?.timeoutMs || 10000;
     this.maxRetries = config?.maxRetries || 3;
   }
@@ -84,7 +84,7 @@ export class SdkHttpTransport {
 
         clearTimeout(timer);
         const latencyMs = Date.now() - start;
-        const colo = res.headers.get('x-vaulthost-colo') || 'BOM1';
+        const colo = res.headers.get('x-vaulthost-colo') || undefined;
 
         // Read body
         let json: any = {};

@@ -194,6 +194,7 @@ services:
       POSTGRES_HOST: db
       POSTGRES_DB: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_standalone_pwd_2026}
+      POSTGRES_USER_READ_WRITE: postgres
       PG_META_CRYPTO_KEY: ${PG_META_CRYPTO_KEY:-sample-meta-crypto-key-32-chars-long}
       DEFAULT_ORGANIZATION_NAME: "ELSxGlobal"
       DEFAULT_PROJECT_NAME: "VaultHost"
@@ -285,6 +286,8 @@ services:
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
       GOTRUE_URL: http://auth:9999
+      # Project API key for PostHog project 800966. Ingest host is us.i.posthog.com.
+      POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
       SKIP_MIGRATIONS: ${SKIP_MIGRATIONS:-false}
       MIGRATIONS_STRICT: ${MIGRATIONS_STRICT:-false}
 

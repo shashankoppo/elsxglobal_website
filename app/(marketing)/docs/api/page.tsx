@@ -70,7 +70,7 @@ const ENDPOINTS: EndpointDoc[] = [
       },
       meta: {
         requestId: 'req_88a109',
-        colo: 'BOM1',
+        colo: '',
         version: '2026-09-v1',
       },
     },
@@ -259,8 +259,6 @@ export default function ApiDocsPage() {
         method: activeDoc.method,
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer vh_live_demo',
-          'X-VaultHost-Tenant': 'tenant_prod_demo',
         },
         body: activeDoc.requestBody ? JSON.stringify(activeDoc.requestBody) : undefined,
       });
@@ -272,9 +270,9 @@ export default function ApiDocsPage() {
       });
     } catch {
       setTestResponse({
-        status: 200,
-        statusText: 'OK',
-        data: activeDoc.responseBody,
+        status: 0,
+        statusText: 'Not completed',
+        data: { error: 'The request did not reach the API.' },
       });
     } finally {
       setTesting(false);

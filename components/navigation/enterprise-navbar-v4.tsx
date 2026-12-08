@@ -166,8 +166,8 @@ export function EnterpriseNavbarV4() {
               <kbd className="hidden 2xl:inline-flex items-center rounded border border-hairline px-1 py-0.5 text-[10px] v4-readout">{isMac ? '⌘' : 'Ctrl'}K</kbd>
             </button>
             <ThemeToggle />
-            <Link href="/portal" className="hidden lg:block text-sm font-medium text-text-secondary-v4 hover:text-text-primary-v4 transition-colors v4-focus-ring rounded-chip px-2 whitespace-nowrap">
-              Sign In
+            <Link href="/portal/login" className="text-sm font-medium text-text-secondary-v4 hover:text-text-primary-v4 transition-colors v4-focus-ring rounded-chip px-2 whitespace-nowrap">
+              Sign in
             </Link>
             <Link
               href="/vaulthost"
@@ -277,11 +277,18 @@ export function EnterpriseNavbarV4() {
 
               {/* Auth CTAs */}
               <Link
-                href="/portal"
+                href="/portal/login"
                 className="block px-4 py-3.5 text-sm font-semibold rounded-xl transition-colors"
                 style={{ color: 'hsl(215,14%,78%)' }}
               >
-                Sign In
+                Sign in
+              </Link>
+              <Link
+                href="/portal/signup"
+                className="block px-4 py-3.5 text-sm font-semibold rounded-xl transition-colors"
+                style={{ color: 'hsl(215,14%,78%)' }}
+              >
+                Create account
               </Link>
               <Link
                 href="/vaulthost"

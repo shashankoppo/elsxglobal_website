@@ -15,8 +15,8 @@ export const PERSONA_SURFACES: PersonaSurface[] = [
   {
     id: 'buyer',
     title: 'Buyer / customer',
-    can: ['Buy on /vaulthost checkout', 'See own orders and services', 'Invoices, billing, support tickets'],
-    missing: ['Team seats under one company', 'Self-serve cancellation of a live server'],
+    can: ['Buy on /vaulthost checkout', 'See own orders and services', 'Invoices, billing, support tickets', 'Read every stage of the account on /portal/lifecycle and request offboarding'],
+    missing: ['Team seats under one company', 'Automatic server deletion. Offboarding stays a request until staff terminates the service.'],
     home: '/portal',
   },
   {

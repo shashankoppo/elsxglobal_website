@@ -157,7 +157,7 @@ async function handleRequest(
     const updatedMeta = {
       ...existingMeta,
       apiKeyId: auth.apiKeyId,
-      colo: existingMeta.colo || 'BOM1',
+      colo: existingMeta.colo || '',
       version: '2026-09-v1',
       timestamp: existingMeta.timestamp || new Date().toISOString(),
       requestId: existingMeta.requestId || `req_${crypto.randomUUID()}`,

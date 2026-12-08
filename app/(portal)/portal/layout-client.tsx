@@ -35,6 +35,7 @@ const operationsNav = [
   { href: '/portal/billing', label: 'Billing', icon: CreditCard },
   { href: '/portal/invoice', label: 'Invoices', icon: Receipt },
   { href: '/portal/support', label: 'Support Tickets', icon: Mail },
+  { href: '/portal/lifecycle', label: 'Account journey', icon: Shield },
   { href: '/vaulthost/kb', label: 'Knowledge base', icon: Mail },
   { href: '/portal/partners', label: 'Partner programs', icon: Handshake },
   { href: '/portal/reseller', label: 'Reseller console', icon: Handshake },
@@ -68,6 +69,11 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
     e.preventDefault();
     if (search.trim()) router.push(`/vaulthost/kb?q=${encodeURIComponent(search)}`);
   };
+
+  const authScreen = /^\/portal\/(login|signup|forgot-password|reset-password)\/?$/.test(pathname || '');
+  if (authScreen) {
+    return <div className="min-h-[100dvh] bg-background">{children}</div>;
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -139,7 +145,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
 
       <div className="flex flex-col lg:flex-row min-h-screen">
         {/* Sidebar */}
-        <aside className={`fixed lg:sticky top-0 left-0 h-screen w-64 border-r border-border bg-background/95 lg:bg-muted/20 backdrop-blur lg:backdrop-blur-none z-40 transition-transform flex flex-col ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+        <aside className={`fixed lg:sticky top-16 lg:top-0 left-0 h-[calc(100dvh-4rem)] lg:h-screen w-64 max-w-[85vw] border-r border-border bg-background/95 lg:bg-muted/20 backdrop-blur lg:backdrop-blur-none z-40 transition-transform flex flex-col ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
           <div className="p-6 hidden lg:block">
             <Link href="/portal" className="inline-flex items-center gap-2.5">
               <Logo className="h-8 w-8" />
@@ -229,7 +235,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
         {sidebarOpen && <div className="fixed inset-0 bg-black/50 z-30 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
         {/* Main content area */}
-        <div className="flex-1 min-w-0 overflow-hidden">
+        <div className="flex-1 min-w-0">
           {/* Topbar — Desktop only */}
           <header className="hidden lg:block sticky top-0 z-30 bg-background/80 backdrop-blur border-b border-border">
             <div className="flex items-center justify-between px-4 sm:px-6 lg:px-8 h-16">

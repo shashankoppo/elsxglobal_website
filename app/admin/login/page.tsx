@@ -58,7 +58,7 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4 py-12 overflow-hidden bg-background">
+    <div className="relative min-h-[100dvh] overflow-y-auto flex items-start sm:items-center justify-center px-4 py-8 bg-background">
       <div className="absolute inset-0 opacity-40">
         <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full bg-primary/20 blur-[140px] animate-pulse-soft" />
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 rounded-full bg-blue-500/10 blur-[140px] animate-pulse-soft" style={{ animationDelay: '1.5s' }} />
@@ -88,7 +88,7 @@ export default function AdminLoginPage() {
           <p className="text-sm text-muted-foreground mt-2">Sign in to the ELSxGlobal administration dashboard</p>
         </div>
 
-        <div className="relative rounded-2xl p-8 bg-card border border-border backdrop-blur-xl shadow-2xl">
+        <div className="relative rounded-2xl p-5 sm:p-8 bg-card border border-border backdrop-blur-xl shadow-2xl">
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label htmlFor="admin-email" className="text-sm font-medium text-foreground/70 mb-1.5 block">Email</label>

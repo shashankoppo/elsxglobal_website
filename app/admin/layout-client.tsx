@@ -23,7 +23,7 @@ export type Tab =
   | 'settings-provisioning' | 'settings-site' | 'settings-integrations' | 'settings-nodes'
   | 'cloud' | 'approval-queue' | 'actions' | 'activity' | 'ai-governance' | 'security'
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
-  | 'kv' | 'queues' | 'dns-records' | 'partners' | 'iam';
+  | 'kv' | 'queues' | 'dns-records' | 'partners' | 'iam' | 'lifecycle';
 
 interface AdminInfo { email: string; name: string; }
 
@@ -97,6 +97,7 @@ export const navSections: { label: string; items: { id: Tab; link: string; label
     label: 'Customers',
     items: [
       { id: 'users', link: '/admin/users/', label: 'Users', icon: Users },
+      { id: 'lifecycle', link: '/admin/lifecycle/', label: 'Customer lifecycle', icon: LifeBuoy },
       { id: 'iam', link: '/admin/iam/', label: 'Identity & PAM', icon: ShieldCheck },
       { id: 'tickets', link: '/admin/tickets/', label: 'Support', icon: LifeBuoy, badge: 0 },
       { id: 'invoices', link: '/admin/invoices/', label: 'Invoices', icon: Receipt, badge: 0 },
@@ -419,21 +420,21 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Mobile header */}
-        <div className="lg:hidden flex items-center justify-between p-4 border-b border-border/50 bg-background/80 backdrop-blur-xl sticky top-0 z-40">
+        <div className="lg:hidden flex items-center justify-between p-4 border-b border-border/50 bg-background/80 backdrop-blur-xl sticky top-0 z-50">
           <Logo />
           <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 -mr-2 rounded-lg hover:bg-muted/50 transition-colors">
             {sidebarOpen ? <XIcon className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
         </div>
 
-        <div className="flex h-[calc(100vh-65px)] lg:h-screen">
+        <div className="flex min-h-[calc(100dvh-65px)] lg:h-screen">
           {/* Sidebar overlay */}
           {sidebarOpen && (
             <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
           )}
 
           {/* Sidebar */}
-          <aside className={`fixed inset-y-0 left-0 z-50 w-[240px] bg-[#0f1115] border-r border-border/10 flex flex-col transition-transform duration-300 ease-out lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+          <aside className={`fixed top-16 bottom-0 left-0 z-40 w-[min(240px,85vw)] bg-[#0f1115] border-r border-border/10 flex flex-col transition-transform duration-300 ease-out lg:static lg:inset-y-0 lg:z-auto lg:w-[240px] lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
             {/* Logo area */}
             <div className="h-14 flex items-center px-4 shrink-0 border-b border-border/10 bg-[#0f1115]">
               <Link href="/admin/overview/" className="flex items-center gap-2 hover:opacity-80 transition-opacity group">

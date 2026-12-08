@@ -29,32 +29,46 @@ export interface AttackLog {
   packetsDropped: string;
 }
 
-let underAttackMode = false;
-
-let firewallRules: FirewallRule[] = [
-  { id: 'fwr-01', type: 'IP_CIDR', value: '45.142.212.0/24', action: 'Block', hits24h: 184200, description: 'Known Mirai variant scanning pool', enabled: true },
-  { id: 'fwr-02', type: 'ASN', value: 'AS14061', action: 'Managed Challenge', hits24h: 42100, description: 'High-risk automated scrapers ASN', enabled: true },
-  { id: 'fwr-03', type: 'COUNTRY', value: 'RU, CN (Tor Exit)', action: 'JS Challenge', hits24h: 91400, description: 'Non-domestic sensitive endpoint challenge', enabled: true },
-];
-
-const ATTACK_LOGS: AttackLog[] = [];
+function mapRule(row: {
+  id: string;
+  rule_type: FirewallRule['type'];
+  expression: string;
+  action: FirewallRule['action'];
+  description: string | null;
+  hits_count: number;
+  enabled: boolean;
+}): FirewallRule {
+  return {
+    id: row.id,
+    type: row.rule_type,
+    value: row.expression,
+    action: row.action,
+    hits24h: Number(row.hits_count) || 0,
+    description: row.description || '',
+    enabled: row.enabled,
+  };
+}
 
 export async function GET() {
   try {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    if (!user) return err('UNAUTHORIZED', 'Sign in to read firewall rules', { status: 401 });
 
+    const [{ data: rules }, { data: attacks }] = await Promise.all([
+      supabase.from('cloud_security_rules').select('*').eq('tenant_id', user.id).order('created_at', { ascending: false }),
+      supabase.from('cloud_attack_events').select('*').order('timestamp', { ascending: false }).limit(50),
+    ]);
+    const firewallRules = (rules || []).map(mapRule);
     return ok({
       telemetry: {
-        currentScrubbingGbps: 340,
-        attacksBlockedToday: 1842,
-        activeMitigationClusters: 38,
-        falsePositiveRate: '<0.001%',
-        underAttackMode,
+        rules: firewallRules.length,
+        enabledRules: firewallRules.filter((rule) => rule.enabled).length,
+        recordedEvents: (attacks || []).length,
       },
-      attackLogs: ATTACK_LOGS,
+      attackLogs: attacks || [],
       firewallRules,
-      user: user ? { id: user.id, email: user.email } : null,
+      user: { id: user.id, email: user.email },
     });
   } catch (caughtErr: unknown) {
     const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
@@ -82,7 +96,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'toggle_under_attack') {
-      const targetState = typeof enabled === 'boolean' ? enabled : !underAttackMode;
+      const { data: existing } = await supabase
+        .from('cloud_security_rules')
+        .select('id, enabled')
+        .eq('tenant_id', user?.id || tenantId)
+        .eq('expression', 'under_attack')
+        .maybeSingle();
+      const targetState = typeof enabled === 'boolean' ? enabled : !(existing?.enabled);
 
       const actionIntent: ActionIntent = {
         intentId: crypto.randomUUID(),
@@ -101,9 +121,21 @@ export async function POST(req: NextRequest) {
       };
 
       const gatewayResult = await processActionIntent(actionIntent, options);
-      if (gatewayResult.status === 'executed') {
-        underAttackMode = targetState;
-        return ok({ underAttackMode, gateway: gatewayResult });
+      if (gatewayResult.status === 'executed' && user) {
+        if (existing?.id) {
+          await supabase.from('cloud_security_rules').update({ enabled: targetState, updated_at: new Date().toISOString() }).eq('id', existing.id);
+        } else if (targetState) {
+          await supabase.from('cloud_security_rules').insert({
+            tenant_id: user.id,
+            rule_type: 'RATE_LIMIT',
+            target_domain: '*',
+            action: 'Block',
+            expression: 'under_attack',
+            description: 'Under attack mode',
+            enabled: true,
+          });
+        }
+        return ok({ underAttackMode: targetState, gateway: gatewayResult });
       }
 
       return ok(gatewayResult, { status: 202 });
@@ -133,17 +165,20 @@ export async function POST(req: NextRequest) {
 
       const gatewayResult = await processActionIntent(actionIntent, options);
       if (gatewayResult.status === 'executed') {
-        const newRule: FirewallRule = {
-          id: `fwr-${Date.now()}`,
-          type,
-          value,
+        if (!user) return err('UNAUTHORIZED', 'Sign in to save a firewall rule', { status: 401 });
+        const allowedTypes = ['IP_CIDR', 'COUNTRY', 'ASN', 'WAF_OWASP', 'RATE_LIMIT', 'BOT_MANAGEMENT'];
+        const ruleType = allowedTypes.includes(type) ? type : 'IP_CIDR';
+        const { data: inserted, error: insertError } = await supabase.from('cloud_security_rules').insert({
+          tenant_id: user.id,
+          rule_type: ruleType,
+          target_domain: '*',
           action: ruleAction,
-          hits24h: 0,
+          expression: value,
           description,
           enabled: true,
-        };
-        firewallRules.push(newRule);
-        return ok({ rule: newRule, gateway: gatewayResult });
+        }).select('*').single();
+        if (insertError) return err('PERSIST_FAILED', 'The firewall rule was not saved', { status: 503 });
+        return ok({ rule: mapRule(inserted), gateway: gatewayResult });
       }
 
       return ok(gatewayResult, { status: 202 });
@@ -151,7 +186,7 @@ export async function POST(req: NextRequest) {
 
     if (action === 'toggle_rule') {
       const { id } = body;
-      const target = firewallRules.find(r => r.id === id);
+      const { data: target } = await supabase.from('cloud_security_rules').select('id, enabled').eq('id', id).maybeSingle();
       if (!target) {
         return err('NOT_FOUND', 'Rule not found', { status: 404 });
       }
@@ -174,8 +209,9 @@ export async function POST(req: NextRequest) {
 
       const gatewayResult = await processActionIntent(actionIntent, options);
       if (gatewayResult.status === 'executed') {
-        target.enabled = !target.enabled;
-        return ok({ enabled: target.enabled, gateway: gatewayResult });
+        const nextEnabled = !target.enabled;
+        await supabase.from('cloud_security_rules').update({ enabled: nextEnabled, updated_at: new Date().toISOString() }).eq('id', id);
+        return ok({ enabled: nextEnabled, gateway: gatewayResult });
       }
 
       return ok(gatewayResult, { status: 202 });
@@ -205,7 +241,7 @@ export async function POST(req: NextRequest) {
 
       const gatewayResult = await processActionIntent(actionIntent, options);
       if (gatewayResult.status === 'executed') {
-        firewallRules = firewallRules.filter(r => r.id !== id);
+        await supabase.from('cloud_security_rules').delete().eq('id', id);
         return ok({ message: `Rule ${id} deleted.`, gateway: gatewayResult });
       }
 
@@ -250,7 +286,7 @@ export async function DELETE(req: NextRequest) {
 
     const gatewayResult = await processActionIntent(actionIntent);
     if (gatewayResult.status === 'executed') {
-      firewallRules = firewallRules.filter(r => r.id !== id);
+      await supabase.from('cloud_security_rules').delete().eq('id', id);
       return ok({ message: `Rule ${id} deleted.`, gateway: gatewayResult });
     }
 

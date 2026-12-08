@@ -116,7 +116,7 @@ export function createSuccessResponse<T>(
   const meta: ResponseMeta = {
     requestId: options?.meta?.requestId || `req_${crypto.randomUUID()}`,
     timestamp: options?.meta?.timestamp || new Date().toISOString(),
-    colo: options?.meta?.colo || 'BOM1',
+    colo: options?.meta?.colo || '',
     latencyMs: options?.meta?.latencyMs,
     version: '2026-09-v1',
     riskTier: options?.meta?.riskTier,
@@ -156,7 +156,7 @@ export function createErrorResponse(
   const meta: ResponseMeta = {
     requestId: options?.meta?.requestId || `req_${crypto.randomUUID()}`,
     timestamp: options?.meta?.timestamp || new Date().toISOString(),
-    colo: options?.meta?.colo || 'BOM1',
+    colo: options?.meta?.colo || '',
     latencyMs: options?.meta?.latencyMs,
     version: '2026-09-v1',
     riskTier: options?.meta?.riskTier,

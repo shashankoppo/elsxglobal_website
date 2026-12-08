@@ -411,7 +411,15 @@ export async function POST(request: Request) {
         sender_email: adminEmail || 'admin',
       });
       if (replyError) throw replyError;
-      const { error } = await supabaseAdmin.from('support_tickets').update({ status: 'answered', updated_at: new Date().toISOString() }).eq('id', ticketId);
+      const now = new Date().toISOString();
+      const { data: existingTicket } = await supabaseAdmin
+        .from('support_tickets')
+        .select('first_response_at')
+        .eq('id', ticketId)
+        .maybeSingle();
+      const ticketUpdate: Record<string, unknown> = { status: 'answered', updated_at: now };
+      if (!existingTicket?.first_response_at) ticketUpdate.first_response_at = now;
+      const { error } = await supabaseAdmin.from('support_tickets').update(ticketUpdate).eq('id', ticketId);
       if (error) throw error;
       return NextResponse.json({ ok: true });
     }
@@ -420,7 +428,12 @@ export async function POST(request: Request) {
       const { ticketId, status, priority, assigned_to, internal_notes, category } = payload;
       if (!ticketId) return NextResponse.json({ error: 'ticketId required' }, { status: 400 });
       const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
-      if (typeof status === 'string' && status.trim()) updates.status = status.trim();
+      if (typeof status === 'string' && status.trim()) {
+        updates.status = status.trim();
+        if (['resolved', 'closed'].includes(status.trim().toLowerCase())) {
+          updates.resolved_at = new Date().toISOString();
+        }
+      }
       if (typeof priority === 'string' && priority.trim()) updates.priority = priority.trim();
       if (typeof assigned_to === 'string') updates.assigned_to = assigned_to.trim() || null;
       if (typeof internal_notes === 'string') updates.internal_notes = internal_notes;
@@ -1327,6 +1340,14 @@ export async function POST(request: Request) {
         amount: -(Number(order.total) || 0),
         status: 'refunded',
         due_date: new Date().toISOString(),
+      });
+
+      await supabaseAdmin.from('credit_notes').insert({
+        user_id: order.user_id,
+        order_id: order.id,
+        amount: Math.abs(Number(order.total) || 0),
+        reason: refundReason,
+        refund_reference: refundId,
       });
 
       await logActivity('order_refund', `Refunded order ${orderId}`, {

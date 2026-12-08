@@ -125,8 +125,14 @@ export default function WorkersManagementPage() {
         body: JSON.stringify(intent),
       });
 
-      const data: ActionExecutionResult = await res.json();
+      const data = await res.json() as ActionExecutionResult & { error?: string };
       setGatewayResult(data);
+
+      if (!res.ok) {
+        setShowCreateModal(false);
+        setLogs((prev) => [data.error || 'Purchase a plan before creating a worker.', ...prev]);
+        return;
+      }
 
       if (data.status === 'executed') {
         setWorkers([newW, ...workers]);
@@ -137,10 +143,8 @@ export default function WorkersManagementPage() {
         setGatewayModalOpen(true);
       }
     } catch {
-      setWorkers([newW, ...workers]);
-      setSelectedWorker(newW);
       setShowCreateModal(false);
-      setNewWorkerName('');
+      setLogs((prev) => ['Worker was not created. Purchase a plan, then try again.', ...prev]);
     }
   };
 

@@ -14,6 +14,7 @@ export default function TunnelsManagementPage() {
   const [newTunnelName, setNewTunnelName] = useState('');
   const [newTarget, setNewTarget] = useState('http://localhost:3000');
   const [createdToken, setCreatedToken] = useState<string | null>(null);
+  const [createError, setCreateError] = useState('');
   const [copiedToken, setCopiedToken] = useState(false);
   const [copiedConnectCmd, setCopiedConnectCmd] = useState(false);
   const [copiedConfigId, setCopiedConfigId] = useState<string | null>(null);
@@ -85,7 +86,12 @@ subdomain = ${t.name}
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) return;
+      if (!res.ok) {
+        setCreatedToken(null);
+        setCreateError(data.error || 'Purchase a plan before opening a tunnel.');
+        return;
+      }
+      setCreateError('');
       const t = data.tunnel || data.data || data;
       if (t?.token) setCreatedToken(String(t.token));
       const listRes = await fetch('/api/cloud/tunnel');
@@ -291,6 +297,7 @@ frpc -c frpc.toml`}
 
             {!createdToken ? (
               <form onSubmit={handleCreate} className="mt-5 space-y-4">
+                {createError && <p className="text-xs text-red-400">{createError} <Link href="/vaulthost/pricing" className="underline">View plans</Link></p>}
                 <div>
                   <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Tunnel Name</label>
                   <input

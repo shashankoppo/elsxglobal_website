@@ -55,7 +55,46 @@ const CATEGORIES = [
 const POPULAR_TAGS = ['Workers', 'DNS', 'S3 API', 'Tunnel', 'Post-Quantum', 'Billing', 'Next.js', 'D1 SQLite'];
 
 const GUIDES: KBGuide[] = [
-  // Getting Started & Migration
+  {
+    slug: 'access-your-vps',
+    title: 'How to open the VPS you purchased',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'After payment, find the server in the portal, wait until it is active, then connect with the host, user, and key shown on the service page.',
+    tags: ['VPS', 'SSH', 'Portal', 'Access'],
+  },
+  {
+    slug: 'why-create-asks-for-a-plan',
+    title: 'Why the panel will not create a product you have not bought',
+    category: 'billing',
+    categoryLabel: 'Billing & Account',
+    readTime: '4 min',
+    difficulty: 'Beginner',
+    excerpt: 'Tunnels, storage, workers, and databases stay closed until a paid order or service exists on the same login.',
+    tags: ['Billing', 'Limits', 'Checkout'],
+  },
+  {
+    slug: 'vaulttunnel-instead-of-a-public-ingress',
+    title: 'VaultTunnel when you need a private path to a local port',
+    category: 'security',
+    categoryLabel: 'Security & Zero Trust',
+    readTime: '7 min',
+    difficulty: 'Beginner',
+    excerpt: 'Buy a plan, create a named tunnel on elsxglobal.com, and point it at a local service.',
+    tags: ['VaultTunnel', 'Ingress', 'Localhost'],
+  },
+  {
+    slug: 'vaultr2-s3-compatible-storage',
+    title: 'VaultR2: object storage with an S3-compatible API',
+    category: 'storage',
+    categoryLabel: 'Storage & Databases',
+    readTime: '7 min',
+    difficulty: 'Beginner',
+    excerpt: 'Purchase storage, create a bucket, then use the access key with any S3-compatible client.',
+    tags: ['VaultR2', 'S3 API', 'Storage'],
+  },
   {
     slug: 'deploy-nextjs-vaultpages',
     title: 'Deploying your first Next.js app to VaultPages with Edge SSR',

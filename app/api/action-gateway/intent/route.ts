@@ -97,6 +97,15 @@ export async function POST(req: NextRequest) {
       actor: bound.actor,
     };
 
+    const { actionNeedsPurchase, blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
+    if (actionNeedsPurchase(intent.actionVerb) && bound.actor.type === 'user') {
+      const blocked = await blockUnpaidCloudCreate({
+        id: bound.actor.id,
+        email: bound.actor.email,
+      });
+      if (blocked) return blocked;
+    }
+
     const result = await processActionIntent(intent, options);
 
     let httpStatus = 200;

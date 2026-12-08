@@ -101,6 +101,11 @@ export default function StorageManagementPage() {
       });
       const data = await res.json();
 
+      if (res.status === 402 || data.error) {
+        showToast('error', data.error || 'Purchase a plan before creating storage.');
+        return;
+      }
+
       if (data.status === 'executed') {
         const createdB: BucketItem = {
           id: data.bucket.id,

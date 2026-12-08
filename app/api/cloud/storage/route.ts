@@ -118,6 +118,12 @@ export async function POST(req: NextRequest) {
       return ok(result);
     }
 
+    if (action === 'create_bucket' || action === 'create_credential') {
+      const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
+      const blocked = await blockUnpaidCloudCreate(user);
+      if (blocked) return blocked;
+    }
+
     if (action === 'create_bucket') {
       const name = (bucket?.name || rawName || '').toLowerCase().trim();
       const region = bucket?.region || body.region || 'Auto (Anycast Edge)';

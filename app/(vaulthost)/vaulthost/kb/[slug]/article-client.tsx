@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { KB_ARTICLES } from '../kb-data';
+import { stepsForSlug } from '@/lib/content/kb-steps';
 import {
   Clock,
   ArrowLeft,
@@ -108,6 +109,18 @@ export function ArticleClient({ slug }: { slug: string }) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
             {/* Article Content: 8 cols */}
             <article className="lg:col-span-8 space-y-8 text-text-secondary-v4 leading-relaxed">
+              {stepsForSlug(article.slug) && (
+                <div className="v4-panel p-6 sm:p-8 rounded-2xl border border-hairline bg-ink-surface/50 space-y-4">
+                  <h3 className="text-xl font-bold text-text-primary-v4">The problem</h3>
+                  <p className="text-sm sm:text-base">{stepsForSlug(article.slug)?.problem}</p>
+                  <h3 className="text-xl font-bold text-text-primary-v4">Do this</h3>
+                  <ol className="list-decimal pl-5 space-y-2 text-sm sm:text-base">
+                    {stepsForSlug(article.slug)?.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                </div>
+              )}
               <div className="v4-panel p-6 sm:p-8 rounded-2xl border border-hairline bg-ink-surface/50 space-y-6">
                 <div>
                   <h3 className="text-xl font-bold text-text-primary-v4 mb-3">1. Architectural Overview &amp; Context</h3>

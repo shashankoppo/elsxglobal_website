@@ -34,6 +34,7 @@ import { createUserScopedClient, createServiceClient } from '@/lib/supabase/serv
 import {
   isPostgrestUnavailable,
   healPostgrestSchema,
+  ensurePaymentSettingsTable,
   pgGetSingleRow,
   pgListTable,
   pgUpsertRow,
@@ -42,19 +43,48 @@ import {
   publicDbErrorMessage,
 } from '@/lib/db/pgFallback';
 
+function isMissingRelationError(err: unknown): boolean {
+  const msg = String((err as { message?: string })?.message || err || '');
+  const code = String((err as { code?: string })?.code || '');
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    /Could not find the table|schema cache|relation .* does not exist|undefined_table/i.test(msg)
+  );
+}
+
+async function ensureSettingTable(table: string): Promise<void> {
+  if (table === 'payment_settings') {
+    const ensured = await ensurePaymentSettingsTable();
+    if (!ensured.ok) {
+      throw new Error(ensured.detail || 'Failed to ensure payment_settings table');
+    }
+    return;
+  }
+  await healPostgrestSchema();
+}
+
 async function resilientSingleSetting(supabaseAdmin: any, table: string) {
   let lastError: any = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const { data, error } = await supabaseAdmin.from(table).select('*').eq('id', 1).maybeSingle();
     if (!error) return data || {};
     lastError = error;
-    if (!isPostgrestUnavailable(error)) return data || {};
+    if (!isPostgrestUnavailable(error) && !isMissingRelationError(error)) return data || {};
     if (attempt < 2) await new Promise((r) => setTimeout(r, 150));
   }
-  healPostgrestSchema().catch(() => {});
+  if (isMissingRelationError(lastError) || isPostgrestUnavailable(lastError)) {
+    await ensureSettingTable(table);
+  } else {
+    healPostgrestSchema().catch(() => {});
+  }
   try {
     return (await pgGetSingleRow(table, 1)) || {};
   } catch (pgErr) {
+    if (isMissingRelationError(pgErr)) {
+      await ensureSettingTable(table);
+      return (await pgGetSingleRow(table, 1)) || {};
+    }
     throw lastError || pgErr;
   }
 }
@@ -66,15 +96,30 @@ async function resilientUpsertSetting(supabaseAdmin: any, table: string, setting
     const { error } = await supabaseAdmin.from(table).upsert(row, { onConflict: 'id' });
     if (!error) return;
     lastError = error;
-    if (!isPostgrestUnavailable(error)) throw error;
+    if (!isPostgrestUnavailable(error) && !isMissingRelationError(error)) throw error;
     if (attempt < 2) await new Promise((r) => setTimeout(r, 150));
   }
-  healPostgrestSchema().catch(() => {});
+
+  if (isMissingRelationError(lastError) || isPostgrestUnavailable(lastError)) {
+    await ensureSettingTable(table);
+  } else {
+    healPostgrestSchema().catch(() => {});
+  }
+
+  // Prefer direct PG after ensure; then retry PostgREST once schema reload lands.
   try {
     await pgUpsertRow(table, row, 'id');
+    return;
   } catch (pgErr) {
-    throw lastError || pgErr;
+    if (isMissingRelationError(pgErr)) {
+      await ensureSettingTable(table);
+      await pgUpsertRow(table, row, 'id');
+      return;
+    }
   }
+
+  const { error: retryError } = await supabaseAdmin.from(table).upsert(row, { onConflict: 'id' });
+  if (retryError) throw retryError || lastError;
 }
 
 async function resilientList(supabaseAdmin: any, table: string, orderCol = 'created_at', ascending = false, limit?: number) {

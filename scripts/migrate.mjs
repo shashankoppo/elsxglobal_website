@@ -42,11 +42,15 @@ try {
   // dotenv optional if environment variables already set by container
 }
 
-const SUPABASE_URL = (
-  process.env.SUPABASE_URL ||
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  ''
-).replace(/\/+$/, '');
+// Prefer internal gateway; never hairpin through the public site from inside Docker.
+const SUPABASE_URL = (() => {
+  const raw = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  if (raw && /elsxglobal\.com/i.test(raw)) return 'http://api-gw:8000';
+  if (raw) return raw;
+  const pub = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  if (pub && /elsxglobal\.com/i.test(pub)) return 'http://api-gw:8000';
+  return pub;
+})();
 
 const SERVICE_ROLE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -883,8 +887,11 @@ async function main() {
       if (process.env.MIGRATIONS_STRICT === 'true') {
         process.exit(1);
       } else {
-        console.warn(`[migration] WARNING: Migration ${file} failed. Continuing with app startup so website remains online...`);
-        break;
+        // Continue so later idempotent ensures (e.g. payment_settings) still apply.
+        console.warn(
+          `[migration] WARNING: Migration ${file} failed. Continuing with remaining migrations...`
+        );
+        continue;
       }
     }
   }

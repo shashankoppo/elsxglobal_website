@@ -110,7 +110,8 @@ export function isPostgrestUnavailable(errOrRes: any): boolean {
   const msg = String(errOrRes.message || errOrRes?.error?.message || errOrRes || '');
   return (
     code.startsWith('PGRST00') ||
-    /schema cache|PGRST00|503 Service Unavailable|HTTP 503|fetch failed|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|ETIMEDOUT|TypeError:\s*fetch/i.test(
+    code === 'PGRST205' ||
+    /schema cache|Could not find the table|PGRST00|PGRST205|503 Service Unavailable|HTTP 503|fetch failed|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|ETIMEDOUT|TypeError:\s*fetch/i.test(
       msg
     )
   );
@@ -120,7 +121,7 @@ export function isPostgrestUnavailable(errOrRes: any): boolean {
 export function publicDbErrorMessage(err: unknown): string {
   const msg = String((err as { message?: string })?.message || err || '');
   if (
-    /getaddrinfo|EAI_AGAIN|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ECONNRESET|fetch failed|Direct PostgreSQL|supabase-db|api-gw|:5432|password authentication|relation |column /i.test(
+    /getaddrinfo|EAI_AGAIN|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ECONNRESET|fetch failed|Direct PostgreSQL|supabase-db|api-gw|:5432|password authentication|relation |column |schema cache|Could not find the table/i.test(
       msg
     )
   ) {
@@ -213,6 +214,70 @@ export async function healPostgrestSchema(): Promise<{ ok: boolean; detail?: str
     return { ok: true };
   } catch (err: any) {
     return { ok: false, detail: err?.message || 'Repair failed' };
+  }
+}
+
+/**
+ * Ensures payment_settings exists + is granted for PostgREST.
+ * Used when schema-cache misses (PGRST205) or direct PG upsert fails with undefined_table.
+ */
+export async function ensurePaymentSettingsTable(): Promise<{ ok: boolean; detail?: string }> {
+  try {
+    await withPgClient(async (client) => {
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS public.payment_settings (
+          id int PRIMARY KEY DEFAULT 1,
+          razorpay_enabled boolean NOT NULL DEFAULT false,
+          razorpay_key_id text DEFAULT '',
+          razorpay_key_secret text DEFAULT '',
+          razorpay_mode text NOT NULL DEFAULT 'sandbox',
+          razorpay_webhook_secret text DEFAULT '',
+          upi_enabled boolean NOT NULL DEFAULT true,
+          upi_id text DEFAULT '',
+          upi_display_name text DEFAULT 'ELSxGlobal',
+          bank_transfer_enabled boolean NOT NULL DEFAULT false,
+          bank_details jsonb DEFAULT '{}'::jsonb,
+          bank_account_name text DEFAULT '',
+          bank_account_number text DEFAULT '',
+          bank_ifsc text DEFAULT '',
+          bank_name text DEFAULT '',
+          custom_qr_image_url text DEFAULT '',
+          stripe_enabled boolean NOT NULL DEFAULT false,
+          stripe_publishable_key text DEFAULT '',
+          stripe_secret_key text DEFAULT '',
+          stripe_webhook_secret text DEFAULT '',
+          updated_at timestamptz NOT NULL DEFAULT now(),
+          CONSTRAINT payment_settings_single_row CHECK (id = 1)
+        );
+
+        ALTER TABLE public.payment_settings ADD COLUMN IF NOT EXISTS razorpay_webhook_secret text DEFAULT '';
+        ALTER TABLE public.payment_settings ADD COLUMN IF NOT EXISTS bank_account_name text DEFAULT '';
+        ALTER TABLE public.payment_settings ADD COLUMN IF NOT EXISTS bank_account_number text DEFAULT '';
+        ALTER TABLE public.payment_settings ADD COLUMN IF NOT EXISTS bank_ifsc text DEFAULT '';
+        ALTER TABLE public.payment_settings ADD COLUMN IF NOT EXISTS bank_name text DEFAULT '';
+        ALTER TABLE public.payment_settings ADD COLUMN IF NOT EXISTS stripe_enabled boolean NOT NULL DEFAULT false;
+        ALTER TABLE public.payment_settings ADD COLUMN IF NOT EXISTS stripe_publishable_key text DEFAULT '';
+        ALTER TABLE public.payment_settings ADD COLUMN IF NOT EXISTS stripe_secret_key text DEFAULT '';
+        ALTER TABLE public.payment_settings ADD COLUMN IF NOT EXISTS stripe_webhook_secret text DEFAULT '';
+
+        ALTER TABLE public.payment_settings ENABLE ROW LEVEL SECURITY;
+
+        GRANT ALL ON TABLE public.payment_settings TO postgres, service_role, authenticator;
+        GRANT SELECT, INSERT, UPDATE ON TABLE public.payment_settings TO authenticated;
+
+        INSERT INTO public.payment_settings (id) VALUES (1)
+        ON CONFLICT (id) DO NOTHING;
+
+        NOTIFY pgrst, 'reload schema';
+        NOTIFY pgrst, 'reload config';
+      `);
+    });
+    // Reset heal debounce so a follow-up grant/reload can run immediately.
+    lastRepairAttempt = 0;
+    await healPostgrestSchema();
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, detail: err?.message || 'ensurePaymentSettingsTable failed' };
   }
 }
 

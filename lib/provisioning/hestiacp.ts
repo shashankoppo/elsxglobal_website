@@ -78,6 +78,18 @@ export class HestiaCPAdapter implements ProvisioningAdapter {
     }
   }
 
+  async issueCertificate(panelUser: string, domain: string): Promise<{ success: boolean; error?: string }> {
+    if (!panelUser || !domain) {
+      return { success: false, error: 'HestiaCP needs the panel user and domain' };
+    }
+    try {
+      await this.executeCommand('v-add-letsencrypt-domain', [panelUser, domain]);
+      return { success: true };
+    } catch (error: unknown) {
+      return { success: false, error: error instanceof Error ? error.message : 'HestiaCP did not issue a certificate' };
+    }
+  }
+
   async deleteMailbox(panelUser: string, domain: string, localPart: string): Promise<{ success: boolean; error?: string }> {
     try {
       await this.executeCommand('v-delete-mail-account', [panelUser, domain, localPart]);

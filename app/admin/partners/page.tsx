@@ -19,6 +19,7 @@ export default function AdminPartnersPage() {
   const [rows, setRows] = useState<AppRow[]>([]);
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState('');
+  const [payout, setPayout] = useState({ resellerId: '', amountPaise: '', note: '' });
 
   async function load() {
     const res = await adminFetch('list-partner-applications');
@@ -54,6 +55,30 @@ export default function AdminPartnersPage() {
         className="w-full rounded border border-border bg-background px-3 py-2 text-sm"
         rows={2}
       />
+      <form
+        className="grid gap-2 sm:grid-cols-3 rounded border border-border p-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const res = await fetch('/api/reseller/console', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'record_payout',
+              resellerId: payout.resellerId,
+              amountPaise: Number(payout.amountPaise),
+              note: payout.note,
+            }),
+          });
+          const json = await res.json().catch(() => ({}));
+          setMsg(json.message || json.error || 'Payout was not recorded');
+        }}
+      >
+        <h2 className="sm:col-span-3 text-sm font-semibold">Record a reseller payout</h2>
+        <input required value={payout.resellerId} onChange={(e) => setPayout({ ...payout, resellerId: e.target.value })} placeholder="Reseller id" className="rounded border border-border bg-background px-3 py-2 text-sm" />
+        <input required value={payout.amountPaise} onChange={(e) => setPayout({ ...payout, amountPaise: e.target.value })} placeholder="Amount in paise" className="rounded border border-border bg-background px-3 py-2 text-sm" />
+        <input required minLength={8} value={payout.note} onChange={(e) => setPayout({ ...payout, note: e.target.value })} placeholder="What was paid, and how" className="rounded border border-border bg-background px-3 py-2 text-sm" />
+        <button type="submit" className="sm:col-span-3 w-fit rounded bg-signal px-3 py-2 text-sm font-semibold text-black">Record payout</button>
+      </form>
       {msg && <p className="text-sm">{msg}</p>}
       <div className="space-y-3">
         {rows.map((row) => (

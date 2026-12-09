@@ -60,7 +60,7 @@ export default function MumbaiOfficePage() {
                 <Phone className="w-5 h-5 text-signal shrink-0 mt-1" />
                 <div>
                   <p className="font-medium text-text-primary-v4">Contact</p>
-                  <p className="text-text-secondary-v4 text-sm mt-1">{CONTACT.phone.primary}</p>
+                  <p className="text-text-secondary-v4 text-sm mt-1">{CONTACT.phone.primary}<br/>{CONTACT.phone.secondary}<br/>{CONTACT.email.general}</p>
                 </div>
               </div>
 

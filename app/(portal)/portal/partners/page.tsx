@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PartnerApplyForm } from '@/components/partners/apply-form';
 import { createClient } from '@/lib/supabase';
+import { PARTNER_PROGRAMS } from '@/lib/partners/programs';
 
 type Row = {
   id: string;
@@ -10,6 +11,7 @@ type Row = {
   company_name: string;
   status: string;
   jurisdiction: string;
+  review_note?: string | null;
   created_at: string;
 };
 
@@ -20,7 +22,7 @@ export default function PortalPartnersPage() {
     const supabase = createClient();
     supabase
       .from('partner_applications')
-      .select('id, program, company_name, status, jurisdiction, created_at')
+      .select('id, program, company_name, status, jurisdiction, review_note, created_at')
       .order('created_at', { ascending: false })
       .then(({ data }) => setRows((data as Row[]) || []));
   }, []);
@@ -36,9 +38,18 @@ export default function PortalPartnersPage() {
       {rows.length > 0 && (
         <ul className="space-y-2">
           {rows.map((row) => (
-            <li key={row.id} className="rounded border border-border px-4 py-3 text-sm flex justify-between gap-4">
-              <span>{row.company_name} · {row.program} · {row.jurisdiction}</span>
-              <span className="font-mono text-xs uppercase">{row.status}</span>
+            <li key={row.id} className="rounded border border-border px-4 py-3 text-sm space-y-2">
+              <div className="flex justify-between gap-4">
+                <span>{row.company_name} · {row.program} · {row.jurisdiction}</span>
+                <span className="font-mono text-xs uppercase">{row.status}</span>
+              </div>
+              {row.status === 'approved' && (
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <p>{PARTNER_PROGRAMS.find((program) => program.id === row.program)?.summary}</p>
+                  <p>Staff note: {row.review_note || 'No note yet.'}</p>
+                  <p>This is the deal record. There is no separate contract upload.</p>
+                </div>
+              )}
             </li>
           ))}
         </ul>

@@ -566,6 +566,46 @@ export async function POST(request: Request) {
         });
       }
 
+      case 'request_backup': {
+        const name = `backup-${new Date().toISOString().slice(0, 10)}`;
+        try {
+          const result = await ProvisioningEngine.snapshotService(service.id, name);
+          return NextResponse.json({
+            ok: true,
+            status: result.status,
+            message: result.status === 'completed'
+              ? 'Snapshot finished on the hypervisor.'
+              : 'Backup requested. This adapter does not take snapshots, so staff still run it.',
+          });
+        } catch (error: unknown) {
+          const message = error instanceof Error ? error.message : 'Snapshot failed';
+          return NextResponse.json({ error: message }, { status: 502 });
+        }
+      }
+
+      case 'request_certificate': {
+        const domainName = service.domain || service.hostname;
+        if (!domainName) {
+          return NextResponse.json({ error: 'This server has no domain for a certificate' }, { status: 400 });
+        }
+        const { data: settings } = await supabaseAdmin.from('provisioning_settings').select('*').eq('id', 1).maybeSingle();
+        const config = (settings || {}) as Record<string, unknown>;
+        const panelUser = String(service.username || config.hestiacp_username || config.hestiacp_user || '');
+        const { HestiaCPAdapter } = await import('@/lib/provisioning/hestiacp');
+        const issued = await new HestiaCPAdapter(config).issueCertificate(panelUser, domainName);
+        await supabaseAdmin.from('certificate_requests').insert({
+          user_id: user.id,
+          service_id: service.id,
+          domain: domainName,
+          status: issued.success ? 'issued' : 'failed',
+          detail: issued.error || null,
+        });
+        if (!issued.success) {
+          return NextResponse.json({ error: issued.error || 'Certificate was not issued' }, { status: 502 });
+        }
+        return NextResponse.json({ ok: true, message: `Let's Encrypt was requested for ${domainName}.` });
+      }
+
       default:
         return NextResponse.json({ error: `Unsupported action: ${action}` }, { status: 400 });
     }

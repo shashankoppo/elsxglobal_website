@@ -16,11 +16,13 @@ type Reseller = {
 
 type Customer = { id: string; customer_user_id: string; created_at: string };
 type Order = { id: string; user_id: string; plan_name: string; status: string; total: number; currency?: string };
+type Payout = { id: string; amount_paise: number; status: string; note: string; created_at: string };
 
 export default function ResellerConsolePage() {
   const [reseller, setReseller] = useState<Reseller | null | undefined>(undefined);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [payouts, setPayouts] = useState<Payout[]>([]);
   const [blocked, setBlocked] = useState(false);
   const [email, setEmail] = useState('');
   const [msg, setMsg] = useState('');
@@ -31,6 +33,7 @@ export default function ResellerConsolePage() {
     setReseller(json.reseller ?? null);
     setCustomers(json.customers || []);
     setOrders(json.orders || []);
+    setPayouts(json.payouts || []);
     setBlocked(Boolean(json.blocked));
   }
 
@@ -112,6 +115,16 @@ export default function ResellerConsolePage() {
           </p>
         ))}
         {orders.length === 0 && <p className="text-sm text-muted-foreground">No orders for linked customers.</p>}
+      </section>
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold">Recorded payouts</h2>
+        <p className="text-xs text-muted-foreground">Staff record these. A row is not a bank transfer.</p>
+        {payouts.map((payout) => (
+          <p key={payout.id} className="text-sm">
+            {inr(payout.amount_paise)} · {payout.note}
+          </p>
+        ))}
+        {payouts.length === 0 && <p className="text-sm text-muted-foreground">None recorded.</p>}
       </section>
     </div>
   );

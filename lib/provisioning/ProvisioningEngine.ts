@@ -361,30 +361,31 @@ export class ProvisioningEngine {
   /**
    * Snapshot service
    */
-  static async snapshotService(serviceId: string, name: string): Promise<void> {
+  static async snapshotService(serviceId: string, name: string): Promise<{ status: 'completed' | 'requested' }> {
     const { supabaseAdmin, service, adapter, externalId } = await ProvisioningEngine.getServiceContext(serviceId);
-    console.log(`[ProvisioningEngine] Creating snapshot '${name}' for service ${serviceId} via ${adapter.name}`);
-
-    if (adapter.snapshotService) {
-      const res = await adapter.snapshotService(externalId, name);
+    const canSnapshot = typeof adapter.snapshotService === 'function';
+    if (canSnapshot) {
+      const res = await adapter.snapshotService!(externalId, name);
       if (!res.success) {
         throw new Error(res.error || `Failed to create snapshot for ${serviceId}`);
       }
     }
 
-    // Persist in backup_snapshots table
+    const status = canSnapshot ? 'completed' : 'requested';
     try {
       await supabaseAdmin.from('backup_snapshots').insert({
         service_id: serviceId,
         user_id: service.user_id,
         backup_type: 'snapshot',
-        status: 'completed',
+        status,
         storage_url: name,
         created_at: new Date().toISOString(),
       });
-    } catch (e: any) {
-      console.warn('[ProvisioningEngine] Could not record snapshot in backup_snapshots:', e.message);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'snapshot row was not saved';
+      console.warn('[ProvisioningEngine] Could not record snapshot in backup_snapshots:', message);
     }
+    return { status };
   }
 
   /**

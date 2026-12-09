@@ -121,67 +121,15 @@ export function ArticleClient({ slug }: { slug: string }) {
                   </ol>
                 </div>
               )}
-              <div className="v4-panel p-6 sm:p-8 rounded-2xl border border-hairline bg-ink-surface/50 space-y-6">
-                <div>
-                  <h3 className="text-xl font-bold text-text-primary-v4 mb-3">1. Architectural Overview &amp; Context</h3>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4 mb-3">
-                    Modern cloud workloads necessitate distributed reliability without introducing unnecessary operational friction. When implementing {article.title.toLowerCase()}, VaultHost orchestrates lower-level system primitives directly across regional global edge Points of Presence (PoPs), eliminating single-region bottlenecks and latency overheads.
-                  </p>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4">
-                    By abstracting manual node provisioning into deterministic, software-defined control planes, system architects achieve resilient failover capabilities. Every transaction routes through BGP Anycast mesh networks, guaranteeing predictable response execution even during upstream carrier degradation.
-                  </p>
-                </div>
-
-                <div className="border-t border-hairline pt-6">
-                  <h3 className="text-xl font-bold text-text-primary-v4 mb-3">2. Prerequisites &amp; System Requirements</h3>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4 mb-3">
-                    Before executing configuration commands, verify that your VaultHost CLI or API authorization credentials possess least-privilege administrative tokens. Ensure your terminal has active access to the target workspace and that dependent DNS zones or compute isolate policies are initialized.
-                  </p>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4">
-                    For automated CI/CD pipelines, configure your repository secrets with your scoped token rather than master account keys. Review your organization quotas under the Billing &amp; IAM portal to confirm available compute units and bandwidth allocations.
-                  </p>
-                </div>
-
-                <div className="border-t border-hairline pt-6">
-                  <h3 className="text-xl font-bold text-text-primary-v4 mb-3">3. Step-by-Step Implementation Guide</h3>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4 mb-3">
-                    To deploy the target configuration, initiate the synchronization command or apply the declarative manifest via your designated orchestration interface. The configuration payload validates schema definitions locally prior to triggering the edge distribution engine.
-                  </p>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4">
-                    Once staged, the VaultHost edge runtime compiles the instructions into optimized V8 isolate bindings or kernel-level routing tables. This guarantees microsecond-level cold starts and sub-millisecond execution overhead under concurrent traffic spikes.
-                  </p>
-                </div>
-
-                <div className="border-t border-hairline pt-6">
-                  <h3 className="text-xl font-bold text-text-primary-v4 mb-3">4. Edge Propagation &amp; Cache Synchronization</h3>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4 mb-3">
-                    Updates applied to your configuration are broadcast using our distributed Gossip consensus protocol across all continental hubs within 1.2 seconds. Stale in-memory cache snapshots are purged atomically, preventing partial write states from reaching end clients.
-                  </p>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4">
-                    If your implementation interacts with key-value storage or relational database bindings, read-your-own-writes consistency models are preserved through localized primary replication pools, eliminating replication race conditions.
-                  </p>
-                </div>
-
-                <div className="border-t border-hairline pt-6">
-                  <h3 className="text-xl font-bold text-text-primary-v4 mb-3">5. Security Hardening &amp; Compliance</h3>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4 mb-3">
-                    All outbound egress and ingress pipelines are encrypted with TLS 1.3 and hybrid post-quantum ML-KEM-768 key encapsulation algorithms. Automated Web Application Firewall (WAF) inspections evaluate incoming payloads against OWASP Core Rule Sets in real time.
-                  </p>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4">
-                    Audit log events are streamed continuously to your centralized logging sink with tamper-evident cryptographic hashes, supporting SOC 2 Type II-aligned, ISO 27001-aligned, and Indian Digital Personal Data Protection (DPDP) practices.
-                  </p>
-                </div>
-
-                <div className="border-t border-hairline pt-6">
-                  <h3 className="text-xl font-bold text-text-primary-v4 mb-3">6. Production Verification &amp; Telemetry</h3>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4 mb-3">
-                    Validate that your deployment is operating within expected operational bounds using our real-time observability telemetry. Monitor p99 latency percentiles, HTTP status distributions, and memory utilization thresholds from the unified dashboard.
-                  </p>
-                  <p className="text-sm sm:text-base leading-relaxed text-text-secondary-v4">
-                    In the event of unexpected upstream gateway timeouts or downstream client drops, our automated health-check probes reroute active client streams to adjacent healthy cluster nodes with zero manual intervention required.
-                  </p>
-                </div>
+              {!stepsForSlug(article.slug) && (
+              <div className="v4-panel p-6 sm:p-8 rounded-2xl border border-hairline bg-ink-surface/50 space-y-3">
+                <h3 className="text-xl font-bold text-text-primary-v4">No verified procedure</h3>
+                <p className="text-sm sm:text-base">{article.excerpt}</p>
+                <p className="text-sm sm:text-base">
+                  This title is in the catalog. A checked step-by-step is not published for it. Use a guide that lists steps, or open a support ticket. Do not treat this page as an install procedure.
+                </p>
               </div>
+              )}
 
               {/* Tags */}
               <div className="flex flex-wrap items-center gap-2 pt-2">

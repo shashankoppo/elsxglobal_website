@@ -17,12 +17,9 @@ import { createClient } from '@/lib/supabase';
 
 /* ══ REAL-TIME TICKER READOUTS ══ */
 const TYPING_TEXTS = [
-  'regional Anycast Edge PoPs across 100+ countries.',
-  'VaultWorkers: sub-5ms cold starts at global scale.',
-  'VaultR2: Zero egress bandwidth fees forever.',
-  'VaultAI Gateway: 15+ LLM providers via a single endpoint.',
-  'Decoupled Intelligence: AI reasoning strictly isolated from infrastructure mutations.',
-  'Post-Quantum Cryptography: ML-KEM-768 hybrid key exchange native.',
+  'Published plans, INR billing, and a portal for the server you paid for.',
+  'Create actions stay closed until a paid order exists on the same login.',
+  'Support tickets are opened from the portal. A measured uptime percentage is not published.',
 ];
 
 function TypingReadout() {
@@ -65,12 +62,12 @@ function TypingReadout() {
 
 /* ══ PLATFORM TELEMETRY STATS ══ */
 const PLATFORM_STATS = [
-  { value: 'regional', label: 'Anycast Edge PoPs', sub: 'Autonomous BGP routing globally' },
-  { value: '<5ms', label: 'Edge Cold Start', sub: 'V8 isolate execution' },
-  { value: '₹0.00', label: 'Egress Fees', sub: 'Zero bandwidth tax on VaultR2' },
-  { value: '12 Tbps', label: 'DDoS Scrubbing', sub: 'Always-on unmetered mitigation' },
-  { value: '15+', label: 'AI Gateway Models', sub: 'Semantic caching & failover' },
-  { value: '99.999%', label: 'Uptime SLA', sub: 'Enterprise post-quantum network' },
+  { value: 'Not published', label: 'Anycast PoPs', sub: 'No probe is configured' },
+  { value: 'Not published', label: 'Cold start', sub: 'No isolate timing is measured' },
+  { value: 'See pricing', label: 'Storage price', sub: 'Taken from the plan catalog' },
+  { value: 'Not published', label: 'DDoS capacity', sub: 'No scrubbing figure is measured' },
+  { value: 'When configured', label: 'AI models', sub: 'Only providers that answer' },
+  { value: 'Not published', label: 'Uptime SLA', sub: 'No percentage is measured' },
 ];
 
 /* ══ 6 COMPREHENSIVE PRODUCT PILLARS (Top 0.5% Cloud Platform) ══ */
@@ -140,10 +137,10 @@ const PRODUCT_CATEGORIES = [
       },
       {
         title: 'VaultKV Store',
-        desc: 'Globally replicated key-value storage. Read anywhere in under 10ms with automatic edge caching.',
+        desc: 'Key-value rows saved on the account after a paid plan. Read time is not published.',
         href: '/vaulthost/kv',
         icon: Database,
-        badge: '<10ms Reads',
+        badge: 'Account KV',
       },
       {
         title: 'VaultD1 Edge SQL',
@@ -171,7 +168,7 @@ const PRODUCT_CATEGORIES = [
         desc: 'Automated clustering for PostgreSQL, MySQL, Redis, and MongoDB with point-in-time recovery.',
         href: '/vaulthost/managed-databases',
         icon: Server,
-        badge: '99.999% HA',
+        badge: 'When configured',
       },
     ],
   },
@@ -183,10 +180,10 @@ const PRODUCT_CATEGORIES = [
     products: [
       {
         title: 'VaultDNS',
-        desc: 'Authoritative Anycast DNS with <11ms resolution time, 100% uptime SLA, DNSSEC, and GeoDNS routing.',
+        desc: 'DNS records can be stored for the account. Resolution time and an uptime percentage are not published. PowerDNS is used only when it is configured.',
         href: '/vaulthost/dns',
         icon: Network,
-        badge: '11ms Anycast',
+        badge: 'Not measured',
       },
       {
         title: 'Global Edge CDN',
@@ -233,7 +230,7 @@ const PRODUCT_CATEGORIES = [
     products: [
       {
         title: 'DDoS Protection',
-        desc: 'Always-on unmetered mitigation against L3/L4/L7 floods. 12 Tbps scrubbing capacity absorbs any attack.',
+        desc: 'A capacity figure is not published. This is not a measured scrubbing network.',
         href: '/vaulthost/ddos',
         icon: ShieldCheck,
         badge: 'Always-On Free',
@@ -283,10 +280,10 @@ const PRODUCT_CATEGORIES = [
     products: [
       {
         title: 'VaultAI Gateway',
-        desc: 'Route across 15+ AI providers (OpenAI, Claude, Gemini, Groq, DeepSeek). Cut costs up to 60% with semantic caching.',
+        desc: 'Completions run only through a provider that is configured. A savings percentage is not published.',
         href: '/vaulthost/ai-gateway',
         icon: Bot,
-        badge: '15+ Providers',
+        badge: 'Configured models',
       },
       {
         title: 'VaultInference (Edge AI)',
@@ -318,10 +315,10 @@ const PRODUCT_CATEGORIES = [
       },
       {
         title: 'Semantic Cache Layer',
-        desc: 'High-speed edge cache that recognizes semantically identical questions and answers in <2ms at zero token cost.',
+        desc: 'Semantic cache timing is not published.',
         href: '/vaulthost/ai-gateway',
         icon: Sparkles,
-        badge: '<2ms Hit',
+        badge: 'Not measured',
       },
     ],
   },
@@ -423,72 +420,38 @@ const PRODUCT_CATEGORIES = [
 /* ══ CLOUDFLARE / AWS COMPARISON MATRIX ══ */
 const COMPARISONS = [
   {
-    feature: 'Egress Bandwidth Pricing',
-    vaulthost: '₹0.00 / FREE on VaultR2',
-    cloudflare: 'Free on R2 only',
-    aws: 'Up to $0.09/GB (massive bill shock)',
+    feature: 'Published price',
+    vaulthost: 'Plan catalog, in paise',
+    cloudflare: 'Their public price',
+    aws: 'Their public price',
     highlight: true,
   },
   {
-    feature: 'Edge Workers Free Tier',
-    vaulthost: '100,000 req/day + D1 & KV free',
-    cloudflare: '100,000 req/day',
-    aws: 'No edge free tier (Lambda charges immediately)',
+    feature: 'Free edge requests',
+    vaulthost: 'Not published',
+    cloudflare: 'See Cloudflare',
+    aws: 'See AWS',
     highlight: false,
   },
   {
-    feature: 'AI Gateway (15+ Providers)',
-    vaulthost: 'Built-in + Semantic Caching',
-    cloudflare: 'Basic caching only',
-    aws: 'Bedrock only (complex IAM & lock-in)',
+    feature: 'Uptime percentage',
+    vaulthost: 'Not published',
+    cloudflare: 'See Cloudflare',
+    aws: 'See AWS',
+    highlight: false,
+  },
+  {
+    feature: 'Billing currency',
+    vaulthost: 'INR through Razorpay',
+    cloudflare: 'Their checkout',
+    aws: 'Their checkout',
     highlight: true,
-  },
-  {
-    feature: 'Decoupled Intelligence Safety',
-    vaulthost: 'Cryptographic Action Gateway & HMAC Ledger',
-    cloudflare: 'None (no agent safety plane)',
-    aws: 'Complex AWS IAM with high hallucination risk',
-    highlight: true,
-  },
-  {
-    feature: 'DDoS Mitigation',
-    vaulthost: 'Always-On Unmetered L3/L4/L7 Free',
-    cloudflare: 'Included',
-    aws: 'Shield Advanced ($3,000/mo base fee)',
-    highlight: false,
-  },
-  {
-    feature: 'Zero Trust Access',
-    vaulthost: '1-click Tunnel + Built-in SSO',
-    cloudflare: 'Complex dashboard configuration',
-    aws: 'AWS Client VPN ($0.15/hr per connection)',
-    highlight: false,
-  },
-  {
-    feature: 'India Data Residency & INR',
-    vaulthost: 'Native Mumbai/BLR DCs + GST Invoicing',
-    cloudflare: 'Billed in USD with FX fees',
-    aws: 'USD billing + complex currency conversion',
-    highlight: true,
-  },
-  {
-    feature: 'Developer Pro Flat Tier',
-    vaulthost: '₹999/mo (Predictable, no overages)',
-    cloudflare: '$20/mo (₹1,670+ with hidden limits)',
-    aws: 'Completely unpredictable bill surprises',
-    highlight: false,
   },
 ];
 
 /* ══ REGIONAL PING SIMULATOR DATA ══ */
 const REGIONS = [
-  { code: 'BOM', city: 'Mumbai', ping: '3.4ms', status: 'Operational', colo: 'IN-WEST-1' },
-  { code: 'SIN', city: 'Singapore', ping: '11.2ms', status: 'Operational', colo: 'AP-SE-1' },
-  { code: 'FRA', city: 'Frankfurt', ping: '18.6ms', status: 'Operational', colo: 'EU-CENTRAL-1' },
-  { code: 'SJC', city: 'San Jose', ping: '24.1ms', status: 'Operational', colo: 'US-WEST-1' },
-  { code: 'NRT', city: 'Tokyo', ping: '14.8ms', status: 'Operational', colo: 'AP-NE-1' },
-  { code: 'LHR', city: 'London', ping: '17.3ms', status: 'Operational', colo: 'EU-WEST-1' },
-  { code: 'DXB', city: 'Dubai', ping: '7.9ms', status: 'Operational', colo: 'ME-CENTRAL-1' },
+  { code: '—', city: 'Not published', ping: 'Not measured', status: 'No probe', colo: 'none' },
 ];
 
 export default function VaultHostHomeContent() {
@@ -501,23 +464,8 @@ export default function VaultHostHomeContent() {
   // AI Simulator state
   const [selectedModel, setSelectedModel] = useState('gpt-4o');
   const [cacheHit, setCacheHit] = useState(true);
-
-  // Egress Calculator state
-  const [calcStorage, setCalcStorage] = useState(1000); // GB
-  const [calcEgress, setCalcEgress] = useState(5); // TB
-
-  const awsCost = useMemo(() => {
-    // AWS S3 storage ~$0.023/GB + Egress $0.09/GB ($90/TB)
-    const storageCost = calcStorage * 0.023;
-    const egressCost = calcEgress * 90;
-    return Math.round(storageCost + egressCost);
-  }, [calcStorage, calcEgress]);
-
-  const vaultHostCost = useMemo(() => {
-    // VaultR2 storage ~$0.015/GB (Rs 1.25/GB) + ZERO EGRESS
-    const storageCost = calcStorage * 0.015;
-    return Math.max(0, Math.round(storageCost));
-  }, [calcStorage]);
+  const [calcStorage, setCalcStorage] = useState(1000);
+  const [calcEgress, setCalcEgress] = useState(5);
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -562,7 +510,7 @@ export default function VaultHostHomeContent() {
               <span className="flex h-2 w-2 rounded-full bg-signal animate-ping" />
               <span className="font-semibold text-signal uppercase tracking-wider text-[11px]">VaultHost 4.0</span>
               <span className="text-hairline-2">|</span>
-              <span className="text-text-secondary-v4">Anycast Edge + Decoupled Intelligence Live</span>
+              <span className="text-text-secondary-v4">Portal for the service you paid for</span>
               <ArrowRight className="h-3.5 w-3.5 text-signal transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
@@ -577,7 +525,7 @@ export default function VaultHostHomeContent() {
             </h1>
             <p className="mt-5 text-base sm:text-lg text-text-secondary-v4 max-w-2xl mx-auto leading-relaxed">
               Planetary edge infrastructure engineered for high-performance applications.
-              Execute serverless V8 isolates across regional Anycast PoPs in after the server is provisioned, store petabytes with ₹0 bandwidth taxes, and route configured models through an unshakeable execution plane.
+              Paid hosting with INR billing, a portal for the server you purchased, and support when a product is not self-serve.
             </p>
 
             {/* CTAs and Actions */}
@@ -586,7 +534,7 @@ export default function VaultHostHomeContent() {
                 href="/portal/signup"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-btn v4-btn-primary text-sm font-semibold shadow-glow hover:shadow-lg transition-all"
               >
-                Start for Free (100K req/day) <ArrowRight className="h-4 w-4" />
+              Start with a published plan. <ArrowRight className="h-4 w-4" />
               </Link>
               <a
                 href="#products"
@@ -604,17 +552,17 @@ export default function VaultHostHomeContent() {
 
             {/* Trust highlights */}
             <div className="mt-5 flex flex-wrap items-center justify-center gap-5 text-xs text-text-muted-v4 font-medium">
-              <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" /> No credit card required</span>
-              <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" /> 99.999% SLA Guarantee</span>
-              <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" /> Sub-5ms Global Response</span>
+              <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" /> Prices from the plan catalog</span>
+              <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" /> Uptime percentage not published</span>
+              <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" /> Latency not measured on this page</span>
             </div>
 
             {/* CLI Fast-Track Command */}
             <div className="mt-6 inline-flex items-center gap-3 px-4 py-2.5 rounded-xl bg-ink-surface-2/90 border border-hairline font-mono text-xs sm:text-sm text-text-secondary-v4 max-w-full sm:max-w-xl mx-auto shadow-md overflow-x-auto">
               <span className="text-signal select-none font-bold">$</span>
-              <code className="text-good font-semibold whitespace-nowrap text-xs sm:text-sm">curl -fsSL https://get.elsxglobal.com | sh</code>
+              <code className="text-good font-semibold whitespace-nowrap text-xs sm:text-sm">Open /portal after you pay</code>
               <button
-                onClick={() => copyToClipboard('curl -fsSL https://get.elsxglobal.com | sh')}
+                onClick={() => copyToClipboard('https://www.elsxglobal.com/portal')}
                 className="ml-auto flex items-center gap-1 text-[11px] text-text-muted-v4 hover:text-signal transition-colors px-2 py-0.5 rounded bg-ink border border-hairline shrink-0"
                 title="Copy command"
               >
@@ -681,10 +629,10 @@ export default function VaultHostHomeContent() {
                   <div>
                     <h3 className="text-sm font-semibold text-text-primary-v4 flex items-center gap-2">
                       <Globe className="h-4 w-4 text-signal" />
-                      Select Ingress Region to Test Sub-5ms Anycast Routing
+                      Select a region only when a probe exists
                     </h3>
                     <p className="text-xs text-text-muted-v4 mt-0.5">
-                      Requests hit the nearest of regional BGP Anycast edge PoPs with automatic DDoS scrubbing and instant V8 execution.
+                      No point of presence is listed because latency is not measured.
                     </p>
                   </div>
 
@@ -724,24 +672,20 @@ export default function VaultHostHomeContent() {
 
                     <div className="grid sm:grid-cols-4 gap-2 text-[11px]">
                       <div className="p-2.5 rounded-lg bg-ink-surface-2 border border-hairline">
-                        <span className="text-text-muted-v4 block text-[10px]">1. ANYCAST BGP</span>
-                        <span className="text-signal font-semibold">{selectedRegion.colo}</span>
-                        <span className="text-text-muted-v4 block text-[10px]">0.4ms route</span>
+                        <span className="text-text-muted-v4 block text-[10px]">1. ROUTE</span>
+                        <span className="text-signal font-semibold">Not published</span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-ink-surface-2 border border-hairline">
-                        <span className="text-text-muted-v4 block text-[10px]">2. WAF &amp; DDOS</span>
-                        <span className="text-green-400 font-semibold">12 Tbps Scrubbed</span>
-                        <span className="text-text-muted-v4 block text-[10px]">0.8ms threat check</span>
+                        <span className="text-text-muted-v4 block text-[10px]">2. FILTER</span>
+                        <span className="text-text-secondary-v4 font-semibold">Not configured</span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-ink-surface-2 border border-hairline">
-                        <span className="text-text-muted-v4 block text-[10px]">3. V8 ISOLATE</span>
-                        <span className="text-signal font-semibold">Cold Start &lt;2ms</span>
-                        <span className="text-text-muted-v4 block text-[10px]">Edge compute active</span>
+                        <span className="text-text-muted-v4 block text-[10px]">3. COMPUTE</span>
+                        <span className="text-signal font-semibold">No isolate</span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-ink-surface-2 border border-hairline">
-                        <span className="text-text-muted-v4 block text-[10px]">4. TOTAL RTT</span>
-                        <span className="text-good font-bold text-sm">{selectedRegion.ping}</span>
-                        <span className="text-text-muted-v4 block text-[10px]">User to response</span>
+                        <span className="text-text-muted-v4 block text-[10px]">4. RTT</span>
+                        <span className="text-text-primary-v4 font-bold text-sm">Not measured</span>
                       </div>
                     </div>
                   </div>
@@ -770,7 +714,7 @@ export default function VaultHostHomeContent() {
                           cacheHit ? 'bg-good/20 text-good border border-good/40' : 'bg-warn/20 text-warn border border-warn/40'
                         }`}
                       >
-                        {cacheHit ? 'CACHE HIT (100% Free)' : 'CACHE MISS (Direct Route)'}
+                        {cacheHit ? 'Example cache on' : 'Example cache off'}
                       </button>
                     </div>
                   </div>
@@ -801,21 +745,13 @@ export default function VaultHostHomeContent() {
                     </div>
                     <div className="p-4 rounded-xl bg-ink border border-hairline">
                       <span className="text-text-muted-v4 text-[10px] block">INFERENCE LATENCY</span>
-                      <span className={`font-bold text-sm ${cacheHit ? 'text-good' : 'text-signal'}`}>
-                        {cacheHit ? '1.8ms (Cache)' : '420ms (Provider API)'}
-                      </span>
-                      <span className="text-text-muted-v4 text-[11px] block mt-1">
-                        {cacheHit ? 'Instant vector match' : 'Full GPU computation'}
-                      </span>
+                      <span className={`font-bold text-sm text-text-primary-v4`}>Not measured</span>
+                      <span className="text-text-muted-v4 text-[11px] block mt-1">No cache timing is published</span>
                     </div>
                     <div className="p-4 rounded-xl bg-ink border border-hairline">
                       <span className="text-text-muted-v4 text-[10px] block">REQUEST COST</span>
-                      <span className={`font-bold text-sm ${cacheHit ? 'text-good' : 'text-text-primary-v4'}`}>
-                        {cacheHit ? '$0.00 (Saved 100%)' : '$0.015 (Standard)'}
-                      </span>
-                      <span className="text-text-muted-v4 text-[11px] block mt-1">
-                        {cacheHit ? 'Zero tokens consumed' : 'Billable token tier'}
-                      </span>
+                      <span className="font-bold text-sm text-text-primary-v4">Not published</span>
+                      <span className="text-text-muted-v4 text-[11px] block mt-1">Token price comes from the provider you configure</span>
                     </div>
                   </div>
                 </div>
@@ -830,7 +766,7 @@ export default function VaultHostHomeContent() {
                       VaultR2 Zero-Egress Calculator vs. AWS S3
                     </h3>
                     <p className="text-xs text-text-muted-v4 mt-0.5">
-                      AWS charges up to $0.09/GB just to download your own data. VaultHost charges ₹0 egress forever.
+                      Storage is priced from the plan catalog. A percent below AWS is not a VaultHost claim.
                     </p>
                   </div>
 
@@ -870,18 +806,11 @@ export default function VaultHostHomeContent() {
                   </div>
 
                   {/* Bill Comparison Card */}
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-xl border border-red-500/30 bg-red-500/5">
-                      <span className="text-xs font-bold text-red-400 uppercase tracking-wider block">AWS S3 Projected Bill</span>
-                      <div className="text-3xl font-extrabold font-mono text-red-400 mt-2">${awsCost} / mo</div>
-                      <p className="text-xs text-text-muted-v4 mt-1">Includes ${calcEgress * 90}/mo in egress bandwidth penalty fees alone.</p>
-                    </div>
-
-                    <div className="p-4 rounded-xl border border-good/40 bg-good/5">
-                      <span className="text-xs font-bold text-good uppercase tracking-wider block">VaultR2 Storage Bill</span>
-                      <div className="text-3xl font-extrabold font-mono text-good mt-2">${vaultHostCost} / mo</div>
-                      <p className="text-xs text-text-muted-v4 mt-1">Zero egress fees. You save ${(awsCost - vaultHostCost).toLocaleString()}/mo (95%+ savings)!</p>
-                    </div>
+                  <div className="rounded-xl border border-hairline bg-ink-surface p-4 text-sm text-text-secondary-v4">
+                    <p>This panel does not estimate an AWS bill or a savings percentage.</p>
+                    <Link href="/vaulthost/pricing" className="inline-flex items-center gap-1 mt-3 text-signal">
+                      Open published prices <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
                   </div>
                 </div>
               )}
@@ -895,7 +824,7 @@ export default function VaultHostHomeContent() {
                       VaultTunnel — Expose Localhost with WireGuard Encryption
                     </h3>
                     <p className="text-xs font-sans text-text-muted-v4 mt-0.5">
-                      No port forwarding. No public IPs. Compatible with standard cloudflared tunnel CLI syntax.
+                      Create a tunnel in the portal after a plan is paid. The snippet below is not a live session.
                     </p>
                   </div>
 
@@ -903,9 +832,7 @@ export default function VaultHostHomeContent() {
                     <p className="text-text-muted-v4 text-[11px]">{'// 1. Run local tunnel to your port 3000'}</p>
                     <p className="text-green-400">$ vaulthost tunnel run --url http://localhost:3000 my-app</p>
                     <div className="pt-2 text-[11px] space-y-1 text-text-muted-v4 border-t border-hairline/60">
-                      <p className="text-signal">[INFO] Establishing WireGuard tunnel to BOM (Mumbai Edge)...</p>
-                      <p className="text-good">[CONNECTED] Tunnel active: https://my-app.vaulthost.site</p>
-                      <p className="text-text-secondary-v4">[SECURITY] TLS 1.3 + ML-KEM-768 Handshake Confirmed • Zero Inbound Open Ports</p>
+                      <p>No tunnel log is published. A connector is issued only by the portal after payment.</p>
                     </div>
                   </div>
                 </div>
@@ -1094,7 +1021,7 @@ export default function VaultHostHomeContent() {
                 authorized, verified, and audited changes with instant rollback capability.
               </p>
               <div className="p-3 rounded-xl bg-ink font-mono text-xs sm:text-sm text-text-muted-v4 border border-hairline overflow-x-auto">
-                <code>Status: Deployed (regional PoPs in 24s)</code>
+                <code>Status: Not published</code>
               </div>
             </PanelCard>
           </div>
@@ -1184,10 +1111,10 @@ export default function VaultHostHomeContent() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div>
               <h2 className="text-2xl sm:text-3xl lg:text-4xl v4-display text-text-primary-v4 flex items-center gap-2.5">
-                <Activity className="h-5 w-5 text-signal" /> Global Edge Fleet Health
+                <Activity className="h-5 w-5 text-signal" /> Edge fleet
               </h2>
               <p className="text-xs sm:text-sm text-text-muted-v4 mt-1">
-                Real-time Anycast BGP latency pings across our tier-1 points of presence.
+                Latency pings are not published. The status page reports probes that actually run.
               </p>
             </div>
             <Link
@@ -1234,8 +1161,7 @@ export default function VaultHostHomeContent() {
               Ready to Escape the Hyperscaler Tax?
             </h2>
             <p className="mt-4 text-text-secondary-v4 max-w-xl mx-auto leading-relaxed text-sm sm:text-base">
-              The always-free tier includes 100,000 Workers requests/day, 10GB VaultR2 storage,
-              unmetered DDoS protection, and full access to VaultAI Gateway.
+              Open a published plan, then use the portal for the service on that account. A free request allowance and an uptime percentage are not published.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3.5 justify-center">
               <Link
@@ -1252,7 +1178,7 @@ export default function VaultHostHomeContent() {
               </Link>
             </div>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-6 text-xs text-text-muted-v4 font-medium">
-              {['No credit card required', '100% SLA Guarantee', 'Sub-5ms global response', 'Cancel anytime'].map((item) => (
+              {['Prices from the plan catalog', 'Uptime percentage not published', 'Latency not measured here', 'Support from the portal'].map((item) => (
                 <span key={item} className="flex items-center gap-1.5">
                   <Check className="h-3.5 w-3.5 text-good" /> {item}
                 </span>

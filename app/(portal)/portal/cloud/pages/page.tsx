@@ -16,7 +16,7 @@ interface ProjectItem {
   name: string;
   gitRepo: string;
   branch: string;
-  status: 'live' | 'building' | 'error';
+  status: 'live' | 'building' | 'error' | 'idle';
   domain: string;
   lastDeployAt: string;
   buildTime: string;
@@ -50,8 +50,7 @@ export default function PagesManagementPage() {
   const [settingsProject, setSettingsProject] = useState<ProjectItem | null>(null);
   const [editDomain, setEditDomain] = useState('');
   const [envVars, setEnvVars] = useState<{ key: string; value: string }[]>([
-    { key: 'NODE_ENV', value: 'production' },
-    { key: 'NEXT_PUBLIC_API_URL', value: 'https://api.vaultpages.cloud' },
+    { key: '', value: '' },
   ]);
 
   // Action Gateway States
@@ -77,19 +76,21 @@ export default function PagesManagementPage() {
       const res = await fetch('/api/cloud/pages');
       if (res.ok) {
         const data = await res.json();
-        if (data.projects && Array.isArray(data.projects) && data.projects.length > 0) {
-          const mapped: ProjectItem[] = data.projects.map((p: any) => ({
+        const payload = data.data || data;
+        const list = payload.projects || [];
+        if (Array.isArray(list)) {
+          const mapped: ProjectItem[] = list.map((p: { id: string; name: string; gitRepo?: string; branch?: string; status?: string; domain?: string; latestDeployment?: { createdAt?: string; commitHash?: string }; buildCommand?: string; outputDir?: string }) => ({
             id: p.id,
             name: p.name,
-            gitRepo: p.gitRepo ? p.gitRepo.replace(/^https?:\/\//, '') : 'github.com/vaulthost/demo',
+            gitRepo: p.gitRepo || '',
             branch: p.branch || 'main',
-            status: p.status === 'building' ? 'building' : p.status === 'failed' ? 'error' : 'live',
-            domain: p.domain || `${p.name}.vaultpages.cloud`,
-            lastDeployAt: p.latestDeployment ? 'Just now' : '2 hours ago',
-            buildTime: '45s',
-            commitSha: p.latestDeployment?.commitHash ? p.latestDeployment.commitHash.slice(0, 7) : 'a3f2b1c',
-            buildCommand: p.buildCommand || 'npm run build',
-            outputDir: p.outputDir || '.next',
+            status: p.status === 'building' ? 'building' : p.status === 'failed' || p.status === 'error' ? 'error' : p.status === 'live' ? 'live' : 'idle',
+            domain: p.domain || '',
+            lastDeployAt: p.latestDeployment?.createdAt || 'No deployment',
+            buildTime: 'Not published',
+            commitSha: p.latestDeployment?.commitHash || '',
+            buildCommand: p.buildCommand || '',
+            outputDir: p.outputDir || '',
           }));
           setProjects(mapped);
         }
@@ -155,15 +156,17 @@ export default function PagesManagementPage() {
       });
 
       const data = await res.json();
+      const payload = data.data || data;
+      const errText = typeof data.error === 'string' ? data.error : data.error?.message;
       if (!res.ok) {
-        showToast('error', data.error || 'Purchase a plan before creating a project.');
+        showToast('error', errText || 'The project was not created.');
         return;
       }
-      if (data.status === 'executed') {
-        setProjects([newProject, ...projects]);
+      if (payload.status === 'executed') {
+        await loadProjects();
         setShowCreateModal(false);
         resetCreateForm();
-        showToast('success', `Created project ${newProject.name}.`);
+        showToast('success', payload.message || `Recorded project ${newProject.name}. It is not live.`);
       } else {
         setGatewayResult(data);
         setGatewayModalOpen(true);
@@ -300,10 +303,8 @@ export default function PagesManagementPage() {
       executeDeploy(pendingAction.item.id);
     } else if (pendingAction.type === 'delete' && pendingAction.item) {
       executeDeleteProject(pendingAction.item.id);
-    } else if (pendingAction.type === 'create' && pendingAction.item) {
-      setProjects([pendingAction.item, ...projects]);
-      setShowCreateModal(false);
-      resetCreateForm();
+    } else if (pendingAction.type === 'create') {
+      showToast('error', 'The project was not recorded.');
     }
     setPendingAction(null);
   };
@@ -326,25 +327,16 @@ export default function PagesManagementPage() {
       const res = await fetch(`/api/cloud/pages?action=logs&projectId=${project.id}`);
       if (res.ok) {
         const data = await res.json();
-        if (data.logs && Array.isArray(data.logs)) {
-          setLogs(data.logs);
+        const payload = data.data || data;
+        if (Array.isArray(payload.logs)) {
+          setLogs(payload.logs);
           setLoadingLogs(false);
           return;
         }
       }
     } catch {}
 
-    // Default deployment state logs
-    const deploymentLogs = [
-      `[Build Engine] Initializing build environment for ${project.name}...`,
-      `[Git] Source: ${project.gitRepo || 'local'} (${project.branch})`,
-      `[Status] Current deployment state: ${project.status.toUpperCase()}`,
-      `[Routing] Assigned edge domain: https://${project.domain}`,
-      project.status === 'live'
-        ? `[Edge] Application active across global Anycast points of presence.`
-        : `[Build] Ready for execution. Trigger a deployment to view real-time compilation output.`,
-    ];
-    setLogs(deploymentLogs);
+    setLogs(['No build log is published. A builder is not attached.']);
     setLoadingLogs(false);
   };
 
@@ -358,8 +350,7 @@ export default function PagesManagementPage() {
     e.preventDefault();
     if (!settingsProject) return;
 
-    setProjects(prev => prev.map(p => p.id === settingsProject.id ? { ...p, domain: editDomain.trim() } : p));
-    showToast('success', `Saved settings for ${settingsProject.name}`);
+    showToast('error', 'Domain changes are not saved from this form.');
     setSettingsProject(null);
   };
 

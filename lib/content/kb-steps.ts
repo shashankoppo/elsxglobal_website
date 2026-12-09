@@ -4,6 +4,13 @@ export interface KbStepGuide {
   steps: string[];
 }
 
+const NOT_SELF_SERVE = (what: string): KbStepGuide['steps'] => [
+  `${what} is not a self-serve product on this account.`,
+  'Do not follow a procedure that names a point of presence, a cold-start time, or a scrubbing capacity. Those figures are not published.',
+  'Open Portal → Support and describe what you need, or use the contact address from the site footer.',
+  'If a paid server is already on the account, staff can work from that service. A ticket does not create infrastructure that was never ordered.',
+];
+
 export const KB_STEP_GUIDES: KbStepGuide[] = [
   {
     slug: 'access-your-vps',
@@ -49,8 +56,270 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'Do not expect a bucket that only appeared after a network error. Reload the list from the server.',
     ],
   },
+  {
+    slug: 'deploy-nextjs-vaultpages',
+    problem: 'A git URL in the Pages form is not a running site.',
+    steps: [
+      'Pay on the account, then open Portal → VaultPages.',
+      'Submit an HTTPS GitHub, GitLab, or Bitbucket URL. The API records the project as idle.',
+      'A deployment request writes a queued row. No builder is attached, so the site does not go live from this form.',
+      'The log view says that when no build log exists. Do not treat sample output as a deploy.',
+      'To run an app now, use the paid server and Portal → Deploy, which can run a one-click command over SSH when the service has an address and a password.',
+    ],
+  },
+  {
+    slug: 'migrate-s3-to-vaultr2',
+    problem: 'There is no migration job that copies a foreign bucket for you.',
+    steps: [
+      'Create a paid bucket and an access key in Portal → VaultR2 Storage.',
+      'Use your own S3 client, with the endpoint shown in the portal, to copy objects from the source bucket.',
+      'This product does not pause the source bucket, and it does not promise zero downtime.',
+      'Reload the portal list. Objects that the copy tool did not upload are not in the bucket.',
+      'If the copy needs staff help, open a support ticket with the bucket name. Do not send secret keys in the ticket.',
+    ],
+  },
+  {
+    slug: 'transfer-dns-godaddy',
+    problem: 'Changing a registrar does not by itself make this platform authoritative.',
+    steps: [
+      'Export the current records from the registrar and keep that file.',
+      'Open Portal → DNS. Records you save are stored for the account.',
+      'They become authoritative only when PowerDNS is configured and the registrar delegates to the nameservers staff give you.',
+      'If PowerDNS is not configured, a cache purge returns an error and nothing was purged.',
+      'There is no published uptime figure for DNS. Confirm the zone with a lookup against the nameserver you were given.',
+    ],
+  },
+  {
+    slug: 'terraform-provider-quickstart',
+    problem: 'No Terraform provider is published for this platform.',
+    steps: NOT_SELF_SERVE('Infrastructure as code'),
+  },
+  {
+    slug: 'custom-domain-ssl-setup',
+    problem: 'A certificate exists only after a panel that can talk to Let\'s Encrypt accepts the domain.',
+    steps: [
+      'The domain must already point at a paid service, and that service must be active.',
+      'Open the service in the portal and use the certificate request on that page.',
+      'Issuance goes through Hestia when that panel is configured for the node. If it is not configured, the request fails and no certificate is invented.',
+      'There is no DNS-01 flow on an anycast edge in this product.',
+      'Read the certificate row after it is stored. An empty list means nothing was issued.',
+    ],
+  },
+  {
+    slug: 'writing-v8-isolate-workers',
+    problem: 'The marketing editor does not run code.',
+    steps: [
+      'The workers page on the marketing site is a sample. It does not select a city or measure a cold start.',
+      'Portal → Workers does not start an isolate by itself.',
+      'Application code that must run today belongs on a paid server. Use SSH from the service page, or Portal → Deploy for a one-click install when SSH credentials exist.',
+      'If you need staff to place a process on that server, open a support ticket with the service id.',
+    ],
+  },
+  {
+    slug: 'vaultkv-session-cache',
+    problem: 'Keys are rows on the account, not a timed edge cache.',
+    steps: [
+      'Pay, then open Portal → VaultKV.',
+      'Create a namespace. If the API returns an error, the namespace is not in the list.',
+      'Put a key in that namespace. The value is stored in the account database.',
+      'Read it back from the same page. A missing key is a 404, not a value from memory.',
+      'Latency is not published. Do not plan a session cache around a millisecond figure.',
+    ],
+  },
+  {
+    slug: 'binding-vaultd1-sqlite',
+    problem: 'There is no distributed SQLite product to bind.',
+    steps: [
+      'Portal → Databases lists a project only after a configured database provider returns an id and the row is saved.',
+      'The page does not run SQL and does not show replica counts.',
+      'If the provider is not configured, create fails and the list stays empty.',
+      'A managed PostgreSQL plan in the catalog is a purchase. It is not the same as an edge SQLite binding.',
+      'Ask support before expecting a connection string. A host is shown only when the provider returned one.',
+    ],
+  },
+  {
+    slug: 'streaming-web-streams-api',
+    problem: 'There is no edge runtime that streams responses for you.',
+    steps: NOT_SELF_SERVE('HTTP streaming at the edge'),
+  },
+  {
+    slug: 'edge-cron-triggers',
+    problem: 'Queues do not deliver messages, and there is no edge cron.',
+    steps: [
+      'Portal → Queues can record a queue name after payment.',
+      'Publish and purge return an error because no broker is configured. The message count is not metered.',
+      'Scheduled work has to run on a server you already have, with cron on that machine, or you open a support ticket.',
+      'Do not treat a success toast from an older screen as delivery. Refresh the list from the API.',
+    ],
+  },
+  {
+    slug: 'universal-openai-anthropic-proxy',
+    problem: 'The gateway answers only when a model provider is configured.',
+    steps: [
+      'Open Portal → AI. The page does not invent a completion.',
+      'A request is sent through the configured provider chain. If none is configured, the call fails.',
+      'The response includes the model that actually answered when one did. It does not invent token totals.',
+      'There is no published count of providers. Use the model id your key is allowed to call.',
+      'Unpaid create checks still apply where the route requires a plan.',
+    ],
+  },
+  {
+    slug: 'semantic-caching-vectorize',
+    problem: 'Semantic cache hit time and a savings percentage are not published.',
+    steps: NOT_SELF_SERVE('Semantic caching'),
+  },
+  {
+    slug: 'model-fallback-chains',
+    problem: 'Fallback only tries the next configured model. It is not an uptime guarantee.',
+    steps: [
+      'The router builds an ordered list of model ids for the provider you asked for.',
+      'Each candidate is called in order. The first answer is returned, with a flag when it was not the model you named.',
+      'If every candidate fails, you get an error. No sample completion is substituted.',
+      'Configure the provider before expecting a second model to exist.',
+    ],
+  },
+  {
+    slug: 'api-key-rate-limiting-budgets',
+    problem: 'A portal key is not a budget enforcer.',
+    steps: [
+      'Open Portal → Profile → API Keys and create a key on this login.',
+      'The key is stored for the account. A failed insert means it was not created.',
+      'Per-key spend caps and Slack alerts are not a self-serve product.',
+      'Provider rate limits still come from the model vendor. This platform does not publish a dollar cap you can set on the key.',
+    ],
+  },
+  {
+    slug: 'streaming-llm-evals',
+    problem: 'Token latency dashboards are not published.',
+    steps: NOT_SELF_SERVE('LLM telemetry'),
+  },
+  {
+    slug: 'vaulttunnel-wireguard-setup',
+    problem: 'The product tunnel is the portal flow, not a separate WireGuard recipe.',
+    steps: [
+      'Use the guide “VaultTunnel when you need a private path to a local port”.',
+      'Buy a plan, create the tunnel in Portal → VaultTunnels, and run the connector with the token that call returned.',
+      'A WireGuard config, a city, and a handshake time are not published on the marketing page.',
+      'If the connector is refused, the account is not entitled or the token is wrong. Do not reuse another account’s token.',
+    ],
+  },
+  {
+    slug: 'waf-rules-wordpress-nextjs',
+    problem: 'There is no managed OWASP ruleset deployed in front of sites.',
+    steps: [
+      'Admin → Security can save a firewall record for the signed-in account.',
+      'That record is not a live edge firewall and hit counts are not published.',
+      'WordPress on a paid server is installed from Portal → Deploy when SSH credentials exist. The install does not add a WAF.',
+      'If you need filtering on that server, open a support ticket with the service id.',
+    ],
+  },
+  {
+    slug: 'totp-step-up-auth',
+    problem: 'Authenticator enrollment is in the profile. A hardware-key programme is not published.',
+    steps: [
+      'Sign in and open Portal → Profile → Security.',
+      'Start TOTP enrollment. The page shows the authenticator URI from the auth service.',
+      'Enter the six-digit code. The factor is on only after verification succeeds.',
+      'FIDO2 security keys are not a published self-serve flow.',
+      'Some irreversible admin actions ask for a step-up. That challenge is separate from turning on TOTP.',
+    ],
+  },
+  {
+    slug: 'post-quantum-tls-edge',
+    problem: 'Post-quantum TLS is not a switch in this product.',
+    steps: NOT_SELF_SERVE('Post-quantum TLS'),
+  },
+  {
+    slug: 'mitigating-layer7-ddos',
+    problem: 'Attack volume and scrubbing capacity are not published.',
+    steps: NOT_SELF_SERVE('DDoS mitigation'),
+  },
+  {
+    slug: 'aws-sdk-vaultr2-s3-client',
+    problem: 'The S3 client must use the endpoint and key the portal shows after a bucket exists.',
+    steps: [
+      'Create the paid bucket and access key in Portal → VaultR2 Storage.',
+      'In the AWS SDK, set the endpoint to the value on that page and the credentials to the key you just created.',
+      'Do not point the client at an AWS region hostname and expect this account’s objects.',
+      'If the portal has no endpoint yet, the bucket is not ready. Do not invent a hostname.',
+    ],
+  },
+  {
+    slug: 'drizzle-orm-vaultd1-migrations',
+    problem: 'There is no VaultD1 database for Drizzle to migrate.',
+    steps: NOT_SELF_SERVE('Drizzle on edge SQLite'),
+  },
+  {
+    slug: 'vector-search-vaultvectorize',
+    problem: 'A vector index is not a self-serve product.',
+    steps: NOT_SELF_SERVE('Vector search'),
+  },
+  {
+    slug: 'r2-object-lifecycle-tiering',
+    problem: 'Lifecycle rules are not a self-serve control.',
+    steps: [
+      'Objects stay until you delete them with the same S3 client you used to upload, against the portal endpoint.',
+      'There is no screen that expires objects after 90 days or moves them to an archive tier.',
+      'If you need a retention rule, open a support ticket with the bucket name. Do not assume a policy is already running.',
+    ],
+  },
+  {
+    slug: 'presigned-urls-client-uploads',
+    problem: 'The portal does not mint a presigned upload URL.',
+    steps: [
+      'Uploads use the access key from Portal → VaultR2 Storage and the endpoint shown there.',
+      'A presigned URL has to be produced by your own application with that key. This site does not generate one for you.',
+      'If the key was not saved, the upload will fail. Create the key again and use the new secret once.',
+    ],
+  },
+  {
+    slug: 'gst-invoices-indian-enterprises',
+    problem: 'Invoices exist for paid orders. A GSTIN on the invoice is not implied by a login.',
+    steps: [
+      'Pay through checkout. Razorpay is the payment processor.',
+      'Open Portal → Billing and the invoice for that order.',
+      'India reseller and partner records require a GSTIN when staff create them. A customer invoice shows the tax fields that were stored, and an empty tax field is empty.',
+      'Do not expect a sample GST row. An export with no invoices is an empty file, not a demo return.',
+    ],
+  },
+  {
+    slug: 'budget-alerts-threshold-webhooks',
+    problem: 'Spend alerts at fixed percentages are not a self-serve product.',
+    steps: NOT_SELF_SERVE('Budget webhooks'),
+  },
+  {
+    slug: 'api-keys-team-rbac-roles',
+    problem: 'Extra people on a company are seats. They are not a full role catalogue.',
+    steps: [
+      'Open Portal → Company to add a seat. The list shows saved seats, or it is empty.',
+      'API keys are created under Portal → Profile → API Keys for the signed-in user.',
+      'Staff roles are set in app_metadata by an administrator. A user cannot grant themselves admin from profile data.',
+      'If a seat save fails, the person was not added. Refresh the page before sharing access.',
+    ],
+  },
+  {
+    slug: 'upi-cards-netbanking-payments',
+    problem: 'Checkout collects payment through Razorpay. It does not store a card on this server as a second processor.',
+    steps: [
+      'Choose a published plan and start checkout while signed in.',
+      'Razorpay shows the methods enabled on that merchant account, which can include UPI, cards, and netbanking when Razorpay has them turned on.',
+      'The browser return and the Razorpay webhook both try to claim the order. Only one claim provisions it.',
+      'If payment is declined, the order stays unpaid and no server is created.',
+      'NEFT or a manual bank payout is not a checkout method. Do not send account numbers to support unless staff ask on an existing invoice.',
+    ],
+  },
+  {
+    slug: 'enterprise-sla-volume-contracts',
+    problem: 'No uptime percentage is published, including 99.9% or higher.',
+    steps: [
+      'Read the plan catalog for the price. A discount that is not in that catalog is not a price.',
+      'A custom contract is a conversation. Open Portal → Support or the contact page and say which plan you already pay for.',
+      'Staff can record a partner note. That note is not a signed MSA and it does not create a measured SLA.',
+      'Do not describe VaultHost as a percentage cheaper than AWS, Azure, or Google Cloud.',
+    ],
+  },
 ];
 
 export function stepsForSlug(slug: string): KbStepGuide | undefined {
-  return KB_STEP_GUIDES.find((g) => g.slug === slug);
+  return KB_STEP_GUIDES.find((guide) => guide.slug === slug);
 }

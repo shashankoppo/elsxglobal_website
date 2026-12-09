@@ -34,7 +34,6 @@ export default function ContainersManagementPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newDisplayName, setNewDisplayName] = useState('');
   const [newPlan, setNewPlan] = useState('Pro');
-  const [newRegion, setNewRegion] = useState('Mumbai, India (ap-south)');
 
   // Scale Modal
   const [scaleTarget, setScaleTarget] = useState<ContainerNamespaceItem | null>(null);
@@ -67,20 +66,22 @@ export default function ContainersManagementPage() {
       const res = await fetch('/api/cloud/containers');
       if (res.ok) {
         const data = await res.json();
-        if (data.namespaces && Array.isArray(data.namespaces) && data.namespaces.length > 0) {
-          const mapped: ContainerNamespaceItem[] = data.namespaces.map((n: any, idx: number) => ({
-            id: n.id || `ns-0${idx + 1}`,
-            displayName: n.displayName || n.name || `Namespace ${idx + 1}`,
-            namespace: n.namespace || (n.name ? n.name.toLowerCase().replace(/[^a-z0-9-]/g, '-') : `tenant-ns-0${idx + 1}`),
-            plan: n.plan || (idx % 2 === 0 ? 'Pro' : 'Starter'),
-            status: n.status === 'provisioning' ? 'provisioning' : 'active',
-            cpuUsed: n.cpuUsed || (idx % 2 === 0 ? '1.2' : '0.4'),
-            cpuLimit: n.cpuLimit || (idx % 2 === 0 ? '8' : '2'),
-            memUsed: n.memUsed || (idx % 2 === 0 ? '2.4' : '0.8'),
-            memLimit: n.memLimit || (idx % 2 === 0 ? '16' : '4'),
-            pods: n.pods ?? (n.deployments ? n.deployments.reduce((acc: number, d: any) => acc + (d.replicas || 1), 0) : (idx % 2 === 0 ? 4 : 1)),
-            region: n.region || 'Mumbai, India (ap-south)',
-            createdAt: n.createdAt ? n.createdAt.split('T')[0] : '2026-09-01',
+        const payload = data.data || data;
+        const list = payload.namespaces || [];
+        if (Array.isArray(list)) {
+          const mapped: ContainerNamespaceItem[] = list.map((n: { id: string; displayName?: string; name?: string; namespace?: string; plan?: string; status?: string; cpuLimit?: string | null; memLimit?: string | null; createdAt?: string }) => ({
+            id: n.id,
+            displayName: n.displayName || n.name || 'Namespace',
+            namespace: n.namespace || n.name || '',
+            plan: n.plan || 'starter',
+            status: n.status === 'provisioning' ? 'provisioning' : n.status === 'terminating' ? 'terminating' : 'active',
+            cpuUsed: '',
+            cpuLimit: n.cpuLimit || '',
+            memUsed: '',
+            memLimit: n.memLimit || '',
+            pods: 0,
+            region: 'Not published',
+            createdAt: n.createdAt ? n.createdAt.split('T')[0] : '',
           }));
           setContainers(mapped);
         }
@@ -98,11 +99,6 @@ export default function ContainersManagementPage() {
 
   // Stats calculation
   const totalNamespaces = containers.length;
-  const runningPods = containers.reduce((acc, c) => acc + c.pods, 0);
-  const totalCpuUsed = containers.reduce((acc, c) => acc + parseFloat(c.cpuUsed || '0'), 0).toFixed(1);
-  const totalCpuLimit = containers.reduce((acc, c) => acc + parseFloat(c.cpuLimit || '0'), 0).toFixed(0);
-  const totalMemUsed = containers.reduce((acc, c) => acc + parseFloat(c.memUsed || '0'), 0).toFixed(1);
-  const totalMemLimit = containers.reduce((acc, c) => acc + parseFloat(c.memLimit || '0'), 0).toFixed(0);
 
   const filteredContainers = containers.filter(c =>
     c.displayName.toLowerCase().includes(search.toLowerCase()) ||
@@ -121,12 +117,12 @@ export default function ContainersManagementPage() {
       namespace: slug,
       plan: newPlan,
       status: 'active',
-      cpuUsed: newPlan === 'Enterprise' ? '2.8' : newPlan === 'Pro' ? '1.2' : '0.4',
-      cpuLimit: newPlan === 'Enterprise' ? '32' : newPlan === 'Pro' ? '8' : '2',
-      memUsed: newPlan === 'Enterprise' ? '6.4' : newPlan === 'Pro' ? '2.4' : '0.8',
-      memLimit: newPlan === 'Enterprise' ? '64' : newPlan === 'Pro' ? '16' : '4',
-      pods: newPlan === 'Enterprise' ? 8 : newPlan === 'Pro' ? 4 : 1,
-      region: newRegion,
+      cpuUsed: '',
+      cpuLimit: '',
+      memUsed: '',
+      memLimit: '',
+      pods: 0,
+      region: 'Not published',
       createdAt: new Date().toISOString().split('T')[0],
     };
 
@@ -140,20 +136,21 @@ export default function ContainersManagementPage() {
           action: 'create',
           displayName: newDisplayName.trim(),
           plan: newPlan,
-          region: newRegion,
         }),
       });
 
       const data = await res.json();
+      const payload = data.data || data;
+      const errText = typeof data.error === 'string' ? data.error : data.error?.message;
       if (!res.ok) {
-        showToast('error', data.error || 'Purchase a plan before creating a namespace.');
+        showToast('error', errText || 'The namespace was not created.');
         return;
       }
-      if (data.status === 'executed') {
-        setContainers([newNs, ...containers]);
+      if (payload.status === 'executed') {
+        await loadContainers();
         setShowCreateModal(false);
         setNewDisplayName('');
-        showToast('success', `Namespace ${newNs.displayName} created successfully`);
+        showToast('success', payload.message || 'Namespace recorded. No cluster is attached.');
       } else {
         setGatewayResult(data);
         setGatewayModalOpen(true);
@@ -201,17 +198,13 @@ export default function ContainersManagementPage() {
 
       const data: ActionExecutionResult = await res.json();
       if (data.status === 'executed') {
-        setContainers(prev => prev.map(c => c.id === scaleTarget.id ? { ...c, pods: updatedPods } : c));
-        setScaleTarget(null);
-        showToast('success', `Scaled ${scaleTarget.displayName} to ${updatedPods} pods`);
+        showToast('error', 'No cluster is attached. The namespace was not scaled.');
       } else {
         setGatewayResult(data);
         setGatewayModalOpen(true);
       }
     } catch {
-      setContainers(prev => prev.map(c => c.id === scaleTarget.id ? { ...c, pods: updatedPods } : c));
-      setScaleTarget(null);
-      showToast('success', `Scaled ${scaleTarget.displayName} to ${updatedPods} pods`);
+      showToast('error', 'No cluster is attached. The namespace was not scaled.');
     }
   };
 
@@ -254,14 +247,20 @@ export default function ContainersManagementPage() {
 
   const executeDeleteNamespace = async (id: string) => {
     try {
-      await fetch('/api/cloud/containers', {
+      const res = await fetch('/api/cloud/containers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'delete', namespaceId: id }),
       });
-    } catch {}
-    setContainers(prev => prev.filter(c => c.id !== id));
-    showToast('success', 'Namespace deleted successfully');
+      if (!res.ok) {
+        showToast('error', 'The namespace was not deleted.');
+        return;
+      }
+      setContainers(prev => prev.filter(c => c.id !== id));
+      showToast('success', 'Namespace record deleted.');
+    } catch {
+      showToast('error', 'The namespace was not deleted.');
+    }
   };
 
   // Action Gateway Confirmation Callbacks
@@ -269,11 +268,7 @@ export default function ContainersManagementPage() {
     if (!pendingAction) return;
 
     if (pendingAction.type === 'scale' && pendingAction.item) {
-      const target = pendingAction.item;
-      const pods = pendingAction.payload?.pods ?? 1;
-      setContainers(prev => prev.map(c => c.id === target.id ? { ...c, pods } : c));
-      setScaleTarget(null);
-      showToast('success', `Verified: Scaled ${target.displayName} to ${pods} pods`);
+      showToast('error', 'No cluster is attached. The namespace was not scaled.');
     } else if (pendingAction.type === 'create' && pendingAction.item) {
       setShowCreateModal(false);
       showToast('error', 'Namespace was not created. Purchase a plan, then submit again.');
@@ -339,22 +334,22 @@ export default function ContainersManagementPage() {
         <PanelCard className="p-4">
           <span className="text-xs text-text-muted-v4">Total Namespaces</span>
           <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">{totalNamespaces}</p>
-          <span className="text-[11px] text-good font-mono">All clusters operational</span>
+          <span className="text-[11px] text-text-muted-v4 font-mono">No cluster is attached</span>
         </PanelCard>
         <PanelCard className="p-4">
           <span className="text-xs text-text-muted-v4">Running Pods</span>
-          <p className="text-2xl font-bold font-mono text-signal mt-1">{runningPods}</p>
-          <span className="text-[11px] text-text-secondary-v4 font-mono">Auto-replicated mesh</span>
+          <p className="text-2xl font-bold font-mono text-signal mt-1">Not metered</p>
+          <span className="text-[11px] text-text-secondary-v4 font-mono">No pod count is published</span>
         </PanelCard>
         <PanelCard className="p-4">
-          <span className="text-xs text-text-muted-v4">CPU Allocated</span>
-          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">{totalCpuUsed} / {totalCpuLimit} <span className="text-xs font-normal text-text-muted-v4">cores</span></p>
-          <span className="text-[11px] text-good font-mono">{((parseFloat(totalCpuUsed) / Math.max(1, parseFloat(totalCpuLimit))) * 100).toFixed(0)}% load</span>
+          <span className="text-xs text-text-muted-v4">CPU</span>
+          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">Not metered</p>
+          <span className="text-[11px] text-text-muted-v4 font-mono">No load is published</span>
         </PanelCard>
         <PanelCard className="p-4">
-          <span className="text-xs text-text-muted-v4">Memory Allocated</span>
-          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">{totalMemUsed} / {totalMemLimit} <span className="text-xs font-normal text-text-muted-v4">GB</span></p>
-          <span className="text-[11px] text-good font-mono">{((parseFloat(totalMemUsed) / Math.max(1, parseFloat(totalMemLimit))) * 100).toFixed(0)}% utilization</span>
+          <span className="text-xs text-text-muted-v4">Memory</span>
+          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">Not metered</p>
+          <span className="text-[11px] text-text-muted-v4 font-mono">No usage is published</span>
         </PanelCard>
       </div>
 
@@ -382,9 +377,6 @@ export default function ContainersManagementPage() {
       {/* Namespace List */}
       <div className="space-y-4">
         {filteredContainers.map((item) => {
-          const cpuPercent = Math.min(100, Math.round((parseFloat(item.cpuUsed) / parseFloat(item.cpuLimit)) * 100));
-          const memPercent = Math.min(100, Math.round((parseFloat(item.memUsed) / parseFloat(item.memLimit)) * 100));
-
           return (
             <div
               key={item.id}
@@ -411,7 +403,7 @@ export default function ContainersManagementPage() {
                       </span>
                     </div>
                     <p className="text-xs text-text-secondary-v4 mt-0.5 font-mono">
-                      Region: {item.region || 'Mumbai, India'} • Created: {item.createdAt}
+                      Region: {item.region || 'Not published'} • Created: {item.createdAt || 'Not recorded'}
                     </p>
                   </div>
                 </div>
@@ -448,12 +440,12 @@ export default function ContainersManagementPage() {
                     <span className="text-text-muted-v4 flex items-center gap-1.5">
                       <Cpu className="h-3.5 w-3.5 text-signal" /> CPU Allocation
                     </span>
-                    <span className="font-mono text-text-primary-v4">{item.cpuUsed} / {item.cpuLimit} cores ({cpuPercent}%)</span>
+                    <span className="font-mono text-text-primary-v4">Not metered</span>
                   </div>
                   <div className="w-full bg-ink-surface-2 h-2 rounded-full overflow-hidden border border-hairline">
                     <div
                       className="bg-signal h-full rounded-full transition-all duration-300"
-                      style={{ width: `${cpuPercent}%` }}
+                      style={{ width: '0%' }}
                     />
                   </div>
                 </div>
@@ -464,12 +456,12 @@ export default function ContainersManagementPage() {
                     <span className="text-text-muted-v4 flex items-center gap-1.5">
                       <HardDrive className="h-3.5 w-3.5 text-cyan-400" /> Memory Usage
                     </span>
-                    <span className="font-mono text-text-primary-v4">{item.memUsed} / {item.memLimit} GB ({memPercent}%)</span>
+                    <span className="font-mono text-text-primary-v4">Not metered</span>
                   </div>
                   <div className="w-full bg-ink-surface-2 h-2 rounded-full overflow-hidden border border-hairline">
                     <div
                       className="bg-cyan-400 h-full rounded-full transition-all duration-300"
-                      style={{ width: `${memPercent}%` }}
+                      style={{ width: '0%' }}
                     />
                   </div>
                 </div>
@@ -479,7 +471,7 @@ export default function ContainersManagementPage() {
                   <span className="text-text-muted-v4 flex items-center gap-1.5">
                     <Activity className="h-3.5 w-3.5 text-good" /> Active Pods
                   </span>
-                  <span className="font-mono font-bold text-good text-sm">{item.pods} {item.pods === 1 ? 'pod' : 'pods'}</span>
+                  <span className="font-mono font-bold text-text-primary-v4 text-sm">Not metered</span>
                 </div>
               </div>
             </div>
@@ -529,25 +521,13 @@ export default function ContainersManagementPage() {
                   onChange={(e) => setNewPlan(e.target.value)}
                   className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal"
                 >
-                  <option value="Starter">Starter (2 cores CPU, 4 GB RAM, 1-2 Pods)</option>
-                  <option value="Pro">Pro (8 cores CPU, 16 GB RAM, up to 8 Pods)</option>
-                  <option value="Enterprise">Enterprise (32 cores CPU, 64 GB RAM, up to 20 Pods)</option>
+                  <option value="Starter">Starter</option>
+                  <option value="Pro">Pro</option>
+                  <option value="Enterprise">Enterprise</option>
                 </select>
               </div>
 
-              <div>
-                <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Cluster Region</label>
-                <select
-                  value={newRegion}
-                  onChange={(e) => setNewRegion(e.target.value)}
-                  className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal"
-                >
-                  <option value="Mumbai, India (ap-south)">Asia-Pacific (Mumbai, India - ap-south)</option>
-                  <option value="Delhi, India (ap-north)">Asia-Pacific (Delhi, India - ap-north)</option>
-                  <option value="Frankfurt, Germany (eu-central)">Western Europe (Frankfurt - eu-central)</option>
-                  <option value="Virginia, USA (us-east)">North America (Virginia - us-east)</option>
-                </select>
-              </div>
+              <p className="text-xs text-text-muted-v4">No cluster region is published. The name is recorded only.</p>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
                 <button

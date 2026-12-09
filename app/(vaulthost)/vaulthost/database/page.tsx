@@ -14,7 +14,7 @@ export default function VaultD1Page() {
       <PageHeroV4 
         eyebrow="VaultD1"
         title={<>SQLite at the <span className="text-signal">Global Edge</span></>}
-        description="Serverless, globally distributed SQL database. Write once, read from every edge location. Compatible with Drizzle ORM, Prisma, and the SQLite ecosystem."
+        description="A managed database is created only when a provider records it. This page does not run queries or publish replica counts."
       />
 
       {/* Stats Bar */}
@@ -26,8 +26,8 @@ export default function VaultD1Page() {
               <div className="text-xs sm:text-sm text-text-muted-v4">Native Syntax</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Global</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Auto-Replication</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Not published</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Replica count</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">PITR</div>
@@ -106,9 +106,9 @@ export default function VaultD1Page() {
               <span className="v4-readout text-[11px] font-semibold uppercase tracking-widest text-signal px-3 py-1 rounded-full border border-signal/30 bg-signal/5">
                 Interactive SQL Studio
               </span>
-              <h2 className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-bold v4-display text-text-primary-v4">Execute Queries on Edge SQLite Live</h2>
+              <h2 className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-bold v4-display text-text-primary-v4">No query is run on this page</h2>
               <p className="mt-2 text-text-secondary-v4 max-w-xl mx-auto text-sm sm:text-base">
-                Run SQL queries directly against distributed edge replicas and benchmark single-digit millisecond response times.
+                Sample rows and millisecond timings are not shown. Open the portal after a database has been recorded.
               </p>
             </div>
           </ScrollReveal>

@@ -295,11 +295,10 @@ export async function POST(req: NextRequest) {
 
       const gatewayResult = await processActionIntent(actionIntent, options);
       if (gatewayResult.status === 'executed') {
-        try {
-          const powerdns = new PowerDNSClient();
-          await powerdns.purgeCache(zone);
-        } catch (pdnsErr: any) {
-          console.warn('[DNS Route] PowerDNS cache purge notice:', pdnsErr.message);
+        const powerdns = new PowerDNSClient();
+        const purged = await powerdns.purgeCache(zone);
+        if (!purged.success) {
+          return err('NOT_CONFIGURED', 'PowerDNS is not configured, so the cache was not purged.', { status: 503 });
         }
 
         return ok({
@@ -307,7 +306,7 @@ export async function POST(req: NextRequest) {
           zone,
           type,
           target,
-          latencyMs: 12,
+          latencyMs: null,
           gateway: gatewayResult,
         });
       }

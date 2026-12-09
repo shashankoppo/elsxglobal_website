@@ -63,16 +63,18 @@ export default function QueuesManagementPage() {
       const res = await fetch('/api/cloud/queues');
       if (res.ok) {
         const data = await res.json();
-        if (data.queues && Array.isArray(data.queues) && data.queues.length > 0) {
-          const mapped: QueueItem[] = data.queues.map((q: any, idx: number) => ({
-            id: q.id || `q-0${idx + 1}`,
+        const payload = data.data || data;
+        const list = payload.queues || [];
+        if (Array.isArray(list)) {
+          const mapped: QueueItem[] = list.map((q: { id?: string; name: string; deadLetterQueue?: string | null; status?: QueueItem['status']; durable?: boolean }) => ({
+            id: q.id || q.name,
             name: q.name,
-            messages: q.messagesAvailable ?? (idx === 0 ? 142 : idx === 1 ? 891 : 23),
-            consumers: idx === 0 ? 3 : idx === 1 ? 1 : 2,
-            messageRate: idx === 0 ? 12.4 : idx === 1 ? 2.1 : 0.8,
-            durable: true,
-            status: 'active',
-            dlx: q.deadLetterQueue || (idx === 1 ? 'email-notifications-dlq' : null),
+            messages: 0,
+            consumers: 0,
+            messageRate: 0,
+            durable: q.durable !== false,
+            status: q.status === 'paused' || q.status === 'idle' ? q.status : 'active',
+            dlx: q.deadLetterQueue || null,
           }));
           setQueues(mapped);
           if (mapped.length > 0) setPublishQueueTarget(mapped[0].name);
@@ -90,10 +92,6 @@ export default function QueuesManagementPage() {
 
   // Stats
   const totalQueues = queues.length;
-  const totalMessages = queues.reduce((sum, q) => sum + q.messages, 0);
-  const totalConsumers = queues.reduce((sum, q) => sum + q.consumers, 0);
-  const avgMessageRate = (queues.reduce((sum, q) => sum + q.messageRate, 0) / Math.max(1, queues.length)).toFixed(1);
-
   const filteredQueues = queues.filter(q =>
     q.name.toLowerCase().includes(search.toLowerCase()) ||
     (q.dlx && q.dlx.toLowerCase().includes(search.toLowerCase()))
@@ -109,7 +107,7 @@ export default function QueuesManagementPage() {
       id: `q-${Date.now().toString().slice(-4)}`,
       name: formattedName,
       messages: 0,
-      consumers: 1,
+      consumers: 0,
       messageRate: 0.0,
       durable: newDurable,
       status: 'active',
@@ -170,14 +168,17 @@ export default function QueuesManagementPage() {
       });
 
       if (res.ok) {
-        setQueues(prev => prev.map(q => q.name === publishQueueTarget ? { ...q, messages: q.messages + 1 } : q));
-        setShowPublishModal(false);
-        showToast('success', `Message dispatched to queue '${publishQueueTarget}'`);
+        const body = await res.json().catch(() => ({}));
+        const payload = body.data || body;
+        if (payload.status === 'executed') {
+          setShowPublishModal(false);
+          showToast('success', 'Message accepted.');
+          return;
+        }
       }
+      showToast('error', 'A queue broker is not configured. The message was not delivered.');
     } catch {
-      setQueues(prev => prev.map(q => q.name === publishQueueTarget ? { ...q, messages: q.messages + 1 } : q));
-      setShowPublishModal(false);
-      showToast('success', `Message queued to '${publishQueueTarget}'`);
+      showToast('error', 'The message was not delivered.');
     }
   };
 
@@ -218,15 +219,20 @@ export default function QueuesManagementPage() {
 
   const executePurgeQueue = async (queueName: string) => {
     try {
-      await fetch('/api/cloud/queues', {
+      const res = await fetch('/api/cloud/queues', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'purge', queueName }),
       });
-    } catch {}
-
-    setQueues(prev => prev.map(q => q.name === queueName ? { ...q, messages: 0 } : q));
-    showToast('success', `Queue '${queueName}' cleared of all messages`);
+      if (!res.ok) {
+        showToast('error', 'A queue broker is not configured. Nothing was purged.');
+        return;
+      }
+    } catch {
+      showToast('error', 'Nothing was purged.');
+      return;
+    }
+    showToast('success', 'Purge request finished.');
   };
 
   // 4. Delete Queue via Action Gateway (Risk Tier 2)
@@ -346,22 +352,22 @@ export default function QueuesManagementPage() {
         <PanelCard className="p-4">
           <span className="text-xs text-text-muted-v4">Total Queues</span>
           <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">{totalQueues}</p>
-          <span className="text-[11px] text-good font-mono">100% AMQP Broker Healthy</span>
+          <span className="text-[11px] text-text-muted-v4 font-mono">Broker not configured</span>
         </PanelCard>
         <PanelCard className="p-4">
           <span className="text-xs text-text-muted-v4">Total Messages</span>
-          <p className="text-2xl font-bold font-mono text-signal mt-1">{totalMessages.toLocaleString()}</p>
-          <span className="text-[11px] text-text-secondary-v4 font-mono">Across all queues</span>
+          <p className="text-2xl font-bold font-mono text-signal mt-1">Not metered</p>
+          <span className="text-[11px] text-text-secondary-v4 font-mono">No broker is attached</span>
         </PanelCard>
         <PanelCard className="p-4">
           <span className="text-xs text-text-muted-v4">Total Consumers</span>
-          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">{totalConsumers}</p>
-          <span className="text-[11px] text-good font-mono">Active worker listeners</span>
+          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">Not configured</p>
+          <span className="text-[11px] text-text-muted-v4 font-mono">No worker count is published</span>
         </PanelCard>
         <PanelCard className="p-4">
           <span className="text-xs text-text-muted-v4">Avg Message Rate</span>
-          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">{avgMessageRate} <span className="text-xs font-normal text-text-muted-v4">msg/sec</span></p>
-          <span className="text-[11px] text-good font-mono">Smooth throughput</span>
+          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">Not metered</p>
+          <span className="text-[11px] text-text-muted-v4 font-mono">No throughput is published</span>
         </PanelCard>
       </div>
 

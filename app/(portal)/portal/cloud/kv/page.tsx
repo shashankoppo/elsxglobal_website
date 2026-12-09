@@ -79,7 +79,7 @@ export default function KvManagementPage() {
           const mapped: NamespaceItem[] = rawList.map((ns: any, idx: number) => ({
             id: ns.id || `kv-ns-0${idx + 1}`,
             name: ns.name,
-            description: ns.description || 'Distributed key-value store',
+            description: ns.description || '',
             entryCount: ns.entryCount || 0,
             createdAt: ns.createdAt ? ns.createdAt.split('T')[0] : (ns.created_at ? ns.created_at.split('T')[0] : new Date().toISOString().split('T')[0]),
           }));
@@ -141,13 +141,6 @@ export default function KvManagementPage() {
     if (!newNsName.trim()) return;
 
     const formattedName = newNsName.toLowerCase().replace(/[^a-z0-9-_]/g, '-');
-    const newNs: NamespaceItem = {
-      id: `kv-ns-${Date.now().toString().slice(-4)}`,
-      name: formattedName,
-      description: newNsDescription.trim() || 'Custom key-value store',
-      entryCount: 0,
-      createdAt: new Date().toISOString().split('T')[0],
-    };
 
     try {
       const res = await fetch('/api/cloud/kv', {
@@ -156,22 +149,30 @@ export default function KvManagementPage() {
         body: JSON.stringify({ action: 'create_namespace', name: formattedName, description: newNsDescription }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast('error', data.error || 'Purchase a plan before creating a namespace.');
+      const payload = data.data || data;
+      const errText = typeof data.error === 'string' ? data.error : data.error?.message;
+      if (!res.ok || payload.status !== 'executed') {
+        showToast('error', errText || 'The namespace was not created.');
         return;
       }
+      const saved = payload.namespace;
+      const created: NamespaceItem = {
+        id: saved?.id || formattedName,
+        name: saved?.name || formattedName,
+        description: saved?.description || newNsDescription.trim(),
+        entryCount: 0,
+        createdAt: saved?.createdAt ? String(saved.createdAt).split('T')[0] : new Date().toISOString().split('T')[0],
+      };
+      setNamespaces([created, ...namespaces]);
+      setSelectedNamespace(created);
+      setEntries([]);
+      setShowCreateNsModal(false);
+      setNewNsName('');
+      setNewNsDescription('');
+      showToast('success', `Recorded namespace '${formattedName}'.`);
     } catch {
-      showToast('error', 'Namespace was not created.');
-      return;
+      showToast('error', 'The namespace was not created.');
     }
-
-    setNamespaces([newNs, ...namespaces]);
-    setSelectedNamespace(newNs);
-    setEntries([]);
-    setShowCreateNsModal(false);
-    setNewNsName('');
-    setNewNsDescription('');
-    showToast('success', `Created namespace '${formattedName}'`);
   };
 
   // 2. Add / Edit Single Entry
@@ -205,7 +206,7 @@ export default function KvManagementPage() {
     };
 
     try {
-      await fetch('/api/cloud/kv', {
+      const res = await fetch('/api/cloud/kv', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -216,7 +217,17 @@ export default function KvManagementPage() {
           ttl: ttlNum,
         }),
       });
-    } catch {}
+      const body = await res.json().catch(() => ({}));
+      const payload = body.data || body;
+      if (!res.ok || payload.status !== 'executed') {
+        const errText = typeof body.error === 'string' ? body.error : body.error?.message;
+        showToast('error', errText || 'The key was not saved.');
+        return;
+      }
+    } catch {
+      showToast('error', 'The key was not saved.');
+      return;
+    }
 
     setEntries(prev => {
       const exists = prev.some(item => item.key === newEntry.key);
@@ -226,11 +237,11 @@ export default function KvManagementPage() {
       return [newEntry, ...prev];
     });
 
-    // Update count in selected namespace
-    setNamespaces(prev => prev.map(ns => ns.id === selectedNamespace.id ? { ...ns, entryCount: ns.entryCount + 1 } : ns));
+    const existed = entries.some(item => item.key === newEntry.key);
+    setNamespaces(prev => prev.map(ns => ns.id === selectedNamespace.id ? { ...ns, entryCount: ns.entryCount + (existed ? 0 : 1) } : ns));
 
     setShowAddEntryModal(false);
-    showToast('success', `Entry '${newEntry.key}' stored at Edge`);
+    showToast('success', `Saved key '${newEntry.key}' on this account.`);
   };
 
   // 3. Delete Entry via Action Gateway (Risk Tier 1)
@@ -274,14 +285,21 @@ export default function KvManagementPage() {
     if (!selectedNamespace) return;
 
     try {
-      await fetch(`/api/cloud/kv?namespace=${encodeURIComponent(selectedNamespace.id)}&key=${encodeURIComponent(key)}`, {
+      const res = await fetch(`/api/cloud/kv?namespace=${encodeURIComponent(selectedNamespace.id)}&key=${encodeURIComponent(key)}`, {
         method: 'DELETE',
       });
-    } catch {}
+      if (!res.ok) {
+        showToast('error', 'The key was not deleted.');
+        return;
+      }
+    } catch {
+      showToast('error', 'The key was not deleted.');
+      return;
+    }
 
     setEntries(prev => prev.filter(e => e.key !== key));
     setNamespaces(prev => prev.map(ns => ns.id === selectedNamespace.id ? { ...ns, entryCount: Math.max(0, ns.entryCount - 1) } : ns));
-    showToast('success', `Deleted key '${key}'`);
+    showToast('success', `Deleted key '${key}'.`);
   };
 
   // 4. Bulk Import Handler
@@ -302,9 +320,9 @@ export default function KvManagementPage() {
         expiresAt: null,
       }));
 
-      // Fire individual or batch puts
+      const saved: KvEntryItem[] = [];
       for (const item of importedEntries) {
-        fetch('/api/cloud/kv', {
+        const res = await fetch('/api/cloud/kv', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -313,14 +331,19 @@ export default function KvManagementPage() {
             key: item.key,
             value: item.value,
           }),
-        }).catch(() => {});
+        });
+        if (res.ok) saved.push(item);
       }
 
-      setEntries(prev => [...importedEntries, ...prev]);
-      setNamespaces(prev => prev.map(ns => ns.id === selectedNamespace.id ? { ...ns, entryCount: ns.entryCount + importedEntries.length } : ns));
+      if (saved.length === 0) {
+        showToast('error', 'No keys were saved.');
+        return;
+      }
+      setEntries(prev => [...saved, ...prev]);
+      setNamespaces(prev => prev.map(ns => ns.id === selectedNamespace.id ? { ...ns, entryCount: ns.entryCount + saved.length } : ns));
       setShowBulkImportModal(false);
       setBulkJsonText('');
-      showToast('success', `Imported ${importedEntries.length} entries successfully`);
+      showToast('success', `Saved ${saved.length} of ${importedEntries.length} keys.`);
     } catch (err) {
       showToast('error', 'Malformed JSON syntax');
     }

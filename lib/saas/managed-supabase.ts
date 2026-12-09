@@ -125,20 +125,24 @@ export class ManagedSupabaseClient {
       }),
     });
 
-    const projectId = response?.id || response?.ref || `prj-${Date.now()}`;
+    const projectId = response?.id || response?.ref;
+    if (!projectId) {
+      throw new Error('PROVIDER_NO_PROJECT');
+    }
+    const healthy = response?.status === 'ACTIVE_HEALTHY' || response?.status === 'active_healthy';
     return {
-      id: projectId,
+      id: String(projectId),
       userId,
       name,
-      region,
-      status: response?.status || 'active_healthy',
-      dbHost: response?.db_host || `db.${projectId}.elsxglobal.com`,
-      dbPort: 5432,
-      dbName: 'postgres',
-      apiUrl: response?.endpoint || `https://${projectId}.supabase.elsxglobal.com`,
-      anonKey: response?.anon_key || `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${projectId}.anon_token`,
+      region: response?.region || region,
+      status: healthy ? 'active_healthy' : 'coming_up',
+      dbHost: response?.db_host || '',
+      dbPort: Number(response?.db_port) || 5432,
+      dbName: response?.db_name || '',
+      apiUrl: response?.endpoint || '',
+      anonKey: response?.anon_key || '',
       plan,
-      createdAt: new Date().toISOString(),
+      createdAt: response?.created_at || new Date().toISOString(),
     };
   }
 
@@ -153,43 +157,29 @@ export class ManagedSupabaseClient {
     const response = await this.fetchApi('/projects');
     if (Array.isArray(response)) {
       const filtered = response.filter((p: any) => {
-        if (!p.tags) return true;
-        return p.tags.includes(`user:${userId}`) || p.tags.includes(userId);
+        const tags = Array.isArray(p.tags) ? p.tags : [];
+        return tags.includes(`user:${userId}`) || tags.includes(userId);
       });
 
-      return filtered.map((p: any) => ({
-        id: p.id || p.ref,
-        userId,
-        name: p.name,
-        region: p.region || 'ap-south-1',
-        status: p.status || 'active_healthy',
-        dbHost: p.db_host || `db.${p.id || p.ref}.elsxglobal.com`,
-        dbPort: 5432,
-        dbName: 'postgres',
-        apiUrl: p.endpoint || `https://${p.id || p.ref}.supabase.elsxglobal.com`,
-        anonKey: p.anon_key || `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${p.id || p.ref}.anon_token`,
-        plan: (p.plan as any) || 'pro',
-        createdAt: p.created_at || new Date().toISOString(),
-      }));
+      return filtered
+        .filter((p: any) => p?.id || p?.ref)
+        .map((p: any) => ({
+          id: String(p.id || p.ref),
+          userId,
+          name: p.name || '',
+          region: p.region || '',
+          status: p.status === 'ACTIVE_HEALTHY' || p.status === 'active_healthy' ? 'active_healthy' : 'coming_up',
+          dbHost: p.db_host || '',
+          dbPort: Number(p.db_port) || 5432,
+          dbName: p.db_name || '',
+          apiUrl: p.endpoint || '',
+          anonKey: p.anon_key || '',
+          plan: (p.plan as ManagedProject['plan']) || 'pro',
+          createdAt: p.created_at || '',
+        }));
     }
 
-    // Default mock project for user when offline
-    return [
-      {
-        id: `prj-${userId.slice(0, 6)}01`,
-        userId,
-        name: 'Production Core DB',
-        region: 'ap-south-1 (Mumbai)',
-        status: 'active_healthy',
-        dbHost: `db.${userId.slice(0, 6)}01.elsxglobal.com`,
-        dbPort: 5432,
-        dbName: 'postgres',
-        apiUrl: `https://${userId.slice(0, 6)}01.supabase.elsxglobal.com`,
-        anonKey: `eyJh...${userId.slice(0, 6)}anon_key`,
-        plan: 'pro',
-        createdAt: new Date().toISOString(),
-      },
-    ];
+    return [];
   }
 
   async pauseProject(projectRef: string): Promise<{ success: boolean; status: string }> {
@@ -211,10 +201,7 @@ export class ManagedSupabaseClient {
     if (Array.isArray(response)) {
       return response;
     }
-    return [
-      { name: 'anon', api_key: `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${projectRef}.anon` },
-      { name: 'service_role', api_key: `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${projectRef}.service_role` },
-    ];
+    return [];
   }
 
   async runMigration(projectRef: string, sql: string): Promise<{ success: boolean; result?: any }> {
@@ -227,19 +214,10 @@ export class ManagedSupabaseClient {
 
   async getMetrics(projectRef: string): Promise<Record<string, any>> {
     const response = await this.fetchApi(`/projects/${projectRef}/database/stats`);
-    if (response) {
+    if (response && typeof response === 'object') {
       return response;
     }
-    return {
-      projectRef,
-      cpu_usage_pct: 14.2,
-      memory_usage_mb: 412,
-      memory_total_mb: 2048,
-      active_connections: 18,
-      max_connections: 100,
-      disk_used_bytes: 524288000,
-      disk_total_bytes: 10737418240,
-    };
+    return { projectRef, published: false };
   }
 }
 

@@ -15,7 +15,7 @@ export default function VaultWorkersPage() {
       <PageHeroV4 
         eyebrow="VaultWorkers"
         title={<>Run Code at the <span className="text-signal">Edge</span> — Not the Data Center</>}
-        description="Deploy JavaScript, TypeScript, Python, and Rust functions that execute within milliseconds of your users — at regional locations globally. Zero cold starts. Zero servers to manage."
+        description="Worker code on this site is a sample. A live isolate, cold-start time, and PoP count are not published. Paid compute is a server in the portal."
       />
 
       {/* Stats Bar */}
@@ -23,19 +23,19 @@ export default function VaultWorkersPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
             <div>
-              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">&lt;5ms</div>
+              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">Not published</div>
               <div className="text-xs sm:text-sm text-text-muted-v4">Latency</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">regional</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Edge Locations</div>
+              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">Not published</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Edge locations</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">100K</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Free Req/Day</div>
+              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">Paid</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Creates need a plan</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">99.999%</div>
+              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">Not published</div>
               <div className="text-xs sm:text-sm text-text-muted-v4">Uptime SLA</div>
             </div>
           </div>
@@ -50,9 +50,9 @@ export default function VaultWorkersPage() {
               <span className="v4-readout text-[11px] font-semibold uppercase tracking-widest text-signal px-3 py-1 rounded-full border border-signal/30 bg-signal/5">
                 Interactive Edge Runtime
               </span>
-              <h2 className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-bold v4-display text-text-primary-v4">Write &amp; Execute Code Live at the Edge</h2>
+              <h2 className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-bold v4-display text-text-primary-v4">Sample worker code</h2>
               <p className="mt-2 text-text-secondary-v4 max-w-xl mx-auto text-sm sm:text-base">
-                Edit the TypeScript code below and test real-time V8 isolate execution across global Anycast PoPs.
+                The editor does not execute code and does not select a point of presence.
               </p>
             </div>
           </ScrollReveal>

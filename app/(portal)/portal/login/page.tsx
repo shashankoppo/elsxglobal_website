@@ -61,8 +61,13 @@ function LoginContent() {
       });
       if (otpError) throw otpError;
       setEmailCodeStep(true);
+      setError('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The email code could not be sent. SMTP must be configured on the auth service.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'The email code could not be sent. Set SMTP_HOST in Coolify and redeploy the auth service.'
+      );
     } finally {
       setLoading(false);
     }

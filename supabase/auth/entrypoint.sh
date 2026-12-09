@@ -38,8 +38,11 @@ done
 if [ -z "${GOTRUE_SMTP_HOST:-}" ]; then
   echo "[auth-init] SMTP host is empty. Email OTP cannot be delivered. Signup stays auto-confirmed."
   export GOTRUE_MAILER_AUTOCONFIRM=true
-elif [ "${ENABLE_EMAIL_AUTOCONFIRM:-false}" != "true" ]; then
-  echo "[auth-init] SMTP is set. New accounts must confirm the email code."
+elif [ "${ENABLE_EMAIL_AUTOCONFIRM}" = "true" ]; then
+  echo "[auth-init] SMTP is set but ENABLE_EMAIL_AUTOCONFIRM=true. Signup will not send a confirmation code."
+  export GOTRUE_MAILER_AUTOCONFIRM=true
+else
+  echo "[auth-init] SMTP is set. New accounts must enter the 6-digit email code."
   export GOTRUE_MAILER_AUTOCONFIRM=false
 fi
 

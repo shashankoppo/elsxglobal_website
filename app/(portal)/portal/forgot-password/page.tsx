@@ -19,8 +19,13 @@ function ForgotPasswordContent() {
     setLoading(true);
     setError('');
     try {
+      // Prefer www so recovery links land on the same host GoTrue SITE_URL uses.
+      const origin =
+        typeof window !== 'undefined' && window.location.hostname === 'elsxglobal.com'
+          ? 'https://www.elsxglobal.com'
+          : window.location.origin;
       const { error } = await createClient().auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/portal/reset-password`,
+        redirectTo: `${origin}/portal/reset-password`,
       });
       if (error) throw error;
       setSent(true);

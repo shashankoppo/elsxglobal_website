@@ -73,7 +73,7 @@ export default function AdminResetPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-background">
+    <div className="min-h-[100dvh] overflow-y-auto flex items-start sm:items-center justify-center px-4 py-8 bg-background">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2.5 mb-6">
@@ -92,7 +92,7 @@ export default function AdminResetPage() {
           </p>
         </div>
 
-        <div className="liquid-glass-strong rounded-2xl p-8 border border-border shadow-xl space-y-4">
+        <div className="liquid-glass-strong rounded-2xl p-5 sm:p-8 border border-border shadow-xl space-y-4 w-full min-w-0">
           <div>
             <label className="text-sm font-medium mb-1.5 block">Email</label>
             <div className="relative">

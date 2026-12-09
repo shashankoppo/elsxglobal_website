@@ -64,14 +64,20 @@ export default function InvoicePage() {
   const currency = invoice.currency || order.currency || 'INR';
   const symbol = currency === 'INR' ? '₹' : '$';
 
-  const subtotal = Number(order.subtotal ?? invoice.amount ?? 0);
-  const discountAmount = Number(order.discount_amount ?? 0);
-  const taxAmount = Number(invoice.tax_amount ?? order.tax_amount ?? 0);
-  const totalAmount = Number(invoice.total ?? order.total ?? Math.max(0, subtotal - discountAmount + taxAmount));
-  const taxRatePct = subtotal - discountAmount > 0 && taxAmount > 0
-    ? Math.round((taxAmount / Math.max(1, subtotal - discountAmount)) * 100)
-    : 0;
-  const status = (invoice.status || 'pending').toUpperCase();
+  const subtotal = order.subtotal != null && order.subtotal !== ''
+    ? Number(order.subtotal)
+    : invoice.amount != null && invoice.amount !== ''
+      ? Number(invoice.amount)
+      : null;
+  const discountAmount = order.discount_amount != null && order.discount_amount !== '' ? Number(order.discount_amount) : null;
+  const taxKnown = (invoice.tax_amount != null && invoice.tax_amount !== '') || (order.tax_amount != null && order.tax_amount !== '');
+  const taxAmount = taxKnown ? Number(invoice.tax_amount ?? order.tax_amount) : null;
+  const totalAmount = invoice.total != null && invoice.total !== ''
+    ? Number(invoice.total)
+    : order.total != null && order.total !== ''
+      ? Number(order.total)
+      : null;
+  const status = (invoice.status || 'unknown').toUpperCase();
 
   let orderNotes: any = {};
   try {
@@ -83,7 +89,7 @@ export default function InvoicePage() {
   return (
     <div className="min-h-screen bg-white text-black py-8 px-4 sm:px-8">
       {/* Non-printable controls */}
-      <div className="max-w-4xl mx-auto mb-8 flex justify-between items-center print:hidden">
+      <div className="max-w-4xl mx-auto mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 print:hidden">
         <Link href="/portal/billing" className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-black">
           <ArrowLeft className="h-4 w-4" /> Back to Billing
         </Link>
@@ -102,7 +108,7 @@ export default function InvoicePage() {
       {/* Printable Invoice Area */}
       <div className="max-w-4xl mx-auto border border-gray-200 p-8 sm:p-12 bg-white shadow-sm print:shadow-none print:border-none print:p-0">
         {/* Header */}
-        <div className="flex justify-between items-start border-b border-gray-200 pb-8 mb-8">
+        <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-gray-200 pb-8 mb-8">
           <div>
             <div className="mb-4">
               <Logo />
@@ -147,7 +153,7 @@ export default function InvoicePage() {
             <tbody className="text-sm">
               <tr className="border-b border-gray-100">
                 <td className="py-4">
-                  <p className="font-medium">{order.plan_name || 'VaultHost Cloud Service'}</p>
+                  <p className="font-medium">{order.plan_name || 'Plan name not stored'}</p>
                   {order.domain && <p className="text-gray-500 text-xs mt-1">Domain: {order.domain}</p>}
                   {orderNotes.custom_vcpu && (
                     <p className="text-gray-500 text-xs mt-0.5">
@@ -159,7 +165,7 @@ export default function InvoicePage() {
                   )}
                 </td>
                 <td className="py-4 text-right capitalize">{(order.billing_cycle || 'monthly').replace(/_/g, ' ')}</td>
-                <td className="py-4 text-right font-mono">{symbol}{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td className="py-4 text-right font-mono">{subtotal == null || !Number.isFinite(subtotal) ? 'Not stored' : `${symbol}${subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</td>
               </tr>
             </tbody>
           </table>
@@ -168,23 +174,31 @@ export default function InvoicePage() {
         {/* Totals */}
         <div className="flex justify-end mb-16">
           <div className="w-72">
-            <div className="flex justify-between py-2 text-sm text-gray-500">
-              <span>Subtotal</span>
-              <span className="font-mono">{symbol}{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
-            {discountAmount > 0 && (
+            {subtotal != null && Number.isFinite(subtotal) && (
+              <div className="flex justify-between py-2 text-sm text-gray-500">
+                <span>Subtotal</span>
+                <span className="font-mono">{symbol}{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            )}
+            {discountAmount != null && discountAmount > 0 && (
               <div className="flex justify-between py-2 text-sm text-green-600">
                 <span>Discount / Credits</span>
                 <span className="font-mono">- {symbol}{discountAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
             )}
-            <div className="flex justify-between py-2 text-sm text-gray-500">
-              <span>GST / Tax ({taxRatePct}%)</span>
-              <span className="font-mono">{symbol}{taxAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
+            {taxAmount != null && Number.isFinite(taxAmount) && (
+              <div className="flex justify-between py-2 text-sm text-gray-500">
+                <span>Tax stored</span>
+                <span className="font-mono">{symbol}{taxAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            )}
             <div className="flex justify-between py-3 border-t border-gray-200 text-lg font-semibold">
               <span>Total</span>
-              <span className="font-mono">{symbol}{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}</span>
+              <span className="font-mono">
+                {totalAmount == null || !Number.isFinite(totalAmount)
+                  ? 'Not stored'
+                  : `${symbol}${totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`}
+              </span>
             </div>
           </div>
         </div>

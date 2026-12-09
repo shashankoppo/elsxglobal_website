@@ -1,0 +1,403 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { createClient } from '@/lib/supabase';
+import {
+  formatInr,
+  formatPaiseAsInr,
+  invoiceRupees,
+  isPaidStatus,
+  isRefundedStatus,
+  isUnpaidStatus,
+  rowStatus,
+  storedRupees,
+} from '@/lib/billing/customerLedger';
+
+type Row = Record<string, unknown>;
+
+type RangeKey = 'month' | 'quarter' | 'half' | 'all';
+type StatusKey = 'all' | 'unpaid' | 'paid' | 'refunded';
+
+function withinRange(iso: unknown, range: RangeKey): boolean {
+  if (range === 'all') return true;
+  if (typeof iso !== 'string') return false;
+  const time = new Date(iso).getTime();
+  if (!Number.isFinite(time)) return false;
+  const days = range === 'month' ? 31 : range === 'quarter' ? 92 : 183;
+  return time >= Date.now() - days * 86_400_000;
+}
+
+function matchesStatus(status: string, filter: StatusKey): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'refunded') return isRefundedStatus(status);
+  if (filter === 'paid') return isPaidStatus(status);
+  return isUnpaidStatus(status);
+}
+
+function formatWhen(iso: unknown): string {
+  if (typeof iso !== 'string' || !iso) return 'Date not stored';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Date not stored';
+  return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function statusClass(status: string): string {
+  if (isPaidStatus(status)) return 'bg-green-500/10 text-green-500';
+  if (isRefundedStatus(status)) return 'bg-purple-500/10 text-purple-400';
+  if (isUnpaidStatus(status)) return 'bg-amber-500/10 text-amber-500';
+  return 'bg-white/5 text-text-secondary-v4';
+}
+
+function Money({ value }: { value: number | null }) {
+  return <span className="font-medium text-text-primary-v4">{value == null ? 'Amount not stored' : formatInr(value)}</span>;
+}
+
+export function CustomerLedger() {
+  const [orders, setOrders] = useState<Row[]>([]);
+  const [invoices, setInvoices] = useState<Row[]>([]);
+  const [creditNotes, setCreditNotes] = useState<Row[]>([]);
+  const [usage, setUsage] = useState<Row[]>([]);
+  const [subscription, setSubscription] = useState<Row | null>(null);
+  const [wallet, setWallet] = useState<Row | null>(null);
+  const [walletState, setWalletState] = useState<'loading' | 'ready' | 'empty' | 'unavailable'>('loading');
+  const [loading, setLoading] = useState(true);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [range, setRange] = useState<RangeKey>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusKey>('all');
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      const supabase = createClient();
+      const { data: authData } = await supabase.auth.getUser();
+      const user = authData.user;
+      if (!user) {
+        if (!cancelled) {
+          setErrors(['Sign in to see orders, invoices, and credit notes.']);
+          setLoading(false);
+        }
+        return;
+      }
+
+      const nextErrors: string[] = [];
+      const [orderRes, invoiceRes, usageRes, walletRes, subRes, notesRes] = await Promise.all([
+        supabase.from('hosting_orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+        supabase.from('hosting_invoices').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+        supabase.from('usage_records').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(20),
+        supabase.from('credit_balances').select('balance_paise, lifetime_credited_paise').eq('user_id', user.id).maybeSingle(),
+        supabase.from('subscriptions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+        fetch('/api/portal/credit-notes'),
+      ]);
+
+      if (orderRes.error) nextErrors.push('Orders could not be loaded.');
+      if (invoiceRes.error) nextErrors.push('Invoices could not be loaded.');
+      if (usageRes.error) nextErrors.push('Usage records could not be loaded.');
+
+      let notes: Row[] = [];
+      if (!notesRes.ok) {
+        nextErrors.push('Credit notes could not be loaded.');
+      } else {
+        const body = await notesRes.json().catch(() => ({}));
+        notes = Array.isArray(body.creditNotes) ? body.creditNotes : [];
+      }
+
+      if (cancelled) return;
+      setOrders(orderRes.data || []);
+      setInvoices(invoiceRes.data || []);
+      setUsage(usageRes.error ? [] : usageRes.data || []);
+      setCreditNotes(notes);
+      setErrors(nextErrors);
+
+      if (walletRes.error) setWalletState('unavailable');
+      else if (walletRes.data) {
+        setWallet(walletRes.data);
+        setWalletState('ready');
+      } else setWalletState('empty');
+
+      if (!subRes.error && subRes.data) setSubscription(subRes.data);
+      else setSubscription(null);
+      setLoading(false);
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const ordersById = useMemo(() => {
+    const map = new Map<string, Row>();
+    for (const order of orders) {
+      if (typeof order.id === 'string') map.set(order.id, order);
+    }
+    return map;
+  }, [orders]);
+
+  const visibleOrders = orders.filter(
+    (order) => withinRange(order.created_at, range) && matchesStatus(rowStatus(order), statusFilter)
+  );
+  const visibleInvoices = invoices.filter(
+    (invoice) => withinRange(invoice.created_at, range) && matchesStatus(rowStatus(invoice), statusFilter)
+  );
+
+  const paidInvoiceTotal = invoices.reduce((sum, invoice) => {
+    if (!isPaidStatus(rowStatus(invoice))) return sum;
+    return sum + (invoiceRupees(invoice) || 0);
+  }, 0);
+  const unpaidOrderTotal = orders.reduce((sum, order) => {
+    if (!isUnpaidStatus(rowStatus(order))) return sum;
+    return sum + (storedRupees(order.total) || 0);
+  }, 0);
+  const creditNoteTotal = creditNotes.reduce((sum, note) => sum + (storedRupees(note.amount) || 0), 0);
+
+  const planForInvoice = (invoice: Row): string => {
+    const order = typeof invoice.order_id === 'string' ? ordersById.get(invoice.order_id) : undefined;
+    const name = order?.plan_name || invoice.plan || invoice.plan_name;
+    return typeof name === 'string' && name.trim() ? name : 'Plan name not stored';
+  };
+
+  return (
+    <div className="v4-page w-full max-w-5xl mx-auto space-y-8 min-w-0">
+      <div>
+        <p className="text-sm text-text-muted-v4 mb-1">Portal → Billing</p>
+        <h1 className="text-2xl sm:text-3xl font-bold text-text-primary-v4">Orders, invoices, and credit notes</h1>
+        <p className="text-sm text-text-secondary-v4 mt-2 max-w-2xl">
+          These lists are the rows stored for your account, including unpaid and refunded ones. Tax is shown only when that row stored a tax amount.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="rounded-lg border border-hairline bg-ink p-5">
+          <div className="text-sm text-text-muted-v4">Paid invoices</div>
+          <div className="text-2xl font-bold text-text-primary-v4 mt-1">{formatInr(paidInvoiceTotal)}</div>
+        </div>
+        <div className="rounded-lg border border-hairline bg-ink p-5">
+          <div className="text-sm text-text-muted-v4">Unpaid orders</div>
+          <div className="text-2xl font-bold text-text-primary-v4 mt-1">{formatInr(unpaidOrderTotal)}</div>
+        </div>
+        <div className="rounded-lg border border-hairline bg-ink p-5">
+          <div className="text-sm text-text-muted-v4">Credit notes</div>
+          <div className="text-2xl font-bold text-text-primary-v4 mt-1">{formatInr(creditNoteTotal)}</div>
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+        <label className="text-sm text-text-secondary-v4 flex items-center gap-2">
+          Status
+          <select
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value as StatusKey)}
+            className="bg-ink-surface border border-hairline rounded-md px-3 py-2 text-sm text-text-primary-v4"
+          >
+            <option value="all">All</option>
+            <option value="unpaid">Unpaid</option>
+            <option value="paid">Paid</option>
+            <option value="refunded">Refunded</option>
+          </select>
+        </label>
+        <label className="text-sm text-text-secondary-v4 flex items-center gap-2">
+          Created
+          <select
+            value={range}
+            onChange={(event) => setRange(event.target.value as RangeKey)}
+            className="bg-ink-surface border border-hairline rounded-md px-3 py-2 text-sm text-text-primary-v4"
+          >
+            <option value="month">Last 31 days</option>
+            <option value="quarter">Last 3 months</option>
+            <option value="half">Last 6 months</option>
+            <option value="all">All time</option>
+          </select>
+        </label>
+      </div>
+
+      {errors.length > 0 && (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300 space-y-1">
+          {errors.map((message) => (
+            <p key={message}>{message}</p>
+          ))}
+        </div>
+      )}
+
+      {loading ? (
+        <p className="text-sm text-text-muted-v4">Loading billing records…</p>
+      ) : (
+        <>
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold text-text-primary-v4">Orders</h2>
+            {errors.includes('Orders could not be loaded.') ? (
+              <p className="text-sm text-text-muted-v4">Orders could not be loaded.</p>
+            ) : visibleOrders.length === 0 ? (
+              <p className="text-sm text-text-muted-v4 rounded-lg border border-dashed border-hairline p-6">
+                No orders match this filter.
+              </p>
+            ) : (
+              visibleOrders.map((order) => {
+                const status = rowStatus(order);
+                const tax = storedRupees(order.tax_amount);
+                return (
+                  <article key={String(order.id)} className="rounded-lg border border-hairline bg-ink p-4 space-y-2 min-w-0">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-text-primary-v4 break-words">
+                          {typeof order.plan_name === 'string' && order.plan_name ? order.plan_name : 'Plan name not stored'}
+                        </p>
+                        <p className="text-xs text-text-muted-v4 break-all">Order {String(order.id)}</p>
+                      </div>
+                      <span className={`inline-flex w-fit px-2.5 py-1 rounded-full text-xs font-medium capitalize ${statusClass(status)}`}>
+                        {status.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-secondary-v4">
+                      <Money value={storedRupees(order.total)} />
+                      {tax != null && <span>Tax stored: {formatInr(tax)}</span>}
+                      <span>{typeof order.billing_cycle === 'string' ? order.billing_cycle : 'Cycle not stored'}</span>
+                      <span>{formatWhen(order.created_at)}</span>
+                    </div>
+                    {isUnpaidStatus(status) && (
+                      <p className="text-xs text-text-muted-v4">
+                        This order is not paid. Pay-against-this-order is not available here.{' '}
+                        <Link href="/vaulthost/pricing" className="text-signal hover:underline">
+                          Start a new checkout from pricing
+                        </Link>{' '}
+                        if you still want the plan.
+                      </p>
+                    )}
+                  </article>
+                );
+              })
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold text-text-primary-v4">Invoices</h2>
+            {errors.includes('Invoices could not be loaded.') ? (
+              <p className="text-sm text-text-muted-v4">Invoices could not be loaded.</p>
+            ) : visibleInvoices.length === 0 ? (
+              <p className="text-sm text-text-muted-v4 rounded-lg border border-dashed border-hairline p-6">
+                No invoices match this filter. Unpaid orders appear above until a paid or refund invoice is stored.
+              </p>
+            ) : (
+              visibleInvoices.map((invoice) => {
+                const status = rowStatus(invoice);
+                const tax = storedRupees(invoice.tax_amount);
+                return (
+                  <article key={String(invoice.id)} className="rounded-lg border border-hairline bg-ink p-4 space-y-2 min-w-0">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-text-primary-v4 break-words">
+                          {typeof invoice.invoice_number === 'string' && invoice.invoice_number
+                            ? invoice.invoice_number
+                            : `Invoice ${String(invoice.id).slice(0, 8)}`}
+                        </p>
+                        <p className="text-sm text-text-secondary-v4 break-words">{planForInvoice(invoice)}</p>
+                      </div>
+                      <span className={`inline-flex w-fit px-2.5 py-1 rounded-full text-xs font-medium capitalize ${statusClass(status)}`}>
+                        {status.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-secondary-v4">
+                      <Money value={invoiceRupees(invoice)} />
+                      {tax != null && <span>Tax stored: {formatInr(tax)}</span>}
+                      <span>{formatWhen(invoice.created_at)}</span>
+                    </div>
+                    <Link href={`/portal/invoice/${invoice.id}`} className="text-sm text-signal hover:underline">
+                      Open invoice
+                    </Link>
+                  </article>
+                );
+              })
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold text-text-primary-v4">Credit notes</h2>
+            <p className="text-sm text-text-muted-v4">
+              A credit note is recorded after a refund. It does not move money by itself.
+            </p>
+            {errors.includes('Credit notes could not be loaded.') ? (
+              <p className="text-sm text-text-muted-v4">Credit notes could not be loaded.</p>
+            ) : creditNotes.length === 0 ? (
+              <p className="text-sm text-text-muted-v4 rounded-lg border border-dashed border-hairline p-6">
+                No credit notes on this account.
+              </p>
+            ) : (
+              creditNotes.map((note) => (
+                <article key={String(note.id)} className="rounded-lg border border-hairline bg-ink p-4 space-y-1 min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <p className="font-semibold text-text-primary-v4">Credit note</p>
+                    <Money value={storedRupees(note.amount)} />
+                  </div>
+                  <p className="text-sm text-text-secondary-v4 break-words">
+                    {typeof note.reason === 'string' && note.reason ? note.reason : 'Reason not stored'}
+                  </p>
+                  <p className="text-xs text-text-muted-v4 break-all">
+                    {note.order_id ? `Order ${String(note.order_id)}` : 'No order id'}
+                    {note.refund_reference ? ` · Refund ${String(note.refund_reference)}` : ''}
+                    {' · '}
+                    {formatWhen(note.created_at)}
+                  </p>
+                </article>
+              ))
+            )}
+          </section>
+
+          <section className="rounded-lg border border-hairline bg-ink p-5 space-y-2">
+            <h2 className="text-lg font-semibold text-text-primary-v4">Wallet</h2>
+            {walletState === 'ready' && wallet && (
+              <p className="text-sm text-text-secondary-v4">
+                Balance {formatPaiseAsInr(wallet.balance_paise) || 'not stored'} · Lifetime credited{' '}
+                {formatPaiseAsInr(wallet.lifetime_credited_paise) || 'not stored'}
+              </p>
+            )}
+            {walletState === 'empty' && (
+              <p className="text-sm text-text-muted-v4">No prepaid balance is stored for this account.</p>
+            )}
+            {walletState === 'unavailable' && (
+              <p className="text-sm text-text-muted-v4">Wallet balance could not be loaded.</p>
+            )}
+            <p className="text-xs text-text-muted-v4">Wallet top-up is not enabled. New services are paid at checkout.</p>
+          </section>
+
+          {subscription && (
+            <section className="rounded-lg border border-hairline bg-ink p-5 space-y-1">
+              <h2 className="text-lg font-semibold text-text-primary-v4">Subscription record</h2>
+              <p className="text-sm text-text-secondary-v4">
+                Status {String(subscription.status || 'not stored')}
+                {subscription.billing_cycle ? ` · ${String(subscription.billing_cycle)}` : ''}
+                {subscription.current_period_end ? ` · Period ends ${formatWhen(subscription.current_period_end)}` : ''}
+              </p>
+              {formatPaiseAsInr(subscription.next_invoice_amount_paise) && (
+                <p className="text-sm text-text-secondary-v4">
+                  Next invoice amount stored: {formatPaiseAsInr(subscription.next_invoice_amount_paise)}
+                </p>
+              )}
+            </section>
+          )}
+
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold text-text-primary-v4">Metered usage</h2>
+            {errors.includes('Usage records could not be loaded.') ? (
+              <p className="text-sm text-text-muted-v4">Usage records could not be loaded.</p>
+            ) : usage.length === 0 ? (
+              <p className="text-sm text-text-muted-v4 rounded-lg border border-dashed border-hairline p-6">
+                No metered usage is recorded for this account.
+              </p>
+            ) : (
+              usage.map((row) => (
+                <article key={String(row.id)} className="rounded-lg border border-hairline bg-ink p-4 text-sm space-y-1">
+                  <p className="font-medium text-text-primary-v4">
+                    {String(row.product_type || 'usage')} · {String(row.quantity ?? '—')} {String(row.unit || '')}
+                  </p>
+                  <p className="text-text-secondary-v4">
+                    {formatPaiseAsInr(row.amount_paise) || 'Amount not stored'} · {formatWhen(row.created_at)}
+                  </p>
+                </article>
+              ))
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

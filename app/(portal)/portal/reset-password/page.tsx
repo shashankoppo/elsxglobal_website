@@ -71,7 +71,7 @@ function ResetPasswordContent() {
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-[100dvh] overflow-y-auto flex items-center justify-center px-4">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
@@ -89,7 +89,7 @@ function ResetPasswordContent() {
           <p className="text-sm text-muted-foreground mt-2">Enter your new password below</p>
         </div>
 
-        <div className="liquid-glass-strong rounded-2xl p-8">
+        <div className="liquid-glass-strong rounded-2xl p-5 sm:p-8 w-full min-w-0">
           {success ? (
             <div className="text-center py-4">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-green-500/10 border border-green-500/20 mx-auto mb-4">
@@ -122,7 +122,7 @@ function ResetPasswordContent() {
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
                     placeholder="At least 6 characters"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
+                    className="w-full min-w-0 pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
                   />
                 </div>
               </div>
@@ -136,7 +136,7 @@ function ResetPasswordContent() {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
                     placeholder="Re-enter new password"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
+                    className="w-full min-w-0 pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
                   />
                 </div>
               </div>

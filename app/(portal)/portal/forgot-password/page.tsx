@@ -43,7 +43,7 @@ function ForgotPasswordContent() {
           <p className="text-sm text-muted-foreground mt-2">We will send you a recovery link</p>
         </div>
 
-        <div className="liquid-glass-strong rounded-2xl p-8">
+        <div className="liquid-glass-strong rounded-2xl p-5 sm:p-8 w-full min-w-0">
           {sent ? (
             <div className="text-center py-4">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-green-500/10 border border-green-500/20 mx-auto mb-4">
@@ -61,7 +61,7 @@ function ForgotPasswordContent() {
                 <label className="text-sm font-medium mb-1.5 block">Email</label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@company.com" className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40" />
+                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@company.com" autoComplete="email" className="w-full min-w-0 pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40" />
                 </div>
               </div>
               {error && <div className="text-sm text-red-500 bg-red-500/5 border border-red-500/20 rounded-lg p-3">{error}</div>}

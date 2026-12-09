@@ -7,6 +7,7 @@ import { createClient as createCookieServerClient } from '@/lib/supabase/server'
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { PowerDNSClient } from '@/lib/dns/powerdns';
 import { provisionMailbox } from '@/lib/provisioning/mail';
+import { publicPanelError } from '@/lib/http/public-error';
 
 function getSupabaseAdmin() {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -84,7 +85,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: true, service, metrics });
   } catch (err: any) {
     console.error('[server-action GET] Error:', err);
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: publicPanelError(err, 'The service could not be loaded.') }, { status: 500 });
   }
 }
 
@@ -167,7 +168,8 @@ export async function POST(request: Request) {
         .single();
 
       if (createErr) {
-        return NextResponse.json({ error: createErr.message }, { status: 500 });
+        console.error('[server-action create]', createErr.message);
+        return NextResponse.json({ error: 'The service was not saved.' }, { status: 500 });
       }
 
       return NextResponse.json({
@@ -258,34 +260,27 @@ export async function POST(request: Request) {
       }
 
       case 'snapshot':
-      case 'create_backup': {
-        const snapName =
-          (body.snapshotName || body.name || `snap_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '');
-        if (!isManual) {
-          try {
-            await ProvisioningEngine.snapshotService(serviceId, snapName);
-          } catch (e: any) {
-            console.warn('[server-action snapshot] backend notice:', e.message);
-          }
+      case 'create_backup':
+      case 'request_backup': {
+        const rawName = String(body.snapshotName || body.name || `backup-${new Date().toISOString().slice(0, 10)}`);
+        const name = rawName.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || `backup-${Date.now()}`;
+        try {
+          const result = await ProvisioningEngine.snapshotService(service.id, name);
+          const completed = result.status === 'completed';
+          return NextResponse.json({
+            ok: true,
+            status: result.status,
+            message: completed
+              ? 'Snapshot finished on the hypervisor.'
+              : 'Backup requested. This adapter does not take snapshots, so staff still run it.',
+          });
+        } catch (error: unknown) {
+          console.error('[server-action backup]', error instanceof Error ? error.message : error);
+          return NextResponse.json(
+            { error: publicPanelError(error, 'The panel did not take a snapshot.'), status: 'error' },
+            { status: 502 }
+          );
         }
-        const { data: backupRow } = await supabaseAdmin
-          .from('backup_snapshots')
-          .insert({
-            user_id: user.id,
-            service_id: serviceId,
-            size_mb: body.size_mb || 256,
-            status: 'completed',
-            backup_type: body.type || 'manual',
-          })
-          .select('*')
-          .maybeSingle();
-
-        return NextResponse.json({
-          ok: true,
-          snapshotName: snapName,
-          backup: backupRow,
-          message: `Snapshot "${snapName}" recorded.`,
-        });
       }
 
       case 'update_ssh_key': {
@@ -391,7 +386,8 @@ export async function POST(request: Request) {
           .single();
 
         if (updErr) {
-          return NextResponse.json({ error: updErr.message }, { status: 500 });
+          console.error('[server-action update]', updErr.message);
+          return NextResponse.json({ error: 'The service was not updated.' }, { status: 500 });
         }
         return NextResponse.json({
           ok: true,
@@ -438,7 +434,8 @@ export async function POST(request: Request) {
             .select('id')
             .single();
           if (zoneErr) {
-            return NextResponse.json({ error: zoneErr.message }, { status: 500 });
+            console.error('[server-action dns zone]', zoneErr.message);
+            return NextResponse.json({ error: 'The DNS zone was not saved.' }, { status: 500 });
           }
           zoneRow = createdZone;
         }
@@ -458,7 +455,8 @@ export async function POST(request: Request) {
           .single();
 
         if (dnsErr) {
-          return NextResponse.json({ error: dnsErr.message }, { status: 500 });
+          console.error('[server-action dns]', dnsErr.message);
+          return NextResponse.json({ error: 'The DNS record was not saved.' }, { status: 500 });
         }
 
         return NextResponse.json({
@@ -555,7 +553,8 @@ export async function POST(request: Request) {
           .single();
 
         if (mailErr) {
-          return NextResponse.json({ error: mailErr.message }, { status: 500 });
+          console.error('[server-action mailbox]', mailErr.message);
+          return NextResponse.json({ error: 'The mailbox was not saved.' }, { status: 500 });
         }
 
         return NextResponse.json({
@@ -564,23 +563,6 @@ export async function POST(request: Request) {
           adapterSynced: true,
           message: `Mailbox ${fullEmail} created on the mail panel.`,
         });
-      }
-
-      case 'request_backup': {
-        const name = `backup-${new Date().toISOString().slice(0, 10)}`;
-        try {
-          const result = await ProvisioningEngine.snapshotService(service.id, name);
-          return NextResponse.json({
-            ok: true,
-            status: result.status,
-            message: result.status === 'completed'
-              ? 'Snapshot finished on the hypervisor.'
-              : 'Backup requested. This adapter does not take snapshots, so staff still run it.',
-          });
-        } catch (error: unknown) {
-          const message = error instanceof Error ? error.message : 'Snapshot failed';
-          return NextResponse.json({ error: message }, { status: 502 });
-        }
       }
 
       case 'request_certificate': {
@@ -593,24 +575,34 @@ export async function POST(request: Request) {
         const panelUser = String(service.username || config.hestiacp_username || config.hestiacp_user || '');
         const { HestiaCPAdapter } = await import('@/lib/provisioning/hestiacp');
         const issued = await new HestiaCPAdapter(config).issueCertificate(panelUser, domainName);
+        const safeDetail = issued.success
+          ? null
+          : publicPanelError(issued.error, 'The panel did not issue a certificate.');
         await supabaseAdmin.from('certificate_requests').insert({
           user_id: user.id,
           service_id: service.id,
           domain: domainName,
           status: issued.success ? 'issued' : 'failed',
-          detail: issued.error || null,
+          detail: safeDetail,
         });
         if (!issued.success) {
-          return NextResponse.json({ error: issued.error || 'Certificate was not issued' }, { status: 502 });
+          return NextResponse.json({ error: safeDetail, status: 'failed' }, { status: 502 });
         }
-        return NextResponse.json({ ok: true, message: `Let's Encrypt was requested for ${domainName}.` });
+        return NextResponse.json({
+          ok: true,
+          status: 'issued',
+          message: `Certificate issued for ${domainName}.`,
+        });
       }
 
       default:
         return NextResponse.json({ error: `Unsupported action: ${action}` }, { status: 400 });
     }
-  } catch (err: any) {
-    console.error('Action API Error:', err);
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+  } catch (err: unknown) {
+    console.error('Action API Error:', err instanceof Error ? err.message : err);
+    return NextResponse.json(
+      { error: publicPanelError(err, 'The action could not be completed.') },
+      { status: 500 }
+    );
   }
 }

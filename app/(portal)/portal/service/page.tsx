@@ -183,7 +183,7 @@ export default function ServicesManagementPage() {
           return;
         }
         if (res.ok) {
-          showToast('success', `${verb.toUpperCase()} executed on ${svc.plan_name}`);
+          showToast('success', data.message || `${verb} applied.`);
           loadData();
           return;
         }

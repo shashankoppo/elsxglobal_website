@@ -82,11 +82,16 @@ export default function ServiceManager() {
   const [newEmail, setNewEmail] = useState({ local_part: '', password: '', quota: 1024, forward_to: '' });
 
   const [sslCerts, setSslCerts] = useState<Record<string, unknown>[]>([]);
+  const [certificateRequests, setCertificateRequests] = useState<Record<string, unknown>[]>([]);
   const [backups, setBackups] = useState<Record<string, unknown>[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState('');
   const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const [actionResult, setActionResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [actionResult, setActionResult] = useState<{
+    ok: boolean;
+    tone?: 'completed' | 'requested' | 'error';
+    message: string;
+  } | null>(null);
 
   // Dedicated Access / Cloud-Init / Manual setup state
   const [sshKeyInput, setSshKeyInput] = useState('');
@@ -187,13 +192,14 @@ export default function ServiceManager() {
       const domain = (svc.domain as string) || (svc.hostname as string) || 'example.com';
 
       try {
-        const [dnsZ, dnsR, dbs, emails, ssls, bks] = await Promise.all([
+        const [dnsZ, dnsR, dbs, emails, ssls, bks, certReqs] = await Promise.all([
           supabase.from('dns_zones').select('*').eq('user_id', authUser.id).eq('domain', domain).maybeSingle(),
           supabase.from('dns_records').select('*').eq('user_id', authUser.id).order('created_at', { ascending: false }),
           supabase.from('hosting_databases').select('*').eq('user_id', authUser.id).eq('service_id', serviceId).order('created_at', { ascending: false }),
           supabase.from('email_accounts').select('*').eq('user_id', authUser.id).eq('domain', domain).order('created_at', { ascending: false }),
           supabase.from('ssl_certificates').select('*').eq('user_id', authUser.id).eq('domain', domain).order('created_at', { ascending: false }),
           supabase.from('backup_snapshots').select('*').eq('user_id', authUser.id).eq('service_id', serviceId).order('created_at', { ascending: false }),
+          supabase.from('certificate_requests').select('*').eq('user_id', authUser.id).eq('service_id', serviceId).order('created_at', { ascending: false }),
         ]);
 
         setDnsZone(dnsZ.data || null);
@@ -202,6 +208,7 @@ export default function ServiceManager() {
         setEmailAccounts(emails.data || []);
         setSslCerts(ssls.data || []);
         setBackups(bks.data || []);
+        setCertificateRequests(certReqs.data || []);
       } catch (err) {
         console.error('Failed to load service data:', err);
       }
@@ -218,23 +225,53 @@ export default function ServiceManager() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serviceId]);
 
+  const reloadBackupAndCertificates = useCallback(async (userId: string) => {
+    const supabase = createClient();
+    const [bks, certs] = await Promise.all([
+      supabase.from('backup_snapshots').select('*').eq('user_id', userId).eq('service_id', serviceId).order('created_at', { ascending: false }),
+      supabase.from('certificate_requests').select('*').eq('user_id', userId).eq('service_id', serviceId).order('created_at', { ascending: false }),
+    ]);
+    if (bks.data) setBackups(bks.data);
+    if (certs.data) setCertificateRequests(certs.data);
+  }, [serviceId]);
+
   const handleServerAction = useCallback(async (actionStr: string, extra?: Record<string, any>) => {
     if (!serviceId) return;
     setSubmitting(true);
     setActionResult(null);
+    const recordsAction = actionStr === 'request_backup' || actionStr === 'snapshot' || actionStr === 'create_backup' || actionStr === 'request_certificate';
     try {
       const data = await callServerAction({ action: actionStr, ...(extra || {}) });
-      setActionResult({ ok: true, message: data.message || `${actionStr} executed successfully` });
+      if (actionStr === 'request_backup' || actionStr === 'snapshot' || actionStr === 'create_backup') {
+        const tone = data.status === 'completed' ? 'completed' : 'requested';
+        setActionResult({
+          ok: true,
+          tone,
+          message: data.message || (tone === 'completed'
+            ? 'Snapshot finished on the hypervisor.'
+            : 'Backup requested. This adapter does not take snapshots, so staff still run it.'),
+        });
+      } else if (actionStr === 'request_certificate') {
+        setActionResult({
+          ok: true,
+          tone: 'completed',
+          message: data.message || 'Certificate issued.',
+        });
+      } else {
+        setActionResult({ ok: true, message: data.message || `${actionStr} executed successfully` });
+      }
+      if (user?.id && recordsAction) await reloadBackupAndCertificates(user.id);
       await refreshTelemetry();
       return data;
     } catch (e: any) {
-      setActionResult({ ok: false, message: e.message || `${actionStr} failed` });
+      setActionResult({ ok: false, tone: 'error', message: e.message || `${actionStr} failed` });
+      if (user?.id && recordsAction) await reloadBackupAndCertificates(user.id);
       return null;
     } finally {
       setSubmitting(false);
       setPendingAction(null);
     }
-  }, [serviceId, callServerAction, refreshTelemetry]);
+  }, [serviceId, callServerAction, refreshTelemetry, user?.id, reloadBackupAndCertificates]);
 
   const copyToClipboard = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
@@ -331,35 +368,11 @@ export default function ServiceManager() {
   };
 
   const issueSsl = async () => {
-    if (!user) return;
-    setSubmitting(true);
-    const supabase = createClient();
-    const domain = (service?.domain as string) || (service?.hostname as string) || 'example.com';
-    const validFrom = new Date();
-    const validUntil = new Date();
-    validUntil.setFullYear(validUntil.getFullYear() + 1);
-    const { data, error } = await supabase.from('ssl_certificates').insert({
-      user_id: user.id, domain, cert_type: 'lets_encrypt', issuer: "Let's Encrypt",
-      valid_from: validFrom.toISOString(), valid_until: validUntil.toISOString(),
-      status: 'active', auto_renew: true,
-    }).select().single();
-    if (error) { setActionResult({ ok: false, message: 'SSL: ' + error.message }); setSubmitting(false); return; }
-    if (data) { setSslCerts([data, ...sslCerts]); }
-    setSubmitting(false);
+    await handleServerAction('request_certificate');
   };
 
   const createBackup = async () => {
-    if (!user) return;
-    setSubmitting(true);
-    try {
-      const res = await callServerAction({ action: 'create_backup', type: 'manual' });
-      if (res.backup) setBackups([res.backup, ...backups]);
-      setActionResult({ ok: true, message: res.message || 'Snapshot backup created' });
-    } catch (err: any) {
-      setActionResult({ ok: false, message: 'Backup: ' + err.message });
-    } finally {
-      setSubmitting(false);
-    }
+    await handleServerAction('request_backup');
   };
 
   const deleteBackup = async (id: string) => {
@@ -658,7 +671,7 @@ runcmd:
                   <Square className="h-3.5 w-3.5" /> Stop
                 </button>
                 <button
-                  onClick={() => handleServerAction('snapshot')}
+                  onClick={() => handleServerAction('request_backup')}
                   disabled={submitting}
                   className="px-3.5 py-2 rounded-lg bg-signal/15 border border-signal/30 text-signal text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-signal/25"
                 >
@@ -1187,40 +1200,64 @@ runcmd:
 
       {activeTab === 'ssl' && (
         <div className="space-y-6">
-          <div className="liquid-glass-card rounded-2xl p-6 flex items-center justify-between">
+          <div className="liquid-glass-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 className="text-base font-semibold">SSL Certificates</h3>
-              <p className="text-sm text-muted-foreground mt-1">Issue a free Let&apos;s Encrypt certificate for your domain.</p>
+              <p className="text-sm text-muted-foreground mt-1">Ask the panel to issue Let&apos;s Encrypt for this server&apos;s domain. The result is issued or a panel error.</p>
             </div>
-            <button onClick={issueSsl} disabled={submitting} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />} Issue Free SSL
+            <button onClick={issueSsl} disabled={submitting} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 shrink-0">
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />} Request certificate
             </button>
           </div>
-          {sslCerts.length === 0 ? (
-            <div className="liquid-glass-card rounded-2xl p-12 text-center"><p className="text-sm text-muted-foreground">No SSL certificates issued yet.</p></div>
-          ) : (
-            <div className="space-y-3">{sslCerts.map((cert) => (
-              <div key={cert.id as string} className="liquid-glass-card rounded-2xl p-5 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-semibold">{cert.domain as string}</p>
-                  <p className="text-xs text-muted-foreground">{cert.issuer as string} · Expires {new Date(cert.valid_until as string).toLocaleDateString()}</p>
+          {certificateRequests.length > 0 && (
+            <div className="space-y-3">
+              {certificateRequests.map((cert) => {
+                const status = String(cert.status || 'unknown');
+                const issued = status === 'issued';
+                return (
+                  <div key={String(cert.id)} className="liquid-glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold break-words">{String(cert.domain || 'Domain not stored')}</p>
+                      <p className="text-xs text-muted-foreground break-words">
+                        {cert.detail ? String(cert.detail) : issued ? 'Panel reported the certificate as issued.' : 'Panel did not issue a certificate.'}
+                        {cert.created_at ? ` · ${new Date(String(cert.created_at)).toLocaleString()}` : ''}
+                      </p>
+                    </div>
+                    <span className={`text-xs px-2.5 py-1 rounded-full w-fit ${issued ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}`}>{status}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {sslCerts.length === 0 && certificateRequests.length === 0 && (
+            <div className="liquid-glass-card rounded-2xl p-12 text-center"><p className="text-sm text-muted-foreground">No certificate requests yet.</p></div>
+          )}
+          {sslCerts.length > 0 && (
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground">Stored certificate rows. A request above is the panel result.</p>
+              {sslCerts.map((cert) => (
+                <div key={cert.id as string} className="liquid-glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold break-words">{cert.domain as string}</p>
+                    <p className="text-xs text-muted-foreground break-words">{cert.issuer as string}{cert.valid_until ? ` · Expires ${new Date(cert.valid_until as string).toLocaleDateString()}` : ''}</p>
+                  </div>
+                  <span className="text-xs px-2.5 py-1 rounded-full bg-white/5 text-text-secondary-v4 w-fit">{String(cert.status || 'stored')}</span>
                 </div>
-                <span className="text-xs px-2.5 py-1 rounded-full bg-green-500/10 text-green-400">{cert.status as string}</span>
-              </div>
-            ))}</div>
+              ))}
+            </div>
           )}
         </div>
       )}
 
       {activeTab === 'backups' && (
         <div className="space-y-6">
-          <div className="liquid-glass-card rounded-2xl p-6 flex items-center justify-between">
+          <div className="liquid-glass-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 className="text-base font-semibold">Backup Snapshots</h3>
-              <p className="text-sm text-muted-foreground mt-1">Create on-demand snapshots of your hosting service or dedicated VM.</p>
+              <p className="text-sm text-muted-foreground mt-1">Request a snapshot. Completed means the hypervisor finished it. Requested means this adapter does not snapshot, so staff still run it.</p>
             </div>
-            <button onClick={createBackup} disabled={submitting} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Create Backup
+            <button onClick={createBackup} disabled={submitting} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 shrink-0">
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Request backup
             </button>
           </div>
           {backups.length === 0 ? (
@@ -1230,16 +1267,25 @@ runcmd:
             </div>
           ) : (
             <div className="space-y-3">{backups.map((bk) => (
-              <div key={bk.id as string} className="liquid-glass-card rounded-2xl p-5 flex items-center justify-between">
+              <div key={bk.id as string} className="liquid-glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 border border-primary/20"><RefreshCw className="h-5 w-5 text-primary" /></div>
                   <div>
-                    <p className="text-sm font-semibold capitalize">{bk.backup_type as string} backup</p>
-                    <p className="text-xs text-muted-foreground">{Number(bk.size_mb || 0).toFixed(1)} MB · {new Date(bk.created_at as string).toLocaleString()}</p>
+                    <p className="text-sm font-semibold capitalize">{String(bk.backup_type || 'snapshot')} backup</p>
+                    <p className="text-xs text-muted-foreground">
+                      {bk.size_mb == null ? 'Size not recorded' : `${Number(bk.size_mb).toFixed(1)} MB`}
+                      {bk.created_at ? ` · ${new Date(String(bk.created_at)).toLocaleString()}` : ''}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/10 text-green-500">{bk.status as string}</span>
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${
+                    bk.status === 'completed'
+                      ? 'bg-green-500/10 text-green-500'
+                      : bk.status === 'requested'
+                        ? 'bg-amber-500/10 text-amber-400'
+                        : 'bg-red-500/10 text-red-400'
+                  }`}>{String(bk.status || 'unknown')}</span>
                   <button title="Download not available — backups stored on server" className="p-2 rounded-lg text-muted-foreground opacity-40" disabled><Download className="h-4 w-4" /></button>
                   <button onClick={() => deleteBackup(bk.id as string)} className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-red-500"><Trash2 className="h-4 w-4" /></button>
                 </div>
@@ -1270,11 +1316,17 @@ runcmd:
 
       {/* Action Result Toast */}
       {actionResult && (
-        <div className={`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl border shadow-lg text-sm font-medium flex items-center gap-2 ${
-          actionResult.ok ? 'bg-green-500/10 border-green-500/20 text-green-400' : 'bg-red-500/10 border-red-500/20 text-red-400'
+        <div className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 px-5 py-3 rounded-xl border shadow-lg text-sm font-medium flex items-start gap-2 ${
+          (actionResult.tone ?? (actionResult.ok ? 'completed' : 'error')) === 'completed'
+            ? 'bg-green-500/10 border-green-500/20 text-green-400'
+            : (actionResult.tone ?? (actionResult.ok ? 'completed' : 'error')) === 'requested'
+              ? 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+              : 'bg-red-500/10 border-red-500/20 text-red-400'
         }`}>
-          {actionResult.ok ? <Check className="h-4 w-4" /> : <Shield className="h-4 w-4" />}
-          {actionResult.message}
+          {(actionResult.tone ?? (actionResult.ok ? 'completed' : 'error')) === 'error'
+            ? <Shield className="h-4 w-4 shrink-0 mt-0.5" />
+            : <Check className="h-4 w-4 shrink-0 mt-0.5" />}
+          <span className="break-words">{actionResult.message}</span>
           <button onClick={() => setActionResult(null)} className="ml-2 opacity-60 hover:opacity-100">✕</button>
         </div>
       )}

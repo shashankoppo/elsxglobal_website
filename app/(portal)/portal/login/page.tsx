@@ -82,7 +82,7 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-[100dvh] flex items-center justify-center px-4 py-8 sm:py-12">
+    <div className="min-h-[100dvh] overflow-y-auto flex items-start sm:items-center justify-center px-4 py-6 sm:py-12">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2.5 mb-6">
@@ -101,7 +101,7 @@ function LoginContent() {
           </p>
         </div>
 
-        <div className="liquid-glass-strong rounded-2xl p-5 sm:p-8">
+        <div className="liquid-glass-strong rounded-2xl p-5 sm:p-8 w-full min-w-0">
           {!mfaStep ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
@@ -114,7 +114,7 @@ function LoginContent() {
                     onChange={(e) => setEmail(e.target.value)}
                     required
                     placeholder="you@company.com"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
+                    className="w-full min-w-0 pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
                   />
                 </div>
               </div>
@@ -133,7 +133,7 @@ function LoginContent() {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     placeholder="********"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
+                    className="w-full min-w-0 pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
                   />
                 </div>
               </div>
@@ -167,7 +167,7 @@ function LoginContent() {
                     minLength={6}
                     maxLength={8}
                     placeholder="123456"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full min-w-0 pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-base sm:text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
               </div>

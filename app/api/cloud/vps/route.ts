@@ -8,6 +8,7 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { TenantPolicyOverride } from '@/lib/action-gateway/risk-classifier';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
+import { publicPanelError } from '@/lib/http/public-error';
 
 function getSupabaseAdmin() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -334,7 +335,16 @@ export async function POST(req: NextRequest) {
         await supabaseAdmin.from('hosting_services').update({ status: 'active', updated_at: new Date().toISOString() }).eq('id', targetServiceId);
       } else if (normAction === 'snapshot' || normAction === 'create_snapshot') {
         const snapName = snapshotName || `snap-${Date.now()}`;
-        await ProvisioningEngine.snapshotService(targetServiceId, snapName);
+        const snap = await ProvisioningEngine.snapshotService(targetServiceId, snapName);
+        return NextResponse.json({
+          success: true,
+          status: snap.status,
+          message:
+            snap.status === 'completed'
+              ? 'Snapshot finished on the hypervisor.'
+              : 'Backup requested. This adapter does not take snapshots, so staff still run it.',
+          gateway: gatewayResult,
+        });
       } else if (normAction === 'terminate') {
         await ProvisioningEngine.terminateService(targetServiceId);
         await supabaseAdmin.from('hosting_services').update({ status: 'terminated', updated_at: new Date().toISOString() }).eq('id', targetServiceId);
@@ -365,7 +375,10 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(gatewayResult, { status: 400 });
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : 'Unknown error';
-    return NextResponse.json({ success: false, error: errorMsg }, { status: 500 });
+    console.error('[cloud/vps]', err instanceof Error ? err.message : err);
+    return NextResponse.json(
+      { success: false, error: publicPanelError(err, 'The server action could not be completed.') },
+      { status: 500 }
+    );
   }
 }

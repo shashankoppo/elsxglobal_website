@@ -30,5 +30,8 @@ export function createClient() {
 
   return createBrowserClient(url, key, {
     cookieOptions: getAuthCookieOptions(hostname),
+    auth: {
+      experimental: { passkey: true },
+    },
   });
 }

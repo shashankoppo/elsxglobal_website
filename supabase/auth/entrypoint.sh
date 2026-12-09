@@ -34,4 +34,13 @@ while [ "$TRIES" -lt 30 ]; do
   sleep 2
 done
 
+# Email codes need a mail host. Without one, confirming signup would lock every new account out.
+if [ -z "${GOTRUE_SMTP_HOST:-}" ]; then
+  echo "[auth-init] SMTP host is empty. Email OTP cannot be delivered. Signup stays auto-confirmed."
+  export GOTRUE_MAILER_AUTOCONFIRM=true
+elif [ "${ENABLE_EMAIL_AUTOCONFIRM:-false}" != "true" ]; then
+  echo "[auth-init] SMTP is set. New accounts must confirm the email code."
+  export GOTRUE_MAILER_AUTOCONFIRM=false
+fi
+
 exec "$@"

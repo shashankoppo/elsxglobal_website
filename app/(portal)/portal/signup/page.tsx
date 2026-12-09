@@ -18,6 +18,8 @@ function SignupContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [confirmCode, setConfirmCode] = useState('');
+  const [awaitingCode, setAwaitingCode] = useState(false);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,20 +35,36 @@ function SignupContent() {
         window.location.href = redirect;
         return;
       }
+      const signedIn = await createClient().auth.signInWithPassword({ email, password });
+      if (!signedIn.error && signedIn.data.session) {
+        window.location.href = redirect;
+        return;
+      }
       if (data.user) {
-        // With autoconfirm enabled, immediately sign in to establish browser session
-        const { error: signInErr } = await createClient().auth.signInWithPassword({ email, password });
-        if (!signInErr) {
-          window.location.href = redirect;
-          return;
-        }
-        setSuccess('Account created successfully! Redirecting...');
-        setTimeout(() => {
-          window.location.href = `/portal/login?redirect=${encodeURIComponent(redirect)}`;
-        }, 1200);
+        setAwaitingCode(true);
+        setSuccess('Enter the code sent to your email. The account is not signed in until that code is accepted.');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create account');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const { error: verifyError } = await createClient().auth.verifyOtp({
+        email,
+        token: confirmCode.trim(),
+        type: 'signup',
+      });
+      if (verifyError) throw verifyError;
+      window.location.href = redirect;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'That confirmation code was not accepted.');
     } finally {
       setLoading(false);
     }
@@ -65,6 +83,17 @@ function SignupContent() {
         </div>
 
         <div className="liquid-glass-strong rounded-2xl p-5 sm:p-8 w-full min-w-0">
+          {awaitingCode ? (
+            <form onSubmit={handleConfirm} className="space-y-4">
+              <p className="text-sm text-muted-foreground">{success}</p>
+              <input value={confirmCode} onChange={(e) => setConfirmCode(e.target.value)} required minLength={6} inputMode="numeric" autoComplete="one-time-code" placeholder="Email code" className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-base tracking-widest" />
+              {error && <div className="text-sm text-red-500 bg-red-500/5 border border-red-500/20 rounded-lg p-3">{error}</div>}
+              <button type="submit" disabled={loading} className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium text-sm disabled:opacity-50">
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                Confirm email
+              </button>
+            </form>
+          ) : (
           <form onSubmit={handleSignup} className="space-y-4">
             <div>
               <label className="text-sm font-medium mb-1.5 block">Full Name</label>
@@ -94,6 +123,7 @@ function SignupContent() {
               {loading ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
+          )}
           <div className="mt-6 pt-6 border-t border-border text-center">
             <p className="text-sm text-muted-foreground">Already have an account?{' '}
               <Link href={`/portal/login?redirect=${encodeURIComponent(redirect)}`} className="text-primary hover:underline font-medium">Sign in</Link>

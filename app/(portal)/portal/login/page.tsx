@@ -17,6 +17,8 @@ function LoginContent() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [emailCode, setEmailCode] = useState('');
+  const [emailCodeStep, setEmailCodeStep] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [factorId, setFactorId] = useState<string | null>(null);
   const [mfaStep, setMfaStep] = useState(false);
@@ -27,32 +29,87 @@ function LoginContent() {
     window.location.href = redirect;
   };
 
+  const continueAfterSession = async (supabase: ReturnType<typeof createClient>) => {
+    const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const needsMfa = aal.data?.currentLevel === 'aal1' && aal.data?.nextLevel === 'aal2';
+    if (needsMfa) {
+      const factors = await supabase.auth.mfa.listFactors();
+      const totp = factors.data?.totp?.find((factor) => factor.status === 'verified') || factors.data?.totp?.[0];
+      if (!totp?.id) {
+        throw new Error('MFA is required but no authenticator is enrolled. Contact support.');
+      }
+      setFactorId(totp.id);
+      setMfaStep(true);
+      setLoading(false);
+      return;
+    }
+    finishLogin();
+  };
+
+  const handleEmailCode = async () => {
+    if (!email) {
+      setError('Enter the email address first.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const supabase = createClient();
+      const { error: otpError } = await supabase.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: false },
+      });
+      if (otpError) throw otpError;
+      setEmailCodeStep(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The email code could not be sent. SMTP must be configured on the auth service.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyEmailCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const supabase = createClient();
+      const { error: verifyError } = await supabase.auth.verifyOtp({
+        email,
+        token: emailCode.trim(),
+        type: 'email',
+      });
+      if (verifyError) throw verifyError;
+      await continueAfterSession(supabase);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'That email code was not accepted.');
+      setLoading(false);
+    }
+  };
+
+  const handlePasskey = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const supabase = createClient();
+      const { error: passkeyError } = await supabase.auth.signInWithPasskey();
+      if (passkeyError) throw passkeyError;
+      await continueAfterSession(supabase);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Passkey sign-in was refused. The auth service must have passkeys enabled for this site.');
+      setLoading(false);
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
     try {
       const supabase = createClient();
-      const { data, error: signErr } = await supabase.auth.signInWithPassword({ email, password });
+      const { error: signErr } = await supabase.auth.signInWithPassword({ email, password });
       if (signErr) throw signErr;
-
-      const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      const needsMfa =
-        aal.data?.currentLevel === 'aal1' && aal.data?.nextLevel === 'aal2';
-
-      if (needsMfa) {
-        const factors = await supabase.auth.mfa.listFactors();
-        const totp = factors.data?.totp?.[0];
-        if (!totp?.id) {
-          throw new Error('MFA is required but no TOTP factor is enrolled. Contact support.');
-        }
-        setFactorId(totp.id);
-        setMfaStep(true);
-        setLoading(false);
-        return;
-      }
-
-      finishLogin();
+      await continueAfterSession(supabase);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid credentials');
       setLoading(false);
@@ -102,7 +159,29 @@ function LoginContent() {
         </div>
 
         <div className="liquid-glass-strong rounded-2xl p-5 sm:p-8 w-full min-w-0">
-          {!mfaStep ? (
+          {emailCodeStep && !mfaStep ? (
+            <form onSubmit={handleVerifyEmailCode} className="space-y-4">
+              <p className="text-sm text-muted-foreground">Enter the code sent to {email}. Nothing is signed in until this code is accepted.</p>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={emailCode}
+                onChange={(e) => setEmailCode(e.target.value)}
+                required
+                minLength={6}
+                maxLength={10}
+                placeholder="Email code"
+                className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-base tracking-widest"
+              />
+              {error && <div className="text-sm text-red-500 bg-red-500/5 border border-red-500/20 rounded-lg p-3">{error}</div>}
+              <button type="submit" disabled={loading} className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium text-sm disabled:opacity-50">
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Shield className="h-4 w-4" />}
+                Verify email code
+              </button>
+              <button type="button" className="w-full text-xs text-muted-foreground" onClick={() => { setEmailCodeStep(false); setError(''); }}>Back</button>
+            </form>
+          ) : !mfaStep ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="text-sm font-medium mb-1.5 block">Email</label>
@@ -149,6 +228,12 @@ function LoginContent() {
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
                 {loading ? 'Signing in...' : 'Sign In'}
+              </button>
+              <button type="button" disabled={loading} onClick={handleEmailCode} className="w-full px-4 py-2.5 rounded-xl border border-border text-sm font-medium">
+                Email me a sign-in code
+              </button>
+              <button type="button" disabled={loading} onClick={handlePasskey} className="w-full px-4 py-2.5 rounded-xl border border-border text-sm font-medium">
+                Sign in with a passkey
               </button>
             </form>
           ) : (

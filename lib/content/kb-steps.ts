@@ -215,12 +215,13 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
   },
   {
     slug: 'totp-step-up-auth',
-    problem: 'Authenticator enrollment is in the profile. A hardware-key programme is not published.',
+    problem: 'Authenticator enrollment and passkey registration are in the profile. They succeed only when the auth service accepts them.',
     steps: [
       'Sign in and open Portal → Profile → Security.',
       'Start TOTP enrollment. The page shows the authenticator URI from the auth service.',
       'Enter the six-digit code. The factor is on only after verification succeeds.',
-      'FIDO2 security keys are not a published self-serve flow.',
+      'Add a passkey from the same page. The browser must complete the WebAuthn prompt. If the auth service has passkeys off, the page shows that refusal.',
+      'Sign-in also accepts an email code when SMTP is configured, and a passkey already registered on the account.',
       'Some irreversible admin actions ask for a step-up. That challenge is separate from turning on TOTP.',
     ],
   },

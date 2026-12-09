@@ -14,6 +14,8 @@ export default function AdminLoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [mfa, setMfa] = useState<{ factorId: string; challengeId: string } | null>(null);
+  const [totpCode, setTotpCode] = useState('');
 
   // On mount: clear old session-storage tokens (legacy token-based auth)
   useEffect(() => {
@@ -38,9 +40,21 @@ export default function AdminLoginPage() {
       if (signInError) {
         throw signInError;
       }
-      
-      // We don't check role/admin_users here because the middleware does that securely
-      // and will kick them back if they aren't an admin.
+
+      const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal.data?.currentLevel === 'aal1' && aal.data?.nextLevel === 'aal2') {
+        const factors = await supabase.auth.mfa.listFactors();
+        const totp = factors.data?.totp?.find((factor) => factor.status === 'verified');
+        if (!totp?.id) {
+          throw new Error('This admin login has MFA required, but no authenticator is enrolled.');
+        }
+        const challenge = await supabase.auth.mfa.challenge({ factorId: totp.id });
+        if (challenge.error) throw challenge.error;
+        setMfa({ factorId: totp.id, challengeId: challenge.data.id });
+        setLoading(false);
+        return;
+      }
+
       window.location.href = '/admin/overview/';
       
     } catch (err) {
@@ -53,6 +67,26 @@ export default function AdminLoginPage() {
       if (message.toLowerCase().includes('invalid')) {
         setNeedsSetup(true);
       }
+      setLoading(false);
+    }
+  };
+
+  const handleMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfa) return;
+    setLoading(true);
+    setError('');
+    try {
+      const supabase = createClient();
+      const verified = await supabase.auth.mfa.verify({
+        factorId: mfa.factorId,
+        challengeId: mfa.challengeId,
+        code: totpCode.trim(),
+      });
+      if (verified.error) throw verified.error;
+      window.location.href = '/admin/overview/';
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authenticator code was not accepted.');
       setLoading(false);
     }
   };
@@ -89,6 +123,14 @@ export default function AdminLoginPage() {
         </div>
 
         <div className="relative rounded-2xl p-5 sm:p-8 bg-card border border-border backdrop-blur-xl shadow-2xl">
+          {mfa ? (
+            <form onSubmit={handleMfa} className="space-y-4">
+              <label className="text-sm font-medium text-foreground/70 block">Authenticator code</label>
+              <input value={totpCode} onChange={(e) => setTotpCode(e.target.value)} required minLength={6} inputMode="numeric" autoComplete="one-time-code" className="w-full px-4 py-2.5 rounded-xl bg-background border border-border tracking-widest" />
+              {error && <div className="text-sm text-red-400">{error}</div>}
+              <button type="submit" disabled={loading} className="w-full px-4 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50">Verify</button>
+            </form>
+          ) : (
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label htmlFor="admin-email" className="text-sm font-medium text-foreground/70 mb-1.5 block">Email</label>
@@ -126,6 +168,7 @@ export default function AdminLoginPage() {
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
+          )}
           {needsSetup && (
             <div className="mt-5 pt-5 border-t border-border text-center">
               <p className="text-sm text-muted-foreground mb-3">No admin account found yet?</p>

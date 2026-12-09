@@ -12,6 +12,7 @@ export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'api-keys'>('profile');
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [passkeys, setPasskeys] = useState<{ id: string; friendly_name?: string; created_at: string }[]>([]);
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
   const [totpUri, setTotpUri] = useState<string | null>(null);
   const [totpSecret, setTotpSecret] = useState<string | null>(null);
@@ -96,6 +97,13 @@ export default function ProfilePage() {
         } catch (err) {
           console.warn('mfa listFactors:', err);
         }
+
+        try {
+          const listed = await supabase.auth.passkey.list();
+          if (!listed.error && Array.isArray(listed.data)) setPasskeys(listed.data);
+        } catch (err) {
+          console.warn('passkey list:', err);
+        }
       } catch (e) {
         console.error('Error fetching profile:', e);
       } finally {
@@ -153,6 +161,43 @@ export default function ProfilePage() {
       setToast({ type: 'error', message: e?.message || 'Invalid TOTP code. Try again.' });
     } finally {
       setVerifyingMfa(false);
+    }
+  };
+
+  const handleRegisterPasskey = async () => {
+    setEnrollingMfa(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.registerPasskey();
+      if (error) throw error;
+      const listed = await supabase.auth.passkey.list();
+      if (!listed.error && Array.isArray(listed.data)) setPasskeys(listed.data);
+      setToast({ type: 'success', message: 'Passkey saved on this account. You can use it on the sign-in page.' });
+    } catch (e) {
+      setToast({
+        type: 'error',
+        message: e instanceof Error ? e.message : 'Passkey registration was refused. The auth service must allow passkeys for this site.',
+      });
+    } finally {
+      setEnrollingMfa(false);
+    }
+  };
+
+  const handleDeletePasskey = async (passkeyId: string) => {
+    setEnrollingMfa(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.passkey.delete({ passkeyId });
+      if (error) throw error;
+      setPasskeys((rows) => rows.filter((row) => row.id !== passkeyId));
+      setToast({ type: 'success', message: 'Passkey removed from this account.' });
+    } catch (e) {
+      setToast({
+        type: 'error',
+        message: e instanceof Error ? e.message : 'That passkey could not be removed.',
+      });
+    } finally {
+      setEnrollingMfa(false);
     }
   };
 
@@ -450,6 +495,24 @@ export default function ProfilePage() {
                     </button>
                   )}
                 </div>
+                <button
+                  type="button"
+                  onClick={handleRegisterPasskey}
+                  disabled={enrollingMfa}
+                  className="v4-btn-secondary py-2 px-4 text-sm disabled:opacity-50"
+                >
+                  Add a passkey
+                </button>
+                {passkeys.length > 0 && (
+                  <ul className="space-y-2 text-sm">
+                    {passkeys.map((row) => (
+                      <li key={row.id} className="flex items-center justify-between gap-3">
+                        <span className="min-w-0 break-all">{row.friendly_name || 'Passkey'} · {new Date(row.created_at).toLocaleDateString()}</span>
+                        <button type="button" disabled={enrollingMfa} onClick={() => handleDeletePasskey(row.id)} className="text-xs text-red-500">Remove</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
                 {totpUri && !mfaEnabled && (
                   <div className="border border-hairline rounded-lg p-4 bg-ink space-y-4">

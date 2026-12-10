@@ -268,7 +268,7 @@ export async function middleware(request: NextRequest) {
 
   if (pathname.startsWith('/admin/login') && user && isStaffAdmin(user)) {
     return NextResponse.redirect(
-      buildPublicRedirectUrl('/admin/overview/', request.headers, request.url, '/admin/overview/')
+      buildPublicRedirectUrl('/admin/backend/', request.headers, request.url, '/admin/backend/')
     )
   }
 

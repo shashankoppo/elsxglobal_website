@@ -18,7 +18,7 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { CONTACT } from '@/lib/contact';
 
 export type Tab =
-  | 'overview' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets'
+  | 'overview' | 'backend' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets'
   | 'invoices' | 'leads' | 'payments' | 'billing' | 'emails' | 'settings-payment'
   | 'settings-provisioning' | 'settings-site' | 'settings-platform' | 'settings-integrations' | 'settings-nodes'
   | 'cloud' | 'approval-queue' | 'actions' | 'activity' | 'ai-governance' | 'security'
@@ -46,6 +46,7 @@ export const navSections: { label: string; items: { id: Tab; link: string; label
     label: 'Main',
     items: [
       { id: 'overview', link: '/admin/overview/', label: 'Overview', icon: LayoutDashboard },
+      { id: 'backend', link: '/admin/backend/', label: 'Backend', icon: LayoutDashboard },
       { id: 'orders', link: '/admin/orders/', label: 'Orders', icon: CreditCard, badge: 0 },
       { id: 'services', link: '/admin/services/', label: 'Services', icon: Server, badge: 0 },
     ],

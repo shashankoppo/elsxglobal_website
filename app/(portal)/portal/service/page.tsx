@@ -90,17 +90,23 @@ export default function ServicesManagementPage() {
 
       let dbServices: ServiceItem[] = [];
       if (user) {
+        const purchasesRes = await fetch('/api/portal/purchases');
+        const purchases = purchasesRes.ok ? await purchasesRes.json().catch(() => ({})) : {};
         const [{ data }, { data: orders }] = await Promise.all([
-          supabase
-            .from('hosting_services')
-            .select('*')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false }),
-          supabase
-            .from('hosting_orders')
-            .select('id, plan_name, plan_tier, status, domain, total, created_at, billing_cycle, server_location')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false }),
+          Array.isArray(purchases.services)
+            ? Promise.resolve({ data: purchases.services })
+            : supabase
+                .from('hosting_services')
+                .select('*')
+                .eq('user_id', user.id)
+                .order('created_at', { ascending: false }),
+          Array.isArray(purchases.orders)
+            ? Promise.resolve({ data: purchases.orders })
+            : supabase
+                .from('hosting_orders')
+                .select('id, plan_name, plan_tier, status, domain, total, created_at, billing_cycle')
+                .eq('user_id', user.id)
+                .order('created_at', { ascending: false }),
         ]);
         if (data) dbServices = data as ServiceItem[];
         const linked = new Set(dbServices.map((s) => (s as { order_id?: string }).order_id).filter(Boolean));

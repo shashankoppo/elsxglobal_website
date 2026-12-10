@@ -37,21 +37,22 @@ export default function PortalDashboardPage() {
 
       let s, inv, t;
       try {
+        const purchasesRes = await fetch('/api/portal/purchases');
+        const purchases = purchasesRes.ok ? await purchasesRes.json().catch(() => ({})) : {};
         [s, inv, t] = await Promise.all([
-          supabase.from('hosting_services').select('*').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(20),
-          supabase.from('hosting_invoices').select('*, hosting_orders(*)').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(5),
+          Array.isArray(purchases.services)
+            ? Promise.resolve({ data: purchases.services })
+            : supabase.from('hosting_services').select('*').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(20),
+          Array.isArray(purchases.invoices)
+            ? Promise.resolve({ data: purchases.invoices })
+            : supabase.from('hosting_invoices').select('*').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(5),
           supabase.from('support_tickets').select('*').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(5),
         ]);
-        const { data: openOrders } = await supabase
-          .from('hosting_orders')
-          .select('id, plan_name, status, domain, created_at')
-          .eq('user_id', authData.user.id)
-          .order('created_at', { ascending: false })
-          .limit(10);
+        const openOrders = Array.isArray(purchases.orders) ? purchases.orders : [];
         const serviceOrderIds = new Set((s.data || []).map((row: { order_id?: string }) => row.order_id).filter(Boolean));
-        const orderCards = (openOrders || [])
-          .filter((o: { id: string; status: string }) => !serviceOrderIds.has(o.id) && !['cancelled', 'refunded'].includes(o.status))
-          .map((o: { id: string; plan_name: string; status: string; domain?: string; created_at: string }) => ({
+        const orderCards = (openOrders as Array<{ id: string; status: string; plan_name: string; domain?: string; created_at: string }>)
+          .filter((o) => !serviceOrderIds.has(o.id) && !['cancelled', 'refunded'].includes(o.status))
+          .map((o) => ({
             id: o.id,
             plan_name: o.plan_name,
             status: o.status,

@@ -82,9 +82,15 @@ export function CustomerLedger() {
       }
 
       const nextErrors: string[] = [];
+      const purchasesRes = await fetch('/api/portal/purchases');
+      const purchases = purchasesRes.ok ? await purchasesRes.json().catch(() => ({})) : {};
       const [orderRes, invoiceRes, usageRes, walletRes, subRes, notesRes] = await Promise.all([
-        supabase.from('hosting_orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
-        supabase.from('hosting_invoices').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+        Array.isArray(purchases.orders)
+          ? Promise.resolve({ data: purchases.orders, error: null })
+          : supabase.from('hosting_orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+        Array.isArray(purchases.invoices)
+          ? Promise.resolve({ data: purchases.invoices, error: null })
+          : supabase.from('hosting_invoices').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
         supabase.from('usage_records').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(20),
         supabase.from('credit_balances').select('balance_paise, lifetime_credited_paise').eq('user_id', user.id).maybeSingle(),
         supabase.from('subscriptions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),

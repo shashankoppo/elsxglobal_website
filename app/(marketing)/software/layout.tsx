@@ -7,6 +7,8 @@ export const metadata: Metadata = buildMetadata({
   description: seoServices.software.description,
   path: '/software',
   keywords: seoServices.software.keywords,
+  hashtagTopics: ['software', 'ai'],
+  includeHashtagsInSocial: true,
 });
 
 export default function SoftwareLayout({ children }: { children: React.ReactNode }) {

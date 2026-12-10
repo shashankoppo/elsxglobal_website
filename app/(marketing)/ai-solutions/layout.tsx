@@ -6,6 +6,8 @@ export const metadata: Metadata = buildMetadata({
   title: seoServices.ai.title,
   description: seoServices.ai.description,
   path: '/ai-solutions',
+  hashtagTopics: ['ai', 'software'],
+  includeHashtagsInSocial: true,
   keywords: seoServices.ai.keywords,
 });
 

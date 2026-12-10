@@ -51,7 +51,7 @@ export const defaultOrganization = {
   alternateName: 'EvolucentSphere Global',
   url: BASE_URL,
   logo: `${BASE_URL}/logo.png`,
-  description: 'ELSxGlobal by EvolucentSphere Pvt. Ltd. — enterprise transformation ecosystem spanning AI, BPO, KPO, consultancy, and VaultHost cloud. Offices in Jabalpur, Indore, Pune, Eindhoven, and Chicago.',
+  description: 'ELSxGlobal by EvolucentSphere Pvt. Ltd. — enterprise transformation ecosystem spanning AI, BPO, KPO, consultancy, and VaultHost cloud. Offices across India and Dubai.',
   foundingDate: '2020-01-01',
   parentOrganization: {
     '@type': 'Organization',
@@ -268,16 +268,13 @@ export function createMetadata(config: SEOPageConfig): Metadata {
       'business:contact_data:phone_number': CONTACT.phone.primary,
       'business:contact_data:email': CONTACT.email.general,
     },
-    ...(config.type === 'article' && {
-      verification: {
-        google: 'your-google-verification-code',
-        yandex: 'your-yandex-verification',
-        yahoo: 'your-yahoo-verification',
-        other: {
-          me: [CONTACT.email.general],
-        },
-      },
-    }),
+    ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+      ? {
+          verification: {
+            google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+          },
+        }
+      : {}),
   };
 }
 
@@ -447,64 +444,64 @@ export function createSchemaMarkup(config: SEOPageConfig): string[] {
 export const services = {
   software: {
     name: 'Custom Software Development',
-    title: "India's Best Custom Software Development Company | ELSxGlobal",
-    description: "India's best custom software development company. We build enterprise-grade web apps, mobile apps, and API solutions for India's top businesses. Trusted by 500+ enterprises across Mumbai, Bangalore, and Delhi.",
-    keywords: ['custom software development India', 'enterprise software development Mumbai', 'web application development', 'mobile app development India', 'API development services', 'enterprise software solutions', 'software development company Bangalore', "India's best software company"],
+    title: 'Custom Software Development Company | ELSxGlobal',
+    description: 'Enterprise-grade web apps, mobile apps, and API platforms for Indian and global businesses. Built by EvolucentSphere engineering teams.',
+    keywords: ['custom software development India', 'enterprise software development Mumbai', 'web application development', 'mobile app development India', 'API development services', 'enterprise software solutions', 'software development company Bangalore'],
     path: '/software',
   },
   website: {
     name: 'Website Development',
-    title: "India's Best Website Development Company | ELSxGlobal",
-    description: "India's best website development company. High-performance, SEO-optimized websites and e-commerce platforms. Corporate websites, online stores, and web applications built with Next.js and React.",
-    keywords: ['website development company India', 'e-commerce development Mumbai', 'corporate website development', 'WordPress development India', 'Next.js development', 'web design company Bangalore', 'e-commerce website development', "India's best website development"],
+    title: 'Website Development Company | ELSxGlobal',
+    description: 'High-performance, SEO-ready websites and e-commerce platforms. Corporate sites and web apps built with Next.js and React.',
+    keywords: ['website development company India', 'e-commerce development Mumbai', 'corporate website development', 'WordPress development India', 'Next.js development', 'web design company Bangalore', 'e-commerce website development'],
     path: '/website-development',
   },
   ai: {
     name: 'AI & Machine Learning Solutions',
-    title: "India's Best AI & Machine Learning Solutions | ELSxGlobal",
-    description: "India's best AI and machine learning solutions provider. Predictive analytics, NLP, computer vision, and custom AI models for business intelligence. Top AI consulting in Mumbai and Bangalore.",
-    keywords: ['AI solutions India', 'machine learning services', 'predictive analytics', 'NLP services India', 'computer vision solutions', 'AI consulting Mumbai', 'business intelligence AI', "India's best AI company"],
+    title: 'AI & Machine Learning Solutions | ELSxGlobal',
+    description: 'Predictive analytics, NLP, computer vision, and custom AI models for enterprise intelligence — delivered from India with global reach.',
+    keywords: ['AI solutions India', 'machine learning services', 'predictive analytics', 'NLP services India', 'computer vision solutions', 'AI consulting Mumbai', 'business intelligence AI'],
     path: '/ai-solutions',
   },
   cloud: {
     name: 'Cloud Infrastructure & Migration',
-    title: "India's Best Cloud Infrastructure & Migration Services | ELSxGlobal",
-    description: "India's best cloud infrastructure and migration services. Enterprise cloud architecture, AWS, Azure, and GCP solutions with DevOps, CI/CD, and infrastructure as code. Top cloud consulting in India.",
-    keywords: ['cloud migration services India', 'AWS consulting Mumbai', 'Azure migration services', 'DevOps consulting India', 'infrastructure as code', 'cloud architecture services', 'GCP consulting', "India's best cloud services"],
+    title: 'Cloud Infrastructure & Migration Services | ELSxGlobal',
+    description: 'Enterprise cloud architecture, multi-cloud migration, DevOps, CI/CD, and infrastructure as code — plus VaultHost India-first hosting.',
+    keywords: ['cloud migration services India', 'AWS consulting Mumbai', 'Azure migration services', 'DevOps consulting India', 'infrastructure as code', 'cloud architecture services', 'GCP consulting'],
     path: '/cloud',
   },
   erp: {
     name: 'ERP & CRM Implementation',
-    title: "India's Best ERP & CRM Implementation Services | ELSxGlobal",
-    description: "India's best ERP and CRM implementation services. Odoo, Salesforce, and custom solutions. Business process automation and digital transformation for India's top enterprises.",
-    keywords: ['ERP implementation India', 'Odoo implementation Mumbai', 'CRM implementation services', 'Salesforce consulting India', 'business process automation', 'digital transformation ERP', "India's best ERP implementation"],
+    title: 'ERP & CRM Implementation Services | ELSxGlobal',
+    description: 'Odoo, Salesforce, and custom ERP/CRM implementation with process automation for Indian and global enterprises.',
+    keywords: ['ERP implementation India', 'Odoo implementation Mumbai', 'CRM implementation services', 'Salesforce consulting India', 'business process automation', 'digital transformation ERP'],
     path: '/erp-crm',
   },
   cybersecurity: {
     name: 'Cybersecurity Solutions',
-    title: "India's Best Cybersecurity Solutions | ELSxGlobal",
-    description: "India's best cybersecurity solutions. Enterprise security audits, penetration testing, SOC services, and compliance consulting. Top cybersecurity firm in Mumbai and Bangalore.",
-    keywords: ['cybersecurity services India', 'penetration testing Mumbai', 'security audit services', 'compliance consulting India', 'SOC services', 'cybersecurity consulting Bangalore', "India's best cybersecurity company"],
+    title: 'Cybersecurity Solutions | ELSxGlobal',
+    description: 'Security audits, penetration testing, SOC services, and compliance consulting for enterprise workloads.',
+    keywords: ['cybersecurity services India', 'penetration testing Mumbai', 'security audit services', 'compliance consulting India', 'SOC services', 'cybersecurity consulting Bangalore'],
     path: '/cybersecurity',
   },
   digitalMarketing: {
     name: 'Digital Marketing Services',
-    title: "India's Best Digital Marketing Agency | ELSxGlobal",
-    description: "India's best digital marketing agency. Results-driven SEO, PPC, social media, content marketing, and performance marketing for Indian businesses. Top digital marketing in Mumbai.",
-    keywords: ['digital marketing agency India', 'SEO services Mumbai', 'PPC management India', 'social media marketing', 'content marketing services', 'performance marketing', 'search engine optimization', "India's best digital marketing"],
+    title: 'Digital Marketing Agency | ELSxGlobal',
+    description: 'SEO, PPC, social, content, and performance marketing for Indian businesses — measured, not hyped.',
+    keywords: ['digital marketing agency India', 'SEO services Mumbai', 'PPC management India', 'social media marketing', 'content marketing services', 'performance marketing', 'search engine optimization'],
     path: '/digital-marketing',
   },
   bpo: {
     name: 'Business Process Outsourcing',
-    title: "India's Best BPO & KPO Services | ELSxGlobal",
-    description: "India's best BPO and KPO services. Data processing, customer support, research, and back-office operations for Indian and global enterprises. Top outsourcing partner in India.",
-    keywords: ['BPO services India', 'KPO services Mumbai', 'business process outsourcing', 'data processing services', 'customer support outsourcing', 'back office operations India', "India's best BPO"],
+    title: 'BPO & KPO Services | ELSxGlobal',
+    description: 'Data processing, customer support, research, and back-office operations for Indian and global enterprises.',
+    keywords: ['BPO services India', 'KPO services Mumbai', 'business process outsourcing', 'data processing services', 'customer support outsourcing', 'back office operations India'],
     path: '/bpo-kpo',
   },
   vaulthost: {
     name: 'VaultHost - Managed Hosting',
-    title: "India's Best Managed Hosting & Cloud Infrastructure | VaultHost",
-    description: "India's best managed hosting and cloud infrastructure. Dedicated servers, VPS, cloud hosting, and managed WordPress hosting. Enterprise-grade hosting from Rs 99/mo.",
+    title: 'Managed Hosting & Cloud Infrastructure | VaultHost',
+    description: 'Premium VaultHost managed hosting — VPS, dedicated, cloud, and WordPress with INR+GST billing and local engineering support.',
     keywords: ['managed hosting India', 'cloud hosting Mumbai', 'dedicated server hosting', 'VPS hosting India', 'managed WordPress hosting', 'enterprise hosting solutions', 'VaultHost cloud India'],
     path: '/vaulthost',
   },

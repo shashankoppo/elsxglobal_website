@@ -11,6 +11,8 @@ import {
   ENTERPRISE_MENU, VAULTHOST_MENU, INDUSTRIES_MENU, COMPANY_MENU,
 } from '@/lib/nav-config';
 import { CONTACT } from '@/lib/contact';
+import { HashtagRail } from '@/components/seo/HashtagRail';
+import { AnimatedIcon } from '@/components/seo/AnimatedIcon';
 
 function FooterLink({ href, label }: { href: string; label: string }) {
   const isExternal = href.startsWith('http');
@@ -221,20 +223,24 @@ export function EnterpriseFooterV4() {
           </div>
         </div>
 
+        <div className="mt-8 pt-6 v4-hr">
+          <HashtagRail topics={['software', 'hosting', 'ai']} className="mb-6" />
+        </div>
+
         {/* Social + Bottom */}
-        <div className="mt-8 pt-6 v4-hr flex flex-col-reverse sm:flex-row items-center sm:items-start justify-between gap-4">
+        <div className="mt-2 flex flex-col-reverse sm:flex-row items-center sm:items-start justify-between gap-4">
           <p className="text-xs text-text-muted-v4 text-center sm:text-left">
             &copy; {new Date().getFullYear()} ELSxGlobal, a division of EvolucentSphere Pvt. Ltd. All rights reserved.
           </p>
           <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-start">
-            <a href="https://twitter.com/elsxglobal" target="_blank" rel="noopener noreferrer" className="flex h-8 w-8 items-center justify-center rounded-chip border border-hairline bg-ink-surface-2 text-text-muted-v4 hover:text-signal hover:border-hairline-2 transition-colors">
-              <Twitter className="h-4 w-4" />
+            <a href={CONTACT.social.twitter} target="_blank" rel="noopener noreferrer" aria-label="ELSxGlobal on X" className="flex h-8 w-8 items-center justify-center rounded-chip border border-hairline bg-ink-surface-2 text-text-muted-v4 hover:text-signal hover:border-hairline-2 transition-colors">
+              <AnimatedIcon icon={Twitter} className="h-4 w-4" />
             </a>
-            <a href="https://linkedin.com/company/elsxglobal" target="_blank" rel="noopener noreferrer" className="flex h-8 w-8 items-center justify-center rounded-chip border border-hairline bg-ink-surface-2 text-text-muted-v4 hover:text-signal hover:border-hairline-2 transition-colors">
-              <Linkedin className="h-4 w-4" />
+            <a href={CONTACT.social.linkedin} target="_blank" rel="noopener noreferrer" aria-label="ELSxGlobal on LinkedIn" className="flex h-8 w-8 items-center justify-center rounded-chip border border-hairline bg-ink-surface-2 text-text-muted-v4 hover:text-signal hover:border-hairline-2 transition-colors">
+              <AnimatedIcon icon={Linkedin} className="h-4 w-4" />
             </a>
-            <a href="https://github.com/elsxglobal" target="_blank" rel="noopener noreferrer" className="flex h-8 w-8 items-center justify-center rounded-chip border border-hairline bg-ink-surface-2 text-text-muted-v4 hover:text-signal hover:border-hairline-2 transition-colors">
-              <Github className="h-4 w-4" />
+            <a href={CONTACT.social.github} target="_blank" rel="noopener noreferrer" aria-label="ELSxGlobal on GitHub" className="flex h-8 w-8 items-center justify-center rounded-chip border border-hairline bg-ink-surface-2 text-text-muted-v4 hover:text-signal hover:border-hairline-2 transition-colors">
+              <AnimatedIcon icon={Github} className="h-4 w-4" />
             </a>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs text-text-muted-v4 justify-center sm:justify-start">

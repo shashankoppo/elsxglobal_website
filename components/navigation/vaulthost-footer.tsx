@@ -1,12 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { Twitter, Linkedin, Github, Mail, MapPin, Phone, ArrowRight, CheckCircle2 } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Server,
+  Mail,
+  MapPin,
+  Phone,
+  Twitter,
+  Linkedin,
+  Github,
+} from 'lucide-react';
 import { VaultHostLogo } from '@/components/ui/logo';
 import { VAULTHOST_MENU } from '@/lib/nav-config';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { CONTACT } from '@/lib/contact';
+import { HashtagRail } from '@/components/seo/HashtagRail';
+import { AnimatedIcon } from '@/components/seo/AnimatedIcon';
 
 function FooterLink({ href, label }: { href: string; label: string }) {
   const isExternal = href.startsWith('http');
@@ -63,8 +75,13 @@ export function VaultHostFooter() {
               <VaultHostLogo />
             </Link>
             <p className="text-sm text-text-secondary-v4 max-w-sm mb-4 leading-relaxed">
-              Enterprise-grade cloud infrastructure with 38 global edge nodes, AI-Ops automation, and zero-trust security.
+              Premium India-first cloud infrastructure with INR+GST billing, local engineering support, and honest capacity claims.
             </p>
+            <div className="flex items-center gap-2 mb-4 text-signal">
+              <AnimatedIcon icon={Server} className="h-5 w-5" label="VaultHost" />
+              <span className="text-xs font-semibold tracking-wide">VaultHost Cloud</span>
+            </div>
+            <HashtagRail topics={['hosting', 'devops', 'security']} className="mb-4" />
 
             {/* Newsletter */}
             <form onSubmit={handleSubscribe} className="max-w-sm mb-4">

@@ -38,12 +38,40 @@ export async function POST(request: Request) {
 
   try {
     if (action === 'invite') {
+      const orgId = String(body.org_id || '')
+      const { canInviteToOrg } = await import('@/lib/orgs')
+      const allowed = await canInviteToOrg(admin, orgId, auth.userId)
+      if (!allowed) {
+        return err('FORBIDDEN', 'Only org owners/operators/billing can invite', { status: 403 })
+      }
       const member = await inviteOrgMember(admin, {
-        orgId: String(body.org_id || ''),
+        orgId,
         email: String(body.email || ''),
         role: String(body.role || 'viewer') as 'owner' | 'operator' | 'billing' | 'viewer',
         invitedBy: auth.userId,
       })
+      const inviteEmail = String(body.email || '').trim().toLowerCase()
+      if (inviteEmail) {
+        const { emitMailEvent } = await import('@/lib/mail')
+        void emitMailEvent('org_invite', {
+          to: inviteEmail,
+          subject: 'You were added to an ELSxGlobal organization',
+          message:
+            'A teammate invited you to an agency organization. Sign in to Portal → Agency / Org to see shared seats.',
+          href: '/portal/organization',
+        })
+        const { notifyUser } = await import('@/lib/notifications')
+        if (member?.user_id) {
+          void notifyUser({
+            userId: String(member.user_id),
+            type: 'system',
+            title: 'Organization invite',
+            message: 'You were added to an agency organization.',
+            href: '/portal/organization',
+            severity: 'info',
+          })
+        }
+      }
       return ok({ member })
     }
 

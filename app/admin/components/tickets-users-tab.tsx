@@ -134,6 +134,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
     await updateService(editingService.id as string, {
       status: editingService.status,
       renewal_date: editingService.renewal_date,
+      next_renewal_at: editingService.renewal_date,
       hostname: editingService.hostname,
       ip_address: editingService.ip_address,
       ipv6_address: editingService.ipv6_address,
@@ -148,6 +149,36 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
       manual_setup_notes: editingService.manual_setup_notes,
     });
     setEditingService(null);
+    setSaving(false);
+  };
+
+  const deliverCredentials = async () => {
+    if (!editingService) return;
+    setSaving(true);
+    const res = await adminFetch('deliver-credentials', {
+      serviceId: editingService.id,
+      hostname: editingService.hostname,
+      ip_address: editingService.ip_address,
+      ipv6_address: editingService.ipv6_address,
+      username: editingService.username,
+      password: editingService.password,
+      ssh_port: editingService.ssh_port,
+      web_console_url: editingService.web_console_url,
+      control_panel_url: editingService.control_panel_url,
+      os_template: editingService.os_template,
+      manual_setup_notes: editingService.manual_setup_notes,
+      order_id: editingService.order_id,
+      provisioning_mode: editingService.provisioning_mode || 'manual',
+    });
+    if (res.ok) {
+      showToast('success', 'Credentials delivered — customer emailed + notified');
+      setEditingService(null);
+      fetchServices();
+      onRefresh();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      showToast('error', err.error || 'Credential delivery failed');
+    }
     setSaving(false);
   };
 
@@ -403,7 +434,15 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               </div>
             </div>
 
-            <div className="mt-4 pt-4 border-t border-border/50 flex justify-end">
+            <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
+              <button
+                onClick={deliverCredentials}
+                disabled={saving}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-emerald-600 text-white text-[12px] font-medium hover:bg-emerald-600/90 disabled:opacity-50 transition-colors"
+                title="Marks ready, builds Guacamole URL, emails + notifies customer"
+              >
+                {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <KeyRound className="h-3 w-3" />} Deliver credentials
+              </button>
               <button onClick={saveServiceEdit} disabled={saving} className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors min-w-[120px]">
                 {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />} Save Changes
               </button>
@@ -858,6 +897,15 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
   actionLoading: string | null; updateTicketStatus: (id: string, s: string, extra?: Record<string, string>) => void; admin: { email: string; name: string } | null; showToast: (t: 'success' | 'error', m: string) => void; statusColors: Record<string, string>;
 }) {
   const [expandedTicket, setExpandedTicket] = useState<string | null>(null);
+  const [macros, setMacros] = useState<{ id: string; title: string; body: string }[]>([]);
+  useEffect(() => {
+    void (async () => {
+      const res = await adminFetch('list-support-macros', {});
+      if (!res.ok) return;
+      const json = await res.json().catch(() => ({}));
+      setMacros(Array.isArray(json.macros) ? json.macros.filter((m: { active?: boolean }) => m.active !== false) : []);
+    })();
+  }, []);
   const [ticketReplies, setTicketReplies] = useState<Record<string, unknown>[]>([]);
   const [replyText, setReplyText] = useState('');
   const [replyLoading, setReplyLoading] = useState(false);
@@ -1040,6 +1088,22 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                       </div>
                     )) : <p className="text-[11px] text-muted-foreground text-center py-3">No replies yet.</p>}
                   </div>
+                  {macros.length > 0 && (
+                    <select
+                      className="w-full px-2 py-1.5 rounded-md bg-background border border-border text-[12px]"
+                      defaultValue=""
+                      onChange={(e) => {
+                        const m = macros.find((x) => x.id === e.target.value);
+                        if (m) setReplyText(m.body);
+                        e.target.value = '';
+                      }}
+                    >
+                      <option value="">Insert macro…</option>
+                      {macros.map((m) => (
+                        <option key={m.id} value={m.id}>{m.title}</option>
+                      ))}
+                    </select>
+                  )}
                   <div className="flex gap-2">
                     <input type="text" value={replyText} onChange={(e) => setReplyText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && sendTicketReply(ticket.id as string)} placeholder="Type reply..." className="flex-1 px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
                     <button onClick={() => sendTicketReply(ticket.id as string)} disabled={replyLoading || !replyText.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">

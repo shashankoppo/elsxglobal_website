@@ -61,12 +61,20 @@ export async function notifyUser(input: NotifyInput): Promise<NotifyResult> {
       input.type === 'security' ||
       (prefs.email_enabled && wantEmail)
 
+    let userEmail: string | undefined
+    let userPhone: string | undefined
+    if (allowEmail || prefs.push_enabled || prefs.sms_enabled) {
+      const { data: userRes } = await admin.auth.admin.getUserById(input.userId)
+      userEmail = userRes.user?.email || undefined
+      const meta = (userRes.user?.user_metadata || {}) as Record<string, unknown>
+      userPhone =
+        (typeof meta.phone === 'string' && meta.phone) ||
+        (typeof meta.phone_e164 === 'string' && meta.phone_e164) ||
+        undefined
+    }
+
     if (allowEmail && input.email?.event) {
-      let to = input.email.to
-      if (!to) {
-        const { data: userRes } = await admin.auth.admin.getUserById(input.userId)
-        to = userRes.user?.email || undefined
-      }
+      const to = input.email.to || userEmail
       if (to) {
         const { emitMailEvent } = await import('@/lib/mail')
         const result = await emitMailEvent(input.email.event, {
@@ -81,6 +89,21 @@ export async function notifyUser(input: NotifyInput): Promise<NotifyResult> {
         })
         emailed = Boolean(result.sent)
       }
+    }
+
+    if (prefs.push_enabled) {
+      const { sendWebPushToUser } = await import('@/lib/notifications/push')
+      void sendWebPushToUser(admin, input.userId, {
+        title: input.title,
+        body: input.message,
+        href: input.href,
+      })
+    }
+
+    if (prefs.sms_enabled) {
+      const phone = prefs.phone_e164 || userPhone
+      const { sendSmsIfConfigured } = await import('@/lib/notifications/push')
+      void sendSmsIfConfigured(phone, `${input.title}: ${input.message}`)
     }
 
     return { notificationId: data?.id ? String(data.id) : null, emailed }

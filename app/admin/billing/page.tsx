@@ -1191,11 +1191,36 @@ export default function AdminBillingPage() {
                 Export CSV
               </button>
               <button
-                onClick={() => showToast('Scheduled renewal email dispatched to all active subscribers')}
+                onClick={async () => {
+                  const res = await adminFetch('run-renewal-reminders', {});
+                  const json = await res.json().catch(() => ({}));
+                  if (res.ok) {
+                    showToast(
+                      `Renewal collector: scanned ${json.scanned ?? 0}, sent ${json.sent ?? 0}, skipped ${json.skipped ?? 0}`
+                    );
+                  } else {
+                    showToast(json.error || 'Renewal reminder run failed');
+                  }
+                }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-ink-surface border border-hairline hover:border-hairline-2 text-xs font-medium text-text-primary-v4 transition-colors"
               >
                 <Send className="w-3.5 h-3.5" />
                 Send Reminders
+              </button>
+              <button
+                onClick={async () => {
+                  const title = window.prompt('Offer title');
+                  const body = window.prompt('Offer body (shown in email + portal)');
+                  if (!title || !body) return;
+                  const res = await adminFetch('publish-offer', { title, body, href: '/vaulthost/pricing' });
+                  const json = await res.json().catch(() => ({}));
+                  if (res.ok) showToast(`Offer published — delivered ${json.delivered ?? 0}, skipped ${json.skipped ?? 0}`);
+                  else showToast(json.error || 'Offer publish failed');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-ink-surface border border-hairline hover:border-hairline-2 text-xs font-medium text-text-primary-v4 transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Publish offer
               </button>
             </div>
           </div>

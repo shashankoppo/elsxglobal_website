@@ -461,11 +461,14 @@ export async function POST(request: Request) {
       const { ticketId, status, priority, assigned_to, internal_notes, category } = payload;
       if (!ticketId) return NextResponse.json({ error: 'ticketId required' }, { status: 400 });
       const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      let justResolved = false;
       if (typeof status === 'string' && status.trim()) {
         updates.status = status.trim();
         const st = status.trim().toLowerCase();
         if (['resolved', 'closed'].includes(st)) {
           updates.resolved_at = new Date().toISOString();
+          updates.csat_requested_at = new Date().toISOString();
+          justResolved = true;
         }
         if (['open', 'pending', 'answered'].includes(st)) {
           updates.resolved_at = null;
@@ -482,7 +485,49 @@ export async function POST(request: Request) {
         .select('*')
         .maybeSingle();
       if (error) throw error;
+      if (justResolved && data?.user_id) {
+        const { data: owner } = await supabaseAdmin.auth.admin.getUserById(String(data.user_id));
+        const to = data.user_email || owner?.user?.email;
+        if (to) {
+          const { emitMailEvent } = await import('@/lib/mail');
+          void emitMailEvent('ticket_csat', {
+            to: String(to),
+            ticketId: String(ticketId),
+            subject: String(data.title || data.subject || 'Support ticket'),
+          });
+        }
+        const { notifyUser } = await import('@/lib/notifications');
+        void notifyUser({
+          userId: String(data.user_id),
+          type: 'support',
+          title: 'Rate your support experience',
+          message: 'Your ticket was resolved. A quick score helps us keep quality honest.',
+          href: `/portal/support`,
+          relatedType: 'ticket',
+          relatedId: String(ticketId),
+          severity: 'info',
+        });
+      }
       return NextResponse.json({ ok: true, data });
+    }
+
+    if (action === 'list-support-macros') {
+      const { listSupportMacros } = await import('@/lib/support/macros');
+      const macros = await listSupportMacros(supabaseAdmin, { includeInactive: true });
+      return NextResponse.json({ macros });
+    }
+
+    if (action === 'save-support-macro') {
+      const { upsertSupportMacro } = await import('@/lib/support/macros');
+      const macro = await upsertSupportMacro(supabaseAdmin, {
+        id: payload.id ? String(payload.id) : undefined,
+        title: String(payload.title || ''),
+        body: String(payload.body || ''),
+        category: payload.category ? String(payload.category) : null,
+        active: payload.active !== false,
+        createdBy: user?.id || null,
+      });
+      return NextResponse.json({ ok: true, macro });
     }
 
     if (action === 'get-invoices') {
@@ -1832,6 +1877,13 @@ export async function POST(request: Request) {
         updates.setup_status = 'ready';
         if (updates.status === undefined) updates.status = 'active';
       }
+      // Keep renewal columns synchronized for collectors + portal.
+      if (updates.renewal_date && updates.next_renewal_at === undefined) {
+        (updates as Record<string, unknown>).next_renewal_at = updates.renewal_date;
+      }
+      if (updates.next_renewal_at && updates.renewal_date === undefined) {
+        (updates as Record<string, unknown>).renewal_date = updates.next_renewal_at;
+      }
       const { error } = await supabaseAdmin.from('hosting_services').update(updates).eq('id', serviceId);
       if (error) {
         if (isPostgrestUnavailable(error)) {
@@ -2314,6 +2366,17 @@ export async function POST(request: Request) {
             controlPanelUrl: control_panel_url || null,
           });
         }
+        const { notifyUser } = await import('@/lib/notifications');
+        void notifyUser({
+          userId: String(resolvedUserId),
+          type: 'billing',
+          title: 'Service ready',
+          message: `${plan_name} credentials are available in your portal.`,
+          severity: 'success',
+          href: `/portal/service/${created?.id}`,
+          relatedType: 'service',
+          relatedId: String(created?.id || ''),
+        });
       }
 
       return NextResponse.json({ ok: true, service: created });
@@ -2643,6 +2706,10 @@ export async function POST(request: Request) {
         } catch {}
       }
 
+      const { mailTransportConfigured } = await import('@/lib/mail/transport');
+      const { guacamoleConfigured, guacamoleEmbedEnabled } = await import('@/lib/console/guacamole');
+      const { webPushConfigured } = await import('@/lib/notifications/push');
+
       return NextResponse.json({
         counts,
         backendsConfigured: {
@@ -2660,6 +2727,17 @@ export async function POST(request: Request) {
           workerd: Boolean(cfg.workerd_api_url || process.env.WORKERD_API_URL),
           namecheap: Boolean(cfg.namecheap_api_user),
           odoo: Boolean(cfg.odoo_url),
+          smtp: mailTransportConfigured(),
+          guacamole: guacamoleConfigured(),
+          guacamoleEmbed: guacamoleEmbedEnabled(),
+          webPush: webPushConfigured(),
+          twilioSms: Boolean(
+            process.env.TWILIO_ACCOUNT_SID &&
+              process.env.TWILIO_AUTH_TOKEN &&
+              process.env.TWILIO_FROM_NUMBER
+          ),
+          notificationCronHint:
+            'Daily POST /api/platform/notifications/collect via scripts/notification-collect.mjs',
         },
       });
     }

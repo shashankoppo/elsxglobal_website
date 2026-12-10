@@ -71,6 +71,18 @@ export const MAIL_EVENTS = {
     audience: 'customer',
     required: ['to', 'subject'] as const,
   },
+  org_invite: {
+    id: 'org_invite',
+    trigger: 'Organization owner invites a teammate with an existing portal account',
+    audience: 'customer',
+    required: ['to', 'subject'] as const,
+  },
+  ticket_csat: {
+    id: 'ticket_csat',
+    trigger: 'Support ticket resolved — ask for CSAT',
+    audience: 'customer',
+    required: ['to', 'ticketId', 'subject'] as const,
+  },
 } as const
 
 export type MailEventId = keyof typeof MAIL_EVENTS

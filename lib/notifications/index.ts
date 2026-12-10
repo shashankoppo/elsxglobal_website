@@ -5,4 +5,10 @@ export {
 } from '@/lib/notifications/preferences'
 export { runRenewalReminderCollector } from '@/lib/notifications/renewalReminders'
 export { publishPlatformOffer } from '@/lib/notifications/offers'
+export {
+  webPushConfigured,
+  getVapidPublicKey,
+  sendWebPushToUser,
+  sendSmsIfConfigured,
+} from '@/lib/notifications/push'
 export type { NotifyInput, NotificationType } from '@/lib/notifications/types'

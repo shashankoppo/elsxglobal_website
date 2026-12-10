@@ -222,6 +222,29 @@ export function renderMail(
       )
       return { subject, html, text }
     }
+    case 'org_invite': {
+      const subject = payload.subject || 'Organization invite'
+      const text = `${subject}\n\n${payload.message || ''}\n${payload.href || `${siteUrl()}/portal/organization`}`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Organization invite</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;white-space:pre-wrap;">${escapeHtml(payload.message || 'You were added to an agency organization.')}</p>
+         ${cta(payload.href || `${siteUrl()}/portal/organization`, 'Open organization')}`
+      )
+      return { subject, html, text }
+    }
+    case 'ticket_csat': {
+      const subject = `How did we do? — ${payload.subject || 'support ticket'}`
+      const text = `Your ticket ${payload.ticketId || ''} is resolved. Rate the experience at ${support}/${payload.ticketId || ''}`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Rate your support experience</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Your ticket is resolved. A quick score helps us keep SLA quality honest.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">${row('Ticket', payload.ticketId)}${row('Subject', payload.subject)}</table>
+         ${cta(`${support}/${payload.ticketId || ''}`, 'Submit feedback')}`
+      )
+      return { subject, html, text }
+    }
     default: {
       const subject = 'ELSxGlobal notification'
       return { subject, html: layout(subject, '<p>Notification</p>'), text: subject }

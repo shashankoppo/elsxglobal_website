@@ -13,6 +13,16 @@ function daysUntil(target: Date, from = new Date()): number {
   return Math.round((b - a) / (24 * 60 * 60 * 1000))
 }
 
+function coalesceRenewal(svc: {
+  next_renewal_at?: string | null
+  renewal_date?: string | null
+}): Date | null {
+  const raw = svc.next_renewal_at || svc.renewal_date
+  if (!raw) return null
+  const d = new Date(raw)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
 export type RenewalReminderResult = {
   scanned: number
   sent: number
@@ -22,6 +32,7 @@ export type RenewalReminderResult = {
 
 /**
  * Send portal + email reminders for services renewing in 7 / 3 / 1 days.
+ * Uses next_renewal_at with renewal_date fallback (aligned with portal/admin).
  * Idempotent via renewal_reminder_log (service_id, reminder_day).
  */
 export async function runRenewalReminderCollector(
@@ -31,30 +42,53 @@ export async function runRenewalReminderCollector(
 
   const horizon = new Date()
   horizon.setUTCDate(horizon.getUTCDate() + 8)
+  const horizonIso = horizon.toISOString()
 
-  const { data: services, error } = await admin
+  // Prefer next_renewal_at; also pick rows that only have renewal_date.
+  const { data: byNext, error: errNext } = await admin
     .from('hosting_services')
-    .select('id,user_id,plan_name,status,renewal_date')
+    .select('id,user_id,plan_name,status,renewal_date,next_renewal_at')
     .in('status', ['active', 'pending_provisioning'])
-    .not('renewal_date', 'is', null)
-    .lte('renewal_date', horizon.toISOString())
+    .not('next_renewal_at', 'is', null)
+    .lte('next_renewal_at', horizonIso)
     .limit(500)
 
-  if (error) {
-    console.error('[renewalReminders]', error.message)
+  const { data: byRenewal, error: errRenewal } = await admin
+    .from('hosting_services')
+    .select('id,user_id,plan_name,status,renewal_date,next_renewal_at')
+    .in('status', ['active', 'pending_provisioning'])
+    .is('next_renewal_at', null)
+    .not('renewal_date', 'is', null)
+    .lte('renewal_date', horizonIso)
+    .limit(500)
+
+  if (errNext || errRenewal) {
+    console.error('[renewalReminders]', errNext?.message || errRenewal?.message)
     result.failed += 1
     return result
   }
 
-  for (const svc of services || []) {
+  type SvcRow = {
+    id: string
+    user_id: string | null
+    plan_name: string | null
+    status: string | null
+    renewal_date: string | null
+    next_renewal_at: string | null
+  }
+  const map = new Map<string, SvcRow>()
+  for (const row of [...(byNext || []), ...(byRenewal || [])] as SvcRow[]) {
+    map.set(String(row.id), row)
+  }
+
+  for (const svc of map.values()) {
     result.scanned += 1
-    const renewRaw = svc.renewal_date
-    if (!renewRaw || !svc.user_id) {
+    if (!svc.user_id) {
       result.skipped += 1
       continue
     }
-    const renewAt = new Date(renewRaw)
-    if (Number.isNaN(renewAt.getTime())) {
+    const renewAt = coalesceRenewal(svc)
+    if (!renewAt) {
       result.skipped += 1
       continue
     }

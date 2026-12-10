@@ -50,6 +50,9 @@ CRON_CONTENT="# ================================================================
 # A-03: hourly storage/tunnel meter collectors (requires ADMIN_SECRET in environment)
 0 * * * * METER_COLLECT_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/meter-collect.mjs >> $LOG_DIR/meter-collect.log 2>&1
 
+# Daily renewal / offer notification collector at 06:15 UTC
+15 6 * * * NOTIFICATION_COLLECT_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/notification-collect.mjs >> $LOG_DIR/notification-collect.log 2>&1
+
 # Weekly safe Docker cleanup (Sunday 3:00 AM UTC — prunes dangling images & >7d cache only)
 0 3 * * 0 docker image prune -f >> $LOG_DIR/cleanup.log 2>&1 && docker builder prune -f --filter \"until=168h\" >> $LOG_DIR/cleanup.log 2>&1
 
@@ -66,6 +69,7 @@ info "Installed cron jobs:"
 info "  • Nightly DB backup at 2:00 AM UTC → $BACKUP_DIR/"
 info "  • Health monitor + auto-heal every 5 minutes → $LOG_DIR/health.log"
 info "  • Hourly meter collectors (storage/tunnel) → $LOG_DIR/meter-collect.log"
+info "  • Daily renewal notification collector (06:15 UTC) → $LOG_DIR/notification-collect.log"
 info "  • Weekly safe Docker image & build-cache cleanup (Sundays 3:00 AM UTC)"
 info "  • Monthly log rotation on 1st of each month"
 echo ""

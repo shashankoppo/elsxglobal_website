@@ -50,6 +50,7 @@ export async function POST(req: Request) {
       custom_vcpu,
       custom_ram,
       custom_storage,
+      org_id: requestedOrgId,
     } = parseResult.data;
 
     const supabaseUrl =
@@ -86,6 +87,19 @@ export async function POST(req: Request) {
     const pauseMessage = await newCustomerPurchaseBlock(supabaseDbEarly, authUser.id);
     if (pauseMessage) {
       return NextResponse.json({ error: pauseMessage, code: 'ONBOARDING_PAUSED' }, { status: 403 });
+    }
+
+    let resolvedOrgId: string | null = null;
+    if (requestedOrgId) {
+      try {
+        const { assertUserCanUseOrg } = await import('@/lib/orgs');
+        resolvedOrgId = await assertUserCanUseOrg(supabaseDbEarly, authUser.id, requestedOrgId);
+      } catch (e) {
+        return NextResponse.json(
+          { error: e instanceof Error ? e.message : 'Invalid organization for checkout' },
+          { status: 403 }
+        );
+      }
     }
 
     const supabaseDb = supabaseServiceKey
@@ -262,6 +276,7 @@ export async function POST(req: Request) {
       }),
       status: 'pending_payment',
       user_id: authUser.id,
+      org_id: resolvedOrgId,
     };
 
     let data: any = null;

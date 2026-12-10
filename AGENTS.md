@@ -353,6 +353,16 @@ Each item has a priority: P0 (fix before next deploy) | P1 (this sprint) | P2 (b
 | ~~A-05~~ | Customer 360 | Deep joins | Shipped — order tree + credit notes + org/IAM/reseller |
 | ~~A-06~~ | Credit notes | After exceptional refund | Shipped — invoice_id link + list-credit-notes |
 | ~~H-03~~ | Org IAM | Agency accounts | Shipped — organizations + members + portal/admin |
+| ~~N-01~~ | Renewals cron | Daily collector | Shipped — `notification-collect.mjs` + cron-setup + date coalesce |
+| ~~N-02~~ | Credential delivery UI | Admin deliver path | Shipped — Deliver credentials + mail/notify sync |
+| ~~N-03~~ | Support macros/CSAT | Ops templates + rating | Shipped — macros table + CSAT on resolve |
+| ~~N-04~~ | Web push / SMS | Channel completion | Shipped — VAPID/Twilio optional paths |
+
+### Ops still required on Coolify (not code)
+- Redeploy latest `main`; set SMTP on **auth** + **app**; `ENABLE_EMAIL_AUTOCONFIRM=false`
+- Host cron: `bash scripts/cron-setup.sh` (meter + daily notifications)
+- Optional: `GUACAMOLE_PUBLIC_URL`, `VAPID_*`, `TWILIO_*`
+- `npm run validate-prod` then `npm run smoke-test -- https://www.elsxglobal.com`
 
 ---
 

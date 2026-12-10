@@ -331,14 +331,17 @@ export async function fulfillOrder(
     if (!serviceId) {
       // Manual day-1: paid + pending_provisioning until admin delivers credentials.
       // Do not mark active until credentials exist (avoids empty "active" services).
+      const renewalIso = renewalDate.toISOString();
       const svcPayload = {
         user_id: order.user_id,
         order_id: orderId,
+        org_id: order.org_id || null,
         plan_name: order.plan_name,
         tier: order.plan_tier || 'cloud',
         billing_cycle: order.billing_cycle,
         status: 'pending_provisioning',
-        renewal_date: renewalDate.toISOString(),
+        renewal_date: renewalIso,
+        next_renewal_at: renewalIso,
         domain: order.domain || null,
         hostname: config.hostname || order.domain || null,
         os_template: config.os_selection || order.os_selection || 'ubuntu-22.04',

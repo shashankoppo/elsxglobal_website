@@ -287,8 +287,8 @@ export default function NotificationsPage() {
                   ['email_enabled', 'Email notifications'],
                   ['renewal_reminders_enabled', 'Renewal reminders'],
                   ['offers_enabled', 'Offers & notices'],
-                  ['sms_enabled', 'SMS alerts (not configured)'],
-                  ['push_enabled', 'Browser push (not configured)'],
+                  ['sms_enabled', 'SMS alerts (Twilio when configured)'],
+                  ['push_enabled', 'Browser push (VAPID when configured)'],
                 ] as const
               ).map(([key, label]) => (
                 <label key={key} className="flex items-center justify-between cursor-pointer group">
@@ -298,8 +298,43 @@ export default function NotificationsPage() {
                   <input
                     type="checkbox"
                     checked={prefs[key]}
-                    disabled={key === 'sms_enabled' || key === 'push_enabled'}
-                    onChange={(e) => savePrefs({ ...prefs, [key]: e.target.checked })}
+                    onChange={async (e) => {
+                      const next = { ...prefs, [key]: e.target.checked };
+                      await savePrefs(next);
+                      if (key === 'push_enabled' && e.target.checked) {
+                        try {
+                          const cfg = await fetch('/api/portal/push').then((r) => r.json());
+                          const publicKey = cfg?.data?.publicKey || cfg?.publicKey;
+                          if (!publicKey || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+                            return;
+                          }
+                          const reg = await navigator.serviceWorker.register('/sw-push.js').catch(() => null);
+                          if (!reg) return;
+                          const permission = await Notification.requestPermission();
+                          if (permission !== 'granted') return;
+                          const urlBase64ToUint8Array = (base64String: string) => {
+                            const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+                            const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+                            const raw = window.atob(base64);
+                            const out = new Uint8Array(raw.length);
+                            for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+                            return out;
+                          };
+                          const sub = await reg.pushManager.subscribe({
+                            userVisibleOnly: true,
+                            applicationServerKey: urlBase64ToUint8Array(String(publicKey)),
+                          });
+                          const json = sub.toJSON();
+                          await fetch('/api/portal/push', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(json),
+                          });
+                        } catch (err) {
+                          console.warn('Push subscribe failed', err);
+                        }
+                      }
+                    }}
                     className="accent-signal"
                   />
                 </label>
@@ -308,8 +343,8 @@ export default function NotificationsPage() {
 
             <div className="mt-6 pt-4 border-t border-hairline">
               <p className="text-[10px] text-text-muted-v4 leading-relaxed">
-                Critical security alerts are always sent via email regardless of preferences. SMS and
-                browser push require a provider — toggles are stored for when those ship.
+                Critical security alerts are always emailed. SMS needs Twilio env; browser push needs
+                VAPID keys on the app plus a service worker.
               </p>
             </div>
           </PanelCard>

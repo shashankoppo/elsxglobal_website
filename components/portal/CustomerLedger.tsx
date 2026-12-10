@@ -333,10 +333,26 @@ export function CustomerLedger() {
                   </p>
                   <p className="text-xs text-text-muted-v4 break-all">
                     {note.order_id ? `Order ${String(note.order_id)}` : 'No order id'}
+                    {note.invoice_id ? ` · Invoice ${String(note.invoice_id).slice(0, 8)}` : ''}
                     {note.refund_reference ? ` · Refund ${String(note.refund_reference)}` : ''}
                     {' · '}
                     {formatWhen(note.created_at)}
                   </p>
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    <a
+                      href={`/api/portal/credit-notes/${note.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-sm text-signal hover:underline"
+                    >
+                      Print / download statement
+                    </a>
+                    {note.invoice_id ? (
+                      <Link href={`/portal/invoice/${String(note.invoice_id)}`} className="text-sm text-signal hover:underline">
+                        Open linked invoice
+                      </Link>
+                    ) : null}
+                  </div>
                 </article>
               ))
             )}

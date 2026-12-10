@@ -39,7 +39,6 @@ const operationsNav = [
   { href: '/vaulthost/kb', label: 'Knowledge base', icon: Mail },
   { href: '/portal/partners', label: 'Partner programs', icon: Handshake },
   { href: '/portal/organization', label: 'Agency / Org', icon: Building2 },
-  { href: '/portal/organization', label: 'Agency / Org', icon: Building2 },
   { href: '/portal/reseller', label: 'Reseller console', icon: Handshake },
   { href: '/portal/company', label: 'Company seats', icon: Handshake },
   { href: '/portal/data-room', label: 'Data room', icon: Shield },

@@ -7,6 +7,7 @@ export type NotificationPreferences = {
   push_enabled: boolean
   offers_enabled: boolean
   renewal_reminders_enabled: boolean
+  phone_e164?: string | null
 }
 
 const DEFAULTS: Omit<NotificationPreferences, 'user_id'> = {
@@ -15,6 +16,7 @@ const DEFAULTS: Omit<NotificationPreferences, 'user_id'> = {
   push_enabled: false,
   offers_enabled: true,
   renewal_reminders_enabled: true,
+  phone_e164: null,
 }
 
 export async function getNotificationPreferences(
@@ -38,6 +40,7 @@ export async function getNotificationPreferences(
     push_enabled: Boolean(data.push_enabled),
     offers_enabled: data.offers_enabled !== false,
     renewal_reminders_enabled: data.renewal_reminders_enabled !== false,
+    phone_e164: data.phone_e164 ? String(data.phone_e164) : null,
   }
 }
 
@@ -55,6 +58,8 @@ export async function upsertNotificationPreferences(
     offers_enabled: patch.offers_enabled ?? current.offers_enabled,
     renewal_reminders_enabled:
       patch.renewal_reminders_enabled ?? current.renewal_reminders_enabled,
+    phone_e164:
+      patch.phone_e164 !== undefined ? patch.phone_e164 : current.phone_e164 || null,
     updated_at: new Date().toISOString(),
   }
   const { error } = await client.from('notification_preferences').upsert(next, {
@@ -68,5 +73,6 @@ export async function upsertNotificationPreferences(
     push_enabled: next.push_enabled,
     offers_enabled: next.offers_enabled,
     renewal_reminders_enabled: next.renewal_reminders_enabled,
+    phone_e164: next.phone_e164,
   }
 }

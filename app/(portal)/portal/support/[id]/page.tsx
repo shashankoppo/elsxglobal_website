@@ -18,6 +18,10 @@ export default function TicketDetailPage() {
   const [replyMessage, setReplyMessage] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
   const [user, setUser] = useState<any>(null);
+  const [csatScore, setCsatScore] = useState(5);
+  const [csatComment, setCsatComment] = useState('');
+  const [csatSaving, setCsatSaving] = useState(false);
+  const [csatDone, setCsatDone] = useState(false);
 
   useEffect(() => {
     async function loadTicket() {
@@ -78,6 +82,7 @@ export default function TicketDetailPage() {
         }
 
         setTicket(ticketData);
+        setCsatDone(Boolean(ticketData?.csat_score));
         setReplies(repliesData.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()));
       } catch (err: any) {
         console.error('Error loading ticket:', err);
@@ -253,6 +258,75 @@ export default function TicketDetailPage() {
               </button>
             </div>
           </form>
+        )}
+
+        {(['resolved', 'closed'].includes(String(ticket.status || '').toLowerCase()) || ticket.resolved_at) && (
+          <div className="v4-panel border border-hairline p-4 rounded-xl bg-ink-surface mt-4 space-y-3">
+            <h4 className="text-sm font-semibold text-text-primary-v4">Rate this support experience</h4>
+            {csatDone || ticket.csat_score ? (
+              <p className="text-xs text-text-secondary-v4">
+                Thanks — you rated this {ticket.csat_score || csatScore}/5.
+              </p>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setCsatScore(n)}
+                      className={`px-3 py-1.5 rounded-btn text-xs border ${
+                        csatScore === n
+                          ? 'border-signal bg-signal/10 text-signal'
+                          : 'border-hairline text-text-secondary-v4'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  value={csatComment}
+                  onChange={(e) => setCsatComment(e.target.value)}
+                  rows={2}
+                  placeholder="Optional comment"
+                  className="w-full bg-ink-surface-2 border border-hairline rounded-lg text-xs p-3 outline-none focus:border-signal"
+                />
+                <button
+                  type="button"
+                  disabled={csatSaving}
+                  onClick={async () => {
+                    setCsatSaving(true);
+                    try {
+                      const res = await fetch('/api/portal/support/csat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          ticket_id: id,
+                          score: csatScore,
+                          comment: csatComment || null,
+                        }),
+                      });
+                      if (res.ok) {
+                        setCsatDone(true);
+                        setTicket((t: Record<string, unknown> | null) =>
+                          t ? { ...t, csat_score: csatScore } : t
+                        );
+                      } else {
+                        const body = await res.json().catch(() => ({}));
+                        alert(body?.error?.message || body?.error || 'Could not save rating');
+                      }
+                    } finally {
+                      setCsatSaving(false);
+                    }
+                  }}
+                  className="v4-btn-secondary rounded-btn text-xs px-4 py-2 disabled:opacity-50"
+                >
+                  {csatSaving ? 'Saving…' : 'Submit score'}
+                </button>
+              </>
+            )}
+          </div>
         )}
       </motion.div>
     </motion.div>

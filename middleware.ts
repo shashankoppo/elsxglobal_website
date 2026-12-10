@@ -219,7 +219,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(redirectUrl)
   }
 
-  if (isPortalAuthRoute && user) {
+  // Recovery must stay on this page even after the reset link creates a session.
+  // Otherwise the new session is bounced to the portal and the form never appears.
+  if (isPortalAuthRoute && user && !pathname.startsWith('/portal/reset-password')) {
     const rawTarget = request.nextUrl.searchParams.get('redirect') || '/portal'
     // Guard against redirect loops (e.g. ?redirect=/portal/login)
     const isLoop =

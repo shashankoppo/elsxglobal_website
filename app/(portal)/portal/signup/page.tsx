@@ -27,6 +27,34 @@ function SignupContent() {
   const [resendIn, setResendIn] = useState(0);
 
   useEffect(() => {
+    const tokenHash = searchParams.get('token_hash');
+    const emailFromLink = searchParams.get('email');
+    const type = searchParams.get('type');
+    if (emailFromLink) setEmail(emailFromLink);
+    if (!tokenHash || (type !== 'signup' && type !== 'email')) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { error: verifyError } = await createClient().auth.verifyOtp({
+          token_hash: tokenHash,
+          type: type === 'email' ? 'email' : 'signup',
+        });
+        if (cancelled) return;
+        if (verifyError) {
+          setError(verifyError.message);
+          return;
+        }
+        window.location.href = redirect;
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Confirmation link was not accepted');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, redirect]);
+
+  useEffect(() => {
     let cancelled = false;
     fetch('/api/auth/mail-status')
       .then((r) => r.json())
@@ -118,11 +146,18 @@ function SignupContent() {
         setAwaitingCode(true);
         setResendIn(60);
         setSuccess(
-          `We sent a 6-digit code to ${email}. Check inbox and spam. The account is not signed in until that code is accepted.`
+          mailConfigured
+            ? `If mail is working, a 6-digit code is on its way to ${email}. Check inbox and spam. You are not signed in until that code is accepted. If nothing arrives within a minute, the send failed even though the account exists — use Resend.`
+            : `A code was requested for ${email}, but this server has not confirmed SMTP. If nothing arrives, mail is not configured.`
         );
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create account');
+      const message = err instanceof Error ? err.message : 'Failed to create account';
+      setError(
+        /504|timeout|gateway|fetch failed|network/i.test(message)
+          ? 'The mail server did not answer (504). The account was not confirmed and no code was delivered. Wait a minute and try again. If this keeps happening, SMTP on the auth service is down.'
+          : message
+      );
     } finally {
       setLoading(false);
     }

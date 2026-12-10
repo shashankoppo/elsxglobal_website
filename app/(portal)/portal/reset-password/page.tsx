@@ -47,10 +47,27 @@ function ResetPasswordContent() {
           return;
         }
 
-        if (tokenHash && (type === 'recovery' || type === 'email')) {
+        const otp = searchParams.get('token');
+        if (otp && type === 'recovery' && searchParams.get('email')) {
+          const { error: otpError } = await supabase.auth.verifyOtp({
+            email: searchParams.get('email') || '',
+            token: otp,
+            type: 'recovery',
+          });
+          if (otpError) throw otpError;
+          if (!cancelled) {
+            setHasSession(true);
+            setChecking(false);
+          }
+          window.history.replaceState({}, '', '/portal/reset-password');
+          return;
+        }
+
+        if (tokenHash && (type === 'recovery' || type === 'email' || type === 'signup')) {
+          const otpType = type === 'email' ? 'email' : type === 'signup' ? 'signup' : 'recovery';
           const { error: verifyError } = await supabase.auth.verifyOtp({
             token_hash: tokenHash,
-            type: type === 'email' ? 'email' : 'recovery',
+            type: otpType,
           });
           if (verifyError) throw verifyError;
           if (!cancelled) {

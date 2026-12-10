@@ -13,6 +13,7 @@ function ForgotPasswordContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+  const [code, setCode] = useState('');
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,7 +31,12 @@ function ForgotPasswordContent() {
       if (error) throw error;
       setSent(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to send reset email');
+      const message = err instanceof Error ? err.message : 'Failed to send reset email';
+      setError(
+        /504|timeout|gateway|fetch/i.test(message)
+          ? 'The mail server did not answer in time. Nothing was delivered. Wait a minute and try again.'
+          : message
+      );
     } finally {
       setLoading(false);
     }
@@ -50,16 +56,53 @@ function ForgotPasswordContent() {
 
         <div className="liquid-glass-strong rounded-2xl p-5 sm:p-8 w-full min-w-0">
           {sent ? (
-            <div className="text-center py-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-green-500/10 border border-green-500/20 mx-auto mb-4">
-                <CheckCircle2 className="h-7 w-7 text-green-500" />
+            <form
+              className="space-y-4"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setLoading(true);
+                setError('');
+                try {
+                  const { error: otpError } = await createClient().auth.verifyOtp({
+                    email,
+                    token: code.trim(),
+                    type: 'recovery',
+                  });
+                  if (otpError) throw otpError;
+                  router.push('/portal/reset-password');
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'That code was not accepted. Use the latest email.');
+                } finally {
+                  setLoading(false);
+                }
+              }}
+            >
+              <div className="text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-green-500/10 border border-green-500/20 mx-auto mb-4">
+                  <CheckCircle2 className="h-7 w-7 text-green-500" />
+                </div>
+                <h2 className="text-lg font-semibold mb-2">Enter the code from the email</h2>
+                <p className="text-sm text-muted-foreground mb-4">
+                  We asked the mail server to send a 6-digit code to <span className="font-medium text-foreground">{email}</span>. If it arrives, enter it here. The link in that email opens the new-password page directly.
+                </p>
               </div>
-              <h2 className="text-lg font-semibold mb-2">Check your email</h2>
-              <p className="text-sm text-muted-foreground mb-6">We sent a password reset link to <span className="font-medium text-foreground">{email}</span>. Click the link in the email to reset your password.</p>
-              <button onClick={() => router.push('/portal/login')} className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl liquid-glass-button font-medium text-sm">
-                <ArrowLeft className="h-4 w-4" /> Back to login
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                required
+                minLength={6}
+                maxLength={10}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="6-digit code"
+                className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-base tracking-widest"
+              />
+              {error && <div className="text-sm text-red-500 bg-red-500/5 border border-red-500/20 rounded-lg p-3">{error}</div>}
+              <button type="submit" disabled={loading} className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium text-sm disabled:opacity-50">
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                Continue
               </button>
-            </div>
+            </form>
           ) : (
             <form onSubmit={handleReset} className="space-y-4">
               <div>

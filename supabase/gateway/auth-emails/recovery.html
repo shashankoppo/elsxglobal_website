@@ -8,7 +8,7 @@
     <h1 style="font-size: 20px; margin-bottom: 8px;">Reset your password</h1>
     <p style="margin: 0 0 16px;">Use this 6-digit code on the reset screen, or open the secure link below. Do not share either.</p>
     <p style="font-size: 32px; letter-spacing: 8px; font-weight: 700; margin: 24px 0;">{{ .Token }}</p>
-    <p style="margin: 0 0 16px;"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:600;">Open password reset</a></p>
-    <p style="margin: 0; font-size: 12px; color: #666; word-break: break-all;">{{ .ConfirmationURL }}</p>
+    <p style="margin: 0 0 16px;"><a href="{{ .SiteURL }}/portal/reset-password?token_hash={{ .TokenHash }}&amp;type=recovery" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:600;">Set a new password</a></p>
+    <p style="margin: 0; font-size: 12px; color: #666;">Enter the code on the reset page. The button opens the same page with this email’s token.</p>
   </body>
 </html>

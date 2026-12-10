@@ -7,11 +7,29 @@ type Status = {
   email?: { smtpHostSet?: boolean; smtpHost?: string | null; smtpPort?: string; sender?: string | null; passwordSet?: boolean };
   rest?: { status?: string; latencyMs?: number; internalUrlUsesGateway?: boolean };
   console?: { configured?: boolean; publicUrl?: string };
+  controls?: {
+    smtp_host?: string;
+    smtp_port?: number;
+    smtp_user?: string;
+    smtp_from?: string;
+    smtp_sender_name?: string;
+    guacamole_public_url?: string;
+    smtp_pass_configured?: boolean;
+  };
   completeInCoolify?: string[];
 };
 
 export default function PlatformSettingsPage() {
   const [status, setStatus] = useState<Status | null>(null);
+  const [form, setForm] = useState({
+    smtp_host: '',
+    smtp_port: '587',
+    smtp_user: '',
+    smtp_pass: '',
+    smtp_from: '',
+    smtp_sender_name: 'ELSxGlobal',
+    guacamole_public_url: 'https://lab.elsxglobal.com/guacamole',
+  });
   const [msg, setMsg] = useState('');
 
   async function load() {
@@ -22,6 +40,27 @@ export default function PlatformSettingsPage() {
       return;
     }
     setStatus(json);
+    const controls = (json as Status).controls;
+    if (controls) {
+      setForm({
+        smtp_host: controls.smtp_host || '',
+        smtp_port: String(controls.smtp_port || 587),
+        smtp_user: controls.smtp_user || '',
+        smtp_pass: '',
+        smtp_from: controls.smtp_from || '',
+        smtp_sender_name: controls.smtp_sender_name || 'ELSxGlobal',
+        guacamole_public_url: controls.guacamole_public_url || 'https://lab.elsxglobal.com/guacamole',
+      });
+    }
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg('');
+    const res = await adminFetch('save-platform-controls', form);
+    const json = await res.json().catch(() => ({}));
+    setMsg(res.ok ? 'Saved. App mail and console links use these values. Signup mail still uses SMTP on the auth service.' : (json as { error?: string }).error || 'Save failed');
+    if (res.ok) load();
   }
 
   useEffect(() => { load(); }, []);
@@ -46,6 +85,18 @@ export default function PlatformSettingsPage() {
       {!status && <p className="text-sm text-muted-foreground">Loading…</p>}
       {status && (
         <>
+          <form onSubmit={save} className="rounded border border-border p-4 space-y-3 text-sm">
+            <h2 className="font-semibold">Editable controls</h2>
+            <p className="text-muted-foreground">Blank password keeps the saved one. Console path stays /guacamole on lab.elsxglobal.com.</p>
+            <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="SMTP host" value={form.smtp_host} onChange={(e) => setForm({ ...form, smtp_host: e.target.value })} />
+            <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="SMTP port" value={form.smtp_port} onChange={(e) => setForm({ ...form, smtp_port: e.target.value })} />
+            <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="SMTP user" value={form.smtp_user} onChange={(e) => setForm({ ...form, smtp_user: e.target.value })} />
+            <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder={status.controls?.smtp_pass_configured ? 'Password saved — enter only to replace' : 'SMTP password'} type="password" value={form.smtp_pass} onChange={(e) => setForm({ ...form, smtp_pass: e.target.value })} />
+            <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="From email" value={form.smtp_from} onChange={(e) => setForm({ ...form, smtp_from: e.target.value })} />
+            <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="Sender name" value={form.smtp_sender_name} onChange={(e) => setForm({ ...form, smtp_sender_name: e.target.value })} />
+            <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="Console URL" value={form.guacamole_public_url} onChange={(e) => setForm({ ...form, guacamole_public_url: e.target.value })} />
+            <button type="submit" className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black">Save controls</button>
+          </form>
           <section className="rounded border border-border p-4 space-y-1 text-sm">
             <h2 className="font-semibold">Email (GoTrue and app SMTP)</h2>
             <p>Host: {status.email?.smtpHostSet ? status.email.smtpHost : 'not set'}</p>

@@ -28,14 +28,28 @@ function fromName(): string {
   return process.env.SMTP_SENDER_NAME?.trim() || CONTACT.company.brand
 }
 
+async function smtpSettings() {
+  const { loadPlatformControls } = await import('@/lib/platform/controls');
+  const controls = await loadPlatformControls();
+  return {
+    host: controls.smtp_host.trim() || process.env.SMTP_HOST?.trim() || '',
+    port: controls.smtp_port || Number(process.env.SMTP_PORT || 587),
+    user: controls.smtp_user.trim() || process.env.SMTP_USER?.trim() || '',
+    pass: controls.smtp_pass || process.env.SMTP_PASS || '',
+    from: controls.smtp_from.trim() || fromAddress(),
+    name: controls.smtp_sender_name.trim() || fromName(),
+  };
+}
+
 async function sendViaSmtp(mail: OutboundMail): Promise<TransportResult> {
-  const host = process.env.SMTP_HOST?.trim()
+  const settings = await smtpSettings();
+  const host = settings.host;
   if (!host) return { ok: false, provider: 'none', error: 'SMTP_HOST is empty' }
 
-  const port = Number(process.env.SMTP_PORT || 587)
-  const user = process.env.SMTP_USER?.trim()
-  const pass = process.env.SMTP_PASS || ''
-  const secure = process.env.SMTP_SECURE === 'true' || port === 465
+  const port = settings.port;
+  const user = settings.user;
+  const pass = settings.pass;
+  const secure = process.env.SMTP_SECURE === 'true' || port === 465;
 
   const transporter = nodemailer.createTransport({
     host,
@@ -45,7 +59,7 @@ async function sendViaSmtp(mail: OutboundMail): Promise<TransportResult> {
   })
 
   const info = await transporter.sendMail({
-    from: `"${fromName()}" <${fromAddress()}>`,
+    from: `"${settings.name}" <${settings.from}>`,
     to: mail.to,
     subject: mail.subject,
     html: mail.html,
@@ -91,7 +105,8 @@ async function sendViaResend(mail: OutboundMail): Promise<TransportResult> {
  * Prefer the same SMTP GoTrue uses. Fall back to Resend when SMTP is unset.
  */
 export async function deliverMail(mail: OutboundMail): Promise<TransportResult> {
-  if (process.env.SMTP_HOST?.trim()) {
+  const settings = await smtpSettings();
+  if (settings.host) {
     try {
       return await sendViaSmtp(mail)
     } catch (err) {

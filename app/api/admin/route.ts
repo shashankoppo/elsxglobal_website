@@ -2586,7 +2586,35 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'save-platform-controls') {
+      const { loadPlatformControls, clearPlatformControlsCache } = await import('@/lib/platform/controls');
+      const current = await loadPlatformControls();
+      const incomingPass = String(payload.smtp_pass || '');
+      const row = {
+        id: 1,
+        smtp_host: String(payload.smtp_host ?? current.smtp_host).trim(),
+        smtp_port: Number(payload.smtp_port || current.smtp_port || 587),
+        smtp_user: String(payload.smtp_user ?? current.smtp_user).trim(),
+        smtp_pass: incomingPass ? incomingPass : current.smtp_pass,
+        smtp_from: String(payload.smtp_from ?? current.smtp_from).trim(),
+        smtp_sender_name: String(payload.smtp_sender_name ?? current.smtp_sender_name).trim(),
+        guacamole_public_url: String(payload.guacamole_public_url || 'https://lab.elsxglobal.com/guacamole').trim(),
+        updated_at: new Date().toISOString(),
+      };
+      const { error: saveErr } = await supabaseAdmin.from('platform_controls').upsert(row, { onConflict: 'id' });
+      if (saveErr) throw saveErr;
+      clearPlatformControlsCache();
+      await loadPlatformControls();
+      await logActivity('platform_controls', 'Updated email and console controls', {
+        smtp_host: row.smtp_host,
+        guacamole_public_url: row.guacamole_public_url,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
     if (action === 'get-platform-connectivity') {
+      const { loadPlatformControls, maskPlatformControls } = await import('@/lib/platform/controls');
+      const controls = maskPlatformControls(await loadPlatformControls());
       const { guacamoleConfigured, getGuacamolePublicUrl } = await import('@/lib/console/guacamole');
       const smtpHost = (process.env.SMTP_HOST || '').trim();
       const restUrl = (process.env.SUPABASE_URL || 'http://api-gw:8000').replace(/\/+$/, '');
@@ -2608,11 +2636,11 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({
         email: {
-          smtpHostSet: Boolean(smtpHost),
-          smtpHost: smtpHost || null,
-          smtpPort: process.env.SMTP_PORT || '587',
-          sender: process.env.SMTP_ADMIN_EMAIL || process.env.SMTP_FROM || null,
-          passwordSet: Boolean(process.env.SMTP_PASS),
+          smtpHostSet: Boolean(controls.smtp_host || smtpHost),
+          smtpHost: controls.smtp_host || smtpHost || null,
+          smtpPort: String(controls.smtp_port || process.env.SMTP_PORT || '587'),
+          sender: controls.smtp_from || process.env.SMTP_ADMIN_EMAIL || process.env.SMTP_FROM || null,
+          passwordSet: Boolean(controls.smtp_pass_configured || process.env.SMTP_PASS),
         },
         rest: {
           status: restStatus,
@@ -2623,6 +2651,7 @@ export async function POST(request: Request) {
           configured: guacamoleConfigured(),
           publicUrl: getGuacamolePublicUrl(),
         },
+        controls,
         completeInCoolify: [
           'SMTP_HOST',
           'SMTP_PORT',

@@ -14,6 +14,8 @@ export type GuacamoleLaunch = {
   reason?: string
 }
 
+import { rememberedPlatformControls } from '@/lib/platform/controlCache';
+
 const DEFAULT_GUACAMOLE_PUBLIC_URL = 'https://lab.elsxglobal.com/guacamole'
 
 /** Console is served at lab.elsxglobal.com/guacamole. Correct the common misspelling and a bare host. */
@@ -32,11 +34,24 @@ export function normalizeGuacamoleUrl(value: string): string {
 }
 
 export function getGuacamolePublicUrl(): string {
+  const saved = rememberedPlatformControls().guacamole_public_url?.trim();
   return normalizeGuacamoleUrl(
-    process.env.GUACAMOLE_PUBLIC_URL ||
+    saved ||
+      process.env.GUACAMOLE_PUBLIC_URL ||
       process.env.NEXT_PUBLIC_GUACAMOLE_URL ||
       DEFAULT_GUACAMOLE_PUBLIC_URL
   )
+}
+
+export async function resolveGuacamolePublicUrl(): Promise<string> {
+  try {
+    const { loadPlatformControls } = await import('@/lib/platform/controls');
+    const controls = await loadPlatformControls();
+    if (controls.guacamole_public_url.trim()) return normalizeGuacamoleUrl(controls.guacamole_public_url);
+  } catch {
+    /* env fallback */
+  }
+  return getGuacamolePublicUrl();
 }
 
 export function guacamoleConfigured(): boolean {

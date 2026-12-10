@@ -206,7 +206,7 @@ export default function PortalDashboardPage() {
           ) : (
             <div className="space-y-2">
               {services.slice(0, 5).map((s) => (
-                <Link key={s.id} href={['pending', 'pending_payment', 'processing'].includes(s.status) ? '/portal/service' : `/portal/service/${s.id}`} className="group flex items-center justify-between text-sm hover:bg-ink-surface p-2.5 sm:p-3 rounded-xl border border-transparent hover:border-hairline transition-all gap-2">
+                <Link key={s.id} href={`/portal/service/${s.id}`} className="group flex items-center justify-between text-sm hover:bg-ink-surface p-2.5 sm:p-3 rounded-xl border border-transparent hover:border-hairline transition-all gap-2">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg bg-background flex items-center justify-center border border-hairline shadow-sm shrink-0">
                       <Globe className="h-4 w-4 sm:h-5 sm:w-5 text-text-secondary-v4 group-hover:text-signal transition-colors" />

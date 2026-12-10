@@ -67,6 +67,7 @@ export default function ServiceManager() {
 
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
   const [service, setService] = useState<any | null>(null);
+  const [order, setOrder] = useState<any | null>(null);
   const [metrics, setMetrics] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>('overview');
@@ -159,16 +160,26 @@ export default function ServiceManager() {
       if (!authUser) { setLoading(false); return; }
       setUser({ id: authUser.id, email: authUser.email || '' });
 
-      const { data: svc } = await supabase
-        .from('hosting_services')
-        .select('*')
-        .eq('id', serviceId)
-        .eq('user_id', authUser.id)
-        .maybeSingle();
+      const purchasesRes = await fetch('/api/portal/purchases');
+      const purchases = purchasesRes.ok ? await purchasesRes.json().catch(() => ({})) : {};
+      const ownedServices = Array.isArray(purchases.services) ? purchases.services : [];
+      const ownedOrders = Array.isArray(purchases.orders) ? purchases.orders : [];
+      const svc =
+        ownedServices.find((row: { id?: string }) => row.id === serviceId) ||
+        (
+          await supabase
+            .from('hosting_services')
+            .select('*')
+            .eq('id', serviceId)
+            .eq('user_id', authUser.id)
+            .maybeSingle()
+        ).data;
 
-      setService(svc);
+      setService(svc || null);
 
       if (!svc) {
+        const matched = ownedOrders.find((row: { id?: string }) => row.id === serviceId);
+        setOrder(matched || null);
         setLoading(false);
         return;
       }
@@ -392,6 +403,27 @@ export default function ServiceManager() {
   }
 
   if (!service) {
+    if (order) {
+      return (
+        <div className="v4-panel rounded-2xl p-6 sm:p-8 space-y-4">
+          <p className="text-xs uppercase tracking-wider text-signal">Purchase</p>
+          <h2 className="text-2xl font-semibold text-text-primary-v4">{order.plan_name || 'Order'}</h2>
+          <p className="text-sm text-text-secondary-v4">
+            Status {order.status || 'pending_payment'}. A server record appears here after this order is paid and provisioned. Until then this is the purchase, not an empty service.
+          </p>
+          <dl className="grid sm:grid-cols-2 gap-3 text-sm">
+            <div><dt className="text-text-muted-v4">Order</dt><dd className="font-mono">{order.id}</dd></div>
+            <div><dt className="text-text-muted-v4">Total</dt><dd>{order.currency || 'INR'} {Number(order.total || 0).toLocaleString('en-IN')}</dd></div>
+            <div><dt className="text-text-muted-v4">Billing</dt><dd>{order.billing_cycle || '—'}</dd></div>
+            <div><dt className="text-text-muted-v4">Location</dt><dd>{order.server_location || order.domain || '—'}</dd></div>
+          </dl>
+          <div className="flex gap-2">
+            <Link href="/portal/billing" className="px-4 py-2 rounded-btn v4-btn-primary text-sm">Billing</Link>
+            <button type="button" onClick={() => router.push('/portal/service')} className="px-4 py-2 rounded-btn v4-btn-secondary text-sm">All services</button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="v4-panel rounded-2xl p-12 text-center bg-ink-surface/50 border-dashed border-hairline">
         <Server className="h-12 w-12 text-text-muted-v4 mx-auto mb-4" />

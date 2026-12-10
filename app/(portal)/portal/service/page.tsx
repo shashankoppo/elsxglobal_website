@@ -468,7 +468,7 @@ export default function ServicesManagementPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
-                          href={svc.setup_status === 'awaiting_activation' ? '/portal/billing' : `/portal/service/${svc.id}`}
+                          href={`/portal/service/${svc.id}`}
                           className="text-base font-bold text-text-primary-v4 hover:text-signal transition-colors truncate"
                         >
                           {svc.plan_name}
@@ -576,10 +576,10 @@ export default function ServicesManagementPage() {
                       </button>
                     )}
                     <Link
-                      href={svc.setup_status === 'awaiting_activation' ? '/portal/billing' : `/portal/service/${svc.id}`}
+                      href={`/portal/service/${svc.id}`}
                       className="px-3.5 py-1.5 v4-btn-primary rounded-lg text-xs font-semibold"
                     >
-                      {svc.setup_status === 'awaiting_activation' ? 'View billing' : 'Manage System'}
+                      {svc.setup_status === 'awaiting_activation' ? 'View purchase' : 'Manage System'}
                     </Link>
                   </div>
                 </div>

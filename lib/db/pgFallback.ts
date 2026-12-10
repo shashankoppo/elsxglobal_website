@@ -292,7 +292,7 @@ export async function ensureSiteSettingsTable(): Promise<{ ok: boolean; detail?:
           id int PRIMARY KEY DEFAULT 1,
           org_name text NOT NULL DEFAULT 'EvolucentSphere',
           tagline text DEFAULT 'Enterprise Technology Solutions',
-          support_email text DEFAULT 'contact@evolucentsphere.com',
+          support_email text DEFAULT 'support@evolucentsphere.com',
           support_phone text DEFAULT '+917247558873',
           trust_badges jsonb NOT NULL DEFAULT '[]'::jsonb,
           seo_defaults jsonb DEFAULT '{}'::jsonb,

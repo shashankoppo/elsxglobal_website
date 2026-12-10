@@ -109,7 +109,7 @@ services:
       GOTRUE_SMTP_PORT: ${SMTP_PORT:-587}
       GOTRUE_SMTP_USER: ${SMTP_USER:-}
       GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
-      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-contact@evolucentsphere.com}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-support@evolucentsphere.com}
       GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-ELSxGlobal}
       GOTRUE_SMTP_MAX_FREQUENCY: ${SMTP_MAX_FREQUENCY:-60s}
       GOTRUE_MAILER_OTP_EXP: ${MAILER_OTP_EXP:-3600}
@@ -311,15 +311,15 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
-      SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-contact@evolucentsphere.com}
-      SMTP_FROM: ${SMTP_FROM:-${SMTP_ADMIN_EMAIL:-contact@evolucentsphere.com}}
+      SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-support@evolucentsphere.com}
+      SMTP_FROM: ${SMTP_FROM:-${SMTP_ADMIN_EMAIL:-support@evolucentsphere.com}}
       SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-ELSxGlobal}
       SMTP_SECURE: ${SMTP_SECURE:-false}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       OPS_ALERT_EMAIL: ${OPS_ALERT_EMAIL:-support@elsxglobal.com}
-      # Guacamole subdomain gateway (already deployed). Link-out by default.
-      GUACAMOLE_PUBLIC_URL: ${GUACAMOLE_PUBLIC_URL:-}
-      NEXT_PUBLIC_GUACAMOLE_URL: ${GUACAMOLE_PUBLIC_URL:-}
+      # Guacamole (deployed). Link-out by default.
+      GUACAMOLE_PUBLIC_URL: ${GUACAMOLE_PUBLIC_URL:-https://lab.elsxglobal.com/guacamole}
+      NEXT_PUBLIC_GUACAMOLE_URL: ${GUACAMOLE_PUBLIC_URL:-https://lab.elsxglobal.com/guacamole}
       GUACAMOLE_EMBED_ENABLED: ${GUACAMOLE_EMBED_ENABLED:-false}
       # ── Security-critical secrets — MUST be set in Coolify env vars ──────────
       ADMIN_SECRET: ${ADMIN_SECRET:-}

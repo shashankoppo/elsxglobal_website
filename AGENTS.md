@@ -417,7 +417,7 @@ git push origin main   # Coolify auto-deploys
 ```
 1. Contact details:
    Phone:   +91 72475 58873 (primary), +91 87704 22622
-   Email:   contact@evolucentsphere.com
+   Email:   support@evolucentsphere.com
    Source:  evolucentsphere.com parent brand
    Import:  ALWAYS from lib/contact.ts — never hardcode
 

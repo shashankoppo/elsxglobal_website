@@ -14,8 +14,14 @@ export type GuacamoleLaunch = {
   reason?: string
 }
 
+const DEFAULT_GUACAMOLE_PUBLIC_URL = 'https://lab.elsxglobal.com/guacamole'
+
 function publicBase(): string {
-  return (process.env.GUACAMOLE_PUBLIC_URL || process.env.NEXT_PUBLIC_GUACAMOLE_URL || '')
+  return (
+    process.env.GUACAMOLE_PUBLIC_URL ||
+    process.env.NEXT_PUBLIC_GUACAMOLE_URL ||
+    DEFAULT_GUACAMOLE_PUBLIC_URL
+  )
     .trim()
     .replace(/\/+$/, '')
 }

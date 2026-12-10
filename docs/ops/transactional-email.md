@@ -35,7 +35,7 @@ Guacamole is assumed already deployed on its own host.
 
 | Env | Purpose |
 |---|---|
-| `GUACAMOLE_PUBLIC_URL` | Public base, e.g. `https://console.elsxglobal.com` |
+| `GUACAMOLE_PUBLIC_URL` | Public base: `https://lab.elsxglobal.com/guacamole` |
 | `GUACAMOLE_EMBED_ENABLED` | `true` only if you intentionally iframe sessions |
 
 Portal path: `/portal/service/[id]/console`  

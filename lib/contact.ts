@@ -12,7 +12,7 @@ export const CONTACT = {
     platform: 'VaultHost',
   },
   email: {
-    general: 'contact@evolucentsphere.com',
+    general: 'support@evolucentsphere.com',
     support: 'support@elsxglobal.com',
     sales: 'sales@elsxglobal.com',
     privacy: 'privacy@evolucentsphere.com',

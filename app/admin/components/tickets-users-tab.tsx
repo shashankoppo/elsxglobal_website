@@ -281,7 +281,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Guacamole / Web Console URL</label>
-                <input type="text" value={manualForm.web_console_url} onChange={(e) => setManualForm({ ...manualForm, web_console_url: e.target.value })} placeholder="https://console.elsxglobal.com/#/client/..." className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]" />
+                <input type="text" value={manualForm.web_console_url} onChange={(e) => setManualForm({ ...manualForm, web_console_url: e.target.value })} placeholder="https://lab.elsxglobal.com/guacamole/#/client/..." className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]" />
                 <p className="text-[10px] text-muted-foreground mt-1">Or set GUACAMOLE_PUBLIC_URL + connection id when delivering credentials. Link-out is preferred over iframe.</p>
               </div>
               <div>
@@ -393,7 +393,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Web Console URL</label>
-                  <input type="text" value={(editingService.web_console_url as string) || ''} onChange={(e) => setEditingService({ ...editingService, web_console_url: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" placeholder="https://guac.elsxglobal.com/..." />
+                  <input type="text" value={(editingService.web_console_url as string) || ''} onChange={(e) => setEditingService({ ...editingService, web_console_url: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" placeholder="https://lab.elsxglobal.com/guacamole/#/client/..." />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Manual Setup / Operations Notes</label>

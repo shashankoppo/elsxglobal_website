@@ -23,10 +23,10 @@ describe('mail catalog', () => {
       to: 'buyer@example.com',
       serviceId: 'svc_1',
       planName: 'VPS Standard',
-      guacamoleUrl: 'https://console.elsxglobal.com/#/client/abc',
+      guacamoleUrl: 'https://lab.elsxglobal.com/guacamole/#/client/abc',
     })
     expect(rendered.subject).toContain('Access ready')
-    expect(rendered.html).toContain('https://console.elsxglobal.com/#/client/abc')
+    expect(rendered.html).toContain('https://lab.elsxglobal.com/guacamole/#/client/abc')
     expect(rendered.text).toContain('Console:')
   })
 })
@@ -35,8 +35,12 @@ describe('guacamole launch urls', () => {
   it('keeps absolute console urls', () => {
     expect(
       buildGuacamoleLaunchUrl({
-        absoluteUrl: 'https://console.elsxglobal.com/#/client/MQBj',
+        absoluteUrl: 'https://lab.elsxglobal.com/guacamole/#/client/MQBj',
       })
-    ).toBe('https://console.elsxglobal.com/#/client/MQBj')
+    ).toBe('https://lab.elsxglobal.com/guacamole/#/client/MQBj')
+  })
+
+  it('defaults to the lab Guacamole base', () => {
+    expect(buildGuacamoleLaunchUrl({})).toBe('https://lab.elsxglobal.com/guacamole')
   })
 })

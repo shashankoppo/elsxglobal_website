@@ -82,9 +82,7 @@ export function VaultHostNavbar() {
         <div className="flex h-16 items-center justify-between gap-3">
           {/* Left: Logo + Nav */}
           <div className="flex items-center gap-6 lg:gap-8">
-            <Link href="/vaulthost" className="flex items-center gap-2.5 shrink-0">
-              <VaultHostLogo />
-            </Link>
+            <VaultHostLogo href="/vaulthost/" />
 
             {/* Desktop Nav */}
             <div className="hidden lg:flex items-center gap-1">

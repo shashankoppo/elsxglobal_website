@@ -9,6 +9,10 @@ import {
   Check, ArrowRight, Zap, Star
 } from 'lucide-react';
 
+/** Never SSG against live Supabase — Docker builds hang when the gateway is unreachable. */
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export const metadata: Metadata = createMetadata({
   title: 'Hosting Add-ons India — Security, Performance, Support | VaultHost',
   description: 'Enhance your hosting with add-ons: daily backups, SSL, CDN, DDoS protection, priority support, and more. Competitive pricing with monthly and annual options.',
@@ -44,15 +48,27 @@ const ICON_MAP: Record<string, typeof Shield> = {
   database: Database,
 };
 
-export default async function AddonsPage() {
-  const supabase = createClient();
-  const { data: addons } = await supabase
-    .from('hosting_addons')
-    .select('*')
-    .eq('is_active', true)
-    .order('sort_order', { ascending: true });
+async function loadAddons(): Promise<HostingAddon[]> {
+  try {
+    const supabase = createClient();
+    const query = supabase
+      .from('hosting_addons')
+      .select('*')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
 
-  const allAddons = (addons || []) as unknown as HostingAddon[];
+    const timeout = new Promise<{ data: null }>((resolve) =>
+      setTimeout(() => resolve({ data: null }), 2500)
+    );
+    const result = await Promise.race([query, timeout]);
+    return ((result as { data?: HostingAddon[] | null }).data || []) as HostingAddon[];
+  } catch {
+    return [];
+  }
+}
+
+export default async function AddonsPage() {
+  const allAddons = await loadAddons();
   const categories = Object.keys(CATEGORY_LABELS);
 
   return (
@@ -60,16 +76,22 @@ export default async function AddonsPage() {
       <PageHeroV4
         eyebrow="VaultHost Add-ons"
         eyebrowIcon="server"
-        title={
-          <>
-            Supercharge your hosting
-          </>
-        }
+        title={<>Supercharge your hosting</>}
         description="Add security, performance, and support upgrades to any hosting plan. Cancel anytime."
       />
 
       <section className="relative py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          {allAddons.length === 0 ? (
+            <PanelCard className="p-8 text-center">
+              <p className="text-sm text-text-secondary-v4 mb-4">
+                Add-on catalog loads from the live platform after deploy. Browse plans to continue.
+              </p>
+              <a href="/vaulthost/pricing/" className="inline-flex items-center gap-2 text-signal text-sm font-medium">
+                View pricing <ArrowRight className="h-4 w-4" />
+              </a>
+            </PanelCard>
+          ) : null}
           {categories.map((cat) => {
             const catAddons = allAddons.filter((a) => a.category === cat);
             if (catAddons.length === 0) return null;
@@ -136,7 +158,7 @@ export default async function AddonsPage() {
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
           <h2 className="text-2xl font-semibold tracking-tight mb-4 text-text-primary-v4">Add-ons are applied at checkout</h2>
           <p className="text-text-secondary-v4 mb-8">Select your hosting plan, then add any add-ons during checkout. You can also add them later from your portal.</p>
-          <a href="/vaulthost" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium">
+          <a href="/vaulthost/" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium">
             Browse Hosting Plans <ArrowRight className="h-4 w-4" />
           </a>
         </div>

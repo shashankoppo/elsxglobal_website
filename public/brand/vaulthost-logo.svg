@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" role="img" aria-label="VaultHost by ELSxGlobal">
+  <title>VaultHost</title>
+  <rect width="280" height="64" fill="#0a0f1a"/>
+  <rect x="16" y="16" width="32" height="32" rx="4" fill="none" stroke="#e8eefc" stroke-width="2"/>
+  <path d="M24 32l5 5 11-12" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="32" r="1.5" fill="#3b82f6"/>
+  <text x="60" y="34" font-family="Segoe UI,Arial,sans-serif" font-size="22" font-weight="700" fill="#e8eefc">VaultHost</text>
+  <text x="60" y="52" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#9fb0cc">by ELSxGlobal</text>
+</svg>

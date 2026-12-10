@@ -124,9 +124,9 @@ export function EnterpriseFooterV4() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
           {/* Brand + Newsletter */}
           <div className="lg:col-span-4">
-            <Link href="/" className="inline-flex items-center gap-2.5 mb-3">
-              <Logo />
-            </Link>
+            <div className="mb-3">
+              <Logo href="/" />
+            </div>
             <p className="text-sm text-text-secondary-v4 max-w-sm mb-4 leading-relaxed">
               Enterprise technology partner delivering custom software, cloud, AI,
               and digital solutions across India and globally.

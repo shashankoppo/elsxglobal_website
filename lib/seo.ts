@@ -10,7 +10,7 @@ export const parentOrganization = {
   name: 'EvolucentSphere Pvt. Ltd.',
   alternateName: 'EvolucentSphere',
   url: PARENT_URL,
-  logo: `${PARENT_URL}/logo.png`,
+  logo: `${BASE_URL}/logo.svg`,
   description: 'India-based technology group delivering AI-driven BPO, KPO, IT services, and consultancy solutions globally. Founded in 2020, headquartered in Jabalpur, Madhya Pradesh.',
   foundingDate: '2020',
   founder: [
@@ -50,7 +50,7 @@ export const defaultOrganization = {
   name: 'ELSxGlobal',
   alternateName: 'EvolucentSphere Global',
   url: BASE_URL,
-  logo: `${BASE_URL}/logo.png`,
+  logo: `${BASE_URL}/logo.svg`,
   description: 'ELSxGlobal by EvolucentSphere Pvt. Ltd. — enterprise transformation ecosystem spanning AI, BPO, KPO, consultancy, and VaultHost cloud. Offices across India and Dubai.',
   foundingDate: '2020-01-01',
   parentOrganization: {
@@ -393,7 +393,7 @@ export function createSchemaMarkup(config: SEOPageConfig): string[] {
         name: 'ELSxGlobal',
         logo: {
           '@type': 'ImageObject',
-          url: `${BASE_URL}/logo.png`,
+          url: `${BASE_URL}/logo.svg`,
         },
       },
       articleSection: config.articleSchema.category,
@@ -411,7 +411,7 @@ export function createSchemaMarkup(config: SEOPageConfig): string[] {
       '@context': 'https://schema.org',
       '@type': 'LocalBusiness',
       name: config.localBusiness.name,
-      image: `${BASE_URL}/logo.png`,
+      image: `${BASE_URL}/logo.svg`,
       telephone: config.localBusiness.phone,
       address: {
         '@type': 'PostalAddress',

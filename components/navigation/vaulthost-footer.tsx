@@ -71,9 +71,9 @@ export function VaultHostFooter() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
           {/* Brand + Newsletter */}
           <div className="lg:col-span-4">
-            <Link href="/vaulthost" className="inline-flex items-center gap-2.5 mb-3">
-              <VaultHostLogo />
-            </Link>
+            <div className="mb-3">
+              <VaultHostLogo href="/vaulthost/" />
+            </div>
             <p className="text-sm text-text-secondary-v4 max-w-sm mb-4 leading-relaxed">
               Premium India-first cloud infrastructure with INR+GST billing, local engineering support, and honest capacity claims.
             </p>

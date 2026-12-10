@@ -73,7 +73,10 @@ export const metadata: Metadata = {
     telephone: false,
   },
   icons: {
-    icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/logo.svg', type: 'image/svg+xml' },
+    ],
     apple: [{ url: '/apple-touch-icon.svg', type: 'image/svg+xml' }],
   },
   manifest: '/manifest.webmanifest',

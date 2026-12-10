@@ -81,9 +81,7 @@ export function EnterpriseNavbarV4() {
         <div className="flex h-16 items-center justify-between gap-2">
 
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2 shrink-0 v4-focus-ring rounded-chip">
-            <Logo />
-          </Link>
+          <Logo href="/" />
 
           {/* Desktop Nav — only show at xl to avoid overflow */}
           <div className="hidden xl:flex items-center gap-0">

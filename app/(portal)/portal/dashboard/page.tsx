@@ -123,6 +123,23 @@ export default function PortalDashboardPage() {
         </div>
       </motion.div>
 
+      <motion.div variants={fadeUp} className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        {[
+          ['/portal/service', 'Services'],
+          ['/portal/billing', 'Billing'],
+          ['/portal/support', 'Support'],
+          ['/portal/partners', 'Partner'],
+          ['/portal/reseller', 'Reseller'],
+          ['/portal/organization', 'Organization'],
+          ['/portal/company', 'Company seats'],
+          ['/portal/access', 'Access'],
+        ].map(([href, label]) => (
+          <Link key={href} href={href} className="rounded-xl border border-hairline px-3 py-3 text-sm font-medium hover:border-signal">
+            {label}
+          </Link>
+        ))}
+      </motion.div>
+
       {/* Provisioning Tracker for pending services */}
       {pendingServices.length > 0 && (
         <motion.div variants={fadeUp} className="mb-8">

@@ -59,6 +59,18 @@ export async function POST(request: Request) {
       })
     }
 
+    const { notifyUser } = await import('@/lib/notifications')
+    void notifyUser({
+      userId: auth.userId,
+      type: 'support',
+      title: 'Support ticket opened',
+      message: title,
+      severity: 'info',
+      href: '/portal/support',
+      relatedType: 'ticket',
+      relatedId: String(data.id),
+    })
+
     return ok({ ticket: data })
   } catch (e) {
     console.error('[support]', e instanceof Error ? e.message : e)

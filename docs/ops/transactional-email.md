@@ -28,6 +28,26 @@ Implementation: `lib/mail/*` → `email_log`.
 | `ticket_created` | `POST /api/portal/support` | Customer |
 | `ticket_replied` | Admin reply-ticket | Customer |
 | `contact_lead` | `POST /api/portal/contact` | `CONTACT.email.general` |
+| `renewal_reminder` | Daily collector `/api/platform/notifications/collect` | Customer (prefs) |
+| `offer_notice` | Admin `publish-offer` | Customer (prefs) |
+
+## Notifications bus
+
+Migration: `20261210100000_notifications_offers_reminders.sql`
+
+| Piece | Path |
+|---|---|
+| Writers | `lib/notifications/*` |
+| Portal UX | `/portal/notifications` + prefs API |
+| Renewal cron | `POST /api/platform/notifications/collect` with `x-admin-secret` |
+| Admin fan-out | Admin action `publish-offer` / `run-renewal-reminders` |
+
+Coolify cron example (daily):
+
+```bash
+curl -X POST https://www.elsxglobal.com/api/platform/notifications/collect \
+  -H "x-admin-secret: $ADMIN_SECRET"
+```
 
 ## Guacamole
 

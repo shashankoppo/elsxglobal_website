@@ -194,6 +194,34 @@ export function renderMail(
       )
       return { subject, html, text }
     }
+    case 'renewal_reminder': {
+      const days = payload.daysLeft ?? 7
+      const subject = `Renewal in ${days} day${days === 1 ? '' : 's'} — ${plan}`
+      const text = `Your ${plan} renews in ${days} day(s). Service ${payload.serviceId || ''}. Open ${services} to review billing.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Renewal reminder</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Your service is due for renewal soon. Review billing in the portal so access is not interrupted.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">
+           ${row('Plan', plan)}
+           ${row('Service', payload.serviceId)}
+           ${row('Days left', String(days))}
+         </table>
+         ${cta(payload.href || `${siteUrl()}/portal/billing`, 'Review billing')}`
+      )
+      return { subject, html, text }
+    }
+    case 'offer_notice': {
+      const subject = payload.subject || 'An offer from ELSxGlobal'
+      const text = `${subject}\n\n${payload.message || ''}\n${payload.href || portal}`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">${escapeHtml(subject)}</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;white-space:pre-wrap;">${escapeHtml(payload.message || '')}</p>
+         ${cta(payload.href || `${siteUrl()}/vaulthost/pricing`, 'View offer')}`
+      )
+      return { subject, html, text }
+    }
     default: {
       const subject = 'ELSxGlobal notification'
       return { subject, html: layout(subject, '<p>Notification</p>'), text: subject }

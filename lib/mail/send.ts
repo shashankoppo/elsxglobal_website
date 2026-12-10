@@ -30,16 +30,19 @@ async function logEmail(row: {
 function relatedType(event: MailEventId): string {
   if (event.startsWith('ticket_')) return 'ticket'
   if (event === 'contact_lead') return 'lead'
-  if (event === 'credentials_delivered') return 'service'
+  if (event === 'credentials_delivered' || event === 'renewal_reminder') return 'service'
   if (event === 'invoice_issued') return 'invoice'
+  if (event === 'offer_notice') return 'offer'
   return 'order'
 }
 
 function relatedId(event: MailEventId, payload: MailEventPayload): string | null {
   if (event.startsWith('ticket_')) return payload.ticketId || null
-  if (event === 'credentials_delivered') return payload.serviceId || null
+  if (event === 'credentials_delivered' || event === 'renewal_reminder') {
+    return payload.serviceId || null
+  }
   if (event === 'invoice_issued') return payload.invoiceId || payload.orderId || null
-  if (event === 'contact_lead') return null
+  if (event === 'contact_lead' || event === 'offer_notice') return null
   return payload.orderId || null
 }
 

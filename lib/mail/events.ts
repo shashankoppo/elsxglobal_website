@@ -59,6 +59,18 @@ export const MAIL_EVENTS = {
     audience: 'staff',
     required: ['to', 'orderId', 'planName'] as const,
   },
+  renewal_reminder: {
+    id: 'renewal_reminder',
+    trigger: 'Daily collector — service renews in 7 / 3 / 1 days',
+    audience: 'customer',
+    required: ['to', 'serviceId', 'planName'] as const,
+  },
+  offer_notice: {
+    id: 'offer_notice',
+    trigger: 'Admin publishes a platform offer to customers',
+    audience: 'customer',
+    required: ['to', 'subject'] as const,
+  },
 } as const
 
 export type MailEventId = keyof typeof MAIL_EVENTS
@@ -85,4 +97,6 @@ export type MailEventPayload = {
   guacamoleUrl?: string | null
   manualOnly?: boolean
   replyPreview?: string
+  href?: string
+  daysLeft?: number
 }

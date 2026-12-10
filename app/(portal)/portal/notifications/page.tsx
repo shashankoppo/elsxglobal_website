@@ -13,15 +13,31 @@ interface Notification {
   time: string;
   read: boolean;
   severity: string;
+  href?: string | null;
 }
+
+type Prefs = {
+  email_enabled: boolean;
+  sms_enabled: boolean;
+  push_enabled: boolean;
+  offers_enabled: boolean;
+  renewal_reminders_enabled: boolean;
+};
+
+const DEFAULT_PREFS: Prefs = {
+  email_enabled: true,
+  sms_enabled: false,
+  push_enabled: false,
+  offers_enabled: true,
+  renewal_reminders_enabled: true,
+};
 
 export default function NotificationsPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [activeFilter, setActiveFilter] = useState('All');
-  const [emailNotifs, setEmailNotifs] = useState(true);
-  const [smsNotifs, setSmsNotifs] = useState(false);
-  const [pushNotifs, setPushNotifs] = useState(true);
+  const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [prefsSaving, setPrefsSaving] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -34,32 +50,51 @@ export default function NotificationsPage() {
           const uId = authData.user.id;
           setUserId(uId);
 
-          const { data, error } = await supabase
-            .from('notifications')
-            .select('*')
-            .eq('user_id', uId)
-            .order('created_at', { ascending: false })
-            .limit(50);
+          const [{ data, error }, prefsRes] = await Promise.all([
+            supabase
+              .from('notifications')
+              .select('*')
+              .eq('user_id', uId)
+              .order('created_at', { ascending: false })
+              .limit(50),
+            fetch('/api/portal/notification-preferences'),
+          ]);
 
           if (!error && data && data.length > 0) {
             setNotifications(
-              data.map((item: any) => ({
+              data.map((item: Record<string, unknown>) => ({
                 id: String(item.id),
-                type: item.type || 'system',
-                title: item.title || 'Notification',
-                message: item.message || '',
-                time: item.created_at ? new Date(item.created_at).toLocaleDateString() : 'Just now',
+                type: String(item.type || 'system'),
+                title: String(item.title || 'Notification'),
+                message: String(item.message || ''),
+                time: item.created_at
+                  ? new Date(String(item.created_at)).toLocaleDateString()
+                  : 'Just now',
                 read: Boolean(item.read),
-                severity: item.severity || 'info',
+                severity: String(item.severity || 'info'),
+                href: item.href ? String(item.href) : null,
               }))
             );
           } else {
             setNotifications([]);
           }
+
+          if (prefsRes.ok) {
+            const json = await prefsRes.json();
+            const p = json?.data || json;
+            if (p && typeof p === 'object') {
+              setPrefs({
+                email_enabled: p.email_enabled !== false,
+                sms_enabled: Boolean(p.sms_enabled),
+                push_enabled: Boolean(p.push_enabled),
+                offers_enabled: p.offers_enabled !== false,
+                renewal_reminders_enabled: p.renewal_reminders_enabled !== false,
+              });
+            }
+          }
         } else {
           setNotifications([]);
         }
-
       } catch (e) {
         console.warn('Real notifications fetch error:', e);
         setNotifications([]);
@@ -70,6 +105,22 @@ export default function NotificationsPage() {
 
     fetchNotifications();
   }, []);
+
+  const savePrefs = async (next: Prefs) => {
+    setPrefs(next);
+    setPrefsSaving(true);
+    try {
+      await fetch('/api/portal/notification-preferences', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      });
+    } catch (e) {
+      console.error('Error saving notification preferences:', e);
+    } finally {
+      setPrefsSaving(false);
+    }
+  };
 
   const handleMarkAllRead = async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
@@ -121,7 +172,6 @@ export default function NotificationsPage() {
 
   return (
     <div className="v4-page">
-      {/* Header Banner */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-hairline">
         <div>
           <div className="flex items-center gap-2">
@@ -133,11 +183,11 @@ export default function NotificationsPage() {
             <Bell className="h-6 w-6 text-signal" /> Notifications Center
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5">
-            View system alerts, billing updates, and security notices.
+            Billing, renewal reminders, offers, and support updates.
           </p>
         </div>
-        
-        <button 
+
+        <button
           onClick={handleMarkAllRead}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-btn v4-btn-secondary text-xs font-semibold hover:border-signal transition-colors"
         >
@@ -147,45 +197,62 @@ export default function NotificationsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-3 space-y-4">
-          {/* Filters */}
           <div className="flex gap-2 overflow-x-auto pb-2 terminal-scrollbar">
-            {['All', 'Unread', 'Security', 'Billing', 'System'].map((filter) => (
-              <button
-                key={filter}
-                onClick={() => setActiveFilter(filter)}
-                className={`px-4 py-2 rounded-full text-xs font-medium transition-colors whitespace-nowrap border ${
-                  activeFilter === filter 
-                    ? 'bg-signal/10 text-signal border-signal/30' 
-                    : 'bg-ink-surface text-text-secondary-v4 border-hairline hover:bg-ink-surface-2'
-                }`}
-              >
-                {filter}
-              </button>
-            ))}
+            {['All', 'Unread', 'Billing', 'Renewal', 'Offer', 'Support', 'Security', 'System'].map(
+              (filter) => (
+                <button
+                  key={filter}
+                  onClick={() => setActiveFilter(filter)}
+                  className={`px-4 py-2 rounded-full text-xs font-medium transition-colors whitespace-nowrap border ${
+                    activeFilter === filter
+                      ? 'bg-signal/10 text-signal border-signal/30'
+                      : 'bg-ink-surface text-text-secondary-v4 border-hairline hover:bg-ink-surface-2'
+                  }`}
+                >
+                  {filter}
+                </button>
+              )
+            )}
           </div>
 
-          {/* List */}
           <div className="space-y-3">
-            {filteredNotifs.length === 0 ? (
+            {loading ? (
+              <div className="p-12 rounded-2xl bg-ink-surface border border-hairline text-center text-xs text-text-secondary-v4">
+                Loading…
+              </div>
+            ) : filteredNotifs.length === 0 ? (
               <div className="p-12 rounded-2xl bg-ink-surface border border-hairline text-center">
                 <Bell className="h-12 w-12 text-text-muted-v4 mx-auto mb-4 opacity-50" />
                 <h3 className="text-sm font-bold text-text-primary-v4 mb-1">All caught up!</h3>
-                <p className="text-xs text-text-secondary-v4">There are no notifications matching this filter.</p>
+                <p className="text-xs text-text-secondary-v4">
+                  There are no notifications matching this filter.
+                </p>
               </div>
             ) : (
               filteredNotifs.map((notif) => (
-                <div 
+                <div
                   key={notif.id}
-                  onClick={() => !notif.read && handleMarkRead(notif.id)}
-                  className={`p-4 rounded-xl bg-ink-surface border-y border-r border-hairline transition-colors cursor-pointer ${
-                    getBorderColor(notif.severity)
-                  } ${!notif.read ? 'bg-ink-surface-2 hover:bg-ink-surface/80' : 'hover:bg-ink-surface-2/50 opacity-80'}`}
+                  onClick={() => {
+                    if (!notif.read) void handleMarkRead(notif.id);
+                    if (notif.href) window.location.href = notif.href;
+                  }}
+                  className={`p-4 rounded-xl bg-ink-surface border-y border-r border-hairline transition-colors cursor-pointer ${getBorderColor(
+                    notif.severity
+                  )} ${
+                    !notif.read
+                      ? 'bg-ink-surface-2 hover:bg-ink-surface/80'
+                      : 'hover:bg-ink-surface-2/50 opacity-80'
+                  }`}
                 >
                   <div className="flex items-start gap-4">
                     <div className="mt-0.5">{getIcon(notif.severity)}</div>
                     <div className="flex-1">
                       <div className="flex items-center justify-between mb-1">
-                        <h4 className={`text-sm font-semibold ${!notif.read ? 'text-text-primary-v4' : 'text-text-secondary-v4'}`}>
+                        <h4
+                          className={`text-sm font-semibold ${
+                            !notif.read ? 'text-text-primary-v4' : 'text-text-secondary-v4'
+                          }`}
+                        >
                           {notif.title}
                         </h4>
                         <div className="flex items-center gap-2">
@@ -209,41 +276,40 @@ export default function NotificationsPage() {
             <div className="flex items-center gap-2 mb-4">
               <Settings className="h-4 w-4 text-signal" />
               <h3 className="text-sm font-bold text-text-primary-v4">Preferences</h3>
+              {prefsSaving ? (
+                <span className="text-[10px] text-text-muted-v4 ml-auto">Saving…</span>
+              ) : null}
             </div>
-            
+
             <div className="space-y-4">
-              <label className="flex items-center justify-between cursor-pointer group">
-                <span className="text-xs text-text-secondary-v4 group-hover:text-text-primary-v4 transition-colors">Email Notifications</span>
-                <input 
-                  type="checkbox" 
-                  checked={emailNotifs} 
-                  onChange={(e) => setEmailNotifs(e.target.checked)}
-                  className="accent-signal"
-                />
-              </label>
-              <label className="flex items-center justify-between cursor-pointer group">
-                <span className="text-xs text-text-secondary-v4 group-hover:text-text-primary-v4 transition-colors">SMS Alerts</span>
-                <input 
-                  type="checkbox" 
-                  checked={smsNotifs} 
-                  onChange={(e) => setSmsNotifs(e.target.checked)}
-                  className="accent-signal"
-                />
-              </label>
-              <label className="flex items-center justify-between cursor-pointer group">
-                <span className="text-xs text-text-secondary-v4 group-hover:text-text-primary-v4 transition-colors">Browser Push</span>
-                <input 
-                  type="checkbox" 
-                  checked={pushNotifs} 
-                  onChange={(e) => setPushNotifs(e.target.checked)}
-                  className="accent-signal"
-                />
-              </label>
+              {(
+                [
+                  ['email_enabled', 'Email notifications'],
+                  ['renewal_reminders_enabled', 'Renewal reminders'],
+                  ['offers_enabled', 'Offers & notices'],
+                  ['sms_enabled', 'SMS alerts (not configured)'],
+                  ['push_enabled', 'Browser push (not configured)'],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="flex items-center justify-between cursor-pointer group">
+                  <span className="text-xs text-text-secondary-v4 group-hover:text-text-primary-v4 transition-colors">
+                    {label}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={prefs[key]}
+                    disabled={key === 'sms_enabled' || key === 'push_enabled'}
+                    onChange={(e) => savePrefs({ ...prefs, [key]: e.target.checked })}
+                    className="accent-signal"
+                  />
+                </label>
+              ))}
             </div>
-            
+
             <div className="mt-6 pt-4 border-t border-hairline">
               <p className="text-[10px] text-text-muted-v4 leading-relaxed">
-                Critical security alerts are always sent via email regardless of preferences.
+                Critical security alerts are always sent via email regardless of preferences. SMS and
+                browser push require a provider — toggles are stored for when those ship.
               </p>
             </div>
           </PanelCard>

@@ -441,6 +441,19 @@ export async function POST(request: Request) {
           replyPreview: String(message || '').slice(0, 400),
         });
       }
+      if (ticketRow?.user_id) {
+        const { notifyUser } = await import('@/lib/notifications');
+        void notifyUser({
+          userId: String(ticketRow.user_id),
+          type: 'support',
+          title: 'Support reply',
+          message: String(ticketRow?.title || ticketRow?.subject || 'Your ticket has a new reply'),
+          severity: 'info',
+          href: '/portal/support',
+          relatedType: 'ticket',
+          relatedId: String(ticketId),
+        });
+      }
       return NextResponse.json({ ok: true });
     }
 
@@ -939,6 +952,35 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, ...result });
     }
 
+    if (action === 'run-renewal-reminders') {
+      const { runRenewalReminderCollector } = await import('@/lib/notifications');
+      const result = await runRenewalReminderCollector(supabaseAdmin);
+      await logActivity('renewal_reminders', 'Renewal reminder collector ran', result);
+      return NextResponse.json({ ok: true, ...result });
+    }
+
+    if (action === 'publish-offer') {
+      const title = String(payload.title || '').trim();
+      const body = String(payload.body || payload.message || '').trim();
+      if (title.length < 4 || body.length < 8) {
+        return NextResponse.json(
+          { error: 'title and body required (min lengths 4 / 8)' },
+          { status: 400 }
+        );
+      }
+      const { publishPlatformOffer } = await import('@/lib/notifications');
+      const result = await publishPlatformOffer(supabaseAdmin, {
+        title,
+        body,
+        href: payload.href ? String(payload.href) : '/vaulthost/pricing',
+        endsAt: payload.ends_at || payload.endsAt || null,
+        createdBy: user?.id || null,
+        limit: payload.limit ? Number(payload.limit) : 200,
+      });
+      await logActivity('publish_offer', `Offer published: ${title}`, result);
+      return NextResponse.json({ ok: true, ...result });
+    }
+
     if (action === 'deliver-credentials') {
       const serviceId = String(payload.serviceId || payload.service_id || '');
       if (!serviceId) {
@@ -1052,15 +1094,16 @@ export async function POST(request: Request) {
       if (ownerId) {
         const { data: owner } = await supabaseAdmin.auth.admin.getUserById(String(ownerId));
         const to = owner?.user?.email;
+        const planLabel = String(
+          updated?.plan_name || existingService?.plan_name || payload.plan_name || 'VaultHost service'
+        );
         if (to) {
           const { emitMailEvent } = await import('@/lib/mail');
           void emitMailEvent('credentials_delivered', {
             to,
             serviceId,
             orderId: String(payload.order_id || updated?.order_id || existingService?.order_id || ''),
-            planName: String(
-              updated?.plan_name || existingService?.plan_name || payload.plan_name || 'VaultHost service'
-            ),
+            planName: planLabel,
             hostname: String(updates.hostname || updated?.hostname || existingService?.hostname || ''),
             ipAddress:
               (updates.ip_address as string) || updated?.ip_address || existingService?.ip_address || null,
@@ -1077,6 +1120,17 @@ export async function POST(request: Request) {
               null,
           });
         }
+        const { notifyUser } = await import('@/lib/notifications');
+        void notifyUser({
+          userId: String(ownerId),
+          type: 'billing',
+          title: 'Service ready',
+          message: `${planLabel} credentials are available in your portal.`,
+          severity: 'success',
+          href: `/portal/service/${serviceId}`,
+          relatedType: 'service',
+          relatedId: serviceId,
+        });
       }
 
       return NextResponse.json({ ok: true, service: updated || { id: serviceId, ...updates } });

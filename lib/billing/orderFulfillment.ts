@@ -475,6 +475,21 @@ export async function fulfillOrder(
       });
     }
 
+    // 8. In-app notification bus (portal Notifications Center)
+    if (order.user_id) {
+      const { notifyBillingEvent } = await import('@/lib/notifications');
+      void notifyBillingEvent({
+        userId: String(order.user_id),
+        title: 'Payment confirmed',
+        message: manualOnly
+          ? `${order.plan_name || 'Your plan'} is paid. Credentials will appear in the portal when setup is complete.`
+          : `${order.plan_name || 'Your plan'} is paid and provisioning has started.`,
+        href: serviceId ? `/portal/service/${serviceId}` : '/portal',
+        relatedId: orderId,
+        severity: 'success',
+      });
+    }
+
     return {
       success: true,
       message: manualOnly

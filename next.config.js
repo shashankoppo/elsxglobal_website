@@ -76,7 +76,13 @@ const nextConfig = {
       : {}),
     // Keep native and large server SDKs out of the SWC compile. Next 13's
     // compiler aborts on some of their generated JavaScript.
-    serverComponentsExternalPackages: ['ssh2', 'posthog-node', '@posthog/mcp', 'nodemailer'],
+    serverComponentsExternalPackages: [
+      'ssh2',
+      'posthog-node',
+      '@posthog/mcp',
+      'nodemailer',
+      'web-push',
+    ],
   },
   webpack: (config) => {
     if (process.platform === 'win32') {
@@ -84,11 +90,19 @@ const nextConfig = {
       // Force serial processing to reduce concurrent fs calls (Windows workaround)
       config.parallelism = 1;
     }
+    // web-push optionally requires the native `kerberos` module for negotiate proxies.
+    // It is not installed. Keep the package out of the webpack graph.
+    config.resolve = config.resolve || {};
+    config.resolve.alias = {
+      ...(config.resolve.alias || {}),
+      kerberos: false,
+    };
     const current = config.externals;
     config.externals = [
       ...(Array.isArray(current) ? current : current ? [current] : []),
       'ssh2',
       'nodemailer',
+      'web-push',
     ];
     return config;
   },

@@ -31,6 +31,11 @@ const ALLOWED_TABLES = new Set([
   'iam_bindings',
   'pam_grants',
   'tax_records',
+  'credit_notes',
+  'organizations',
+  'organization_members',
+  'notifications',
+  'notification_preferences',
 ]);
 
 function assertSafeIdentifier(name: string): string {

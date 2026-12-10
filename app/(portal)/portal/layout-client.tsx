@@ -8,7 +8,7 @@ import { Logo } from '@/components/site/logo';
 import {
   LayoutDashboard, Server, Globe, Receipt, Bell, Menu, X,
   Search, User, LogOut, ChevronDown, Shield, Database, Mail,
-  CreditCard, Zap, HardDrive, Bot, Lock, Layers, Handshake,
+  CreditCard, Zap, HardDrive, Bot, Lock, Layers, Handshake, Building2,
 } from 'lucide-react';
 
 const coreNav = [
@@ -38,6 +38,8 @@ const operationsNav = [
   { href: '/portal/lifecycle', label: 'Account journey', icon: Shield },
   { href: '/vaulthost/kb', label: 'Knowledge base', icon: Mail },
   { href: '/portal/partners', label: 'Partner programs', icon: Handshake },
+  { href: '/portal/organization', label: 'Agency / Org', icon: Building2 },
+  { href: '/portal/organization', label: 'Agency / Org', icon: Building2 },
   { href: '/portal/reseller', label: 'Reseller console', icon: Handshake },
   { href: '/portal/company', label: 'Company seats', icon: Handshake },
   { href: '/portal/data-room', label: 'Data room', icon: Shield },

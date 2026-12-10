@@ -3,7 +3,7 @@
 Non-blocking decisions needed from the founder. Each item has an ID, question, default action if no response, and deadline.
 
 ## Already Decided
-- Locations are editable by authorized agents (offices are real, founder-attested)
+- Locations are editable by authorized agents (registry: `lib/locations/registry.ts`)
 - Contact details from evolucentsphere.com
 - 40+ countries of operation
 - Client/deployment figures are correct
@@ -13,7 +13,7 @@ Non-blocking decisions needed from the founder. Each item has an ID, question, d
 
 ### D-01: Client Count Definitions
 **Question:** Map 340+ / 100+ / ~150+ to specific categories (clients / deployments / enterprise-tier)
-**Default:** Keep current display values, label as 'attested — definition pending'
+**Default:** Publish only verified/estimated/target claims with definitions; retire unsourced volume headlines
 **Deadline:** Before Phase 1 content integrity step
 
 ### D-02: Infrastructure Metrics

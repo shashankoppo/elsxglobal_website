@@ -81,7 +81,7 @@ const SECTIONS = [
   },
   {
     title: '17. Infrastructure collaboration',
-    body: 'Capacity listed by a partner is sold on ELSxGlobal commercial terms. The partner operates only the resources they attest. Customer data may be processed solely to deliver the contracted resource. Missed partner SLA is settled as a credit against payout, capped by the collaboration agreement. ELSxGlobal may remove a listing that misses its attested target.',
+    body: 'Capacity listed by a partner is sold on ELSxGlobal commercial terms. The partner operates only the resources they declare in the listing. Customer data may be processed solely to deliver the contracted resource. Missed partner SLA is settled as a credit against payout, capped by the collaboration agreement. ELSxGlobal may remove a listing that misses its contracted target.',
   },
   {
     title: '18. Orchestration and assistants',

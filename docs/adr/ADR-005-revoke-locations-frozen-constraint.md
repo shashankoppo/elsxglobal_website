@@ -20,7 +20,7 @@ Revoke the "Locations Frozen" constraint. Offices and locations are now fully ed
 5. §11 Hard Constraints updated to permit location editing by authorized agents
 
 ### What stays the same:
-- All offices on the site are real and founder-attested
+- All offices on the site are real operating locations documented in `lib/locations/registry.ts`
 - Contact fields (phone/email) must always import from `lib/contact.ts`
 - No invented office addresses
 - Contact normalization is still enforced in CI via `tools/contact-guard.mjs`

@@ -16,7 +16,7 @@ Adopt a **Truth-in-Claims** system:
 Every public-facing number, metric, or badge MUST be registered in `lib/claims/registry.ts` with:
 - `id`: unique identifier
 - `value`: the number/string
-- `status`: `verified` (independently confirmed) | `attested` (founder-confirmed) | `estimated` (best guess) | `target` (aspiration) | `roadmap` (planned) | `retired` (no longer valid)
+- `status`: `verified` (confirmed operational metric) | `estimated` (best guess) | `target` (aspiration) | `roadmap` (planned) | `retired` (no longer valid). Do not use an `attested` status.
 - `owner`: who is responsible for accuracy
 - `asOf`: when the value was last confirmed
 - `reviewBy`: when it must be re-verified

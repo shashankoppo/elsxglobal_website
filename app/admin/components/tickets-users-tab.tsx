@@ -7,6 +7,7 @@ import {
   Search, Check, X as XIcon, ChevronDown, ChevronRight, MessageSquare, Send,
   Users, Plus, RotateCw, Camera, Zap, KeyRound,
 } from 'lucide-react';
+import { computeSlaClock, formatSlaBadge } from '@/lib/support/sla';
 
 // ─── SERVICES ────────────────────────────────────────────────
 const DEFAULT_MANUAL_FORM = {
@@ -516,6 +517,11 @@ export function UsersTab({
     services: Record<string, unknown>[];
     invoices: Record<string, unknown>[];
     tickets: Record<string, unknown>[];
+    credit_notes?: Record<string, unknown>[];
+    organizations?: Record<string, unknown>[];
+    iam_bindings?: Record<string, unknown>[];
+    reseller_links?: Record<string, unknown>[];
+    order_tree?: Record<string, unknown>[];
   } | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -781,11 +787,41 @@ export function UsersTab({
                   </div>
                 </div>
 
+                {detail.user.tenant_id ? (
+                  <p className="text-[11px] text-muted-foreground font-mono">
+                    tenant/org: {String(detail.user.tenant_id)}
+                  </p>
+                ) : null}
+                {(detail.order_tree || []).slice(0, 8).map((order: Record<string, unknown>) => (
+                  <div key={String(order.id)} className="rounded-lg border border-border overflow-hidden text-xs">
+                    <div className="px-3 py-2 bg-muted/30 font-semibold">
+                      Order {String(order.plan_name || order.id)} · {String(order.status)} · {String(order.total ?? '')}
+                      {order.razorpay_payment_id ? (
+                        <span className="block font-mono text-[10px] text-muted-foreground font-normal">
+                          pay {String(order.razorpay_payment_id)}
+                        </span>
+                      ) : null}
+                    </div>
+                    <ul className="divide-y divide-border/40">
+                      {((order.services as Record<string, unknown>[]) || []).map((s) => (
+                        <li key={String(s.id)} className="px-3 py-1.5">
+                          svc · {String(s.plan_name || '')} · {String(s.status || '')} · {String(s.hostname || s.id)}
+                        </li>
+                      ))}
+                      {((order.invoices as Record<string, unknown>[]) || []).map((inv) => (
+                        <li key={String(inv.id)} className="px-3 py-1.5 text-muted-foreground">
+                          inv · {String(inv.status)} · {String(inv.amount)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
                 {[
-                  { title: 'Orders', rows: detail.orders, cols: ['plan_name', 'status', 'total'] },
-                  { title: 'Services', rows: detail.services, cols: ['plan_name', 'status', 'hostname'] },
-                  { title: 'Invoices', rows: detail.invoices, cols: ['status', 'amount'] },
-                  { title: 'Tickets', rows: detail.tickets, cols: ['subject', 'status'] },
+                  { title: 'Credit notes', rows: detail.credit_notes || [], cols: ['amount', 'reason', 'refund_reference'] },
+                  { title: 'Tickets', rows: detail.tickets, cols: ['subject', 'status', 'first_response_at', 'resolved_at'] },
+                  { title: 'Organizations', rows: detail.organizations || [], cols: ['role'] },
+                  { title: 'IAM bindings', rows: detail.iam_bindings || [], cols: ['entity_type', 'entity_id', 'role'] },
+                  { title: 'Reseller links', rows: detail.reseller_links || [], cols: ['reseller_id'] },
                 ].map((section) => (
                   <div key={section.title} className="rounded-lg border border-border overflow-hidden">
                     <div className="px-3 py-2 bg-muted/30 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -881,16 +917,32 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><LifeBuoy className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No tickets matching criteria.</p></div>
       ) : (
         <div className="space-y-2">
-          {filteredTickets.map((ticket) => (
+          {filteredTickets.map((ticket) => {
+            const sla = computeSlaClock({
+              priority: ticket.priority as string,
+              created_at: ticket.created_at as string,
+              first_response_at: ticket.first_response_at as string | null,
+              resolved_at: ticket.resolved_at as string | null,
+            });
+            const slaLabel = formatSlaBadge(sla);
+            return (
             <div key={ticket.id as string} className="rounded-lg bg-background border border-border shadow-sm hover:border-primary/30 transition-colors">
               <div className="flex items-start justify-between p-3">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <h3 className="text-[13px] font-semibold text-foreground truncate">{ticket.subject as string}</h3>
                     <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${statusColors[ticket.status as string] || 'text-muted-foreground bg-muted'}`}>{ticket.status as string}</span>
                     <span className="text-[10px] text-muted-foreground capitalize bg-muted/30 px-1.5 py-0.5 rounded">{ticket.priority as string}</span>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${sla.firstResponseBreached ? 'bg-red-500/15 text-red-600' : 'bg-emerald-500/10 text-emerald-700'}`}>
+                      {slaLabel}
+                    </span>
                   </div>
                   <p className="text-[12px] text-muted-foreground line-clamp-1">{ticket.description as string}</p>
+                  <p className="text-[10px] text-muted-foreground mt-1 font-mono">
+                    FR {sla.firstResponseAt ? new Date(sla.firstResponseAt).toLocaleString() : '—'}
+                    {' · '}Resolved {sla.resolvedAt ? new Date(sla.resolvedAt).toLocaleString() : '—'}
+                    {sla.firstResponseDueAt ? ` · due ${new Date(sla.firstResponseDueAt).toLocaleString()}` : ''}
+                  </p>
                 </div>
                 <span className="text-[11px] text-muted-foreground whitespace-nowrap ml-4 shrink-0">{new Date(ticket.created_at as string).toLocaleDateString()}</span>
               </div>
@@ -997,7 +1049,8 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                 </div>
               )}
             </div>
-          ))}
+          );
+          })}
         </div>
       )}
     </div>

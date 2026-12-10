@@ -6,6 +6,70 @@ import { adminFetch } from '../components/admin-fetch';
 type Binding = { id?: string; user_id: string; entity_type: string; entity_id: string; role: string };
 type Grant = { id: string; user_id: string; action: string; status: string; expires_at: string | null; reason: string };
 
+function OrgPanel({ onDone }: { onDone: (msg: string) => void }) {
+  const [orgs, setOrgs] = useState<{ id: string; name: string; slug: string }[]>([]);
+  const [name, setName] = useState('');
+  const [ownerId, setOwnerId] = useState('');
+  const [invite, setInvite] = useState({ org_id: '', email: '', role: 'viewer' });
+
+  async function loadOrgs() {
+    const res = await adminFetch('list-organizations');
+    const json = await res.json().catch(() => ({}));
+    setOrgs((json as { organizations?: { id: string; name: string; slug: string }[] }).organizations || []);
+  }
+
+  useEffect(() => { loadOrgs(); }, []);
+
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 rounded border border-border p-4">
+      <form
+        className="space-y-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const res = await adminFetch('create-organization', { name, owner_user_id: ownerId });
+          const json = await res.json().catch(() => ({}));
+          onDone(res.ok ? 'Organization created' : (json as { error?: string }).error || 'Create failed');
+          if (res.ok) { setName(''); loadOrgs(); }
+        }}
+      >
+        <h2 className="text-sm font-semibold">Agency organizations</h2>
+        <input required placeholder="Company name" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded border border-border bg-background px-3 py-2 text-sm" />
+        <input required placeholder="Owner user id" value={ownerId} onChange={(e) => setOwnerId(e.target.value)} className="w-full rounded border border-border bg-background px-3 py-2 text-sm" />
+        <button className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black" type="submit">Create org</button>
+      </form>
+      <form
+        className="space-y-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const res = await adminFetch('invite-org-member', invite);
+          const json = await res.json().catch(() => ({}));
+          onDone(res.ok ? 'Member invited' : (json as { error?: string }).error || 'Invite failed');
+        }}
+      >
+        <h2 className="text-sm font-semibold">Invite org member</h2>
+        <select required value={invite.org_id} onChange={(e) => setInvite({ ...invite, org_id: e.target.value })} className="w-full rounded border border-border bg-background px-3 py-2 text-sm">
+          <option value="">Select org</option>
+          {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+        <input required type="email" placeholder="Member email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className="w-full rounded border border-border bg-background px-3 py-2 text-sm" />
+        <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })} className="w-full rounded border border-border bg-background px-3 py-2 text-sm">
+          <option value="owner">owner</option>
+          <option value="operator">operator</option>
+          <option value="billing">billing</option>
+          <option value="viewer">viewer</option>
+        </select>
+        <button className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black" type="submit">Invite</button>
+      </form>
+      <div className="sm:col-span-2 space-y-1">
+        {orgs.map((o) => (
+          <p key={o.id} className="text-xs font-mono">{o.name} · {o.slug} · {o.id}</p>
+        ))}
+        {orgs.length === 0 && <p className="text-sm text-muted-foreground">No organizations yet.</p>}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminIamPage() {
   const [bindings, setBindings] = useState<Binding[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);
@@ -47,10 +111,11 @@ export default function AdminIamPage() {
       <div>
         <h1 className="text-xl font-semibold">Identity and privileged access</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Bind people to a customer, partner, reseller, or service. Issue a 60-minute grant before a scoped admin runs a destructive action. Master admins keep standing privilege and every grant is audited.
+          Bind people to a customer, partner, reseller, organization, or service. Issue a 60-minute grant before a scoped admin runs a destructive action. Master admins keep standing privilege and every grant is audited.
         </p>
       </div>
       {msg && <p className="text-sm">{msg}</p>}
+      <OrgPanel onDone={(m) => { setMsg(m); load(); }} />
       <form onSubmit={bind} className="grid gap-2 sm:grid-cols-2 rounded border border-border p-4">
         <h2 className="sm:col-span-2 text-sm font-semibold">Entity binding</h2>
         <input required placeholder="User id" value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm" />
@@ -59,6 +124,7 @@ export default function AdminIamPage() {
           <option value="customer">customer</option>
           <option value="partner">partner</option>
           <option value="reseller">reseller</option>
+          <option value="organization">organization</option>
           <option value="service">service</option>
         </select>
         <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm">

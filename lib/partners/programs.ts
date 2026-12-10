@@ -54,7 +54,7 @@ export const PARTNER_PROGRAMS: PartnerProgram[] = [
     weProvide: [
       'Demand routing through the orchestration and catalog layers',
       'Commercial wrapper, invoicing, and dispute path',
-      'Removal of listings that miss the attested SLA',
+      'Removal of listings that miss the contracted SLA',
     ],
     commercial:
       'Payout is the contracted share after tax withholding required in the provider’s jurisdiction. ELSxGlobal sets customer price. Providers do not set a public “cheaper than hyperscale” claim.',

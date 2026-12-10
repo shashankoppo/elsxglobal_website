@@ -30,7 +30,7 @@ export default function DataCentersPage() {
             <MapPin className="h-5 w-5 text-signal mb-3" />
             <h2 className="text-lg font-semibold text-text-primary-v4">No live directory</h2>
             <p className="text-sm text-text-secondary-v4 mt-2">
-              Cities, airport codes, power design, internet exchanges, and carrier names are omitted until they are attested.
+              Cities, airport codes, power design, internet exchanges, and carrier names are omitted until a verified inventory is published.
             </p>
           </PanelCard>
           <PanelCard className="p-6">

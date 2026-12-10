@@ -339,8 +339,8 @@ Each item has a priority: P0 (fix before next deploy) | P1 (this sprint) | P2 (b
 
 | ID | Location | Issue | Fix / Next Step |
 |----|----------|-------|-----------------|
-| B-05 | F-02 | Mumbai office page placeholder content | Update with founder-verified office content |
-| B-06 | F-04 | Unsourced headline numbers (₹12,400Cr+/day, $4.2B+) | Add to `lib/claims` with attestation |
+| ~~B-05~~ | F-02 | ~~Mumbai/Dubai placeholders~~ | Shipped — `lib/locations/registry.ts` + CONTACT phones |
+| ~~B-06~~ | F-04 | ~~Unsourced headline numbers~~ | Shipped — retired ₹2,400Cr+; claims use verified/estimated/target only |
 | ~~B-09~~ | `docker-compose.yml` (`studio`) | ~~No healthcheck on Studio container~~ | Resolved — node HTTP healthcheck on Studio |
 | ~~B-10~~ | F-06 | ~~Simulated status page~~ | Resolved — `/api/status` live probes + status page wired |
 | ~~P-free~~ | plan-registry + cloud-pricing | ~~Free edge/tunnel/storage/AI SKUs~~ | Retired; paid Starters + retainers; see `docs/audit/hyperscaler-ops-gap-2026-03.md` |
@@ -349,10 +349,10 @@ Each item has a priority: P0 (fix before next deploy) | P1 (this sprint) | P2 (b
 | ~~A-03~~ | Usage writers | ~~Meter Workers/Storage/Tunnel~~ | Shipped — writers + `/api/platform/meter` + hourly collect + registry rates |
 | ~~D-05~~ | Admin promote | ~~app_metadata mirror~~ | Shipped — `set-admin-role` / `revoke-admin` via GoTrue admin API |
 | O-02 | Nodes / fulfillment | Mode honesty | Shipped — `get-fulfillment-plane` + admin Nodes banner |
-| A-04 | Support SLA | first_response_at / resolved_at | Still open |
-| A-05 | Customer 360 | Deep joins | Partial — essentials via user-detail; deepen later |
-| A-06 | Credit notes | After exceptional refund | Still open |
-| H-03 | Org IAM | Agency accounts | Still open (61–90d) |
+| ~~A-04~~ | Support SLA | first_response_at / resolved_at | Shipped — clocks + breach badge + reopen clears resolved_at |
+| ~~A-05~~ | Customer 360 | Deep joins | Shipped — order tree + credit notes + org/IAM/reseller |
+| ~~A-06~~ | Credit notes | After exceptional refund | Shipped — invoice_id link + list-credit-notes |
+| ~~H-03~~ | Org IAM | Agency accounts | Shipped — organizations + members + portal/admin |
 
 ---
 
@@ -427,14 +427,15 @@ git push origin main   # Coolify auto-deploys
    Lead with: data sovereignty, INR+GST billing, local engineering support.
 
 3. Claims:
-   Numbers must be in lib/claims/ with status: verified|attested|estimated|target
-   NEVER invent logos, quotes, or case study client names.
-   Legal: "ISO 27001-aligned" not "ISO 27001 Certified".
-   Payments: "PCI-DSS compliant payment processing via Razorpay" (Razorpay is certified).
+ Numbers must be in lib/claims/ with status: verified|estimated|target|roadmap|retired
+ NEVER invent logos, quotes, or case study client names.
+ NEVER use an "attested" / "founder-attested" status.
+ Legal: "ISO 27001-aligned" not "ISO 27001 Certified".
+ Payments: "PCI-DSS compliant payment processing via Razorpay" (Razorpay is certified).
 
 4. Locations:
-   All offices are real and founder-attested. Agents may update content.
-   Contact fields must always use lib/contact.ts values.
+ Offices live in lib/locations/registry.ts. Agents may update content.
+ Contact fields must always use lib/contact.ts values.
 
 5. Deployment:
    Single OCI image. One docker-compose.yml. One /api/health contract.

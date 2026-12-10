@@ -4,7 +4,7 @@
  * Bindings scope customers, partners, and resellers. They never grant staff.
  */
 
-export type EntityKind = 'customer' | 'partner' | 'reseller' | 'service';
+export type EntityKind = 'customer' | 'partner' | 'reseller' | 'service' | 'organization'
 
 export type EntityRole = 'owner' | 'operator' | 'billing' | 'viewer';
 

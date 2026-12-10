@@ -12,8 +12,9 @@ import {
 import { getClaim } from '@/lib/claims';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
-const HERO_TXN = getClaim('daily_transactions_value');
+const HERO_CLIENTS = getClaim('clients');
 const HERO_UPTIME = getClaim('uptime_sla');
+const HERO_ENTERPRISE = getClaim('enterprise_clients');
 
 type Sector = 'bfsi' | 'healthcare' | 'manufacturing' | 'ecommerce' | 'govtech';
 
@@ -22,7 +23,7 @@ const SECTORS: Record<Sector, {
   kpi1: string; kpi1l: string; kpi2: string; kpi2l: string;
   compliance: string;
 }> = {
-  bfsi:          { label: 'BFSI & Banking',      stat: '₹2,400Cr+', statSub: 'Daily settlement volume',  kpi1: '<2ms',   kpi1l: 'Fraud Telemetry',  kpi2: '99.9%', kpi2l: 'Uptime SLA',       compliance: 'PCI-DSS compliant payment processing via Razorpay · RBI Cyber Framework · SOC 2 Type II-aligned' },
+  bfsi:          { label: 'BFSI & Banking',      stat: String(HERO_ENTERPRISE?.value ?? '340+'), statSub: 'Enterprise projects delivered',  kpi1: '<2ms',   kpi1l: 'Fraud Telemetry',  kpi2: String(HERO_UPTIME?.value ?? '99.9%'), kpi2l: 'Uptime target',       compliance: 'PCI-DSS compliant payment processing via Razorpay · RBI Cyber Framework · ISO 27001-aligned' },
   healthcare:    { label: 'Healthcare & Pharma',  stat: '40%',       statSub: 'Wait-time reduction',      kpi1: '100%',   kpi1l: 'Audit Traceability',kpi2: '0',       kpi2l: 'Data Breaches',   compliance: 'HIPAA · ABDM · HL7 FHIR · ISO 27001' },
   manufacturing: { label: 'Manufacturing & IoT',  stat: '35%',       statSub: 'OEE improvement',          kpi1: '99.8%',  kpi1l: 'Defect Catch Rate', kpi2: '0',       kpi2l: 'Downtime',        compliance: 'ISO 9001 · IEC 62443 · Zero-Downtime SLA' },
   ecommerce:     { label: 'Retail & E-Commerce',  stat: '340%',      statSub: 'Conversion lift',          kpi1: '<18ms',  kpi1l: 'Global TTFB',       kpi2: '11-nine', kpi2l: 'Durability',      compliance: 'SOC 2 Type II · GDPR · Unmetered DDoS' },
@@ -255,7 +256,7 @@ export function ElsxHero() {
 
               <div className="border-t border-hairline grid grid-cols-2 divide-x divide-hairline">
                 {[
-                  { v: HERO_TXN?.value ?? '—', l: HERO_TXN?.label ?? 'Daily Transaction Volume' },
+                  { v: HERO_CLIENTS?.value ?? '—', l: HERO_CLIENTS?.label ?? 'Active Clients' },
                   { v: HERO_UPTIME?.value ?? '99.9%', l: HERO_UPTIME?.label ?? 'Platform Uptime SLA' },
                 ].map((m) => (
                   <div key={m.l} className="px-6 py-4">

@@ -25,8 +25,8 @@ const C_COUNTRIES = getClaim('countries')?.value ?? '40+';
 const C_ENTERPRISE = getClaim('enterprise_clients')?.value ?? '340+';
 const C_UPTIME = getClaim('uptime_sla')?.value ?? '99.9%';
 const C_PRODUCTS = getClaim('products_count')?.value ?? '30+';
-const C_TXN = getClaim('daily_transactions_value')?.value ?? '₹2,400Cr+';
-const C_EDGE = getClaim('edge_locations')?.value ?? 'regional';
+const C_CLIENTS = getClaim('clients')?.value ?? '~150+';
+const C_EDGE = getClaim('edge_locations')?.value ?? 'Regional';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
@@ -540,7 +540,7 @@ function VaultHostSection() {
    INDUSTRIES
 ═══════════════════════════════════════════════ */
 const INDUSTRIES = [
-  { name: 'BFSI & Fintech',           icon: Building2,    stat: `${C_TXN} processed`,    desc: 'Core banking, payments, fraud detection, KYC/AML',   href: '/industries/fintech-banking',       accent: '#60a5fa' },
+  { name: 'BFSI & Fintech',           icon: Building2,    stat: `${C_CLIENTS} clients`,    desc: 'Core banking, payments, fraud detection, KYC/AML',   href: '/industries/fintech-banking',       accent: '#60a5fa' },
   { name: 'Healthcare & Pharma',      icon: Heart,        stat: '40% wait-time reduction', desc: 'HIPAA/ABDM EHR, telemedicine, clinical AI',          href: '/industries/healthcare-pharma',     accent: '#34d399' },
   { name: 'Manufacturing & IoT',      icon: Factory,      stat: '35% OEE improvement',     desc: 'Industry 4.0, predictive maintenance, digital twin',  href: '/industries/manufacturing-iot',     accent: '#fbbf24' },
   { name: 'E-Commerce & Retail',      icon: ShoppingCart, stat: '340% conversion lift',    desc: 'Headless commerce, AI personalization, omnichannel',  href: '/industries/e-commerce-retail',     accent: '#a78bfa' },

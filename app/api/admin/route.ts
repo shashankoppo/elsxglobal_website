@@ -463,8 +463,12 @@ export async function POST(request: Request) {
       const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
       if (typeof status === 'string' && status.trim()) {
         updates.status = status.trim();
-        if (['resolved', 'closed'].includes(status.trim().toLowerCase())) {
+        const st = status.trim().toLowerCase();
+        if (['resolved', 'closed'].includes(st)) {
           updates.resolved_at = new Date().toISOString();
+        }
+        if (['open', 'pending', 'answered'].includes(st)) {
+          updates.resolved_at = null;
         }
       }
       if (typeof priority === 'string' && priority.trim()) updates.priority = priority.trim();
@@ -638,7 +642,7 @@ export async function POST(request: Request) {
       const entityId = String(payload.entity_id || '').trim();
       const role = String(payload.role || '');
       const subjectId = String(payload.user_id || '').trim();
-      if (!['customer', 'partner', 'reseller', 'service'].includes(entityType)) {
+      if (!['customer', 'partner', 'reseller', 'service', 'organization'].includes(entityType)) {
         return NextResponse.json({ error: 'Invalid entity type' }, { status: 400 });
       }
       if (!['owner', 'operator', 'billing', 'viewer'].includes(role) || !entityId || !subjectId) {
@@ -1147,7 +1151,16 @@ export async function POST(request: Request) {
       const u = authUser.user;
       const email = u.email || '';
 
-      const [ordersRes, servicesRes, invoicesRes, ticketsRes] = await Promise.all([
+      const [
+        ordersRes,
+        servicesRes,
+        invoicesRes,
+        ticketsRes,
+        creditNotesRes,
+        bindingsRes,
+        orgMembersRes,
+        resellerLinkRes,
+      ] = await Promise.all([
         supabaseAdmin
           .from('hosting_orders')
           .select('*')
@@ -1172,7 +1185,40 @@ export async function POST(request: Request) {
           .or(`user_id.eq.${userId},user_email.eq.${email}`)
           .order('created_at', { ascending: false })
           .limit(50),
+        supabaseAdmin
+          .from('credit_notes')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(50),
+        supabaseAdmin
+          .from('iam_bindings')
+          .select('*')
+          .eq('user_id', userId)
+          .limit(50),
+        supabaseAdmin
+          .from('organization_members')
+          .select('*, organizations(*)')
+          .eq('user_id', userId)
+          .limit(20),
+        supabaseAdmin
+          .from('reseller_customers')
+          .select('*, resellers(*)')
+          .eq('customer_user_id', userId)
+          .limit(10),
       ]);
+
+      const orders = ordersRes.data || [];
+      const services = servicesRes.data || [];
+      const invoices = invoicesRes.data || [];
+      const orderTree = orders.map((order: Record<string, unknown>) => {
+        const oid = String(order.id || '');
+        return {
+          ...order,
+          services: services.filter((s: Record<string, unknown>) => String(s.order_id || '') === oid),
+          invoices: invoices.filter((inv: Record<string, unknown>) => String(inv.order_id || '') === oid),
+        };
+      });
 
       const bannedUntil = (u as { banned_until?: string | null }).banned_until;
       const isBanned = Boolean(bannedUntil && new Date(bannedUntil).getTime() > Date.now());
@@ -1187,11 +1233,17 @@ export async function POST(request: Request) {
           app_metadata: u.app_metadata || {},
           is_suspended: u.app_metadata?.suspended === true || isBanned,
           banned_until: bannedUntil || null,
+          tenant_id: u.app_metadata?.tenant_id || u.app_metadata?.org_id || null,
         },
-        orders: ordersRes.data || [],
-        services: servicesRes.data || [],
-        invoices: invoicesRes.data || [],
+        orders,
+        services,
+        invoices,
         tickets: ticketsRes.data || [],
+        credit_notes: creditNotesRes.data || [],
+        iam_bindings: bindingsRes.data || [],
+        organizations: orgMembersRes.data || [],
+        reseller_links: resellerLinkRes.data || [],
+        order_tree: orderTree,
       });
     }
 
@@ -1479,30 +1531,97 @@ export async function POST(request: Request) {
         }
       }
 
-      await supabaseAdmin.from('hosting_invoices').insert({
-        user_id: order.user_id,
-        order_id: order.id,
-        amount: -(Number(order.total) || 0),
-        status: 'refunded',
-        due_date: new Date().toISOString(),
-      });
+      const { data: creditInvoice } = await supabaseAdmin
+        .from('hosting_invoices')
+        .insert({
+          user_id: order.user_id,
+          order_id: order.id,
+          amount: -(Number(order.total) || 0),
+          status: 'refunded',
+          due_date: new Date().toISOString(),
+        })
+        .select('id')
+        .maybeSingle();
 
-      await supabaseAdmin.from('credit_notes').insert({
-        user_id: order.user_id,
-        order_id: order.id,
-        amount: Math.abs(Number(order.total) || 0),
-        reason: refundReason,
-        refund_reference: refundId,
-      });
+      const { data: creditNote } = await supabaseAdmin
+        .from('credit_notes')
+        .insert({
+          user_id: order.user_id,
+          order_id: order.id,
+          invoice_id: creditInvoice?.id || null,
+          amount: Math.abs(Number(order.total) || 0),
+          reason: refundReason,
+          refund_reference: refundId,
+        })
+        .select('id')
+        .maybeSingle();
 
       await logActivity('order_refund', `Refunded order ${orderId}`, {
         orderId,
         refundId,
         refundReason,
         markOnly: markOnly || !paymentId,
+        creditNoteId: creditNote?.id,
+        invoiceId: creditInvoice?.id,
       });
 
-      return NextResponse.json({ ok: true, refundId });
+      return NextResponse.json({
+        ok: true,
+        refundId,
+        creditNoteId: creditNote?.id || null,
+        invoiceId: creditInvoice?.id || null,
+      });
+    }
+
+    if (action === 'list-credit-notes') {
+      const data = await resilientList(supabaseAdmin, 'credit_notes', 'created_at', false, 100);
+      return NextResponse.json({ data });
+    }
+
+    if (action === 'list-organizations') {
+      const orgs = await resilientList(supabaseAdmin, 'organizations', 'created_at', false, 100);
+      return NextResponse.json({ organizations: orgs || [] });
+    }
+
+    if (action === 'create-organization') {
+      const { createOrganization } = await import('@/lib/orgs');
+      try {
+        const org = await createOrganization(supabaseAdmin, {
+          name: String(payload.name || ''),
+          billingEmail: payload.billing_email || payload.billingEmail || null,
+          gstNumber: payload.gst_number || payload.gstNumber || null,
+          createdBy: String(payload.owner_user_id || payload.user_id || user.id),
+        });
+        await logActivity('org_create', `Organization ${org.name}`, { orgId: org.id });
+        return NextResponse.json({ ok: true, organization: org });
+      } catch (e) {
+        return NextResponse.json(
+          { error: e instanceof Error ? e.message : 'Failed to create organization' },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (action === 'invite-org-member') {
+      const { inviteOrgMember } = await import('@/lib/orgs');
+      try {
+        const member = await inviteOrgMember(supabaseAdmin, {
+          orgId: String(payload.org_id || payload.orgId || ''),
+          email: String(payload.email || ''),
+          role: String(payload.role || 'viewer') as 'owner' | 'operator' | 'billing' | 'viewer',
+          invitedBy: user.id,
+        });
+        await logActivity('org_invite', `Invited ${payload.email} to org`, {
+          orgId: payload.org_id,
+          role: payload.role,
+        });
+        return NextResponse.json({ ok: true, member });
+      } catch (e) {
+        return NextResponse.json(
+          { error: e instanceof Error ? e.message : 'Invite failed' },
+          { status: 400 }
+        );
+      }
     }
 
     // Plans & Addons

@@ -59,9 +59,9 @@ export default function FintechBankingPage() {
           </ScrollReveal>
           <ScrollReveal delay={0.1}>
             <div className="v4-panel p-8 border border-signal/20 bg-signal/5">
-              <h3 className="text-5xl font-bold text-signal mb-4">₹2,400Cr+</h3>
-              <p className="text-xl text-text-primary-v4 font-medium mb-2">Transactions Processed</p>
-              <p className="text-text-secondary-v4">Handled securely through payment platforms built and scaled by our engineering teams.</p>
+              <h3 className="text-5xl font-bold text-signal mb-4">PCI-DSS</h3>
+              <p className="text-xl text-text-primary-v4 font-medium mb-2">Payment processing via Razorpay</p>
+              <p className="text-text-secondary-v4">Card and UPI checkout on VaultHost uses Razorpay&apos;s certified rails — we do not invent settlement volume claims.</p>
             </div>
           </ScrollReveal>
         </div>

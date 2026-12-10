@@ -23,7 +23,12 @@ export async function GET() {
 
   const userId = data.user.id;
   const email = (data.user.email || '').trim().toLowerCase();
-  const admin = createServiceClient();
+  let admin;
+  try {
+    admin = createServiceClient();
+  } catch {
+    return NextResponse.json({ orders: [], services: [], invoices: [], warning: 'Database client is not configured.' });
+  }
 
   const [byId, byEmail, servicesRes, invoicesRes] = await Promise.all([
     admin.from('hosting_orders').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),

@@ -126,16 +126,20 @@ export function resolveRuntimeEnv(env = process.env) {
     actions.push('derived AUDIT_SIGNING_KEY from POSTGRES_PASSWORD');
   }
 
-  // 5. Internal connectivity defaults
-  const supabaseUrl = isWeakOrPlaceholder(env.SUPABASE_URL, 8)
-    ? (isWeakOrPlaceholder(env.NEXT_PUBLIC_SUPABASE_URL, 8)
-        ? 'http://api-gw:8000'
-        : env.NEXT_PUBLIC_SUPABASE_URL)
-    : env.SUPABASE_URL;
+  // 5. Internal connectivity. Never point the server at the public website or
+  // the flaky container_name supabase-db. Those break auth and every data read.
+  const configuredSupabase = (env.SUPABASE_URL || '').trim();
+  const supabaseUrl =
+    configuredSupabase.startsWith('http://') && !/elsxglobal\.com/i.test(configuredSupabase)
+      ? configuredSupabase.replace(/\/+$/, '')
+      : 'http://api-gw:8000';
 
-  const databaseUrl = isWeakOrPlaceholder(env.DATABASE_URL, 12)
+  let databaseUrl = isWeakOrPlaceholder(env.DATABASE_URL, 12)
     ? `postgresql://postgres:${encodeURIComponent(pgPass)}@db:5432/postgres`
     : env.DATABASE_URL;
+  if (/supabase-db|elsxglobal\.com/i.test(databaseUrl)) {
+    databaseUrl = `postgresql://postgres:${encodeURIComponent(pgPass)}@db:5432/postgres`;
+  }
 
   const exportsMap = {
     JWT_SECRET: jwtSecret,

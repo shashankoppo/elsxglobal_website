@@ -19,7 +19,14 @@ const nextConfig = {
   trailingSlash: true,
   skipTrailingSlashRedirect: true,
   async rewrites() {
-    const supabaseGateway = (process.env.SUPABASE_URL || 'http://api-gw:8000').replace(/\/+$/, '');
+    // Browser calls this site (/auth, /rest, /storage, /realtime). Always proxy
+    // those to the Docker gateway. A public SUPABASE_URL baked at build time
+    // would loop the request back into this app and every screen would be empty.
+    const configured = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+    const supabaseGateway =
+      configured.startsWith('http://') && !/elsxglobal\.com/i.test(configured)
+        ? configured
+        : 'http://api-gw:8000';
     return [
       {
         source: '/auth/v1/:path*',

@@ -107,7 +107,26 @@ function isValidAdminSecret(req: NextRequest): boolean {
   }
 }
 
+function internalGateway(): string {
+  const configured = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  if (configured.startsWith('http://') && !/elsxglobal\.com/i.test(configured)) return configured;
+  return 'http://api-gw:8000';
+}
+
 export async function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname
+  // Runtime proxy. next.config rewrites are frozen at image build and can point
+  // at the public site if Coolify injected that URL. This uses the live env.
+  if (
+    pathname.startsWith('/auth/v1/') ||
+    pathname.startsWith('/rest/v1/') ||
+    pathname.startsWith('/storage/v1/') ||
+    pathname.startsWith('/realtime/v1/')
+  ) {
+    const target = new URL(`${pathname}${request.nextUrl.search}`, internalGateway())
+    return NextResponse.rewrite(target)
+  }
+
   // Mitigate CVE-2025-29927 class attacks: never trust inbound middleware bypass headers
   const inboundHeaders = new Headers(request.headers)
   inboundHeaders.delete('x-middleware-subrequest')
@@ -203,8 +222,6 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  const pathname = request.nextUrl.pathname
-
   // ── 1. Customer Portal ───────────────────────────────────────────
   const isPortalRoute = pathname.startsWith('/portal')
   const isPortalAuthRoute =
@@ -296,6 +313,10 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/auth/v1/:path*',
+    '/rest/v1/:path*',
+    '/storage/v1/:path*',
+    '/realtime/v1/:path*',
     '/portal/:path*',
     '/admin/:path*',
     '/api/admin/:path*',

@@ -1,0 +1,90 @@
+/**
+ * Guacamole access helpers.
+ *
+ * Preferred production pattern for this stack: Link-out / subdomain gateway.
+ * Guacamole runs on its own host (GUACAMOLE_PUBLIC_URL). The portal launches
+ * sessions by opening that URL after the customer is authenticated here.
+ * Optional iframe embed is gated by GUACAMOLE_EMBED_ENABLED=true because
+ * framing Guacamole sessions is fragile (cookies, CSP, SSO).
+ */
+
+export type GuacamoleLaunch = {
+  url: string | null
+  mode: 'link' | 'embed' | 'none'
+  reason?: string
+}
+
+function publicBase(): string {
+  return (process.env.GUACAMOLE_PUBLIC_URL || process.env.NEXT_PUBLIC_GUACAMOLE_URL || '')
+    .trim()
+    .replace(/\/+$/, '')
+}
+
+export function guacamoleConfigured(): boolean {
+  return Boolean(publicBase())
+}
+
+export function guacamoleEmbedEnabled(): boolean {
+  return process.env.GUACAMOLE_EMBED_ENABLED === 'true'
+}
+
+/**
+ * Build a customer-facing console URL.
+ * Accepts an absolute Guacamole client URL, or a connection id/name to append.
+ */
+export function buildGuacamoleLaunchUrl(input: {
+  absoluteUrl?: string | null
+  connectionId?: string | null
+}): string | null {
+  const absolute = String(input.absoluteUrl || '').trim()
+  if (/^https?:\/\//i.test(absolute)) return absolute
+
+  const base = publicBase()
+  const connectionId = String(input.connectionId || '').trim()
+  if (!base) return null
+  if (!connectionId) return base
+
+  // Standard Guacamole webapp client hash route.
+  const encoded = encodeURIComponent(connectionId)
+  if (base.includes('/#/')) return `${base.replace(/\/$/, '')}/client/${encoded}`
+  return `${base}/#/client/${encoded}`
+}
+
+export function resolveServiceConsole(service: {
+  web_console_url?: string | null
+  access_endpoints?: Record<string, unknown> | null
+  specs_json?: Record<string, unknown> | null
+}): GuacamoleLaunch {
+  const specs = service.specs_json && typeof service.specs_json === 'object' ? service.specs_json : {}
+  const endpoints =
+    service.access_endpoints && typeof service.access_endpoints === 'object'
+      ? service.access_endpoints
+      : {}
+
+  const absolute =
+    service.web_console_url ||
+    (typeof endpoints.web_console === 'string' ? endpoints.web_console : null) ||
+    (typeof endpoints.guacamole === 'string' ? endpoints.guacamole : null) ||
+    (typeof specs.guacamole_url === 'string' ? specs.guacamole_url : null)
+
+  const connectionId =
+    (typeof specs.guacamole_connection_id === 'string' && specs.guacamole_connection_id) ||
+    (typeof specs.guacamole_connection === 'string' && specs.guacamole_connection) ||
+    null
+
+  const url = buildGuacamoleLaunchUrl({ absoluteUrl: absolute, connectionId })
+  if (!url) {
+    return {
+      url: null,
+      mode: 'none',
+      reason: guacamoleConfigured()
+        ? 'No console URL or Guacamole connection id on this service yet.'
+        : 'GUACAMOLE_PUBLIC_URL is not set on the app.',
+    }
+  }
+
+  return {
+    url,
+    mode: guacamoleEmbedEnabled() ? 'embed' : 'link',
+  }
+}

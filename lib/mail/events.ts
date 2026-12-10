@@ -1,0 +1,88 @@
+/**
+ * Transactional email event catalog.
+ * Auth OTP / recovery / magic-link are owned by GoTrue (SMTP on the auth service).
+ * Everything below is sent by the Next.js app via lib/mail/send.ts.
+ */
+
+export const MAIL_EVENTS = {
+  order_placed: {
+    id: 'order_placed',
+    trigger: 'Checkout creates a pending hosting_orders row',
+    audience: 'customer',
+    required: ['to', 'orderId', 'planName'] as const,
+  },
+  payment_received: {
+    id: 'payment_received',
+    trigger: 'Atomic claim succeeds in fulfillOrder (verify or Razorpay webhook)',
+    audience: 'customer',
+    required: ['to', 'orderId', 'planName'] as const,
+  },
+  awaiting_credentials: {
+    id: 'awaiting_credentials',
+    trigger: 'Manual fulfillment mode after payment — service is pending_provisioning',
+    audience: 'customer',
+    required: ['to', 'orderId', 'planName'] as const,
+  },
+  credentials_delivered: {
+    id: 'credentials_delivered',
+    trigger: 'Admin deliver-credentials or create-manual-service marks service ready',
+    audience: 'customer',
+    required: ['to', 'serviceId', 'planName'] as const,
+  },
+  invoice_issued: {
+    id: 'invoice_issued',
+    trigger: 'hosting_invoices row created during fulfillment',
+    audience: 'customer',
+    required: ['to', 'orderId', 'invoiceId'] as const,
+  },
+  ticket_created: {
+    id: 'ticket_created',
+    trigger: 'Customer opens a support ticket',
+    audience: 'customer',
+    required: ['to', 'ticketId', 'subject'] as const,
+  },
+  ticket_replied: {
+    id: 'ticket_replied',
+    trigger: 'Admin reply-ticket',
+    audience: 'customer',
+    required: ['to', 'ticketId', 'subject'] as const,
+  },
+  contact_lead: {
+    id: 'contact_lead',
+    trigger: 'Marketing contact form submitted',
+    audience: 'staff',
+    required: ['to', 'name', 'email', 'message'] as const,
+  },
+  admin_payment_alert: {
+    id: 'admin_payment_alert',
+    trigger: 'Payment claimed — notify ops that activation may be needed',
+    audience: 'staff',
+    required: ['to', 'orderId', 'planName'] as const,
+  },
+} as const
+
+export type MailEventId = keyof typeof MAIL_EVENTS
+
+export type MailEventPayload = {
+  to: string
+  orderId?: string
+  invoiceId?: string
+  serviceId?: string
+  ticketId?: string
+  planName?: string
+  subject?: string
+  name?: string
+  email?: string
+  company?: string
+  serviceInterest?: string
+  message?: string
+  hostname?: string
+  ipAddress?: string | null
+  username?: string | null
+  sshPort?: number | null
+  webConsoleUrl?: string | null
+  controlPanelUrl?: string | null
+  guacamoleUrl?: string | null
+  manualOnly?: boolean
+  replyPreview?: string
+}

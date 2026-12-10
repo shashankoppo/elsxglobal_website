@@ -280,8 +280,9 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 </div>
               </div>
               <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Web Console / IPMI / noVNC URL</label>
-                <input type="text" value={manualForm.web_console_url} onChange={(e) => setManualForm({ ...manualForm, web_console_url: e.target.value })} placeholder="https://console.elsxglobal.com/..." className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]" />
+                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Guacamole / Web Console URL</label>
+                <input type="text" value={manualForm.web_console_url} onChange={(e) => setManualForm({ ...manualForm, web_console_url: e.target.value })} placeholder="https://console.elsxglobal.com/#/client/..." className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]" />
+                <p className="text-[10px] text-muted-foreground mt-1">Or set GUACAMOLE_PUBLIC_URL + connection id when delivering credentials. Link-out is preferred over iframe.</p>
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Control Panel URL</label>

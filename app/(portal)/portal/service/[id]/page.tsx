@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
 import {
@@ -504,14 +505,20 @@ runcmd:
                 : (service.status as string)}
             </span>
 
+            <Link
+              href={`/portal/service/${serviceId}/console`}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
+            >
+              Guacamole / Web Console <Terminal className="h-4 w-4" />
+            </Link>
             {service.web_console_url && (
               <a
                 href={service.web_console_url as string}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-btn v4-btn-secondary text-sm font-medium"
               >
-                Web Console <Terminal className="h-4 w-4" />
+                Direct console URL <ExternalLink className="h-4 w-4" />
               </a>
             )}
             {service.control_panel_url && (

@@ -1,0 +1,202 @@
+import { CONTACT } from '@/lib/contact'
+import type { MailEventId, MailEventPayload } from '@/lib/mail/events'
+
+function siteUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') ||
+    CONTACT.website.main
+  )
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function layout(title: string, bodyHtml: string): string {
+  const brand = CONTACT.company.brand
+  const support = CONTACT.email.support
+  const phone = CONTACT.phone.primary
+  return `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>${escapeHtml(title)}</title></head>
+<body style="margin:0;padding:0;background:#0b1220;color:#e8eefc;font-family:Segoe UI,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0b1220;padding:32px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" style="max-width:560px;background:#121a2b;border:1px solid #243047;border-radius:16px;overflow:hidden;">
+        <tr><td style="padding:24px 28px;border-bottom:1px solid #243047;">
+          <div style="font-size:18px;font-weight:700;letter-spacing:-0.02em;">${escapeHtml(brand)}</div>
+          <div style="font-size:12px;color:#9fb0cc;margin-top:4px;">${escapeHtml(CONTACT.company.platform)} · ${escapeHtml(CONTACT.company.legal)}</div>
+        </td></tr>
+        <tr><td style="padding:28px;">${bodyHtml}</td></tr>
+        <tr><td style="padding:18px 28px;border-top:1px solid #243047;font-size:12px;color:#9fb0cc;line-height:1.5;">
+          Support: <a href="mailto:${escapeHtml(support)}" style="color:#7db4ff;">${escapeHtml(support)}</a>
+          · ${escapeHtml(phone)}
+          · <a href="${escapeHtml(CONTACT.whatsapp.url)}" style="color:#7db4ff;">WhatsApp</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`
+}
+
+function cta(href: string, label: string): string {
+  return `<p style="margin:24px 0 0;"><a href="${escapeHtml(href)}" style="display:inline-block;background:#3b82f6;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600;font-size:14px;">${escapeHtml(label)}</a></p>`
+}
+
+function row(label: string, value?: string | null): string {
+  if (!value) return ''
+  return `<tr><td style="padding:6px 0;color:#9fb0cc;font-size:13px;width:140px;">${escapeHtml(label)}</td><td style="padding:6px 0;font-size:13px;color:#e8eefc;">${escapeHtml(value)}</td></tr>`
+}
+
+export function renderMail(
+  event: MailEventId,
+  payload: MailEventPayload
+): { subject: string; html: string; text: string } {
+  const portal = `${siteUrl()}/portal`
+  const services = `${siteUrl()}/portal/service`
+  const support = `${siteUrl()}/portal/support`
+  const plan = payload.planName || 'VaultHost plan'
+
+  switch (event) {
+    case 'order_placed': {
+      const subject = `Order received — ${plan}`
+      const text = `We received your order ${payload.orderId || ''}. Complete payment if it is still pending, then watch ${portal} for activation.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Order received</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Thanks for choosing ${escapeHtml(CONTACT.company.platform)}. Your order is recorded and waiting for payment confirmation.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">${row('Order', payload.orderId)}${row('Plan', plan)}</table>
+         ${cta(portal, 'Open client portal')}`
+      )
+      return { subject, html, text }
+    }
+    case 'payment_received': {
+      const subject = `Payment confirmed — ${plan}`
+      const text = `Payment for order ${payload.orderId || ''} is confirmed. Open ${services} for status.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Payment confirmed</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">We verified payment for your order. Activation continues next — either automatic provisioning or staff credential delivery.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">${row('Order', payload.orderId)}${row('Plan', plan)}</table>
+         ${cta(services, 'View services')}`
+      )
+      return { subject, html, text }
+    }
+    case 'awaiting_credentials': {
+      const subject = `Your ${plan} is being prepared`
+      const text = `Payment is in. Staff are preparing access for order ${payload.orderId || ''}. You will get another email when SSH/console details are ready.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Preparing your service</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Payment succeeded. Your service is in <strong>awaiting credentials</strong> while engineering finishes setup. This is normal for manual fulfillment. You will receive a second email with SSH and console access.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">${row('Order', payload.orderId)}${row('Plan', plan)}</table>
+         ${cta(services, 'Track activation')}`
+      )
+      return { subject, html, text }
+    }
+    case 'credentials_delivered': {
+      const consoleUrl = payload.guacamoleUrl || payload.webConsoleUrl || null
+      const subject = `Access ready — ${plan}`
+      const text = [
+        `Your service is ready.`,
+        payload.hostname ? `Hostname: ${payload.hostname}` : '',
+        payload.ipAddress ? `Address: ${payload.ipAddress}` : '',
+        payload.username ? `User: ${payload.username}` : '',
+        consoleUrl ? `Console: ${consoleUrl}` : '',
+        `Portal: ${services}/${payload.serviceId || ''}`,
+      ]
+        .filter(Boolean)
+        .join('\n')
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Access is ready</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Your purchase is active. Use the portal for the latest password or key. Prefer the Guacamole / web console when the public address is dynamic.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">
+           ${row('Service', payload.serviceId)}
+           ${row('Plan', plan)}
+           ${row('Hostname', payload.hostname)}
+           ${row('Address', payload.ipAddress)}
+           ${row('SSH user', payload.username)}
+           ${row('SSH port', payload.sshPort ? String(payload.sshPort) : null)}
+         </table>
+         ${consoleUrl ? cta(consoleUrl, 'Open web console') : ''}
+         ${cta(`${services}/${payload.serviceId || ''}`, 'Open service in portal')}`
+      )
+      return { subject, html, text }
+    }
+    case 'invoice_issued': {
+      const subject = `Invoice ready — order ${payload.orderId || ''}`
+      const text = `Invoice ${payload.invoiceId || ''} is available in ${siteUrl()}/portal/invoice`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Invoice issued</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Your tax invoice is available in the portal. Keep it for GST records.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">${row('Order', payload.orderId)}${row('Invoice', payload.invoiceId)}${row('Plan', plan)}</table>
+         ${cta(`${siteUrl()}/portal/invoice`, 'View invoices')}`
+      )
+      return { subject, html, text }
+    }
+    case 'ticket_created': {
+      const subject = `Support ticket received — ${payload.subject || payload.ticketId || 'ticket'}`
+      const text = `We received ticket ${payload.ticketId || ''}. Track it at ${support}.`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Ticket received</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Our team will reply in the portal. You will get another email when there is a staff response.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">${row('Ticket', payload.ticketId)}${row('Subject', payload.subject)}</table>
+         ${cta(`${support}/${payload.ticketId || ''}`, 'Open ticket')}`
+      )
+      return { subject, html, text }
+    }
+    case 'ticket_replied': {
+      const subject = `Support update — ${payload.subject || payload.ticketId || 'ticket'}`
+      const text = `There is a new reply on ticket ${payload.ticketId || ''}. ${payload.replyPreview || ''} ${support}`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">New support reply</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Staff replied to your ticket. Sign in to continue the thread.</p>
+         ${payload.replyPreview ? `<blockquote style="margin:16px 0;padding:12px 14px;border-left:3px solid #3b82f6;background:#0b1220;color:#c5d2e8;font-size:13px;">${escapeHtml(payload.replyPreview)}</blockquote>` : ''}
+         <table role="presentation" style="margin-top:8px;width:100%;">${row('Ticket', payload.ticketId)}${row('Subject', payload.subject)}</table>
+         ${cta(`${support}/${payload.ticketId || ''}`, 'Continue in portal')}`
+      )
+      return { subject, html, text }
+    }
+    case 'contact_lead': {
+      const subject = `New website lead — ${payload.name || 'visitor'}`
+      const text = `Lead from ${payload.name} <${payload.email}> / ${payload.company || ''} / ${payload.serviceInterest || ''}\n\n${payload.message || ''}`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">New contact lead</h1>
+         <table role="presentation" style="margin-top:8px;width:100%;">
+           ${row('Name', payload.name)}
+           ${row('Email', payload.email)}
+           ${row('Company', payload.company)}
+           ${row('Interest', payload.serviceInterest)}
+         </table>
+         <p style="margin:16px 0 0;color:#c5d2e8;white-space:pre-wrap;font-size:13px;line-height:1.55;">${escapeHtml(payload.message || '')}</p>`
+      )
+      return { subject, html, text }
+    }
+    case 'admin_payment_alert': {
+      const subject = `[Ops] Payment claimed — ${plan}`
+      const text = `Order ${payload.orderId || ''} paid. Manual activation may be required. ${siteUrl()}/admin`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Payment claimed</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Deliver credentials if the service is still awaiting setup.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">${row('Order', payload.orderId)}${row('Plan', plan)}${row('Customer', payload.email || payload.to)}</table>
+         ${cta(`${siteUrl()}/admin`, 'Open admin')}`
+      )
+      return { subject, html, text }
+    }
+    default: {
+      const subject = 'ELSxGlobal notification'
+      return { subject, html: layout(subject, '<p>Notification</p>'), text: subject }
+    }
+  }
+}

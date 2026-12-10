@@ -50,36 +50,25 @@ export default function SupportTicketsPage() {
     setSubmitting(true);
     setError('');
     try {
-      const supabase = createClient();
-      let { data, error: insertError } = await supabase
-        .from('support_tickets')
-        .insert({
-          user_id: user.id,
+      const res = await fetch('/api/portal/support/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           title: newTitle.trim(),
           message: newMessage.trim(),
           priority: newPriority,
-          status: 'open'
-        })
-        .select()
-        .single();
-
-      if (insertError) {
-        const retry = await supabase.from('support_tickets').insert({
-          user_id: user.id,
-          subject: newTitle.trim(),
-          description: newMessage.trim(),
-          priority: newPriority,
-          status: 'open'
-        }).select().single();
-        data = retry.data;
-        insertError = retry.error;
-      }
-
-      if (insertError) {
-        setError('Failed to create ticket. Please try again.');
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg =
+          typeof body?.error === 'string'
+            ? body.error
+            : body?.error?.message || 'Failed to create ticket. Please try again.';
+        setError(msg);
         return;
       }
-
+      const data = body?.data?.ticket || body?.ticket;
       if (data) {
         setTickets([data, ...tickets]);
         setShowNew(false);

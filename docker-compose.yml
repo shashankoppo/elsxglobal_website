@@ -119,8 +119,10 @@ services:
       GOTRUE_MAILER_URLPATHS_RECOVERY: /portal/reset-password
       GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Your ELSxGlobal verification code
       GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: Your ELSxGlobal sign-in code
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Reset your ELSxGlobal password
       GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://api-gw:8000/auth-emails/confirmation.html
       GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://api-gw:8000/auth-emails/magic-link.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://api-gw:8000/auth-emails/recovery.html
 
   # ── 3. PostgREST (Auto-REST API) ──────────────────────────────
   rest:
@@ -304,8 +306,21 @@ services:
       SUPABASE_URL: http://api-gw:8000
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-${SERVICE_ROLE_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoic3VwYWJhc2UiLCJpYXQiOjE3MzIwMDAwMDAsImV4cCI6MjA0NzU2NDgwMH0.cch63X_YwGR7pgYfqc_D2ui-AqrzU4dNYApYKAydJhI}}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://www.elsxglobal.com}
-      # Host only — used by /api/auth/mail-status so the UI never claims a code was mailed when SMTP is empty.
+      # Same SMTP as GoTrue — used for order/support/credential transactional mail.
       SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-contact@evolucentsphere.com}
+      SMTP_FROM: ${SMTP_FROM:-${SMTP_ADMIN_EMAIL:-contact@evolucentsphere.com}}
+      SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-ELSxGlobal}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      OPS_ALERT_EMAIL: ${OPS_ALERT_EMAIL:-support@elsxglobal.com}
+      # Guacamole subdomain gateway (already deployed). Link-out by default.
+      GUACAMOLE_PUBLIC_URL: ${GUACAMOLE_PUBLIC_URL:-}
+      NEXT_PUBLIC_GUACAMOLE_URL: ${GUACAMOLE_PUBLIC_URL:-}
+      GUACAMOLE_EMBED_ENABLED: ${GUACAMOLE_EMBED_ENABLED:-false}
       # ── Security-critical secrets — MUST be set in Coolify env vars ──────────
       ADMIN_SECRET: ${ADMIN_SECRET:-}
       ADMIN_SETUP_SECRET: ${ADMIN_SETUP_SECRET:-}

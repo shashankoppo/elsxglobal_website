@@ -341,6 +341,16 @@ export async function POST(req: Request) {
       );
     }
 
+    if (authUser.email && data.id) {
+      const { emitMailEvent } = await import('@/lib/mail');
+      void emitMailEvent('order_placed', {
+        to: authUser.email,
+        orderId: String(data.id),
+        planName: String(data.plan_name || 'VaultHost plan'),
+        email: authUser.email,
+      });
+    }
+
     return NextResponse.json({
       id: data.id,
       total: data.total,

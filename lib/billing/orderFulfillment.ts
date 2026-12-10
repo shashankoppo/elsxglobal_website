@@ -440,33 +440,39 @@ export async function fulfillOrder(
 
     console.log(`Order ${orderId} fulfilled via ${paymentMethod} (manualOnly=${manualOnly}).`);
 
-    // 7. Send confirmation email (non-blocking)
+    // 7. Transactional mail (Next.js SMTP/Resend — not Edge Functions)
     const userEmail = config?.user_email || order.user_email || null;
     if (userEmail) {
-      const supabasePublicUrl =
-        process.env.SUPABASE_URL ||
-        process.env.NEXT_PUBLIC_SUPABASE_URL ||
-        'http://api-gw:8000';
-      const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.ANON_KEY;
-      if (supabasePublicUrl && supabaseAnonKey && !String(supabaseAnonKey).includes('placeholder')) {
-        fetch(`${supabasePublicUrl}/functions/v1/send-email`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${supabaseAnonKey}`,
-          },
-          body: JSON.stringify({
-            template: 'order-approved',
-            to: userEmail,
-            orderId,
-            planName: order.plan_name,
-          }),
-        }).catch((err) => {
-          console.error('Failed to send fulfillment email (non-blocking):', err);
+      const { emitMailEvent, staffOpsInbox } = await import('@/lib/mail');
+      void emitMailEvent('payment_received', {
+        to: String(userEmail),
+        orderId,
+        planName: order.plan_name,
+        email: String(userEmail),
+      });
+      if (manualOnly) {
+        void emitMailEvent('awaiting_credentials', {
+          to: String(userEmail),
+          orderId,
+          planName: order.plan_name,
+          manualOnly: true,
         });
-      } else {
-        console.warn('[fulfillOrder] Skipping confirmation email — missing or placeholder Supabase URL/anon key');
       }
+      if (invoiceId) {
+        void emitMailEvent('invoice_issued', {
+          to: String(userEmail),
+          orderId,
+          invoiceId,
+          planName: order.plan_name,
+        });
+      }
+      void emitMailEvent('admin_payment_alert', {
+        to: staffOpsInbox(),
+        orderId,
+        planName: order.plan_name,
+        email: String(userEmail),
+        manualOnly,
+      });
     }
 
     return {

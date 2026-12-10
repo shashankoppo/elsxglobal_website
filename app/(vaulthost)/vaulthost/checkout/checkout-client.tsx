@@ -422,12 +422,18 @@ export function CheckoutClient() {
       }
 
       try {
-        await fetch(`${supabaseUrl}/functions/v1/send-email`, {
+        await fetch('/api/portal/mail-event/', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${supabaseAnonKey}` },
-          body: JSON.stringify({ action: 'order-placed', to: user?.email || '', orderId: finalOrderId, planName: plan.name, template: 'order-placed' }),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event: 'order_placed',
+            orderId: finalOrderId,
+            planName: plan.name,
+          }),
         });
-      } catch (e) { console.error('Email notification failed:', e); }
+      } catch (e) {
+        console.error('Email notification failed:', e);
+      }
 
       setConfirmed(true);
     } catch (err) {

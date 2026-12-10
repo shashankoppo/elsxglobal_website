@@ -419,8 +419,28 @@ export async function POST(request: Request) {
         .maybeSingle();
       const ticketUpdate: Record<string, unknown> = { status: 'answered', updated_at: now };
       if (!existingTicket?.first_response_at) ticketUpdate.first_response_at = now;
-      const { error } = await supabaseAdmin.from('support_tickets').update(ticketUpdate).eq('id', ticketId);
+      const { data: ticketRow, error } = await supabaseAdmin
+        .from('support_tickets')
+        .update(ticketUpdate)
+        .eq('id', ticketId)
+        .select('id,user_id,user_email,title,subject')
+        .maybeSingle();
       if (error) throw error;
+      const customerEmail = ticketRow?.user_email;
+      let to = typeof customerEmail === 'string' ? customerEmail : '';
+      if (!to && ticketRow?.user_id) {
+        const { data: owner } = await supabaseAdmin.auth.admin.getUserById(String(ticketRow.user_id));
+        to = owner?.user?.email || '';
+      }
+      if (to) {
+        const { emitMailEvent } = await import('@/lib/mail');
+        void emitMailEvent('ticket_replied', {
+          to,
+          ticketId: String(ticketId),
+          subject: String(ticketRow?.title || ticketRow?.subject || 'Support ticket'),
+          replyPreview: String(message || '').slice(0, 400),
+        });
+      }
       return NextResponse.json({ ok: true });
     }
 
@@ -924,6 +944,16 @@ export async function POST(request: Request) {
       if (!serviceId) {
         return NextResponse.json({ error: 'serviceId required' }, { status: 400 });
       }
+      const { buildGuacamoleLaunchUrl } = await import('@/lib/console/guacamole');
+      const { data: existingService } = await supabaseAdmin
+        .from('hosting_services')
+        .select('id,user_id,order_id,plan_name,hostname,ip_address,username,ssh_port,web_console_url,control_panel_url,specs_json,access_endpoints')
+        .eq('id', serviceId)
+        .maybeSingle();
+      const guacUrl = buildGuacamoleLaunchUrl({
+        absoluteUrl: payload.web_console_url || payload.guacamole_url || existingService?.web_console_url,
+        connectionId: payload.guacamole_connection_id || payload.guacamole_connection,
+      });
       const updates: Record<string, unknown> = {
         updated_at: new Date().toISOString(),
         setup_status: 'ready',
@@ -949,6 +979,24 @@ export async function POST(request: Request) {
       ] as const) {
         if (payload[key] !== undefined) updates[key] = payload[key];
       }
+      if (guacUrl && !updates.web_console_url) updates.web_console_url = guacUrl;
+      const priorSpecs =
+        existingService?.specs_json && typeof existingService.specs_json === 'object'
+          ? (existingService.specs_json as Record<string, unknown>)
+          : {};
+      if (payload.guacamole_connection_id || payload.guacamole_connection || guacUrl) {
+        updates.specs_json = {
+          ...priorSpecs,
+          ...(payload.guacamole_connection_id
+            ? { guacamole_connection_id: String(payload.guacamole_connection_id) }
+            : {}),
+          ...(payload.guacamole_connection
+            ? { guacamole_connection: String(payload.guacamole_connection) }
+            : {}),
+          ...(guacUrl ? { guacamole_url: guacUrl } : {}),
+        };
+      }
+      const consoleUrl = (updates.web_console_url as string) || guacUrl || null;
       if (updates.ip_address && updates.username) {
         const port = Number(updates.ssh_port || 22) || 22;
         const endpoints =
@@ -958,7 +1006,18 @@ export async function POST(request: Request) {
         updates.access_endpoints = {
           ...endpoints,
           ssh: `ssh ${updates.username}@${updates.ip_address} -p ${port}`,
-          ...(updates.web_console_url ? { web_console: updates.web_console_url } : {}),
+          ...(consoleUrl ? { web_console: consoleUrl, guacamole: consoleUrl } : {}),
+          ...(updates.control_panel_url ? { control_panel: updates.control_panel_url } : {}),
+        };
+      } else if (consoleUrl) {
+        const endpoints =
+          typeof updates.access_endpoints === 'object' && updates.access_endpoints
+            ? { ...(updates.access_endpoints as object) }
+            : {};
+        updates.access_endpoints = {
+          ...endpoints,
+          web_console: consoleUrl,
+          guacamole: consoleUrl,
           ...(updates.control_panel_url ? { control_panel: updates.control_panel_url } : {}),
         };
       }
@@ -988,6 +1047,38 @@ export async function POST(request: Request) {
       await logActivity('credential_delivery', `Credentials delivered for service ${serviceId}`, {
         service_id: serviceId,
       });
+
+      const ownerId = updated?.user_id || existingService?.user_id || payload.user_id;
+      if (ownerId) {
+        const { data: owner } = await supabaseAdmin.auth.admin.getUserById(String(ownerId));
+        const to = owner?.user?.email;
+        if (to) {
+          const { emitMailEvent } = await import('@/lib/mail');
+          void emitMailEvent('credentials_delivered', {
+            to,
+            serviceId,
+            orderId: String(payload.order_id || updated?.order_id || existingService?.order_id || ''),
+            planName: String(
+              updated?.plan_name || existingService?.plan_name || payload.plan_name || 'VaultHost service'
+            ),
+            hostname: String(updates.hostname || updated?.hostname || existingService?.hostname || ''),
+            ipAddress:
+              (updates.ip_address as string) || updated?.ip_address || existingService?.ip_address || null,
+            username:
+              (updates.username as string) || updated?.username || existingService?.username || null,
+            sshPort:
+              Number(updates.ssh_port || updated?.ssh_port || existingService?.ssh_port || 22) || 22,
+            webConsoleUrl: consoleUrl,
+            guacamoleUrl: consoleUrl,
+            controlPanelUrl:
+              (updates.control_panel_url as string) ||
+              updated?.control_panel_url ||
+              existingService?.control_panel_url ||
+              null,
+          });
+        }
+      }
+
       return NextResponse.json({ ok: true, service: updated || { id: serviceId, ...updates } });
     }
 
@@ -1961,10 +2052,16 @@ export async function POST(request: Request) {
       }
 
       const generatedPassword = password || `Vh#${crypto.randomBytes(8).toString('hex')}!`;
+      const { buildGuacamoleLaunchUrl } = await import('@/lib/console/guacamole');
+      const guacUrl = buildGuacamoleLaunchUrl({
+        absoluteUrl: web_console_url || payload.guacamole_url,
+        connectionId: payload.guacamole_connection_id || payload.guacamole_connection,
+      });
+      const consoleUrl = guacUrl || web_console_url || null;
       const endpoints = {
         ...(typeof access_endpoints === 'object' && access_endpoints ? access_endpoints : {}),
         ...(ip_address ? { ssh: `ssh ${username}@${ip_address} -p ${Number(ssh_port) || 22}` } : {}),
-        ...(web_console_url ? { web_console: web_console_url } : {}),
+        ...(consoleUrl ? { web_console: consoleUrl, guacamole: consoleUrl } : {}),
         ...(control_panel_url ? { control_panel: control_panel_url } : {}),
       };
 
@@ -1985,7 +2082,7 @@ export async function POST(request: Request) {
           username,
           password: generatedPassword,
           ssh_public_key: ssh_public_key || null,
-          web_console_url: web_console_url || null,
+          web_console_url: consoleUrl,
           control_panel_url: control_panel_url || null,
           os_template,
           location,
@@ -1998,6 +2095,10 @@ export async function POST(request: Request) {
             vcpu: Number(vcpu) || 4,
             ram_gb: Number(ram_gb) || 8,
             disk_gb: Number(disk_gb) || 160,
+            ...(payload.guacamole_connection_id
+              ? { guacamole_connection_id: String(payload.guacamole_connection_id) }
+              : {}),
+            ...(consoleUrl ? { guacamole_url: consoleUrl } : {}),
           },
           firewall_rules: Array.isArray(firewall_rules) ? firewall_rules : [],
           access_endpoints: endpoints,
@@ -2015,6 +2116,31 @@ export async function POST(request: Request) {
           .from('hosting_orders')
           .update({ status: 'active', updated_at: new Date().toISOString() })
           .eq('id', order_id);
+      }
+
+      {
+        const { data: owner } = await supabaseAdmin.auth.admin.getUserById(String(resolvedUserId));
+        const to = owner?.user?.email || (typeof user_email === 'string' ? user_email : '');
+        if (to && created?.id) {
+          const { emitMailEvent } = await import('@/lib/mail');
+          const consoleUrl =
+            (created.web_console_url as string) ||
+            (typeof endpoints.guacamole === 'string' ? endpoints.guacamole : null) ||
+            null;
+          void emitMailEvent('credentials_delivered', {
+            to,
+            serviceId: String(created.id),
+            orderId: order_id ? String(order_id) : '',
+            planName: String(plan_name),
+            hostname: hostname || domain || null,
+            ipAddress: ip_address || null,
+            username,
+            sshPort: Number(ssh_port) || 22,
+            webConsoleUrl: consoleUrl,
+            guacamoleUrl: consoleUrl,
+            controlPanelUrl: control_panel_url || null,
+          });
+        }
       }
 
       return NextResponse.json({ ok: true, service: created });

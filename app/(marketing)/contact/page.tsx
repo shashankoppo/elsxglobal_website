@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { Mail, Phone, MapPin, MessageSquare, ArrowRight, Send, Building2, Loader2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { SectionLabelV4 } from '@/components/ui/section-label-v4';
@@ -46,49 +45,25 @@ export default function ContactPage() {
     setError(null);
 
     try {
-      // 1. Save lead to Supabase
-      const supabase = createClient();
-      const { error: dbError } = await supabase.from('leads').insert({
-        name: form.name,
-        email: form.email,
-        company: form.company,
-        service_interest: form.service,
-        message: form.message,
-        source: 'contact_form',
-        status: 'new'
+      const res = await fetch('/api/portal/contact/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name,
+          email: form.email,
+          company: form.company,
+          service: form.service,
+          message: form.message,
+        }),
       });
-
-      if (dbError) {
-        console.warn('Leads table insert note:', dbError);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg =
+          typeof body?.error === 'string'
+            ? body.error
+            : body?.error?.message || 'Failed to submit your message';
+        throw new Error(msg);
       }
-
-      // 2. Call send-email edge function
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-      if (supabaseUrl && anonKey) {
-        try {
-          await fetch(supabaseUrl + '/functions/v1/send-email', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + anonKey
-            },
-            body: JSON.stringify({
-              template: 'contact-form',
-              to: CONTACT.email.general,
-              name: form.name,
-              email: form.email,
-              company: form.company,
-              service: form.service,
-              message: form.message
-            })
-          });
-        } catch (emailErr) {
-          console.warn('send-email function call note:', emailErr);
-        }
-      }
-
       setSubmitted(true);
     } catch (err: any) {
       console.error('Contact submission error:', err);

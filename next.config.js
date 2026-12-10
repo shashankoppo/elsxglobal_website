@@ -60,7 +60,7 @@ const nextConfig = {
               "font-src 'self' https://fonts.gstatic.com data:",
               "img-src 'self' data: blob: https:",
               "connect-src 'self' https://*.elsxglobal.com wss://*.elsxglobal.com https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://lottie.host",
-              "frame-src https://api.razorpay.com https://checkout.razorpay.com",
+              "frame-src https://api.razorpay.com https://checkout.razorpay.com https://*.elsxglobal.com",
               "object-src 'none'",
               "base-uri 'self'",
             ].join('; '),
@@ -76,7 +76,7 @@ const nextConfig = {
       : {}),
     // Keep native and large server SDKs out of the SWC compile. Next 13's
     // compiler aborts on some of their generated JavaScript.
-    serverComponentsExternalPackages: ['ssh2', 'posthog-node', '@posthog/mcp'],
+    serverComponentsExternalPackages: ['ssh2', 'posthog-node', '@posthog/mcp', 'nodemailer'],
   },
   webpack: (config) => {
     if (process.platform === 'win32') {
@@ -88,6 +88,7 @@ const nextConfig = {
     config.externals = [
       ...(Array.isArray(current) ? current : current ? [current] : []),
       'ssh2',
+      'nodemailer',
     ];
     return config;
   },

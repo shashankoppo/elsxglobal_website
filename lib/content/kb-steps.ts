@@ -17,10 +17,11 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A paid server is useless until you can see the address, the login user, and the key.',
     steps: [
       'Sign in at /portal with the same email that paid.',
-      'Open Services. A new purchase shows as pending until staff or the orchestrator marks it active.',
-      'Open the service. The page lists hostname, IP, SSH user, port, and the key or password that was delivered.',
-      'From your computer run ssh user@host -p port. Use the key shown on that page. Do not use a hostname that was never issued.',
-      'If the row stays pending, the order is waiting for approval. Staff use Admin → Orders → Approve & Manual Setup. You do not get a shell before that.',
+      'Open Services. A new purchase shows as pending until staff or the orchestrator marks it active. You also get mail: payment confirmed, then awaiting credentials, then access ready.',
+      'Open the service. The page lists hostname, IP (not static unless that add-on was bought), SSH user, port, and the key or password that was delivered.',
+      'Prefer Portal → Service → Console (Guacamole) when the address is dynamic. That opens the Guacamole gateway already running for this platform.',
+      'From your computer you may also run ssh user@host -p port when an address or hostname was issued. Do not invent a hostname.',
+      'If the row stays pending, the order is waiting for approval. Staff use Admin → deliver credentials. You do not get a shell before that.',
     ],
   },
   {

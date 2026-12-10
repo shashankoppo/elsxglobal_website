@@ -59,6 +59,7 @@ export const ADMIN_MODULES: AdminModuleGroup[] = [
     modules: [
       { href: '/admin/approval-queue/', label: 'Approvals', manages: 'Tier 3 dual control' },
       { href: '/admin/actions/', label: 'Audit', manages: 'Action gateway trail' },
+      { href: '/admin/terminal/', label: 'System terminal', manages: 'Audited health, mail, console, and API commands' },
       { href: '/admin/activity/', label: 'Activity', manages: 'Staff actions' },
       { href: '/admin/ai-governance/', label: 'AI gateway', manages: 'Model gateway rules' },
       { href: '/admin/security/', label: 'Security rules', manages: 'WAF and security rules' },

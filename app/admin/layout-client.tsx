@@ -21,7 +21,7 @@ export type Tab =
   | 'overview' | 'backend' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets'
   | 'invoices' | 'leads' | 'payments' | 'billing' | 'emails' | 'settings-payment'
   | 'settings-provisioning' | 'settings-site' | 'settings-platform' | 'settings-integrations' | 'settings-nodes'
-  | 'cloud' | 'approval-queue' | 'actions' | 'activity' | 'ai-governance' | 'security'
+  | 'cloud' | 'approval-queue' | 'actions' | 'terminal' | 'activity' | 'ai-governance' | 'security'
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
   | 'kv' | 'queues' | 'dns-records' | 'partners' | 'iam' | 'lifecycle';
 
@@ -56,6 +56,7 @@ export const navSections: { label: string; items: { id: Tab; link: string; label
     items: [
       { id: 'approval-queue', link: '/admin/approval-queue/', label: 'Tier 3 Approvals', icon: ShieldCheck, badge: 0 },
       { id: 'actions', link: '/admin/actions/', label: 'Audit Trail & Gateway', icon: ShieldCheck },
+      { id: 'terminal', link: '/admin/terminal/', label: 'System terminal', icon: ShieldCheck },
     ],
   },
   {

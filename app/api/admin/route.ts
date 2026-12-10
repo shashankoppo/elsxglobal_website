@@ -2732,6 +2732,78 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'system-terminal') {
+      const line = String(payload.command || payload.line || '').trim().toLowerCase();
+      const [cmd] = line.split(/\s+/);
+      const allowed = ['help', 'health', 'mail', 'console', 'rest', 'orders', 'whoami'];
+      if (!cmd || !allowed.includes(cmd)) {
+        return NextResponse.json({
+          ok: false,
+          output: `Unknown command. Type help. This terminal does not run shell or SQL.`,
+        });
+      }
+      if (cmd === 'help') {
+        return NextResponse.json({
+          ok: true,
+          output: [
+            'help     commands',
+            'whoami   signed-in staff',
+            'health   plan, order, and service counts',
+            'orders   order counts by status',
+            'mail     whether SMTP is set (no password)',
+            'console  Guacamole URL',
+            'rest     reload the API schema',
+          ].join('\n'),
+        });
+      }
+      if (cmd === 'whoami') {
+        return NextResponse.json({
+          ok: true,
+          output: `${user.email || 'staff'}  role=${staffRole}`,
+        });
+      }
+      if (cmd === 'mail') {
+        const { loadPlatformControls } = await import('@/lib/platform/controls');
+        const controls = await loadPlatformControls();
+        const host = controls.smtp_host || process.env.SMTP_HOST || '';
+        return NextResponse.json({
+          ok: true,
+          output: host
+            ? `smtp host ${host}  password ${controls.smtp_pass || process.env.SMTP_PASS ? 'set' : 'missing'}`
+            : 'smtp is not set. Open Email & API or set SMTP_HOST on the app and auth services.',
+        });
+      }
+      if (cmd === 'console') {
+        const { getGuacamolePublicUrl } = await import('@/lib/console/guacamole');
+        return NextResponse.json({ ok: true, output: getGuacamolePublicUrl() });
+      }
+      if (cmd === 'rest') {
+        const healed = await healPostgrestSchema();
+        return NextResponse.json({
+          ok: healed.ok,
+          output: healed.ok ? 'PostgREST schema reload requested.' : 'Schema reload failed.',
+        });
+      }
+      const [plansRes, ordersRes, servicesRes] = await Promise.all([
+        supabaseAdmin.from('hosting_plans').select('id', { count: 'exact', head: true }),
+        supabaseAdmin.from('hosting_orders').select('status'),
+        supabaseAdmin.from('hosting_services').select('id', { count: 'exact', head: true }),
+      ]);
+      if (cmd === 'orders') {
+        const counts: Record<string, number> = {};
+        for (const row of ordersRes.data || []) {
+          const status = String((row as { status?: string }).status || 'unknown');
+          counts[status] = (counts[status] || 0) + 1;
+        }
+        const lines = Object.entries(counts).map(([status, count]) => `${status}  ${count}`);
+        return NextResponse.json({ ok: true, output: lines.join('\n') || 'no orders' });
+      }
+      return NextResponse.json({
+        ok: true,
+        output: `plans ${plansRes.count || 0}\norders ${(ordersRes.data || []).length}\nservices ${servicesRes.count || 0}`,
+      });
+    }
+
     // Live platform telemetry & config diagnostics
     if (action === 'system-diagnostics') {
       const [plansRes, ordersRes, servicesRes, nodesRes, couponsRes, settingsRes] = await Promise.all([

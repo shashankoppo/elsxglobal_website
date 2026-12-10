@@ -226,6 +226,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'save-platform-controls': 'admin.site_settings',
   'sync-catalog-plans': 'admin.plans.write',
   'system-diagnostics': 'admin.diagnostics',
+  'system-terminal': 'admin.diagnostics',
   'iam-list': 'admin.users.read',
   'iam-bind': 'admin.users.write',
   'pam-issue': 'admin.users.write',

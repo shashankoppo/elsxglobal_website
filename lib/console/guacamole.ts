@@ -16,18 +16,31 @@ export type GuacamoleLaunch = {
 
 const DEFAULT_GUACAMOLE_PUBLIC_URL = 'https://lab.elsxglobal.com/guacamole'
 
-function publicBase(): string {
-  return (
+/** Console is served at lab.elsxglobal.com/guacamole. Correct the common misspelling and a bare host. */
+export function normalizeGuacamoleUrl(value: string): string {
+  const trimmed = value.trim().replace(/guacamoloe/gi, 'guacamole')
+  if (!trimmed) return DEFAULT_GUACAMOLE_PUBLIC_URL
+  try {
+    const url = new URL(trimmed)
+    if (url.hostname === 'lab.elsxglobal.com' && (url.pathname === '/' || url.pathname === '')) {
+      url.pathname = '/guacamole'
+    }
+    return url.toString().replace(/\/+$/, '')
+  } catch {
+    return trimmed.replace(/\/+$/, '')
+  }
+}
+
+export function getGuacamolePublicUrl(): string {
+  return normalizeGuacamoleUrl(
     process.env.GUACAMOLE_PUBLIC_URL ||
-    process.env.NEXT_PUBLIC_GUACAMOLE_URL ||
-    DEFAULT_GUACAMOLE_PUBLIC_URL
+      process.env.NEXT_PUBLIC_GUACAMOLE_URL ||
+      DEFAULT_GUACAMOLE_PUBLIC_URL
   )
-    .trim()
-    .replace(/\/+$/, '')
 }
 
 export function guacamoleConfigured(): boolean {
-  return Boolean(publicBase())
+  return Boolean(getGuacamolePublicUrl())
 }
 
 export function guacamoleEmbedEnabled(): boolean {
@@ -43,9 +56,9 @@ export function buildGuacamoleLaunchUrl(input: {
   connectionId?: string | null
 }): string | null {
   const absolute = String(input.absoluteUrl || '').trim()
-  if (/^https?:\/\//i.test(absolute)) return absolute
+  if (/^https?:\/\//i.test(absolute)) return normalizeGuacamoleUrl(absolute)
 
-  const base = publicBase()
+  const base = getGuacamolePublicUrl()
   const connectionId = String(input.connectionId || '').trim()
   if (!base) return null
   if (!connectionId) return base

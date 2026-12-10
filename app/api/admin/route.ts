@@ -2586,6 +2586,54 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'get-platform-connectivity') {
+      const { guacamoleConfigured, getGuacamolePublicUrl } = await import('@/lib/console/guacamole');
+      const smtpHost = (process.env.SMTP_HOST || '').trim();
+      const restUrl = (process.env.SUPABASE_URL || 'http://api-gw:8000').replace(/\/+$/, '');
+      let restStatus = 'unknown';
+      let restLatency = -1;
+      try {
+        const started = Date.now();
+        const restRes = await fetch(`${restUrl}/rest/v1/`, {
+          headers: {
+            apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.ANON_KEY || '',
+            Authorization: `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.ANON_KEY || ''}`,
+          },
+          signal: AbortSignal.timeout(4000),
+        });
+        restLatency = Date.now() - started;
+        restStatus = restRes.ok || restRes.status === 200 || restRes.status === 404 ? 'reachable' : `http ${restRes.status}`;
+      } catch {
+        restStatus = 'unreachable';
+      }
+      return NextResponse.json({
+        email: {
+          smtpHostSet: Boolean(smtpHost),
+          smtpHost: smtpHost || null,
+          smtpPort: process.env.SMTP_PORT || '587',
+          sender: process.env.SMTP_ADMIN_EMAIL || process.env.SMTP_FROM || null,
+          passwordSet: Boolean(process.env.SMTP_PASS),
+        },
+        rest: {
+          status: restStatus,
+          latencyMs: restLatency,
+          internalUrlUsesGateway: !/elsxglobal\.com/i.test(restUrl),
+        },
+        console: {
+          configured: guacamoleConfigured(),
+          publicUrl: getGuacamolePublicUrl(),
+        },
+        completeInCoolify: [
+          'SMTP_HOST',
+          'SMTP_PORT',
+          'SMTP_USER',
+          'SMTP_PASS',
+          'SMTP_ADMIN_EMAIL',
+          'GUACAMOLE_PUBLIC_URL=https://lab.elsxglobal.com/guacamole',
+        ],
+      });
+    }
+
     if (action === 'repair-postgrest') {
       const result = await healPostgrestSchema();
       return NextResponse.json(result);

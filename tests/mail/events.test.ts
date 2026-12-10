@@ -43,4 +43,13 @@ describe('guacamole launch urls', () => {
   it('defaults to the lab Guacamole base', () => {
     expect(buildGuacamoleLaunchUrl({})).toBe('https://lab.elsxglobal.com/guacamole')
   })
+
+  it('corrects the misspelled path and a bare lab host', () => {
+    expect(buildGuacamoleLaunchUrl({ absoluteUrl: 'https://lab.elsxglobal.com/guacamoloe' })).toBe(
+      'https://lab.elsxglobal.com/guacamole'
+    )
+    expect(buildGuacamoleLaunchUrl({ absoluteUrl: 'https://lab.elsxglobal.com' })).toBe(
+      'https://lab.elsxglobal.com/guacamole'
+    )
+  })
 })

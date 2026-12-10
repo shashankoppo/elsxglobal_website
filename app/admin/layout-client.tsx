@@ -20,7 +20,7 @@ import { CONTACT } from '@/lib/contact';
 export type Tab =
   | 'overview' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets'
   | 'invoices' | 'leads' | 'payments' | 'billing' | 'emails' | 'settings-payment'
-  | 'settings-provisioning' | 'settings-site' | 'settings-integrations' | 'settings-nodes'
+  | 'settings-provisioning' | 'settings-site' | 'settings-platform' | 'settings-integrations' | 'settings-nodes'
   | 'cloud' | 'approval-queue' | 'actions' | 'activity' | 'ai-governance' | 'security'
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
   | 'kv' | 'queues' | 'dns-records' | 'partners' | 'iam' | 'lifecycle';
@@ -122,6 +122,7 @@ export const navSections: { label: string; items: { id: Tab; link: string; label
       { id: 'settings-integrations', link: '/admin/settings-integrations/', label: 'Integrations', icon: DbIcon },
       { id: 'settings-nodes', link: '/admin/settings-nodes/', label: 'Nodes & Servers', icon: Server },
       { id: 'settings-site', link: '/admin/settings-site/', label: 'Site Settings', icon: Settings },
+      { id: 'settings-platform', link: '/admin/settings-platform/', label: 'Email & API', icon: Settings },
     ],
   },
 ];

@@ -222,6 +222,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'admin-service-power': 'admin.services.write',
   'test-backend-service': 'admin.diagnostics',
   'repair-postgrest': 'admin.diagnostics',
+  'get-platform-connectivity': 'admin.diagnostics',
   'sync-catalog-plans': 'admin.plans.write',
   'system-diagnostics': 'admin.diagnostics',
   'iam-list': 'admin.users.read',

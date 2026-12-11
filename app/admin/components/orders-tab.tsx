@@ -15,6 +15,17 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
   const [detailLoading, setDetailLoading] = useState(false);
   const [refundModal, setRefundModal] = useState<string | null>(null);
   const [refundReason, setRefundReason] = useState('');
+  const [provision, setProvision] = useState({
+    hostname: '',
+    ip_address: '',
+    username: 'root',
+    password: '',
+    ssh_port: '22',
+    guacamole_connection_id: '',
+    web_console_url: 'https://lab.elsxglobal.com/guacamole',
+  });
+  const [provisionMsg, setProvisionMsg] = useState('');
+  const [provisioning, setProvisioning] = useState(false);
 
   const loadDetail = async (orderId: string) => {
     setDetailLoading(true);
@@ -171,6 +182,50 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                     </div>
                   </div>
                 )}
+
+                <form
+                  className="pt-4 border-t border-border/50 space-y-2 md:col-span-2"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const serviceId = detailData.services?.[0]?.id;
+                    if (!serviceId) {
+                      setProvisionMsg('Click Approve & Manual Setup first. That creates the service row this form updates.');
+                      return;
+                    }
+                    setProvisioning(true);
+                    setProvisionMsg('');
+                    const res = await adminFetch('deliver-credentials', {
+                      serviceId,
+                      hostname: provision.hostname,
+                      ip_address: provision.ip_address,
+                      username: provision.username,
+                      password: provision.password || undefined,
+                      ssh_port: Number(provision.ssh_port || 22),
+                      guacamole_connection_id: provision.guacamole_connection_id,
+                      web_console_url: provision.web_console_url,
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    setProvisioning(false);
+                    setProvisionMsg(res.ok ? 'Server and Guacamole link saved. The customer can open them in the portal.' : json.error || 'Save failed');
+                    if (res.ok) loadDetail(detailData.order.id);
+                  }}
+                >
+                  <p className="text-[13px] font-semibold text-foreground">Manual server and Guacamole</p>
+                  <p className="text-[11px] text-muted-foreground">Updates the service on this order. Console base is https://lab.elsxglobal.com/guacamole. A connection id becomes /#/client/…</p>
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="Hostname" value={provision.hostname} onChange={(e) => setProvision({ ...provision, hostname: e.target.value })} />
+                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="IP address" value={provision.ip_address} onChange={(e) => setProvision({ ...provision, ip_address: e.target.value })} />
+                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="SSH user" value={provision.username} onChange={(e) => setProvision({ ...provision, username: e.target.value })} />
+                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="Password (blank keeps existing)" type="password" value={provision.password} onChange={(e) => setProvision({ ...provision, password: e.target.value })} />
+                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="SSH port" value={provision.ssh_port} onChange={(e) => setProvision({ ...provision, ssh_port: e.target.value })} />
+                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="Guacamole connection id" value={provision.guacamole_connection_id} onChange={(e) => setProvision({ ...provision, guacamole_connection_id: e.target.value })} />
+                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px] sm:col-span-2 lg:col-span-3" placeholder="Console URL" value={provision.web_console_url} onChange={(e) => setProvision({ ...provision, web_console_url: e.target.value })} />
+                  </div>
+                  <button type="submit" disabled={provisioning} className="px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-medium disabled:opacity-50">
+                    {provisioning ? 'Saving…' : 'Save server and console'}
+                  </button>
+                  {provisionMsg && <p className="text-[12px] text-muted-foreground">{provisionMsg}</p>}
+                </form>
                 
                 {detailData.transactions?.length > 0 && (
                   <div className="pt-4 border-t border-border/50">

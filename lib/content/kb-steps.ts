@@ -17,11 +17,23 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A paid server is useless until you can see the address, the login user, and the key.',
     steps: [
       'Sign in at /portal with the same email that paid.',
-      'Open Services. A new purchase shows as pending until staff or the orchestrator marks it active. You also get mail: payment confirmed, then awaiting credentials, then access ready.',
-      'Open the service. The page lists hostname, IP (not static unless that add-on was bought), SSH user, port, and the key or password that was delivered.',
-      'Prefer Portal → Service → Console (Guacamole) when the address is dynamic. That opens the Guacamole gateway already running for this platform.',
-      'From your computer you may also run ssh user@host -p port when an address or hostname was issued. Do not invent a hostname.',
-      'If the row stays pending, the order is waiting for approval. Staff use Admin → deliver credentials. You do not get a shell before that.',
+      'Open Services. Razorpay payments show as paid. UPI or bank proof stays pending verification until staff accept it.',
+      'Staff open Admin → Orders, choose Approve & Manual Setup, then enter the IP, user, password, and Guacamole connection id. The console link is https://lab.elsxglobal.com/guacamole.',
+      'Open the service. The page lists hostname, IP, SSH user, port, and the console button when those were saved.',
+      'Use the console link in the portal. Do not use a different host or a misspelled /guacamoloe path.',
+      'From your computer you may also run ssh user@host -p port when an address was issued.',
+    ],
+  },
+  {
+    slug: 'manual-server-and-console',
+    problem: 'A paid order does not have an IP or a browser console until staff write them.',
+    steps: [
+      'Open Admin → Orders and the order. Razorpay orders are already paid. Proof uploads stay pending until you accept them.',
+      'Click Approve & Manual Setup. That creates the service row. Automatic provisioning is a different button and needs a live node.',
+      'Enter hostname, IP, SSH user, password or port, and the Guacamole connection id from the lab.',
+      'Leave the console URL as https://lab.elsxglobal.com/guacamole unless you are pasting a full /#/client/ link. Do not use /guacamoloe.',
+      'Save. The customer sees the same values under Portal → Services and can open the console.',
+      'To change the console later, open the same order and save again. The new connection id replaces the old link.',
     ],
   },
   {
@@ -304,10 +316,10 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'Checkout collects payment through Razorpay. It does not store a card on this server as a second processor.',
     steps: [
       'Choose a published plan and start checkout while signed in.',
-      'Razorpay shows the methods enabled on that merchant account, which can include UPI, cards, and netbanking when Razorpay has them turned on.',
-      'The browser return and the Razorpay webhook both try to claim the order. Only one claim provisions it.',
+      'Pay with Razorpay. When the popup succeeds, the page says Paid. The webhook is only a backup if the browser closed early.',
+      'UPI or bank transfer with an uploaded proof says Pending verification. That path is not the webhook. Staff approve it in Admin → Orders.',
+      'After approval, staff deliver the server and the Guacamole connection. Then Portal → Services shows the machine.',
       'If payment is declined, the order stays unpaid and no server is created.',
-      'NEFT or a manual bank payout is not a checkout method. Do not send account numbers to support unless staff ask on an existing invoice.',
     ],
   },
   {

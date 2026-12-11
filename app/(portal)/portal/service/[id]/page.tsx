@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
+import { PLAN_REGISTRY } from '@/lib/platform/plan-registry';
 import {
   Server, Globe, Database, Mail, Lock, RefreshCw, FileText,
   Loader2, Plus, Trash2, Copy, Check, ExternalLink,
@@ -460,6 +461,11 @@ export default function ServiceManager() {
   const sshCmd = ipAddr ? `ssh ${sshUser}@${ipAddr}${sshPort !== 22 ? ` -p ${sshPort}` : ''}` : '';
   const sftpUri = ipAddr ? `sftp://${sshUser}@${ipAddr}:${sshPort}` : '';
   const specs = (service.specs_json as { vcpu?: number; ram_gb?: number; disk_gb?: number }) || {};
+  const catalogPlan = PLAN_REGISTRY.find((plan) => plan.id === service.plan_id || plan.name === service.plan_name);
+  const catalogFeature = (pattern: RegExp) => catalogPlan?.features.find((feature) => pattern.test(feature)) || '';
+  const vcpuLabel = specs.vcpu ? `${specs.vcpu} vCPU` : (catalogFeature(/vCPU/i) || 'See plan');
+  const ramLabel = specs.ram_gb ? `${specs.ram_gb} GB` : (catalogFeature(/RAM/i) || 'See plan');
+  const diskLabel = specs.disk_gb ? `${specs.disk_gb} GB` : (catalogFeature(/NVMe|Storage/i) || 'See plan');
 
   const activePreset = BOOTSTRAP_PRESETS.find((p) => p.id === selectedPreset) || BOOTSTRAP_PRESETS[0];
   const ufwPorts = firewallRules
@@ -676,18 +682,48 @@ runcmd:
       {/* TAB: OVERVIEW & POWER */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
-          {/* Live Power Actions + Telemetry */}
+          {!ipAddr && (
+            <div className="v4-panel p-6 border-hairline">
+              <h3 className="text-base font-bold text-text-primary-v4">What is configured on this server</h3>
+              <p className="text-xs text-text-muted-v4 mt-1 mb-4">
+                Power, reboot, and live CPU stay off until an address is saved. These are the fields staff fill in after the order is approved.
+              </p>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+                {[
+                  ['Plan', String(service.plan_name || 'VPS')],
+                  ['Status', service.setup_status === 'awaiting_setup' || service.setup_status === 'awaiting_credentials' ? 'Waiting for server details' : String(service.status || 'Pending')],
+                  ['Operating system', String(service.os_template || 'Not chosen yet')],
+                  ['Hostname', String(service.hostname || service.domain || 'Not assigned')],
+                  ['IPv4', 'Not assigned yet'],
+                  ['SSH user', sshUser],
+                  ['SSH port', String(sshPort)],
+                  ['Web console', service.web_console_url ? 'Link saved' : 'Not saved yet'],
+                  ['Plan size', `${vcpuLabel} · ${ramLabel} · ${diskLabel}`],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl border border-hairline bg-ink p-3">
+                    <p className="text-[10px] uppercase tracking-wider text-text-muted-v4 font-semibold">{label}</p>
+                    <p className="mt-1 font-medium text-text-primary-v4 break-words">{value}</p>
+                  </div>
+                ))}
+              </div>
+              <Link href="/vaulthost/kb/access-your-vps" className="inline-flex items-center gap-1 mt-4 text-sm text-signal">
+                How you connect after the address is saved <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
           <div className="v4-panel p-6 border-hairline">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div>
                 <h3 className="text-base font-bold text-text-primary-v4 flex items-center gap-2">
-                  <Cpu className="h-4 w-4 text-signal" /> Instance Power &amp; Telemetry
+                  <Cpu className="h-4 w-4 text-signal" /> {ipAddr ? 'Instance power and resources' : 'Plan allocation'}
                 </h3>
                 <p className="text-xs text-text-muted-v4 mt-0.5">
-                  Control power state, take point-in-time snapshots, or refresh live backend metrics.
+                  {ipAddr
+                    ? 'Start, reboot, or snapshot this server. Usage percents appear only when the host reports them.'
+                    : 'These numbers are the plan size, not live usage. Live usage starts after the server has an address.'}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              {ipAddr && <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => handleServerAction('start')}
                   disabled={submitting}
@@ -722,28 +758,28 @@ runcmd:
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                 </button>
-              </div>
+              </div>}
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="p-4 rounded-xl bg-ink border border-hairline">
-                <div className="text-[11px] uppercase text-text-muted-v4">CPU Utilization</div>
+                <div className="text-[11px] uppercase text-text-muted-v4">{ipAddr && metrics ? 'CPU utilization' : 'vCPU'}</div>
                 <div className="text-2xl font-bold text-text-primary-v4 mt-1 font-mono">
-                  {metrics ? `${Number(metrics.cpuPercent || 0).toFixed(1)}%` : `${specs.vcpu || 2} vCPU`}
+                  {ipAddr && metrics ? `${Number(metrics.cpuPercent || 0).toFixed(1)}%` : vcpuLabel}
                 </div>
               </div>
               <div className="p-4 rounded-xl bg-ink border border-hairline">
-                <div className="text-[11px] uppercase text-text-muted-v4">Memory Allocation</div>
+                <div className="text-[11px] uppercase text-text-muted-v4">{ipAddr && metrics?.memoryUsedMb ? 'Memory in use' : 'RAM'}</div>
                 <div className="text-2xl font-bold text-text-primary-v4 mt-1 font-mono">
-                  {metrics?.memoryUsedMb
+                  {ipAddr && metrics?.memoryUsedMb
                     ? `${Math.round(metrics.memoryUsedMb)} / ${Math.round(metrics.memoryTotalMb)} MB`
-                    : `${specs.ram_gb || 4} GB`}
+                    : ramLabel}
                 </div>
               </div>
               <div className="p-4 rounded-xl bg-ink border border-hairline">
-                <div className="text-[11px] uppercase text-text-muted-v4">NVMe Disk Capacity</div>
+                <div className="text-[11px] uppercase text-text-muted-v4">{ipAddr && metrics?.diskTotalGb ? 'Disk reported' : 'Disk'}</div>
                 <div className="text-2xl font-bold text-text-primary-v4 mt-1 font-mono">
-                  {metrics?.diskTotalGb ? `${metrics.diskTotalGb} GB` : `${specs.disk_gb || 40} GB`}
+                  {ipAddr && metrics?.diskTotalGb ? `${metrics.diskTotalGb} GB` : diskLabel}
                 </div>
               </div>
               <div className="p-4 rounded-xl bg-ink border border-hairline">

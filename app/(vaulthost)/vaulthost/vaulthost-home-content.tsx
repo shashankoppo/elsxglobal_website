@@ -5,15 +5,17 @@ import {
   Zap, ArrowRight, Globe, Database, Shield, GitBranch, BrainCircuit, Check,
   Server, HardDrive, Lock, Network, Cpu, Layout, Boxes, Eye, Monitor,
   Mail, RefreshCw, Layers, ShieldCheck, Bot, Sparkles, Terminal, Activity,
-  ArrowUpRight, BarChart3, Radio, FileText, CheckCircle2, ChevronRight, Cloud,
-  Copy, Sliders, ExternalLink, Play, Search, Clock, Key,
+  ArrowUpRight, BarChart3, CheckCircle2, Cloud,
+  Copy, Search, Clock, Key,
   Workflow, MessageSquare
 } from 'lucide-react';
 import Link from 'next/link';
 import { PanelCard } from '@/components/ui/panel-card';
 import { InfrastructureSliderV4 } from '@/components/vaulthost/infrastructure-slider-v4';
 import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
-import { createClient } from '@/lib/supabase';
+import { CONTACT } from '@/lib/contact';
+import { OFFICE_REGISTRY } from '@/lib/locations/registry';
+import { paiseToRupees, PLAN_REGISTRY } from '@/lib/platform/plan-registry';
 
 /* ══ REAL-TIME TICKER READOUTS ══ */
 const TYPING_TEXTS = [
@@ -62,13 +64,15 @@ function TypingReadout() {
 
 /* ══ PLATFORM TELEMETRY STATS ══ */
 const PLATFORM_STATS = [
-  { value: 'Not published', label: 'Anycast PoPs', sub: 'No probe is configured' },
-  { value: 'Not published', label: 'Cold start', sub: 'No isolate timing is measured' },
-  { value: 'See pricing', label: 'Storage price', sub: 'Taken from the plan catalog' },
-  { value: 'Not published', label: 'DDoS capacity', sub: 'No scrubbing figure is measured' },
-  { value: 'When configured', label: 'AI models', sub: 'Only providers that answer' },
-  { value: 'Not published', label: 'Uptime SLA', sub: 'No percentage is measured' },
+  { value: 'INR', label: 'Invoices', sub: 'Razorpay, with 18% GST' },
+  { value: 'Portal', label: 'After payment', sub: 'The order stays on this login' },
+  { value: 'Staff', label: 'Server delivery', sub: 'Hostname, IP, and console are saved' },
+  { value: 'SSH', label: 'Once assigned', sub: 'Root login appears on the service page' },
+  { value: 'Console', label: 'Web access', sub: 'Guacamole at lab.elsxglobal.com' },
+  { value: 'Support', label: 'People', sub: CONTACT.email.support },
 ];
+
+const PUBLISHED_VPS = PLAN_REGISTRY.filter((plan) => plan.category === 'vps' && plan.is_active);
 
 /* ══ 6 COMPREHENSIVE PRODUCT PILLARS (Top 0.5% Cloud Platform) ══ */
 const PRODUCT_CATEGORIES = [
@@ -449,23 +453,10 @@ const COMPARISONS = [
   },
 ];
 
-/* ══ REGIONAL PING SIMULATOR DATA ══ */
-const REGIONS = [
-  { code: '—', city: 'Not published', ping: 'Not measured', status: 'No probe', colo: 'none' },
-];
-
 export default function VaultHostHomeContent() {
   const [activeCategory, setActiveCategory] = useState('compute');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeCockpitTab, setActiveCockpitTab] = useState<'anycast' | 'ai' | 'calculator' | 'tunnel'>('anycast');
-  const [selectedRegion, setSelectedRegion] = useState(REGIONS[0]);
   const [copiedCmd, setCopiedCmd] = useState(false);
-
-  // AI Simulator state
-  const [selectedModel, setSelectedModel] = useState('gpt-4o');
-  const [cacheHit, setCacheHit] = useState(true);
-  const [calcStorage, setCalcStorage] = useState(1000);
-  const [calcEgress, setCalcEgress] = useState(5);
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -553,8 +544,8 @@ export default function VaultHostHomeContent() {
             {/* Trust highlights */}
             <div className="mt-5 flex flex-wrap items-center justify-center gap-5 text-xs text-text-muted-v4 font-medium">
               <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" /> Prices from the plan catalog</span>
-              <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" /> Uptime percentage not published</span>
-              <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" /> Latency not measured on this page</span>
+              <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" /> 18% GST on checkout</span>
+              <span className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-good" /> Server details saved in your portal</span>
             </div>
 
             {/* CLI Fast-Track Command */}
@@ -577,272 +568,45 @@ export default function VaultHostHomeContent() {
             </div>
           </div>
 
-          {/* ═══════════════════════════════════════════════════════════════════
-              HERO INTERACTIVE COCKPIT (Anycast & AI Fleet Simulator)
-              ═══════════════════════════════════════════════════════════════════ */}
-          <div className="mt-14 max-w-5xl mx-auto rounded-3xl border border-signal/30 bg-ink-surface shadow-2xl overflow-hidden backdrop-blur-xl">
-            {/* Cockpit Window Header */}
-            <div className="flex flex-wrap items-center justify-between px-5 py-3.5 border-b border-hairline bg-ink-surface-2/70 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-red-500/80 inline-block" />
-                <span className="w-3 h-3 rounded-full bg-yellow-500/80 inline-block" />
-                <span className="w-3 h-3 rounded-full bg-green-500/80 inline-block" />
-                <span className="ml-2 font-mono font-semibold text-text-primary-v4">
-                  {'vaulthost-fleet-cockpit // v4.2-live'}
-                </span>
-              </div>
-
-              {/* Tabs */}
-              <div className="flex items-center gap-1 mt-2 sm:mt-0 font-medium overflow-x-auto max-w-full pb-1 terminal-scrollbar">
-                {[
-                  { id: 'anycast', label: '1. Anycast Edge Router', short: 'Anycast', icon: Globe },
-                  { id: 'ai', label: '2. AI Gateway Cache', short: 'AI Gateway', icon: Bot },
-                  { id: 'calculator', label: '3. Zero Egress vs AWS', short: 'Egress Calc', icon: Sliders },
-                  { id: 'tunnel', label: '4. Zero-Port Tunnel', short: 'Tunnel', icon: Lock },
-                ].map((tab) => {
-                  const active = activeCockpitTab === tab.id;
-                  const Icon = tab.icon;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveCockpitTab(tab.id as any)}
-                      className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors shrink-0 ${
-                        active
-                          ? 'bg-signal/20 text-signal border border-signal/40 font-semibold'
-                          : 'text-text-muted-v4 hover:text-text-primary-v4'
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5 shrink-0" />
-                      <span className="hidden sm:inline">{tab.label}</span>
-                      <span className="sm:hidden">{tab.short}</span>
-                    </button>
-                  );
-                })}
-              </div>
+                    <div className="mt-14 max-w-5xl mx-auto rounded-3xl border border-hairline bg-ink-surface shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-hairline bg-ink-surface-2/70">
+              <h2 className="text-base sm:text-lg font-semibold text-text-primary-v4">What is included when you order</h2>
+              <p className="text-xs sm:text-sm text-text-secondary-v4 mt-1">Published VPS prices, then the exact fields your portal fills in after payment.</p>
             </div>
-
-            {/* Cockpit Tab Content */}
-            <div className="p-4 sm:p-8">
-              {/* TAB 1: ANYCAST EDGE ROUTER */}
-              {activeCockpitTab === 'anycast' && (
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="text-sm font-semibold text-text-primary-v4 flex items-center gap-2">
-                      <Globe className="h-4 w-4 text-signal" />
-                      Select a region only when a probe exists
-                    </h3>
-                    <p className="text-xs text-text-muted-v4 mt-0.5">
-                      No point of presence is listed because latency is not measured.
-                    </p>
-                  </div>
-
-                  {/* Region Selectors */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-                    {REGIONS.map((reg) => {
-                      const selected = selectedRegion.code === reg.code;
-                      return (
-                        <button
-                          key={reg.code}
-                          onClick={() => setSelectedRegion(reg)}
-                          className={`p-3 rounded-xl border text-left transition-all ${
-                            selected
-                              ? 'bg-signal/15 border-signal text-signal shadow-sm ring-1 ring-signal'
-                              : 'bg-ink-surface-2 border-hairline text-text-secondary-v4 hover:border-hairline-2'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between text-[11px] font-mono">
-                            <span className="font-bold">{reg.code}</span>
-                            <span className="flex h-1.5 w-1.5 rounded-full bg-good" />
-                          </div>
-                          <div className="text-xs font-semibold text-text-primary-v4 mt-1">{reg.city}</div>
-                          <div className="text-[10px] font-mono text-signal mt-0.5">{reg.ping}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Simulated Execution Trace */}
-                  <div className="rounded-2xl border border-hairline bg-ink p-4 font-mono text-xs space-y-2.5">
-                    <div className="flex items-center justify-between text-[11px] text-text-muted-v4 pb-2 border-b border-hairline">
-                      <span>TRACE ID: vh_tr_{selectedRegion.code.toLowerCase()}_98f2b1a</span>
-                      <span className="text-good flex items-center gap-1">
-                        <CheckCircle2 className="h-3 w-3" /> Handshake Verified
-                      </span>
+            <div className="p-4 sm:p-6 grid lg:grid-cols-2 gap-6">
+              <ol className="space-y-3 text-sm text-text-secondary-v4">
+                {[
+                  ['1. Pay a published plan', 'Checkout is in INR and adds 18% GST. The order is tied to the email you sign in with.'],
+                  ['2. Open the portal', 'Dashboard and Services list that order immediately. An address is not invented at payment time.'],
+                  ['3. Staff save the server', 'Hostname, IPv4, SSH user, OS, and the Guacamole link are written on the service.'],
+                  ['4. You connect', 'Copy the SSH command from the service page, or open the web console once that URL is saved.'],
+                ].map(([title, body]) => (
+                  <li key={title} className="rounded-xl border border-hairline bg-ink p-3">
+                    <p className="font-semibold text-text-primary-v4">{title}</p>
+                    <p className="mt-1 text-xs leading-relaxed">{body}</p>
+                  </li>
+                ))}
+              </ol>
+              <div className="space-y-3">
+                {PUBLISHED_VPS.map((plan) => (
+                  <Link key={plan.id} href={`/vaulthost/checkout?plan=${plan.id}`} className="block rounded-xl border border-hairline bg-ink p-3 hover:border-signal">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="font-semibold text-text-primary-v4">{plan.name}</p>
+                      <p className="font-mono text-sm text-signal">{paiseToRupees(plan.price_monthly_paise)}/mo</p>
                     </div>
-
-                    <div className="grid sm:grid-cols-4 gap-2 text-[11px]">
-                      <div className="p-2.5 rounded-lg bg-ink-surface-2 border border-hairline">
-                        <span className="text-text-muted-v4 block text-[10px]">1. ROUTE</span>
-                        <span className="text-signal font-semibold">Not published</span>
-                      </div>
-                      <div className="p-2.5 rounded-lg bg-ink-surface-2 border border-hairline">
-                        <span className="text-text-muted-v4 block text-[10px]">2. FILTER</span>
-                        <span className="text-text-secondary-v4 font-semibold">Not configured</span>
-                      </div>
-                      <div className="p-2.5 rounded-lg bg-ink-surface-2 border border-hairline">
-                        <span className="text-text-muted-v4 block text-[10px]">3. COMPUTE</span>
-                        <span className="text-signal font-semibold">No isolate</span>
-                      </div>
-                      <div className="p-2.5 rounded-lg bg-ink-surface-2 border border-hairline">
-                        <span className="text-text-muted-v4 block text-[10px]">4. RTT</span>
-                        <span className="text-text-primary-v4 font-bold text-sm">Not measured</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 2: AI GATEWAY & SEMANTIC CACHING */}
-              {activeCockpitTab === 'ai' && (
-                <div className="space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-semibold text-text-primary-v4 flex items-center gap-2">
-                        <Bot className="h-4 w-4 text-signal" />
-                        Universal AI Gateway with Semantic Caching
-                      </h3>
-                      <p className="text-xs text-text-muted-v4 mt-0.5">
-                        Proxy requests to OpenAI, Anthropic, Gemini, DeepSeek, or Groq through one endpoint.
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-text-muted-v4">Cache Mode:</span>
-                      <button
-                        onClick={() => setCacheHit(!cacheHit)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-mono font-semibold transition-colors ${
-                          cacheHit ? 'bg-good/20 text-good border border-good/40' : 'bg-warn/20 text-warn border border-warn/40'
-                        }`}
-                      >
-                        {cacheHit ? 'Example cache on' : 'Example cache off'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Model Selector */}
-                  <div className="flex flex-wrap gap-2">
-                    {['gpt-4o', 'claude-3-5-sonnet', 'gemini-2-flash', 'deepseek-v3', 'llama-3-3-70b'].map((m) => (
-                      <button
-                        key={m}
-                        onClick={() => setSelectedModel(m)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors ${
-                          selectedModel === m
-                            ? 'bg-signal/20 text-signal border border-signal font-semibold'
-                            : 'bg-ink-surface-2 border border-hairline text-text-secondary-v4'
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Live Simulation Visualizer */}
-                  <div className="grid sm:grid-cols-3 gap-3 font-mono text-xs">
-                    <div className="p-4 rounded-xl bg-ink border border-hairline">
-                      <span className="text-text-muted-v4 text-[10px] block">ROUTED PROVIDER</span>
-                      <span className="text-text-primary-v4 font-bold text-sm">{selectedModel}</span>
-                      <span className="text-signal text-[11px] block mt-1">Universal Base URL active</span>
-                    </div>
-                    <div className="p-4 rounded-xl bg-ink border border-hairline">
-                      <span className="text-text-muted-v4 text-[10px] block">INFERENCE LATENCY</span>
-                      <span className={`font-bold text-sm text-text-primary-v4`}>Not measured</span>
-                      <span className="text-text-muted-v4 text-[11px] block mt-1">No cache timing is published</span>
-                    </div>
-                    <div className="p-4 rounded-xl bg-ink border border-hairline">
-                      <span className="text-text-muted-v4 text-[10px] block">REQUEST COST</span>
-                      <span className="font-bold text-sm text-text-primary-v4">Not published</span>
-                      <span className="text-text-muted-v4 text-[11px] block mt-1">Token price comes from the provider you configure</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: ZERO EGRESS CALCULATOR */}
-              {activeCockpitTab === 'calculator' && (
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="text-sm font-semibold text-text-primary-v4 flex items-center gap-2">
-                      <Sliders className="h-4 w-4 text-signal" />
-                      VaultR2 Zero-Egress Calculator vs. AWS S3
-                    </h3>
-                    <p className="text-xs text-text-muted-v4 mt-0.5">
-                      Storage is priced from the plan catalog. A percent below AWS is not a VaultHost claim.
-                    </p>
-                  </div>
-
-                  {/* Sliders */}
-                  <div className="grid sm:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-xs font-mono">
-                        <span className="text-text-secondary-v4">Stored Objects:</span>
-                        <span className="text-signal font-bold">{calcStorage} GB ({calcStorage >= 1000 ? (calcStorage/1000).toFixed(1)+'TB' : calcStorage+'GB'})</span>
-                      </div>
-                      <input
-                        type="range"
-                        min="100"
-                        max="20000"
-                        step="100"
-                        value={calcStorage}
-                        onChange={(e) => setCalcStorage(Number(e.target.value))}
-                        className="w-full accent-signal"
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-xs font-mono">
-                        <span className="text-text-secondary-v4">Monthly Egress Bandwidth:</span>
-                        <span className="text-signal font-bold">{calcEgress} TB/month</span>
-                      </div>
-                      <input
-                        type="range"
-                        min="1"
-                        max="100"
-                        step="1"
-                        value={calcEgress}
-                        onChange={(e) => setCalcEgress(Number(e.target.value))}
-                        className="w-full accent-signal"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Bill Comparison Card */}
-                  <div className="rounded-xl border border-hairline bg-ink-surface p-4 text-sm text-text-secondary-v4">
-                    <p>This panel does not estimate an AWS bill or a savings percentage.</p>
-                    <Link href="/vaulthost/pricing" className="inline-flex items-center gap-1 mt-3 text-signal">
-                      Open published prices <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 4: ZERO-PORT TUNNEL */}
-              {activeCockpitTab === 'tunnel' && (
-                <div className="space-y-4 font-mono text-xs">
-                  <div>
-                    <h3 className="text-sm font-semibold font-sans text-text-primary-v4 flex items-center gap-2">
-                      <Lock className="h-4 w-4 text-signal" />
-                      VaultTunnel — Expose Localhost with WireGuard Encryption
-                    </h3>
-                    <p className="text-xs font-sans text-text-muted-v4 mt-0.5">
-                      Create a tunnel in the portal after a plan is paid. The snippet below is not a live session.
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl bg-ink border border-hairline p-4 space-y-2 text-text-secondary-v4">
-                    <p className="text-text-muted-v4 text-[11px]">{'// 1. Run local tunnel to your port 3000'}</p>
-                    <p className="text-green-400">$ vaulthost tunnel run --url http://localhost:3000 my-app</p>
-                    <div className="pt-2 text-[11px] space-y-1 text-text-muted-v4 border-t border-hairline/60">
-                      <p>No tunnel log is published. A connector is issued only by the portal after payment.</p>
-                    </div>
-                  </div>
-                </div>
-              )}
+                    <p className="mt-1 text-xs text-text-muted-v4">{plan.features.slice(0, 3).join(' · ')}</p>
+                  </Link>
+                ))}
+                <p className="text-xs text-text-muted-v4">
+                  Questions before you pay: {CONTACT.phone.primary} · {CONTACT.email.support}
+                </p>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
+{/* ═══════════════════════════════════════════════════════════════════════
           2. PLANETARY TELEMETRY STRIP (Edge Live Metrics)
           ═══════════════════════════════════════════════════════════════════════ */}
       <section className="py-6 sm:py-8 border-b border-hairline bg-ink-surface/70 backdrop-blur-md">
@@ -1111,10 +875,10 @@ export default function VaultHostHomeContent() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div>
               <h2 className="text-2xl sm:text-3xl lg:text-4xl v4-display text-text-primary-v4 flex items-center gap-2.5">
-                <Activity className="h-5 w-5 text-signal" /> Edge fleet
+                <Activity className="h-5 w-5 text-signal" /> Offices you can reach
               </h2>
               <p className="text-xs sm:text-sm text-text-muted-v4 mt-1">
-                Latency pings are not published. The status page reports probes that actually run.
+                Visits are by appointment. Phone and email are the same on every office.
               </p>
             </div>
             <Link
@@ -1125,16 +889,13 @@ export default function VaultHostHomeContent() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 font-mono text-xs">
-            {REGIONS.map((r) => (
-              <div key={r.code} className="p-3.5 rounded-2xl bg-ink-surface border border-hairline space-y-1">
-                <div className="flex items-center justify-between text-text-muted-v4 text-[10px]">
-                  <span>{r.code}</span>
-                  <span className="flex h-2 w-2 rounded-full bg-good" />
-                </div>
-                <div className="font-sans font-bold text-text-primary-v4 text-sm">{r.city}</div>
-                <div className="text-signal text-xs font-semibold">{r.ping}</div>
-                <div className="text-[10px] text-text-muted-v4">{r.status}</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+            {Object.values(OFFICE_REGISTRY).map((office) => (
+              <div key={office.id} className="p-4 rounded-2xl bg-ink-surface border border-hairline space-y-1">
+                <div className="font-semibold text-text-primary-v4">{office.city}</div>
+                <div className="text-xs text-text-secondary-v4">{office.region}, {office.country}</div>
+                <div className="text-xs text-text-muted-v4">{office.focus}</div>
+                <div className="text-xs text-signal">{office.timezone}</div>
               </div>
             ))}
           </div>

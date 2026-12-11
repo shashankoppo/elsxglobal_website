@@ -68,6 +68,28 @@ export function Logo({
   )
 }
 
+function VaultHostMark({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 196 36"
+      role="img"
+      aria-label="VaultHost by ELSxGlobal"
+      className={cn('h-8 w-auto text-current', className)}
+    >
+      <title>VaultHost</title>
+      <rect x="1.25" y="2.25" width="31.5" height="31.5" rx="6" fill="none" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M9.5 18.5l5 5 11-12" fill="none" stroke="#3b82f6" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="42" y="16" fill="currentColor" fontFamily="Segoe UI, Arial, sans-serif" fontSize="15" fontWeight="700">
+        VaultHost
+      </text>
+      <text x="42" y="30" fill="currentColor" opacity="0.62" fontFamily="Segoe UI, Arial, sans-serif" fontSize="10">
+        by ELSxGlobal
+      </text>
+    </svg>
+  )
+}
+
 export function VaultHostLogo({
   className,
   href = false,
@@ -76,16 +98,8 @@ export function VaultHostLogo({
   href?: string | false
 }) {
   const inner = (
-    <span className={cn('inline-flex items-center gap-2', className)}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={BRAND_LOGO.vaulthost}
-        alt="VaultHost by ELSxGlobal"
-        width={140}
-        height={32}
-        className="h-8 w-auto"
-        draggable={false}
-      />
+    <span className={cn('inline-flex items-center text-text-primary-v4', className)}>
+      <VaultHostMark />
     </span>
   )
 

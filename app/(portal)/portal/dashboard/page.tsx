@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
-import { MetricsGrid } from '@/components/portal/MetricsGrid';
 import { ProvisioningTracker } from '@/components/portal/provisioning-tracker';
 import { SkeletonCard } from '@/components/ui/skeleton-loaders';
 import {
@@ -13,6 +12,68 @@ import {
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { fadeUp, stagger, useScrollReveal } from '@/lib/animations';
+
+function statusLabel(status: string | undefined) {
+  if (!status) return 'Not started';
+  if (status === 'pending_provisioning' || status === 'pending' || status === 'awaiting_setup') return 'Waiting for server details';
+  if (status === 'active') return 'Ready';
+  return status.replace(/_/g, ' ');
+}
+
+function AccountSetup({
+  services,
+  invoices,
+  openTickets,
+}: {
+  services: Array<Record<string, unknown>>;
+  invoices: Array<Record<string, unknown>>;
+  openTickets: number;
+}) {
+  const primary = services[0];
+  const ip = primary ? String(primary.ip_address || '') : '';
+  const host = primary ? String(primary.hostname || primary.domain || '') : '';
+  const os = primary ? String(primary.os_template || '') : '';
+  const consoleUrl = primary ? String(primary.web_console_url || '') : '';
+  const invoice = invoices[0];
+  const rows = [
+    { label: 'Plan', value: primary ? String(primary.plan_name || 'Hosting plan') : 'No purchase yet' },
+    { label: 'Setup', value: primary ? statusLabel(String(primary.setup_status || primary.status || '')) : 'Choose a plan' },
+    { label: 'Hostname', value: host && host !== 'Awaiting activation' ? host : 'Assigned after approval' },
+    { label: 'Address', value: ip || 'Not assigned yet' },
+    { label: 'Operating system', value: os || 'Chosen when the server is saved' },
+    { label: 'Web console', value: consoleUrl ? 'Link saved' : 'Added with the server' },
+    { label: 'Latest invoice', value: invoice ? String(invoice.status || 'recorded') : 'None yet' },
+    { label: 'Open tickets', value: String(openTickets) },
+  ];
+
+  return (
+    <div className="v4-panel p-4 sm:p-6 border-hairline">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
+        <div>
+          <h2 className="text-lg font-semibold text-text-primary-v4">Server configuration</h2>
+          <p className="text-sm text-text-secondary-v4 mt-1">
+            {ip
+              ? 'These are the details saved for your server. Open the service to copy SSH or the console link.'
+              : 'Power, CPU, and SSH stay blank until staff save an address on this order. Payment does not assign an IP by itself.'}
+          </p>
+        </div>
+        {primary && (
+          <Link href={`/portal/service/${primary.id}`} className="text-sm text-signal inline-flex items-center gap-1">
+            Open this server <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        )}
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {rows.map((row) => (
+          <div key={row.label} className="rounded-xl border border-hairline bg-ink-surface/60 p-3 min-h-[88px]">
+            <p className="text-[10px] uppercase tracking-wider text-text-muted-v4 font-semibold">{row.label}</p>
+            <p className="mt-2 text-sm font-semibold text-text-primary-v4 break-words">{row.value}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function PortalDashboardPage() {
   const router = useRouter();
@@ -157,7 +218,7 @@ export default function PortalDashboardPage() {
           { label: 'Active Services', value: activeServices, icon: Server, color: 'text-signal', glow: 'shadow-[0_0_20px_rgba(0,255,204,0.1)]' },
           { label: 'Total Invoices', value: invoices.length, icon: Activity, color: 'text-blue-400', glow: 'shadow-[0_0_20px_rgba(96,165,250,0.1)]' },
           { label: 'Open Tickets', value: openTickets, icon: Clock, color: 'text-warn', glow: 'shadow-[0_0_20px_rgba(251,191,36,0.1)]' },
-          { label: 'Plan Tier', value: services[0]?.tier || 'N/A', icon: Shield, color: 'text-purple-400', glow: 'shadow-[0_0_20px_rgba(192,132,252,0.1)]' },
+          { label: 'Current plan', value: services[0]?.plan_name || 'None yet', icon: Shield, color: 'text-purple-400', glow: 'shadow-[0_0_20px_rgba(192,132,252,0.1)]' },
         ].map((stat, i) => (
           <div key={stat.label} className={`relative overflow-hidden liquid-glass-card rounded-2xl p-4 sm:p-6 border-hairline hover:border-hairline-2 transition-all ${stat.glow}`}>
             <div className="absolute -right-4 -top-4 opacity-[0.03] group-hover:opacity-10 transition-opacity">
@@ -170,9 +231,8 @@ export default function PortalDashboardPage() {
         ))}
       </motion.div>
 
-      {/* Live Metrics */}
       <motion.div variants={fadeUp}>
-        <MetricsGrid />
+        <AccountSetup services={services} invoices={invoices} openTickets={openTickets} />
       </motion.div>
 
       {/* Quick Actions */}
@@ -181,15 +241,30 @@ export default function PortalDashboardPage() {
           <Zap className="h-5 w-5 text-signal" /> Quick Actions
         </h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {[
-            { id: 'reboot', label: 'Reboot Server', icon: Power, color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20' },
-            { id: 'ssh', label: 'Access SSH Console', icon: Terminal, color: 'text-signal', bg: 'bg-signal/10 border-signal/20' },
-            { id: 'install', label: '1-Click App Install', icon: Globe, color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/20' },
-            { id: 'backup', label: 'Backup & Restore', icon: Calendar, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
-          ].map((action) => (
+          {(services.some((s) => s.ip_address)
+            ? [
+                { id: 'reboot', label: 'Reboot Server', icon: Power, color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20' },
+                { id: 'ssh', label: 'Access SSH Console', icon: Terminal, color: 'text-signal', bg: 'bg-signal/10 border-signal/20' },
+                { id: 'install', label: '1-Click App Install', icon: Globe, color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/20' },
+                { id: 'backup', label: 'Backup & Restore', icon: Calendar, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
+              ]
+            : [
+                { id: 'service', label: 'Open server details', icon: Server, color: 'text-signal', bg: 'bg-signal/10 border-signal/20' },
+                { id: 'support', label: 'Ask support for the IP', icon: Clock, color: 'text-warn', bg: 'bg-warn/10 border-warn/20' },
+                { id: 'kb', label: 'How access works', icon: FileText, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
+                { id: 'billing', label: 'Invoices and GST', icon: Activity, color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/20' },
+              ]
+          ).map((action) => (
             <Link
               key={action.id}
-              href={action.id === 'install' ? '/portal/deploy' : services.length === 1 ? `/portal/service/${services[0].id}?action=${action.id}` : '/portal/service'}
+              href={
+                action.id === 'install' ? '/portal/deploy'
+                : action.id === 'support' ? '/portal/support'
+                : action.id === 'kb' ? '/vaulthost/kb/access-your-vps'
+                : action.id === 'billing' ? '/portal/billing'
+                : action.id === 'service' ? (services[0] ? `/portal/service/${services[0].id}` : '/portal/service')
+                : services.length === 1 ? `/portal/service/${services[0].id}?action=${action.id}` : '/portal/service'
+              }
               className="group liquid-glass-card rounded-2xl p-4 sm:p-5 text-left hover:border-signal/30 transition-all flex flex-col hover:-translate-y-1"
             >
               <div className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl ${action.bg} border mb-3 sm:mb-4 group-hover:scale-110 transition-transform`}>

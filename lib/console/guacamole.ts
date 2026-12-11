@@ -59,7 +59,7 @@ export function guacamoleConfigured(): boolean {
 }
 
 export function guacamoleEmbedEnabled(): boolean {
-  return process.env.GUACAMOLE_EMBED_ENABLED === 'true'
+  return process.env.GUACAMOLE_EMBED_ENABLED !== 'false'
 }
 
 /**

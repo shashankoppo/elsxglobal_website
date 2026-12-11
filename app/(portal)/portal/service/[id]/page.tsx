@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
 import { PLAN_REGISTRY } from '@/lib/platform/plan-registry';
+import { resolveAccessFields, STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
 import {
   Server, Globe, Database, Mail, Lock, RefreshCw, FileText,
   Loader2, Plus, Trash2, Copy, Check, ExternalLink,
@@ -466,6 +467,15 @@ export default function ServiceManager() {
   const vcpuLabel = specs.vcpu ? `${specs.vcpu} vCPU` : (catalogFeature(/vCPU/i) || 'See plan');
   const ramLabel = specs.ram_gb ? `${specs.ram_gb} GB` : (catalogFeature(/RAM/i) || 'See plan');
   const diskLabel = specs.disk_gb ? `${specs.disk_gb} GB` : (catalogFeature(/NVMe|Storage/i) || 'See plan');
+  const access = resolveAccessFields({
+    notes: service.manual_setup_notes,
+    password: service.password,
+  });
+  const consolePassword = access.password;
+  const renewsAt = (service.next_renewal_at || service.renewal_date) as string | undefined;
+  const renewLabel = renewsAt && !Number.isNaN(new Date(renewsAt).getTime())
+    ? new Date(renewsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : 'Set when the server is saved';
 
   const activePreset = BOOTSTRAP_PRESETS.find((p) => p.id === selectedPreset) || BOOTSTRAP_PRESETS[0];
   const ufwPorts = firewallRules
@@ -547,7 +557,7 @@ runcmd:
               href={`/portal/service/${serviceId}/console`}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
             >
-              Guacamole / Web Console <Terminal className="h-4 w-4" />
+              Open Guacamole <Terminal className="h-4 w-4" />
             </Link>
             {service.web_console_url && (
               <a
@@ -576,11 +586,11 @@ runcmd:
         <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-8 pt-6 border-t border-hairline">
           <div>
             <p className="text-[11px] text-text-muted-v4 uppercase tracking-wider font-semibold mb-1">
-              {(service.specs_json as { static_ip?: boolean } | null)?.static_ip ? 'Static IPv4 add-on' : 'Address (not static unless add-on)'}
+              Static IPv4
             </p>
             <div className="flex items-center gap-2">
               <p className="font-mono text-sm text-text-primary-v4">
-                {ipAddr ? `${ipAddr}:${sshPort}` : 'Not assigned yet'}
+                {ipAddr ? `${ipAddr}:${sshPort}` : STATIC_IP_ABSENT}
               </p>
               {ipAddr && (
                 <button onClick={() => copyToClipboard(ipAddr, 'ip')} className="text-text-muted-v4 hover:text-signal">
@@ -600,43 +610,50 @@ runcmd:
                 </button>
               </div>
             ) : (
-              <p className="text-xs text-text-muted-v4">No address yet. The server appears here after the order is approved and an IP is saved. Steps: /vaulthost/kb/access-your-vps</p>
+              <p className="text-xs text-text-muted-v4">{STATIC_IP_HINT}</p>
             )}
           </div>
 
           <div>
-            <p className="text-[11px] text-text-muted-v4 uppercase tracking-wider font-semibold mb-1">Username / SFTP</p>
+            <p className="text-[11px] text-text-muted-v4 uppercase tracking-wider font-semibold mb-1">Guacamole login</p>
             <div className="flex items-center gap-2">
-              <p className="font-mono text-sm text-text-primary-v4">{sshUser}</p>
-              {sftpUri && (
-                <button onClick={() => copyToClipboard(sftpUri, 'sftp')} className="text-[11px] text-signal hover:underline">
-                  {copied === 'sftp' ? 'Copied SFTP!' : 'Copy SFTP'}
+              <p className="font-mono text-sm text-text-primary-v4 break-all">{access.login || 'Not saved'}</p>
+              {access.login && (
+                <button onClick={() => copyToClipboard(access.login, 'login')} className="text-text-muted-v4 hover:text-signal shrink-0">
+                  {copied === 'login' ? <Check className="h-4 w-4 text-good" /> : <Copy className="h-4 w-4" />}
                 </button>
               )}
             </div>
+            <p className="text-[11px] text-text-muted-v4 mt-1">SSH user {sshUser}</p>
+            {sftpUri && (
+              <button onClick={() => copyToClipboard(sftpUri, 'sftp')} className="text-[11px] text-signal hover:underline">
+                {copied === 'sftp' ? 'Copied SFTP' : 'Copy SFTP'}
+              </button>
+            )}
           </div>
 
           <div>
-            <p className="text-[11px] text-text-muted-v4 uppercase tracking-wider font-semibold mb-1">Root / OS Password</p>
+            <p className="text-[11px] text-text-muted-v4 uppercase tracking-wider font-semibold mb-1">Guacamole password</p>
             <div className="flex items-center gap-2">
               <p className="font-mono text-sm text-text-primary-v4">
-                {service.password ? (showPassword ? (service.password as string) : '••••••••••••') : 'SSH Key / Reset below'}
+                {consolePassword ? (showPassword ? consolePassword : '••••••••') : 'Not saved'}
               </p>
-              {service.password && (
+              {consolePassword && (
                 <>
                   <button onClick={() => setShowPassword(!showPassword)} className="text-text-muted-v4 hover:text-signal">
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
-                  <button onClick={() => copyToClipboard(service.password as string, 'pass')} className="text-text-muted-v4 hover:text-signal">
+                  <button onClick={() => copyToClipboard(consolePassword, 'pass')} className="text-text-muted-v4 hover:text-signal">
                     {copied === 'pass' ? <Check className="h-4 w-4 text-good" /> : <Copy className="h-4 w-4" />}
                   </button>
                 </>
               )}
             </div>
+            <p className="text-[11px] text-text-muted-v4 mt-1">Renews {renewLabel}. The next period is a new invoice, not an automatic card charge.</p>
           </div>
         </div>
 
-        {(customEndpointEntries.length > 0 || service.manual_setup_notes) && (
+        {(customEndpointEntries.length > 0 || access.remainder) && (
           <div className="relative z-10 mt-6 pt-5 border-t border-hairline/60 grid sm:grid-cols-2 gap-4 text-xs">
             {customEndpointEntries.length > 0 && (
               <div className="p-3 rounded-xl bg-ink/70 border border-hairline">
@@ -651,10 +668,10 @@ runcmd:
                 </div>
               </div>
             )}
-            {service.manual_setup_notes && (
+            {access.remainder && (
               <div className="p-3 rounded-xl bg-ink/70 border border-hairline">
-                <div className="text-[10px] uppercase tracking-wider text-text-muted-v4 mb-1.5 font-semibold">Manual Setup Notes</div>
-                <p className="text-text-secondary-v4 whitespace-pre-wrap">{service.manual_setup_notes as string}</p>
+                <div className="text-[10px] uppercase tracking-wider text-text-muted-v4 mb-1.5 font-semibold">Setup notes</div>
+                <p className="text-text-secondary-v4 whitespace-pre-wrap">{access.remainder}</p>
               </div>
             )}
           </div>
@@ -694,7 +711,7 @@ runcmd:
                   ['Status', service.setup_status === 'awaiting_setup' || service.setup_status === 'awaiting_credentials' ? 'Waiting for server details' : String(service.status || 'Pending')],
                   ['Operating system', String(service.os_template || 'Not chosen yet')],
                   ['Hostname', String(service.hostname || service.domain || 'Not assigned')],
-                  ['IPv4', 'Not assigned yet'],
+                  ['Static IPv4', ipAddr || `${STATIC_IP_ABSENT} — optional add-on`],
                   ['SSH user', sshUser],
                   ['SSH port', String(sshPort)],
                   ['Web console', service.web_console_url ? 'Link saved' : 'Not saved yet'],

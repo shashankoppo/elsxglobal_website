@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
+import { resolveAccessFields, STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
 
 interface ServiceItem {
   id: string;
@@ -50,6 +51,7 @@ export default function ServicesManagementPage() {
 
   // Direct Access modal (replaces static canned terminal with real SSH/Console/SFTP credentials)
   const [accessSvc, setAccessSvc] = useState<ServiceItem | null>(null);
+  const [showAccessPassword, setShowAccessPassword] = useState(false);
 
   // Manual / BYO Dedicated Server registration modal
   const [byoOpen, setByoOpen] = useState(false);
@@ -504,8 +506,8 @@ export default function ServicesManagementPage() {
                             </button>
                           </>
                         ) : (
-                          <span className="text-[11px] text-amber-400 font-mono">
-                            Awaiting IP assignment — click Manage to configure manually
+                          <span className="text-[11px] text-text-muted-v4 font-mono">
+                            {STATIC_IP_ABSENT} — use Guacamole
                           </span>
                         )}
                       </div>
@@ -597,7 +599,7 @@ export default function ServicesManagementPage() {
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-signal" />
                 <div>
-                  <h3 className="text-sm font-bold text-text-primary-v4">{accessSvc.plan_name} — Direct Access</h3>
+                  <h3 className="text-sm font-bold text-text-primary-v4">{accessSvc.plan_name} — Guacamole</h3>
                   <p className="text-[11px] text-text-muted-v4 font-mono">{accessSvc.hostname || accessSvc.domain || accessSvc.id}</p>
                 </div>
               </div>
@@ -606,25 +608,70 @@ export default function ServicesManagementPage() {
               </button>
             </div>
             <div className="p-5 space-y-4 text-xs">
+              {(() => {
+                const access = resolveAccessFields({ notes: accessSvc.manual_setup_notes, password: accessSvc.password });
+                const renewRaw = accessSvc.next_renewal_at || accessSvc.renewal_date;
+                const renewLabel = renewRaw && !Number.isNaN(new Date(renewRaw).getTime())
+                  ? new Date(renewRaw).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                  : 'Not set';
+                return (
+                  <>
+              <div className="rounded-xl border border-signal/30 bg-signal/5 p-3 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-signal font-semibold">Guacamole console</div>
+                  <p className="text-text-secondary-v4 mt-1">lab.elsxglobal.com/guacamole · sign in with the login and password below.</p>
+                </div>
+                <Link href={`/portal/service/${accessSvc.id}/console`} className="v4-btn-primary px-3 py-2 text-xs font-semibold shrink-0">
+                  Open Guacamole
+                </Link>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 rounded-xl bg-ink border border-hairline">
-                  <div className="text-text-muted-v4 uppercase text-[10px]">IPv4 Address</div>
+                  <div className="text-text-muted-v4 uppercase text-[10px]">Guacamole login</div>
+                  <div className="font-mono text-sm text-text-primary-v4 mt-1 break-all">{access.login || 'Not saved'}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-ink border border-hairline">
+                  <div className="text-text-muted-v4 uppercase text-[10px]">Guacamole password</div>
+                  <div className="font-mono text-sm text-text-primary-v4 mt-1 break-all flex items-center justify-between gap-2">
+                    <span>{access.password ? (showAccessPassword ? access.password : '••••••••') : 'Not saved'}</span>
+                    {access.password && (
+                      <button type="button" onClick={() => setShowAccessPassword((v) => !v)} className="text-signal shrink-0">
+                        {showAccessPassword ? 'Hide' : 'Show'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-ink border border-hairline">
+                  <div className="text-text-muted-v4 uppercase text-[10px]">SSH user</div>
+                  <div className="font-mono text-sm text-text-primary-v4 mt-1">
+                    {accessSvc.username || 'root'} · port {accessSvc.ssh_port || 22}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-ink border border-hairline">
+                  <div className="text-text-muted-v4 uppercase text-[10px]">Static IPv4</div>
                   <div className="font-mono text-sm text-text-primary-v4 mt-1 flex items-center justify-between">
-                    <span>{accessSvc.ip_address || accessSvc.ip || 'Pending'}</span>
+                    <span>{accessSvc.ip_address || accessSvc.ip || STATIC_IP_ABSENT}</span>
                     {(accessSvc.ip_address || accessSvc.ip) && (
                       <button onClick={() => copyText((accessSvc.ip_address || accessSvc.ip)!, 'IPv4')} className="text-signal">
                         <Copy className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
-                </div>
-                <div className="p-3 rounded-xl bg-ink border border-hairline">
-                  <div className="text-text-muted-v4 uppercase text-[10px]">Username &amp; SSH Port</div>
-                  <div className="font-mono text-sm text-text-primary-v4 mt-1">
-                    {accessSvc.username || 'root'} : {accessSvc.ssh_port || 22}
-                  </div>
+                  {!(accessSvc.ip_address || accessSvc.ip) && (
+                    <p className="text-[11px] text-text-muted-v4 mt-1">{STATIC_IP_HINT}</p>
+                  )}
                 </div>
               </div>
+              <p className="text-[11px] text-text-muted-v4">Renews {renewLabel}. Reminders go out before that date. The card is not charged until the next invoice is paid.</p>
+              {access.remainder && (
+                <div className="p-3 rounded-xl bg-ink-surface-2 border border-hairline text-text-secondary-v4">
+                  <div className="text-[10px] uppercase text-text-muted-v4 mb-1">Other notes</div>
+                  <p className="whitespace-pre-wrap">{access.remainder}</p>
+                </div>
+              )}
+                  </>
+                );
+              })()}
 
               {(accessSvc.ip_address || accessSvc.ip) && (
                 <div className="p-3 rounded-xl bg-ink border border-hairline">
@@ -651,25 +698,6 @@ export default function ServicesManagementPage() {
                 </div>
               )}
 
-              {accessSvc.password && (
-                <div className="p-3 rounded-xl bg-ink border border-hairline flex items-center justify-between">
-                  <div>
-                    <div className="text-text-muted-v4 uppercase text-[10px]">Initial / Current Password</div>
-                    <div className="font-mono text-sm text-text-primary-v4 mt-0.5">{accessSvc.password}</div>
-                  </div>
-                  <button onClick={() => copyText(accessSvc.password!, 'Password')} className="text-signal">
-                    <Copy className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-
-              {accessSvc.manual_setup_notes && (
-                <div className="p-3 rounded-xl bg-ink-surface-2 border border-hairline text-text-secondary-v4">
-                  <div className="text-[10px] uppercase text-text-muted-v4 mb-1">Setup Notes</div>
-                  <p className="whitespace-pre-wrap">{accessSvc.manual_setup_notes}</p>
-                </div>
-              )}
-
               <div className="flex flex-wrap justify-end gap-2 pt-2">
                 {accessSvc.control_panel_url && (
                   <a
@@ -681,16 +709,12 @@ export default function ServicesManagementPage() {
                     Open Control Panel <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
-                {accessSvc.web_console_url && (
-                  <a
-                    href={accessSvc.web_console_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="v4-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5"
-                  >
-                    Launch Web Console <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
+                <Link
+                  href={`/portal/service/${accessSvc.id}/console`}
+                  className="v4-btn-secondary px-3 py-2 text-xs inline-flex items-center gap-1.5"
+                >
+                  Enter Guacamole <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
                 <Link
                   href={`/portal/service/${accessSvc.id}`}
                   className="v4-btn-primary px-4 py-2 text-xs font-semibold"

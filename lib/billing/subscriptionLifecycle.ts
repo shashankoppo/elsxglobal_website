@@ -1,0 +1,264 @@
+/**
+ * Hosting subscriptions follow the server, not a second checkout product.
+ * Amounts stay in the same unit as hosting_orders.total (paise).
+ * A renewal payment extends that server. It does not charge a saved card by itself.
+ */
+
+export function addBillingPeriod(start: Date, cycle: string, termMonths?: number): Date {
+  const next = new Date(start.getTime());
+  if (cycle === 'annual') next.setUTCFullYear(next.getUTCFullYear() + 1);
+  else if (cycle === 'semi_annual') next.setUTCMonth(next.getUTCMonth() + 6);
+  else {
+    const months = Math.min(5, Math.max(1, Number(termMonths) || 1));
+    next.setUTCMonth(next.getUTCMonth() + months);
+  }
+  return next;
+}
+
+export function readRenewalServiceId(order: { renewal_service_id?: unknown; notes?: unknown }): string {
+  const column = typeof order.renewal_service_id === 'string' ? order.renewal_service_id.trim() : '';
+  if (column) return column;
+  if (typeof order.notes !== 'string' || !order.notes.trim().startsWith('{')) return '';
+  try {
+    const parsed = JSON.parse(order.notes) as { renewal_service_id?: unknown };
+    return typeof parsed.renewal_service_id === 'string' ? parsed.renewal_service_id.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+type Admin = {
+  from: (table: string) => any;
+};
+
+export async function resolveTenantOrgId(admin: Admin, userId: string, explicitOrgId?: string | null): Promise<string | null> {
+  if (explicitOrgId) return explicitOrgId;
+  if (!userId) return null;
+  const { data } = await admin
+    .from('organization_members')
+    .select('org_id')
+    .eq('user_id', userId)
+    .eq('status', 'active');
+  const ids = Array.from(new Set((data || []).map((row: { org_id?: string }) => row.org_id).filter(Boolean)));
+  return ids.length === 1 ? String(ids[0]) : null;
+}
+
+export async function ensureHostingSubscription(
+  admin: Admin,
+  input: {
+    userId: string;
+    serviceId: string;
+    orderId?: string | null;
+    orgId?: string | null;
+    planName: string;
+    billingCycle?: string | null;
+    termMonths?: number | null;
+    amountPaise: number;
+    periodEnd: string;
+  }
+) {
+  const cycle = input.billingCycle || 'monthly';
+  const payload = {
+    user_id: input.userId,
+    service_id: input.serviceId,
+    order_id: input.orderId || null,
+    org_id: input.orgId || null,
+    plan_name: input.planName || 'VaultHost',
+    billing_cycle: cycle,
+    status: 'active',
+    current_period_end: input.periodEnd,
+    amount: Math.max(0, Math.round(input.amountPaise)),
+    currency: 'INR',
+    auto_renew: true,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data: byService } = await admin
+    .from('hosting_subscriptions')
+    .select('id, auto_renew')
+    .eq('service_id', input.serviceId)
+    .maybeSingle();
+
+  if (byService?.id) {
+    await admin.from('hosting_subscriptions').update({
+      order_id: payload.order_id,
+      org_id: payload.org_id,
+      plan_name: payload.plan_name,
+      billing_cycle: payload.billing_cycle,
+      current_period_end: payload.current_period_end,
+      amount: payload.amount,
+      updated_at: payload.updated_at,
+    }).eq('id', byService.id);
+    return byService.id as string;
+  }
+
+  const { data: created, error } = await admin
+    .from('hosting_subscriptions')
+    .insert(payload)
+    .select('id')
+    .maybeSingle();
+  if (error) console.warn('[subscription] insert skipped:', error.message);
+  return (created?.id as string) || null;
+}
+
+export async function extendPaidRenewal(
+  admin: Admin,
+  input: {
+    order: Record<string, unknown>;
+    serviceId: string;
+    paymentMethod: string;
+    transactionId: string;
+  }
+) {
+  const { data: service, error } = await admin
+    .from('hosting_services')
+    .select('id,user_id,org_id,plan_name,billing_cycle,next_renewal_at,renewal_date,order_id')
+    .eq('id', input.serviceId)
+    .maybeSingle();
+  if (error || !service) return { success: false, error: 'Renewal server was not found' };
+  if (service.user_id && input.order.user_id && service.user_id !== input.order.user_id) {
+    return { success: false, error: 'Renewal server does not belong to this account' };
+  }
+
+  const cycle = String(input.order.billing_cycle || service.billing_cycle || 'monthly');
+  const termMonths = Number(input.order.term_months) || 1;
+  const currentEnd = service.next_renewal_at || service.renewal_date;
+  const base = currentEnd ? new Date(String(currentEnd)) : new Date();
+  const start = !Number.isNaN(base.getTime()) && base.getTime() > Date.now() ? base : new Date();
+  const periodEnd = addBillingPeriod(start, cycle, termMonths).toISOString();
+
+  await admin
+    .from('hosting_services')
+    .update({
+      renewal_date: periodEnd,
+      next_renewal_at: periodEnd,
+      billing_cycle: cycle,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', service.id);
+
+  const subscriptionId = await ensureHostingSubscription(admin, {
+    userId: String(service.user_id || input.order.user_id),
+    serviceId: service.id,
+    orderId: String(input.order.id || ''),
+    orgId: (service.org_id as string) || (input.order.org_id as string) || null,
+    planName: String(service.plan_name || input.order.plan_name || 'VaultHost'),
+    billingCycle: cycle,
+    termMonths,
+    amountPaise: Number(input.order.total) || 0,
+    periodEnd,
+  });
+
+  const invoiceNumber = `REN-${Date.now().toString().slice(-8)}`;
+  await admin.from('hosting_invoices').insert({
+    user_id: service.user_id || input.order.user_id,
+    order_id: input.order.id,
+    subscription_id: subscriptionId,
+    invoice_number: invoiceNumber,
+    amount: input.order.subtotal ?? input.order.total,
+    tax_amount: input.order.tax_amount || 0,
+    total: input.order.total,
+    currency: 'INR',
+    status: 'paid',
+    payment_method: input.paymentMethod,
+    transaction_id: input.transactionId,
+    due_date: periodEnd,
+    paid_at: new Date().toISOString(),
+  });
+
+  if (subscriptionId) {
+    await admin
+      .from('hosting_invoices')
+      .update({ status: 'void', updated_at: new Date().toISOString() })
+      .eq('subscription_id', subscriptionId)
+      .in('status', ['pending', 'draft', 'unpaid']);
+  }
+
+  return {
+    success: true,
+    message: 'Renewal paid. The same server period was extended.',
+    serviceId: service.id as string,
+  };
+}
+
+export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ opened: number }> {
+  const horizon = new Date();
+  horizon.setUTCDate(horizon.getUTCDate() + 8);
+  const { data: subs } = await admin
+    .from('hosting_subscriptions')
+    .select('id,user_id,service_id,plan_name,amount,current_period_end,auto_renew,status')
+    .eq('auto_renew', true)
+    .lte('current_period_end', horizon.toISOString())
+    .limit(200);
+
+  let opened = 0;
+  for (const sub of subs || []) {
+    if (!sub.user_id || !sub.id) continue;
+    if (sub.status === 'cancelled') continue;
+    const { data: open } = await admin
+      .from('hosting_invoices')
+      .select('id')
+      .eq('subscription_id', sub.id)
+      .in('status', ['pending', 'draft', 'unpaid'])
+      .limit(1);
+    if (open && open.length > 0) continue;
+    const { error } = await admin.from('hosting_invoices').insert({
+      user_id: sub.user_id,
+      subscription_id: sub.id,
+      invoice_number: `REN-${String(sub.id).replace(/-/g, '').slice(0, 8)}-${Date.now().toString().slice(-4)}`,
+      amount: sub.amount || 0,
+      tax_amount: 0,
+      total: sub.amount || 0,
+      currency: 'INR',
+      status: 'pending',
+      due_date: sub.current_period_end,
+    });
+    if (!error) opened += 1;
+  }
+  return { opened };
+}
+
+export async function syncUserSubscriptions(admin: Admin, userId: string) {
+  const { data: services } = await admin
+    .from('hosting_services')
+    .select('id,user_id,org_id,order_id,plan_name,billing_cycle,next_renewal_at,renewal_date')
+    .eq('user_id', userId)
+    .limit(50);
+  for (const service of services || []) {
+    const periodEnd = service.next_renewal_at || service.renewal_date;
+    if (!periodEnd) continue;
+    let amount = 0;
+    let cycle = service.billing_cycle || 'monthly';
+    let termMonths = 1;
+    if (service.order_id) {
+      const { data: order } = await admin
+        .from('hosting_orders')
+        .select('total,billing_cycle,term_months')
+        .eq('id', service.order_id)
+        .maybeSingle();
+      amount = Number(order?.total) || 0;
+      cycle = order?.billing_cycle || cycle;
+      termMonths = Number(order?.term_months) || 1;
+    }
+    await ensureHostingSubscription(admin, {
+      userId,
+      serviceId: service.id,
+      orderId: service.order_id,
+      orgId: service.org_id,
+      planName: service.plan_name || 'VaultHost',
+      billingCycle: cycle,
+      termMonths,
+      amountPaise: amount,
+      periodEnd: String(periodEnd),
+    }).catch(() => null);
+  }
+}
+
+export async function setSubscriptionAutoRenew(admin: Admin, subscriptionId: string, autoRenew: boolean) {
+  const status = autoRenew ? 'active' : 'cancel_at_period_end';
+  const { error } = await admin
+    .from('hosting_subscriptions')
+    .update({ auto_renew: autoRenew, status, updated_at: new Date().toISOString() })
+    .eq('id', subscriptionId);
+  if (error) throw new Error('Could not update renewal');
+}

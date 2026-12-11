@@ -311,6 +311,7 @@ export function CheckoutClient() {
           coupon_code: coupon?.code || null,
           include_gst: includeGst,
           use_credits: useCredits,
+          renewal_service_id: searchParams.get('renewal') || null,
           custom_vcpu: plan.id === 'custom' ? Number(searchParams.get('vcpu') || 4) : undefined,
           custom_ram: plan.id === 'custom' ? Number(searchParams.get('ram') || 8) : undefined,
           custom_storage: plan.id === 'custom' ? Number(searchParams.get('storage') || 100) : undefined
@@ -519,6 +520,11 @@ export function CheckoutClient() {
     <div className="max-w-6xl mx-auto py-12 px-4">
       <div className="mb-8">
         <h1 className="text-2xl font-semibold tracking-tight mb-2">Checkout</h1>
+        {searchParams.get('renewal') && (
+          <p className="mb-4 text-sm text-text-secondary-v4 rounded-lg border border-hairline bg-ink-surface px-3 py-2">
+            This payment renews the server you already have. It does not create a second server. The next period starts when this payment is confirmed.
+          </p>
+        )}
         <p className="text-sm text-muted-foreground">Complete your hosting order securely</p>
       </div>
 

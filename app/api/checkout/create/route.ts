@@ -51,6 +51,7 @@ export async function POST(req: Request) {
       custom_ram,
       custom_storage,
       org_id: requestedOrgId,
+      renewal_service_id: requestedRenewalServiceId,
     } = parseResult.data;
 
     const supabaseUrl =
@@ -99,6 +100,30 @@ export async function POST(req: Request) {
           { error: e instanceof Error ? e.message : 'Invalid organization for checkout' },
           { status: 403 }
         );
+      }
+    }
+
+    if (requestedRenewalServiceId) {
+      const { data: renewSvc } = await supabaseDbEarly
+        .from('hosting_services')
+        .select('id,user_id,org_id')
+        .eq('id', requestedRenewalServiceId)
+        .maybeSingle();
+      const ownsService = Boolean(renewSvc && renewSvc.user_id === authUser.id);
+      let orgMatch = Boolean(renewSvc && resolvedOrgId && renewSvc.org_id === resolvedOrgId);
+      if (!orgMatch && renewSvc?.org_id) {
+        const { data: member } = await supabaseDbEarly
+          .from('organization_members')
+          .select('id')
+          .eq('org_id', renewSvc.org_id)
+          .eq('user_id', authUser.id)
+          .eq('status', 'active')
+          .in('role', ['owner', 'billing', 'operator'])
+          .maybeSingle();
+        orgMatch = Boolean(member);
+      }
+      if (!renewSvc || (!ownsService && !orgMatch)) {
+        return NextResponse.json({ error: 'That server is not on this account.' }, { status: 403 });
       }
     }
 
@@ -268,6 +293,7 @@ export async function POST(req: Request) {
         custom_ram: planId === 'custom' ? Number(custom_ram || 8) : undefined,
         custom_storage: planId === 'custom' ? Number(custom_storage || 100) : undefined,
         coupon_code: validCoupon?.code || null,
+        renewal_service_id: requestedRenewalServiceId || null,
         coupon_discount: math.couponDiscount,
         credit_applied: math.creditApplied,
         hourly_rate: math.hourlyRate,
@@ -277,6 +303,7 @@ export async function POST(req: Request) {
       status: 'pending_payment',
       user_id: authUser.id,
       org_id: resolvedOrgId,
+      renewal_service_id: requestedRenewalServiceId || null,
     };
 
     let data: any = null;
@@ -292,8 +319,10 @@ export async function POST(req: Request) {
       const msg = res.error?.message || 'Order insert failed';
       insertErrorMsg = msg;
       // Older DBs may lack term_months — retry without the column
-      if (/term_months/i.test(msg) && 'term_months' in payload) {
-        const { term_months: _omit, ...rest } = payload;
+      if (/term_months|renewal_service_id/i.test(msg)) {
+        const rest = { ...payload };
+        if (/term_months/i.test(msg)) delete rest.term_months;
+        if (/renewal_service_id/i.test(msg)) delete rest.renewal_service_id;
         const retry = await supabaseDb
           .from('hosting_orders')
           .insert(rest)

@@ -222,6 +222,17 @@ export async function fulfillOrder(
       console.warn('[fulfillOrder] billing patch warn:', billErr.message);
     }
 
+    const { readRenewalServiceId, extendPaidRenewal } = await import('@/lib/billing/subscriptionLifecycle');
+    const renewalServiceId = readRenewalServiceId(order);
+    if (renewalServiceId) {
+      return extendPaidRenewal(supabaseAdmin, {
+        order,
+        serviceId: renewalServiceId,
+        paymentMethod,
+        transactionId,
+      });
+    }
+
     // 2. Parse Notes for configuration
     let config: Record<string, any> = {};
     try {
@@ -304,6 +315,9 @@ export async function fulfillOrder(
     }
 
     // 4. Provision or fetch Service Record
+    const { resolveTenantOrgId, ensureHostingSubscription } = await import('@/lib/billing/subscriptionLifecycle');
+    const tenantOrgId = await resolveTenantOrgId(supabaseAdmin, String(order.user_id || ''), order.org_id || null).catch(() => order.org_id || null);
+
     const renewalDate = new Date();
     if (order.billing_cycle === 'annual') {
       renewalDate.setFullYear(renewalDate.getFullYear() + 1);
@@ -335,7 +349,7 @@ export async function fulfillOrder(
       const svcPayload = {
         user_id: order.user_id,
         order_id: orderId,
-        org_id: order.org_id || null,
+        org_id: tenantOrgId || null,
         plan_name: order.plan_name,
         tier: order.plan_tier || 'cloud',
         billing_cycle: order.billing_cycle,
@@ -383,6 +397,22 @@ export async function fulfillOrder(
     } catch {}
     if (!existingInvoice) {
       existingInvoice = await pgFindOneByColumn('hosting_invoices', 'order_id', orderId).catch(() => null);
+    }
+
+    if (serviceId && order.user_id) {
+      await ensureHostingSubscription(supabaseAdmin, {
+        userId: String(order.user_id),
+        serviceId,
+        orderId,
+        orgId: tenantOrgId || null,
+        planName: String(order.plan_name || 'VaultHost'),
+        billingCycle: order.billing_cycle,
+        termMonths: Number(order.term_months) || 1,
+        amountPaise: Number(order.total) || 0,
+        periodEnd: renewalDate.toISOString(),
+      }).catch((e: { message?: string }) => {
+        console.warn('[fulfillOrder] subscription record skipped:', e?.message);
+      });
     }
 
     let invoiceId: string | undefined = existingInvoice?.id;

@@ -39,6 +39,12 @@ export async function runRenewalReminderCollector(
   admin: SupabaseClient
 ): Promise<RenewalReminderResult> {
   const result: RenewalReminderResult = { scanned: 0, sent: 0, skipped: 0, failed: 0 }
+  try {
+    const { issueUpcomingRenewalInvoices } = await import('@/lib/billing/subscriptionLifecycle')
+    await issueUpcomingRenewalInvoices(admin)
+  } catch (e) {
+    console.warn('[renewalReminders] invoice open skipped', e instanceof Error ? e.message : e)
+  }
 
   const horizon = new Date()
   horizon.setUTCDate(horizon.getUTCDate() + 8)

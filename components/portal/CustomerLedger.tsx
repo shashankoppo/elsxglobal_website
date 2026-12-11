@@ -13,6 +13,7 @@ import {
   rowStatus,
   storedRupees,
 } from '@/lib/billing/customerLedger';
+import { PLAN_REGISTRY } from '@/lib/platform/plan-registry';
 
 type Row = Record<string, unknown>;
 
@@ -58,7 +59,8 @@ export function CustomerLedger() {
   const [invoices, setInvoices] = useState<Row[]>([]);
   const [creditNotes, setCreditNotes] = useState<Row[]>([]);
   const [usage, setUsage] = useState<Row[]>([]);
-  const [subscription, setSubscription] = useState<Row | null>(null);
+  const [subscriptions, setSubscriptions] = useState<Row[]>([]);
+  const [organizations, setOrganizations] = useState<Row[]>([]);
   const [wallet, setWallet] = useState<Row | null>(null);
   const [walletState, setWalletState] = useState<'loading' | 'ready' | 'empty' | 'unavailable'>('loading');
   const [loading, setLoading] = useState(true);
@@ -84,7 +86,7 @@ export function CustomerLedger() {
       const nextErrors: string[] = [];
       const purchasesRes = await fetch('/api/portal/purchases');
       const purchases = purchasesRes.ok ? await purchasesRes.json().catch(() => ({})) : {};
-      const [orderRes, invoiceRes, usageRes, walletRes, subRes, notesRes] = await Promise.all([
+      const [orderRes, invoiceRes, usageRes, walletRes, notesRes] = await Promise.all([
         Array.isArray(purchases.orders)
           ? Promise.resolve({ data: purchases.orders, error: null })
           : supabase.from('hosting_orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
@@ -93,7 +95,6 @@ export function CustomerLedger() {
           : supabase.from('hosting_invoices').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
         supabase.from('usage_records').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(20),
         supabase.from('credit_balances').select('balance_paise, lifetime_credited_paise').eq('user_id', user.id).maybeSingle(),
-        supabase.from('subscriptions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
         fetch('/api/portal/credit-notes'),
       ]);
 
@@ -122,8 +123,8 @@ export function CustomerLedger() {
         setWalletState('ready');
       } else setWalletState('empty');
 
-      if (!subRes.error && subRes.data) setSubscription(subRes.data);
-      else setSubscription(null);
+      setSubscriptions(Array.isArray(purchases.subscriptions) ? purchases.subscriptions : []);
+      setOrganizations(Array.isArray(purchases.organizations) ? purchases.organizations : []);
       setLoading(false);
     }
     load();
@@ -381,21 +382,71 @@ export function CustomerLedger() {
             <p className="text-xs text-text-muted-v4">Wallet top-up is not enabled. New services are paid at checkout.</p>
           </section>
 
-          {subscription && (
-            <section className="rounded-lg border border-hairline bg-ink p-5 space-y-1">
-              <h2 className="text-lg font-semibold text-text-primary-v4">Subscription record</h2>
-              <p className="text-sm text-text-secondary-v4">
-                Status {String(subscription.status || 'not stored')}
-                {subscription.billing_cycle ? ` · ${String(subscription.billing_cycle)}` : ''}
-                {subscription.current_period_end ? ` · Period ends ${formatWhen(subscription.current_period_end)}` : ''}
+          <section className="rounded-lg border border-hairline bg-ink p-5 space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold text-text-primary-v4">Subscriptions and tenants</h2>
+              <p className="text-sm text-text-secondary-v4 mt-1">
+                Each server belongs to the account that paid
+                {organizations.length > 0 ? ', and to an organization when you created one' : ''}.
+                Auto-renew keeps a payable invoice ready. The card is charged only when you complete that checkout. Turning it off leaves the server in place until the period ends.
               </p>
-              {formatPaiseAsInr(subscription.next_invoice_amount_paise) && (
-                <p className="text-sm text-text-secondary-v4">
-                  Next invoice amount stored: {formatPaiseAsInr(subscription.next_invoice_amount_paise)}
-                </p>
-              )}
-            </section>
-          )}
+            </div>
+            {organizations.length > 0 && (
+              <ul className="text-sm text-text-secondary-v4 space-y-1">
+                {organizations.map((member) => {
+                  const org = member.organizations as { name?: string; slug?: string } | undefined;
+                  return (
+                    <li key={String(member.org_id)}>
+                      Tenant {org?.name || 'Organization'} · your role {String(member.role || 'member')}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {subscriptions.length === 0 ? (
+              <p className="text-sm text-text-muted-v4">No subscription is stored yet. It appears after a paid server exists.</p>
+            ) : (
+              subscriptions.map((sub) => {
+                const plan = PLAN_REGISTRY.find((item) => item.name === sub.plan_name);
+                const renewHref = plan && sub.service_id
+                  ? `/vaulthost/checkout?plan=${plan.id}&renewal=${sub.service_id}`
+                  : '/portal/billing';
+                return (
+                  <article key={String(sub.id)} className="rounded-lg border border-hairline p-4 space-y-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="font-semibold text-text-primary-v4">{String(sub.plan_name || 'Plan')}</h3>
+                      <span className="text-sm text-signal">{formatPaiseAsInr(sub.amount) || 'Amount not stored'}</span>
+                    </div>
+                    <p className="text-sm text-text-secondary-v4">
+                      {String(sub.billing_cycle || 'monthly')} · {String(sub.status || 'active')} · period ends {formatWhen(sub.current_period_end)}
+                    </p>
+                    <p className="text-xs text-text-muted-v4">
+                      {sub.auto_renew
+                        ? 'Auto-renew is on. A pending invoice is opened in the week before the period ends. Pay it to extend this same server.'
+                        : 'Auto-renew is off. This server stays until the period ends, then it is not invoiced again until you turn renewal back on.'}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Link href={renewHref} className="text-sm text-signal hover:underline">Pay the next period</Link>
+                      <button
+                        type="button"
+                        className="text-sm text-text-secondary-v4 hover:text-text-primary-v4"
+                        onClick={async () => {
+                          await fetch('/api/portal/subscription', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ subscriptionId: sub.id, autoRenew: !sub.auto_renew }),
+                          });
+                          setSubscriptions((rows) => rows.map((row) => row.id === sub.id ? { ...row, auto_renew: !sub.auto_renew, status: sub.auto_renew ? 'cancel_at_period_end' : 'active' } : row));
+                        }}
+                      >
+                        {sub.auto_renew ? 'Turn auto-renew off' : 'Turn auto-renew on'}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </section>
 
           <section className="space-y-3">
             <h2 className="text-lg font-semibold text-text-primary-v4">Metered usage</h2>

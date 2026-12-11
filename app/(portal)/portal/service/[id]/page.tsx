@@ -649,7 +649,7 @@ runcmd:
                 </>
               )}
             </div>
-            <p className="text-[11px] text-text-muted-v4 mt-1">Renews {renewLabel}. The next period is a new invoice, not an automatic card charge.</p>
+            <p className="text-[11px] text-text-muted-v4 mt-1">Renews {renewLabel}. <Link href="/portal/billing" className="text-signal hover:underline">Billing</Link> shows auto-renew and the invoice that extends this same server.</p>
           </div>
         </div>
 

@@ -26,6 +26,8 @@ export const checkoutSchema = z.object({
   addons: z.array(z.string()).optional().default([]),
   /** Optional agency org — must be a billable membership for the buyer. */
   org_id: z.string().uuid().optional().nullable(),
+  /** When set, payment extends this server instead of creating another one. */
+  renewal_service_id: z.string().uuid().optional().nullable(),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;

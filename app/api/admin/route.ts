@@ -1809,7 +1809,7 @@ export async function POST(request: Request) {
     if (action === 'list-services') {
       const data = await resilientList(supabaseAdmin, 'hosting_services', 'created_at', false);
       const orders = await resilientList(supabaseAdmin, 'hosting_orders', 'created_at', false);
-      const orderById = new Map(
+      const orderById = new Map<string, Record<string, unknown>>(
         (orders || []).map((order: Record<string, unknown>) => [String(order.id), order])
       );
       const emailByUser = new Map<string, string>();

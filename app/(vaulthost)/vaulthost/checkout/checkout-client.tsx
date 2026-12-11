@@ -81,6 +81,7 @@ export function CheckoutClient() {
   const [purchasesPaused, setPurchasesPaused] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [paidByRazorpay, setPaidByRazorpay] = useState(false);
   const [fulfilledImmediately, setFulfilledImmediately] = useState(false);
   const [razorpayLoading, setRazorpayLoading] = useState(false);
   const [dbAddons, setDbAddons] = useState<any[]>([]);
@@ -350,6 +351,7 @@ export function CheckoutClient() {
 
       // Free tier, 100% coupon, or paid completely via Wallet Credits
       if (wasAutoFulfilled || amount === 0) {
+        setPaidByRazorpay(true);
         setConfirmed(true);
         setSubmitting(false);
         return;
@@ -398,7 +400,10 @@ export function CheckoutClient() {
                 orderId: finalOrderId,
               }),
             });
-            if (verifyRes.ok) { setConfirmed(true); }
+            if (verifyRes.ok) {
+              setPaidByRazorpay(true);
+              setConfirmed(true);
+            }
             else { const err = await verifyRes.json().catch(() => ({})); setError(err.error || 'Payment verification failed'); }
             setRazorpayLoading(false); setSubmitting(false);
           },
@@ -471,9 +476,11 @@ export function CheckoutClient() {
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-good/10 border border-good/20 mx-auto mb-6">
             <Check className="h-8 w-8 text-good" />
           </div>
-          <h2 className="text-2xl font-semibold mb-3">Payment Submitted</h2>
+          <h2 className="text-2xl font-semibold mb-3">{paidByRazorpay ? 'Payment received' : 'Payment submitted'}</h2>
           <p className="text-sm text-muted-foreground mb-6">
-            Our team will verify your payment within 2-4 hours. You will receive an email confirmation once your hosting is activated.
+            {paidByRazorpay
+              ? 'Razorpay accepted this payment. Your order is paid and moves to activation. Track it in the portal. A webhook is a backup if this page closed early; it is not a second approval.'
+              : 'This was a UPI or bank transfer with proof. Our team verifies that manually, usually within 2-4 hours. A Razorpay webhook does not cover this path.'}
           </p>
           <div className="liquid-glass rounded-2xl p-4 mb-6 text-left">
             <div className="flex items-center justify-between mb-2">
@@ -490,7 +497,9 @@ export function CheckoutClient() {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Status</span>
-              <span className="text-sm px-2 py-0.5 rounded-full bg-warn/10 text-warn border border-warn/20">Pending Verification</span>
+              <span className={`text-sm px-2 py-0.5 rounded-full border ${paidByRazorpay ? 'bg-good/10 text-good border-good/20' : 'bg-warn/10 text-warn border-warn/20'}`}>
+                {paidByRazorpay ? 'Paid' : 'Pending verification'}
+              </span>
             </div>
           </div>
           <div className="flex gap-3">

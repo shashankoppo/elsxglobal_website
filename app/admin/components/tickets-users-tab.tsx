@@ -358,6 +358,20 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
             </button>
           </div>
           <div className="p-4">
+            <div className="mb-4 rounded-md border border-border bg-muted/10 p-3 text-[12px] grid sm:grid-cols-3 gap-3">
+              <div>
+                <p className="text-[10px] uppercase text-muted-foreground">Customer email</p>
+                <p>{(editingService.customer_email as string) || 'Not stored on the order'}</p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase text-muted-foreground">User id</p>
+                <p className="font-mono break-all">{String(editingService.customer_user_id || editingService.user_id || '—')}</p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase text-muted-foreground">Order</p>
+                <p className="font-mono break-all">{String(editingService.order_id || '—')} {editingService.order_status ? `· ${editingService.order_status}` : ''}</p>
+              </div>
+            </div>
             <div className="grid sm:grid-cols-3 gap-4">
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Status</label>
@@ -458,6 +472,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               <thead>
                 <tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
                   <th className="px-4 py-2 font-medium">Instance</th>
+                  <th className="px-4 py-2 font-medium">Customer</th>
                   <th className="px-4 py-2 font-medium">Network &amp; Mode</th>
                   <th className="px-4 py-2 font-medium">Status</th>
                   <th className="px-4 py-2 font-medium">Renewal</th>
@@ -475,6 +490,12 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                         <p className="font-medium text-foreground">{service.plan_name as string}</p>
                         <p className="text-[11px] text-muted-foreground font-mono">
                           {(service.hostname as string) || (service.domain as string) || 'No hostname'}
+                        </p>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <p className="text-foreground">{(service.customer_email as string) || 'No email on the order'}</p>
+                        <p className="text-[10px] font-mono text-muted-foreground truncate max-w-[180px]" title={String(service.customer_user_id || service.user_id || '')}>
+                          {String(service.customer_user_id || service.user_id || 'no user id')}
                         </p>
                       </td>
                       <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">

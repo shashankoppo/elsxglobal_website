@@ -1808,7 +1808,30 @@ export async function POST(request: Request) {
     // Services
     if (action === 'list-services') {
       const data = await resilientList(supabaseAdmin, 'hosting_services', 'created_at', false);
-      return NextResponse.json({ data });
+      const orders = await resilientList(supabaseAdmin, 'hosting_orders', 'created_at', false);
+      const orderById = new Map(
+        (orders || []).map((order: Record<string, unknown>) => [String(order.id), order])
+      );
+      const emailByUser = new Map<string, string>();
+      for (const order of orders || []) {
+        const uid = String((order as Record<string, unknown>).user_id || '');
+        const email = String((order as Record<string, unknown>).user_email || '');
+        if (uid && email && !emailByUser.has(uid)) emailByUser.set(uid, email);
+      }
+      const enriched = (data || []).map((service: Record<string, unknown>) => {
+        const order = orderById.get(String(service.order_id || ''));
+        const userId = String(service.user_id || order?.user_id || '');
+        return {
+          ...service,
+          customer_user_id: userId,
+          customer_email:
+            (order && String(order.user_email || '')) ||
+            emailByUser.get(userId) ||
+            '',
+          order_status: order ? String(order.status || '') : '',
+        };
+      });
+      return NextResponse.json({ data: enriched });
     }
 
     const CLOUD_RESOURCE_TABLES: Record<string, string> = {

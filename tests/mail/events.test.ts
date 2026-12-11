@@ -25,9 +25,16 @@ describe('mail catalog', () => {
       planName: 'VPS Standard',
       guacamoleUrl: 'https://lab.elsxglobal.com/guacamole/#/client/abc',
     })
-    expect(rendered.subject).toContain('Access ready')
+    expect(rendered.subject).toContain('Provisioning complete')
     expect(rendered.html).toContain('https://lab.elsxglobal.com/guacamole/#/client/abc')
-    expect(rendered.text).toContain('Console:')
+    expect(rendered.text).toContain('Guacamole:')
+    const withoutIp = renderMail('credentials_delivered', {
+      to: 'buyer@example.com',
+      serviceId: 'svc_2',
+      planName: 'VPS Standard',
+    })
+    expect(withoutIp.text).toContain('not included')
+    expect(withoutIp.html).toContain('lab.elsxglobal.com/guacamole')
   })
 })
 

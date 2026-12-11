@@ -278,6 +278,20 @@ export class ProvisioningEngine {
       }).eq('id', order.id);
 
       console.log(`[ProvisioningEngine] ✅ Service ${serviceId} provisioned successfully via ${adapter.name}.`);
+      const { mailProvisioningComplete } = await import('@/lib/mail/provisioningComplete');
+      void mailProvisioningComplete({
+        to: order.user_email || orderNotes.user_email || null,
+        userId: service.user_id || order.user_id || null,
+        serviceId,
+        orderId: order.id,
+        planName: service.plan_name || order.plan_name,
+        hostname: result.data?.hostname || hostname,
+        ipAddress,
+        username,
+        sshPort,
+        webConsoleUrl,
+        controlPanelUrl,
+      });
     } else {
       console.error(`[ProvisioningEngine] ❌ Provisioning failed for service ${serviceId}: ${result.error}`);
 

@@ -1895,6 +1895,11 @@ export async function POST(request: Request) {
     if (action === 'update-service') {
       const validatedPayload = updateServiceSchema.parse(payload);
       const { serviceId, action: _action, ...updates } = validatedPayload;
+      const { data: before } = await supabaseAdmin
+        .from('hosting_services')
+        .select('id,user_id,status,setup_status,plan_name,hostname,domain,ip_address,username,ssh_port,web_console_url,control_panel_url,order_id')
+        .eq('id', serviceId)
+        .maybeSingle();
       // Credential delivery: IP without explicit setup_status promotes pending services to ready
       if (updates.ip_address && updates.setup_status === undefined) {
         updates.setup_status = 'ready';
@@ -1914,6 +1919,25 @@ export async function POST(request: Request) {
         } else {
           throw error;
         }
+      }
+      const becameReady =
+        (updates.setup_status === 'ready' || updates.status === 'active') &&
+        before?.setup_status !== 'ready' &&
+        before?.status !== 'active';
+      if (becameReady && before?.user_id) {
+        const { mailProvisioningComplete } = await import('@/lib/mail/provisioningComplete');
+        void mailProvisioningComplete({
+          userId: String(before.user_id),
+          serviceId: String(serviceId),
+          orderId: before.order_id ? String(before.order_id) : null,
+          planName: String(updates.plan_name || before.plan_name || 'VaultHost service'),
+          hostname: String(updates.hostname || before.hostname || before.domain || ''),
+          ipAddress: (updates.ip_address as string) || before.ip_address || null,
+          username: (updates.username as string) || before.username || null,
+          sshPort: Number(updates.ssh_port || before.ssh_port || 22) || 22,
+          webConsoleUrl: (updates.web_console_url as string) || before.web_console_url || null,
+          controlPanelUrl: (updates.control_panel_url as string) || before.control_panel_url || null,
+        });
       }
       return NextResponse.json({ ok: true });
     }

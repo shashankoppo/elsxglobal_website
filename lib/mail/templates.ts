@@ -100,31 +100,35 @@ export function renderMail(
       return { subject, html, text }
     }
     case 'credentials_delivered': {
-      const consoleUrl = payload.guacamoleUrl || payload.webConsoleUrl || null
-      const subject = `Access ready — ${plan}`
+      const consoleUrl = payload.guacamoleUrl || payload.webConsoleUrl || 'https://lab.elsxglobal.com/guacamole'
+      const subject = `Provisioning complete — ${plan}`
+      const addressLine = payload.ipAddress
+        ? `Static IPv4: ${payload.ipAddress}`
+        : 'Static IPv4: not included (optional add-on). Use Guacamole.'
       const text = [
-        `Your service is ready.`,
+        `Provisioning is complete for ${plan}.`,
         payload.hostname ? `Hostname: ${payload.hostname}` : '',
-        payload.ipAddress ? `Address: ${payload.ipAddress}` : '',
-        payload.username ? `User: ${payload.username}` : '',
-        consoleUrl ? `Console: ${consoleUrl}` : '',
+        addressLine,
+        payload.username ? `SSH user: ${payload.username}` : '',
+        `Guacamole: ${consoleUrl}`,
         `Portal: ${services}/${payload.serviceId || ''}`,
       ]
         .filter(Boolean)
         .join('\n')
       const html = layout(
         subject,
-        `<h1 style="margin:0 0 12px;font-size:22px;">Access is ready</h1>
-         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Your purchase is active. Use the portal for the latest password or key. Prefer the Guacamole / web console when the public address is dynamic.</p>
+        `<h1 style="margin:0 0 12px;font-size:22px;">Provisioning is complete</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Your server is ready. This mail is sent when setup finishes automatically and when staff save the server by hand. Open Guacamole with the login stored in the portal. A static IPv4 is listed only when that add-on is on the server.</p>
          <table role="presentation" style="margin-top:18px;width:100%;">
            ${row('Service', payload.serviceId)}
            ${row('Plan', plan)}
            ${row('Hostname', payload.hostname)}
-           ${row('Address', payload.ipAddress)}
+           ${row('Static IPv4', payload.ipAddress || 'Not included')}
            ${row('SSH user', payload.username)}
            ${row('SSH port', payload.sshPort ? String(payload.sshPort) : null)}
+           ${row('Guacamole', consoleUrl)}
          </table>
-         ${consoleUrl ? cta(consoleUrl, 'Open web console') : ''}
+         ${cta(consoleUrl, 'Open Guacamole')}
          ${cta(`${services}/${payload.serviceId || ''}`, 'Open service in portal')}`
       )
       return { subject, html, text }

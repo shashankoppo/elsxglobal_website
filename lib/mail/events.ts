@@ -25,7 +25,7 @@ export const MAIL_EVENTS = {
   },
   credentials_delivered: {
     id: 'credentials_delivered',
-    trigger: 'Admin deliver-credentials or create-manual-service marks service ready',
+    trigger: 'Provisioning finished — automatic adapter or staff delivery, with or without a static IP',
     audience: 'customer',
     required: ['to', 'serviceId', 'planName'] as const,
   },

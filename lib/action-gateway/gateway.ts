@@ -186,6 +186,10 @@ function mapDbRowToApprovalRequest(row: Record<string, any>): ApprovalRequest {
         : (row.status as ApprovalRequest['status']),
     diff: row.diff_preview as DiffPreview,
     requestedAt: row.created_at,
+    approver1Id: row.approver1_id ?? undefined,
+    approver1At: row.approver1_at ?? undefined,
+    approver2Id: row.approver2_id ?? undefined,
+    approver2At: row.approver2_at ?? undefined,
     approvedBy: row.approver1_id ?? undefined,
     approvedAt: row.approver1_at ?? undefined,
     rejectionReason: row.rejection_reason ?? undefined,
@@ -197,6 +201,8 @@ export interface GatewayExecutionOptions {
   stepUpAuthToken?: string;
   approverStaffId?: string;
   staff2FaToken?: string;
+  /** Set only after two distinct Tier 3 staff approvals are recorded. */
+  dualControlSatisfied?: boolean;
   tenantPolicyOverrides?: TenantPolicyOverride[];
 }
 
@@ -237,9 +243,10 @@ export async function processActionIntent(
     };
   }
 
-  // 2. Risk Classification
+  // 2. Risk Classification (+ value/destructive escalation for reseller/agent spends)
   const classification = classifyRisk(intent, options.tenantPolicyOverrides);
-  const tier = classification.riskTier;
+  const { escalateTierForValue } = await import('@/lib/modules/intelligence/handlerRegistry');
+  const tier = escalateTierForValue(intent, classification.riskTier);
 
   // TIER 0: Read-Only / Observability
   if (tier === 0) {
@@ -392,7 +399,7 @@ export async function processActionIntent(
 
   // TIER 3: Destructive / Teardown / High Blast Radius (Human Staff Dual-Auth)
   if (tier === 3) {
-    if (options.approverStaffId && options.staff2FaToken) {
+    if (options.approverStaffId && options.staff2FaToken && options.dualControlSatisfied) {
       const isStaffValid = verifyStaffAuthorization(options.approverStaffId, options.staff2FaToken);
       if (!isStaffValid) {
         return {
@@ -425,7 +432,7 @@ export async function processActionIntent(
         executionOutput,
         auditLogId: auditLog.logId,
         timestamp,
-        message: `Tier 3 action approved by staff [${options.approverStaffId}] and executed.`,
+        message: `Tier 3 action dual-approved (second signer [${options.approverStaffId}]) and executed.`,
       };
     }
 
@@ -535,13 +542,16 @@ async function getApprovalById(requestId: string): Promise<ApprovalRequest | und
 }
 
 /**
- * Staff Action: Approves and triggers execution of a pending Tier 3 request.
+ * Staff Action: Tier 3 dual-control — two distinct staff approvers required before execute.
+ * First approval records approver1 only. Second distinct staff triggers execution.
+ * Staff step-up is ADMIN_SECRET / ACTION_GATEWAY_SECRET equality (not TOTP) — see RUNBOOK-003.
  */
 export async function approveStaffRequest(
   requestId: string,
   staffActor: ActionActor,
   staff2FaToken: string
 ): Promise<ActionExecutionResult> {
+  const timestamp = new Date().toISOString();
   const request = await getApprovalById(requestId);
   if (!request) {
     throw new Error(`Approval request '${requestId}' not found`);
@@ -551,24 +561,67 @@ export async function approveStaffRequest(
     throw new Error(`Request '${requestId}' is already ${request.status}`);
   }
 
+  if (!verifyStaffAuthorization(staffActor.id, staff2FaToken)) {
+    throw new Error('Staff authorization or second factor invalid');
+  }
+
+  const db = await getGatewayDb();
+
+  // First signer
+  if (!request.approver1Id) {
+    request.approver1Id = staffActor.id;
+    request.approver1At = timestamp;
+    request.approvedBy = staffActor.id;
+    request.approvedAt = timestamp;
+    pendingApprovals.set(requestId, request);
+    if (db) {
+      await db
+        .from('action_gateway_pending_approvals')
+        .update({
+          approver1_id: staffActor.id,
+          approver1_at: timestamp,
+        })
+        .eq('request_id', requestId);
+    }
+    return {
+      status: 'enqueued_for_approval',
+      intentId: request.intent.intentId,
+      riskTier: 3,
+      approvalRequestId: requestId,
+      diffPreview: request.diff,
+      auditLogId: '',
+      timestamp,
+      message: `First approval recorded by [${staffActor.id}]. A second distinct staff approver is required before execute.`,
+    };
+  }
+
+  // Same person cannot be both signers
+  if (request.approver1Id === staffActor.id) {
+    throw new Error('Tier 3 dual-control requires a second distinct staff approver');
+  }
+
+  // Second signer → execute
+  request.approver2Id = staffActor.id;
+  request.approver2At = timestamp;
+  pendingApprovals.set(requestId, request);
+
   const result = await processActionIntent(request.intent, {
     approverStaffId: staffActor.id,
     staff2FaToken,
+    dualControlSatisfied: true,
   });
 
   if (result.status === 'executed') {
     request.status = 'approved';
-    request.approvedBy = staffActor.id;
-    request.approvedAt = new Date().toISOString();
-
-    const db = await getGatewayDb();
     if (db) {
       await db
         .from('action_gateway_pending_approvals')
         .update({
           status: 'approved',
-          approver1_id: staffActor.id,
-          approver1_at: request.approvedAt,
+          approver1_id: request.approver1Id,
+          approver1_at: request.approver1At,
+          approver2_id: staffActor.id,
+          approver2_at: timestamp,
         })
         .eq('request_id', requestId);
     }
@@ -624,29 +677,49 @@ export async function rejectStaffRequest(
 
 /**
  * Generates before/after state diff preview for Tier 1/3 mutations.
+ * Reads live resource rows when possible — never invents telemetry placeholders.
  */
 async function generateDiffPreview(intent: ActionIntent): Promise<DiffPreview> {
   const confirmationToken = `conf_${crypto.randomUUID()}`;
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+  const params = (intent.parameters || {}) as Record<string, unknown>;
+  const deltaKeys = Object.keys(params);
 
-  const beforeState: Record<string, unknown> = {
-    status: 'active',
-    updatedAt: new Date(Date.now() - 3600000).toISOString(),
-    configuration: {
-      allocatedMemoryMb: 512,
-      replicas: 2,
-    },
-  };
+  let beforeState: Record<string, unknown> | null = null;
+  const uuidMatch = intent.resourceUri.match(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+  );
 
-  const afterState: Record<string, unknown> = {
-    ...beforeState,
-    ...intent.parameters,
-    lastActionVerb: intent.actionVerb,
-    updatedAt: new Date().toISOString(),
-  };
+  const db = await getGatewayDb();
+  if (db && uuidMatch) {
+    const id = uuidMatch[0];
+    const tables = ['hosting_services', 'hosting_orders', 'cloud_containers', 'cloud_databases'] as const;
+    for (const table of tables) {
+      try {
+        const { data, error } = await db.from(table).select('*').eq('id', id).maybeSingle();
+        if (!error && data) {
+          beforeState = data as Record<string, unknown>;
+          break;
+        }
+      } catch {
+        /* try next table */
+      }
+    }
+  }
 
-  const deltaKeys = Object.keys(intent.parameters);
-  const deltaSummary = `Proposed ${intent.actionVerb} on ${intent.resourceUri} altering: [${deltaKeys.join(', ')}]`;
+  const afterState: Record<string, unknown> | null =
+    beforeState || deltaKeys.length
+      ? {
+          ...(beforeState || { resourceUri: intent.resourceUri, note: 'no_prior_row' }),
+          ...params,
+          lastActionVerb: intent.actionVerb,
+          proposedAt: new Date().toISOString(),
+        }
+      : null;
+
+  const deltaSummary = beforeState
+    ? `Proposed ${intent.actionVerb} on ${intent.resourceUri}${deltaKeys.length ? ` altering: [${deltaKeys.join(', ')}]` : ''}`
+    : `No live row found for ${intent.resourceUri}; preview shows intended parameters only (not fabricated resource state).`;
 
   return {
     resourceUri: intent.resourceUri,
@@ -722,14 +795,9 @@ function verifyStaffAuthorization(staffId: string, staffToken: string): boolean 
 }
 
 /**
- * Internal Service Dispatcher
+ * Internal Service Dispatcher — registry-backed (ADR-001 + plan v1.2).
  */
 async function dispatchServiceHandler(intent: ActionIntent): Promise<unknown> {
-  return {
-    success: true,
-    service: intent.targetService,
-    verb: intent.actionVerb,
-    resource: intent.resourceUri,
-    acknowledgedAt: new Date().toISOString(),
-  };
+  const { dispatchRegisteredHandler } = await import('@/lib/modules/intelligence/handlerRegistry');
+  return dispatchRegisteredHandler(intent);
 }

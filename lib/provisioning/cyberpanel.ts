@@ -159,4 +159,16 @@ export class CyberPanelAdapter implements ProvisioningAdapter {
       return { success: false, error: error instanceof Error ? error.message : 'terminate failed' };
     }
   }
+
+  async restartService(serviceId: string): Promise<{ success: boolean; error?: string }> {
+    return this.startService(serviceId);
+  }
+
+  async snapshotService(): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: 'CyberPanel does not expose VM snapshots through this adapter' };
+  }
+
+  async getMetrics(): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: 'CyberPanel metrics are not exposed through this adapter' };
+  }
 }

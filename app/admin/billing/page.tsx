@@ -59,10 +59,13 @@ export interface ResellerItem {
   contactEmail: string;
   marginPercent: number;
   creditLimitPaise: number;
+  creditUsedPaise: number;
+  commissionPayablePaise: number;
   balancePaise: number;
   customerCount: number;
   earnedCommissionPaise: number;
   status: 'active' | 'suspended' | 'pending';
+  settlementMode: string;
   /** Required for active reseller/partner accounts (INR+GST). */
   gstNumber: string;
   createdAt: string;
@@ -87,316 +90,23 @@ export interface RenewalItem {
   autoRenew: boolean;
 }
 
-// --- MOCK / FALLBACK DATA FOR WORLD-CLASS DEMO & RESILIENCE ---
-const INITIAL_SUBSCRIPTIONS: SubscriptionItem[] = [
-  {
-    id: 'sub_01HGB8A9C1',
-    userId: 'usr_88a9c1',
-    customerEmail: 'alex.morgan@fintechhub.in',
-    customerName: 'Alex Morgan (FintechHub)',
-    planId: 'vps-enterprise-16g',
-    planName: 'Cloud Dedicated 16GB (Mumbai 1)',
-    status: 'active',
-    billingCycle: 'monthly',
-    mrrPaise: 899900,
-    periodStart: '2026-11-01',
-    periodEnd: '2026-12-01',
-    razorpaySubscriptionId: 'sub_rzp_89849204',
-    cancelAtPeriodEnd: false,
-  },
-  {
-    id: 'sub_01HGB8A9C2',
-    userId: 'usr_88a9c2',
-    customerEmail: 'devops@enterprise.elsxglobal.com',
-    customerName: 'VaultHost Enterprise Fleet',
-    planId: 'k3s-cluster-ha',
-    planName: 'VaultContainers Enterprise K3s',
-    status: 'active',
-    billingCycle: 'annual',
-    mrrPaise: 2450000,
-    periodStart: '2026-06-15',
-    periodEnd: '2027-06-15',
-    razorpaySubscriptionId: 'sub_rzp_99482910',
-    cancelAtPeriodEnd: false,
-  },
-  {
-    id: 'sub_01HGB8A9C3',
-    userId: 'usr_88a9c3',
-    customerEmail: 'cto@hypergrowth.ai',
-    customerName: 'HyperGrowth AI Labs',
-    planId: 'ai-tokens-unlimited',
-    planName: 'LiteLLM AI Gateway Pro Tier',
-    status: 'active',
-    billingCycle: 'monthly',
-    mrrPaise: 1450000,
-    periodStart: '2026-11-05',
-    periodEnd: '2026-12-05',
-    razorpaySubscriptionId: 'sub_rzp_33894721',
-    cancelAtPeriodEnd: false,
-  },
-  {
-    id: 'sub_01HGB8A9C4',
-    userId: 'usr_88a9c4',
-    customerEmail: 'arjun@desitech.io',
-    customerName: 'Arjun Verma',
-    planId: 'workers-pro',
-    planName: 'VaultWorkers Edge 100M Req',
-    status: 'trialing',
-    billingCycle: 'monthly',
-    mrrPaise: 199900,
-    periodStart: '2026-11-10',
-    periodEnd: '2026-11-24',
-    cancelAtPeriodEnd: false,
-  },
-  {
-    id: 'sub_01HGB8A9C5',
-    userId: 'usr_88a9c5',
-    customerEmail: 'billing@mediscan.org',
-    customerName: 'MediScan Diagnostic Ltd',
-    planId: 'storage-r2-10tb',
-    planName: 'VaultR2 Archival Cold Vault 10TB',
-    status: 'past_due',
-    billingCycle: 'monthly',
-    mrrPaise: 420000,
-    periodStart: '2026-10-28',
-    periodEnd: '2026-11-28',
-    razorpaySubscriptionId: 'sub_rzp_11894721',
-    cancelAtPeriodEnd: false,
-  },
-  {
-    id: 'sub_01HGB8A9C6',
-    userId: 'usr_88a9c6',
-    customerEmail: 'nikhil@gamecraft.dev',
-    customerName: 'Nikhil Saxena',
-    planId: 'vps-starter',
-    planName: 'VPS Starter 4GB (Bangalore DC)',
-    status: 'cancelled',
-    billingCycle: 'monthly',
-    mrrPaise: 99900,
-    periodStart: '2026-10-01',
-    periodEnd: '2026-11-01',
-    cancelAtPeriodEnd: true,
-  },
-];
+// Demo seed arrays removed — billing UI is live-API only.
 
-const INITIAL_CREDIT_LEDGER: CreditLedgerItem[] = [
-  {
-    id: 'cld_101',
-    userId: 'usr_88a9c1',
-    customerEmail: 'alex.morgan@fintechhub.in',
-    amountPaise: 500000,
-    balanceAfterPaise: 1250000,
-    type: 'topup',
-    description: 'Prepaid Wallet Top-up via Razorpay Corporate Card',
-    referenceId: 'pay_rzp_98471294',
-    createdAt: '2026-11-12T14:32:00Z',
-  },
-  {
-    id: 'cld_102',
-    userId: 'usr_88a9c3',
-    customerEmail: 'cto@hypergrowth.ai',
-    amountPaise: 250000,
-    balanceAfterPaise: 750000,
-    type: 'promo',
-    description: 'Q4 AI Accelerator Promotional Grant',
-    referenceId: 'promo_ai_summit_26',
-    createdAt: '2026-11-11T10:15:00Z',
-  },
-  {
-    id: 'cld_103',
-    userId: 'usr_88a9c5',
-    customerEmail: 'billing@mediscan.org',
-    amountPaise: -84000,
-    balanceAfterPaise: 116000,
-    type: 'usage_deduction',
-    description: 'Hourly Metered R2 Bucket Egress (420GB transferred)',
-    referenceId: 'meter_rec_8849',
-    createdAt: '2026-11-10T23:59:00Z',
-  },
-  {
-    id: 'cld_104',
-    userId: 'usr_88a9c4',
-    customerEmail: 'arjun@desitech.io',
-    amountPaise: 100000,
-    balanceAfterPaise: 100000,
-    type: 'adjustment',
-    description: 'SLA Downtime Compensation (Mumbai 1 Network Maintenance)',
-    referenceId: 'sla_comp_202611',
-    createdAt: '2026-11-09T08:45:00Z',
-  },
-  {
-    id: 'cld_105',
-    userId: 'usr_88a9c6',
-    customerEmail: 'nikhil@gamecraft.dev',
-    amountPaise: 99900,
-    balanceAfterPaise: 0,
-    type: 'refund',
-    description: 'Pro-rata refund on cancelled VPS instance',
-    referenceId: 'INV-2026-0814',
-    createdAt: '2026-11-08T16:20:00Z',
-  },
-];
-
-const INITIAL_BALANCES: CustomerCreditBalance[] = [
-  {
-    userId: 'usr_88a9c1',
-    customerEmail: 'alex.morgan@fintechhub.in',
-    customerName: 'Alex Morgan',
-    balancePaise: 1250000,
-    lifetimeCreditedPaise: 3500000,
-    updatedAt: '2026-11-12T14:32:00Z',
-  },
-  {
-    userId: 'usr_88a9c3',
-    customerEmail: 'cto@hypergrowth.ai',
-    customerName: 'HyperGrowth AI Labs',
-    balancePaise: 750000,
-    lifetimeCreditedPaise: 2000000,
-    updatedAt: '2026-11-11T10:15:00Z',
-  },
-  {
-    userId: 'usr_88a9c4',
-    customerEmail: 'arjun@desitech.io',
-    customerName: 'Arjun Verma',
-    balancePaise: 100000,
-    lifetimeCreditedPaise: 100000,
-    updatedAt: '2026-11-09T08:45:00Z',
-  },
-  {
-    userId: 'usr_88a9c5',
-    customerEmail: 'billing@mediscan.org',
-    customerName: 'MediScan Diagnostic Ltd',
-    balancePaise: 116000,
-    lifetimeCreditedPaise: 600000,
-    updatedAt: '2026-11-10T23:59:00Z',
-  },
-];
-
-const INITIAL_RESELLERS: ResellerItem[] = [
-  {
-    id: 'res_001',
-    userId: 'usr_res_cloudops',
-    companyName: 'CloudOps Solutions India Pvt Ltd',
-    contactEmail: 'partnerships@cloudops.in',
-    marginPercent: 25.0,
-    creditLimitPaise: 2500000,
-    balancePaise: 840000,
-    customerCount: 18,
-    earnedCommissionPaise: 489000,
-    status: 'active',
-    gstNumber: '27AAACG0182E1Z8',
-    createdAt: '2026-03-14',
-  },
-  {
-    id: 'res_002',
-    userId: 'usr_res_delhi',
-    companyName: 'Vigyan Digital Services',
-    contactEmail: 'admin@vigyandigital.com',
-    marginPercent: 20.0,
-    creditLimitPaise: 1000000,
-    balancePaise: 215000,
-    customerCount: 7,
-    earnedCommissionPaise: 142000,
-    status: 'active',
-    gstNumber: '07AAACV9281D1ZX',
-    createdAt: '2026-07-20',
-  },
-  {
-    id: 'res_003',
-    userId: 'usr_res_bangalore',
-    companyName: 'Nexus Edge Technologies',
-    contactEmail: 'billing@nexusedge.tech',
-    marginPercent: 30.0,
-    creditLimitPaise: 5000000,
-    balancePaise: 1450000,
-    customerCount: 32,
-    earnedCommissionPaise: 1280000,
-    status: 'active',
-    gstNumber: '29AABCN4421P1Z4',
-    createdAt: '2026-01-10',
-  },
-  {
-    id: 'res_004',
-    userId: 'usr_res_mumbai',
-    companyName: 'Zenith Cloud Agency',
-    contactEmail: 'support@zenithcloud.org',
-    marginPercent: 15.0,
-    creditLimitPaise: 500000,
-    balancePaise: -45000,
-    customerCount: 4,
-    earnedCommissionPaise: 38000,
-    status: 'suspended',
-    gstNumber: '27AABTZ7721K1ZM',
-    createdAt: '2026-09-02',
-  },
-];
-
-const INITIAL_FAILED_PAYMENTS: FailedPaymentItem[] = [
-  {
-    id: 'fp_01',
-    customerEmail: 'billing@mediscan.org',
-    amountPaise: 420000,
-    reason: 'card_declined_insufficient_funds',
-    date: '2026-11-12 18:40',
-    invoiceId: 'INV-2026-1104',
-    gateway: 'Razorpay Auto-Debit',
-  },
-  {
-    id: 'fp_02',
-    customerEmail: 'ops@quickdeliver.co.in',
-    amountPaise: 189900,
-    reason: 'mandate_max_limit_exceeded',
-    date: '2026-11-11 04:12',
-    invoiceId: 'INV-2026-1098',
-    gateway: 'e-Mandate / NetBanking',
-  },
-  {
-    id: 'fp_03',
-    customerEmail: 'rahul@pixellabs.studio',
-    amountPaise: 89900,
-    reason: 'authentication_timeout_otp',
-    date: '2026-11-09 21:05',
-    invoiceId: 'INV-2026-1082',
-    gateway: 'UPI Instant Collect',
-  },
-];
-
-const INITIAL_UPCOMING_RENEWALS: RenewalItem[] = [
-  { id: 'rn_01', customerEmail: 'alex.morgan@fintechhub.in', planName: 'Cloud Dedicated 16GB', renewalDate: '2026-12-01', amountPaise: 899900, autoRenew: true },
-  { id: 'rn_02', customerEmail: 'cto@hypergrowth.ai', planName: 'LiteLLM Gateway Pro', renewalDate: '2026-12-05', amountPaise: 1450000, autoRenew: true },
-  { id: 'rn_03', customerEmail: 'sarah@globalstream.tv', planName: 'VaultWorkers Enterprise', renewalDate: '2026-11-16', amountPaise: 320000, autoRenew: true },
-  { id: 'rn_04', customerEmail: 'infra@indiatrade.com', planName: 'Anycast DNS Enterprise', renewalDate: '2026-11-17', amountPaise: 150000, autoRenew: true },
-  { id: 'rn_05', customerEmail: 'cloud@aerotrail.in', planName: 'VaultContainers Dual Pod', renewalDate: '2026-11-18', amountPaise: 480000, autoRenew: true },
-  { id: 'rn_06', customerEmail: 'accounts@edulearn.org', planName: 'VPS Balanced 8GB', renewalDate: '2026-11-19', amountPaise: 199900, autoRenew: false },
-  { id: 'rn_07', customerEmail: 'ops@logisticspro.in', planName: 'VaultR2 Archival Cold Vault', renewalDate: '2026-11-20', amountPaise: 275000, autoRenew: true },
-];
+const BILLING_TABS: BillingTab[] = ['overview', 'subscriptions', 'credits', 'resellers', 'tax'];
 
 export default function AdminBillingPage() {
   const [activeTab, setActiveTab] = useState<BillingTab>('overview');
   const [isLoading, setIsLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Production starts empty — mock seeds only when explicitly enabled for demos.
-  const useBillingDemo = false;
-  const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>(
-    useBillingDemo ? INITIAL_SUBSCRIPTIONS : []
-  );
-  const [creditLedger, setCreditLedger] = useState<CreditLedgerItem[]>(
-    useBillingDemo ? INITIAL_CREDIT_LEDGER : []
-  );
-  const [balances, setBalances] = useState<CustomerCreditBalance[]>(
-    useBillingDemo ? INITIAL_BALANCES : []
-  );
-  const [resellers, setResellers] = useState<ResellerItem[]>(
-    useBillingDemo ? INITIAL_RESELLERS : []
-  );
-  const [failedPayments, setFailedPayments] = useState<FailedPaymentItem[]>(
-    useBillingDemo ? INITIAL_FAILED_PAYMENTS : []
-  );
-  const [upcomingRenewals, setUpcomingRenewals] = useState<RenewalItem[]>(
-    useBillingDemo ? INITIAL_UPCOMING_RENEWALS : []
-  );
+  const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>([]);
+  const [creditLedger, setCreditLedger] = useState<CreditLedgerItem[]>([]);
+  const [balances, setBalances] = useState<CustomerCreditBalance[]>([]);
+  const [resellers, setResellers] = useState<ResellerItem[]>([]);
+  const [failedPayments, setFailedPayments] = useState<FailedPaymentItem[]>([]);
+  const [upcomingRenewals, setUpcomingRenewals] = useState<RenewalItem[]>([]);
   const [liveInvoices, setLiveInvoices] = useState<any[]>([]);
+  const [marginEdit, setMarginEdit] = useState<{ id: string; companyName: string; marginPercent: number } | null>(null);
 
   // Subscriptions Filter & Search
   const [subStatusFilter, setSubStatusFilter] = useState<string>('all');
@@ -406,9 +116,9 @@ export default function AdminBillingPage() {
   // Credits & Refunds Modals
   const [isIssueCreditOpen, setIsIssueCreditOpen] = useState(false);
   const [issueCreditData, setIssueCreditData] = useState({
-    userId: 'usr_88a9c1',
-    customerEmail: 'alex.morgan@fintechhub.in',
-    amountInr: 1000,
+    userId: '',
+    customerEmail: '',
+    amountInr: 0,
     type: 'promo' as CreditLedgerItem['type'],
     description: '',
   });
@@ -424,6 +134,14 @@ export default function AdminBillingPage() {
     jurisdiction: 'IN',
   });
   const [viewingReseller, setViewingReseller] = useState<ResellerItem | null>(null);
+  const [payoutForm, setPayoutForm] = useState({
+    grossInr: 1000,
+    tdsInr: 100,
+    gstInr: 0,
+    resellerInvoiceNo: '',
+    bankUtr: '',
+    note: 'Monthly commission settlement',
+  });
 
   // Subscription Action Modal
   const [actionSubscription, setActionSubscription] = useState<SubscriptionItem | null>(null);
@@ -433,7 +151,16 @@ export default function AdminBillingPage() {
   const [taxPeriod, setTaxPeriod] = useState('2026-11');
   const [taxStateFilter, setTaxStateFilter] = useState('all');
   const [invoiceSeriesPrefix, setInvoiceSeriesPrefix] = useState('VH');
-  const [nextInvoiceNum, setNextInvoiceNum] = useState(483);
+  const [nextInvoiceNum, setNextInvoiceNum] = useState(1);
+
+  useEffect(() => {
+    try {
+      const t = new URLSearchParams(window.location.search).get('tab');
+      if (t && BILLING_TABS.includes(t as BillingTab)) setActiveTab(t as BillingTab);
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -444,12 +171,13 @@ export default function AdminBillingPage() {
   const refreshBillingData = async () => {
     setIsLoading(true);
     try {
-      const [subRes, credRes, invRes, svcRes, txRes] = await Promise.all([
+      const [subRes, credRes, invRes, svcRes, txRes, resRes] = await Promise.all([
         fetch('/api/admin/billing/subscriptions?limit=50'),
         fetch('/api/admin/billing/credits?limit=50'),
         adminFetch('get-invoices'),
         adminFetch('list-services'),
         adminFetch('get-transactions'),
+        adminFetch('list-resellers'),
       ]);
 
       // 1. Live Subscriptions
@@ -552,6 +280,36 @@ export default function AdminBillingPage() {
         }
       }
 
+      // 6. Live resellers (dual-track caches)
+      if (resRes.ok) {
+        const resJson = await resRes.json();
+        const rows = resJson.resellers || [];
+        if (rows.length > 0) {
+          setResellers(
+            rows.map((r: Record<string, unknown>) => {
+              const commission = Number(r.commission_payable_paise ?? r.earned_commission_paise ?? 0);
+              return {
+                id: String(r.id),
+                userId: String(r.user_id || ''),
+                companyName: String(r.company_name || 'Reseller'),
+                contactEmail: String(r.contact_email || ''),
+                marginPercent: Number(r.margin_percent || 0),
+                creditLimitPaise: Number(r.credit_limit_paise || 0),
+                creditUsedPaise: Number(r.credit_used_paise || 0),
+                commissionPayablePaise: commission,
+                balancePaise: Number(r.balance_paise || 0),
+                customerCount: Number(r.customer_count || 0),
+                earnedCommissionPaise: commission,
+                status: (r.status as ResellerItem['status']) || 'pending',
+                settlementMode: String(r.settlement_mode || 'commission_payout'),
+                gstNumber: String(r.gst_number || r.tax_id || ''),
+                createdAt: String(r.created_at || '').slice(0, 10),
+              } satisfies ResellerItem;
+            })
+          );
+        }
+      }
+
       showToast('Billing data synced with live control plane');
     } catch (e) {
       console.warn('Using baseline billing state:', e);
@@ -594,15 +352,57 @@ export default function AdminBillingPage() {
     };
   }, [subscriptions, balances]);
 
-  // Product Revenue Breakdown Data
-  const productRevenueData = [
-    { name: 'Edge Workers & Isolates', share: 34, revenueInr: 342000, trend: '+28.4% MoM', color: 'from-blue-500 to-indigo-600' },
-    { name: 'Cloud VPS & Bare Metal', share: 26, revenueInr: 261000, trend: '+14.1% MoM', color: 'from-cyan-500 to-blue-500' },
-    { name: 'LiteLLM AI Gateway', share: 19, revenueInr: 192000, trend: '+45.8% MoM', color: 'from-purple-500 to-pink-500' },
-    { name: 'VaultContainers (K3s)', share: 12, revenueInr: 121000, trend: '+19.2% MoM', color: 'from-emerald-500 to-teal-500' },
-    { name: 'VaultR2 Object Storage', share: 6, revenueInr: 60500, trend: '+8.7% MoM', color: 'from-amber-500 to-orange-500' },
-    { name: 'Anycast DNS & WAF Purge', share: 3, revenueInr: 30200, trend: '+11.5% MoM', color: 'from-sky-400 to-cyan-600' },
-  ];
+  const productRevenueData = useMemo(() => {
+    const byPlan = new Map<string, number>();
+    for (const s of subscriptions.filter((x) => x.status === 'active')) {
+      const monthly = s.billingCycle === 'annual' ? s.mrrPaise / 12 : s.mrrPaise;
+      byPlan.set(s.planName, (byPlan.get(s.planName) || 0) + monthly / 100);
+    }
+    const total = [...byPlan.values()].reduce((a, b) => a + b, 0) || 1;
+    const colors = [
+      'from-blue-500 to-indigo-600',
+      'from-cyan-500 to-blue-500',
+      'from-purple-500 to-pink-500',
+      'from-emerald-500 to-teal-500',
+      'from-amber-500 to-orange-500',
+      'from-sky-400 to-cyan-600',
+    ];
+    return [...byPlan.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([name, revenueInr], idx) => ({
+        name,
+        share: Math.round((revenueInr / total) * 100),
+        revenueInr: Math.round(revenueInr),
+        trend: 'from live subscriptions',
+        color: colors[idx % colors.length],
+      }));
+  }, [subscriptions]);
+
+  const taxSummary = useMemo(() => {
+    let taxable = 0;
+    let cgst = 0;
+    let sgst = 0;
+    let igst = 0;
+    for (const inv of liveInvoices) {
+      const period = String(inv.invoice_date || inv.created_at || '').slice(0, 7);
+      if (taxPeriod && period && period !== taxPeriod) continue;
+      const total = Number(inv.total_amount ?? inv.total ?? inv.amount ?? 0);
+      const tax = Number(inv.tax_amount ?? inv.gst_amount ?? 0);
+      const totalInr = total > 0 && total < 1e7 ? total : total / 100;
+      const taxInr = tax > 0 && tax < 1e7 ? tax : tax / 100;
+      if (taxInr > 0) {
+        taxable += Math.max(0, totalInr - taxInr);
+        cgst += taxInr / 2;
+        sgst += taxInr / 2;
+      } else if (totalInr > 0) {
+        const base = totalInr / 1.18;
+        taxable += base;
+        igst += totalInr - base;
+      }
+    }
+    return { taxable, cgst, sgst, igst, count: liveInvoices.length };
+  }, [liveInvoices, taxPeriod]);
 
   // Filtered Subscriptions
   const filteredSubscriptions = useMemo(() => {
@@ -619,7 +419,7 @@ export default function AdminBillingPage() {
     });
   }, [subscriptions, subStatusFilter, subSearchQuery]);
 
-  // Handle Subscription Actions
+  // Handle Subscription Actions — API only, never optimistic fake success
   const handleExecuteSubscriptionAction = async () => {
     if (!actionSubscription || !pendingAction) return;
 
@@ -634,35 +434,28 @@ export default function AdminBillingPage() {
           reason: `Admin manual ${pendingAction} applied via Billing Control Panel`,
         }),
       });
-
-      if (res.ok) {
-        showToast(`Subscription ${actionSubscription.id} successfully updated: ${pendingAction}`);
-      } else {
-        showToast(`Action applied locally to subscription ${actionSubscription.id}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(json.error || `Subscription ${pendingAction} failed`);
+        return;
       }
-
-      setSubscriptions(prev =>
-        prev.map(s => {
-          if (s.id !== actionSubscription.id) return s;
-          if (pendingAction === 'cancel') return { ...s, status: 'cancelled' };
-          if (pendingAction === 'pause') return { ...s, status: 'paused' };
-          if (pendingAction === 'upgrade') return { ...s, planName: 'VPS Enterprise 16GB Ultra', mrrPaise: 1299900 };
-          if (pendingAction === 'downgrade') return { ...s, planName: 'VPS Starter 4GB Standard', mrrPaise: 99900 };
-          return s;
-        })
-      );
+      showToast(`Subscription ${actionSubscription.id} updated: ${pendingAction}`);
+      await refreshBillingData();
     } catch {
-      showToast(`Subscription status updated`);
+      showToast('Subscription update failed — network or server error');
     } finally {
       setActionSubscription(null);
       setPendingAction(null);
     }
   };
 
-  // Handle Issue Credit Submit
   const handleIssueCreditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const paise = Math.round(Number(issueCreditData.amountInr) * 100);
+    if (!issueCreditData.userId.trim()) {
+      showToast('Customer user id is required');
+      return;
+    }
     if (!paise || paise <= 0) {
       showToast('Please enter a valid credit amount');
       return;
@@ -673,67 +466,23 @@ export default function AdminBillingPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: issueCreditData.userId,
+          userId: issueCreditData.userId.trim(),
           amountPaise: paise,
           type: issueCreditData.type,
           description: issueCreditData.description || `Admin manual credit (${issueCreditData.type})`,
         }),
       });
-
-      const newEntry: CreditLedgerItem = {
-        id: 'cld_' + Date.now().toString().slice(-6),
-        userId: issueCreditData.userId,
-        customerEmail: issueCreditData.customerEmail,
-        amountPaise: paise,
-        balanceAfterPaise: 1250000 + paise,
-        type: issueCreditData.type,
-        description: issueCreditData.description || `Admin grant ₹${issueCreditData.amountInr}`,
-        referenceId: 'ADM-' + Math.floor(1000 + Math.random() * 9000),
-        createdAt: new Date().toISOString(),
-      };
-
-      setCreditLedger(prev => [newEntry, ...prev]);
-
-      setBalances(prev => {
-        const found = prev.find(b => b.userId === issueCreditData.userId);
-        if (found) {
-          return prev.map(b =>
-            b.userId === issueCreditData.userId
-              ? {
-                  ...b,
-                  balancePaise: b.balancePaise + paise,
-                  lifetimeCreditedPaise: b.lifetimeCreditedPaise + paise,
-                  updatedAt: new Date().toISOString(),
-                }
-              : b
-          );
-        } else {
-          return [
-            {
-              userId: issueCreditData.userId,
-              customerEmail: issueCreditData.customerEmail,
-              customerName: issueCreditData.customerEmail.split('@')[0],
-              balancePaise: paise,
-              lifetimeCreditedPaise: paise,
-              updatedAt: new Date().toISOString(),
-            },
-            ...prev,
-          ];
-        }
-      });
-
-      showToast(`Successfully issued ₹${issueCreditData.amountInr} credit to ${issueCreditData.customerEmail}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(json.error || 'Credit issue failed');
+        return;
+      }
+      showToast(`Issued ₹${issueCreditData.amountInr} credit`);
       setIsIssueCreditOpen(false);
-      setIssueCreditData({
-        userId: 'usr_88a9c1',
-        customerEmail: 'alex.morgan@fintechhub.in',
-        amountInr: 1000,
-        type: 'promo',
-        description: '',
-      });
+      setIssueCreditData({ userId: '', customerEmail: '', amountInr: 0, type: 'promo', description: '' });
+      await refreshBillingData();
     } catch {
-      showToast('Credit issued successfully');
-      setIsIssueCreditOpen(false);
+      showToast('Credit issue failed — network or server error');
     }
   };
 
@@ -780,10 +529,13 @@ export default function AdminBillingPage() {
       contactEmail: String(row?.contact_email || newResellerData.contactEmail),
       marginPercent: Number(row?.margin_percent ?? newResellerData.marginPercent) || 20,
       creditLimitPaise: Number(row?.credit_limit_paise) || Math.round(Number(newResellerData.creditLimitInr) * 100),
+      creditUsedPaise: Number(row?.credit_used_paise) || 0,
+      commissionPayablePaise: Number(row?.commission_payable_paise) || 0,
       balancePaise: Number(row?.balance_paise) || 0,
       customerCount: 0,
-      earnedCommissionPaise: 0,
+      earnedCommissionPaise: Number(row?.commission_payable_paise) || 0,
       status: (row?.status as ResellerItem['status']) || 'active',
+      settlementMode: String(row?.settlement_mode || 'commission_payout'),
       gstNumber: gstCheck.taxId,
       createdAt: String(row?.created_at || new Date().toISOString()).slice(0, 10),
     };
@@ -937,7 +689,17 @@ export default function AdminBillingPage() {
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as BillingTab)}
+              onClick={() => {
+                const next = tab.id as BillingTab;
+                setActiveTab(next);
+                try {
+                  const url = new URL(window.location.href);
+                  url.searchParams.set('tab', next);
+                  window.history.replaceState({}, '', url.pathname + url.search);
+                } catch {
+                  /* ignore */
+                }
+              }}
               className={`flex items-center gap-2 px-4 py-2.5 text-xs font-medium rounded-t-md transition-all whitespace-nowrap border-b-2 ${
                 isActive
                   ? 'border-signal text-signal bg-signal/5'
@@ -974,9 +736,7 @@ export default function AdminBillingPage() {
                 ₹{overviewMetrics.totalMrrInr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
               </div>
               <div className="mt-2 flex items-center justify-between text-[11px]">
-                <span className="text-emerald-400 flex items-center gap-1 font-medium">
-                  <ArrowUpRight className="w-3 h-3" /> +19.4% MoM
-                </span>
+                <span className="text-text-muted-v4">Live from active subscriptions</span>
                 <span className="text-text-muted-v4 font-mono">{overviewMetrics.activeSubsCount} active contracts</span>
               </div>
             </PanelCard>
@@ -990,10 +750,8 @@ export default function AdminBillingPage() {
                 ₹{overviewMetrics.totalArrInr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
               </div>
               <div className="mt-2 flex items-center justify-between text-[11px]">
-                <span className="text-cyan-400 flex items-center gap-1 font-medium">
-                  <ArrowUpRight className="w-3 h-3" /> Projected 2026-27
-                </span>
-                <span className="text-text-muted-v4 font-mono">Normalized</span>
+                <span className="text-text-muted-v4">MRR × 12 (not a forecast)</span>
+                <span className="text-text-muted-v4 font-mono">Derived</span>
               </div>
             </PanelCard>
 
@@ -1020,10 +778,8 @@ export default function AdminBillingPage() {
                 ₹{overviewMetrics.arpuInr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
               </div>
               <div className="mt-2 flex items-center justify-between text-[11px]">
-                <span className="text-amber-400 flex items-center gap-1 font-medium">
-                  <ArrowUpRight className="w-3 h-3" /> Enterprise Tier Shift
-                </span>
-                <span className="text-text-muted-v4 font-mono">B2B Heavy</span>
+                <span className="text-text-muted-v4">MRR ÷ unique customers</span>
+                <span className="text-text-muted-v4 font-mono">Computed</span>
               </div>
             </PanelCard>
           </div>
@@ -1037,15 +793,18 @@ export default function AdminBillingPage() {
                   Revenue Breakdown by Infrastructure Vertical
                 </h3>
                 <p className="text-[11px] text-text-secondary-v4 mt-0.5">
-                  Aggregated hourly consumption from <span className="font-mono text-signal">usage_records</span> telemetry
+                  From active <span className="font-mono text-signal">hosting_orders</span> / subscription MRR — not usage telemetry
                 </p>
               </div>
               <span className="text-xs font-mono text-text-muted-v4">
-                Total Tracked: ₹1,006,700 / mo
+                Total tracked: ₹{overviewMetrics.totalMrrInr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} / mo
               </span>
             </div>
 
             <div className="space-y-3 pt-2">
+              {!productRevenueData.length && (
+                <p className="text-xs text-text-muted-v4">No active subscriptions loaded — revenue mix stays empty.</p>
+              )}
               {productRevenueData.map((item, idx) => (
                 <div key={idx} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
@@ -1054,7 +813,7 @@ export default function AdminBillingPage() {
                       {item.name}
                     </span>
                     <div className="flex items-center gap-3 font-mono">
-                      <span className="text-emerald-400 text-[11px]">{item.trend}</span>
+                      <span className="text-text-muted-v4 text-[11px]">{item.trend}</span>
                       <span className="font-semibold text-text-primary-v4">
                         ₹{item.revenueInr.toLocaleString('en-IN')}
                       </span>
@@ -1063,7 +822,6 @@ export default function AdminBillingPage() {
                       </span>
                     </div>
                   </div>
-                  {/* CSS Bar */}
                   <div className="w-full bg-ink-surface-2 rounded-full h-2.5 overflow-hidden border border-hairline">
                     <div
                       className={`h-full rounded-full bg-gradient-to-r ${item.color} transition-all duration-700`}
@@ -1094,6 +852,9 @@ export default function AdminBillingPage() {
               </div>
 
               <div className="divide-y divide-hairline">
+                {!upcomingRenewals.length && (
+                  <p className="py-3 text-xs text-text-muted-v4">No renewals in the next 7 days.</p>
+                )}
                 {upcomingRenewals.slice(0, 5).map(rn => (
                   <div key={rn.id} className="py-2.5 flex items-center justify-between text-xs">
                     <div className="space-y-0.5">
@@ -1124,6 +885,9 @@ export default function AdminBillingPage() {
               </div>
 
               <div className="divide-y divide-hairline">
+                {!failedPayments.length && (
+                  <p className="py-3 text-xs text-text-muted-v4">No past_due / failed payment rows right now.</p>
+                )}
                 {failedPayments.map(fp => (
                   <div key={fp.id} className="py-2.5 flex items-center justify-between text-xs">
                     <div className="space-y-0.5">
@@ -1135,10 +899,15 @@ export default function AdminBillingPage() {
                         ₹{(fp.amountPaise / 100).toLocaleString('en-IN')}
                       </span>
                       <button
-                        onClick={() => showToast(`Payment retry queued for invoice ${fp.invoiceId}`)}
+                        onClick={() =>
+                          showToast(
+                            'Automatic payment retry is not wired. Open the order/invoice and collect payment manually or via Razorpay dashboard.'
+                          )
+                        }
                         className="px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-[11px] border border-rose-500/30 transition-colors"
+                        title="Not automated"
                       >
-                        Retry
+                        How to collect
                       </button>
                     </div>
                   </div>
@@ -1517,10 +1286,10 @@ export default function AdminBillingPage() {
                 <tr>
                   <th className="px-4 py-3">Company Name</th>
                   <th className="px-4 py-3">Margin %</th>
-                  <th className="px-4 py-3">Credit Limit</th>
-                  <th className="px-4 py-3">Current Balance</th>
+                  <th className="px-4 py-3">Credit used / limit</th>
+                  <th className="px-4 py-3">Commission payable</th>
                   <th className="px-4 py-3">Sub-Customers</th>
-                  <th className="px-4 py-3">Commission Earned</th>
+                  <th className="px-4 py-3">Settlement</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
@@ -1536,16 +1305,16 @@ export default function AdminBillingPage() {
                       {res.marginPercent.toFixed(1)}%
                     </td>
                     <td className="px-4 py-3 font-mono text-text-secondary-v4">
-                      ₹{(res.creditLimitPaise / 100).toLocaleString('en-IN')}
+                      ₹{(res.creditUsedPaise / 100).toLocaleString('en-IN')} / ₹{(res.creditLimitPaise / 100).toLocaleString('en-IN')}
                     </td>
-                    <td className={`px-4 py-3 font-mono font-semibold ${res.balancePaise >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                      ₹{(res.balancePaise / 100).toLocaleString('en-IN')}
+                    <td className="px-4 py-3 font-mono font-semibold text-emerald-400">
+                      ₹{(res.commissionPayablePaise / 100).toLocaleString('en-IN')}
                     </td>
                     <td className="px-4 py-3 font-mono text-text-primary-v4">
                       {res.customerCount} accounts
                     </td>
-                    <td className="px-4 py-3 font-mono text-signal">
-                      ₹{(res.earnedCommissionPaise / 100).toLocaleString('en-IN')}
+                    <td className="px-4 py-3 font-mono text-signal text-[11px]">
+                      {res.settlementMode || 'commission_payout'}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
@@ -1564,8 +1333,16 @@ export default function AdminBillingPage() {
                           View Sub-Accounts
                         </button>
                         <button
-                          onClick={() => showToast(`Margin adjustment modal opened for ${res.companyName}`)}
+                          type="button"
+                          onClick={() =>
+                            setMarginEdit({
+                              id: res.id,
+                              companyName: res.companyName,
+                              marginPercent: res.marginPercent,
+                            })
+                          }
                           className="p-1 rounded hover:bg-ink-surface text-text-muted-v4 hover:text-text-primary-v4"
+                          title="Edit margin"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -1620,32 +1397,45 @@ export default function AdminBillingPage() {
             </div>
           </div>
 
-          {/* Tax Summary Cards */}
+          {/* Tax Summary Cards — derived from live invoices only */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <PanelCard className="p-4 bg-ink border border-hairline">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">Taxable Value</span>
-              <div className="text-xl font-bold font-mono text-text-primary-v4 mt-1">₹852,400.00</div>
-              <span className="text-[11px] text-text-muted-v4">Period: {taxPeriod}</span>
+              <div className="text-xl font-bold font-mono text-text-primary-v4 mt-1">
+                ₹{taxSummary.taxable.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+              </div>
+              <span className="text-[11px] text-text-muted-v4">
+                {taxSummary.count} invoice(s) loaded · period filter {taxPeriod}
+              </span>
             </PanelCard>
 
             <PanelCard className="p-4 bg-ink border border-hairline">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">CGST Collected (9%)</span>
-              <div className="text-xl font-bold font-mono text-cyan-400 mt-1">₹38,358.00</div>
-              <span className="text-[11px] text-text-muted-v4">Intra-State (Maharashtra)</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">CGST (est.)</span>
+              <div className="text-xl font-bold font-mono text-cyan-400 mt-1">
+                ₹{taxSummary.cgst.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+              </div>
+              <span className="text-[11px] text-text-muted-v4">From invoice tax fields when present</span>
             </PanelCard>
 
             <PanelCard className="p-4 bg-ink border border-hairline">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">SGST Collected (9%)</span>
-              <div className="text-xl font-bold font-mono text-cyan-400 mt-1">₹38,358.00</div>
-              <span className="text-[11px] text-text-muted-v4">Intra-State (Maharashtra)</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">SGST (est.)</span>
+              <div className="text-xl font-bold font-mono text-cyan-400 mt-1">
+                ₹{taxSummary.sgst.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+              </div>
+              <span className="text-[11px] text-text-muted-v4">Split when only total tax is stored</span>
             </PanelCard>
 
             <PanelCard className="p-4 bg-ink border border-hairline">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">IGST Collected (18%)</span>
-              <div className="text-xl font-bold font-mono text-purple-400 mt-1">₹76,716.00</div>
-              <span className="text-[11px] text-text-muted-v4">Inter-State (All other states)</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">IGST (est.)</span>
+              <div className="text-xl font-bold font-mono text-purple-400 mt-1">
+                ₹{taxSummary.igst.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+              </div>
+              <span className="text-[11px] text-text-muted-v4">Export CSV for statutory filing</span>
             </PanelCard>
           </div>
+          {!taxSummary.count && (
+            <p className="text-xs text-text-muted-v4">No live invoices yet — tax cards stay at zero until get-invoices returns rows.</p>
+          )}
 
           {/* Invoice Numbering Series Settings */}
           <div className="p-5 rounded-lg bg-ink border border-hairline space-y-4">
@@ -1684,10 +1474,15 @@ export default function AdminBillingPage() {
               </div>
               <div className="flex items-end">
                 <button
-                  onClick={() => showToast(`Invoice numbering series updated to ${invoiceSeriesPrefix}/2026-27/...`)}
-                  className="w-full py-1.5 px-3 rounded bg-ink-surface hover:bg-ink-surface-2 border border-hairline text-xs font-medium text-text-primary-v4"
+                  type="button"
+                  onClick={() =>
+                    showToast(
+                      'Invoice series is preview-only here. Numbering comes from hosting_invoices at issue time — not a local save.'
+                    )
+                  }
+                  className="w-full py-1.5 px-3 rounded bg-ink-surface border border-hairline text-xs font-medium text-text-muted-v4"
                 >
-                  Save Series Setting
+                  Preview only (not persisted)
                 </button>
               </div>
             </div>
@@ -1949,37 +1744,112 @@ export default function AdminBillingPage() {
               </button>
             </div>
 
-            <div className="space-y-2 text-xs">
-              <div className="p-3 bg-ink-surface rounded border border-hairline flex items-center justify-between font-mono">
+            <div className="space-y-3 text-xs">
+              <div className="p-3 bg-ink-surface rounded border border-hairline grid grid-cols-2 gap-3 font-mono">
                 <div>
-                  <span className="text-text-muted-v4 text-[11px]">Wholesale Margin:</span>
+                  <span className="text-text-muted-v4 text-[11px]">Margin</span>
                   <p className="font-bold text-cyan-400">{viewingReseller.marginPercent}%</p>
                 </div>
                 <div>
-                  <span className="text-text-muted-v4 text-[11px]">Commissions:</span>
-                  <p className="font-bold text-emerald-400">₹{(viewingReseller.earnedCommissionPaise / 100).toLocaleString('en-IN')}</p>
+                  <span className="text-text-muted-v4 text-[11px]">Commission payable</span>
+                  <p className="font-bold text-emerald-400">₹{(viewingReseller.commissionPayablePaise / 100).toLocaleString('en-IN')}</p>
                 </div>
                 <div>
-                  <span className="text-text-muted-v4 text-[11px]">Credit Line:</span>
-                  <p className="font-bold text-text-primary-v4">₹{(viewingReseller.creditLimitPaise / 100).toLocaleString('en-IN')}</p>
+                  <span className="text-text-muted-v4 text-[11px]">Credit used / limit</span>
+                  <p className="font-bold text-text-primary-v4">
+                    ₹{(viewingReseller.creditUsedPaise / 100).toLocaleString('en-IN')} / ₹{(viewingReseller.creditLimitPaise / 100).toLocaleString('en-IN')}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-text-muted-v4 text-[11px]">Settlement</span>
+                  <p className="font-bold text-signal">{viewingReseller.settlementMode}</p>
                 </div>
               </div>
 
-              <div className="divide-y divide-hairline max-h-60 overflow-y-auto pt-2">
-                {[
-                  { name: 'Delta Analytics', email: 'it@delta.io', plan: 'Workers Pro', spend: '₹2,400/mo' },
-                  { name: 'Kavita Retail POS', email: 'billing@kavitapos.in', plan: 'VPS Starter', spend: '₹1,200/mo' },
-                  { name: 'SaaS Builder Studio', email: 'hello@saasbuilder.tech', plan: 'K3s Pod', spend: '₹4,800/mo' },
-                ].map((cust, idx) => (
-                  <div key={idx} className="py-2 flex items-center justify-between">
-                    <div>
-                      <p className="font-medium text-text-primary-v4">{cust.name}</p>
-                      <p className="text-[11px] text-text-muted-v4">{cust.email} · {cust.plan}</p>
-                    </div>
-                    <span className="font-mono text-emerald-400">{cust.spend}</span>
-                  </div>
-                ))}
-              </div>
+              <form
+                className="space-y-2 border border-hairline rounded p-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const grossPaise = Math.round(Number(payoutForm.grossInr) * 100);
+                  const tdsPaise = Math.round(Number(payoutForm.tdsInr) * 100);
+                  const gstPaise = Math.round(Number(payoutForm.gstInr) * 100);
+                  const res = await fetch('/api/reseller/console', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'record_payout',
+                      resellerId: viewingReseller.id,
+                      grossPaise,
+                      tdsPaise,
+                      gstPaise,
+                      resellerInvoiceNo: payoutForm.resellerInvoiceNo,
+                      bankUtr: payoutForm.bankUtr,
+                      note: payoutForm.note,
+                    }),
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  if (res.ok) {
+                    showToast('Payout recorded (GST/TDS). No bank transfer sent.');
+                    refreshBillingData();
+                  } else {
+                    showToast(json.detail || json.error || 'Payout failed');
+                  }
+                }}
+              >
+                <p className="font-semibold text-text-primary-v4">Record payout (GST / TDS)</p>
+                <div className="grid grid-cols-3 gap-2">
+                  <label className="space-y-1">
+                    <span className="text-text-muted-v4">Gross ₹</span>
+                    <input
+                      type="number"
+                      className="w-full rounded border border-hairline bg-ink px-2 py-1"
+                      value={payoutForm.grossInr}
+                      onChange={(e) => setPayoutForm((p) => ({ ...p, grossInr: Number(e.target.value) }))}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-text-muted-v4">TDS ₹</span>
+                    <input
+                      type="number"
+                      className="w-full rounded border border-hairline bg-ink px-2 py-1"
+                      value={payoutForm.tdsInr}
+                      onChange={(e) => setPayoutForm((p) => ({ ...p, tdsInr: Number(e.target.value) }))}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-text-muted-v4">GST ₹</span>
+                    <input
+                      type="number"
+                      className="w-full rounded border border-hairline bg-ink px-2 py-1"
+                      value={payoutForm.gstInr}
+                      onChange={(e) => setPayoutForm((p) => ({ ...p, gstInr: Number(e.target.value) }))}
+                    />
+                  </label>
+                </div>
+                <input
+                  placeholder="Reseller invoice no"
+                  className="w-full rounded border border-hairline bg-ink px-2 py-1"
+                  value={payoutForm.resellerInvoiceNo}
+                  onChange={(e) => setPayoutForm((p) => ({ ...p, resellerInvoiceNo: e.target.value }))}
+                />
+                <input
+                  placeholder="Bank UTR (optional until transfer)"
+                  className="w-full rounded border border-hairline bg-ink px-2 py-1"
+                  value={payoutForm.bankUtr}
+                  onChange={(e) => setPayoutForm((p) => ({ ...p, bankUtr: e.target.value }))}
+                />
+                <input
+                  required
+                  minLength={8}
+                  placeholder="Note (min 8 chars)"
+                  className="w-full rounded border border-hairline bg-ink px-2 py-1"
+                  value={payoutForm.note}
+                  onChange={(e) => setPayoutForm((p) => ({ ...p, note: e.target.value }))}
+                />
+                <button type="submit" className="rounded bg-signal px-3 py-1.5 text-xs font-semibold text-black">
+                  Record payout
+                </button>
+              </form>
             </div>
 
             <div className="flex justify-end pt-3 border-t border-hairline">
@@ -2053,6 +1923,54 @@ export default function AdminBillingPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {marginEdit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <form
+            className="w-full max-w-sm rounded-lg bg-ink border border-hairline p-5 space-y-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const res = await adminFetch('update-reseller', {
+                id: marginEdit.id,
+                margin_percent: marginEdit.marginPercent,
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                showToast((err as { error?: string }).error || 'Margin update failed');
+                return;
+              }
+              showToast(`Margin updated for ${marginEdit.companyName}`);
+              setMarginEdit(null);
+              await refreshBillingData();
+            }}
+          >
+            <h3 className="text-sm font-semibold text-text-primary-v4">Edit margin — {marginEdit.companyName}</h3>
+            <label className="block text-xs text-text-muted-v4">
+              Margin %
+              <input
+                type="number"
+                min={0}
+                max={80}
+                step={0.1}
+                required
+                value={marginEdit.marginPercent}
+                onChange={(e) =>
+                  setMarginEdit((m) => (m ? { ...m, marginPercent: Number(e.target.value) } : m))
+                }
+                className="mt-1 w-full rounded border border-hairline bg-ink-surface px-3 py-1.5 text-sm font-mono"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setMarginEdit(null)} className="px-3 py-1.5 text-xs border border-hairline rounded">
+                Cancel
+              </button>
+              <button type="submit" className="px-3 py-1.5 text-xs rounded bg-signal text-black font-semibold">
+                Save
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

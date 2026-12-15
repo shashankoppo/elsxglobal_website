@@ -1,0 +1,245 @@
+/**
+ * Reseller domain service — UI/API/MCP call this; no cross-module table reads of billing tables.
+ * Order DTOs come from lib/modules/billing when needed.
+ */
+
+import crypto from 'crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { DomainError } from '@/lib/modules/errors';
+import { listLedger, postPayoutLedger, type LedgerEntry } from './ledger';
+import { listOrdersForReseller } from '@/lib/modules/billing/orders';
+import { listServicesForReseller } from '@/lib/modules/billing/services';
+import { getResellerCatalog } from './catalog';
+import { listResellerKeys } from './keys';
+
+export interface ResellerAccount {
+  id: string;
+  user_id: string;
+  company_name: string;
+  margin_percent: number;
+  credit_limit_paise: number;
+  credit_used_paise: number;
+  commission_payable_paise: number;
+  balance_paise: number;
+  status: string;
+  jurisdiction?: string | null;
+  gst_number?: string | null;
+  tax_id?: string | null;
+  settlement_mode: string;
+  allow_commission_offset: boolean;
+}
+
+const RESELLER_SELECT =
+  'id, user_id, company_name, margin_percent, credit_limit_paise, credit_used_paise, commission_payable_paise, balance_paise, status, jurisdiction, gst_number, tax_id, settlement_mode, allow_commission_offset';
+
+export async function getResellerByUserId(
+  admin: SupabaseClient,
+  userId: string
+): Promise<ResellerAccount | null> {
+  const { data } = await admin.from('resellers').select(RESELLER_SELECT).eq('user_id', userId).maybeSingle();
+  return (data as ResellerAccount | null) ?? null;
+}
+
+export async function getResellerById(
+  admin: SupabaseClient,
+  resellerId: string
+): Promise<ResellerAccount | null> {
+  const { data } = await admin.from('resellers').select(RESELLER_SELECT).eq('id', resellerId).maybeSingle();
+  return (data as ResellerAccount | null) ?? null;
+}
+
+export async function assertActiveReseller(reseller: ResellerAccount | null): Promise<ResellerAccount> {
+  if (!reseller) throw new DomainError('not_found', 'No reseller account', 404);
+  if (reseller.status !== 'active') throw new DomainError('reseller_inactive', 'Reseller account is not active', 403);
+  return reseller;
+}
+
+export async function linkCustomerByEmail(
+  admin: SupabaseClient,
+  opts: { resellerId: string; email: string; actorUserId: string }
+): Promise<{ customer_user_id: string }> {
+  const email = opts.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new DomainError('validation', 'A valid customer email is required');
+  }
+
+  const { withPgClient } = await import('@/lib/db/pgFallback');
+  const customerId = await withPgClient(async (client) => {
+    const res = await client.query(
+      `SELECT id::text AS id FROM auth.users WHERE lower(email) = lower($1) LIMIT 1`,
+      [email]
+    );
+    return res.rows?.[0]?.id as string | undefined;
+  }).catch(() => undefined);
+
+  if (!customerId) throw new DomainError('not_found', 'That email is not a portal user yet', 404);
+  if (customerId === opts.actorUserId) {
+    throw new DomainError('validation', 'You cannot link your own login as a customer');
+  }
+
+  const { error } = await admin.from('reseller_customers').upsert(
+    { reseller_id: opts.resellerId, customer_user_id: customerId },
+    { onConflict: 'reseller_id,customer_user_id' }
+  );
+  if (error) throw new DomainError('validation', 'Could not link that customer');
+  return { customer_user_id: customerId };
+}
+
+export async function createInvite(
+  admin: SupabaseClient,
+  opts: { resellerId: string; email: string; ttlHours?: number }
+): Promise<{ inviteId: string; expiresAt: string; token: string }> {
+  const email = opts.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new DomainError('validation', 'A valid invite email is required');
+  }
+  const token = crypto.randomBytes(24).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const expiresAt = new Date(Date.now() + (opts.ttlHours || 72) * 3600_000).toISOString();
+
+  const { data, error } = await admin
+    .from('reseller_invites')
+    .upsert(
+      {
+        reseller_id: opts.resellerId,
+        email,
+        token_hash: tokenHash,
+        expires_at: expiresAt,
+      },
+      { onConflict: 'reseller_id,email' }
+    )
+    .select('id, expires_at')
+    .single();
+
+  if (error || !data) throw new DomainError('validation', 'Could not create invite', 503);
+  return { inviteId: data.id, expiresAt: data.expires_at, token };
+}
+
+export async function getConsoleSnapshot(admin: SupabaseClient, reseller: ResellerAccount) {
+  const { data: links } = await admin
+    .from('reseller_customers')
+    .select('id, customer_user_id, organization_id, created_at')
+    .eq('reseller_id', reseller.id);
+
+  const [orders, services, ledger, apiKeys] = await Promise.all([
+    listOrdersForReseller(admin, reseller.id, 50),
+    listServicesForReseller(admin, reseller.id, 50),
+    listLedger(admin, reseller.id, 40),
+    listResellerKeys(admin, reseller.id),
+  ]);
+
+  const { data: payouts } = await admin
+    .from('reseller_payouts')
+    .select(
+      'id, amount_paise, gross_paise, tds_paise, gst_paise, net_paid_paise, reseller_invoice_no, bank_utr, status, note, created_at'
+    )
+    .eq('reseller_id', reseller.id)
+    .order('created_at', { ascending: false })
+    .limit(20);
+
+  const { data: invites } = await admin
+    .from('reseller_invites')
+    .select('id, email, expires_at, accepted_user_id, created_at')
+    .eq('reseller_id', reseller.id)
+    .order('created_at', { ascending: false })
+    .limit(20);
+
+  let audit: Array<Record<string, unknown>> = [];
+  try {
+    const { data: logs } = await admin
+      .from('action_gateway_logs')
+      .select('id, target_service, action_verb, risk_tier, outcome, created_at, reseller_id')
+      .eq('reseller_id', reseller.id)
+      .order('created_at', { ascending: false })
+      .limit(40);
+    audit = logs || [];
+  } catch {
+    audit = [];
+  }
+
+  return {
+    reseller,
+    customers: links || [],
+    orders,
+    services,
+    ledger,
+    payouts: payouts || [],
+    invites: invites || [],
+    apiKeys,
+    catalog: getResellerCatalog(Number(reseller.margin_percent || 0)),
+    audit,
+    connectors: {
+      note: 'Industry backends attach via the Universal Connector Registry. VaultAnalytics is first-party; Mixpanel is excluded; RHEL/ISP remain later slots.',
+      catalogPath: '/api/platform/connectors',
+    },
+  };
+}
+
+export async function recordStaffPayout(
+  admin: SupabaseClient,
+  opts: {
+    resellerId: string;
+    grossPaise: number;
+    tdsPaise?: number;
+    gstPaise?: number;
+    resellerInvoiceNo?: string;
+    bankUtr?: string;
+    note: string;
+    recordedBy: string;
+  }
+): Promise<{ payoutId: string; ledger: LedgerEntry }> {
+  const note = opts.note.trim();
+  if (note.length < 8) throw new DomainError('validation', 'A payout note of at least 8 characters is required');
+  if (!Number.isInteger(opts.grossPaise) || opts.grossPaise <= 0) {
+    throw new DomainError('validation', 'gross_paise must be a positive integer');
+  }
+  const tds = Math.max(0, Math.floor(opts.tdsPaise || 0));
+  const gst = Math.max(0, Math.floor(opts.gstPaise || 0));
+  const net = opts.grossPaise - tds;
+
+  const { data, error } = await admin
+    .from('reseller_payouts')
+    .insert({
+      reseller_id: opts.resellerId,
+      amount_paise: opts.grossPaise,
+      gross_paise: opts.grossPaise,
+      tds_paise: tds,
+      gst_paise: gst,
+      net_paid_paise: net,
+      reseller_invoice_no: opts.resellerInvoiceNo || null,
+      bank_utr: opts.bankUtr || null,
+      note,
+      recorded_by: opts.recordedBy,
+    })
+    .select('id')
+    .single();
+
+  if (error || !data) throw new DomainError('validation', 'The payout was not recorded', 503);
+
+  const ledger = await postPayoutLedger(admin, {
+    resellerId: opts.resellerId,
+    payoutId: data.id,
+    netPaidPaise: net,
+    createdBy: opts.recordedBy,
+    note,
+  });
+
+  return { payoutId: data.id, ledger };
+}
+
+export function ledgerToCsv(entries: LedgerEntry[]): string {
+  const header = 'id,account_type,entry_type,amount_paise,reference_type,reference_id,idempotency_key,created_at';
+  const lines = entries.map((e) =>
+    [
+      e.id,
+      e.account_type,
+      e.entry_type,
+      e.amount_paise,
+      e.reference_type || '',
+      e.reference_id || '',
+      e.idempotency_key,
+      e.created_at,
+    ].join(',')
+  );
+  return [header, ...lines].join('\n');
+}

@@ -1,44 +1,63 @@
 # RUNBOOK-001: Incident Response
 
+Stack: Coolify + Docker Compose on a single host (see `OPERATIONS.md`, `AGENTS.md`). Not Kubernetes / not Cloudflare-managed edge.
+
 ## Severity Levels
-- **P0:** Critical system failure (e.g., core routing down, wide-scale data breach, entire Action Gateway offline). Immediate paging of all on-call engineers.
-- **P1:** High impact (e.g., specific module like Workers down for many users, API latency > 5s). Paging primary on-call.
-- **P2:** Medium impact (e.g., partial degradation, non-critical background jobs failing). Addressed during business hours.
-- **P3:** Low impact (e.g., minor UI bugs, single user issues). Logged in backlog.
 
-## Escalation Paths
-1. Level 1: Primary On-call Engineer
-2. Level 2: Engineering Manager
-3. Level 3: VP of Engineering / CTO
+- **P0:** Site or payment path down (`/api/health` failing, Postgres/auth/rest/api-gw unhealthy, checkout broken).
+- **P1:** Partial outage (provisioning stuck, SMTP down, Action Gateway queue blocked, node probe failures).
+- **P2:** Degradation (slow SSR, meter/cron lag, single product inventory empty incorrectly).
+- **P3:** Cosmetic / single-customer tickets.
 
-## Key Dashboard URLs
-- **Observability:** `https://admin.vaulthost.com/observability`
-- **Action Gateway Audit:** `https://admin.vaulthost.com/ai-governance/audit`
-- **Infrastructure Status:** `https://status.vaulthost.com`
+## Escalation
 
-## Actions for Common Incidents
+1. On-call operator with Coolify access
+2. Founder / master admin (`app_metadata.role = admin`)
+3. External infra partner only if host/network is the fault
 
-### Service Down
-1. Check Cloudflare/CDN status.
-2. Verify Kubernetes/Cluster health via dashboards.
-3. Review recent deployments (`/docs/runbooks/RUNBOOK-002-deployment.md`).
-4. Rollback if caused by a recent release.
+## Live dashboards (this product)
 
-### DDoS Attack
-1. Enable Under Attack Mode in CDN.
-2. Scale up ingress controllers.
-3. Apply rate-limiting rules globally via WAF.
+| Surface | URL path |
+|---|---|
+| App health | `GET /api/health` |
+| Public status | `/status` · `GET /api/status` |
+| Admin overview | `/admin/overview/` |
+| Action Gateway approvals | `/admin/approval-queue/` |
+| Action Gateway audit | `/admin/actions/` |
+| Nodes / fulfillment | `/admin/settings-nodes/` |
+| Connector health | `/admin/connectors/` |
 
-### Data Breach Alert
-1. Revoke affected API keys immediately.
-2. Isolate impacted databases (snapshot and quarantine).
-3. Notify the security and legal teams.
+## Common incidents
 
-## Post-Mortem Template
-Every P0/P1 incident requires a post-mortem within 48 hours.
-- **Date/Time:**
-- **Duration:**
-- **Impact:**
-- **Root Cause:**
-- **Timeline:**
-- **Action Items (Preventative):**
+### Compose / API gateway unhealthy
+
+1. Coolify → stack status; confirm `supabase-db` → `auth`/`rest` → `api-gw` → `app` health order.
+2. `docker compose ps` / Coolify logs for `elsxglobal-app`, `supabase-gateway`.
+3. Do **not** invent CDN/K8s steps — this is a single-host Compose deploy.
+4. If recent image: roll back Coolify deployment; re-run `npm run smoke-test -- https://www.elsxglobal.com` after recovery.
+
+### Payments / fulfillment stuck
+
+1. Check Razorpay dashboard + `/admin/orders/` pending/provisioning.
+2. Confirm atomic claim (`claim_order_for_fulfillment`) — dual verify/webhook is normal.
+3. Manual path: deliver credentials / create-manual-service from admin Services.
+4. Fulfillment mode: `/admin/settings-nodes/` + `get-fulfillment-plane` (manual vs auto).
+
+### Auth / SMTP
+
+1. SMTP must be set on **both** auth service and app (Coolify).
+2. `ENABLE_EMAIL_AUTOCONFIRM=false` in production.
+3. Admin Email & API settings + Email Log for attempted sends.
+
+### Suspected credential leak
+
+1. Rotate affected secrets in Coolify (`POSTGRES_PASSWORD` with DB-first rotation order — AGENTS.md).
+2. Revoke reseller/API keys from portal/admin.
+3. Review `/admin/actions/` and `/admin/activity/`.
+
+## Post-mortem (P0/P1 within 48h)
+
+- Date/time, duration, customer impact
+- Detection signal (`/api/health`, Coolify alert, customer ticket)
+- Root cause (compose, secret, code, upstream Razorpay)
+- Fix + follow-up (cron, runbook, test)

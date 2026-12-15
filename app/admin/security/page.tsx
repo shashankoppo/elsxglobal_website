@@ -41,9 +41,10 @@ export default function AdminSecurityPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between pb-4 border-b border-border/50">
         <div>
-          <h1 className="text-xl font-semibold">WAF / Security Rules</h1>
+          <h1 className="text-xl font-semibold">Security rules</h1>
           <p className="text-[13px] text-muted-foreground mt-1">
-            Live rules only. Empty means no rules are provisioned — hit counts are never fabricated.
+            Account-level rule dump from the control plane API — not a live edge WAF console. Empty means no
+            rules are stored. Hit counts and block telemetry are never fabricated.
           </p>
         </div>
         <button onClick={load} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted text-[13px]">

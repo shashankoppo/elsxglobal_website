@@ -736,6 +736,38 @@ export class McpModule {
   }
 }
 
+/** First-party VaultAnalytics — not Mixpanel. */
+export class AnalyticsModule {
+  constructor(private transport: SdkHttpTransport) {}
+
+  public async listSites() {
+    return this.transport.request<any>('/api/v1/analytics/sites', { method: 'GET' });
+  }
+
+  public async createSite(body: { name: string; domain?: string }) {
+    return this.transport.request<any>('/api/v1/analytics/sites', {
+      method: 'POST',
+      body,
+      idempotencyKey: `analytics_site_${Date.now()}`,
+    });
+  }
+
+  public async query(siteId: string, sinceHours = 24) {
+    return this.transport.request<any>(
+      `/api/v1/analytics/query?site_id=${encodeURIComponent(siteId)}&since_hours=${sinceHours}`,
+      { method: 'GET' }
+    );
+  }
+
+  public async ingest(writeKey: string, events: unknown[]) {
+    return this.transport.request<any>('/api/v1/analytics/ingest', {
+      method: 'POST',
+      body: { events },
+      headers: { 'X-VaultAnalytics-Key': writeKey },
+    });
+  }
+}
+
 // ----------------- Main VaultHost SDK Classes -----------------
 
 /**
@@ -749,6 +781,7 @@ export class VaultHost {
   public readonly tunnel: TunnelModule;
   public readonly billing: BillingModule;
   public readonly kv: KVModule;
+  public readonly analytics: AnalyticsModule;
   private transport: SdkHttpTransport;
 
   constructor(config?: SdkConfig) {
@@ -760,6 +793,7 @@ export class VaultHost {
     this.tunnel = new TunnelModule(this.transport);
     this.billing = new BillingModule(this.transport);
     this.kv = new KVModule(this.transport);
+    this.analytics = new AnalyticsModule(this.transport);
   }
 }
 
@@ -779,6 +813,7 @@ export class VaultHostClient {
   public kv: KVModule;
   public actionGateway: ActionGatewayModule;
   public mcp: McpModule;
+  public analytics: AnalyticsModule;
 
   constructor(config?: SdkConfig) {
     this.transport = new SdkHttpTransport(config);
@@ -793,6 +828,7 @@ export class VaultHostClient {
     this.kv = new KVModule(this.transport);
     this.actionGateway = new ActionGatewayModule(this.transport);
     this.mcp = new McpModule(this.transport);
+    this.analytics = new AnalyticsModule(this.transport);
   }
 }
 

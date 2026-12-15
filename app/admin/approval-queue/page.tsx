@@ -55,11 +55,14 @@ export default function AdminApprovalQueuePage() {
       });
 
       const data = await res.json();
-      if (res.ok && data.success) {
-        setStatusMessage({
-          type: 'success',
-          text: `Action executed successfully! Log signature: ${data.result?.auditLogId?.slice(0, 8)}...`,
-        });
+      if (res.ok && (data.success || data.result)) {
+        const result = data.result || data;
+        const msg =
+          result.status === 'executed'
+            ? `Executed after dual-control. Audit: ${String(result.auditLogId || '').slice(0, 8)}…`
+            : result.message ||
+              'First approval recorded — a second distinct staff member must approve before execute.';
+        setStatusMessage({ type: 'success', text: msg });
         setSelectedReq(null);
         await fetchApprovals();
       } else {
@@ -125,8 +128,8 @@ export default function AdminApprovalQueuePage() {
             </span>
           </h1>
           <p className="text-sm text-text-muted-v4 max-w-2xl">
-            Autonomous AI reasoning engines cannot mutate production state without strict verification.
-            All destructive, teardown, and production-affecting actions are queued here for human sign-off.
+            Tier 3 requires two distinct staff approvals before execute. Staff step-up is ADMIN_SECRET /
+            ACTION_GATEWAY_SECRET match (not TOTP) — see RUNBOOK-003. Unknown verbs fail closed.
           </p>
         </div>
 

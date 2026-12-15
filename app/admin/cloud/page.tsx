@@ -14,6 +14,8 @@ const PRODUCTS = [
   { kind: 'containers', label: 'Containers', href: '/admin/containers/', icon: Server },
   { kind: 'databases', label: 'Managed DB', href: '/admin/databases/', icon: Database },
   { kind: 'pages', label: 'VaultPages', href: '/admin/pages/', icon: Globe },
+  { kind: 'kv', label: 'VaultKV', href: '/admin/kv/', icon: Database },
+  { kind: 'queues', label: 'VaultQueues', href: '/admin/queues/', icon: Server },
   { kind: 'ai_providers', label: 'AI Gateway', href: '/admin/ai-governance/', icon: Bot },
 ] as const;
 

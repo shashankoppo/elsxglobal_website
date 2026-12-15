@@ -181,4 +181,17 @@ export class HestiaCPAdapter implements ProvisioningAdapter {
       return { success: false, error: error instanceof Error ? error.message : 'terminate failed' };
     }
   }
+
+  async restartService(serviceId: string): Promise<{ success: boolean; error?: string }> {
+    // Hestia has no VM reboot — unsuspend is the recovery path
+    return this.startService(serviceId);
+  }
+
+  async snapshotService(): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: 'HestiaCP does not support VM snapshots via this adapter' };
+  }
+
+  async getMetrics(): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: 'HestiaCP metrics are panel-side only — use Proxmox for live VM metrics' };
+  }
 }

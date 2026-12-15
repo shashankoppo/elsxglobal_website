@@ -11,11 +11,12 @@ import {
   Users, CreditCard, Package, Wallet, Plus, ShieldCheck, Globe,
   X as XIcon, RefreshCw, Send, Database as DbIcon, Settings,
   ChevronRight, Search, Tag, Sparkles, ShieldAlert, Zap, HardDrive, Network,
-  IndianRupee
+  IndianRupee, BarChart3
 } from 'lucide-react';
 import Link from 'next/link';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { CONTACT } from '@/lib/contact';
+import { ADMIN_NAV } from '@/lib/admin/nav';
 
 export type Tab =
   | 'overview' | 'backend' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets'
@@ -23,7 +24,8 @@ export type Tab =
   | 'settings-provisioning' | 'settings-site' | 'settings-platform' | 'settings-integrations' | 'settings-nodes'
   | 'cloud' | 'approval-queue' | 'actions' | 'terminal' | 'activity' | 'ai-governance' | 'security'
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
-  | 'kv' | 'queues' | 'dns-records' | 'partners' | 'iam' | 'lifecycle';
+  | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
+  | 'hosting-power';
 
 interface AdminInfo { email: string; name: string; }
 
@@ -41,93 +43,68 @@ export const statusColors: Record<string, string> = {
   qualified: 'text-green-600 bg-green-500/10 border-green-500/20',
 };
 
-export const navSections: { label: string; items: { id: Tab; link: string; label: string; icon: typeof LayoutDashboard; badge?: number }[] }[] = [
-  {
-    label: 'Main',
-    items: [
-      { id: 'overview', link: '/admin/overview/', label: 'Overview', icon: LayoutDashboard },
-      { id: 'backend', link: '/admin/backend/', label: 'Backend', icon: LayoutDashboard },
-      { id: 'orders', link: '/admin/orders/', label: 'Orders', icon: CreditCard, badge: 0 },
-      { id: 'services', link: '/admin/services/', label: 'Services', icon: Server, badge: 0 },
-    ],
-  },
-  {
-    label: 'Execution Plane & AI Safety',
-    items: [
-      { id: 'approval-queue', link: '/admin/approval-queue/', label: 'Tier 3 Approvals', icon: ShieldCheck, badge: 0 },
-      { id: 'actions', link: '/admin/actions/', label: 'Audit Trail & Gateway', icon: ShieldCheck },
-      { id: 'terminal', link: '/admin/terminal/', label: 'System terminal', icon: ShieldCheck },
-    ],
-  },
-  {
-    label: 'Compute & Edge',
-    items: [
-      { id: 'workers', link: '/admin/workers/', label: 'Edge Workers', icon: Zap },
-      { id: 'pages', link: '/admin/pages/', label: 'VaultPages', icon: Globe },
-      { id: 'containers', link: '/admin/containers/', label: 'Containers', icon: Server },
-      { id: 'tunnels', link: '/admin/tunnels/', label: 'VaultTunnels', icon: ShieldAlert },
-    ],
-  },
-  {
-    label: 'Data & Network',
-    items: [
-      { id: 'storage', link: '/admin/storage/', label: 'VaultR2 Storage', icon: HardDrive },
-      { id: 'databases', link: '/admin/databases/', label: 'Managed DB', icon: DbIcon },
-      { id: 'kv', link: '/admin/kv/', label: 'VaultKV', icon: DbIcon },
-      { id: 'queues', link: '/admin/queues/', label: 'VaultQueues', icon: Send },
-      { id: 'dns', link: '/admin/dns/', label: 'DNS Zones', icon: Network },
-      { id: 'dns-records', link: '/admin/dns-records/', label: 'DNS Records', icon: Network },
-    ],
-  },
-  {
-    label: 'AI & Security',
-    items: [
-      { id: 'ai-governance', link: '/admin/ai-governance/', label: 'AI Gateway', icon: Sparkles },
-      { id: 'security', link: '/admin/security/', label: 'WAF / Security Rules', icon: ShieldAlert },
-      { id: 'cloud', link: '/admin/cloud/', label: 'Fleet Overview', icon: Globe },
-    ],
-  },
-  {
-    label: 'Catalog',
-    items: [
-      { id: 'plans', link: '/admin/plans/', label: 'Hosting Plans', icon: Package },
-      { id: 'addons', link: '/admin/addons/', label: 'Add-ons', icon: Plus },
-      { id: 'coupons', link: '/admin/coupons/', label: 'Coupons', icon: Tag },
-    ],
-  },
-  {
-    label: 'Customers',
-    items: [
-      { id: 'users', link: '/admin/users/', label: 'Users', icon: Users },
-      { id: 'lifecycle', link: '/admin/lifecycle/', label: 'Customer lifecycle', icon: LifeBuoy },
-      { id: 'iam', link: '/admin/iam/', label: 'Identity & PAM', icon: ShieldCheck },
-      { id: 'tickets', link: '/admin/tickets/', label: 'Support', icon: LifeBuoy, badge: 0 },
-      { id: 'invoices', link: '/admin/invoices/', label: 'Invoices', icon: Receipt, badge: 0 },
-    ],
-  },
-  {
-    label: 'Finance',
-    items: [
-      { id: 'billing', link: '/admin/billing/', label: 'Billing Control', icon: IndianRupee },
-      { id: 'partners', link: '/admin/partners/', label: 'Partner programs', icon: Users },
-      { id: 'payments', link: '/admin/payments/', label: 'Transactions', icon: Wallet },
-      { id: 'leads', link: '/admin/leads/', label: 'Odoo Leads', icon: DbIcon },
-    ],
-  },
-  {
-    label: 'System',
-    items: [
-      { id: 'activity', link: '/admin/activity/', label: 'Ops Activity Log', icon: ShieldCheck },
-      { id: 'emails', link: '/admin/emails/', label: 'Email Log', icon: Send },
-      { id: 'settings-payment', link: '/admin/settings-payment/', label: 'Payment Settings', icon: CreditCard },
-      { id: 'settings-provisioning', link: '/admin/settings-provisioning/', label: 'Provisioning', icon: Server },
-      { id: 'settings-integrations', link: '/admin/settings-integrations/', label: 'Integrations', icon: DbIcon },
-      { id: 'settings-nodes', link: '/admin/settings-nodes/', label: 'Nodes & Servers', icon: Server },
-      { id: 'settings-site', link: '/admin/settings-site/', label: 'Site Settings', icon: Settings },
-      { id: 'settings-platform', link: '/admin/settings-platform/', label: 'Email & API', icon: Settings },
-    ],
-  },
-];
+const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
+  overview: LayoutDashboard,
+  backend: LayoutDashboard,
+  orders: CreditCard,
+  services: Server,
+  'hosting-power': Zap,
+  'approval-queue': ShieldCheck,
+  actions: ShieldCheck,
+  connectors: Network,
+  sops: ShieldCheck,
+  terminal: ShieldCheck,
+  workers: Zap,
+  pages: Globe,
+  containers: Server,
+  tunnels: ShieldAlert,
+  storage: HardDrive,
+  databases: DbIcon,
+  kv: DbIcon,
+  queues: Send,
+  dns: Network,
+  'dns-records': Network,
+  subdomains: Globe,
+  'ai-governance': Sparkles,
+  analytics: BarChart3,
+  security: ShieldAlert,
+  cloud: Globe,
+  plans: Package,
+  addons: Plus,
+  coupons: Tag,
+  users: Users,
+  lifecycle: LifeBuoy,
+  iam: ShieldCheck,
+  tickets: LifeBuoy,
+  invoices: Receipt,
+  billing: IndianRupee,
+  partners: Users,
+  payments: Wallet,
+  leads: DbIcon,
+  activity: ShieldCheck,
+  emails: Send,
+  'settings-payment': CreditCard,
+  'settings-provisioning': Server,
+  'settings-integrations': DbIcon,
+  'settings-nodes': Server,
+  'settings-site': Settings,
+  'settings-platform': Settings,
+};
+
+/** Built from lib/admin/nav.ts — do not hand-edit item lists here. */
+export const navSections: {
+  label: string;
+  items: { id: Tab; link: string; label: string; icon: typeof LayoutDashboard; badge?: number }[];
+}[] = ADMIN_NAV.map((section) => ({
+  label: section.title,
+  items: section.items.map((item) => ({
+    id: item.id as Tab,
+    link: item.href,
+    label: item.label,
+    icon: NAV_ICONS[item.id] || LayoutDashboard,
+    badge: item.badgeable ? 0 : undefined,
+  })),
+}));
 
 export const AdminContext = createContext<any>(null);
 export const useAdmin = () => useContext(AdminContext);
@@ -146,6 +123,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const [invoices, setInvoices] = useState<Record<string, unknown>[]>([]);
   const [users, setUsers] = useState<Record<string, unknown>[]>([]);
   const [leads, setLeads] = useState<Record<string, unknown>[]>([]);
+  const [pendingApprovals, setPendingApprovals] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -246,14 +224,45 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   const fetchUsers = useCallback(async () => {
     const res = await adminFetch('list-users');
-    if (res.ok) { const data = await res.json(); setUsers(data.users || []); }
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setUsers(((data as { users?: Record<string, unknown>[] }).users) || []);
+      return;
+    }
+    // Keep prior list on transient failure; empty only when we never loaded.
+    console.warn('[admin] list-users failed', res.status, (data as { error?: string }).error);
+  }, []);
+
+  const fetchPendingApprovals = useCallback(async () => {
+    try {
+      const res = await fetch('/api/action-gateway/approvals', { credentials: 'include' });
+      if (!res.ok) {
+        setPendingApprovals(0);
+        return;
+      }
+      const data = await res.json();
+      const rows = Array.isArray(data.approvals) ? data.approvals : [];
+      setPendingApprovals(rows.filter((r: { status?: string }) => r.status === 'pending_staff_approval' || r.status === 'pending').length);
+    } catch {
+      setPendingApprovals(0);
+    }
   }, []);
 
   const refreshAll = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([fetchStats(), fetchOrders(), fetchPlans(), fetchAddons(), fetchTickets(), fetchInvoices(), fetchUsers(), fetchLeads()]);
+    await Promise.all([
+      fetchStats(),
+      fetchOrders(),
+      fetchPlans(),
+      fetchAddons(),
+      fetchTickets(),
+      fetchInvoices(),
+      fetchUsers(),
+      fetchLeads(),
+      fetchPendingApprovals(),
+    ]);
     setRefreshing(false);
-  }, [fetchStats, fetchOrders, fetchPlans, fetchAddons, fetchTickets, fetchInvoices, fetchUsers, fetchLeads]);
+  }, [fetchStats, fetchOrders, fetchPlans, fetchAddons, fetchTickets, fetchInvoices, fetchUsers, fetchLeads, fetchPendingApprovals]);
 
   useEffect(() => {
     // Skip auth check on login/reset/setup pages
@@ -380,6 +389,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     services: stats?.activeServices || 0,
     tickets: stats?.openTickets || 0,
     invoices: stats?.unpaidInvoices || 0,
+    'approval-queue': pendingApprovals,
   };
   navSections.forEach((s) => s.items.forEach((item) => {
     if (badgeMap[item.id] !== undefined) item.badge = badgeMap[item.id];

@@ -31,8 +31,9 @@ export const PARTNER_PROGRAMS: PartnerProgram[] = [
     ],
     weProvide: [
       'Wholesale margin set per account (not a public discount race)',
-      'Portal, invoices, and orchestration fulfillment',
-      'Brand kit boundaries for co-branded checkout',
+      'Dual-track ledger: commission payable vs credit used/limit, GST/TDS payout records',
+      'Portal, reseller API (/api/v1/reseller), invites, and orchestration fulfillment',
+      'Brand kit boundaries for co-branded checkout (custom domain still requires MoR addendum)',
     ],
     commercial:
       'Margin, credit limit, and payout currency are set in the partner record. India accounts bill INR+GST with a GSTIN. Other countries bill in the contracted currency with that country’s tax identity.',

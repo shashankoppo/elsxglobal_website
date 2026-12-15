@@ -100,7 +100,7 @@ export function LeadsTab({ leads, onRefresh, statusColors }: { leads: Record<str
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between pb-4 border-b border-border/50">
-        <div><h1 className="text-xl font-semibold text-foreground">CRM Leads</h1><p className="text-[13px] text-muted-foreground mt-1">Odoo-synced leads and pipeline</p></div>
+        <div><h1 className="text-xl font-semibold text-foreground">Leads</h1><p className="text-[13px] text-muted-foreground mt-1">Inbound leads from the local <span className="font-mono">leads</span> table — optional Odoo push is separate, not a live sync view</p></div>
         <button onClick={onRefresh} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium transition-colors"><RefreshCw className="h-3.5 w-3.5" />Refresh</button>
       </div>
       <div className="grid grid-cols-4 gap-3">
@@ -649,15 +649,33 @@ export function EmailLogTab() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [mailStatus, setMailStatus] = useState<{
+    appTransportReady?: boolean;
+    smtpHostSet?: boolean;
+    resendSet?: boolean;
+    authServiceNote?: string;
+    configureHref?: string;
+  } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const fetchEmails = async () => {
+    setLoading(true);
+    setLoadError(null);
+    // Service-role path — browser RLS on email_log requires admin_users row and often returns [].
+    const res = await adminFetch('get-email-log');
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setLoadError((body as { error?: string }).error || `Failed to load email log (${res.status})`);
+      setEmails([]);
+    } else {
+      setEmails((body as { data?: unknown[] }).data || []);
+      setMailStatus((body as { mail?: typeof mailStatus }).mail || null);
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
-    const fetchEmails = async () => {
-      const supabase = createClient();
-      const { data } = await supabase.from('email_log').select('*').order('created_at', { ascending: false }).limit(200);
-      setEmails(data || []);
-      setLoading(false);
-    };
-    fetchEmails();
+    void fetchEmails();
   }, []);
 
   const emailStatusColors: Record<string, string> = { sent: 'text-green-500 bg-green-500/10 border-green-500/20', logged: 'text-blue-500 bg-blue-500/10 border-blue-500/20', failed: 'text-red-500 bg-red-500/10 border-red-500/20' };
@@ -667,13 +685,46 @@ export function EmailLogTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between pb-4 border-b border-border/50"><div><h1 className="text-xl font-semibold text-foreground">Email Audit Log</h1><p className="text-[13px] text-muted-foreground mt-1">Outbound email notification history</p></div></div>
+      <div className="flex items-center justify-between pb-4 border-b border-border/50">
+        <div>
+          <h1 className="text-xl font-semibold text-foreground">Email Audit Log</h1>
+          <p className="text-[13px] text-muted-foreground mt-1">Outbound email notification history (app service)</p>
+        </div>
+        <button type="button" onClick={() => void fetchEmails()} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px] hover:bg-muted/40">
+          <RefreshCw className="h-3.5 w-3.5" /> Refresh
+        </button>
+      </div>
+
+      {mailStatus && (
+        <div className={`rounded-md border px-3 py-2 text-[13px] ${mailStatus.appTransportReady ? 'border-green-500/30 bg-green-500/10 text-green-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-200'}`}>
+          {mailStatus.appTransportReady
+            ? 'App mail transport is configured (SMTP and/or Resend).'
+            : 'App mail transport is not configured — notifications will stay empty until SMTP_HOST or RESEND_API_KEY is set.'}
+          {' '}
+          SMTP: {mailStatus.smtpHostSet ? 'yes' : 'no'} · Resend: {mailStatus.resendSet ? 'yes' : 'no'}.
+          {' '}
+          {mailStatus.authServiceNote}
+          {' '}
+          <a href={mailStatus.configureHref || '/admin/settings-platform/'} className="underline">Email &amp; API settings</a>
+        </div>
+      )}
+
+      {loadError && (
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400">{loadError}</div>
+      )}
+
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1"><Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" /><input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filter by subject or recipient..." className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" /></div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-foreground w-[160px]"><option value="all">All Statuses</option><option value="sent">Sent</option><option value="logged">Logged</option><option value="failed">Failed</option></select>
       </div>
       {filtered.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Send className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No emails sent yet.</p></div>
+        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5">
+          <Send className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
+          <p className="text-[13px] text-muted-foreground">No emails logged yet.</p>
+          <p className="text-[11px] text-muted-foreground mt-2 max-w-md mx-auto">
+            App notifications write here after send attempts. Auth OTP/recovery mail is owned by GoTrue and will not appear until SMTP is set on the auth container.
+          </p>
+        </div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">
           <div className="overflow-x-auto"><table className="w-full text-left border-collapse">

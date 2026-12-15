@@ -1,0 +1,56 @@
+import { NextRequest } from 'next/server';
+import { createServiceClient, createUserScopedClient } from '@/lib/supabase/server';
+import { ok, err } from '@/lib/core/api-response';
+import { DomainError, problemFromDomainError } from '@/lib/modules/errors';
+import { createAnalyticsSite, listAnalyticsSites } from '@/lib/modules/analytics';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  try {
+    const session = createUserScopedClient();
+    const { data: auth, error } = await session.auth.getUser();
+    if (error || !auth.user) return err('UNAUTHORIZED', 'Sign in required', { status: 401 });
+    const admin = createServiceClient();
+    const isAdmin = auth.user.app_metadata?.role === 'admin';
+    const sites = await listAnalyticsSites(admin, {
+      userId: auth.user.id,
+      staff: isAdmin,
+    });
+    return ok({ sites });
+  } catch (e) {
+    if (e instanceof DomainError) {
+      const p = problemFromDomainError(e);
+      return err(p.code.toUpperCase(), p.detail, { status: e.status });
+    }
+    return err('INTERNAL', 'List failed', { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const session = createUserScopedClient();
+    const { data: auth, error } = await session.auth.getUser();
+    if (error || !auth.user) return err('UNAUTHORIZED', 'Sign in required', { status: 401 });
+    const body = await req.json().catch(() => ({}));
+    const admin = createServiceClient();
+    const created = await createAnalyticsSite(admin, {
+      userId: auth.user.id,
+      name: String(body.name || ''),
+      domain: body.domain ? String(body.domain) : undefined,
+      orgId: body.org_id,
+      resellerId: auth.user.app_metadata?.reseller_id,
+    });
+    return ok({
+      site: created.site,
+      write_key: created.writeKey,
+      note: 'Store write_key now — it is shown once. Use X-VaultAnalytics-Key on /api/v1/analytics/ingest.',
+    });
+  } catch (e) {
+    if (e instanceof DomainError) {
+      const p = problemFromDomainError(e);
+      return err(p.code.toUpperCase(), p.detail, { status: e.status });
+    }
+    return err('INTERNAL', 'Create failed', { status: 500 });
+  }
+}

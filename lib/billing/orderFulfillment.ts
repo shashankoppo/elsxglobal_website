@@ -222,6 +222,36 @@ export async function fulfillOrder(
       console.warn('[fulfillOrder] billing patch warn:', billErr.message);
     }
 
+    // Stamp reseller_id + enqueue durable post-claim jobs (commission ledger, etc.)
+    try {
+      let notesCfg: Record<string, unknown> = {};
+      try {
+        if (order.notes) {
+          notesCfg = typeof order.notes === 'string' ? JSON.parse(order.notes) : order.notes;
+        }
+      } catch {
+        notesCfg = {};
+      }
+      const resellerId =
+        (order.reseller_id as string | undefined) ||
+        (typeof notesCfg.reseller_id === 'string' ? notesCfg.reseller_id : null) ||
+        (typeof notesCfg.sold_by_reseller_id === 'string' ? notesCfg.sold_by_reseller_id : null);
+
+      if (resellerId) {
+        const { stampOrderResellerId } = await import('@/lib/modules/billing/orders');
+        await stampOrderResellerId(supabaseAdmin, order.id, resellerId);
+        order.reseller_id = resellerId;
+      }
+
+      const { enqueueOrderPostClaim } = await import('@/lib/modules/orchestration/outbox');
+      await enqueueOrderPostClaim(supabaseAdmin, order.id, { resellerId: resellerId || null });
+
+      const { processOrchestrationBatch } = await import('@/lib/modules/orchestration/postClaimWorker');
+      await processOrchestrationBatch(supabaseAdmin, 3).catch(() => 0);
+    } catch (e) {
+      console.warn('[fulfillOrder] outbox/commission enqueue warn:', e instanceof Error ? e.message : e);
+    }
+
     const { readRenewalServiceId, extendPaidRenewal } = await import('@/lib/billing/subscriptionLifecycle');
     const renewalServiceId = readRenewalServiceId(order);
     if (renewalServiceId) {
@@ -350,6 +380,7 @@ export async function fulfillOrder(
         user_id: order.user_id,
         order_id: orderId,
         org_id: tenantOrgId || null,
+        reseller_id: (order.reseller_id as string | null) || null,
         plan_name: order.plan_name,
         tier: order.plan_tier || 'cloud',
         billing_cycle: order.billing_cycle,

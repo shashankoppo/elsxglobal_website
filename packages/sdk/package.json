@@ -1,0 +1,30 @@
+{
+  "name": "@vaulthost/sdk",
+  "version": "0.2.0",
+  "description": "Official TypeScript SDK for VaultHost / ELSxGlobal control plane (first-party; Go/Python/Terraform not published yet)",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "node ../../tools/build-sdk-package.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "license": "UNLICENSED",
+  "private": false,
+  "publishConfig": {
+    "access": "restricted"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shashankoppo/elsxglobal_website"
+  },
+  "keywords": ["vaulthost", "elsxglobal", "sdk", "cloud"]
+}

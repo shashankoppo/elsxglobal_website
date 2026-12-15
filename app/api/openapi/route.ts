@@ -223,6 +223,142 @@ export async function GET() {
           },
         },
       },
+      '/api/v1/reseller': {
+        get: {
+          summary: 'Reseller console snapshot (dual-track finance, orders, ledger)',
+          tags: ['Reseller'],
+          security: [{ ApiKeyAuth: [] }],
+          responses: {
+            '200': { description: 'Reseller subtree snapshot' },
+            '401': { description: 'Invalid reseller API key' },
+          },
+        },
+        post: {
+          summary: 'Reseller mutations: invite, link_customer, order_create',
+          tags: ['Reseller'],
+          security: [{ ApiKeyAuth: [] }],
+          parameters: [
+            {
+              name: 'Idempotency-Key',
+              in: 'header',
+              required: true,
+              schema: { type: 'string', minLength: 8 },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['action'],
+                  properties: {
+                    action: { type: 'string', enum: ['invite', 'link_customer', 'order_create'] },
+                    email: { type: 'string', format: 'email' },
+                    amount_paise: { type: 'integer' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Mutation acknowledged' },
+            '402': { description: 'Insufficient credit / spend cap' },
+            '409': { description: 'Idempotency conflict' },
+          },
+        },
+      },
+      '/api/reseller/console': {
+        get: {
+          summary: 'Session reseller console (portal UI)',
+          tags: ['Reseller'],
+          responses: { '200': { description: 'Full console snapshot including catalog and API keys' } },
+        },
+        post: {
+          summary: 'Portal reseller actions: link, invite, mint_key, revoke_key, record_payout (staff)',
+          tags: ['Reseller'],
+          responses: { '200': { description: 'Action result' } },
+        },
+      },
+      '/api/platform/connectors': {
+        get: {
+          summary: 'Universal Connector Registry catalog (honest STATUS)',
+          tags: ['Platform'],
+          parameters: [
+            { name: 'health', in: 'query', schema: { type: 'string', enum: ['0', '1'] }, description: 'Staff-only health matrix when 1' },
+            { name: 'family', in: 'query', schema: { type: 'string' } },
+            { name: 'status', in: 'query', schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Connector manifests' } },
+        },
+      },
+      '/api/platform/sops': {
+        get: {
+          summary: 'List or fetch SOPs/runbooks (modular ops knowledge)',
+          tags: ['Platform', 'SOPs'],
+          parameters: [
+            { name: 'slug', in: 'query', schema: { type: 'string' } },
+            { name: 'category', in: 'query', schema: { type: 'string' } },
+            { name: 'audience', in: 'query', schema: { type: 'string' } },
+            { name: 'status', in: 'query', schema: { type: 'string' } },
+            { name: 'steps', in: 'query', schema: { type: 'string', enum: ['0', '1'] } },
+          ],
+          responses: { '200': { description: 'SOP list or single SOP with steps/formats' } },
+        },
+        post: {
+          summary: 'Staff: sync_registry or upsert SOP',
+          tags: ['Platform', 'SOPs'],
+          responses: { '200': { description: 'Sync or upsert result' }, '403': { description: 'Staff only' } },
+        },
+      },
+      '/api/cloud/vps': {
+        get: { summary: 'List or describe VPS inventory', tags: ['Compute'], responses: { '200': { description: 'VPS rows' } } },
+        post: { summary: 'VPS lifecycle mutations', tags: ['Compute'], responses: { '200': { description: 'Mutation result' } } },
+      },
+      '/api/cloud/tunnel': {
+        get: { summary: 'List tunnels', tags: ['Network'], responses: { '200': { description: 'Tunnel rows' } } },
+        post: { summary: 'Tunnel mutations', tags: ['Network'], responses: { '200': { description: 'Mutation result' } } },
+      },
+      '/api/cloud/kv': {
+        get: { summary: 'KV namespaces', tags: ['Data'], responses: { '200': { description: 'KV rows' } } },
+        post: { summary: 'KV mutations', tags: ['Data'], responses: { '200': { description: 'Mutation result' } } },
+      },
+      '/api/cloud/billing': {
+        get: { summary: 'Cloud billing summary', tags: ['Billing'], responses: { '200': { description: 'Billing payload' } } },
+      },
+      '/api/v1/analytics/sites': {
+        get: {
+          summary: 'List VaultAnalytics sites (first-party; not Mixpanel)',
+          tags: ['VaultAnalytics'],
+          responses: { '200': { description: 'Sites for signed-in user or staff' } },
+        },
+        post: {
+          summary: 'Create analytics site; returns write_key once',
+          tags: ['VaultAnalytics'],
+          responses: { '200': { description: 'Site + write_key' } },
+        },
+      },
+      '/api/v1/analytics/ingest': {
+        post: {
+          summary: 'Ingest product events with X-VaultAnalytics-Key',
+          tags: ['VaultAnalytics'],
+          parameters: [
+            { name: 'X-VaultAnalytics-Key', in: 'header', required: true, schema: { type: 'string' } },
+          ],
+          responses: { '200': { description: 'Ingested count' }, '401': { description: 'Invalid write key' } },
+        },
+      },
+      '/api/v1/analytics/query': {
+        get: {
+          summary: 'Query site summary (session)',
+          tags: ['VaultAnalytics'],
+          parameters: [
+            { name: 'site_id', in: 'query', required: true, schema: { type: 'string', format: 'uuid' } },
+            { name: 'since_hours', in: 'query', schema: { type: 'integer', default: 24 } },
+          ],
+          responses: { '200': { description: 'Event counts and top paths' } },
+        },
+      },
     },
     components: {
       securitySchemes: {
@@ -258,7 +394,7 @@ export async function GET() {
                 roles: { type: 'array', items: { type: 'string' } },
               },
             },
-            targetService: { type: 'string', enum: ['dns', 'compute', 'storage', 'database', 'ai_gateway', 'iam', 'network', 'billing'] },
+            targetService: { type: 'string', enum: ['dns', 'compute', 'storage', 'database', 'ai_gateway', 'iam', 'network', 'billing', 'reseller', 'platform'] },
             actionVerb: { type: 'string' },
             resourceUri: { type: 'string' },
             parameters: { type: 'object' },

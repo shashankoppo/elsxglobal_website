@@ -364,9 +364,9 @@ export default function VpsHostingPage() {
               <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
                 <Code className="h-5 w-5" />
               </div>
-              <h3 className="text-base font-semibold text-text-primary-v4 mb-2">REST API &amp; Terraform Provider</h3>
+              <h3 className="text-base font-semibold text-text-primary-v4 mb-2">REST API &amp; TypeScript SDK</h3>
               <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                Manage cloud lifecycles programmatically via our fully typed OpenAPI specs, official Go/Python SDKs, and certified HashiCorp Terraform provider.
+                Manage lifecycles via OpenAPI (`/api/openapi`) and the TypeScript `@vaulthost/sdk` (in-repo). Go, Python, and Terraform providers are not published yet.
               </p>
             </PanelCard>
 

@@ -40,6 +40,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [editingService, setEditingService] = useState<Record<string, unknown> | null>(null);
+  const [serviceQuery, setServiceQuery] = useState('');
+  const [serviceStatus, setServiceStatus] = useState('all');
   const [saving, setSaving] = useState(false);
   const [showManualModal, setShowManualModal] = useState(false);
   const [creatingManual, setCreatingManual] = useState(false);
@@ -186,16 +188,29 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
 
   const svcStatusColors: Record<string, string> = {
     active: 'text-green-600 bg-green-500/10', suspended: 'text-red-600 bg-red-500/10',
-    provisioning: 'text-blue-600 bg-blue-500/10', cancelled: 'text-muted-foreground bg-muted/20',
+    provisioning: 'text-blue-600 bg-blue-500/10', pending_provisioning: 'text-blue-600 bg-blue-500/10',
+    cancelled: 'text-muted-foreground bg-muted/20',
     stopped: 'text-amber-600 bg-amber-500/10', terminated: 'text-muted-foreground bg-muted/20',
   };
+
+  const needle = serviceQuery.trim().toLowerCase();
+  const visibleServices = services.filter((service) => {
+    if (serviceStatus !== 'all' && String(service.status || '') !== serviceStatus) return false;
+    if (!needle) return true;
+    const hay = [
+      service.plan_name, service.hostname, service.domain, service.ip_address, service.customer_email,
+      service.customer_user_id, service.user_id, service.order_id, service.id, service.status,
+      service.os_template, service.order_os, service.location, service.order_region, service.username,
+    ].map((part) => String(part || '').toLowerCase()).join(' ');
+    return hay.includes(needle);
+  });
 
   return (
     <div className="animate-fade-in space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border/50">
         <div>
           <h1 className="text-xl font-semibold text-foreground">Compute &amp; Dedicated Instances</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Manage automated &amp; manually provisioned servers, SSH credentials, power state, and access endpoints</p>
+          <p className="text-[13px] text-muted-foreground mt-1">Search the stored record, open a server to review every field, then edit or deliver credentials. The row in the database is the store.</p>
         </div>
         {!editingService && (
           <div className="flex items-center gap-2">
@@ -352,25 +367,54 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
       {editingService ? (
         <div className="rounded-lg bg-background border border-border shadow-sm animate-fade-in">
           <div className="flex items-center justify-between p-4 border-b border-border/50 bg-muted/10">
-            <h3 className="text-[14px] font-semibold text-foreground">Edit Instance Configuration</h3>
+            <h3 className="text-[14px] font-semibold text-foreground">Review and maintain this server</h3>
             <button onClick={() => setEditingService(null)} className="px-3 py-1.5 rounded-md bg-muted text-muted-foreground hover:text-foreground text-[12px] font-medium transition-colors">
               &larr; Back
             </button>
           </div>
           <div className="p-4">
-            <div className="mb-4 rounded-md border border-border bg-muted/10 p-3 text-[12px] grid sm:grid-cols-3 gap-3">
-              <div>
-                <p className="text-[10px] uppercase text-muted-foreground">Customer email</p>
-                <p>{(editingService.customer_email as string) || 'Not stored on the order'}</p>
+            <div className="mb-4 rounded-md border border-border bg-muted/10 p-3 text-[12px]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">Stored record</p>
+              <div className="grid sm:grid-cols-3 gap-3">
+                {(
+                  [
+                    ['Plan', String(editingService.plan_name || '')],
+                    ['Service id', String(editingService.id || '')],
+                    ['Customer', String(editingService.customer_email || 'Not stored on the order')],
+                    ['User id', String(editingService.customer_user_id || editingService.user_id || '')],
+                    ['Order', String(editingService.order_id || '')],
+                    ['Order status', String(editingService.order_status || '')],
+                    [
+                      'Billing',
+                      [editingService.order_billing_cycle, editingService.order_total != null ? `₹${Number(editingService.order_total).toLocaleString('en-IN')}` : '']
+                        .filter(Boolean)
+                        .join(' · '),
+                    ],
+                    ['Payment', String(editingService.order_payment || '')],
+                    ['OS', String(editingService.os_template || editingService.order_os || '')],
+                    ['Region', String(editingService.location || editingService.order_region || '')],
+                    ['Hostname', String(editingService.hostname || editingService.domain || editingService.order_domain || 'Not saved')],
+                    ['Static IPv4', String(editingService.ip_address || 'Not included — optional add-on')],
+                    ['IPv6', String(editingService.ipv6_address || 'Not saved')],
+                    ['SSH', [editingService.username || 'root', editingService.ssh_port || 22].join(' · port ')],
+                    ['Guacamole', String(editingService.web_console_url || 'lab.elsxglobal.com/guacamole')],
+                    [
+                      'Mode',
+                      [editingService.provisioning_mode, editingService.setup_status, editingService.status].filter(Boolean).join(' · '),
+                    ],
+                    ['Renews', editingService.renewal_date ? new Date(String(editingService.renewal_date)).toLocaleDateString('en-IN') : 'Not set'],
+                    ['Created', editingService.created_at ? new Date(String(editingService.created_at)).toLocaleString('en-IN') : ''],
+                  ] as Array<[string, string]>
+                ).map(([label, value]) => (
+                  <div key={label}>
+                    <p className="text-[10px] uppercase text-muted-foreground">{label}</p>
+                    <p className="font-mono break-all text-foreground">{value || '—'}</p>
+                  </div>
+                ))}
               </div>
-              <div>
-                <p className="text-[10px] uppercase text-muted-foreground">User id</p>
-                <p className="font-mono break-all">{String(editingService.customer_user_id || editingService.user_id || '—')}</p>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase text-muted-foreground">Order</p>
-                <p className="font-mono break-all">{String(editingService.order_id || '—')} {editingService.order_status ? `· ${editingService.order_status}` : ''}</p>
-              </div>
+              {editingService.manual_setup_notes ? (
+                <p className="mt-3 text-muted-foreground whitespace-pre-wrap">{String(editingService.manual_setup_notes)}</p>
+              ) : null}
             </div>
             <div className="grid sm:grid-cols-3 gap-4">
               <div>
@@ -409,7 +453,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 <input type="text" value={(editingService.os_template as string) || ''} onChange={(e) => setEditingService({ ...editingService, os_template: e.target.value })} placeholder="ubuntu-24.04" className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
               </div>
               <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">IPv4 Address</label>
+                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Static IPv4 (optional add-on)</label>
                 <input type="text" value={(editingService.ip_address as string) || ''} onChange={(e) => setEditingService({ ...editingService, ip_address: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
               </div>
               <div>
@@ -467,6 +511,26 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Server className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No instances provisioned yet. Click &quot;Provision Manual Server / Service&quot; above or approve an order.</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden animate-fade-in">
+          <div className="flex flex-wrap items-center gap-2 p-3 border-b border-border/50">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={serviceQuery}
+                onChange={(e) => setServiceQuery(e.target.value)}
+                placeholder="Search email, hostname, IP, order, user, OS, region..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px]"
+              />
+            </div>
+            <select value={serviceStatus} onChange={(e) => setServiceStatus(e.target.value)} className="bg-background border border-border rounded-md px-2 py-1.5 text-[12px]">
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="pending_provisioning">Pending provisioning</option>
+              <option value="stopped">Stopped</option>
+              <option value="suspended">Suspended</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+            <span className="text-[11px] text-muted-foreground">{visibleServices.length} of {services.length}</span>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -481,16 +545,22 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 </tr>
               </thead>
               <tbody className="text-[12px]">
-                {services.map((service) => {
+                {visibleServices.length === 0 && (
+                  <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">No server matches this search.</td></tr>
+                )}
+                {visibleServices.map((service) => {
                   const id = service.id as string;
                   const mode = (service.provisioning_mode as string) || 'automated';
                   return (
                     <tr key={id} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
                       <td className="px-4 py-2.5">
-                        <p className="font-medium text-foreground">{service.plan_name as string}</p>
-                        <p className="text-[11px] text-muted-foreground font-mono">
-                          {(service.hostname as string) || (service.domain as string) || 'No hostname'}
-                        </p>
+                        <button type="button" onClick={() => setEditingService(service)} className="text-left">
+                          <p className="font-medium text-foreground hover:underline">{service.plan_name as string}</p>
+                          <p className="text-[11px] text-muted-foreground font-mono">
+                            {(service.hostname as string) || (service.domain as string) || 'Hostname not saved'}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground">{String(service.os_template || service.order_os || '')}</p>
+                        </button>
                       </td>
                       <td className="px-4 py-2.5">
                         <p className="text-foreground">{(service.customer_email as string) || 'No email on the order'}</p>
@@ -499,7 +569,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                         </p>
                       </td>
                       <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
-                        <div>{(service.ip_address as string) || 'Unassigned IP'}</div>
+                        <div>{(service.ip_address as string) || 'No static IPv4'}</div>
                         <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-muted text-[9px] uppercase tracking-wider font-sans">
                           {mode}
                         </span>
@@ -568,6 +638,9 @@ export function UsersTab({
   onRefresh?: () => void;
 }) {
   const [usersList, setUsersList] = useState(initialUsers);
+  const [listLoading, setListLoading] = useState(initialUsers.length === 0);
+  const [listError, setListError] = useState<string | null>(null);
+  const [listMeta, setListMeta] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [detailUserId, setDetailUserId] = useState<string | null>(null);
@@ -585,9 +658,33 @@ export function UsersTab({
   } | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
+  const loadUsers = useCallback(async () => {
+    setListLoading(true);
+    setListError(null);
+    const res = await adminFetch('list-users');
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setListError((body as { error?: string }).error || `Failed to load users (${res.status})`);
+      setListLoading(false);
+      return;
+    }
+    const rows = (body as { users?: Record<string, unknown>[] }).users || [];
+    setUsersList(rows);
+    const meta = (body as { meta?: { source?: string; warning?: string | null; count?: number } }).meta;
+    if (meta?.warning) setListMeta(meta.warning);
+    else if (meta?.source) setListMeta(`${meta.count ?? rows.length} accounts · source ${meta.source}`);
+    else setListMeta(`${rows.length} accounts`);
+    setListLoading(false);
+  }, []);
+
   useEffect(() => {
-    setUsersList(initialUsers);
-  }, [initialUsers]);
+    if (initialUsers.length > 0) {
+      setUsersList(initialUsers);
+      setListLoading(false);
+      return;
+    }
+    void loadUsers();
+  }, [initialUsers, loadUsers]);
 
   const toast = (type: 'success' | 'error', message: string) => {
     if (showToast) showToast(type, message);
@@ -661,23 +758,47 @@ export function UsersTab({
           <p className="text-[13px] text-muted-foreground mt-1">
             Suspend, reset credentials, and inspect customer orders/services
           </p>
+          {listMeta && <p className="text-[11px] text-muted-foreground mt-1 font-mono">{listMeta}</p>}
         </div>
-        <div className="relative w-64">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter by email..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all"
-          />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => { void loadUsers(); onRefresh?.(); }}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px] hover:bg-muted/40"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${listLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+          <div className="relative w-64">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter by email..."
+              className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all"
+            />
+          </div>
         </div>
       </div>
 
-      {filteredUsers.length === 0 ? (
+      {listError && (
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400">
+          {listError}
+        </div>
+      )}
+
+      {listLoading ? (
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        </div>
+      ) : filteredUsers.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5">
           <Users className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
           <p className="text-[13px] text-muted-foreground">No registered users found.</p>
+          <p className="text-[11px] text-muted-foreground mt-2">
+            If accounts exist in GoTrue, check service role key and redeploy after this fix.
+          </p>
         </div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">

@@ -302,6 +302,87 @@ export const VAULTHOST_MCP_TOOLS: McpToolDefinition[] = [
       required: ['namespaceId', 'action'],
     },
   },
+  // 13. vaulthost_reseller_console
+  {
+    name: 'vaulthost_reseller_console',
+    description:
+      'Reseller dual-track console: snapshot, invite/link customers, export ledger. Mutations require Idempotency-Key via HTTP; MCP routes through Action Gateway with spend-tier escalation.',
+    riskTier: 1,
+    targetService: 'reseller',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['snapshot', 'invite', 'link_customer', 'export_ledger', 'list_catalog'],
+          description: 'Reseller operation',
+        },
+        email: { type: 'string', description: 'Customer email for invite or link' },
+        amount_paise: {
+          type: 'number',
+          description: 'Optional order amount for tier escalation when creating spend intents',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  // 14. vaulthost_connectors_list
+  {
+    name: 'vaulthost_connectors_list',
+    description:
+      'List Universal Connector Registry entries (Proxmox, Hestia, VaultAnalytics, ISP stubs) with honest STATUS — Mixpanel is excluded (competitor); RHEL stays later until real.',
+    riskTier: 0,
+    targetService: 'platform',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['list', 'get'],
+          description: 'list all or get one by id',
+          default: 'list',
+        },
+        connectorId: { type: 'string', description: 'Connector id when action=get' },
+        family: {
+          type: 'string',
+          enum: ['hypervisor', 'panel', 'os_fleet', 'analytics', 'isp', 'observability', 'payment', 'dns', 'storage'],
+          description: 'Optional family filter',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  // 15. vaulthost_sop_runbook
+  {
+    name: 'vaulthost_sop_runbook',
+    description:
+      'List or fetch platform SOPs/runbooks (steps, human gates, KB links, format templates). Read-only for agents; mutations are staff HTTP only.',
+    riskTier: 0,
+    targetService: 'platform',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['list', 'get'],
+          description: 'list SOPs or get by slug',
+          default: 'list',
+        },
+        slug: { type: 'string', description: 'SOP slug when action=get' },
+        category: {
+          type: 'string',
+          enum: ['ops', 'security', 'billing', 'reseller', 'fulfillment', 'incident', 'ai', 'connector', 'compliance'],
+          description: 'Optional SOP category filter',
+        },
+        audience: {
+          type: 'string',
+          enum: ['staff', 'reseller', 'customer', 'partner', 'public'],
+          description: 'Optional audience filter',
+        },
+      },
+      required: ['action'],
+    },
+  },
 ];
 
 export interface McpCallContext {

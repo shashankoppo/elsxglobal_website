@@ -208,4 +208,16 @@ export class PterodactylAdapter implements ProvisioningAdapter {
       return { success: false, error: error instanceof Error ? error.message : 'terminate failed' };
     }
   }
+
+  async restartService(serviceId: string): Promise<{ success: boolean; error?: string }> {
+    return this.startService(serviceId);
+  }
+
+  async snapshotService(): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: 'Pterodactyl snapshots require Wings backup API — not wired in this adapter' };
+  }
+
+  async getMetrics(): Promise<{ success: boolean; error?: string }> {
+    return { success: false, error: 'Pterodactyl live metrics use the client API — not wired in application adapter' };
+  }
 }

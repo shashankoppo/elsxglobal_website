@@ -1,0 +1,131 @@
+/**
+ * Single source of truth for admin navigation + Backend desk modules.
+ * layout-client maps `id` → Lucide icons; overview/backend use manages text.
+ */
+
+export type AdminNavItem = {
+  id: string;
+  href: string;
+  label: string;
+  manages: string;
+  /** Show numeric badge slot (filled live in layout). */
+  badgeable?: boolean;
+};
+
+export type AdminNavSection = {
+  title: string;
+  items: AdminNavItem[];
+};
+
+export const ADMIN_NAV: AdminNavSection[] = [
+  {
+    title: 'Main',
+    items: [
+      { id: 'overview', href: '/admin/overview/', label: 'Overview', manages: 'Live metrics and module desk' },
+      { id: 'backend', href: '/admin/backend/', label: 'Backend', manages: 'Full operating desk by area' },
+      { id: 'orders', href: '/admin/orders/', label: 'Orders', manages: 'Approve, provision, and refund purchases', badgeable: true },
+      { id: 'services', href: '/admin/services/', label: 'Services', manages: 'Provisioned servers and credential delivery', badgeable: true },
+      {
+        id: 'hosting-power',
+        href: '/admin/hosting-power/',
+        label: 'Service power ops',
+        manages: 'Adapter-backed start/stop/restart/snapshot/terminate (Proxmox/Hestia/Ptero/Cyber)',
+      },
+    ],
+  },
+  {
+    title: 'Execution Plane & AI Safety',
+    items: [
+      { id: 'approval-queue', href: '/admin/approval-queue/', label: 'Tier 3 Approvals', manages: 'Dual-control queue for critical actions', badgeable: true },
+      { id: 'actions', href: '/admin/actions/', label: 'Audit Trail & Gateway', manages: 'Action gateway trail and intent tests' },
+      { id: 'connectors', href: '/admin/connectors/', label: 'Connector registry', manages: 'Universal connector registry + health' },
+      { id: 'sops', href: '/admin/sops/', label: 'SOPs & runbooks', manages: 'Platform runbooks synced to registry + DB' },
+      { id: 'terminal', href: '/admin/terminal/', label: 'System terminal', manages: 'Audited health, mail, console, and API commands' },
+    ],
+  },
+  {
+    title: 'Compute & Edge',
+    items: [
+      { id: 'workers', href: '/admin/workers/', label: 'Edge Workers', manages: 'Inventory of edge workers (DB rows only)' },
+      { id: 'pages', href: '/admin/pages/', label: 'VaultPages', manages: 'Inventory of hosted sites' },
+      { id: 'containers', href: '/admin/containers/', label: 'Containers', manages: 'Inventory of container workloads' },
+      { id: 'tunnels', href: '/admin/tunnels/', label: 'VaultTunnels', manages: 'Inventory of private ingress tunnels' },
+    ],
+  },
+  {
+    title: 'Data & Network',
+    items: [
+      { id: 'storage', href: '/admin/storage/', label: 'VaultR2 Storage', manages: 'Inventory of object storage namespaces' },
+      { id: 'databases', href: '/admin/databases/', label: 'Managed DB', manages: 'Inventory of managed database instances' },
+      { id: 'kv', href: '/admin/kv/', label: 'VaultKV', manages: 'Inventory of key-value namespaces' },
+      { id: 'queues', href: '/admin/queues/', label: 'VaultQueues', manages: 'Inventory of message queues' },
+      { id: 'dns', href: '/admin/dns/', label: 'DNS Zones', manages: 'Inventory of DNS zones' },
+      { id: 'dns-records', href: '/admin/dns-records/', label: 'DNS Records', manages: 'Inventory of DNS records' },
+      {
+        id: 'subdomains',
+        href: '/admin/subdomains/',
+        label: 'Platform subdomains',
+        manages: 'Canonical portal/api/admin hosts + DNS inventory for elsxglobal.com',
+      },
+    ],
+  },
+  {
+    title: 'AI & Security',
+    items: [
+      { id: 'ai-governance', href: '/admin/ai-governance/', label: 'AI Gateway', manages: 'Inventory of AI gateway providers' },
+      {
+        id: 'analytics',
+        href: '/admin/analytics/',
+        label: 'VaultAnalytics',
+        manages: 'First-party product analytics sites and event counts',
+      },
+      {
+        id: 'security',
+        href: '/admin/security/',
+        label: 'Security rules',
+        manages: 'Account security rule dump — not a live edge WAF console',
+      },
+      { id: 'cloud', href: '/admin/cloud/', label: 'Fleet Overview', manages: 'Live resource counts across cloud products' },
+    ],
+  },
+  {
+    title: 'Catalog',
+    items: [
+      { id: 'plans', href: '/admin/plans/', label: 'Hosting Plans', manages: 'Catalog prices and features' },
+      { id: 'addons', href: '/admin/addons/', label: 'Add-ons', manages: 'Optional products' },
+      { id: 'coupons', href: '/admin/coupons/', label: 'Coupons', manages: 'Discount codes' },
+    ],
+  },
+  {
+    title: 'Customers',
+    items: [
+      { id: 'users', href: '/admin/users/', label: 'Users', manages: 'Customers, roles, suspend, password reset' },
+      { id: 'lifecycle', href: '/admin/lifecycle/', label: 'Customer lifecycle', manages: 'Where each customer is in the journey' },
+      { id: 'iam', href: '/admin/iam/', label: 'Identity & PAM', manages: 'Entity access and time-boxed privilege' },
+      { id: 'tickets', href: '/admin/tickets/', label: 'Support', manages: 'Tickets and replies', badgeable: true },
+      { id: 'invoices', href: '/admin/invoices/', label: 'Invoices', manages: 'Invoice status and GST source rows', badgeable: true },
+    ],
+  },
+  {
+    title: 'Finance',
+    items: [
+      { id: 'billing', href: '/admin/billing/', label: 'Billing & Resellers', manages: 'Subscriptions, credits, resellers, tax export' },
+      { id: 'partners', href: '/admin/partners/', label: 'Partner applications', manages: 'Reseller, infra, and delivery applications' },
+      { id: 'payments', href: '/admin/payments/', label: 'Transactions', manages: 'Payment records' },
+      { id: 'leads', href: '/admin/leads/', label: 'Leads', manages: 'Inbound sales leads (local table — not a live Odoo pull)' },
+    ],
+  },
+  {
+    title: 'System',
+    items: [
+      { id: 'activity', href: '/admin/activity/', label: 'Ops Activity Log', manages: 'Staff actions' },
+      { id: 'emails', href: '/admin/emails/', label: 'Email Log', manages: 'Mail that the app attempted to send' },
+      { id: 'settings-payment', href: '/admin/settings-payment/', label: 'Payment Settings', manages: 'Razorpay keys and webhook secret' },
+      { id: 'settings-provisioning', href: '/admin/settings-provisioning/', label: 'Provisioning', manages: 'Panel and hypervisor credentials' },
+      { id: 'settings-integrations', href: '/admin/settings-integrations/', label: 'Integrations', manages: 'Third-party connection values' },
+      { id: 'settings-nodes', href: '/admin/settings-nodes/', label: 'Nodes & Servers', manages: 'Hypervisors and connection tests' },
+      { id: 'settings-site', href: '/admin/settings-site/', label: 'Site Settings', manages: 'Organization profile and purchase switch' },
+      { id: 'settings-platform', href: '/admin/settings-platform/', label: 'Email & API', manages: 'SMTP, PostgREST reload, console URL' },
+    ],
+  },
+];

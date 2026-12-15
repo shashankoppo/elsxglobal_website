@@ -44,7 +44,9 @@ export type TargetService =
   | 'ai_gateway' 
   | 'network' 
   | 'billing' 
-  | 'iam';
+  | 'iam'
+  | 'reseller'
+  | 'platform';
 
 /**
  * Core interface representing a planned action emitted by an AI agent or user.
@@ -66,7 +68,7 @@ export interface ActionIntent {
 export const ActionIntentSchema = z.object({
   intentId: z.string().uuid(),
   actor: ActionActorSchema,
-  targetService: z.enum(['compute', 'storage', 'database', 'dns', 'ai_gateway', 'network', 'billing', 'iam']),
+  targetService: z.enum(['compute', 'storage', 'database', 'dns', 'ai_gateway', 'network', 'billing', 'iam', 'reseller', 'platform']),
   actionVerb: z.string().min(1),
   resourceUri: z.string().min(1),
   parameters: z.record(z.unknown()),
@@ -100,6 +102,13 @@ export interface ApprovalRequest {
   status: 'pending_staff_approval' | 'approved' | 'rejected' | 'expired';
   diff: DiffPreview;
   requestedAt: string;
+  /** First staff signer (Tier 3 dual-control). */
+  approver1Id?: string;
+  approver1At?: string;
+  /** Second distinct staff signer — required before execute. */
+  approver2Id?: string;
+  approver2At?: string;
+  /** @deprecated Prefer approver1Id — kept for older UI. */
   approvedBy?: string;
   approvedAt?: string;
   rejectionReason?: string;

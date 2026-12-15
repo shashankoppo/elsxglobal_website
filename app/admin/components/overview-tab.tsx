@@ -66,10 +66,31 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
   };
 
   const statCards = [
-    { label: 'Total Revenue', value: stats ? `Rs ${stats.totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : 'Rs 0', icon: DollarSign, color: '#10b981', bg: 'rgba(16,185,129,0.1)', trend: stats?.revenueTrend !== undefined ? `${stats.revenueTrend >= 0 ? '+' : ''}${stats.revenueTrend.toFixed(1)}%` : '+0%' },
-    { label: 'Total Orders', value: stats?.totalOrders ?? '0', icon: ShoppingCart, color: '#0ea5e9', bg: 'rgba(14,165,233,0.1)', trend: stats?.ordersTrend !== undefined ? `${stats.ordersTrend >= 0 ? '+' : ''}${stats.ordersTrend.toFixed(1)}%` : '+0%' },
-    { label: 'Active Services', value: stats?.activeServices ?? '0', icon: Server, color: '#10b981', bg: 'rgba(16,185,129,0.1)', trend: 'Running' },
-    { label: 'Pending Orders', value: stats?.pendingOrders ?? '0', icon: CreditCard, color: '#f59e0b', bg: 'rgba(245,158,11,0.1)', trend: stats?.pendingOrders ? 'Needs attention' : 'All clear' },
+    {
+      label: 'Total Revenue',
+      value: stats ? `Rs ${stats.totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—',
+      icon: DollarSign,
+      color: '#10b981',
+      bg: 'rgba(16,185,129,0.1)',
+      trend: stats?.revenueTrend !== undefined ? `${stats.revenueTrend >= 0 ? '+' : ''}${stats.revenueTrend.toFixed(1)}% WoW` : 'live',
+    },
+    {
+      label: 'Total Orders',
+      value: stats?.totalOrders ?? '—',
+      icon: ShoppingCart,
+      color: '#0ea5e9',
+      bg: 'rgba(14,165,233,0.1)',
+      trend: stats?.ordersTrend !== undefined ? `${stats.ordersTrend >= 0 ? '+' : ''}${stats.ordersTrend.toFixed(1)}% WoW` : 'live',
+    },
+    { label: 'Active Services', value: stats?.activeServices ?? '—', icon: Server, color: '#10b981', bg: 'rgba(16,185,129,0.1)', trend: 'DB count' },
+    {
+      label: 'Pending Orders',
+      value: stats?.pendingOrders ?? '—',
+      icon: CreditCard,
+      color: '#f59e0b',
+      bg: 'rgba(245,158,11,0.1)',
+      trend: stats?.pendingOrders ? 'Needs attention' : 'All clear',
+    },
   ];
 
   const secondaryCards = [
@@ -146,8 +167,18 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
             </div>
             <div className="flex items-end justify-between">
               <span className="text-2xl font-semibold tracking-tight text-foreground">{stat.value}</span>
-              <div className={`flex items-center gap-1 text-[11px] font-medium ${stat.trend.startsWith('+') || ['All clear', 'Running'].includes(stat.trend) ? 'text-green-500' : stat.trend.startsWith('-') ? 'text-red-500' : 'text-amber-500'}`}>
-                {stat.trend.startsWith('+') || ['All clear', 'Running'].includes(stat.trend) ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+              <div
+                className={`flex items-center gap-1 text-[11px] font-medium ${
+                  stat.trend.startsWith('-')
+                    ? 'text-red-500'
+                    : ['All clear', 'live', 'DB count'].includes(stat.trend) ||
+                        stat.trend.startsWith('+') ||
+                        (stat.trend.endsWith('WoW') && !stat.trend.startsWith('-'))
+                      ? 'text-muted-foreground'
+                      : 'text-amber-500'
+                }`}
+              >
+                {stat.trend.startsWith('-') ? <TrendingDown className="h-3 w-3" /> : null}
                 {stat.trend}
               </div>
             </div>

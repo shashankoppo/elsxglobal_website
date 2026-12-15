@@ -195,6 +195,17 @@ write_json_summary() {
   $JSON_OUTPUT && echo "$json" || true
 }
 
+notify_ops_webhook() {
+  # Optional thin alert — set OPS_ALERT_WEBHOOK (Slack/Discord/generic POST). No paging product.
+  local webhook="${OPS_ALERT_WEBHOOK:-}"
+  [[ -z "$webhook" ]] && return 0
+  [[ "$OVERALL_STATUS" != "critical" && "$OVERALL_STATUS" != "degraded" ]] && return 0
+  local payload
+  payload=$(printf '{"text":"ELSxGlobal health %s at %s","status":"%s","host":"%s"}' \
+    "$OVERALL_STATUS" "$TIMESTAMP" "$OVERALL_STATUS" "$(hostname 2>/dev/null || echo unknown)")
+  curl -sS -m 5 -X POST -H 'Content-Type: application/json' -d "$payload" "$webhook" >/dev/null 2>&1 || true
+}
+
 $QUIET || header "ELSxGlobal Health Monitor — ${TIMESTAMP}"
 check_containers
 check_app_http
@@ -202,6 +213,7 @@ check_disk
 check_memory
 check_backups
 write_json_summary
+notify_ops_webhook
 
 case "$OVERALL_STATUS" in
   healthy)  $QUIET || ok "Overall status: HEALTHY"; exit 0 ;;

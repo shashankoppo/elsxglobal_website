@@ -1,131 +1,561 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+
+type Tab =
+  | 'overview'
+  | 'customers'
+  | 'orders'
+  | 'services'
+  | 'catalog'
+  | 'ledger'
+  | 'keys'
+  | 'audit'
+  | 'docs';
 
 type Reseller = {
   company_name: string;
   margin_percent: number;
   credit_limit_paise: number;
+  credit_used_paise: number;
+  commission_payable_paise: number;
   balance_paise: number;
   status: string;
   jurisdiction?: string | null;
   gst_number?: string | null;
   tax_id?: string | null;
+  settlement_mode?: string;
+  allow_commission_offset?: boolean;
 };
 
-type Customer = { id: string; customer_user_id: string; created_at: string };
-type Order = { id: string; user_id: string; plan_name: string; status: string; total: number; currency?: string };
-type Payout = { id: string; amount_paise: number; status: string; note: string; created_at: string };
+type Snap = {
+  reseller: Reseller | null;
+  customers: Array<{ id: string; customer_user_id: string; created_at: string }>;
+  orders: Array<{ id: string; user_id: string; plan_name: string; status: string; total: number }>;
+  services: Array<{
+    id: string;
+    plan_name: string | null;
+    status: string;
+    hostname: string | null;
+    location: string | null;
+    renewal_date: string | null;
+  }>;
+  ledger: Array<{
+    id: string;
+    account_type: string;
+    entry_type: string;
+    amount_paise: number;
+    reference_type: string | null;
+    reference_id: string | null;
+    created_at: string;
+  }>;
+  payouts: Array<{
+    id: string;
+    amount_paise: number;
+    gross_paise?: number;
+    tds_paise?: number;
+    gst_paise?: number;
+    net_paid_paise?: number;
+    bank_utr?: string | null;
+    note: string;
+    created_at: string;
+  }>;
+  invites: Array<{ id: string; email: string; expires_at: string; accepted_user_id: string | null }>;
+  apiKeys: Array<{
+    id: string;
+    name: string;
+    key_prefix: string;
+    scopes: string[] | null;
+    max_order_paise: number | null;
+    daily_spend_cap_paise: number | null;
+    daily_spend_used_paise: number | null;
+    is_active: boolean;
+    created_at: string;
+  }>;
+  catalog: {
+    margin_percent: number;
+    note: string;
+    plans: Array<{
+      id: string;
+      name: string;
+      category: string;
+      price_monthly_paise: number;
+      price_annual_paise: number | null;
+      short_description: string;
+      features: string[];
+    }>;
+  } | null;
+  audit: Array<Record<string, unknown>>;
+  blocked?: boolean;
+};
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'customers', label: 'Customers' },
+  { id: 'orders', label: 'Orders' },
+  { id: 'services', label: 'Services' },
+  { id: 'catalog', label: 'Catalog' },
+  { id: 'ledger', label: 'Ledger' },
+  { id: 'keys', label: 'API keys' },
+  { id: 'audit', label: 'Audit' },
+  { id: 'docs', label: 'Docs' },
+];
 
 export default function ResellerConsolePage() {
-  const [reseller, setReseller] = useState<Reseller | null | undefined>(undefined);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [payouts, setPayouts] = useState<Payout[]>([]);
-  const [blocked, setBlocked] = useState(false);
-  const [email, setEmail] = useState('');
+  const [tab, setTab] = useState<Tab>('overview');
+  const [snap, setSnap] = useState<Snap | null | undefined>(undefined);
   const [msg, setMsg] = useState('');
+  const [email, setEmail] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteToken, setInviteToken] = useState('');
+  const [keyName, setKeyName] = useState('Partner API');
+  const [keyKind, setKeyKind] = useState<'read' | 'provision' | 'billing'>('read');
+  const [maxOrderInr, setMaxOrderInr] = useState('');
+  const [dailyCapInr, setDailyCapInr] = useState('');
+  const [mintedKey, setMintedKey] = useState('');
 
-  async function load() {
+  const load = useCallback(async () => {
     const res = await fetch('/api/reseller/console');
     const json = await res.json();
-    setReseller(json.reseller ?? null);
-    setCustomers(json.customers || []);
-    setOrders(json.orders || []);
-    setPayouts(json.payouts || []);
-    setBlocked(Boolean(json.blocked));
-  }
+    if (!json.reseller) {
+      setSnap({ reseller: null } as Snap);
+      return;
+    }
+    setSnap(json as Snap);
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  async function linkCustomer(e: React.FormEvent) {
-    e.preventDefault();
+  async function post(body: Record<string, unknown>) {
     setMsg('');
     const res = await fetch('/api/reseller/console', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify(body),
     });
     const json = await res.json().catch(() => ({}));
-    setMsg(res.ok ? 'Customer linked' : json.error || 'Link failed');
-    if (res.ok) {
-      setEmail('');
-      load();
+    if (!res.ok) {
+      setMsg(json.detail || json.error || 'Request failed');
+      return null;
     }
+    return json;
   }
 
-  if (reseller === undefined) return <p className="text-sm text-muted-foreground">Loading reseller console…</p>;
+  if (snap === undefined) {
+    return <p className="text-sm text-muted-foreground">Loading reseller console…</p>;
+  }
 
-  if (!reseller) {
+  if (!snap?.reseller) {
     return (
       <div className="max-w-xl space-y-3">
         <h1 className="text-2xl font-semibold">Reseller console</h1>
         <p className="text-sm text-muted-foreground">
-          This login is not an authorized reseller. Apply as a reseller, then a master admin must authorize the account.
+          This login is not an authorized reseller. Apply under Partner programs, then a master admin must authorize the
+          account in Billing.
         </p>
-        <Link href="/portal/partners" className="text-sm text-signal">Open partner programs</Link>
+        <div className="flex flex-wrap gap-3 text-sm">
+          <Link href="/portal/partners" className="text-signal">
+            Partner programs
+          </Link>
+          <Link href="/vaulthost/kb/reseller-console-guide" className="text-signal">
+            Reseller KB guide
+          </Link>
+        </div>
       </div>
     );
   }
 
+  const r = snap.reseller;
+  const blocked = Boolean(snap.blocked);
   const inr = (paise: number) => `₹${(Number(paise || 0) / 100).toLocaleString('en-IN')}`;
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">{reseller.company_name}</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Status {reseller.status} · margin {reseller.margin_percent}% · credit {inr(reseller.credit_limit_paise)} · balance {inr(reseller.balance_paise)}
+    <div className="max-w-5xl space-y-6">
+      <header className="space-y-1">
+        <h1 className="text-2xl font-semibold">{r.company_name}</h1>
+        <p className="text-sm text-muted-foreground">
+          {r.status} · margin {r.margin_percent}% · {r.settlement_mode || 'commission_payout'} · GSTIN{' '}
+          {r.gst_number || r.tax_id || 'missing'}
         </p>
-        <p className="text-xs text-muted-foreground mt-1">
-          Tax {reseller.jurisdiction || 'IN'} · {reseller.gst_number || reseller.tax_id || 'missing'}
-        </p>
-      </div>
+      </header>
+
       {blocked && (
-        <p className="text-sm text-amber-400">This reseller account is not active. Customer linking is closed until staff set it active.</p>
+        <p className="text-sm text-amber-400">Account not active — mutations are closed until staff reactivate.</p>
       )}
-      <form onSubmit={linkCustomer} className="flex flex-wrap gap-2">
-        <input
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Existing customer email"
-          className="rounded border border-border bg-background px-3 py-2 text-sm"
-          disabled={blocked}
-        />
-        <button type="submit" disabled={blocked} className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black disabled:opacity-50">
-          Link customer
-        </button>
-      </form>
-      {msg && <p className="text-sm">{msg}</p>}
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold">Customers ({customers.length})</h2>
-        {customers.map((c) => (
-          <p key={c.id} className="text-xs font-mono">{c.customer_user_id}</p>
+      {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+      {inviteToken && (
+        <p className="text-xs break-all rounded border border-border bg-muted/30 p-2">Invite token: {inviteToken}</p>
+      )}
+      {mintedKey && (
+        <p className="text-xs break-all rounded border border-amber-500/40 bg-amber-500/10 p-2">
+          New API key (copy once): {mintedKey}
+        </p>
+      )}
+
+      <nav className="flex flex-wrap gap-1 border-b border-border pb-2">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={`rounded px-3 py-1.5 text-sm ${
+              tab === t.id ? 'bg-signal text-black font-semibold' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {t.label}
+          </button>
         ))}
-        {customers.length === 0 && <p className="text-sm text-muted-foreground">No linked customers yet.</p>}
-      </section>
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold">Their orders</h2>
-        {orders.map((o) => (
-          <p key={o.id} className="text-sm">
-            {o.plan_name} · {o.status} · {o.currency || 'INR'} {Number(o.total || 0).toLocaleString('en-IN')}
+      </nav>
+
+      {tab === 'overview' && (
+        <section className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded border border-border p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Commission payable</p>
+              <p className="text-2xl font-semibold mt-1">{inr(r.commission_payable_paise ?? 0)}</p>
+              <p className="text-xs text-muted-foreground mt-1">Platform liability to you (ledger SSOT)</p>
+            </div>
+            <div className="rounded border border-border p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Credit used / limit</p>
+              <p className="text-2xl font-semibold mt-1">
+                {inr(r.credit_used_paise ?? 0)} / {inr(r.credit_limit_paise)}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">Receivable from you for credit-funded orders</p>
+            </div>
+          </div>
+          <ul className="text-sm text-muted-foreground space-y-1">
+            <li>{snap.customers?.length || 0} linked customers · {snap.orders?.length || 0} orders · {snap.services?.length || 0} services</li>
+            <li>{snap.apiKeys?.filter((k) => k.is_active).length || 0} active API keys · {snap.ledger?.length || 0} ledger rows loaded</li>
+            <li>
+              Partner API: <code className="text-foreground">GET/POST /api/v1/reseller</code> with{' '}
+              <code className="text-foreground">Idempotency-Key</code>
+            </li>
+          </ul>
+        </section>
+      )}
+
+      {tab === 'customers' && (
+        <section className="space-y-4">
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const json = await post({ email });
+              if (json) {
+                setMsg('Customer linked');
+                setEmail('');
+                load();
+              }
+            }}
+          >
+            <input
+              type="email"
+              required
+              disabled={blocked}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Existing portal email"
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+            />
+            <button type="submit" disabled={blocked} className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black disabled:opacity-50">
+              Link customer
+            </button>
+          </form>
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const json = await post({ action: 'invite', email: inviteEmail });
+              if (json) {
+                setInviteEmail('');
+                setInviteToken(json.token || '');
+                setMsg('Invite created');
+                load();
+              }
+            }}
+          >
+            <input
+              type="email"
+              required
+              disabled={blocked}
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="Invite email"
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+            />
+            <button type="submit" disabled={blocked} className="rounded border border-border px-3 py-2 text-sm disabled:opacity-50">
+              Create invite
+            </button>
+          </form>
+          <div>
+            <h3 className="text-sm font-medium mb-2">Linked</h3>
+            <ul className="text-sm space-y-1">
+              {(snap.customers || []).map((c) => (
+                <li key={c.id} className="font-mono text-xs text-muted-foreground">
+                  {c.customer_user_id} · {new Date(c.created_at).toLocaleDateString('en-IN')}
+                </li>
+              ))}
+              {!snap.customers?.length && <li className="text-muted-foreground">None yet.</li>}
+            </ul>
+          </div>
+          <div>
+            <h3 className="text-sm font-medium mb-2">Invites</h3>
+            <ul className="text-sm space-y-1">
+              {(snap.invites || []).map((i) => (
+                <li key={i.id} className="text-xs text-muted-foreground">
+                  {i.email} · expires {new Date(i.expires_at).toLocaleString('en-IN')}
+                  {i.accepted_user_id ? ' · accepted' : ''}
+                </li>
+              ))}
+              {!snap.invites?.length && <li className="text-muted-foreground">No open invites.</li>}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {tab === 'orders' && (
+        <section>
+          <ul className="text-sm space-y-2">
+            {(snap.orders || []).map((o) => (
+              <li key={o.id} className="border-b border-border/50 pb-2">
+                <span className="font-medium">{o.plan_name || 'Plan'}</span> · {o.status} · ₹
+                {Number(o.total || 0).toLocaleString('en-IN')} · <span className="font-mono text-xs">{o.id.slice(0, 8)}</span>
+              </li>
+            ))}
+            {!snap.orders?.length && <li className="text-muted-foreground">No attributed orders.</li>}
+          </ul>
+        </section>
+      )}
+
+      {tab === 'services' && (
+        <section>
+          <ul className="text-sm space-y-2">
+            {(snap.services || []).map((s) => (
+              <li key={s.id} className="border-b border-border/50 pb-2">
+                <span className="font-medium">{s.plan_name || 'Service'}</span> · {s.status} · {s.hostname || 'no hostname'} ·{' '}
+                {s.location || '—'}
+                {s.renewal_date ? ` · renews ${String(s.renewal_date).slice(0, 10)}` : ''}
+              </li>
+            ))}
+            {!snap.services?.length && <li className="text-muted-foreground">No services in subtree.</li>}
+          </ul>
+        </section>
+      )}
+
+      {tab === 'catalog' && (
+        <section className="space-y-3">
+          <p className="text-sm text-muted-foreground">{snap.catalog?.note}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(snap.catalog?.plans || []).slice(0, 24).map((p) => (
+              <div key={p.id} className="rounded border border-border p-3 text-sm">
+                <p className="font-medium">{p.name}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {p.category} · {p.id}
+                </p>
+                <p className="mt-2 font-mono text-signal">{inr(p.price_monthly_paise)}/mo</p>
+                {p.price_annual_paise != null && (
+                  <p className="font-mono text-xs text-muted-foreground">{inr(p.price_annual_paise)}/yr</p>
+                )}
+                <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{p.short_description}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {tab === 'ledger' && (
+        <section className="space-y-4">
+          <div className="flex justify-between items-center">
+            <h2 className="text-lg font-medium">Ledger</h2>
+            <a href="/api/reseller/console?export=ledger" className="text-sm text-signal">
+              Export CSV
+            </a>
+          </div>
+          <ul className="text-xs font-mono space-y-1 max-h-80 overflow-auto">
+            {(snap.ledger || []).map((e) => (
+              <li key={e.id}>
+                {e.account_type}/{e.entry_type} · {inr(e.amount_paise)} · {e.reference_type || '—'}{' '}
+                {e.reference_id?.slice(0, 8) || ''} · {new Date(e.created_at).toLocaleString('en-IN')}
+              </li>
+            ))}
+            {!snap.ledger?.length && <li className="text-muted-foreground font-sans">Empty ledger.</li>}
+          </ul>
+          <h3 className="text-sm font-medium">Payouts (GST / TDS)</h3>
+          <ul className="text-sm space-y-2">
+            {(snap.payouts || []).map((p) => (
+              <li key={p.id} className="border-b border-border/50 pb-2">
+                Gross {inr(p.gross_paise ?? p.amount_paise)} · TDS {inr(p.tds_paise || 0)} · GST {inr(p.gst_paise || 0)} · Net{' '}
+                {inr(p.net_paid_paise ?? p.amount_paise)}
+                {p.bank_utr ? ` · UTR ${p.bank_utr}` : ' · UTR pending'}
+                <span className="block text-xs text-muted-foreground">{p.note}</span>
+              </li>
+            ))}
+            {!snap.payouts?.length && <li className="text-muted-foreground">No payouts recorded.</li>}
+          </ul>
+        </section>
+      )}
+
+      {tab === 'keys' && (
+        <section className="space-y-4">
+          <form
+            className="grid gap-2 sm:grid-cols-2 max-w-xl"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setMintedKey('');
+              const json = await post({
+                action: 'mint_key',
+                name: keyName,
+                kind: keyKind,
+                maxOrderPaise: maxOrderInr ? Math.round(Number(maxOrderInr) * 100) : null,
+                dailySpendCapPaise: dailyCapInr ? Math.round(Number(dailyCapInr) * 100) : null,
+              });
+              if (json?.apiKey) {
+                setMintedKey(json.apiKey);
+                setMsg('API key minted — copy it now');
+                load();
+              }
+            }}
+          >
+            <input
+              value={keyName}
+              onChange={(e) => setKeyName(e.target.value)}
+              placeholder="Key name"
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+              disabled={blocked}
+            />
+            <select
+              value={keyKind}
+              onChange={(e) => setKeyKind(e.target.value as typeof keyKind)}
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+              disabled={blocked}
+            >
+              <option value="read">read</option>
+              <option value="provision">provision</option>
+              <option value="billing">billing</option>
+            </select>
+            <input
+              value={maxOrderInr}
+              onChange={(e) => setMaxOrderInr(e.target.value)}
+              placeholder="Max order ₹ (optional)"
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+              disabled={blocked}
+            />
+            <input
+              value={dailyCapInr}
+              onChange={(e) => setDailyCapInr(e.target.value)}
+              placeholder="Daily spend cap ₹ (optional)"
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+              disabled={blocked}
+            />
+            <button
+              type="submit"
+              disabled={blocked}
+              className="sm:col-span-2 rounded bg-signal px-3 py-2 text-sm font-semibold text-black disabled:opacity-50"
+            >
+              Mint key
+            </button>
+          </form>
+          <ul className="text-sm space-y-2">
+            {(snap.apiKeys || []).map((k) => (
+              <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2">
+                <div>
+                  <p className="font-medium">
+                    {k.name} · <span className="font-mono text-xs">{k.key_prefix}…</span>
+                    {!k.is_active && <span className="text-rose-400"> (revoked)</span>}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {(k.scopes || []).join(', ') || 'no scopes'} · max order{' '}
+                    {k.max_order_paise != null ? inr(k.max_order_paise) : '—'} · daily{' '}
+                    {k.daily_spend_cap_paise != null
+                      ? `${inr(k.daily_spend_used_paise || 0)} / ${inr(k.daily_spend_cap_paise)}`
+                      : '—'}
+                  </p>
+                </div>
+                {k.is_active && (
+                  <button
+                    type="button"
+                    disabled={blocked}
+                    className="text-xs text-rose-400"
+                    onClick={async () => {
+                      const json = await post({ action: 'revoke_key', keyId: k.id });
+                      if (json) {
+                        setMsg('Key revoked');
+                        load();
+                      }
+                    }}
+                  >
+                    Revoke
+                  </button>
+                )}
+              </li>
+            ))}
+            {!snap.apiKeys?.length && <li className="text-muted-foreground">No keys yet.</li>}
+          </ul>
+        </section>
+      )}
+
+      {tab === 'audit' && (
+        <section>
+          <p className="text-sm text-muted-foreground mb-3">
+            Action Gateway events stamped with your reseller_id (empty until agents/API run under your subtree).
           </p>
-        ))}
-        {orders.length === 0 && <p className="text-sm text-muted-foreground">No orders for linked customers.</p>}
-      </section>
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold">Recorded payouts</h2>
-        <p className="text-xs text-muted-foreground">Staff record these. A row is not a bank transfer.</p>
-        {payouts.map((payout) => (
-          <p key={payout.id} className="text-sm">
-            {inr(payout.amount_paise)} · {payout.note}
-          </p>
-        ))}
-        {payouts.length === 0 && <p className="text-sm text-muted-foreground">None recorded.</p>}
-      </section>
+          <ul className="text-xs font-mono space-y-1 max-h-96 overflow-auto">
+            {(snap.audit || []).map((a) => (
+              <li key={String(a.id)}>
+                {String(a.created_at || '')} · {String(a.target_service)}/{String(a.action_verb)} · tier {String(a.risk_tier)} ·{' '}
+                {String(a.outcome)}
+              </li>
+            ))}
+            {!snap.audit?.length && <li className="font-sans text-muted-foreground">No audit rows for this reseller yet.</li>}
+          </ul>
+        </section>
+      )}
+
+      {tab === 'docs' && (
+        <section className="space-y-3 text-sm">
+          <p className="text-muted-foreground">Operational references for this console.</p>
+          <ul className="space-y-2">
+            <li>
+              <Link className="text-signal" href="/portal/sops">
+                Operating guides (SOPs)
+              </Link>
+            </li>
+            <li>
+              <Link className="text-signal" href="/vaulthost/kb/reseller-console-guide">
+                Reseller console guide
+              </Link>
+            </li>
+            <li>
+              <Link className="text-signal" href="/vaulthost/kb/reseller-api-keys">
+                Reseller API keys & spend caps
+              </Link>
+            </li>
+            <li>
+              <Link className="text-signal" href="/vaulthost/kb/reseller-ledger-gst-tds">
+                Dual-track ledger & GST/TDS payouts
+              </Link>
+            </li>
+            <li>
+              <a className="text-signal" href="/api/platform/connectors">
+                Connector catalog JSON
+              </a>
+            </li>
+            <li>
+              <a className="text-signal" href="/api/openapi">
+                OpenAPI 3.1
+              </a>
+            </li>
+            <li>
+              <Link className="text-signal" href="/portal/partners">
+                Partner programs
+              </Link>
+            </li>
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

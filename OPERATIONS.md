@@ -82,6 +82,7 @@ flowchart TD
 | `RAZORPAY_WEBHOOK_SECRET` | Razorpay webhook signing secret | — | For webhooks |
 | `BACKUP_S3_BUCKET` | S3 bucket for offsite backup | — | Optional |
 | `BACKUP_KEEP_COUNT` | Number of local backups to retain | `30` | Optional |
+| `OPS_ALERT_WEBHOOK` | POST URL for health-monitor degraded/critical | — | Optional |
 | `STUDIO_PORT` | Supabase Studio exposed port | `54323` | Optional |
 
 > [!IMPORTANT]
@@ -142,6 +143,19 @@ AWS_DEFAULT_REGION=ap-south-1
 ```
 
 Backups will automatically upload to S3 after each local backup.
+
+### Manual DR drill checklist (quarterly)
+
+There is **no automated restore-verify cron**. Run this checklist on a non-production window or staging clone:
+
+1. Confirm latest local dump exists under `/opt/elsxglobal/backups/` and (if configured) S3 object age &lt; 25h.
+2. Record checksum / size of the chosen dump.
+3. On a **scratch** Postgres or maintenance window: `./scripts/manage.sh restore /path/to/chosen.dump` (script takes a pre-restore safety dump first).
+4. Verify `GET /api/health`, admin login, one order row, one auth user count smoke.
+5. Log drill date, dump name, duration, and outcome in the ops log (`/var/log/elsxglobal/` or ticket).
+6. If scratch was production: restore the pre-restore safety dump immediately after the drill.
+
+Optional alert hook: set `OPS_ALERT_WEBHOOK` so `scripts/health-monitor.sh` POSTs JSON when status is degraded/critical (Slack/Discord-compatible). Not a full paging product.
 
 ---
 

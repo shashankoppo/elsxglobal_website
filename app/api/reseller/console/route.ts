@@ -1,123 +1,150 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient, createUserScopedClient } from '@/lib/supabase/server';
+import { DomainError, problemFromDomainError } from '@/lib/modules/errors';
+import {
+  assertActiveReseller,
+  createInvite,
+  getConsoleSnapshot,
+  getResellerByUserId,
+  ledgerToCsv,
+  linkCustomerByEmail,
+  recordStaffPayout,
+} from '@/lib/modules/reseller/service';
+import { mintResellerKey, revokeResellerKey, type ResellerKeyKind } from '@/lib/modules/reseller/keys';
 
 export const dynamic = 'force-dynamic';
+
+function domainErrorResponse(e: unknown) {
+  if (e instanceof DomainError) {
+    const problem = problemFromDomainError(e);
+    return NextResponse.json(problem, { status: e.status });
+  }
+  return NextResponse.json({ error: 'Unexpected error' }, { status: 500 });
+}
 
 async function ownReseller() {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
   if (error || !data.user) return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
   const admin = createServiceClient();
-  const { data: reseller } = await admin
-    .from('resellers')
-    .select('id, company_name, margin_percent, credit_limit_paise, balance_paise, status, jurisdiction, gst_number, tax_id')
-    .eq('user_id', data.user.id)
-    .maybeSingle();
+  const reseller = await getResellerByUserId(admin, data.user.id);
   return { user: data.user, admin, reseller };
 }
 
-export async function GET() {
-  const ctx = await ownReseller();
-  if ('error' in ctx && ctx.error) return ctx.error;
-  if (!ctx.reseller) {
-    return NextResponse.json({ reseller: null, customers: [], orders: [] });
+export async function GET(request: Request) {
+  try {
+    const ctx = await ownReseller();
+    if ('error' in ctx && ctx.error) return ctx.error;
+    if (!ctx.reseller) {
+      return NextResponse.json({ reseller: null, customers: [], orders: [], ledger: [], payouts: [], invites: [] });
+    }
+    if (ctx.reseller.status !== 'active') {
+      return NextResponse.json({ reseller: ctx.reseller, customers: [], orders: [], ledger: [], payouts: [], invites: [], blocked: true });
+    }
+
+    const url = new URL(request.url);
+    if (url.searchParams.get('export') === 'ledger') {
+      const snap = await getConsoleSnapshot(ctx.admin, ctx.reseller);
+      const csv = ledgerToCsv(snap.ledger);
+      return new NextResponse(csv, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="reseller-ledger-${ctx.reseller.id}.csv"`,
+        },
+      });
+    }
+
+    const snap = await getConsoleSnapshot(ctx.admin, ctx.reseller);
+    return NextResponse.json(snap);
+  } catch (e) {
+    return domainErrorResponse(e);
   }
-  if (ctx.reseller.status !== 'active') {
-    return NextResponse.json({ reseller: ctx.reseller, customers: [], orders: [], blocked: true });
-  }
-
-  const { data: links } = await ctx.admin
-    .from('reseller_customers')
-    .select('id, customer_user_id, created_at')
-    .eq('reseller_id', ctx.reseller.id);
-
-  const ids = (links || []).map((l) => l.customer_user_id).filter(Boolean);
-  let orders: Array<Record<string, unknown>> = [];
-  if (ids.length) {
-    const { data } = await ctx.admin
-      .from('hosting_orders')
-      .select('id, user_id, plan_name, status, total, currency, created_at')
-      .in('user_id', ids)
-      .order('created_at', { ascending: false })
-      .limit(50);
-    orders = data || [];
-  }
-
-  const { data: payouts } = await ctx.admin
-    .from('reseller_payouts')
-    .select('id, amount_paise, status, note, created_at')
-    .eq('reseller_id', ctx.reseller.id)
-    .order('created_at', { ascending: false })
-    .limit(20);
-
-  return NextResponse.json({
-    reseller: ctx.reseller,
-    customers: links || [],
-    orders,
-    payouts: payouts || [],
-  });
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => ({}));
-  if (body?.action === 'record_payout') {
-    const session = createUserScopedClient();
-    const { data, error } = await session.auth.getUser();
-    if (error || !data.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const { isStaffAdminFromAppMetadata } = await import('@/lib/billing/adminPrivilege');
-    if (!isStaffAdminFromAppMetadata(data.user)) {
-      return NextResponse.json({ error: 'Only staff can record a payout' }, { status: 403 });
+  try {
+    const body = await request.json().catch(() => ({}));
+
+    if (body?.action === 'record_payout') {
+      const session = createUserScopedClient();
+      const { data, error } = await session.auth.getUser();
+      if (error || !data.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      const { isStaffAdminFromAppMetadata } = await import('@/lib/billing/adminPrivilege');
+      if (!isStaffAdminFromAppMetadata(data.user)) {
+        return NextResponse.json({ error: 'Only staff can record a payout' }, { status: 403 });
+      }
+      const admin = createServiceClient();
+      const result = await recordStaffPayout(admin, {
+        resellerId: String(body.resellerId || ''),
+        grossPaise: Number(body.grossPaise ?? body.amountPaise),
+        tdsPaise: body.tdsPaise != null ? Number(body.tdsPaise) : 0,
+        gstPaise: body.gstPaise != null ? Number(body.gstPaise) : 0,
+        resellerInvoiceNo: body.resellerInvoiceNo ? String(body.resellerInvoiceNo) : undefined,
+        bankUtr: body.bankUtr ? String(body.bankUtr) : undefined,
+        note: String(body.note || ''),
+        recordedBy: data.user.id,
+      });
+      return NextResponse.json({
+        ok: true,
+        payoutId: result.payoutId,
+        message: 'Payout recorded with GST/TDS fields. No bank transfer was sent.',
+      });
     }
-    const resellerId = String(body.resellerId || '');
-    const amountPaise = Number(body.amountPaise);
-    const note = String(body.note || '').trim();
-    if (!/^[0-9a-f-]{36}$/i.test(resellerId) || !Number.isInteger(amountPaise) || amountPaise <= 0 || note.length < 8) {
-      return NextResponse.json({ error: 'Reseller id, a positive paise amount, and a note are required' }, { status: 400 });
+
+    const ctx = await ownReseller();
+    if ('error' in ctx && ctx.error) return ctx.error;
+    const reseller = await assertActiveReseller(ctx.reseller);
+
+    if (body?.action === 'invite') {
+      const invite = await createInvite(ctx.admin, {
+        resellerId: reseller.id,
+        email: String(body.email || ''),
+      });
+      return NextResponse.json({
+        ok: true,
+        inviteId: invite.inviteId,
+        expiresAt: invite.expiresAt,
+        // Token returned once for the reseller to share; hash stored server-side.
+        token: invite.token,
+      });
     }
-    const admin = createServiceClient();
-    const { error: insertError } = await admin.from('reseller_payouts').insert({
-      reseller_id: resellerId,
-      amount_paise: amountPaise,
-      note,
-      recorded_by: data.user.id,
+
+    if (body?.action === 'mint_key') {
+      const kind = String(body.kind || 'read') as ResellerKeyKind;
+      if (!['read', 'provision', 'billing'].includes(kind)) {
+        throw new DomainError('validation', 'kind must be read | provision | billing');
+      }
+      const minted = await mintResellerKey(ctx.admin, {
+        resellerId: reseller.id,
+        userId: ctx.user.id,
+        name: String(body.name || 'Reseller key'),
+        kind,
+        maxOrderPaise: body.maxOrderPaise != null ? Number(body.maxOrderPaise) : null,
+        dailySpendCapPaise: body.dailySpendCapPaise != null ? Number(body.dailySpendCapPaise) : null,
+      });
+      return NextResponse.json({
+        ok: true,
+        ...minted,
+        message: 'Copy the apiKey now. It is not stored in plaintext.',
+      });
+    }
+
+    if (body?.action === 'revoke_key') {
+      await revokeResellerKey(ctx.admin, {
+        resellerId: reseller.id,
+        keyId: String(body.keyId || ''),
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    const linked = await linkCustomerByEmail(ctx.admin, {
+      resellerId: reseller.id,
+      email: String(body.email || ''),
+      actorUserId: ctx.user.id,
     });
-    if (insertError) return NextResponse.json({ error: 'The payout was not recorded' }, { status: 503 });
-    return NextResponse.json({ ok: true, message: 'Payout recorded. No bank transfer was sent.' });
+    return NextResponse.json({ ok: true, customer_user_id: linked.customer_user_id });
+  } catch (e) {
+    return domainErrorResponse(e);
   }
-
-  const ctx = await ownReseller();
-  if ('error' in ctx && ctx.error) return ctx.error;
-  if (!ctx.reseller || ctx.reseller.status !== 'active') {
-    return NextResponse.json({ error: 'No active reseller account for this user' }, { status: 403 });
-  }
-
-  const email = String(body.email || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return NextResponse.json({ error: 'A valid customer email is required' }, { status: 400 });
-  }
-
-  const { withPgClient } = await import('@/lib/db/pgFallback');
-  const customerId = await withPgClient(async (client) => {
-    const res = await client.query(
-      `SELECT id::text AS id FROM auth.users WHERE lower(email) = lower($1) LIMIT 1`,
-      [email]
-    );
-    return res.rows?.[0]?.id as string | undefined;
-  }).catch(() => undefined);
-
-  if (!customerId) {
-    return NextResponse.json({ error: 'That email is not a portal user yet' }, { status: 404 });
-  }
-  if (customerId === ctx.user.id) {
-    return NextResponse.json({ error: 'You cannot link your own login as a customer' }, { status: 400 });
-  }
-
-  const { error } = await ctx.admin.from('reseller_customers').upsert(
-    { reseller_id: ctx.reseller.id, customer_user_id: customerId },
-    { onConflict: 'reseller_id,customer_user_id' }
-  );
-  if (error) {
-    return NextResponse.json({ error: 'Could not link that customer' }, { status: 400 });
-  }
-  return NextResponse.json({ ok: true, customer_user_id: customerId });
 }

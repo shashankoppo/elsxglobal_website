@@ -565,21 +565,86 @@ export async function POST(request: Request) {
     }
 
     if (action === 'list-users') {
-      const { data: authData, error: authErr } = await supabaseAdmin.auth.admin.listUsers();
-      if (authErr) throw authErr;
+      type AuthUserRow = {
+        id: string;
+        email?: string;
+        email_confirmed_at?: string | null;
+        created_at?: string;
+        last_sign_in_at?: string | null;
+        banned_until?: string | null;
+        app_metadata?: Record<string, unknown>;
+      };
+
+      let authUsers: AuthUserRow[] = [];
+      let listSource: 'gotrue' | 'postgres' = 'gotrue';
+      let listWarning: string | null = null;
+
+      try {
+        // GoTrue defaults to a small first page — paginate until exhausted (cap 20 pages).
+        for (let page = 1; page <= 20; page++) {
+          const { data: authData, error: authErr } = await supabaseAdmin.auth.admin.listUsers({
+            page,
+            perPage: 200,
+          });
+          if (authErr) throw authErr;
+          const batch = (authData?.users || []) as AuthUserRow[];
+          authUsers = authUsers.concat(batch);
+          if (batch.length < 200) break;
+        }
+      } catch (listErr) {
+        listSource = 'postgres';
+        listWarning =
+          listErr instanceof Error
+            ? `GoTrue admin listUsers failed (${listErr.message}); using auth.users via Postgres`
+            : 'GoTrue admin listUsers failed; using auth.users via Postgres';
+        try {
+          const { withPgClient } = await import('@/lib/db/pgFallback');
+          const rows = await withPgClient(async (client) => {
+            const res = await client.query(
+              `SELECT id::text AS id, email, email_confirmed_at, created_at, last_sign_in_at,
+                      banned_until, raw_app_meta_data
+               FROM auth.users
+               ORDER BY created_at DESC NULLS LAST
+               LIMIT 2000`
+            );
+            return res.rows || [];
+          });
+          authUsers = (rows as Array<Record<string, unknown>>).map((r) => ({
+            id: String(r.id),
+            email: r.email ? String(r.email) : undefined,
+            email_confirmed_at: (r.email_confirmed_at as string) || null,
+            created_at: r.created_at ? String(r.created_at) : undefined,
+            last_sign_in_at: r.last_sign_in_at ? String(r.last_sign_in_at) : null,
+            banned_until: r.banned_until ? String(r.banned_until) : null,
+            app_metadata:
+              typeof r.raw_app_meta_data === 'object' && r.raw_app_meta_data
+                ? (r.raw_app_meta_data as Record<string, unknown>)
+                : {},
+          }));
+        } catch (pgErr) {
+          return NextResponse.json(
+            {
+              error: 'Unable to list users from GoTrue or Postgres',
+              detail: pgErr instanceof Error ? pgErr.message : 'unknown',
+              users: [],
+            },
+            { status: 503 }
+          );
+        }
+      }
 
       const { data: orders } = await supabaseAdmin.from('hosting_orders').select('user_id, user_email, total, status');
       const { data: tickets } = await supabaseAdmin.from('support_tickets').select('user_id, user_email, status');
       const { data: servicesList } = await supabaseAdmin.from('hosting_services').select('user_id, status');
 
-      const enrichedUsers = (authData.users || []).map((u) => {
+      const enrichedUsers = authUsers.map((u) => {
         const userOrders = (orders || []).filter((o: any) => o.user_id === u.id || o.user_email === u.email);
         const userTickets = (tickets || []).filter(
           (t: any) => (t.user_id === u.id || t.user_email === u.email) && (t.status === 'open' || t.status === 'pending')
         );
         const userServices = (servicesList || []).filter((s: any) => s.user_id === u.id);
         const totalSpent = userOrders.reduce((sum: number, o: any) => sum + (Number(o.total) || 0), 0);
-        const bannedUntil = (u as { banned_until?: string | null }).banned_until;
+        const bannedUntil = u.banned_until;
         const isBanned = Boolean(bannedUntil && new Date(bannedUntil).getTime() > Date.now());
         const isSuspended =
           u.app_metadata?.suspended === true ||
@@ -602,7 +667,10 @@ export async function POST(request: Request) {
         };
       });
 
-      return NextResponse.json({ users: enrichedUsers });
+      return NextResponse.json({
+        users: enrichedUsers,
+        meta: { source: listSource, count: enrichedUsers.length, warning: listWarning },
+      });
     }
 
     // D-05: staff registry + GoTrue app_metadata mirror
@@ -760,6 +828,56 @@ export async function POST(request: Request) {
       return NextResponse.json({ resellers: rows || [] });
     }
 
+    if (action === 'update-reseller') {
+      const id = String(payload.id || payload.resellerId || '');
+      if (!/^[0-9a-f-]{36}$/i.test(id)) {
+        return NextResponse.json({ error: 'Valid reseller id is required' }, { status: 400 });
+      }
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (payload.margin_percent != null || payload.marginPercent != null) {
+        const marginPercent = Number(payload.margin_percent ?? payload.marginPercent);
+        if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 80) {
+          return NextResponse.json({ error: 'margin_percent must be between 0 and 80' }, { status: 400 });
+        }
+        patch.margin_percent = marginPercent;
+      }
+      if (payload.credit_limit_paise != null || payload.creditLimitPaise != null) {
+        const credit = Number(payload.credit_limit_paise ?? payload.creditLimitPaise);
+        if (!Number.isInteger(credit) || credit < 0) {
+          return NextResponse.json({ error: 'credit_limit_paise must be a non-negative integer' }, { status: 400 });
+        }
+        patch.credit_limit_paise = credit;
+      }
+      if (payload.status != null) {
+        const status = String(payload.status);
+        if (!['active', 'suspended', 'pending'].includes(status)) {
+          return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
+        }
+        patch.status = status;
+      }
+      if (payload.settlement_mode != null || payload.settlementMode != null) {
+        const mode = String(payload.settlement_mode ?? payload.settlementMode);
+        if (!['commission_payout', 'wholesale_invoice'].includes(mode)) {
+          return NextResponse.json({ error: 'Invalid settlement_mode' }, { status: 400 });
+        }
+        patch.settlement_mode = mode;
+      }
+      if (Object.keys(patch).length <= 1) {
+        return NextResponse.json({ error: 'No updatable fields provided' }, { status: 400 });
+      }
+      const { data, error: updErr } = await supabaseAdmin
+        .from('resellers')
+        .update(patch)
+        .eq('id', id)
+        .select('*')
+        .maybeSingle();
+      if (updErr) {
+        return NextResponse.json({ error: 'Reseller update failed' }, { status: 503 });
+      }
+      await logActivity('reseller_update', `Updated reseller ${id}`, patch);
+      return NextResponse.json({ ok: true, reseller: data });
+    }
+
     if (action === 'create-reseller') {
       const { validatePartnerTax } = await import('@/lib/partners/taxIdentity');
       const companyName = String(payload.company_name || payload.companyName || '').trim();
@@ -828,7 +946,11 @@ export async function POST(request: Request) {
         contact_email: contactEmail,
         margin_percent: marginPercent,
         credit_limit_paise: Math.round(creditLimitInr * 100),
+        credit_used_paise: 0,
+        commission_payable_paise: 0,
         balance_paise: 0,
+        settlement_mode: 'commission_payout',
+        allow_commission_offset: false,
         status: 'active',
         program: 'reseller',
         jurisdiction: gstCheck.jurisdiction,
@@ -856,10 +978,23 @@ export async function POST(request: Request) {
         throw insertErr;
       }
 
+      const resellerId = inserted?.id as string | undefined;
+      if (resellerId && userId) {
+        try {
+          const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(userId);
+          const prev = (authUser?.user?.app_metadata || {}) as Record<string, unknown>;
+          await supabaseAdmin.auth.admin.updateUserById(userId, {
+            app_metadata: { ...prev, reseller_id: resellerId },
+          });
+        } catch (metaErr) {
+          console.warn('[create-reseller] app_metadata.reseller_id mirror failed:', metaErr);
+        }
+      }
+
       await logActivity('reseller_create', `Authorized reseller ${companyName}`, {
         tax_id: gstCheck.taxId,
         jurisdiction: gstCheck.jurisdiction,
-        reseller_id: inserted?.id,
+        reseller_id: resellerId,
       });
       return NextResponse.json({ ok: true, reseller: inserted || row });
     }
@@ -1825,10 +1960,17 @@ export async function POST(request: Request) {
           ...service,
           customer_user_id: userId,
           customer_email:
-            (order && String(order.user_email || '')) ||
+            (order && String(order['user_email'] || '')) ||
             emailByUser.get(userId) ||
             '',
-          order_status: order ? String(order.status || '') : '',
+          order_status: order ? String(order['status'] || '') : '',
+          order_billing_cycle: order ? String(order['billing_cycle'] || '') : '',
+          order_total: order ? order['total'] ?? null : null,
+          order_os: order ? String(order['os_selection'] || '') : '',
+          order_region: order ? String(order['server_location'] || '') : '',
+          order_payment: order ? String(order['payment_method'] || '') : '',
+          order_domain: order ? String(order['domain'] || '') : '',
+          order_created: order ? String(order['created_at'] || '') : '',
         };
       });
       return NextResponse.json({ data: enriched });
@@ -1890,6 +2032,161 @@ export async function POST(request: Request) {
       const { error } = await supabaseAdmin.from(table).delete().eq('id', id);
       if (error) throw error;
       return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'list-platform-subdomains') {
+      const { PLATFORM_SURFACES, PLATFORM_APEX, surfaceHostname } = await import('@/lib/platform/hosts');
+      let zones: Record<string, unknown>[] = [];
+      let records: Record<string, unknown>[] = [];
+      try {
+        zones = (await resilientList(supabaseAdmin, 'cloud_dns_zones', 'created_at', false, 100)) || [];
+      } catch {
+        zones = [];
+      }
+      try {
+        records = (await resilientList(supabaseAdmin, 'cloud_dns_records', 'created_at', false, 500)) || [];
+      } catch {
+        records = [];
+      }
+      const apexZone =
+        zones.find((z) => String(z.domain || '').toLowerCase() === PLATFORM_APEX) ||
+        zones.find((z) => String(z.domain || '').toLowerCase().endsWith(PLATFORM_APEX)) ||
+        null;
+      const surfaces = PLATFORM_SURFACES.map((s) => {
+        const host = surfaceHostname(s);
+        const match = host
+          ? records.find((r) => {
+              const name = String(r.name || '').toLowerCase().replace(/\.$/, '');
+              return name === host.toLowerCase() || name === `${s.subdomain}.${PLATFORM_APEX}`.toLowerCase();
+            })
+          : null;
+        return {
+          ...s,
+          hostname: host,
+          pathUrl: s.path ? `https://www.${PLATFORM_APEX}${s.path === '/' ? '' : s.path}` : null,
+          dnsRecord: match
+            ? {
+                id: match.id,
+                type: match.type,
+                name: match.name,
+                content: match.content,
+                ttl: match.ttl,
+                status: match.status || 'active',
+              }
+            : null,
+        };
+      });
+      return NextResponse.json({
+        apex: PLATFORM_APEX,
+        apexZone,
+        zones,
+        surfaces,
+        recordCount: records.length,
+      });
+    }
+
+    if (action === 'upsert-platform-subdomain') {
+      const { PLATFORM_APEX, PLATFORM_SURFACES, surfaceHostname } = await import('@/lib/platform/hosts');
+      const surfaceId = String(payload.surfaceId || payload.surface_id || '').trim();
+      const content = String(payload.content || payload.target || '').trim();
+      const type = String(payload.type || 'CNAME').toUpperCase();
+      const ttl = Number(payload.ttl || 300);
+      const surface = PLATFORM_SURFACES.find((s) => s.id === surfaceId);
+      if (!surface || !surface.subdomain) {
+        return NextResponse.json({ error: 'Unknown platform surface' }, { status: 400 });
+      }
+      if (!content || content.length < 3) {
+        return NextResponse.json({ error: 'DNS target (content) is required' }, { status: 400 });
+      }
+      if (!['A', 'AAAA', 'CNAME', 'TXT'].includes(type)) {
+        return NextResponse.json({ error: 'type must be A, AAAA, CNAME, or TXT' }, { status: 400 });
+      }
+
+      let zones: Record<string, unknown>[] = [];
+      try {
+        zones = (await resilientList(supabaseAdmin, 'cloud_dns_zones', 'created_at', false, 100)) || [];
+      } catch {
+        zones = [];
+      }
+      let apexZone = zones.find((z) => String(z.domain || '').toLowerCase() === PLATFORM_APEX) as
+        | Record<string, unknown>
+        | undefined;
+
+      if (!apexZone) {
+        const platformTenant = 'platform';
+        const { data: created, error: zoneErr } = await supabaseAdmin
+          .from('cloud_dns_zones')
+          .upsert(
+            {
+              tenant_id: platformTenant,
+              domain: PLATFORM_APEX,
+              status: 'active',
+              nameservers: ['ns1.vaulthost.cloud', 'ns2.vaulthost.cloud'],
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'domain' }
+          )
+          .select('*')
+          .maybeSingle();
+        if (zoneErr || !created) {
+          return NextResponse.json(
+            { error: 'Could not ensure apex DNS zone. Create elsxglobal.com under DNS Zones first.' },
+            { status: 503 }
+          );
+        }
+        apexZone = created as Record<string, unknown>;
+      }
+
+      const hostname = surfaceHostname(surface);
+      if (!hostname) {
+        return NextResponse.json({ error: 'Surface has no hostname' }, { status: 400 });
+      }
+
+      const row = {
+        zone_id: apexZone.id,
+        tenant_id: String(apexZone.tenant_id || 'platform'),
+        type,
+        name: hostname,
+        content,
+        ttl: Number.isFinite(ttl) && ttl >= 60 ? Math.floor(ttl) : 300,
+        proxied: false,
+        comment: `platform surface:${surface.id}`,
+        updated_at: new Date().toISOString(),
+      };
+
+      const { data: existing } = await supabaseAdmin
+        .from('cloud_dns_records')
+        .select('id')
+        .eq('zone_id', apexZone.id)
+        .eq('name', hostname)
+        .eq('type', type)
+        .maybeSingle();
+
+      let saved: Record<string, unknown> | null = null;
+      if (existing?.id) {
+        const { data, error } = await supabaseAdmin
+          .from('cloud_dns_records')
+          .update(row)
+          .eq('id', existing.id)
+          .select('*')
+          .maybeSingle();
+        if (error) throw error;
+        saved = data;
+      } else {
+        const { data, error } = await supabaseAdmin
+          .from('cloud_dns_records')
+          .insert(row)
+          .select('*')
+          .maybeSingle();
+        if (error) throw error;
+        saved = data;
+      }
+
+      await logActivity('platform_subdomain_upsert', `DNS ${type} ${hostname} → ${content}`, {
+        surfaceId,
+        recordId: saved?.id,
+      });
+      return NextResponse.json({ ok: true, record: saved, hostname });
     }
 
     if (action === 'update-service') {
@@ -2233,8 +2530,24 @@ export async function POST(request: Request) {
     }
 
     if (action === 'get-email-log') {
-      const { data } = await supabaseAdmin.from('email_log').select('*').order('created_at', { ascending: false }).limit(100);
-      return NextResponse.json({ data: data || [] });
+      const { data } = await supabaseAdmin.from('email_log').select('*').order('created_at', { ascending: false }).limit(200);
+      const { mailTransportConfigured } = await import('@/lib/mail/transport');
+      const { loadPlatformControls } = await import('@/lib/platform/controls');
+      const controls = await loadPlatformControls();
+      const smtpEnv = Boolean((process.env.SMTP_HOST || '').trim());
+      const resendEnv = Boolean((process.env.RESEND_API_KEY || '').trim());
+      const smtpControls = Boolean((controls.smtp_host || '').trim());
+      return NextResponse.json({
+        data: data || [],
+        mail: {
+          appTransportReady: mailTransportConfigured() || smtpControls,
+          smtpHostSet: smtpEnv || smtpControls,
+          resendSet: resendEnv,
+          authServiceNote:
+            'Signup / magic-link / recovery mail requires the same SMTP_* on the Coolify auth service, not only the app.',
+          configureHref: '/admin/settings-platform/',
+        },
+      });
     }
 
     if (action === 'get-transactions') {

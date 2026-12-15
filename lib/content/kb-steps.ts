@@ -13,6 +13,106 @@ const NOT_SELF_SERVE = (what: string): KbStepGuide['steps'] => [
 
 export const KB_STEP_GUIDES: KbStepGuide[] = [
   {
+    slug: 'vaultanalytics-first-party',
+    problem: 'Customers need product analytics without sending data to Mixpanel (a competitor) or inventing dashboards.',
+    steps: [
+      'Open Portal → Analytics (or Admin → VaultAnalytics) and create a site with a name and optional domain.',
+      'Copy the write key shown once. Store it in your app secrets — it cannot be retrieved again.',
+      'POST JSON to /api/v1/analytics/ingest with header X-VaultAnalytics-Key. Body: { "events": [ { "event_name": "pageview", "path": "/", "visitor_id": "…" } ] }.',
+      'GET /api/v1/analytics/query?site_id=<uuid>&since_hours=24 while signed in to see live counts. Empty means no events yet — never fabricated.',
+      'Optional: keep Plausible/Metabase as BYO website/BI tools. Do not configure Mixpanel anywhere in this product.',
+    ],
+  },
+  {
+    slug: 'typescript-sdk-quickstart',
+    problem: 'Developers need a typed client without vapor Go/Python/Terraform claims.',
+    steps: [
+      'Read packages/sdk/README.md and GET /api/openapi for the live path list.',
+      'In this monorepo import { VaultHost } from "@/lib/sdk" (or @vaulthost/sdk after npm publish).',
+      'Construct with apiKey + baseUrl pointing at https://www.elsxglobal.com.',
+      'Call domain modules (dns, compute, analytics). Use Idempotency-Key on reseller mutations.',
+      'Run node tools/openapi-sdk-check.mjs in CI so SDK endpoints cannot drift from OpenAPI.',
+    ],
+  },
+  {
+    slug: 'admin-service-power-ops',
+    problem: 'Staff need micro-manage controls that hit real adapters, not DB status theater.',
+    steps: [
+      'Register infrastructure_nodes with correct provider_type (proxmox, hestiacp, pterodactyl, cyberpanel) and test connection.',
+      'Open Admin → Service power ops (or Services for credential delivery).',
+      'Use Start / Restart / Suspend / Snap / Terminate — these call admin-service-power → ProvisioningEngine.',
+      'If Snap fails on Hestia/Ptero/Cyber, that is expected (capability false). Use Proxmox for snapshots/metrics.',
+      'AI-driven terminate still goes through Tier 3 dual-control (/admin/approval-queue).',
+    ],
+  },
+  {
+    slug: 'adapter-proxmox-hestia-ptero-cyber',
+    problem: 'Operators confuse connector STATUS with every verb being available.',
+    steps: [
+      'Proxmox: create, suspend, terminate, restart, snapshot, metrics (when node online).',
+      'HestiaCP / CyberPanel / Pterodactyl: create, suspend, unsuspend/start, terminate; restart aliases start; no snapshots/metrics in adapter.',
+      'Check Admin → Connector registry health — green only when infrastructure_nodes status=online for that provider.',
+      'VMware and RHEL are Wave D — absent until the four adapters above are fully operated in production.',
+    ],
+  },
+  {
+    slug: 'reseller-order-create-api',
+    problem: 'Reseller keys must create real orders, not intent stamps.',
+    steps: [
+      'Link the customer first (link_customer or invite acceptance → reseller_customers).',
+      'POST /api/v1/reseller with Idempotency-Key, action order_create, plan_id, billing_cycle, customer_user_id or customer_email.',
+      'Response includes order_id and amount_paise; order is pending_payment with reseller_id stamped.',
+      'Spend caps update only after successful insert. Customer pays via Razorpay; fulfillment uses claim_order_for_fulfillment.',
+    ],
+  },
+  {
+    slug: 'platform-sops-operating-book',
+    problem: 'Ops knowledge was scattered across markdown, tickets, and tribal memory — agents and staff need one manageable book.',
+    steps: [
+      'Staff open Admin → SOPs & runbooks. Click Sync registry → DB to load the SSOT seed (fulfillment, reseller, gateway, connectors, incidents).',
+      'Browse the table by category and audience. Select a row to see ordered steps, [HUMAN] gates, action hints, and format templates (CSV checklists).',
+      'Create or update SOPs with slug, tier, KB slug link, and steps as "Title | Body" lines. Published non-staff SOPs appear on Portal → Operating guides.',
+      'API: GET /api/platform/sops and POST sync_registry|upsert. OpenAPI documents the contract. MCP tool vaulthost_sop_runbook is read-only for agents.',
+      'Keep STATUS honest: SOPs describe real procedures. They do not invent ISO certificates. Mixpanel is excluded (competitor); RHEL/ISP stay later until real.',
+    ],
+  },
+  {
+    slug: 'reseller-console-guide',
+    problem: 'An authorized reseller needs one place for customers, money, and services without mixing commission and credit.',
+    steps: [
+      'Sign in at /portal with the reseller login that a master admin authorized under Admin → Billing → Resellers.',
+      'Open Portal → Reseller console. Overview shows commission payable (what ELSxGlobal owes you) and credit used / limit (what you owe for credit-funded orders) as two separate numbers.',
+      'Under Customers, link an existing portal email or create an invite. Invites return a one-time token to share securely.',
+      'Orders and Services list the subtree stamped with your reseller_id after paid claims. Catalog prices come from the plan registry — do not undercut hyperscalers in marketing.',
+      'Ledger exports CSV. Payouts show gross, TDS, GST, net, and UTR when staff recorded them. Bank transfer is not automatic.',
+      'Docs tab links to API keys, GST/TDS, OpenAPI, and the connector catalog. White-label custom domains still need a written MoR addendum.',
+    ],
+  },
+  {
+    slug: 'reseller-api-keys',
+    problem: 'Agents and partner scripts need scoped keys that cannot drain a credit line in a retry loop.',
+    steps: [
+      'In Reseller console → API keys, mint a key as read, provision, or billing. Optionally set max order ₹ and daily spend cap ₹.',
+      'Copy the vh_rs_… secret once. Only the hash is stored. Revoke from the same screen when rotating.',
+      'Call GET /api/v1/reseller with Authorization: Bearer <key> or x-api-key for a snapshot.',
+      'POST /api/v1/reseller with JSON action invite | link_customer | order_create and a unique Idempotency-Key header (8–128 chars). Missing key returns 400; reused key with different body returns 409.',
+      'Spend over the key cap returns spend_cap_exceeded. Destructive or high amount_paise intents escalate Action Gateway tiers for human approval.',
+      'MCP tool vaulthost_reseller_console routes the same verbs through the gateway; prefer HTTP with Idempotency-Key for money mutations.',
+    ],
+  },
+  {
+    slug: 'reseller-ledger-gst-tds',
+    problem: 'Refunds and payouts must stay auditable for Indian GST and TDS without rewriting a mutable balance.',
+    steps: [
+      'After claim_order_for_fulfillment wins for an attributed order, the outbox posts commission:accrual:{orderId} once. Concurrent claims cannot double-accrue.',
+      'Credit-funded order-on-behalf posts credit/drawdown and refuses when credit_used + amount would exceed credit_limit.',
+      'Refunds/voids post clawback rows. Prior accrual amounts are never UPDATEd.',
+      'Staff open the reseller drawer in Admin → Billing, enter gross, TDS (e.g. 194H), GST, reseller invoice number, optional bank UTR, and a note ≥ 8 characters.',
+      'Recording a payout inserts reseller_payouts and a commission/payout ledger row for net_paid. Export ledger CSV for your CA.',
+      'settlement_mode commission_payout vs wholesale_invoice is on the reseller record. Commission offset into credit is only allowed when allow_commission_offset is true and posts audited offset entries.',
+    ],
+  },
+  {
     slug: 'access-your-vps',
     problem: 'A paid server is useless until you can see the address, the login user, and the key.',
     steps: [

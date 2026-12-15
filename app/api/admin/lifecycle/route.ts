@@ -28,11 +28,39 @@ async function resolveSubject(admin: ReturnType<typeof createServiceClient>, que
   const q = query.trim();
   if (/^[0-9a-f-]{36}$/i.test(q)) {
     const { data, error } = await admin.auth.admin.getUserById(q);
-    if (error || !data.user) return null;
-    return { id: data.user.id, email: data.user.email || '' };
+    if (!error && data.user) return { id: data.user.id, email: data.user.email || '' };
+    try {
+      const { withPgClient } = await import('@/lib/db/pgFallback');
+      const row = await withPgClient(async (client) => {
+        const res = await client.query(
+          `SELECT id::text AS id, email FROM auth.users WHERE id = $1::uuid LIMIT 1`,
+          [q]
+        );
+        return res.rows?.[0] || null;
+      });
+      if (row) return { id: String(row.id), email: String(row.email || '') };
+    } catch {
+      /* fall through */
+    }
+    return null;
   }
+
   const email = q.toLowerCase();
-  for (let page = 1; page <= 5; page += 1) {
+  try {
+    const { withPgClient } = await import('@/lib/db/pgFallback');
+    const row = await withPgClient(async (client) => {
+      const res = await client.query(
+        `SELECT id::text AS id, email FROM auth.users WHERE lower(email) = lower($1) LIMIT 1`,
+        [email]
+      );
+      return res.rows?.[0] || null;
+    });
+    if (row) return { id: String(row.id), email: String(row.email || '') };
+  } catch {
+    /* fall through to GoTrue pagination */
+  }
+
+  for (let page = 1; page <= 10; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (error || !data?.users?.length) return null;
     const hit = data.users.find((user) => (user.email || '').toLowerCase() === email);
@@ -40,6 +68,40 @@ async function resolveSubject(admin: ReturnType<typeof createServiceClient>, que
     if (data.users.length < 200) return null;
   }
   return null;
+}
+
+async function listRecentDirectory(admin: ReturnType<typeof createServiceClient>) {
+  try {
+    const { withPgClient } = await import('@/lib/db/pgFallback');
+    return await withPgClient(async (client) => {
+      const res = await client.query(
+        `SELECT u.id::text AS id, u.email, u.created_at, u.last_sign_in_at,
+                (SELECT count(*)::int FROM public.hosting_orders o WHERE o.user_id = u.id) AS orders,
+                (SELECT count(*)::int FROM public.hosting_services s WHERE s.user_id = u.id AND s.status = 'active') AS active_services
+         FROM auth.users u
+         ORDER BY u.created_at DESC NULLS LAST
+         LIMIT 40`
+      );
+      return (res.rows || []).map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        email: String(r.email || ''),
+        created_at: r.created_at ? String(r.created_at) : null,
+        last_sign_in_at: r.last_sign_in_at ? String(r.last_sign_in_at) : null,
+        orders: Number(r.orders) || 0,
+        active_services: Number(r.active_services) || 0,
+      }));
+    });
+  } catch {
+    const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 40 });
+    return (data?.users || []).map((u) => ({
+      id: u.id,
+      email: u.email || '',
+      created_at: u.created_at || null,
+      last_sign_in_at: u.last_sign_in_at || null,
+      orders: 0,
+      active_services: 0,
+    }));
+  }
 }
 
 export async function GET(request: Request) {
@@ -52,13 +114,21 @@ export async function GET(request: Request) {
   }
 
   const query = new URL(request.url).searchParams.get('q') || '';
-  if (!query.trim()) return NextResponse.json({ error: 'Enter an email or user id.' }, { status: 400 });
 
   let admin: ReturnType<typeof createServiceClient>;
   try {
     admin = createServiceClient();
   } catch {
     return NextResponse.json({ error: 'Account lookup is unavailable.' }, { status: 503 });
+  }
+
+  if (!query.trim()) {
+    const directory = await listRecentDirectory(admin);
+    return NextResponse.json({
+      directory,
+      journeys: JOURNEYS,
+      message: 'Pick a recent account or look up by email / user id.',
+    });
   }
 
   const subject = await resolveSubject(admin, query);

@@ -22,8 +22,13 @@ export const PERSONA_SURFACES: PersonaSurface[] = [
   {
     id: 'reseller',
     title: 'Reseller',
-    can: ['Reseller console for own margin, credit, and linked customers', 'Link an existing portal user as a sub-account'],
-    missing: ['White-label checkout domain', 'Automatic commission payout'],
+    can: [
+      'Dual-track console: commission payable vs credit used/limit',
+      'Link customers, create invites, view attributed orders',
+      'Append-only ledger + CSV export; GST/TDS payout history',
+      'Reseller API /api/v1/reseller with Idempotency-Key and spend caps',
+    ],
+    missing: ['White-label checkout domain', 'Automatic bank payout (UTR is recorded manually)'],
     home: '/portal/reseller',
   },
   {

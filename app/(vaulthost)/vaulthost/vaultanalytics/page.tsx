@@ -30,7 +30,7 @@ export default function VaultAnalyticsPage() {
             Data That Makes <span className="text-signal">Decisions.</span>
           </>
         }
-        description="Two analytics tools in one: Plausible for website analytics (privacy-first, no cookies), Metabase for SQL-powered business intelligence dashboards."
+        description="First-party VaultAnalytics for product events you own, plus optional Plausible (cookieless web) and Metabase (SQL BI). Mixpanel is a competitor and is not part of this product."
       />
 
       {/* 1. Two Product Cards: Website Analytics + BI Dashboards */}

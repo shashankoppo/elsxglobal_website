@@ -100,8 +100,9 @@ const KIND_META: Record<
     statusKey: 'status',
   },
   hosting_services: {
-    title: 'Hosting Services',
-    subtitle: 'Provisioned VPS / shared / dedicated slices.',
+    title: 'Hosting Services (power ops)',
+    subtitle:
+      'Adapter-backed start/restart/suspend/snapshot/terminate via ProvisioningEngine (Proxmox/Hestia/Ptero/Cyber). Empty = no services yet.',
     primary: 'plan_name',
     secondary: 'hostname',
     statusKey: 'status',
@@ -158,6 +159,28 @@ export function CloudResourceConsole({
     setBusyId(null);
   };
 
+  /** Adapter-backed power for hosting_services — not a DB status flip. */
+  const power = async (id: string, command: 'start' | 'restart' | 'stop' | 'suspend' | 'snapshot' | 'terminate') => {
+    if (kind !== 'hosting_services') return;
+    if (command === 'terminate' && !confirm('Terminate via ProvisioningEngine? Destructive — prefer Tier 3 queue for AI-driven terminates.')) {
+      return;
+    }
+    setBusyId(id);
+    const res = await adminFetch('admin-service-power', {
+      serviceId: id,
+      command,
+      snapshotName: command === 'snapshot' ? `admin_${Date.now()}` : undefined,
+    });
+    if (res.ok) {
+      showToast('success', `Power ${command} sent to adapter`);
+      await load();
+    } else {
+      const err = await res.json().catch(() => ({}));
+      showToast('error', (err as { error?: string }).error || `Power ${command} failed`);
+    }
+    setBusyId(null);
+  };
+
   const remove = async (id: string) => {
     if (!confirm('Permanently delete this resource? This cannot be undone.')) return;
     setBusyId(id);
@@ -188,6 +211,9 @@ export function CloudResourceConsole({
         <div>
           <h1 className="text-xl font-semibold text-foreground">{meta.title}</h1>
           <p className="text-[13px] text-muted-foreground mt-1 max-w-2xl">{meta.subtitle}</p>
+          <p className="text-[11px] text-muted-foreground mt-1">
+            Live rows from the database via admin API. Empty means nothing provisioned yet — not a demo.
+          </p>
         </div>
         <button
           onClick={load}
@@ -283,31 +309,78 @@ export function CloudResourceConsole({
                           </span>
                         </td>
                         <td className="px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
-                          <div className="inline-flex gap-1">
-                            <button
-                              disabled={busyId === id}
-                              onClick={() => setStatus(id, 'active')}
-                              className="p-1 rounded bg-green-500/10 text-green-600"
-                              title="Activate"
-                            >
-                              <Play className="h-3 w-3" />
-                            </button>
-                            <button
-                              disabled={busyId === id}
-                              onClick={() => setStatus(id, 'suspended')}
-                              className="p-1 rounded bg-amber-500/10 text-amber-700"
-                              title="Suspend"
-                            >
-                              <Pause className="h-3 w-3" />
-                            </button>
-                            <button
-                              disabled={busyId === id}
-                              onClick={() => remove(id)}
-                              className="p-1 rounded bg-red-500/10 text-red-600"
-                              title="Delete"
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
+                          <div className="inline-flex gap-1 flex-wrap justify-end">
+                            {kind === 'hosting_services' ? (
+                              <>
+                                <button
+                                  disabled={busyId === id}
+                                  onClick={() => power(id, 'start')}
+                                  className="p-1 rounded bg-green-500/10 text-green-600"
+                                  title="Start / unsuspend (adapter)"
+                                >
+                                  <Play className="h-3 w-3" />
+                                </button>
+                                <button
+                                  disabled={busyId === id}
+                                  onClick={() => power(id, 'restart')}
+                                  className="px-1.5 py-1 rounded bg-cyan-500/10 text-cyan-700 text-[10px] font-semibold"
+                                  title="Restart (adapter)"
+                                >
+                                  Re
+                                </button>
+                                <button
+                                  disabled={busyId === id}
+                                  onClick={() => power(id, 'suspend')}
+                                  className="p-1 rounded bg-amber-500/10 text-amber-700"
+                                  title="Suspend (adapter)"
+                                >
+                                  <Pause className="h-3 w-3" />
+                                </button>
+                                <button
+                                  disabled={busyId === id}
+                                  onClick={() => power(id, 'snapshot')}
+                                  className="px-1.5 py-1 rounded bg-violet-500/10 text-violet-700 text-[10px] font-semibold"
+                                  title="Snapshot (Proxmox; panels may refuse)"
+                                >
+                                  Snap
+                                </button>
+                                <button
+                                  disabled={busyId === id}
+                                  onClick={() => power(id, 'terminate')}
+                                  className="p-1 rounded bg-red-500/10 text-red-600"
+                                  title="Terminate (adapter)"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  disabled={busyId === id}
+                                  onClick={() => setStatus(id, 'active')}
+                                  className="p-1 rounded bg-green-500/10 text-green-600"
+                                  title="Activate (DB status)"
+                                >
+                                  <Play className="h-3 w-3" />
+                                </button>
+                                <button
+                                  disabled={busyId === id}
+                                  onClick={() => setStatus(id, 'suspended')}
+                                  className="p-1 rounded bg-amber-500/10 text-amber-700"
+                                  title="Suspend (DB status)"
+                                >
+                                  <Pause className="h-3 w-3" />
+                                </button>
+                                <button
+                                  disabled={busyId === id}
+                                  onClick={() => remove(id)}
+                                  className="p-1 rounded bg-red-500/10 text-red-600"
+                                  title="Delete row"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>

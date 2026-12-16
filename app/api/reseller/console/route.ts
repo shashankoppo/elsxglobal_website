@@ -138,6 +138,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (body?.action === 'order_create') {
+      const { createResellerCustomerOrder } = await import('@/lib/modules/reseller/createOrder');
+      const result = await createResellerCustomerOrder(ctx.admin, {
+        resellerId: reseller.id,
+        planId: String(body.planId || body.plan_id || ''),
+        billingCycle: body.billingCycle === 'annual' ? 'annual' : 'monthly',
+        customerUserId: body.customerUserId ? String(body.customerUserId) : undefined,
+        customerEmail: body.customerEmail ? String(body.customerEmail) : undefined,
+        domain: body.domain ? String(body.domain) : undefined,
+        location: body.location ? String(body.location) : undefined,
+        os: body.os ? String(body.os) : undefined,
+      });
+      return NextResponse.json({
+        ok: true,
+        ...result,
+        message:
+          'Order created as pending_payment. Customer completes Razorpay checkout; commission accrues after atomic claim.',
+        checkoutHint: '/vaulthost/checkout',
+      });
+    }
+
     const linked = await linkCustomerByEmail(ctx.admin, {
       resellerId: reseller.id,
       email: String(body.email || ''),

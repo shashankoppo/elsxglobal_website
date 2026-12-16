@@ -157,9 +157,52 @@ export async function getConsoleSnapshot(admin: SupabaseClient, reseller: Resell
     audit = [];
   }
 
+  const customerIds = (links || []).map((l) => String(l.customer_user_id));
+  const emailById = new Map<string, string>();
+  if (customerIds.length) {
+    try {
+      const { withPgClient } = await import('@/lib/db/pgFallback');
+      const rows = await withPgClient(async (client) => {
+        const res = await client.query(
+          `SELECT id::text AS id, email FROM auth.users WHERE id = ANY($1::uuid[])`,
+          [customerIds]
+        );
+        return res.rows || [];
+      });
+      for (const row of rows as Array<{ id: string; email?: string }>) {
+        if (row.email) emailById.set(row.id, String(row.email));
+      }
+    } catch {
+      /* emails optional */
+    }
+  }
+
+  const customers = (links || []).map((l) => ({
+    ...l,
+    email: emailById.get(String(l.customer_user_id)) || null,
+  }));
+
+  const orderRows = orders || [];
+  const paidLike = orderRows.filter((o) =>
+    ['paid', 'provisioning', 'active', 'completed'].includes(String((o as { status?: string }).status || '').toLowerCase())
+  );
+  const pendingPay = orderRows.filter((o) =>
+    ['pending', 'pending_payment', 'processing'].includes(String((o as { status?: string }).status || '').toLowerCase())
+  );
+  const attributedRevenuePaise = paidLike.reduce((sum, o) => {
+    const total = Number((o as { total?: number }).total || 0);
+    // hosting_orders.total is typically INR major units in this codebase
+    return sum + Math.round(total * 100);
+  }, 0);
+  const estimatedCommissionPaise = Math.round(
+    (attributedRevenuePaise * Number(reseller.margin_percent || 0)) / 100
+  );
+  const creditLimit = Number(reseller.credit_limit_paise || 0);
+  const creditUsed = Number(reseller.credit_used_paise || 0);
+
   return {
     reseller,
-    customers: links || [],
+    customers,
     orders,
     services,
     ledger,
@@ -168,6 +211,21 @@ export async function getConsoleSnapshot(admin: SupabaseClient, reseller: Resell
     apiKeys,
     catalog: getResellerCatalog(Number(reseller.margin_percent || 0)),
     audit,
+    kpis: {
+      linkedCustomers: customers.length,
+      ordersTotal: orderRows.length,
+      ordersPendingPayment: pendingPay.length,
+      ordersAttributedPaid: paidLike.length,
+      servicesActive: (services || []).filter(
+        (s) => String((s as { status?: string }).status || '').toLowerCase() === 'active'
+      ).length,
+      attributedRevenuePaise,
+      estimatedCommissionPaise,
+      commissionPayablePaise: Number(reseller.commission_payable_paise || 0),
+      creditUtilizationPct: creditLimit > 0 ? Math.round((creditUsed / creditLimit) * 1000) / 10 : 0,
+      activeApiKeys: (apiKeys || []).filter((k) => k.is_active).length,
+      payoutsRecorded: (payouts || []).length,
+    },
     connectors: {
       note: 'Industry backends attach via the Universal Connector Registry. VaultAnalytics is first-party; Mixpanel is excluded; RHEL/ISP remain later slots.',
       catalogPath: '/api/platform/connectors',

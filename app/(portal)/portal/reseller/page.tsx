@@ -31,7 +31,7 @@ type Reseller = {
 
 type Snap = {
   reseller: Reseller | null;
-  customers: Array<{ id: string; customer_user_id: string; created_at: string }>;
+  customers: Array<{ id: string; customer_user_id: string; email?: string | null; created_at: string }>;
   orders: Array<{ id: string; user_id: string; plan_name: string; status: string; total: number }>;
   services: Array<{
     id: string;
@@ -86,6 +86,19 @@ type Snap = {
       features: string[];
     }>;
   } | null;
+  kpis?: {
+    linkedCustomers: number;
+    ordersTotal: number;
+    ordersPendingPayment: number;
+    ordersAttributedPaid: number;
+    servicesActive: number;
+    attributedRevenuePaise: number;
+    estimatedCommissionPaise: number;
+    commissionPayablePaise: number;
+    creditUtilizationPct: number;
+    activeApiKeys: number;
+    payoutsRecorded: number;
+  };
   audit: Array<Record<string, unknown>>;
   blocked?: boolean;
 };
@@ -114,6 +127,10 @@ export default function ResellerConsolePage() {
   const [maxOrderInr, setMaxOrderInr] = useState('');
   const [dailyCapInr, setDailyCapInr] = useState('');
   const [mintedKey, setMintedKey] = useState('');
+  const [orderPlanId, setOrderPlanId] = useState('');
+  const [orderCycle, setOrderCycle] = useState<'monthly' | 'annual'>('monthly');
+  const [orderCustomerId, setOrderCustomerId] = useState('');
+  const [orderDomain, setOrderDomain] = useState('');
 
   const load = useCallback(async () => {
     const res = await fetch('/api/reseller/console');
@@ -212,26 +229,70 @@ export default function ResellerConsolePage() {
 
       {tab === 'overview' && (
         <section className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div className="rounded border border-border p-4">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Commission payable</p>
-              <p className="text-2xl font-semibold mt-1">{inr(r.commission_payable_paise ?? 0)}</p>
-              <p className="text-xs text-muted-foreground mt-1">Platform liability to you (ledger SSOT)</p>
+              <p className="text-2xl font-semibold mt-1">{inr(snap.kpis?.commissionPayablePaise ?? r.commission_payable_paise ?? 0)}</p>
+              <p className="text-xs text-muted-foreground mt-1">Ledger liability to you</p>
             </div>
             <div className="rounded border border-border p-4">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Credit used / limit</p>
-              <p className="text-2xl font-semibold mt-1">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Attributed revenue (paid-like)</p>
+              <p className="text-2xl font-semibold mt-1">{inr(snap.kpis?.attributedRevenuePaise ?? 0)}</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Est. margin cut {inr(snap.kpis?.estimatedCommissionPaise ?? 0)} @ {r.margin_percent}%
+              </p>
+            </div>
+            <div className="rounded border border-border p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Credit utilization</p>
+              <p className="text-2xl font-semibold mt-1">{snap.kpis?.creditUtilizationPct ?? 0}%</p>
+              <p className="text-xs text-muted-foreground mt-1">
                 {inr(r.credit_used_paise ?? 0)} / {inr(r.credit_limit_paise)}
               </p>
-              <p className="text-xs text-muted-foreground mt-1">Receivable from you for credit-funded orders</p>
+            </div>
+            <div className="rounded border border-border p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Order funnel</p>
+              <p className="text-2xl font-semibold mt-1">
+                {snap.kpis?.ordersAttributedPaid ?? 0}
+                <span className="text-base font-normal text-muted-foreground">
+                  {' '}
+                  / {snap.kpis?.ordersTotal ?? 0}
+                </span>
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Paid-like · {snap.kpis?.ordersPendingPayment ?? 0} awaiting payment
+              </p>
+            </div>
+            <div className="rounded border border-border p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Active services</p>
+              <p className="text-2xl font-semibold mt-1">{snap.kpis?.servicesActive ?? 0}</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {snap.kpis?.linkedCustomers ?? 0} customers · {snap.kpis?.activeApiKeys ?? 0} API keys
+              </p>
+            </div>
+            <div className="rounded border border-border p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Payouts recorded</p>
+              <p className="text-2xl font-semibold mt-1">{snap.kpis?.payoutsRecorded ?? 0}</p>
+              <p className="text-xs text-muted-foreground mt-1">Staff UTR/GST/TDS — not auto bank rail</p>
             </div>
           </div>
           <ul className="text-sm text-muted-foreground space-y-1">
-            <li>{snap.customers?.length || 0} linked customers · {snap.orders?.length || 0} orders · {snap.services?.length || 0} services</li>
-            <li>{snap.apiKeys?.filter((k) => k.is_active).length || 0} active API keys · {snap.ledger?.length || 0} ledger rows loaded</li>
             <li>
-              Partner API: <code className="text-foreground">GET/POST /api/v1/reseller</code> with{' '}
-              <code className="text-foreground">Idempotency-Key</code>
+              Place orders under <strong className="text-foreground font-medium">Orders</strong> for linked customers;
+              they pay via Razorpay. Commission accrues after atomic claim.
+            </li>
+            <li>
+              Partner API: <code className="text-foreground">POST /api/v1/reseller</code> action{' '}
+              <code className="text-foreground">order_create</code> + <code className="text-foreground">Idempotency-Key</code>
+            </li>
+            <li>
+              Docs:{' '}
+              <Link href="/blog/reseller-dual-track-ledger" className="text-signal">
+                Dual-track ledger
+              </Link>{' '}
+              ·{' '}
+              <Link href="/vaulthost/kb/reseller-console-guide" className="text-signal">
+                KB guide
+              </Link>
             </li>
           </ul>
         </section>
@@ -294,8 +355,11 @@ export default function ResellerConsolePage() {
             <h3 className="text-sm font-medium mb-2">Linked</h3>
             <ul className="text-sm space-y-1">
               {(snap.customers || []).map((c) => (
-                <li key={c.id} className="font-mono text-xs text-muted-foreground">
-                  {c.customer_user_id} · {new Date(c.created_at).toLocaleDateString('en-IN')}
+                <li key={c.id} className="text-xs text-muted-foreground">
+                  <span className="text-foreground">{c.email || 'email pending'}</span>
+                  <span className="font-mono"> · {c.customer_user_id.slice(0, 8)}…</span>
+                  {' · '}
+                  {new Date(c.created_at).toLocaleDateString('en-IN')}
                 </li>
               ))}
               {!snap.customers?.length && <li className="text-muted-foreground">None yet.</li>}
@@ -317,12 +381,90 @@ export default function ResellerConsolePage() {
       )}
 
       {tab === 'orders' && (
-        <section>
+        <section className="space-y-6">
+          <form
+            className="grid gap-2 sm:grid-cols-2 rounded border border-border p-4"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const json = await post({
+                action: 'order_create',
+                planId: orderPlanId,
+                billingCycle: orderCycle,
+                customerUserId: orderCustomerId,
+                domain: orderDomain || undefined,
+              });
+              if (json?.orderId) {
+                setMsg(
+                  `Order ${String(json.orderId).slice(0, 8)}… created (${json.status}). Customer pays at checkout; total ₹${Number(json.totalInr || 0).toLocaleString('en-IN')}.`
+                );
+                setOrderDomain('');
+                load();
+              }
+            }}
+          >
+            <h2 className="sm:col-span-2 text-sm font-semibold">Place order for linked customer</h2>
+            <p className="sm:col-span-2 text-xs text-muted-foreground">
+              Creates a real hosting_orders row with your reseller_id. Customer must complete Razorpay — we do not fake
+              payment. List prices from plan registry; your margin accrues after claim.
+            </p>
+            <select
+              required
+              disabled={blocked}
+              value={orderCustomerId}
+              onChange={(e) => setOrderCustomerId(e.target.value)}
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+            >
+              <option value="">Customer…</option>
+              {(snap.customers || []).map((c) => (
+                <option key={c.id} value={c.customer_user_id}>
+                  {c.email || c.customer_user_id.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+            <select
+              required
+              disabled={blocked}
+              value={orderPlanId}
+              onChange={(e) => setOrderPlanId(e.target.value)}
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+            >
+              <option value="">Plan…</option>
+              {(snap.catalog?.plans || []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {inr(p.price_monthly_paise)}/mo
+                </option>
+              ))}
+            </select>
+            <select
+              disabled={blocked}
+              value={orderCycle}
+              onChange={(e) => setOrderCycle(e.target.value as 'monthly' | 'annual')}
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+            >
+              <option value="monthly">Monthly</option>
+              <option value="annual">Annual</option>
+            </select>
+            <input
+              disabled={blocked}
+              value={orderDomain}
+              onChange={(e) => setOrderDomain(e.target.value)}
+              placeholder="Domain (optional)"
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={blocked || !snap.customers?.length}
+              className="sm:col-span-2 w-fit rounded bg-signal px-3 py-2 text-sm font-semibold text-black disabled:opacity-50"
+            >
+              Create order
+            </button>
+          </form>
           <ul className="text-sm space-y-2">
             {(snap.orders || []).map((o) => (
               <li key={o.id} className="border-b border-border/50 pb-2">
                 <span className="font-medium">{o.plan_name || 'Plan'}</span> · {o.status} · ₹
-                {Number(o.total || 0).toLocaleString('en-IN')} · <span className="font-mono text-xs">{o.id.slice(0, 8)}</span>
+                {Number(o.total || 0).toLocaleString('en-IN')} ·{' '}
+                <span className="font-mono text-xs">{o.id.slice(0, 8)}</span>
               </li>
             ))}
             {!snap.orders?.length && <li className="text-muted-foreground">No attributed orders.</li>}

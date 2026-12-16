@@ -25,6 +25,30 @@ export const enIN = {
     exportTax: 'Export of services (0% GST)',
     indiaGst: 'India GST 18%',
   },
-} as const;
+  marketplace: {
+    title: 'App Store',
+    install: 'Install',
+    requiresPlan: 'Purchase the linked plan before installing.',
+  },
+  edge: {
+    cdnTitle: 'VaultCDN',
+    wafTitle: 'VaultWAF',
+    betaHonesty: 'Control-plane beta. Edge push requires a live connector.',
+  },
+};
 
-export type Dictionary = typeof enIN;
+export type Dictionary = {
+  brand: { company: string; platform: string };
+  checkout: {
+    billingCountry: string;
+    settlementNote: string;
+    deployIndiaOnly: string;
+    internationalQuote: string;
+    gstinOptional: string;
+  };
+  pricing: { indicativeFx: string; chargedInInr: string };
+  org: { budgetTitle: string; budgetHint: string };
+  intl: { exportTax: string; indiaGst: string };
+  marketplace: { title: string; install: string; requiresPlan: string };
+  edge: { cdnTitle: string; wafTitle: string; betaHonesty: string };
+};

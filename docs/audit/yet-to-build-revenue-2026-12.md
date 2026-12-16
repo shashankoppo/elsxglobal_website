@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-16 (completeness re-audit)  
 **Companion:** `docs/ops/revenue-generation-model.md`  
-**% report:** `docs/audit/repo-completeness-2026-12.md` → **MSP weighted 78%**
+**% report:** `docs/audit/repo-completeness-2026-12.md` → **MSP weighted 84%**
 
 ---
 
@@ -22,18 +22,21 @@
 | Renewal payment-link dunning | Wired into reminder collector |
 | Org usage budgets + alerts | `org_usage_budgets` + portal org UI + daily collect |
 | Intl tax / FX / regions | Tax profiles · indicative FX · India GA honesty |
-| Stripe MoR honesty | Charge path gated off; admin UI unavailable |
-| i18n skeleton | `lib/i18n` en-IN |
+| Stripe MoR (INR) | `lib/payments` + `/api/webhooks/stripe` · admin enable + sk_ key |
+| Marketplace / App Store | `lib/marketplace` · portal + admin · private offers |
+| CDN / WAF control plane | Beta SKUs + policy APIs · edge adapters `later` |
+| i18n | en-IN / en-GB / en-US dictionaries |
 | Reseller webhooks / brand / statements | Prior ship |
 
 ---
 
 ## Ops only (not code)
 
-1. Coolify **redeploy** `main` (runs migrations including webhook events + sync_plans).
+1. Coolify **redeploy** `main` (marketplace/edge migrations + sync_plans).
 2. `bash scripts/cron-setup.sh` on host (meters, usage-invoice, notifications/budgets).
 3. SMTP on **auth** + **app**; `ENABLE_EMAIL_AUTOCONFIRM=false`.
 4. `npm run validate-prod` then `npm run smoke-test -- https://www.elsxglobal.com`.
+5. Optional: Stripe keys + enable for alternate INR processor.
 
 ---
 
@@ -41,13 +44,12 @@
 
 | Item | Why deferred |
 |------|----------------|
-| White-label MoR custom domain | Legal + DNS + payment MoR agreement — config surface only later |
-| Marketplace / private offers | Needs catalog + contracts after live adapters operated |
-| Wave D: VMware / RHEL / ISP | Connectors marked `later` until four live adapters are operated |
-| CDN / WAF as sold SKUs | No live edge WAF/CDN product plane yet (marketing ≠ SKU) |
-| Bank payout auto-rail | UTR remains human; ledger already records payouts |
-| Saved-card auto-renew | Payment links cover dunning; card vault is a separate PCI scope |
-| Full multi-locale UI | en-IN skeleton only until translations exist |
+| White-label MoR custom domain | Legal + DNS + payment MoR agreement |
+| Live CDN/WAF edge push | Connectors `edge-cdn` / `edge-waf` stay `later` until vendor/node online |
+| Wave D: VMware / RHEL / ISP drivers | Slots only until four live adapters are operated |
+| Bank payout auto-rail | UTR remains human; `lib/payments/payouts.ts` documents honesty |
+| Saved-card auto-renew | Payment links cover dunning; card vault is separate PCI scope |
+| Full multi-locale UI routing | Dictionaries exist; App Router `[locale]` later |
 
 ---
 

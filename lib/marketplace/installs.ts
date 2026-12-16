@@ -1,0 +1,172 @@
+/**
+ * Marketplace install lifecycle — binds listing → user entitlement / order.
+ */
+
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { getListingBySlug } from '@/lib/marketplace/catalog';
+import type { MarketplaceInstall, MarketplaceListing } from '@/lib/marketplace/types';
+import { getPlan } from '@/lib/platform/plan-registry';
+
+export type InstallResult =
+  | { ok: true; install: MarketplaceInstall; checkoutHint?: string }
+  | { ok: false; error: string; checkoutHint?: string; status?: number };
+
+async function userHasPlanEntitlement(
+  admin: SupabaseClient,
+  userId: string,
+  planId: string
+): Promise<boolean> {
+  const plan = getPlan(planId);
+  const { data: orders } = await admin
+    .from('hosting_orders')
+    .select('id, plan_id, status')
+    .eq('user_id', userId)
+    .in('status', ['paid', 'provisioning', 'active', 'completed', 'pending_provisioning'])
+    .limit(100);
+  if (!orders?.length) return false;
+  if (orders.some((o) => String(o.plan_id) === planId)) return true;
+  if (plan?.category) {
+    return orders.some((o) => getPlan(String(o.plan_id || ''))?.category === plan.category);
+  }
+  return false;
+}
+
+export async function installListing(
+  admin: SupabaseClient,
+  input: {
+    userId: string;
+    slug: string;
+    orgId?: string | null;
+    config?: Record<string, unknown>;
+  }
+): Promise<InstallResult> {
+  const listing = await getListingBySlug(admin, input.slug);
+  if (!listing || listing.status !== 'published') {
+    return { ok: false, error: 'Listing not available', status: 404 };
+  }
+  if (listing.maturity === 'roadmap') {
+    return { ok: false, error: 'Listing is roadmap-only', status: 400 };
+  }
+
+  if (listing.pricing_model === 'paid_plan' && listing.plan_id) {
+    const entitled = await userHasPlanEntitlement(admin, input.userId, listing.plan_id);
+    if (!entitled) {
+      return {
+        ok: false,
+        error: `Purchase ${listing.plan_id} before installing this app.`,
+        checkoutHint: `/vaulthost/pricing?plan=${encodeURIComponent(listing.plan_id)}`,
+        status: 402,
+      };
+    }
+  }
+
+  if (listing.pricing_model === 'private_offer') {
+    return {
+      ok: false,
+      error: 'This listing requires an accepted private offer. Contact sales.',
+      checkoutHint: '/contact',
+      status: 402,
+    };
+  }
+
+  const listingId = listing.id.startsWith('seed:')
+    ? await ensureDbListingId(admin, listing)
+    : listing.id;
+
+  if (!listingId) {
+    return { ok: false, error: 'Unable to resolve listing id', status: 500 };
+  }
+
+  const row = {
+    listing_id: listingId,
+    user_id: input.userId,
+    org_id: input.orgId || null,
+    status: 'active' as const,
+    config: input.config || {},
+    installed_at: new Date().toISOString(),
+    uninstalled_at: null,
+  };
+
+  const { data, error } = await admin
+    .from('marketplace_installs')
+    .upsert(row, { onConflict: 'listing_id,user_id' })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    console.warn('[marketplace.install]', error?.message);
+    return { ok: false, error: 'Install failed. Try again after redeploy.', status: 500 };
+  }
+
+  return { ok: true, install: data as MarketplaceInstall };
+}
+
+async function ensureDbListingId(
+  admin: SupabaseClient,
+  listing: MarketplaceListing
+): Promise<string | null> {
+  const { syncFirstPartyListings, getListingBySlug: get } = await import('@/lib/marketplace/catalog');
+  await syncFirstPartyListings(admin);
+  const refreshed = await get(admin, listing.slug);
+  if (refreshed && !refreshed.id.startsWith('seed:')) return refreshed.id;
+  try {
+    const { data } = await admin
+      .from('marketplace_listings')
+      .select('id')
+      .eq('slug', listing.slug)
+      .maybeSingle();
+    return data?.id ? String(data.id) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function uninstallListing(
+  admin: SupabaseClient,
+  input: { userId: string; slug: string }
+): Promise<InstallResult> {
+  const listing = await getListingBySlug(admin, input.slug);
+  if (!listing) return { ok: false, error: 'Listing not found', status: 404 };
+
+  let listingId = listing.id;
+  if (listingId.startsWith('seed:')) {
+    const { data } = await admin
+      .from('marketplace_listings')
+      .select('id')
+      .eq('slug', listing.slug)
+      .maybeSingle();
+    if (!data?.id) return { ok: false, error: 'Install not found', status: 404 };
+    listingId = String(data.id);
+  }
+
+  const { data, error } = await admin
+    .from('marketplace_installs')
+    .update({
+      status: 'uninstalled',
+      uninstalled_at: new Date().toISOString(),
+    })
+    .eq('listing_id', listingId)
+    .eq('user_id', input.userId)
+    .select('*')
+    .maybeSingle();
+
+  if (error || !data) {
+    return { ok: false, error: 'Uninstall failed or not installed', status: 404 };
+  }
+  return { ok: true, install: data as MarketplaceInstall };
+}
+
+export async function listUserInstalls(
+  admin: SupabaseClient,
+  userId: string
+): Promise<MarketplaceInstall[]> {
+  const { data, error } = await admin
+    .from('marketplace_installs')
+    .select('*')
+    .eq('user_id', userId)
+    .neq('status', 'uninstalled')
+    .order('installed_at', { ascending: false })
+    .limit(200);
+  if (error || !data) return [];
+  return data as MarketplaceInstall[];
+}

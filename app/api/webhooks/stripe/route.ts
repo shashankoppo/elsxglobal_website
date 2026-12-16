@@ -1,0 +1,86 @@
+export const dynamic = 'force-dynamic';
+
+import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import { fulfillOrder } from '@/lib/billing/orderFulfillment';
+import { loadPaymentSettingsRow } from '@/lib/billing/paymentSettings';
+import { verifyStripeWebhookSignature } from '@/lib/payments';
+import { claimWebhookEvent } from '@/lib/billing/webhookEvents';
+
+export async function POST(req: Request) {
+  try {
+    const rawBody = await req.text();
+    const signature = req.headers.get('stripe-signature');
+    const row = await loadPaymentSettingsRow();
+    const secret = String(
+      row?.stripe_webhook_secret || process.env.STRIPE_WEBHOOK_SECRET || ''
+    ).trim();
+
+    if (!secret) {
+      return NextResponse.json({ error: 'Webhook not configured' }, { status: 500 });
+    }
+
+    const valid = await verifyStripeWebhookSignature(rawBody, signature, secret);
+    if (!valid) {
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
+    }
+
+    const event = JSON.parse(rawBody) as {
+      id?: string;
+      type?: string;
+      data?: { object?: Record<string, unknown> };
+    };
+
+    const supabaseUrl =
+      process.env.SUPABASE_URL ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      'http://api-gw:8000';
+    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY;
+    if (!supabaseUrl || !supabaseServiceKey) {
+      return NextResponse.json({ error: 'Server config error' }, { status: 500 });
+    }
+    const admin = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { persistSession: false },
+    });
+
+    const claim = await claimWebhookEvent(admin, {
+      provider: 'stripe',
+      eventId: event.id || '',
+      eventType: event.type,
+      paymentId: String(event.data?.object?.id || ''),
+      rawBody,
+    });
+    if (claim.duplicate) {
+      return NextResponse.json({ received: true, message: 'Duplicate event' });
+    }
+
+    if (event.type === 'payment_intent.succeeded') {
+      const obj = event.data?.object || {};
+      const piId = String(obj.id || '');
+      const meta = (obj.metadata || {}) as Record<string, string>;
+      let orderId = meta.hosting_order_id || '';
+
+      if (!orderId && piId) {
+        const { data: matched } = await admin
+          .from('hosting_orders')
+          .select('id, status')
+          .eq('stripe_payment_intent_id', piId)
+          .maybeSingle();
+        orderId = matched?.id ? String(matched.id) : '';
+      }
+
+      if (!orderId) {
+        return NextResponse.json({ received: true, warning: 'Order not found' });
+      }
+
+      const result = await fulfillOrder(orderId, 'stripe', piId);
+      return NextResponse.json({ received: true, fulfilled: result.success });
+    }
+
+    return NextResponse.json({ received: true });
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error('Stripe webhook error:', msg);
+    return NextResponse.json({ error: 'Internal error' }, { status: 500 });
+  }
+}

@@ -1179,6 +1179,56 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, quotes: data || [] });
     }
 
+    if (action === 'marketplace-sync-seeds') {
+      const { syncFirstPartyListings } = await import('@/lib/marketplace');
+      const result = await syncFirstPartyListings(supabaseAdmin);
+      await logActivity('marketplace_sync', `Synced ${result.upserted} listings`, result);
+      return NextResponse.json({ ok: true, ...result });
+    }
+
+    if (action === 'marketplace-list-listings') {
+      const { data, error } = await supabaseAdmin
+        .from('marketplace_listings')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(Number(payload.limit || 100));
+      if (error) {
+        const { listSeedListings } = await import('@/lib/marketplace');
+        return NextResponse.json({ ok: true, listings: listSeedListings({ includeRoadmap: true }) });
+      }
+      return NextResponse.json({ ok: true, listings: data || [] });
+    }
+
+    if (action === 'marketplace-list-private-offers') {
+      const { listPrivateOffers } = await import('@/lib/marketplace');
+      const offers = await listPrivateOffers(supabaseAdmin, Number(payload.limit || 50));
+      return NextResponse.json({ ok: true, offers });
+    }
+
+    if (action === 'marketplace-create-private-offer') {
+      const { createPrivateOffer } = await import('@/lib/marketplace');
+      const planId = String(payload.planId || payload.plan_id || '');
+      if (!planId) return NextResponse.json({ error: 'planId required' }, { status: 400 });
+      const amountPaise = Number(payload.amountPaise ?? payload.amount_paise);
+      if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
+        return NextResponse.json({ error: 'amountPaise required' }, { status: 400 });
+      }
+      const result = await createPrivateOffer(supabaseAdmin, {
+        planId,
+        amountPaise,
+        listingId: payload.listingId || payload.listing_id || null,
+        buyerUserId: payload.buyerUserId || payload.buyer_user_id || null,
+        buyerOrgId: payload.buyerOrgId || payload.buyer_org_id || null,
+        terms: payload.terms ? String(payload.terms) : null,
+        createdBy: user.id,
+        notes: payload.notes ? String(payload.notes) : null,
+      });
+      await logActivity('marketplace_private_offer', `Offer for ${planId}`, {
+        offerId: result.offer.id,
+      });
+      return NextResponse.json({ ok: true, ...result });
+    }
+
     if (action === 'update-sales-quote') {
       const { updateSalesQuoteStatus } = await import('@/lib/billing/salesQuotes');
       const quoteId = String(payload.quoteId || payload.quote_id || '');

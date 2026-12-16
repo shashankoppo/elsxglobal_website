@@ -1,5 +1,6 @@
 /**
- * Stripe MoR honesty gate — settings columns may exist; charge path does not.
+ * Stripe MoR capability — charge path implemented via lib/payments/providers/stripe.
+ * Checkout still requires admin enable + secret key (never silent).
  */
 
 import type { PaymentSettingsRow } from '@/lib/billing/paymentSettings';
@@ -7,26 +8,32 @@ import type { PaymentSettingsRow } from '@/lib/billing/paymentSettings';
 export type StripeCapability = {
   configured: boolean;
   enabledFlag: boolean;
-  chargePathImplemented: false;
+  chargePathImplemented: true;
+  available: boolean;
   message: string;
 };
 
 export function getStripeCapability(row: PaymentSettingsRow | null): StripeCapability {
+  const secret = String(row?.stripe_secret_key || process.env.STRIPE_SECRET_KEY || '').trim();
   const configured = Boolean(
-    row?.stripe_publishable_key && (row?.stripe_secret_key || row?.stripe_webhook_secret)
+    row?.stripe_publishable_key && (secret.startsWith('sk_') || row?.stripe_secret_key)
   );
-  const enabledFlag = Boolean(row?.stripe_enabled);
+  const enabledFlag =
+    Boolean(row?.stripe_enabled) || process.env.STRIPE_CHECKOUT_ENABLED === '1';
+  const available = enabledFlag && secret.startsWith('sk_');
   return {
     configured,
     enabledFlag,
-    chargePathImplemented: false,
-    message: enabledFlag
-      ? 'Stripe is flagged enabled in settings but no charge API exists — payments stay on Razorpay INR until a MoR ships.'
-      : 'Stripe MoR not implemented. Razorpay INR is the only settlement path.',
+    chargePathImplemented: true,
+    available,
+    message: available
+      ? 'Stripe INR PaymentIntent checkout is available.'
+      : enabledFlag
+        ? 'Stripe enabled but secret key missing — Razorpay remains primary.'
+        : 'Stripe MoR optional. Enable in admin + sk_ key to offer alongside Razorpay (INR settlement).',
   };
 }
 
-/** Never allow Stripe to be treated as a live checkout method. */
-export function isStripeCheckoutAvailable(_row?: PaymentSettingsRow | null): boolean {
-  return false;
+export function isStripeCheckoutAvailable(row?: PaymentSettingsRow | null): boolean {
+  return getStripeCapability(row || null).available;
 }

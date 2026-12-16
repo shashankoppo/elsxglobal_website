@@ -9,7 +9,9 @@ export type ConnectorFamily =
   | 'observability'
   | 'payment'
   | 'dns'
-  | 'storage';
+  | 'storage'
+  | 'edge'
+  | 'marketplace';
 
 export type ConnectorStatus = 'real' | 'partial' | 'later' | 'partner' | 'human';
 

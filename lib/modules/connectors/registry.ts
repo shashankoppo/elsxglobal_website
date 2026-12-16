@@ -237,6 +237,24 @@ export const CONNECTOR_REGISTRY: readonly ConnectorManifest[] = [
     }),
   },
   {
+    id: 'stripe',
+    name: 'Stripe MoR',
+    family: 'payment',
+    status: 'partial',
+    capabilities: { ...EMPTY_CAPABILITIES, supportsHealthcheck: true },
+    auth: 'api_key',
+    summary: 'INR PaymentIntent adapter. Live only when stripe_enabled + sk_ key.',
+    healthcheck: async () => {
+      const { stripeProvider } = await import('@/lib/payments/providers/stripe');
+      const ok = await stripeProvider.isAvailable().catch(() => false);
+      return {
+        ok,
+        detail: ok ? 'Stripe checkout available' : 'Stripe not enabled or keys missing',
+        checkedAt: new Date().toISOString(),
+      };
+    },
+  },
+  {
     id: 'powerdns',
     name: 'PowerDNS',
     family: 'dns',
@@ -245,6 +263,64 @@ export const CONNECTOR_REGISTRY: readonly ConnectorManifest[] = [
     auth: 'api_key',
     summary: 'Cloud DNS routes; depth varies by env.',
     healthcheck: nodeHealth('powerdns'),
+  },
+  {
+    id: 'edge-cdn',
+    name: 'Edge CDN adapter',
+    family: 'edge',
+    status: 'later',
+    capabilities: {
+      ...EMPTY_CAPABILITIES,
+      supportsCreate: true,
+      supportsHealthcheck: true,
+      supportsMetrics: true,
+    },
+    auth: 'api_key',
+    summary: 'Pushes edge_cdn_policies to a CDN vendor. Slot until partner/node is online.',
+    healthcheck: stubHealth('Not implemented — STATUS later (policy store exists)'),
+  },
+  {
+    id: 'edge-waf',
+    name: 'Edge WAF adapter',
+    family: 'edge',
+    status: 'later',
+    capabilities: {
+      ...EMPTY_CAPABILITIES,
+      supportsCreate: true,
+      supportsHealthcheck: true,
+      supportsEventsIngest: true,
+    },
+    auth: 'api_key',
+    summary: 'Pushes edge_waf_policies to a scrubbing/WAF vendor. Slot until online.',
+    healthcheck: stubHealth('Not implemented — STATUS later (policy store exists)'),
+  },
+  {
+    id: 'vmware-vcenter',
+    name: 'VMware vCenter',
+    family: 'hypervisor',
+    status: 'later',
+    capabilities: {
+      ...EMPTY_CAPABILITIES,
+      supportsCreate: true,
+      supportsResize: true,
+      supportsSnapshots: true,
+      supportsMigrate: true,
+      supportsConsole: true,
+      supportsHealthcheck: true,
+    },
+    auth: 'basic',
+    summary: 'Wave D hypervisor slot. Requires licensed vCenter + DPA [HUMAN].',
+    healthcheck: stubHealth('Not implemented — Wave D later'),
+  },
+  {
+    id: 'marketplace-review',
+    name: 'Marketplace review workflow',
+    family: 'marketplace',
+    status: 'partial',
+    capabilities: { ...EMPTY_CAPABILITIES, supportsHealthcheck: true },
+    auth: 'none',
+    summary: 'App Store publish/review plane. Listings + installs are real; ISV payouts remain staff.',
+    healthcheck: okHealth('Catalog + install APIs online'),
   },
 ] as const;
 

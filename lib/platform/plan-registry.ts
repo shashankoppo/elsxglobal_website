@@ -79,7 +79,8 @@ export type PlanCategory =
   | 'reseller' | 'email_hosting' | 'website_builder'
   | 'edge_compute' | 'object_storage' | 'ai_services' | 'analytics'
   | 'containers' | 'managed_db' | 'dns' | 'tunnels' | 'pages'
-  | 'kv_store' | 'queues' | 'cloud_vpn' | 'retainer' | 'backup' | 'domains';
+  | 'kv_store' | 'queues' | 'cloud_vpn' | 'retainer' | 'backup' | 'domains'
+  | 'cdn' | 'waf' | 'marketplace';
 
 export type PlanMaturity = 'ga' | 'beta' | 'alpha' | 'roadmap';
 
@@ -749,6 +750,79 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     price_annual_paise:  254900,
     features: ['25 cPanel/client accounts', 'White-label nameservers (manual)', '100 GB NVMe pool', 'Priority ticket queue', 'Partner portal access'],
     short_description: 'Agency reseller hosting pack — accounts provisioned manually until panel automation is live.',
+    is_active: true, is_popular: true, sort_order: 10, maturity: 'ga',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // CDN / WAF (beta control plane — premium pricing; push adapters may be manual)
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'cdn-starter',
+    name: 'VaultCDN Starter',
+    tier: 'starter',
+    category: 'cdn',
+    price_monthly_paise: 149900,
+    price_annual_paise:  127400,
+    features: [
+      'CDN policy console',
+      '1 origin / domain',
+      'Cache TTL controls',
+      'India support',
+      'Manual edge push until adapter live',
+    ],
+    short_description: 'CDN control-plane SKU (beta). Not a global Anycast fleet claim.',
+    is_active: true, is_popular: true, sort_order: 10, maturity: 'beta',
+    admin_notes: 'Fulfill via edge_cdn_policies + staff/partner push.',
+  },
+  {
+    id: 'cdn-pro',
+    name: 'VaultCDN Pro',
+    tier: 'pro',
+    category: 'cdn',
+    price_monthly_paise: 499900,
+    price_annual_paise:  424900,
+    features: [
+      '5 origins',
+      'Custom cache keys (manual)',
+      'Priority ticket queue',
+      'Usage metering ready',
+      'Adapter push when connector=real',
+    ],
+    short_description: 'CDN Pro control plane (beta).',
+    is_active: true, is_popular: false, sort_order: 20, maturity: 'beta',
+  },
+  {
+    id: 'waf-starter',
+    name: 'VaultWAF Starter',
+    tier: 'starter',
+    category: 'waf',
+    price_monthly_paise: 199900,
+    price_annual_paise:  169900,
+    features: [
+      'WAF policy console',
+      'OWASP Core ruleset metadata',
+      'Detect or block mode',
+      'Mirrors to security rules table',
+      'Not a scrubbing network until adapter live',
+    ],
+    short_description: 'WAF control-plane SKU (beta). Honesty: nginx rate-limit ≠ WAF fleet.',
+    is_active: true, is_popular: true, sort_order: 10, maturity: 'beta',
+  },
+  {
+    id: 'marketplace-publisher',
+    name: 'Marketplace Publisher Seat',
+    tier: 'business',
+    category: 'marketplace',
+    price_monthly_paise: 999900,
+    price_annual_paise:  849900,
+    features: [
+      'Publisher org profile',
+      'Submit listings for review',
+      'Private offer tooling',
+      'Revenue share via staff payouts',
+      'App Store listing management',
+    ],
+    short_description: 'ISV / partner publisher seat for VaultHost App Store.',
     is_active: true, is_popular: true, sort_order: 10, maturity: 'ga',
   },
 

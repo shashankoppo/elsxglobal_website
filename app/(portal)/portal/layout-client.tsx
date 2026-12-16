@@ -18,6 +18,8 @@ const coreNav = [
 const cloudNav = [
   { href: '/portal/cloud', label: 'Cloud Overview', icon: Layers },
   { href: '/portal/cloud/workers', label: 'Edge Workers', icon: Zap },
+  { href: '/portal/cloud/cdn', label: 'VaultCDN', icon: Globe },
+  { href: '/portal/cloud/waf', label: 'VaultWAF', icon: Shield },
   { href: '/portal/cloud/storage', label: 'VaultR2 Storage', icon: HardDrive },
   { href: '/portal/cloud/database', label: 'Managed DB', icon: Database },
   { href: '/portal/cloud/dns', label: 'Anycast DNS', icon: Globe },
@@ -38,6 +40,7 @@ const operationsNav = [
   { href: '/portal/support', label: 'Support Tickets', icon: Mail },
   { href: '/portal/lifecycle', label: 'Account journey', icon: Shield },
   { href: '/vaulthost/kb', label: 'Knowledge base', icon: Mail },
+  { href: '/portal/marketplace', label: 'App Store', icon: Layers },
   { href: '/portal/partners', label: 'Partner programs', icon: Handshake },
   { href: '/portal/organization', label: 'Agency / Org', icon: Building2 },
   { href: '/portal/reseller', label: 'Reseller console', icon: Handshake },

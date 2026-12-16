@@ -402,9 +402,15 @@ export function mergePaymentSettingsForSave(
   );
   next.razorpay_mode = mode;
 
-  // Stripe MoR charge path is not implemented — never persist as live checkout.
-  next.stripe_enabled = false;
-  next.stripe_mode = 'not_implemented';
+  // Stripe MoR: allow enable only when a secret key is present (INR PaymentIntent path).
+  const stripeSecret = nonEmpty(next.stripe_secret_key);
+  if (next.stripe_enabled && !stripeSecret.startsWith('sk_')) {
+    return {
+      row: next,
+      error: 'Stripe cannot be enabled without a sk_ secret key.',
+    };
+  }
+  next.stripe_mode = next.stripe_enabled ? 'live_inr' : 'disabled';
 
   if (next.razorpay_enabled && nonEmpty(next.razorpay_key_id)) {
     const check = validateRazorpayKeyForMode(nonEmpty(next.razorpay_key_id), mode);

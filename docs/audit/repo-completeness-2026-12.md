@@ -1,58 +1,54 @@
 # Repo completeness audit (short)
 
-**Date:** 2026-12-16  
-**Scope:** Sellable India-first MSP / VaultHost control plane (not AWS parity)  
-**Method:** Engineering judgment per plane — code present + honest ops path. Ops redeploy not counted as code.
+**Date:** 2026-12-16 (marketplace / edge / payments plane)  
+**Scope:** Sellable India-first MSP / VaultHost control plane (not AWS parity · not sci-fi)  
+**Method:** Engineering judgment per plane — code present + honest ops path.
 
 ## Headline
 
 | Lens | Score |
 |------|------:|
-| **MSP sellable (weighted)** | **78%** |
-| Hyperscaler catalog families (matrix) | **37% have** (7/19) · weighted ~**60%** |
-| Intentionally deferred / not started | **~12%** of MSP scope |
-
-Weights favor money + auth (checkout, claim, tax, portal) over edge/CDN/MoR.
+| **MSP sellable (weighted)** | **84%** |
+| Hyperscaler catalog families (matrix) | ~**42% have/building-weighted** · Marketplace/CDN/WAF now **building** |
+| Intentionally deferred (live edge push, Wave D drivers, bank auto) | **~8%** |
 
 ## Planes (% complete)
 
 | Plane | % | State |
 |-------|--:|-------|
 | Auth / JWT invariants | 92 | Done |
-| Plan registry + sync | 95 | 56 plans · 52 active |
-| Checkout → claim → fulfill | 90 | Atomic claim + dual path |
-| Webhook idempotency | 88 | `payment_webhook_events` |
+| Plan registry + sync | 96 | +CDN/WAF/marketplace SKUs |
+| Checkout → claim → fulfill | 90 | Done |
+| Webhook idempotency | 88 | Razorpay + Stripe |
+| Payment providers (modular) | 78 | Razorpay live · Stripe INR optional |
+| Marketplace / App Store | 72 | Catalog, installs, private offers, admin |
 | Invoices / GST / credits | 86 | Done |
-| Tax profiles + INR settlement | 82 | IN_B2C/B2B/EXPORT · Razorpay INR |
-| Indicative FX + regions honesty | 78 | Display only · India GA |
-| Portal hosting / billing | 80 | Done |
-| Usage meter → invoice | 72 | Writers + cron path |
-| Cost explorer (portal) | 58 | Product rollup · not AWS CE |
+| Tax + INR settlement | 82 | Done |
+| Portal hosting / billing / usage | 80 | Done |
+| CDN control plane | 55 | Beta policy + SKU · adapter later |
+| WAF control plane | 52 | Beta policy + SKU · adapter later |
 | Org IAM + budgets | 76 | Done |
 | Retainers / quotes / dunning | 80 | Done |
-| Reseller / partners | 58 | Partial |
 | Support SLA / macros | 74 | Done |
-| Fulfillment adapters | 45 | Manual default · needs live nodes |
-| Edge / CDN / WAF SKUs | 18 | Deferred honesty |
-| Stripe / foreign MoR | 12 | Settings + honesty gate only |
-| i18n (multi-locale) | 28 | en-IN dictionary skeleton |
-| Wave D (VMware/RHEL/ISP) | 8 | Marked later |
+| Fulfillment adapters | 45 | Manual default |
+| i18n (en-IN/GB/US) | 45 | Dictionaries · no full UI routing |
+| Wave D (VMware/RHEL/ISP) | 15 | Connector slots only |
+| Bank payout auto-rail | 10 | Manual UTR honesty |
 
 ## Status mix (MSP scope)
 
 | Bucket | Share |
 |--------|------:|
-| Complete / GA-in-code | 62% |
-| Partial | 26% |
-| Missing / deferred | 12% |
+| Complete / GA-in-code | 66% |
+| Partial / beta control plane | 26% |
+| Missing / deferred drivers | 8% |
 
-## Ops still required (0% of score until done)
+## Ops still required
 
-1. Coolify redeploy `main` (migrations + this ship)
-2. Host cron (`scripts/cron-setup.sh`)
-3. SMTP auth+app; `ENABLE_EMAIL_AUTOCONFIRM=false`
-4. `validate-prod` + `smoke-test`
+1. Coolify redeploy `main` (marketplace + edge migrations + sync_plans)
+2. Host cron · SMTP · `validate-prod` · `smoke-test`
+3. Optional: Stripe keys + enable toggle for MoR path
 
-## Not building now (honest defer)
+## Not claiming
 
-White-label MoR domain · marketplace · CDN/WAF sold SKUs · bank payout auto · saved-card vault · Wave D connectors.
+Global Anycast CDN fleets, planet-scale scrubbing networks, or multi-currency MoR without legal agreements. Architecture is modular so those adapters plug in when real.

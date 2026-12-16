@@ -66,6 +66,8 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { DOMAIN_PRICING } from '@/lib/data/cloud-pricing';
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export type PlanTier =
@@ -229,7 +231,7 @@ export function validatePlanForOrder(
 //   - Only one plan per category with is_popular: true.
 //   - Admin notes are NEVER shown to customers.
 
-export const PLAN_REGISTRY: PlanDefinition[] = [
+const CORE_PLAN_REGISTRY: PlanDefinition[] = [
 
   // ═══════════════════════════════════════════════════════════════════════════
   // SHARED HOSTING
@@ -739,31 +741,47 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
     is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
   },
   {
-    id: 'domain-com',
-    name: '.com Domain Registration',
-    tier: 'domain',
-    category: 'domains',
-    price_monthly_paise: 89900,
-    price_annual_paise:  89900,
-    features: ['1-year .com registration', 'DNS at VaultDNS optional', 'WHOIS privacy when registrar supports', 'Renewal reminder'],
-    short_description: 'Register a .com domain (fulfilled via registrar adapter / staff).',
+    id: 'reseller-hosting-starter',
+    name: 'Reseller Hosting Starter',
+    tier: 'starter',
+    category: 'reseller',
+    price_monthly_paise: 299900,
+    price_annual_paise:  254900,
+    features: ['25 cPanel/client accounts', 'White-label nameservers (manual)', '100 GB NVMe pool', 'Priority ticket queue', 'Partner portal access'],
+    short_description: 'Agency reseller hosting pack — accounts provisioned manually until panel automation is live.',
     is_active: true, is_popular: true, sort_order: 10, maturity: 'ga',
-    available_billing_cycles: ['annual'],
-  },
-  {
-    id: 'domain-in',
-    name: '.in Domain Registration',
-    tier: 'domain',
-    category: 'domains',
-    price_monthly_paise: 69900,
-    price_annual_paise:  69900,
-    features: ['1-year .in registration', 'DNS at VaultDNS optional', 'Renewal reminder', 'Local support'],
-    short_description: 'Register a .in domain (fulfilled via registrar adapter / staff).',
-    is_active: true, is_popular: false, sort_order: 20, maturity: 'ga',
-    available_billing_cycles: ['annual'],
   },
 
-] as const;
+];
+
+/** Domain TLD registration SKUs — prices from DOMAIN_PRICING (INR → paise). */
+const DOMAIN_PLANS: PlanDefinition[] = DOMAIN_PRICING.map((d, i) => {
+  const slug = d.tld.replace(/^\./, '').replace(/\./g, '');
+  const paise = Math.round(Number(d.registration) * 100);
+  return {
+    id: `domain-${slug}`,
+    name: `${d.tld} Domain Registration`,
+    tier: 'domain' as const,
+    category: 'domains' as const,
+    price_monthly_paise: paise,
+    price_annual_paise: paise,
+    features: [
+      `1-year ${d.tld} registration`,
+      'DNS at VaultDNS optional',
+      'WHOIS privacy when registrar supports',
+      'Renewal reminder',
+    ],
+    short_description: `Register a ${d.tld} domain (fulfilled via registrar adapter / staff).`,
+    is_active: true,
+    is_popular: Boolean(d.popular),
+    sort_order: 10 + i,
+    maturity: 'ga' as const,
+    available_billing_cycles: ['annual' as const],
+  };
+});
+
+/** Full catalog — core SKUs + every DOMAIN_PRICING TLD. */
+export const PLAN_REGISTRY: PlanDefinition[] = [...CORE_PLAN_REGISTRY, ...DOMAIN_PLANS];
 
 // ─── Derived Maps (pre-computed for O(1) lookup) ──────────────────────────────
 
@@ -772,7 +790,7 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
  * Built once at module load time — O(1) lookups in hot paths.
  */
 export const PLAN_MAP: Readonly<Record<string, PlanDefinition>> = Object.freeze(
-  Object.fromEntries(PLAN_REGISTRY.map(p => [p.id, p]))
+  Object.fromEntries(PLAN_REGISTRY.map((p) => [p.id, p]))
 );
 
 /**
@@ -782,7 +800,5 @@ export const PLAN_MAP: Readonly<Record<string, PlanDefinition>> = Object.freeze(
  */
 export const CORE_HOSTING_PLANS: Readonly<Record<string, ReturnType<typeof planToLegacyShape>>> =
   Object.freeze(
-    Object.fromEntries(
-      PLAN_REGISTRY.map(p => [p.id, planToLegacyShape(p)])
-    )
+    Object.fromEntries(PLAN_REGISTRY.map((p) => [p.id, planToLegacyShape(p)]))
   );

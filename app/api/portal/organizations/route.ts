@@ -37,6 +37,35 @@ export async function POST(request: Request) {
   const action = String(body.action || 'create')
 
   try {
+    if (action === 'set_budget') {
+      const orgId = String(body.org_id || '')
+      const { canManageOrg } = await import('@/lib/orgs')
+      const allowed = await canManageOrg(admin, orgId, auth.userId)
+      if (!allowed) {
+        return err('FORBIDDEN', 'Only org owners/operators can set budgets', { status: 403 })
+      }
+      const { upsertOrgBudget, evaluateOrgBudget } = await import('@/lib/billing/orgBudgets')
+      const budget = await upsertOrgBudget(admin, {
+        orgId,
+        monthlyLimitPaise: Math.round(Number(body.monthly_limit_inr || 0) * 100),
+        alertThresholdPercent: body.alert_threshold_percent != null
+          ? Number(body.alert_threshold_percent)
+          : 80,
+        softBlock: Boolean(body.soft_block),
+        createdBy: auth.userId,
+      })
+      const usage = await evaluateOrgBudget(admin, orgId)
+      return ok({ budget, usage })
+    }
+
+    if (action === 'get_budget') {
+      const orgId = String(body.org_id || '')
+      const { getOrgBudget, evaluateOrgBudget } = await import('@/lib/billing/orgBudgets')
+      const budget = await getOrgBudget(admin, orgId)
+      const usage = orgId ? await evaluateOrgBudget(admin, orgId) : null
+      return ok({ budget, usage })
+    }
+
     if (action === 'invite') {
       const orgId = String(body.org_id || '')
       const { canInviteToOrg } = await import('@/lib/orgs')

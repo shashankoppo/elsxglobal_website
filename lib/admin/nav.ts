@@ -111,6 +111,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
     items: [
       { id: 'billing', href: '/admin/billing/', label: 'Billing & Resellers', manages: 'Subscriptions, credits, resellers, tax export' },
       { id: 'partners', href: '/admin/partners/', label: 'Partner applications', manages: 'Reseller, infra, and delivery applications' },
+      { id: 'quotes', href: '/admin/quotes/', label: 'Sales quotes', manages: 'Lead → quote → checkout links' },
+      { id: 'retainers', href: '/admin/retainers/', label: 'Retainer hours', manages: 'Burn engineering hours on retainer ledgers' },
       { id: 'payments', href: '/admin/payments/', label: 'Transactions', manages: 'Payment records' },
       { id: 'leads', href: '/admin/leads/', label: 'Leads', manages: 'Inbound sales leads (local table — not a live Odoo pull)' },
     ],

@@ -16,6 +16,14 @@ export default function OrganizationPage() {
   const [name, setName] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteOrgId, setInviteOrgId] = useState('')
+  const [budgetOrgId, setBudgetOrgId] = useState('')
+  const [budgetInr, setBudgetInr] = useState('50000')
+  const [budgetThreshold, setBudgetThreshold] = useState('80')
+  const [budgetUsage, setBudgetUsage] = useState<{
+    percent?: number
+    usedPaise?: number
+    limitPaise?: number
+  } | null>(null)
   const [msg, setMsg] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -44,6 +52,42 @@ export default function OrganizationPage() {
       setName('')
       void load()
     }
+  }
+
+  async function saveBudget(e: React.FormEvent) {
+    e.preventDefault()
+    const res = await fetch('/api/portal/organizations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'set_budget',
+        org_id: budgetOrgId,
+        monthly_limit_inr: Number(budgetInr),
+        alert_threshold_percent: Number(budgetThreshold),
+      }),
+    })
+    const json = await res.json().catch(() => ({}))
+    setMsg(res.ok ? 'Monthly usage budget saved' : json?.error?.message || json?.error || 'Budget save failed')
+    if (res.ok) {
+      setBudgetUsage(json?.data?.usage || json?.usage || null)
+    }
+  }
+
+  async function loadBudget(orgId: string) {
+    setBudgetOrgId(orgId)
+    const res = await fetch('/api/portal/organizations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'get_budget', org_id: orgId }),
+    })
+    const json = await res.json().catch(() => ({}))
+    const budget = json?.data?.budget || json?.budget
+    const usage = json?.data?.usage || json?.usage
+    if (budget?.monthly_limit_paise) {
+      setBudgetInr(String(Math.round(Number(budget.monthly_limit_paise) / 100)))
+      setBudgetThreshold(String(budget.alert_threshold_percent || 80))
+    }
+    setBudgetUsage(usage || null)
   }
 
   async function invite(e: React.FormEvent) {
@@ -110,7 +154,7 @@ export default function OrganizationPage() {
             >
               <option value="">Select organization</option>
               {memberships
-                .filter((m) => m.role === 'owner' || m.role === 'billing')
+                .filter((m) => m.role === 'owner' || m.role === 'billing' || m.role === 'operator')
                 .map((m) => (
                   <option key={m.org_id} value={m.org_id}>
                     {m.organizations?.name || m.org_id}
@@ -131,6 +175,60 @@ export default function OrganizationPage() {
           </form>
         </PanelCard>
       </div>
+
+      <PanelCard className="p-5 space-y-3">
+        <h2 className="text-sm font-bold">Monthly usage budget</h2>
+        <p className="text-xs text-text-secondary-v4">
+          Alert owners when metered usage crosses the threshold. Soft-block of creates is optional and
+          enforced separately where category entitlements apply.
+        </p>
+        <form onSubmit={saveBudget} className="grid sm:grid-cols-3 gap-2">
+          <select
+            required
+            value={budgetOrgId}
+            onChange={(e) => void loadBudget(e.target.value)}
+            className="rounded-md border border-hairline bg-ink-surface px-3 py-2 text-sm"
+          >
+            <option value="">Select organization</option>
+            {memberships
+              .filter((m) => m.role === 'owner' || m.role === 'operator' || m.role === 'billing')
+              .map((m) => (
+                <option key={m.org_id} value={m.org_id}>
+                  {m.organizations?.name || m.org_id}
+                </option>
+              ))}
+          </select>
+          <input
+            required
+            type="number"
+            min={1000}
+            value={budgetInr}
+            onChange={(e) => setBudgetInr(e.target.value)}
+            placeholder="Limit ₹ / month"
+            className="rounded-md border border-hairline bg-ink-surface px-3 py-2 text-sm"
+          />
+          <input
+            required
+            type="number"
+            min={1}
+            max={100}
+            value={budgetThreshold}
+            onChange={(e) => setBudgetThreshold(e.target.value)}
+            placeholder="Alert %"
+            className="rounded-md border border-hairline bg-ink-surface px-3 py-2 text-sm"
+          />
+          <button type="submit" className="v4-btn-primary rounded-btn text-xs px-4 py-2 sm:col-span-3 w-fit">
+            Save budget
+          </button>
+        </form>
+        {budgetUsage ? (
+          <p className="text-xs text-text-secondary-v4">
+            This month: ₹{Math.round(Number(budgetUsage.usedPaise || 0) / 100).toLocaleString('en-IN')} / ₹
+            {Math.round(Number(budgetUsage.limitPaise || 0) / 100).toLocaleString('en-IN')} (
+            {Number(budgetUsage.percent || 0)}%)
+          </p>
+        ) : null}
+      </PanelCard>
 
       <PanelCard className="p-5">
         <h2 className="text-sm font-bold mb-3">Your memberships</h2>

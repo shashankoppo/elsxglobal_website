@@ -87,17 +87,16 @@ function loadRegistry() {
     process.exit(1);
   }
 
-  // Try tsx first (fastest), then fall back to static parse
+  // Prefer tsx (handles DOMAIN_PRICING merge). Fallback: static parse of CORE_PLAN_REGISTRY + domains.
   try {
-    // If tsx or ts-node is available, use it
     const { execSync } = require('child_process');
     const json = execSync(
-      `node --input-type=module --experimental-vm-modules <<'EOF'\nimport { PLAN_REGISTRY } from '${srcPath}';\nconsole.log(JSON.stringify(PLAN_REGISTRY));\nEOF`,
-      { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'] }
+      `npx --yes tsx -e "import { PLAN_REGISTRY } from './lib/platform/plan-registry.ts'; console.log(JSON.stringify(PLAN_REGISTRY))"`,
+      { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'], encoding: 'utf8' }
     ).toString().trim();
-    return JSON.parse(json);
+    const lastLine = json.split('\n').filter(Boolean).pop();
+    return JSON.parse(lastLine);
   } catch {
-    // Static parse fallback: extract PLAN_REGISTRY array from TS source
     return parseRegistryFromSource(srcPath);
   }
 }
@@ -107,8 +106,11 @@ function parseRegistryFromSource(srcPath) {
   // This is intentionally simple — relies on the specific format in plan-registry.ts
   const src = readFileSync(srcPath, 'utf8');
 
-  // Extract the content between "export const PLAN_REGISTRY" and the closing "] as const;"
-  const registryMatch = src.match(/export const PLAN_REGISTRY[^=]*=\s*\[([\s\S]*?)\]\s*as const/);
+  // CORE_PLAN_REGISTRY or legacy "export const PLAN_REGISTRY = [ ... ] as const"
+  const registryMatch =
+    src.match(/const CORE_PLAN_REGISTRY[^=]*=\s*\[([\s\S]*?)\];/) ||
+    src.match(/export const PLAN_REGISTRY[^=]*=\s*\[([\s\S]*?)\]\s*as const/) ||
+    src.match(/export const PLAN_REGISTRY[^=]*=\s*\[([\s\S]*?)\];/);
   if (!registryMatch) {
     console.error('ERROR: Could not parse PLAN_REGISTRY from source. Check format.');
     process.exit(1);
@@ -136,6 +138,42 @@ function parseRegistryFromSource(srcPath) {
     } catch {
       // Skip unparseable objects (type definitions, etc.)
     }
+  }
+
+  // Merge domain TLD plans from cloud-pricing DOMAIN_PRICING (static fallback)
+  try {
+    const pricingSrc = readFileSync(join(ROOT, 'lib', 'data', 'cloud-pricing.ts'), 'utf8');
+    const domainMatch = pricingSrc.match(/export const DOMAIN_PRICING[^=]*=\s*\[([\s\S]*?)\];/);
+    if (domainMatch) {
+      const rowRe = /\{\s*tld:\s*'([^']+)'\s*,\s*registration:\s*(\d+)[^}]*popular:\s*(true|false)?/g;
+      let dm;
+      let i = 0;
+      while ((dm = rowRe.exec(domainMatch[1])) !== null) {
+        const tld = dm[1];
+        const slug = tld.replace(/^\./, '').replace(/\./g, '');
+        const paise = Number(dm[2]) * 100;
+        if (!plans.some((p) => p.id === `domain-${slug}`)) {
+          plans.push({
+            id: `domain-${slug}`,
+            name: `${tld} Domain Registration`,
+            tier: 'domain',
+            category: 'domains',
+            price_monthly_paise: paise,
+            price_annual_paise: paise,
+            features: [`1-year ${tld} registration`, 'DNS at VaultDNS optional'],
+            short_description: `Register a ${tld} domain.`,
+            is_active: true,
+            is_popular: dm[3] === 'true',
+            sort_order: 10 + i,
+            maturity: 'ga',
+            available_billing_cycles: ['annual'],
+          });
+        }
+        i += 1;
+      }
+    }
+  } catch {
+    /* optional */
   }
 
   if (plans.length === 0) {

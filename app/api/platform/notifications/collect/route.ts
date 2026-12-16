@@ -56,8 +56,21 @@ export async function POST(request: Request) {
   })
 
   const result = await runRenewalReminderCollector(supabaseAdmin)
+
+  let budgets = { scanned: 0, alerted: 0, skipped: 0 }
+  try {
+    const { runOrgBudgetAlertCollector } = await import('@/lib/billing/orgBudgets')
+    budgets = await runOrgBudgetAlertCollector(supabaseAdmin)
+  } catch (e) {
+    console.warn(
+      '[notifications/collect] org budgets skipped',
+      e instanceof Error ? e.message : e
+    )
+  }
+
   return ok({
     ...result,
+    budgets,
     message:
       result.sent === 0
         ? 'No renewal reminders due (honest empty)'

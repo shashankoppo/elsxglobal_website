@@ -75,15 +75,9 @@ export default function DomainsClient() {
       return;
     }
     const domain = `${query.trim().toLowerCase().replace(/\..*$/, '')}${tld}`;
-    if (tld === '.com' || tld === '.in') {
-      const plan = tld === '.com' ? 'domain-com' : 'domain-in';
-      router.push(
-        `/vaulthost/checkout?plan=${plan}&billing=annual&hostname=${encodeURIComponent(domain)}`
-      );
-      return;
-    }
+    const plan = `domain-${tld.replace(/^\./, '').replace(/\./g, '')}`;
     router.push(
-      `/contact?intent=quote&product=domains&domain=${encodeURIComponent(domain)}&tld=${encodeURIComponent(tld)}&price=${price}`
+      `/vaulthost/checkout?plan=${plan}&billing=annual&hostname=${encodeURIComponent(domain)}`
     );
   };
 

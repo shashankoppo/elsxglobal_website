@@ -11,6 +11,8 @@
 import { CLOUD_PRICING, DOMAIN_PRICING } from './cloud-pricing';
 import {
   CORE_HOSTING_PLANS as REGISTRY_CORE_HOSTING_PLANS,
+  getPlan,
+  planToLegacyShape,
 } from '@/lib/platform/plan-registry';
 
 export interface Plan {
@@ -92,8 +94,11 @@ export function resolvePlan(planId: string, searchParams?: { get: (name: string)
     return CORE_HOSTING_PLANS[`vps-${cleanId}`];
   }
 
-  // 3. Domain Registration
+  // 3. Domain Registration — prefer plan-registry (SSOT); fall back to DOMAIN_PRICING display
   if (cleanId.startsWith('domain-')) {
+    const registryDomain = getPlan(cleanId);
+    if (registryDomain) return planToLegacyShape(registryDomain);
+
     const tldParam = searchParams?.get('tld') || '';
     const cleanTld = cleanId.replace('domain-', '');
     const domainInfo = DOMAIN_PRICING.find(
@@ -106,7 +111,7 @@ export function resolvePlan(planId: string, searchParams?: { get: (name: string)
       tier: 'domain',
       price_monthly: domainInfo.registration,
       price_annual: domainInfo.registration,
-      features: ['Free WHOIS Privacy Forever', 'Anycast Global DNS', 'DNSSEC 1-Click Signing', 'Instant Auto-Renewal'],
+      features: ['WHOIS privacy when registrar supports', 'VaultDNS optional', 'Renewal reminder'],
       short_description: `1-year registration for ${domainInfo.tld} domain`,
     };
   }

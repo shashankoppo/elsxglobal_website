@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
 
     if (action === 'test_prompt' || action === 'completion' || action === 'chat') {
       const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
-      const blocked = await blockUnpaidCloudCreate(user);
+      const blocked = await blockUnpaidCloudCreate(user, { category: 'ai_services' });
       if (blocked) return blocked;
 
       const queryPrompt = prompt || (Array.isArray(messages) ? messages[messages.length - 1]?.content : typeof messages === 'string' ? messages : '');

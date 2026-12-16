@@ -33,9 +33,9 @@
 
 ## 3. What bills today (registry SKUs)
 
-**GA / beta subscriptions:** shared, VPS, workers, storage, managed DB (`db-*`), containers, tunnels, AI gateway (beta), retainers, **dns-starter**, **pages-starter**, **kv-starter**, **queues-starter**, **analytics-starter**, **wordpress-managed**, **dedicated-metal**.
+**GA / beta subscriptions:** shared, VPS, workers, storage, managed DB (`db-*`), containers, tunnels, AI gateway (beta), retainers (+ hour ledger), **dns/pages/kv/queues/analytics starters**, **wordpress-managed**, **dedicated-metal**, **email-starter/business**, **website-builder-starter**, **backup-daily**, **domain-com / domain-in**.
 
-**Still no registry SKU (quote / contact only):** email hosting, website builder, domain registrar commerce, VaultChat / VaultGit / VaultAutomation / Managed-Supabase storytelling, Inference / Vectorize / Stream, CDN/WAF product lines.
+**Still quote / contact only:** other TLDs, VaultChat / VaultGit / VaultAutomation / Managed-Supabase storytelling, Inference / Vectorize / Stream, CDN/WAF product lines.
 
 **Checkout honesty:** `validatePlanForOrder` rejects unknown IDs. `ProductPricingSection` sends non-registry tiers to `/contact?intent=quote`.
 

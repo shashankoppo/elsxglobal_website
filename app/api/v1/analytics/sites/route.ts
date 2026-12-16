@@ -32,6 +32,9 @@ export async function POST(req: NextRequest) {
     const session = createUserScopedClient();
     const { data: auth, error } = await session.auth.getUser();
     if (error || !auth.user) return err('UNAUTHORIZED', 'Sign in required', { status: 401 });
+    const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
+    const blocked = await blockUnpaidCloudCreate(auth.user, { category: 'analytics' });
+    if (blocked) return blocked;
     const body = await req.json().catch(() => ({}));
     const admin = createServiceClient();
     const created = await createAnalyticsSite(admin, {

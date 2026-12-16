@@ -70,14 +70,14 @@
 
 export type PlanTier =
   | 'free' | 'nano' | 'starter' | 'standard' | 'pro'
-  | 'elite' | 'enterprise' | 'custom' | 'business';
+  | 'elite' | 'enterprise' | 'custom' | 'business' | 'domain';
 
 export type PlanCategory =
   | 'shared_hosting' | 'vps' | 'cloud_vps' | 'wordpress' | 'dedicated'
   | 'reseller' | 'email_hosting' | 'website_builder'
-  | 'edge_compute' | 'object_storage' | 'ai_services'
+  | 'edge_compute' | 'object_storage' | 'ai_services' | 'analytics'
   | 'containers' | 'managed_db' | 'dns' | 'tunnels' | 'pages'
-  | 'kv_store' | 'queues' | 'cloud_vpn' | 'retainer';
+  | 'kv_store' | 'queues' | 'cloud_vpn' | 'retainer' | 'backup' | 'domains';
 
 export type PlanMaturity = 'ga' | 'beta' | 'alpha' | 'roadmap';
 
@@ -148,6 +148,9 @@ export interface PlanDefinition {
 
   /** Internal notes visible to admins only. Never shown to customers. */
   admin_notes?: string;
+
+  /** Included engineering hours for retainer SKUs (burned via retainer_hour_ledger). */
+  retainer_hours_monthly?: number;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -574,6 +577,7 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
     short_description: 'Monthly support capacity for small production fleets.',
     is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
     available_billing_cycles: ['monthly'],
+    retainer_hours_monthly: 8,
   },
   {
     id: 'retainer-support-pro',
@@ -586,6 +590,7 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
     short_description: 'Priority monthly ops retainer for growing teams.',
     is_active: true, is_popular: true, sort_order: 20, maturity: 'ga',
     available_billing_cycles: ['monthly'],
+    retainer_hours_monthly: 20,
   },
   {
     id: 'retainer-devops',
@@ -598,6 +603,7 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
     short_description: 'Hands-on DevOps retainer for mission-critical workloads.',
     is_active: true, is_popular: false, sort_order: 30, maturity: 'ga',
     available_billing_cycles: ['monthly'],
+    retainer_hours_monthly: 40,
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -651,7 +657,7 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
     id: 'analytics-starter',
     name: 'VaultAnalytics Starter',
     tier: 'starter',
-    category: 'ai_services',
+    category: 'analytics',
     price_monthly_paise: 249000,
     price_annual_paise:  211000,
     features: ['5 analytics sites', 'First-party event ingest', 'Query API', 'Portal + admin consoles', 'No Mixpanel dependency'],
@@ -683,6 +689,78 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
     features: ['Dedicated physical host', 'IPMI/KVM console', 'Custom RAM/disk', '10Gbps uplink class', 'Local engineering support'],
     short_description: 'Bare-metal dedicated servers — India-first premium positioning.',
     is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // EMAIL / WEBSITE BUILDER / BACKUP / DOMAINS — close marketing-only gaps
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'email-starter',
+    name: 'Email Starter',
+    tier: 'starter',
+    category: 'email_hosting',
+    price_monthly_paise: 19900,
+    price_annual_paise:  16900,
+    features: ['5 mailboxes', '10 GB NVMe per mailbox', 'Webmail + IMAP/SMTP', 'Spam/virus filter', 'DKIM/SPF/DMARC guidance'],
+    short_description: 'Premium business email for small teams — India-first support.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'email-business',
+    name: 'Email Business',
+    tier: 'business',
+    category: 'email_hosting',
+    price_monthly_paise: 49900,
+    price_annual_paise:  42400,
+    features: ['25 mailboxes', '50 GB NVMe per mailbox', 'ActiveSync', 'Aliases + forwarders', 'Priority support'],
+    short_description: 'Business email with ActiveSync and priority support.',
+    is_active: true, is_popular: true, sort_order: 20, maturity: 'ga',
+  },
+  {
+    id: 'website-builder-starter',
+    name: 'Website Builder Starter',
+    tier: 'starter',
+    category: 'website_builder',
+    price_monthly_paise: 99900,
+    price_annual_paise:  84900,
+    features: ['1 published site', 'Template library', 'Custom domain', 'SSL', 'India support'],
+    short_description: 'Managed website builder for SMBs (provisioned manually until builder plane is GA).',
+    is_active: true, is_popular: true, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'backup-daily',
+    name: 'Daily Backup Retainer',
+    tier: 'starter',
+    category: 'backup',
+    price_monthly_paise: 49900,
+    price_annual_paise:  42400,
+    features: ['Daily offsite snapshots', '7-day retention', '1 restore / month included', 'Email restore requests', 'Portal status'],
+    short_description: 'Customer-visible daily backup add-on (separate from platform DB dumps).',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'domain-com',
+    name: '.com Domain Registration',
+    tier: 'domain',
+    category: 'domains',
+    price_monthly_paise: 89900,
+    price_annual_paise:  89900,
+    features: ['1-year .com registration', 'DNS at VaultDNS optional', 'WHOIS privacy when registrar supports', 'Renewal reminder'],
+    short_description: 'Register a .com domain (fulfilled via registrar adapter / staff).',
+    is_active: true, is_popular: true, sort_order: 10, maturity: 'ga',
+    available_billing_cycles: ['annual'],
+  },
+  {
+    id: 'domain-in',
+    name: '.in Domain Registration',
+    tier: 'domain',
+    category: 'domains',
+    price_monthly_paise: 69900,
+    price_annual_paise:  69900,
+    features: ['1-year .in registration', 'DNS at VaultDNS optional', 'Renewal reminder', 'Local support'],
+    short_description: 'Register a .in domain (fulfilled via registrar adapter / staff).',
+    is_active: true, is_popular: false, sort_order: 20, maturity: 'ga',
+    available_billing_cycles: ['annual'],
   },
 
 ] as const;

@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
 
     if (action === 'deploy_worker') {
       const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
-      const blocked = await blockUnpaidCloudCreate(user);
+      const blocked = await blockUnpaidCloudCreate(user, { category: 'edge_compute' });
       if (blocked) return blocked;
       const name = worker?.name || body.name;
       const route = worker?.route || body.route || body.routes || 'api.elsxglobal.com/*';

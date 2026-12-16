@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
 
     if (action === 'create_tunnel' || action === 'create') {
       const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
-      const blocked = await blockUnpaidCloudCreate(user);
+      const blocked = await blockUnpaidCloudCreate(user, { category: 'tunnels' });
       if (blocked) return blocked;
       if (!finalName) {
         return err('BAD_REQUEST', 'Tunnel name is required', { status: 400 });

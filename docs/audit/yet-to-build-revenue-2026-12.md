@@ -18,6 +18,11 @@ Deep scan of pages, portals, systems, and money loops. Maturity labels: **shippe
 | Pricing / compare drift kill | Registry IDs in DEFAULT_PLANS; phantom CTAs → `/contact` |
 | ProductPricingSection honesty | Non-registry plan IDs → quote contact |
 | Reseller webhooks / brand / statements | Prior ship (`20261216200000_*`) |
+| Email / website-builder / backup / domain-.com/.in SKUs | `email-*`, `website-builder-starter`, `backup-daily`, `domain-com`, `domain-in` |
+| Retainer hour ledger | `retainer_hour_ledgers` + `burn-retainer-hours` + portal `/api/portal/retainers` |
+| Sales quotes | `sales_quotes` + admin `create-sales-quote` |
+| Renewal payment-link dunning | `renewalPaymentLinks.ts` (wired into reminder collector) |
+| Category entitlements | workers/storage/tunnel/AI/containers/DB/analytics + prior DNS/Pages/KV/Queues |
 
 ---
 
@@ -46,28 +51,25 @@ Deep scan of pages, portals, systems, and money loops. Maturity labels: **shippe
 
 ## C. Open build backlog
 
-### P0
-1. Deploy migration for new SKUs; confirm `hosting_plans` rows.
-2. Call `blockIfUnpaidCreate(..., { category })` from DNS/Pages/KV/Queues/Analytics APIs.
-3. Cron or admin UI button for `invoice-unbilled-usage` (dry-run → commit).
-4. Retainer hour burn-down table.
-5. Coolify SMTP + host cron + validate-prod / smoke-test.
+### P0 (ops remaining)
+1. Coolify redeploy + migrate (sync_plans + retainer/quotes migration).
+2. Re-run `bash scripts/cron-setup.sh` (usage-invoice + meters).
+3. SMTP on auth+app; `validate-prod` + smoke-test.
 
-### P1
-6. `email_hosting` + domain registrar SKUs.
-7. Website-builder / reseller-hosting plans.
-8. Higher tiers only after registry rows (no phantom `*-pro` checkout).
-9. Renewal payment-link dunning.
-10. Org usage budgets + alerts.
-11. Lead → quote → checkout entity.
-12. Customer-visible backup SKU (platform backup ≠ product).
+### P1 (still open)
+4. Org usage budgets + alerts.
+5. Reseller-hosting SKU / white-label panel packs.
+6. Full registrar commerce for TLDs beyond .com/.in (adapters exist; checkout not wired).
+7. Admin UI surfaces for quotes / retainer burn (API exists).
+8. Higher registry tiers only when capability ships (no phantom `*-pro`).
 
 ### P2
-13. White-label MoR domain.
-14. Marketplace / private offers.
-15. Wave D: VMware / RHEL / ISP.
-16. CDN / WAF sold products after capability.
-17. Bank payout automation (UTR still human).
+9. White-label MoR domain.
+10. Marketplace / private offers.
+11. Wave D: VMware / RHEL / ISP.
+12. CDN / WAF sold products after capability.
+13. Bank payout automation (UTR still human).
+14. Saved-card auto-renew (payment links cover dunning for now).
 
 ---
 

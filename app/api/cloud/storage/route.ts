@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
 
     if (action === 'create_bucket' || action === 'create_credential') {
       const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
-      const blocked = await blockUnpaidCloudCreate(user);
+      const blocked = await blockUnpaidCloudCreate(user, { category: 'object_storage' });
       if (blocked) return blocked;
     }
 

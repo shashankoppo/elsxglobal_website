@@ -110,7 +110,9 @@ export async function POST(req: NextRequest) {
     if (!user) return err('UNAUTHORIZED', 'Sign in to change a namespace.', { status: 401 });
 
     const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
-    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action);
+    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action, {
+      category: 'containers',
+    });
     if (blocked) return blocked;
     if (intent) return ok(await processActionIntent(intent as ActionIntent, options));
 

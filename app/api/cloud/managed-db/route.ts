@@ -86,7 +86,9 @@ export async function POST(req: NextRequest) {
     if (!user) return err('UNAUTHORIZED', 'Sign in to create a database.', { status: 401 });
 
     const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
-    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || 'create_managed_database');
+    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || 'create_managed_database', {
+      category: 'managed_db',
+    });
     if (blocked) return blocked;
     if (intent) return ok(await processActionIntent(intent as ActionIntent, options));
     if (!name) return err('BAD_REQUEST', 'Project name is required.', { status: 400 });

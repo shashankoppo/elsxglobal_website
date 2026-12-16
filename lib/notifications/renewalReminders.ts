@@ -46,6 +46,13 @@ export async function runRenewalReminderCollector(
     console.warn('[renewalReminders] invoice open skipped', e instanceof Error ? e.message : e)
   }
 
+  try {
+    const { createRenewalPaymentLinks } = await import('@/lib/billing/renewalPaymentLinks')
+    await createRenewalPaymentLinks(admin, { maxDays: 3, limit: 40 })
+  } catch (e) {
+    console.warn('[renewalReminders] payment links skipped', e instanceof Error ? e.message : e)
+  }
+
   const horizon = new Date()
   horizon.setUTCDate(horizon.getUTCDate() + 8)
   const horizonIso = horizon.toISOString()

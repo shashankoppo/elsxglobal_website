@@ -197,10 +197,16 @@ export default function VaultDomainsPage() {
                     <td className="py-3.5 px-4 text-right text-text-secondary-v4">₹{item.transfer.toLocaleString()}</td>
                     <td className="py-3.5 px-4 text-center">
                       <Link 
-                        href={`/contact?intent=quote&product=domains&tld=${encodeURIComponent(item.tld)}`}
+                        href={
+                          item.tld === '.com'
+                            ? '/vaulthost/checkout?plan=domain-com&billing=annual'
+                            : item.tld === '.in'
+                              ? '/vaulthost/checkout?plan=domain-in&billing=annual'
+                              : `/contact?intent=quote&product=domains&tld=${encodeURIComponent(item.tld)}`
+                        }
                         className="v4-btn-primary text-xs px-3.5 py-1.5 rounded-btn inline-block font-medium hover:opacity-90"
                       >
-                        Register →
+                        {item.tld === '.com' || item.tld === '.in' ? 'Checkout →' : 'Request quote →'}
                       </Link>
                     </td>
                   </tr>

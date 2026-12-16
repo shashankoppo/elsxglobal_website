@@ -1143,6 +1143,103 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, ...result, dryRun });
     }
 
+    if (action === 'create-sales-quote') {
+      const { createSalesQuote, quoteCheckoutHref } = await import('@/lib/billing/salesQuotes');
+      const planId = String(payload.planId || payload.plan_id || '');
+      if (!planId) return NextResponse.json({ error: 'planId required' }, { status: 400 });
+      const quote = await createSalesQuote(supabaseAdmin, {
+        leadId: payload.leadId || payload.lead_id || null,
+        userId: payload.userId || payload.user_id || null,
+        orgId: payload.orgId || payload.org_id || null,
+        planId,
+        billingCycle: payload.billingCycle === 'annual' ? 'annual' : 'monthly',
+        amountPaise: payload.amountPaise != null ? Number(payload.amountPaise) : undefined,
+        notes: payload.notes ? String(payload.notes) : undefined,
+        validDays: payload.validDays != null ? Number(payload.validDays) : 14,
+        createdBy: user.id,
+        status: payload.send ? 'sent' : 'draft',
+      });
+      await logActivity('sales_quote_created', `Quote ${quote.quote_number} for ${planId}`, {
+        quoteId: quote.id,
+      });
+      return NextResponse.json({
+        ok: true,
+        quote,
+        checkoutHref: quoteCheckoutHref(quote),
+      });
+    }
+
+    if (action === 'list-sales-quotes') {
+      const { data, error } = await supabaseAdmin
+        .from('sales_quotes')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(Number(payload.limit || 50));
+      if (error) return NextResponse.json({ error: 'Unable to list quotes' }, { status: 500 });
+      return NextResponse.json({ ok: true, quotes: data || [] });
+    }
+
+    if (action === 'update-sales-quote') {
+      const { updateSalesQuoteStatus } = await import('@/lib/billing/salesQuotes');
+      const quoteId = String(payload.quoteId || payload.quote_id || '');
+      const status = String(payload.status || '');
+      if (!quoteId || !status) {
+        return NextResponse.json({ error: 'quoteId and status required' }, { status: 400 });
+      }
+      const quote = await updateSalesQuoteStatus(supabaseAdmin, quoteId, status as never, {
+        checkoutOrderId: payload.checkoutOrderId || payload.checkout_order_id,
+      });
+      await logActivity('sales_quote_updated', `Quote ${quote.quote_number} → ${status}`, {
+        quoteId,
+      });
+      return NextResponse.json({ ok: true, quote });
+    }
+
+    if (action === 'burn-retainer-hours') {
+      const { burnRetainerHours, ensureRetainerLedger } = await import('@/lib/billing/retainerHours');
+      let ledgerId = String(payload.ledgerId || payload.ledger_id || '');
+      if (!ledgerId && payload.userId && payload.planId) {
+        const opened = await ensureRetainerLedger(supabaseAdmin, {
+          userId: String(payload.userId),
+          planId: String(payload.planId),
+          serviceId: payload.serviceId || null,
+        });
+        ledgerId = opened?.id || '';
+      }
+      if (!ledgerId) return NextResponse.json({ error: 'ledgerId required' }, { status: 400 });
+      const result = await burnRetainerHours(supabaseAdmin, {
+        ledgerId,
+        hours: Number(payload.hours),
+        note: payload.note ? String(payload.note) : undefined,
+        createdBy: user.id,
+        ticketId: payload.ticketId || null,
+      });
+      await logActivity('retainer_hours_burned', `Burned ${payload.hours}h on ${ledgerId}`, result);
+      return NextResponse.json({ ok: true, ...result, ledgerId });
+    }
+
+    if (action === 'list-retainer-ledgers') {
+      const userId = String(payload.userId || payload.user_id || '');
+      if (!userId) return NextResponse.json({ error: 'userId required' }, { status: 400 });
+      const { listUserRetainerLedgers } = await import('@/lib/billing/retainerHours');
+      const ledgers = await listUserRetainerLedgers(supabaseAdmin, userId);
+      return NextResponse.json({ ok: true, ledgers });
+    }
+
+    if (action === 'create-renewal-payment-links') {
+      const { createRenewalPaymentLinks } = await import('@/lib/billing/renewalPaymentLinks');
+      const result = await createRenewalPaymentLinks(supabaseAdmin, {
+        maxDays: Number(payload.maxDays || 3),
+        limit: Number(payload.limit || 40),
+      });
+      await logActivity(
+        'renewal_payment_links',
+        `Created ${result.created} renewal payment links`,
+        result
+      );
+      return NextResponse.json({ ok: true, ...result });
+    }
+
     if (action === 'run-meter-collectors') {
       const result = await runHourlyMeterCollectors(supabaseAdmin as never);
       await logActivity('meter_collect', 'Hourly meter collectors ran', {

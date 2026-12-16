@@ -29,6 +29,8 @@ const TIER_CATEGORY: Record<string, PlanCategory> = {
   email: 'email_hosting',
   'website-builder': 'website_builder',
   managed_database: 'managed_db',
+  backup: 'backup',
+  domains: 'domains',
 };
 
 function toCard(plan: PlanDefinition, tier: string): Plan {
@@ -66,7 +68,10 @@ export function useRealtimePlans(initialTier?: string) {
     const fetchPlans = async () => {
       try {
         let query = supabase.from('hosting_plans').select('*').eq('is_active', true);
-        if (initialTier) {
+        const category = initialTier ? TIER_CATEGORY[initialTier] : undefined;
+        if (category) {
+          query = query.eq('category', category);
+        } else if (initialTier) {
           query = query.eq('tier', initialTier);
         }
         const { data } = await query.order('sort_order', { ascending: true });

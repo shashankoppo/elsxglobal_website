@@ -554,6 +554,27 @@ export async function fulfillOrder(
       });
     }
 
+    // 9. Retainer hour ledger (current calendar month)
+    if (order.user_id && order.plan_id) {
+      try {
+        const { openLedgerForRetainerOrder } = await import('@/lib/billing/retainerHours');
+        await openLedgerForRetainerOrder(
+          supabaseAdmin,
+          {
+            user_id: String(order.user_id),
+            plan_id: String(order.plan_id),
+            id: String(orderId),
+          },
+          serviceId || null
+        );
+      } catch (e) {
+        console.warn(
+          '[fulfillOrder] retainer ledger skipped',
+          e instanceof Error ? e.message : e
+        );
+      }
+    }
+
     return {
       success: true,
       message: manualOnly

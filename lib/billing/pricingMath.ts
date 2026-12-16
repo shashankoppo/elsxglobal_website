@@ -150,7 +150,7 @@ export function getAnnualPricing(priceMonthly: number, priceAnnual?: number | nu
 
 export function isFixedAnnualProductTier(tier?: string | null): boolean {
   const t = (tier || '').toLowerCase().trim();
-  return t === 'domain' || t === 'ssl';
+  return t === 'domain' || t === 'ssl' || t === 'domains';
 }
 
 export interface CheckoutMathInput {

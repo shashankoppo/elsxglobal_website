@@ -10,6 +10,7 @@ import {
   calculateHourlyRate,
   getAnnualPricing,
 } from '@/lib/billing/pricingMath';
+import { getPlan } from '@/lib/platform/plan-registry';
 
 const CYCLE_ORDER: CanonicalBillingCycle[] = ['pay_as_you_go', 'monthly', 'semi_annual', 'annual'];
 
@@ -81,6 +82,7 @@ export function ProductPricingSection({
           {product.tiers.map((tier) => {
             const baseMonthly = Number(tier.monthlyPrice) || 0;
             const planSlug = tier.ctaPlanId || tier.id;
+            const registryPlan = getPlan(planSlug);
             const isFree = baseMonthly === 0;
 
             let displayPrice = baseMonthly;
@@ -153,13 +155,15 @@ export function ProductPricingSection({
                   href={
                     isFree && !tier.ctaPlanId
                       ? '/portal/signup'
-                      : `/vaulthost/checkout?plan=${planSlug}&billing=${billingCycle}`
+                      : registryPlan
+                        ? `/vaulthost/checkout?plan=${registryPlan.id}&billing=${billingCycle}`
+                        : `/contact?intent=quote&product=${encodeURIComponent(product.productId)}&tier=${encodeURIComponent(tier.id)}`
                   }
                   className={`${
                     tier.highlighted || !isFree ? 'v4-btn-primary' : 'v4-btn-secondary'
                   } rounded-btn text-center py-2.5 text-sm inline-flex items-center justify-center gap-1.5`}
                 >
-                  <span>{tier.cta || 'Get Started'}</span>
+                  <span>{registryPlan ? tier.cta || 'Get Started' : 'Request quote'}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>

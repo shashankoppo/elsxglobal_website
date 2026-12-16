@@ -600,6 +600,91 @@ export const PLAN_REGISTRY: PlanDefinition[] = [
     available_billing_cycles: ['monthly'],
   },
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // DNS / PAGES / KV / QUEUES / ANALYTICS — paid starters (was inventory-only)
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'dns-starter',
+    name: 'DNS Zones Starter',
+    tier: 'starter',
+    category: 'dns',
+    price_monthly_paise: 99000,
+    price_annual_paise:  84000,
+    features: ['5 authoritative zones', 'A/AAAA/CNAME/MX/TXT', 'API + portal console', 'Email support'],
+    short_description: 'Paid DNS zones for production domains (inventory was free to create — now SKU-gated).',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'pages-starter',
+    name: 'VaultPages Starter',
+    tier: 'starter',
+    category: 'pages',
+    price_monthly_paise: 149000,
+    price_annual_paise:  126000,
+    features: ['3 static/SSR projects', 'Custom domain support', 'HTTPS', 'Deploy via API', 'Email support'],
+    short_description: 'Hosted pages projects with custom domains.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'kv-starter',
+    name: 'VaultKV Starter',
+    tier: 'starter',
+    category: 'kv_store',
+    price_monthly_paise: 99000,
+    price_annual_paise:  84000,
+    features: ['1 KV namespace', '1 GB storage', 'API access', 'Email support'],
+    short_description: 'Global key-value namespace for edge and app config.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'queues-starter',
+    name: 'VaultQueues Starter',
+    tier: 'starter',
+    category: 'queues',
+    price_monthly_paise: 149000,
+    price_annual_paise:  126000,
+    features: ['3 queues', '100K messages/mo', 'Visibility timeout controls', 'Email support'],
+    short_description: 'Async job queues for application workloads.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'analytics-starter',
+    name: 'VaultAnalytics Starter',
+    tier: 'starter',
+    category: 'ai_services',
+    price_monthly_paise: 249000,
+    price_annual_paise:  211000,
+    features: ['5 analytics sites', 'First-party event ingest', 'Query API', 'Portal + admin consoles', 'No Mixpanel dependency'],
+    short_description: 'First-party product analytics (VaultAnalytics) — paid site capacity.',
+    is_active: true, is_popular: true, sort_order: 25, maturity: 'ga',
+  },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // WORDPRESS + DEDICATED — replace marketing drift IDs
+  // ═══════════════════════════════════════════════════════════════════════════
+  {
+    id: 'wordpress-managed',
+    name: 'Managed WordPress',
+    tier: 'pro',
+    category: 'wordpress',
+    price_monthly_paise: 249000,
+    price_annual_paise:  211000,
+    features: ['Managed WordPress stack', 'Staging', 'Automated updates', 'Daily backups', 'Malware scan', 'Priority support'],
+    short_description: 'Premium managed WordPress with staging and backups.',
+    is_active: true, is_popular: true, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'dedicated-metal',
+    name: 'Dedicated Metal',
+    tier: 'enterprise',
+    category: 'dedicated',
+    price_monthly_paise: 5999000,
+    price_annual_paise:  5099000,
+    features: ['Dedicated physical host', 'IPMI/KVM console', 'Custom RAM/disk', '10Gbps uplink class', 'Local engineering support'],
+    short_description: 'Bare-metal dedicated servers — India-first premium positioning.',
+    is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
+  },
+
 ] as const;
 
 // ─── Derived Maps (pre-computed for O(1) lookup) ──────────────────────────────

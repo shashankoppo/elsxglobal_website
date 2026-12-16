@@ -75,7 +75,7 @@ export default function DomainsClient() {
       return;
     }
     const domain = `${query.trim().toLowerCase().replace(/\..*$/, '')}${tld}`;
-    router.push(`/vaulthost/checkout?plan=domain-${domain}&type=domain&tld=${tld}&price=${price}`);
+    router.push(`/contact?intent=quote&product=domains&domain=${encodeURIComponent(domain)}&tld=${encodeURIComponent(tld)}&price=${price}`);
   };
 
   return (

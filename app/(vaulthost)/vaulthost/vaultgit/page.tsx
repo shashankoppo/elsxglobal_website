@@ -245,7 +245,7 @@ export default function VaultGitPage() {
                   </li>
                 </ul>
               </div>
-              <Link href="/vaulthost/checkout?plan=git-starter" className="v4-btn-secondary rounded-btn w-full text-center block py-3">
+              <Link href="/contact?intent=quote&product=vaultgit&tier=starter" className="v4-btn-secondary rounded-btn w-full text-center block py-3">
                 Deploy Starter
               </Link>
             </div>
@@ -280,7 +280,7 @@ export default function VaultGitPage() {
                 </ul>
               </div>
               <Link
-                href="/vaulthost/checkout?plan=git-team"
+                href="/contact?intent=quote&product=vaultgit&tier=team"
                 className="v4-btn-primary rounded-btn w-full text-center block py-3"
               >
                 Start Team Plan
@@ -314,7 +314,7 @@ export default function VaultGitPage() {
                 </ul>
               </div>
               <Link
-                href="/vaulthost/checkout?plan=git-business"
+                href="/contact?intent=quote&product=vaultgit&tier=business"
                 className="v4-btn-primary rounded-btn w-full text-center block py-3"
               >
                 Deploy Business Git

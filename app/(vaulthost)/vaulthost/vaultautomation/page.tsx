@@ -290,7 +290,7 @@ export default function VaultAutomationPage() {
                 </ul>
               </div>
               <Link
-                href="/vaulthost/checkout?plan=automation-pro"
+                href="/contact?intent=quote&product=vaultautomation&tier=pro"
                 className="v4-btn-primary rounded-btn w-full text-center block py-3"
               >
                 Get Started
@@ -324,7 +324,7 @@ export default function VaultAutomationPage() {
                 </ul>
               </div>
               <Link
-                href="/vaulthost/checkout?plan=automation-business"
+                href="/contact?intent=quote&product=vaultautomation&tier=business"
                 className="v4-btn-primary rounded-btn w-full text-center block py-3"
               >
                 Contact Sales

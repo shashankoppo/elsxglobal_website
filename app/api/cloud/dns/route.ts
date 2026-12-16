@@ -116,7 +116,9 @@ export async function POST(req: NextRequest) {
 
     // Check if an explicit Action Gateway intent is passed
     const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
-    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action);
+    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action, {
+      category: 'dns',
+    });
     if (blocked) return blocked;
 
     if (intent) {

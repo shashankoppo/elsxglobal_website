@@ -1126,6 +1126,23 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'invoice-unbilled-usage') {
+      const { invoiceUnbilledUsage } = await import('@/lib/billing/usageInvoice');
+      const dryRun = Boolean(payload.dryRun || payload.dry_run);
+      const result = await invoiceUnbilledUsage(supabaseAdmin, {
+        limit: Number(payload.limit || 500),
+        dryRun,
+      });
+      await logActivity(
+        'invoice_unbilled_usage',
+        dryRun
+          ? `Dry-run: ${result.recordsInvoiced} usage rows / ${result.users} users / ${result.totalPaise} paise`
+          : `Invoiced ${result.recordsInvoiced} usage rows → ${result.invoiceIds.length} invoices`,
+        result
+      );
+      return NextResponse.json({ ok: true, ...result, dryRun });
+    }
+
     if (action === 'run-meter-collectors') {
       const result = await runHourlyMeterCollectors(supabaseAdmin as never);
       await logActivity('meter_collect', 'Hourly meter collectors ran', {

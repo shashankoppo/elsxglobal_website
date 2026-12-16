@@ -1,9 +1,9 @@
-# Revenue generation model & build backlog
+# Revenue generation model & operating SOP
 
-**Status:** R&D snapshot (file-backed) · Dec 2026  
-**SSOT prices:** `lib/platform/plan-registry.ts` (paise)  
-**Canvas:** Cursor `canvases/revenue-gap-rnd.canvas.tsx`  
-**Staff SOP:** `sop-revenue-lifecycle` in `lib/modules/sops/registry.ts`
+**Status:** live R&D + ops playbook · 2026-12-16  
+**SSOT prices:** `lib/platform/plan-registry.ts` (paise) → `node tools/sync-plans.mjs --write`  
+**Staff SOP:** `sop-revenue-lifecycle` in `lib/modules/sops/registry.ts`  
+**Inventory audit:** `docs/audit/yet-to-build-revenue-2026-12.md`
 
 ---
 
@@ -16,8 +16,9 @@
 | Reseller-attributed retail | Same Razorpay; `reseller_id` on order | Commission accrual on post-claim outbox |
 | Wallet | `use_credits` at checkout | Debit **after** claim only |
 | Renewals | New checkout + `renewal_service_id` | New paid order (no saved-card auto-charge) |
+| Usage overage | Meters → `usage_records` → admin `invoice-unbilled-usage` | Supplemental `hosting_invoices` (pending); staff collects — **not** auto Razorpay |
 
-**Not revenue recognition:** checkout create, unpaid pending orders, `usage_records` with `invoiced: false`.
+**Not revenue recognition:** checkout create alone, unpaid pending orders, `usage_records` with `invoiced: false`.
 
 ---
 
@@ -30,92 +31,72 @@
 
 ---
 
-## 3. What bills vs inventory-only
+## 3. What bills today (registry SKUs)
 
-**Bills (active registry SKUs):** shared, VPS (+ custom), workers, storage, managed DB, containers, tunnels, AI gateway (beta), retainers.
+**GA / beta subscriptions:** shared, VPS, workers, storage, managed DB (`db-*`), containers, tunnels, AI gateway (beta), retainers, **dns-starter**, **pages-starter**, **kv-starter**, **queues-starter**, **analytics-starter**, **wordpress-managed**, **dedicated-metal**.
 
-**Inventory / no SKU:** VaultKV, Queues, Pages, DNS zones, VaultAnalytics (no plan line), security dumps, WordPress/Dedicated marketing (hardcoded prices), email hosting, website-builder, stream/vectorize/inference storytelling pages.
+**Still no registry SKU (quote / contact only):** email hosting, website builder, domain registrar commerce, VaultChat / VaultGit / VaultAutomation / Managed-Supabase storytelling, Inference / Vectorize / Stream, CDN/WAF product lines.
 
-**Drift risk:** `lib/pricing/registry.ts`, `lib/data/cloud-pricing.ts`, and VaultHost `pricing-client.tsx` `DEFAULT_PLANS` (`vps-1`, `dedicated-metal`, `wp-managed`) must not be used for quotes — checkout should resolve registry / synced `hosting_plans` only.
+**Checkout honesty:** `validatePlanForOrder` rejects unknown IDs. `ProductPricingSection` sends non-registry tiers to `/contact?intent=quote`.
 
-**Entitlement gap:** `lib/billing/entitlement.ts` — any one paid order can unlock broad cloud create/deploy APIs (not per-product SKU).
-
----
-
-## 4. Yet-to-build (places, features, systems)
-
-### P0 — close the money loop
-1. **Meter → invoice** — flip `usage_records.invoiced`, write supplemental invoices (workers/storage/tunnel meters already write).
-2. **Retainer hour ledger** — burn-down tied to `retainer-*` SKUs.
-3. **Paid DNS / Pages / KV / Queues SKUs** in `plan-registry` + `sync-plans` + per-product entitlement.
-4. **Kill pricing/testimonial/compliance drift** on marketing (registry IDs only; claims-backed proof; ISO 27001-aligned).
-
-### P1 — grow ARPU / reduce churn
-5. Managed **email hosting** SKU (panel mail exists partially).
-6. **Dedicated / WordPress / reseller-hosting** plans in registry (replace hardcoded pages).
-7. **VaultAnalytics** paid SKU (product live, no plan line).
-8. Renewal **payment-link dunning** / eventual auto-charge.
-9. Org **usage budgets + alerts**.
-10. **Lead → quote → checkout** object (leads exist; quote entity open).
-
-### P2 — scale / GTM
-11. White-label **MoR domain** (legal + DNS).
-12. Marketplace / private offers.
-13. Customer-visible **backup** SKU.
-14. Wave D: VMware / RHEL / ISP (only after four live adapters operated).
-
-### Places map (inventory vs revenue)
-
-| Surface | Maturity | Revenue? |
-|---------|----------|----------|
-| `/vaulthost/vps|workers|storage|database|containers|tunnel|ai-gateway` | Registry + checkout | Yes |
-| `/vaulthost/wordpress|dedicated|pricing` DEFAULT_PLANS | Hardcoded / drift | Risky |
-| `/vaulthost/dns|pages|kv|queues|email|vaultanalytics|…` | Marketing / portal console | No SKU |
-| `/portal/billing|services|reseller` | Live when DB populated | Yes (post-claim) |
-| `/portal/cloud/*` | Inventory UX | Meter write ≠ invoice |
-| `/admin/billing|partners|lifecycle` | Ops | Settlement human |
-| Marketing services/industries/consultancy | Lead-gen | No checkout SKU |
-| Admin terminal / RHEL·ISP connectors | Stub | No |
-
-### Ops (not code)
-- Coolify SMTP on **app** + **auth**, host cron `scripts/cron-setup.sh`, optional VAPID/Twilio, `validate-prod` + smoke-test after every deploy.
+**Entitlement:** `lib/billing/entitlement.ts` — any paid order (or service) unlocks create by default; optional `category` gate for per-product SKUs.
 
 ---
 
-## 5. Revenue ops SOP chain
+## 4. Revenue generation SOP (cadence)
 
-| Phase | System | Staff SOP |
-|-------|--------|-----------|
-| Lead / partner apply | `leads`, `partner_applications` | Qualify; quote entity still open |
-| Authorize reseller | `create-reseller`, `app_metadata.reseller_id` | `sop-reseller-authorize` |
-| Checkout / API order | plan-registry, Razorpay or credit | Purchase gate / spend caps |
-| Claim | `claim_order_for_fulfillment` | `sop-fulfillment-claim-order` |
-| Fulfill | ProvisioningEngine or manual | Nodes or credential delivery |
+### Daily / continuous
+1. Payment verify + webhook → claim → fulfill (auto or manual credentials).
+2. Reseller webhook outbox delivery (HMAC).
+3. Host cron: meter collectors + `notification-collect` (renewals).
+
+### Weekly
+1. Reconcile paid orders vs `hosting_invoices`; clear `pending_provisioning`.
+2. Admin action **`invoice-unbilled-usage`** (dry-run first) → issue pending usage invoices → collect.
+3. Partner applications + reseller credit utilization.
+
+### Monthly
+1. `export-gstr1`; reseller commission payout batch (UTR human).
+2. Catalog: `node tools/sync-plans.mjs --check`.
+3. Renewal reminder delivery health.
+
+### Quarterly
+1. Price review in `plan-registry` only → `--write` → deploy.
+2. Register or retire marketing-only product pages.
+3. Entitlement / SKU attach audit.
+
+---
+
+## 5. End-to-end staff chain (`sop-revenue-lifecycle`)
+
+| Phase | System | Action |
+|-------|--------|--------|
+| Lead / partner | `leads`, `partner_applications` | Qualify; enterprise → human quote |
+| SKU check | `plan-registry` | Only sell registry IDs |
+| Checkout / wholesale | Razorpay or credit | Spend caps on reseller API |
+| Claim | `claim_order_for_fulfillment` | Coupons/credits **after** claim |
+| Fulfill | ProvisioningEngine or manual | Nodes online for auto |
 | Invoice / GST | `hosting_invoices`, `export-gstr1` | Empty period = empty CSV |
+| Usage | `invoice-unbilled-usage` | Flip `invoiced`; staff collect |
 | Renewal | `notification-collect` | Customer re-checkouts |
-| Reseller payout | ledger + `reseller_payouts` | `sop-reseller-payout-gst-tds` [HUMAN] bank |
-| Meter review | `usage_records` | Invoice loop still open |
-
-Full lifecycle checklist: **`sop-revenue-lifecycle`**.
+| Reseller payout | ledger + `reseller_payouts` | GST/TDS + UTR human |
 
 ---
 
-## 6. Revenue generation SOP (operating cadence)
+## 6. Where future revenue comes from (priority)
 
-**Weekly**
-- Reconcile paid orders vs invoices; open `pending_provisioning` queue.
-- Review uninvoiced `usage_records` volume (until P0 meter→invoice ships).
-- Partner applications + reseller credit utilization.
-
-**Monthly**
-- `export-gstr1`; reseller commission payout batch (UTR human).
-- Renewal reminder delivery check (cron healthy).
-- Catalog drift check: `node tools/sync-plans.mjs --check`.
-
-**Quarterly**
-- Price review in `plan-registry` only → `--write` → deploy.
-- Entitlement / SKU attach audit (which consoles unlocked without SKU).
-- Retire or register marketing-only product pages.
+| Priority | Lever | Why |
+|----------|-------|-----|
+| P0 | Usage invoice ops + cron | Meters already write; cash loop was open |
+| P0 | Per-SKU entitlement on DNS/Pages/KV/Queues | Stops free inventory after paid SKUs ship |
+| P0 | Kill remaining marketing price drift | Broken checkout = lost trust |
+| P1 | Email hosting + domains SKUs | High attach on shared/WP |
+| P1 | Retainer hour ledger | Defend retainer ARPU |
+| P1 | Renewal payment-link dunning | Reduce churn |
+| P1 | Lead → quote → checkout object | Close consultancy / enterprise |
+| P2 | MoR white-label domain | Reseller GTM |
+| P2 | Backup / CDN / WAF SKUs | Only after real capability |
+| P2 | Wave D (VMware / RHEL / ISP) | After four adapters are operated live |
 
 ---
 
@@ -125,3 +106,12 @@ Full lifecycle checklist: **`sop-revenue-lifecycle`**.
 - Contact only from `lib/contact.ts`.
 - Claims only from `lib/claims/` with verified|estimated|target|roadmap|retired.
 - “ISO 27001-aligned” not “Certified”; payments “PCI-DSS compliant payment processing via Razorpay”.
+
+---
+
+## 8. Ops (Coolify — not code)
+
+- SMTP on **auth** + **app**; `ENABLE_EMAIL_AUTOCONFIRM=false`
+- Host cron: `bash scripts/cron-setup.sh`
+- Optional: `VAPID_*`, `TWILIO_*`, `GUACAMOLE_PUBLIC_URL`
+- Every deploy: `npm run validate-prod` then `npm run smoke-test -- https://www.elsxglobal.com`

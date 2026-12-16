@@ -1,15 +1,17 @@
 import { NextResponse } from 'next/server';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import { createServiceClient } from '@/lib/supabase/server';
+import { getPlan, type PlanCategory } from '@/lib/platform/plan-registry';
 
 const ENTITLED_ORDER = ['paid', 'provisioning', 'active', 'completed', 'pending_provisioning'];
 
 export async function blockIfUnpaidCreate(
   user: Identity | null,
-  verb: string | undefined | null
+  verb: string | undefined | null,
+  opts?: { category?: PlanCategory }
 ): Promise<NextResponse | null> {
   if (!actionNeedsPurchase(verb)) return null;
-  return blockUnpaidCloudCreate(user);
+  return blockUnpaidCloudCreate(user, opts);
 }
 
 export function actionNeedsPurchase(action: string | undefined | null): boolean {
@@ -23,8 +25,14 @@ type Identity = {
   app_metadata?: Record<string, unknown> | null;
 };
 
-/** Staff bypass. Everyone else needs a paid order or a service row. */
-export async function blockUnpaidCloudCreate(user: Identity | null): Promise<NextResponse | null> {
+/**
+ * Staff bypass. Everyone else needs a paid order (optionally matching plan category)
+ * or an existing service row.
+ */
+export async function blockUnpaidCloudCreate(
+  user: Identity | null,
+  opts?: { category?: PlanCategory }
+): Promise<NextResponse | null> {
   if (!user?.id) {
     return NextResponse.json(
       { error: 'Sign in before creating a product.', checkout: '/portal/login' },
@@ -37,11 +45,16 @@ export async function blockUnpaidCloudCreate(user: Identity | null): Promise<Nex
     const admin = createServiceClient();
     const { data: orders } = await admin
       .from('hosting_orders')
-      .select('id')
+      .select('id, plan_id')
       .eq('user_id', user.id)
       .in('status', ENTITLED_ORDER)
-      .limit(1);
-    if (orders && orders.length > 0) return null;
+      .limit(50);
+
+    if (orders && orders.length > 0) {
+      if (!opts?.category) return null;
+      const hasCategory = orders.some((o) => getPlan(String(o.plan_id || ''))?.category === opts.category);
+      if (hasCategory) return null;
+    }
 
     const { data: services } = await admin
       .from('hosting_services')
@@ -53,10 +66,16 @@ export async function blockUnpaidCloudCreate(user: Identity | null): Promise<Nex
     /* fail closed */
   }
 
+  const checkoutHint = opts?.category
+    ? `/vaulthost/pricing?category=${encodeURIComponent(opts.category)}`
+    : '/vaulthost/pricing';
+
   return NextResponse.json(
     {
-      error: 'This is not on your account yet. Purchase a plan before creating it. Power actions on a server you already own are unchanged.',
-      checkout: '/vaulthost/pricing',
+      error: opts?.category
+        ? `Purchase a ${opts.category.replace(/_/g, ' ')} plan before creating this resource.`
+        : 'This is not on your account yet. Purchase a plan before creating it. Power actions on a server you already own are unchanged.',
+      checkout: checkoutHint,
     },
     { status: 402 }
   );

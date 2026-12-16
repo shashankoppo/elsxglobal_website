@@ -249,7 +249,7 @@ export default function VaultAnalyticsPage() {
                 </ul>
               </div>
               <Link
-                href="/vaulthost/checkout?plan=analytics-pro"
+                href="/vaulthost/checkout?plan=analytics-starter"
                 className="v4-btn-primary rounded-btn w-full text-center block py-3"
               >
                 Get Started

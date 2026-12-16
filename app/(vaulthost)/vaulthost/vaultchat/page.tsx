@@ -258,7 +258,7 @@ export default function VaultChatPage() {
                   </li>
                 </ul>
               </div>
-              <Link href="/vaulthost/checkout?plan=chat-team" className="v4-btn-secondary rounded-btn w-full text-center block py-3">
+              <Link href="/contact?intent=quote&product=vaultchat&tier=team" className="v4-btn-secondary rounded-btn w-full text-center block py-3">
                 Deploy Team Chat
               </Link>
             </div>
@@ -294,7 +294,7 @@ export default function VaultChatPage() {
                 </ul>
               </div>
               <Link
-                href="/vaulthost/checkout?plan=chat-business"
+                href="/contact?intent=quote&product=vaultchat&tier=business"
                 className="v4-btn-primary rounded-btn w-full text-center block py-3"
               >
                 Get Started

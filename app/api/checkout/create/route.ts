@@ -159,11 +159,28 @@ export async function POST(req: Request) {
       );
       resolvedTier = 'cloud';
     } else {
+      const cycleForValidation =
+        String(billingCycle || 'monthly').toLowerCase() === 'annual' ||
+        String(billingCycle || '').toLowerCase() === 'yearly'
+          ? 'annual'
+          : 'monthly';
+      const { validatePlanForOrder, getPlan } = await import('@/lib/platform/plan-registry');
+      const planCheck = validatePlanForOrder(planId, cycleForValidation);
+      if (!planCheck.valid) {
+        return NextResponse.json(
+          {
+            error: planCheck.error || 'Plan is not purchasable',
+            hint: 'Use IDs from the plan registry only (not marketing drift IDs like vps-1).',
+          },
+          { status: 400 }
+        );
+      }
+
       let planData: any = null;
       try {
         const { data: pData, error: pErr } = await supabaseDb
           .from('hosting_plans')
-          .select('id, price_monthly, tier')
+          .select('id, price_monthly, price_monthly_paise, tier')
           .eq('id', planId)
           .maybeSingle();
         if (!pErr && pData) planData = pData;
@@ -172,15 +189,20 @@ export async function POST(req: Request) {
         planData = await pgFindOneByColumn('hosting_plans', 'id', planId).catch(() => null);
       }
 
-      if (planData && planData.price_monthly !== undefined && planData.price_monthly !== null) {
+      if (planData && (planData.price_monthly != null || planData.price_monthly_paise != null)) {
         dbPlanExists = true;
-        baseMonthly = Number(planData.price_monthly);
+        baseMonthly =
+          planData.price_monthly != null
+            ? Number(planData.price_monthly)
+            : Number(planData.price_monthly_paise) / 100;
         if (planData.tier) resolvedTier = planData.tier;
       } else {
-        const { resolvePlan } = await import('@/lib/data/all-plans');
-        const resolved = resolvePlan(planId);
-        baseMonthly = Number(resolved.price_monthly);
-        resolvedTier = resolved.tier || resolvedTier;
+        const registryPlan = getPlan(planId);
+        if (!registryPlan) {
+          return NextResponse.json({ error: `Unknown plan: ${planId}` }, { status: 400 });
+        }
+        baseMonthly = registryPlan.price_monthly_paise / 100;
+        resolvedTier = registryPlan.tier || resolvedTier;
       }
     }
 

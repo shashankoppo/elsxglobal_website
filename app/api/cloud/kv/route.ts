@@ -145,7 +145,9 @@ export async function POST(req: NextRequest) {
     if (!user) return err('UNAUTHORIZED', 'Sign in to change key-value data.', { status: 401 });
 
     const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
-    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action);
+    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action, {
+      category: 'kv_store',
+    });
     if (blocked) return blocked;
     if (intent) return ok(await processActionIntent(intent as ActionIntent, options));
 

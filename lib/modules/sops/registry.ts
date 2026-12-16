@@ -212,7 +212,7 @@ export const SOP_REGISTRY: readonly SopDefinition[] = [
     riskTier: 2,
     status: 'published',
     summary:
-      'Lead/partner → checkout or wholesale credit → atomic claim → fulfill → invoice/GST → renewal reminders → reseller payout; meter→invoice still open.',
+      'Lead/partner → checkout or wholesale credit → atomic claim → fulfill → invoice/GST → usage invoice → renewal reminders → reseller payout.',
     targetService: 'billing',
     sortOrder: 15,
     steps: [
@@ -225,7 +225,7 @@ export const SOP_REGISTRY: readonly SopDefinition[] = [
       {
         order: 2,
         title: 'Confirm SKU is registry-backed',
-        body: 'Only sell IDs from lib/platform/plan-registry.ts. Reject marketing drift IDs (vps-1, dedicated-metal, wp-managed) unless synced.',
+        body: 'Only sell IDs from lib/platform/plan-registry.ts. Reject retired drift IDs (vps-1, wp-managed, cloud-compute). dedicated-metal and wordpress-managed are registry-backed after sync.',
         actionHint: 'plan-registry:validatePlanForOrder',
       },
       {
@@ -266,8 +266,9 @@ export const SOP_REGISTRY: readonly SopDefinition[] = [
       },
       {
         order: 9,
-        title: 'Meter review (open loop)',
-        body: 'Review usage_records. Overage invoicing (flip invoiced + supplemental invoice) is P0 — do not treat uninvoiced meters as revenue.',
+        title: 'Invoice unbilled usage',
+        body: 'Admin action invoice-unbilled-usage with dryRun first, then commit. Creates pending hosting_invoices from usage_records and flips invoiced=true. Collect manually — not auto Razorpay. Do not treat uninvoiced meters as revenue.',
+        actionHint: 'admin:invoice-unbilled-usage',
         isHumanGate: true,
       },
     ],

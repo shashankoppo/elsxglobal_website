@@ -300,7 +300,7 @@ export default function ManagedSupabasePage() {
                 </ul>
               </div>
               <Link
-                href="/vaulthost/checkout?plan=supabase-pro"
+                href="/contact?intent=quote&product=managed-supabase&tier=pro"
                 className="v4-btn-primary rounded-btn w-full text-center block py-3"
               >
                 Get Started
@@ -334,7 +334,7 @@ export default function ManagedSupabasePage() {
                 </ul>
               </div>
               <Link
-                href="/vaulthost/checkout?plan=supabase-business"
+                href="/contact?intent=quote&product=managed-supabase&tier=business"
                 className="v4-btn-primary rounded-btn w-full text-center block py-3"
               >
                 Upgrade to Business

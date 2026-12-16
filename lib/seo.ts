@@ -1,8 +1,15 @@
 import { Metadata } from 'next';
 import { CONTACT } from '@/lib/contact';
+import {
+  SITE_URL,
+  buildMetadata,
+  canonicalToPath,
+  normalizeOgImage,
+} from '@/lib/metadata';
 
-const BASE_URL = 'https://elsxglobal.com';
-const PARENT_URL = 'https://evolucentsphere.com';
+/** @deprecated Prefer SITE_URL from @/lib/metadata — kept as alias for schema helpers */
+const BASE_URL = SITE_URL;
+const PARENT_URL = CONTACT.website.parent || 'https://evolucentsphere.com';
 
 export const parentOrganization = {
   '@context': 'https://schema.org',
@@ -10,7 +17,7 @@ export const parentOrganization = {
   name: 'EvolucentSphere Pvt. Ltd.',
   alternateName: 'EvolucentSphere',
   url: PARENT_URL,
-  logo: `${BASE_URL}/logo.svg`,
+  logo: `${SITE_URL}/logo.svg`,
   description: 'India-based technology group delivering AI-driven BPO, KPO, IT services, and consultancy solutions globally. Founded in 2020, headquartered in Jabalpur, Madhya Pradesh.',
   foundingDate: '2020',
   founder: [
@@ -50,7 +57,7 @@ export const defaultOrganization = {
   name: 'ELSxGlobal',
   alternateName: 'EvolucentSphere Global',
   url: BASE_URL,
-  logo: `${BASE_URL}/logo.svg`,
+  logo: `${SITE_URL}/logo.svg`,
   description: 'ELSxGlobal by EvolucentSphere Pvt. Ltd. — enterprise transformation ecosystem spanning AI, BPO, KPO, consultancy, and VaultHost cloud. Offices across India and Dubai.',
   foundingDate: '2020-01-01',
   parentOrganization: {
@@ -189,93 +196,47 @@ export interface SEOPageConfig {
   robots?: { index: boolean; follow: boolean };
 }
 
+/**
+ * Legacy page config → delegates to buildMetadata (www canonical, jpg OG, en_IN).
+ * Prefer importing buildMetadata with `path` directly for new pages.
+ */
 export function createMetadata(config: SEOPageConfig): Metadata {
-  const ogTitle = config.ogTitle || config.title || 'ELSxGlobal';
-  const ogDesc = config.ogDescription || config.description || 'Premier enterprise technology partner.';
+  const path = canonicalToPath(config.canonical)
+  const title = config.ogTitle || config.title || 'ELSxGlobal'
+  const description =
+    config.ogDescription ||
+    config.description ||
+    'Enterprise technology and VaultHost cloud by EvolucentSphere Pvt. Ltd.'
+  const noIndex = config.robots ? config.robots.index === false : false
+  const noFollow = config.robots ? config.robots.follow === false : noIndex
 
-  return {
-    metadataBase: new URL(BASE_URL),
-    ...(config.title && { title: config.title }),
-    ...(config.description && { description: config.description }),
-    ...(config.keywords && { keywords: config.keywords }),
-    ...(config.canonical && { alternates: { canonical: config.canonical } }),
-    authors: [{ name: config.author || 'ELSxGlobal', url: BASE_URL }],
-    creator: 'ELSxGlobal',
-    publisher: 'ELSxGlobal',
-    alternates: {
-      canonical: config.canonical,
-      languages: {
-        'en-US': config.canonical,
-        'en-IN': config.canonical,
-      },
-    },
-    openGraph: {
-      type: config.type || 'website',
-      locale: 'en_US',
-      url: config.canonical,
-      siteName: 'ELSxGlobal — Enterprise Technology Partner',
-      title: ogTitle,
-      description: ogDesc,
-      images: [
-        {
-          url: config.ogImage || '/og-image.png',
-          width: 1200,
-          height: 630,
-          alt: ogTitle,
-        },
-      ],
-      ...(config.publishedAt && {
-        publishedTime: config.publishedAt,
-        modifiedTime: config.modifiedAt,
-      }),
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: ogTitle,
-      description: ogDesc,
-      images: [config.ogImage || '/og-image.png'],
-      creator: '@elsxglobal',
-      site: '@elsxglobal',
-    },
-    robots: {
-      index: true,
-      follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-        'max-image-preview': 'large',
-        'max-snippet': -1,
-        'max-video-preview': -1,
-      },
-    },
-    category: 'technology',
-    classification: 'Enterprise Technology Solutions',
-    other: {
-      'geo.region': 'IN-MP',
-      'geo.placename': 'Jabalpur, Madhya Pradesh, India',
-      'geo.position': '23.1815;79.9557',
-      'ICBM': '23.1815, 79.9557',
-      'og:phone_number': CONTACT.phone.primary,
-      'og:email': CONTACT.email.general,
-      'og:street-address': 'Jabalpur, Madhya Pradesh',
-      'og:locality': 'Jabalpur',
-      'og:region': 'Madhya Pradesh',
-      'og:country-name': 'India',
-      'business:contact_data:street_address': 'Jabalpur, Madhya Pradesh',
-      'business:contact_data:locality': 'Jabalpur',
-      'business:contact_data:region': 'Madhya Pradesh',
-      'business:contact_data:country_name': 'India',
-      'business:contact_data:phone_number': CONTACT.phone.primary,
-      'business:contact_data:email': CONTACT.email.general,
-    },
-    ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
-      ? {
-          verification: {
-            google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
-          },
-        }
-      : {}),
-  };
+  const meta = buildMetadata({
+    title,
+    description,
+    path,
+    ogImage: normalizeOgImage(config.ogImage),
+    keywords: config.keywords,
+    type: config.type || 'website',
+    publishedAt: config.publishedAt,
+    modifiedAt: config.modifiedAt,
+    authors: config.author ? [config.author] : undefined,
+    noIndex,
+    noFollow,
+    includeHashtagsInSocial: false,
+  })
+
+  if (process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION) {
+    return {
+      ...meta,
+      verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION },
+    }
+  }
+  return meta
+}
+
+function absolutizeLegacyUrl(url: string): string {
+  const path = canonicalToPath(url)
+  return path === '/' ? SITE_URL : `${SITE_URL}${path}`
 }
 
 export function createSchemaMarkup(config: SEOPageConfig): string[] {
@@ -290,7 +251,7 @@ export function createSchemaMarkup(config: SEOPageConfig): string[] {
         '@type': 'ListItem',
         position: index + 1,
         name: item.name,
-        item: item.url,
+        item: absolutizeLegacyUrl(item.url),
       })),
     });
   }
@@ -659,13 +620,13 @@ export const locations = {
 export const ecosystemDivisions = [
   {
     name: 'ELSxGlobal',
-    url: 'https://elsxglobal.com',
+    url: SITE_URL,
     description: 'Flagship division — enterprise software, AI, cloud, cybersecurity, and digital transformation.',
     role: 'Flagship Division',
   },
   {
-    name: 'ELSxSoftwareoverload',
-    url: 'https://evolucentsphere.com/elsxsoftwareoverload',
+    name: 'ELSxSoftware',
+    url: `${PARENT_URL}/elsxsoftware`,
     description: 'Custom software development, SaaS platforms, and cloud-native solutions.',
     role: 'Software Division',
   },
@@ -677,7 +638,7 @@ export const ecosystemDivisions = [
   },
   {
     name: 'VaultHost',
-    url: 'https://elsxglobal.com/vaulthost',
+    url: `${SITE_URL}/vaulthost`,
     description: 'Enterprise hosting, cloud infrastructure, and managed WordPress hosting.',
     role: 'Hosting Infrastructure',
   },

@@ -31,8 +31,8 @@ export const CONTACT = {
     github: 'https://github.com/shashankoppo',
   },
   website: {
-    main: 'https://elsxglobal.com',
-    vaulthost: 'https://elsxglobal.com/vaulthost',
+    main: 'https://www.elsxglobal.com',
+    vaulthost: 'https://www.elsxglobal.com/vaulthost',
     parent: 'https://evolucentsphere.com',
   },
   grievanceOfficer: null as { name: string; email: string; phone: string } | null,

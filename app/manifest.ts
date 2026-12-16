@@ -16,7 +16,6 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
       { src: '/apple-touch-icon.svg', sizes: '180x180', type: 'image/svg+xml' },
-      { src: '/og-image.jpg', sizes: '1200x630', type: 'image/jpeg' },
     ],
   }
 }

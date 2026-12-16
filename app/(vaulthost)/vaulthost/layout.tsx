@@ -1,15 +1,12 @@
 import type { Metadata } from 'next';
-import { buildMetadata } from '@/lib/metadata';
+import { buildMetadata, buildBreadcrumbJsonLd, buildServiceJsonLd, buildVaultHostSoftwareJsonLd, SITE_URL } from '@/lib/metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { buildBreadcrumbJsonLd, buildServiceJsonLd, SITE_URL } from '@/lib/metadata';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'VaultHost — Premium India-First Cloud & Managed Hosting',
+  title: 'Premium India-First Cloud & Managed Hosting',
   description:
     'VaultHost by ELSxGlobal — premium VPS, dedicated, WordPress, DNS, storage, tunnels, and AI gateway with INR+GST billing, data sovereignty, and local engineering support.',
   path: '/vaulthost',
-  hashtagTopics: ['hosting', 'devops', 'security'],
-  includeHashtagsInSocial: true,
   keywords: [
     'VaultHost',
     'managed hosting India',
@@ -36,12 +33,13 @@ export default function VaultHostLayout({ children }: { children: React.ReactNod
             path: '/vaulthost',
             category: 'Cloud Hosting',
           }),
+          buildVaultHostSoftwareJsonLd(),
           {
             '@context': 'https://schema.org',
             '@type': 'Brand',
             name: 'VaultHost',
             url: `${SITE_URL}/vaulthost`,
-            logo: `${SITE_URL}/favicon.svg`,
+            logo: `${SITE_URL}/logo.svg`,
           },
         ]}
       />

@@ -6,11 +6,13 @@ import {
   type TopicHashtagKey,
 } from '@/lib/seo/hashtags'
 
+/** Public site origin — always www in production. */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com').replace(
   /\/+$/,
   ''
 )
 export const SITE_NAME = 'ELSxGlobal'
+export const VAULTHOST_BRAND = 'VaultHost by ELSxGlobal'
 export const DEFAULT_OG_IMAGE = '/og-image.jpg'
 
 export interface BuildMetadataOptions {
@@ -19,10 +21,11 @@ export interface BuildMetadataOptions {
   path: string
   ogImage?: string
   noIndex?: boolean
+  /** follow when noIndex — default false when noIndex */
+  noFollow?: boolean
   keywords?: string[]
-  /** Topic clusters → brand + topic hashtags */
   hashtagTopics?: TopicHashtagKey[]
-  /** Append hashtags to OG/Twitter description */
+  /** Prefer false — hashtags in OG descriptions are noise */
   includeHashtagsInSocial?: boolean
   type?: 'website' | 'article'
   publishedAt?: string
@@ -32,31 +35,73 @@ export interface BuildMetadataOptions {
 
 function absoluteUrl(path: string): string {
   const normalized = path.startsWith('/') ? path : `/${path}`
-  return normalized === '/' ? SITE_URL : `${SITE_URL}${normalized}`
+  return normalized === '/' ? SITE_URL : `${SITE_URL}${normalized.replace(/\/+$/, '') || ''}`
+}
+
+/** Strip hard-coded apex/www so every page uses SITE_URL. */
+export function canonicalToPath(canonical?: string | null): string {
+  if (!canonical) return '/'
+  try {
+    if (canonical.startsWith('/')) {
+      return canonical.replace(/\/+$/, '') || '/'
+    }
+    const u = new URL(canonical)
+    const path = u.pathname.replace(/\/+$/, '') || '/'
+    return path
+  } catch {
+    return canonical.startsWith('/') ? canonical : `/${canonical}`
+  }
+}
+
+export function normalizeOgImage(image?: string | null): string {
+  if (!image) return DEFAULT_OG_IMAGE
+  if (image.endsWith('.png') && image.includes('og-image')) return DEFAULT_OG_IMAGE
+  return image
+}
+
+function stripBrandSuffixes(title: string): string {
+  return title
+    .replace(/\s*\|\s*VaultHost by ELSxGlobal\s*$/i, '')
+    .replace(/\s*\|\s*VaultHost\s*$/i, '')
+    .replace(/\s*\|\s*ELSxGlobal\s*$/i, '')
+    .replace(/\s*[—–-]\s*VaultHost by ELSxGlobal\s*$/i, '')
+    .trim()
+}
+
+export function finalizePageTitle(title: string, path: string): string {
+  const cleaned = stripBrandSuffixes(title)
+  const suffix = path === '/vaulthost' || path.startsWith('/vaulthost/')
+    ? VAULTHOST_BRAND
+    : SITE_NAME
+  return `${cleaned} | ${suffix}`
 }
 
 /**
- * Deep metadata builder — canonical, OG, Twitter, robots, icons hints, hashtags.
+ * Single metadata builder — canonical (www), OG, Twitter, robots, icons.
+ * Use this (or createMetadata wrapper) everywhere; do not hand-roll Metadata.
  */
 export function buildMetadata(opts: BuildMetadataOptions): Metadata {
-  const url = absoluteUrl(opts.path)
-  const fullTitle = opts.title.includes(SITE_NAME) ? opts.title : `${opts.title} | ${SITE_NAME}`
-  const image = opts.ogImage || DEFAULT_OG_IMAGE
-  const imageAbs = image.startsWith('http') ? image : `${SITE_URL}${image}`
+  const path = canonicalToPath(opts.path)
+  const url = absoluteUrl(path)
+  const fullTitle = finalizePageTitle(opts.title, path)
+  const image = normalizeOgImage(opts.ogImage)
+  const imageAbs = image.startsWith('http') ? image : `${SITE_URL}${image.startsWith('/') ? image : `/${image}`}`
   const tags = buildHashtagSet(opts.hashtagTopics || [])
-  const keywordList = [
-    ...(opts.keywords || []),
-    ...hashtagsAsKeywords(opts.hashtagTopics || []),
-  ]
+  const keywordList = Array.from(
+    new Set([...(opts.keywords || []), ...hashtagsAsKeywords(opts.hashtagTopics || [])])
+  ).slice(0, 12)
   const socialDescription =
     opts.includeHashtagsInSocial && tags.length
-      ? `${opts.description} ${tags.slice(0, 8).join(' ')}`
+      ? `${opts.description} ${tags.slice(0, 4).join(' ')}`
       : opts.description
+
+  const noIndex = Boolean(opts.noIndex)
+  const noFollow = opts.noFollow ?? noIndex
 
   return {
     title: { absolute: fullTitle },
     description: opts.description,
-    ...(keywordList.length ? { keywords: Array.from(new Set(keywordList)) } : {}),
+    ...(keywordList.length ? { keywords: keywordList } : {}),
     applicationName: SITE_NAME,
     authors: (opts.authors || [SITE_NAME]).map((name) => ({ name, url: SITE_URL })),
     creator: SITE_NAME,
@@ -69,11 +114,16 @@ export function buildMetadata(opts: BuildMetadataOptions): Metadata {
       canonical: url,
       languages: {
         'en-IN': url,
-        'en': url,
+        en: url,
       },
     },
-    robots: opts.noIndex
-      ? { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } }
+    robots: noIndex
+      ? {
+          index: false,
+          follow: !noFollow ? true : false,
+          nocache: true,
+          googleBot: { index: false, follow: !noFollow },
+        }
       : {
           index: true,
           follow: true,
@@ -89,7 +139,7 @@ export function buildMetadata(opts: BuildMetadataOptions): Metadata {
       title: fullTitle,
       description: socialDescription,
       url,
-      siteName: SITE_NAME,
+      siteName: path.startsWith('/vaulthost') ? VAULTHOST_BRAND : SITE_NAME,
       locale: 'en_IN',
       type: opts.type || 'website',
       images: [
@@ -114,10 +164,7 @@ export function buildMetadata(opts: BuildMetadataOptions): Metadata {
       site: '@elsxglobal',
     },
     icons: {
-      icon: [
-        { url: '/favicon.svg', type: 'image/svg+xml' },
-        { url: '/og-image.jpg', type: 'image/jpeg', sizes: '1200x630' },
-      ],
+      icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
       apple: [{ url: '/apple-touch-icon.svg', type: 'image/svg+xml' }],
       shortcut: ['/favicon.svg'],
     },
@@ -129,15 +176,6 @@ export function buildMetadata(opts: BuildMetadataOptions): Metadata {
     other: {
       'theme-color': '#0a0f1a',
       'color-scheme': 'dark light',
-      'geo.region': 'IN',
-      'geo.placename': 'India',
-      'og:phone_number': CONTACT.phone.primary,
-      'og:email': CONTACT.email.general,
-      'twitter:label1': 'Support',
-      'twitter:data1': CONTACT.phone.primary,
-      'twitter:label2': 'Email',
-      'twitter:data2': CONTACT.email.general,
-      ...(tags.length ? { 'article:tag': tags.join(',') } : {}),
     },
   }
 }
@@ -195,5 +233,42 @@ export function buildServiceJsonLd(input: {
     },
     areaServed: 'Worldwide',
     ...(input.category ? { category: input.category } : {}),
+  }
+}
+
+export function buildWebsiteJsonLd(): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    url: SITE_URL,
+    publisher: {
+      '@type': 'Organization',
+      name: CONTACT.company.brand,
+      url: SITE_URL,
+    },
+    inLanguage: 'en-IN',
+  }
+}
+
+export function buildVaultHostSoftwareJsonLd(): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'VaultHost',
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Web',
+    url: absoluteUrl('/vaulthost'),
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'INR',
+      availability: 'https://schema.org/InStock',
+      url: absoluteUrl('/vaulthost/pricing'),
+    },
+    provider: {
+      '@type': 'Organization',
+      name: SITE_NAME,
+      url: SITE_URL,
+    },
   }
 }

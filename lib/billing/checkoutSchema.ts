@@ -36,6 +36,8 @@ export const checkoutSchema = z.object({
   org_id: z.string().uuid().optional().nullable(),
   /** When set, payment extends this server instead of creating another one. */
   renewal_service_id: z.string().uuid().optional().nullable(),
+  /** Customer referral code (VH-XXXXXXXX). */
+  referral_code: z.string().max(32).optional().nullable().or(z.literal('')),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;

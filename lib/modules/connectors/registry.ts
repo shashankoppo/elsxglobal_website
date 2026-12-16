@@ -428,6 +428,41 @@ export const CONNECTOR_REGISTRY: readonly ConnectorManifest[] = [
     summary: 'Encrypted partner war-room chat. Slot.',
     healthcheck: stubHealth('Matrix slot — not deployed'),
   },
+  {
+    id: 'tor-onion',
+    name: 'Tor onion ingress',
+    family: 'edge',
+    status: 'partial',
+    capabilities: {
+      ...EMPTY_CAPABILITIES,
+      supportsCreate: true,
+      supportsHealthcheck: true,
+    },
+    auth: 'none',
+    summary:
+      'Maps customer services to .onion hostnames via local Tor daemon. Privacy SKU — not Tor network operation.',
+    healthcheck: async () => {
+      const checkedAt = new Date().toISOString();
+      const url = process.env.TOR_CONTROL_URL;
+      if (!url) {
+        return {
+          ok: false,
+          detail: 'TOR_CONTROL_URL unset — onion rows stay pending_manual',
+          checkedAt,
+        };
+      }
+      try {
+        const res = await fetch(url, { method: 'GET' });
+        return {
+          ok: res.ok || res.status === 405,
+          detail: res.ok ? 'Tor control reachable' : `HTTP ${res.status}`,
+          checkedAt,
+        };
+      } catch {
+        return { ok: false, detail: 'Tor control unreachable', checkedAt };
+      }
+    },
+  },
 ] as const;
 
 const BY_ID = new Map(CONNECTOR_REGISTRY.map((c) => [c.id, c]));

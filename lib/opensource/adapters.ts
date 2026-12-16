@@ -45,12 +45,38 @@ function nextcloudAdapter(row: OssIntegrationRow): OssDataroomAdapter {
       }
     },
     async createDataroom(input) {
-      // Folder path convention — full MKCOL requires WebDAV auth (partial until wired)
-      const path = `/remote.php/dav/files/${encodeURIComponent(row.username || 'admin')}/VaultHost/${encodeURIComponent(input.title)}`;
+      const user = encodeURIComponent(row.username || 'admin');
+      const folder = encodeURIComponent(input.title.replace(/[^\w\- ]+/g, '').trim() || 'DealRoom');
+      const path = `/remote.php/dav/files/${user}/VaultHost/${folder}`;
+      const password = String(row.password_cipher || row.api_key_cipher || '').trim();
+      if (row.username && password) {
+        try {
+          const auth = Buffer.from(`${row.username}:${password}`).toString('base64');
+          await fetch(`${base}/remote.php/dav/files/${user}/VaultHost`, {
+            method: 'MKCOL',
+            headers: { Authorization: `Basic ${auth}` },
+          });
+          const mk = await fetch(`${base}${path}`, {
+            method: 'MKCOL',
+            headers: { Authorization: `Basic ${auth}` },
+          });
+          return {
+            externalId: path,
+            externalUrl: `${base}/apps/files/?dir=/VaultHost/${folder}`,
+            raw: { mkcol: mk.status },
+          };
+        } catch (e: unknown) {
+          return {
+            externalId: path,
+            externalUrl: `${base}/apps/files/?dir=/VaultHost/${folder}`,
+            raw: { error: e instanceof Error ? e.message : 'MKCOL failed' },
+          };
+        }
+      }
       return {
         externalId: path,
-        externalUrl: `${base}/apps/files/?dir=/VaultHost/${encodeURIComponent(input.title)}`,
-        raw: { note: 'Create folder via WebDAV MKCOL when credentials present' },
+        externalUrl: `${base}/apps/files/?dir=/VaultHost/${folder}`,
+        raw: { note: 'Set Nextcloud username + app password for MKCOL' },
       };
     },
   };

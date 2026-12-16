@@ -1307,6 +1307,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, rooms: data || [] });
     }
 
+    if (action === 'list-referral-rewards') {
+      const { data, error } = await supabaseAdmin
+        .from('referral_rewards')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(Number(payload.limit || 100));
+      if (error) return NextResponse.json({ error: 'Unable to list referral rewards' }, { status: 500 });
+      return NextResponse.json({ ok: true, rewards: data || [] });
+    }
+
+    if (action === 'credit-referral-reward') {
+      const { creditReferralReward } = await import('@/lib/growth/referrals');
+      const rewardId = String(payload.rewardId || payload.reward_id || '');
+      if (!rewardId) return NextResponse.json({ error: 'rewardId required' }, { status: 400 });
+      const result = await creditReferralReward(supabaseAdmin, rewardId);
+      if (!result.ok) return NextResponse.json({ error: result.error || 'Failed' }, { status: 400 });
+      await logActivity('referral_reward_credited', `Credited ${rewardId}`, { rewardId });
+      return NextResponse.json({ ok: true });
+    }
+
     if (action === 'update-sales-quote') {
       const { updateSalesQuoteStatus } = await import('@/lib/billing/salesQuotes');
       const quoteId = String(payload.quoteId || payload.quote_id || '');

@@ -22,6 +22,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
     title: 'Main',
     items: [
       { id: 'overview', href: '/admin/overview/', label: 'Overview', manages: 'Live metrics and module desk' },
+      { id: 'apps', href: '/admin/apps/', label: 'Platform apps', manages: 'Enable/disable Odoo-class modules' },
+      { id: 'referrals', href: '/admin/referrals/', label: 'Referrals', manages: 'Credit customer referral rewards' },
       { id: 'backend', href: '/admin/backend/', label: 'Backend', manages: 'Full operating desk by area' },
       { id: 'orders', href: '/admin/orders/', label: 'Orders', manages: 'Approve, provision, and refund purchases', badgeable: true },
       { id: 'services', href: '/admin/services/', label: 'Services', manages: 'Provisioned servers and credential delivery', badgeable: true },

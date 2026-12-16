@@ -25,3 +25,8 @@ export function resolveLocale(input?: string | null): AppLocale {
 export { enIN, enGB, enUS, DEFAULT_LOCALE };
 export type { Dictionary, AppLocale };
 export { formatInr, formatPaise, formatDateTime } from '@/lib/i18n/format';
+export {
+  LOCALE_COOKIE,
+  readLocaleFromCookieHeader,
+  localeCookieSetHeader,
+} from '@/lib/i18n/localeCookie';

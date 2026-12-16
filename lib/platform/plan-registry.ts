@@ -80,7 +80,7 @@ export type PlanCategory =
   | 'edge_compute' | 'object_storage' | 'ai_services' | 'analytics'
   | 'containers' | 'managed_db' | 'dns' | 'tunnels' | 'pages'
   | 'kv_store' | 'queues' | 'cloud_vpn' | 'retainer' | 'backup' | 'domains'
-  | 'cdn' | 'waf' | 'marketplace';
+  | 'cdn' | 'waf' | 'marketplace' | 'privacy';
 
 export type PlanMaturity = 'ga' | 'beta' | 'alpha' | 'roadmap';
 
@@ -843,6 +843,25 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
       'Managed VDR entitlement wrapping MIT ConeShare. Requires CONESHARE_BASE_URL on the node.',
     is_active: true, is_popular: true, sort_order: 20, maturity: 'beta',
     admin_notes: 'Fulfill by enabling oss_integrations coneshare + deal room bind.',
+  },
+  {
+    id: 'onion-hosting-starter',
+    name: 'Onion Hosting Starter',
+    tier: 'starter',
+    category: 'privacy',
+    price_monthly_paise: 99900,
+    price_annual_paise:  84900,
+    features: [
+      '1 .onion service mapping',
+      'Portal onion console',
+      'Requires Tor daemon on node',
+      'Manual provision until connector online',
+      'India support',
+    ],
+    short_description:
+      'Privacy ingress SKU — Tor onion hostname for an eligible service. Not a global anonymity network claim.',
+    is_active: true, is_popular: true, sort_order: 10, maturity: 'beta',
+    admin_notes: 'Status pending_manual until tor-onion connector health ok.',
   },
 
 ];

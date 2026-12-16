@@ -331,6 +331,18 @@ export async function fulfillOrder(
       }
     }
 
+    // Referral reward — only after atomic claim (winner)
+    try {
+      const { commitReferralRewardAfterClaim } = await import('@/lib/growth/referrals');
+      await commitReferralRewardAfterClaim(
+        supabaseAdmin,
+        String(order.id),
+        Number(order.total || 0)
+      );
+    } catch (e) {
+      console.warn('[fulfillOrder] referral reward warn:', e);
+    }
+
     // Resolve specs from custom configuration or catalog plan (registry SSOT)
     let specsJson: Record<string, any> = {};
     if (config.custom_vcpu || config.custom_ram || config.custom_storage) {

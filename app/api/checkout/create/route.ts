@@ -55,6 +55,7 @@ export async function POST(req: Request) {
       custom_storage,
       org_id: requestedOrgId,
       renewal_service_id: requestedRenewalServiceId,
+      referral_code: requestedReferralCode,
     } = parseResult.data;
 
     const supabaseUrl =
@@ -364,11 +365,13 @@ export async function POST(req: Request) {
         tax_rate: taxProfile.rate,
         billing_country: billingCountryNorm,
         settlement_currency: 'INR',
+        referral_code: String(requestedReferralCode || '').trim() || null,
       }),
       status: 'pending_payment',
       user_id: authUser.id,
       org_id: resolvedOrgId,
       renewal_service_id: requestedRenewalServiceId || null,
+      referral_code: String(requestedReferralCode || '').trim().toUpperCase() || null,
     };
 
     let data: any = null;
@@ -384,10 +387,11 @@ export async function POST(req: Request) {
       const msg = res.error?.message || 'Order insert failed';
       insertErrorMsg = msg;
       // Older DBs may lack term_months — retry without the column
-      if (/term_months|renewal_service_id/i.test(msg)) {
+      if (/term_months|renewal_service_id|referral_code/i.test(msg)) {
         const rest = { ...payload };
         if (/term_months/i.test(msg)) delete rest.term_months;
         if (/renewal_service_id/i.test(msg)) delete rest.renewal_service_id;
+        if (/referral_code/i.test(msg)) delete rest.referral_code;
         const retry = await supabaseDb
           .from('hosting_orders')
           .insert(rest)
@@ -439,6 +443,20 @@ export async function POST(req: Request) {
 
     // Coupon uses + wallet credits are committed inside fulfillOrder AFTER atomic claim
     // so abandoned checkouts cannot burn coupons/credits.
+
+    const refCode = String(requestedReferralCode || '').trim();
+    if (refCode && data.id) {
+      try {
+        const { attributeReferralOnCheckout } = await import('@/lib/growth/referrals');
+        await attributeReferralOnCheckout(supabaseDb, {
+          referralCode: refCode,
+          refereeUserId: authUser.id,
+          orderId: String(data.id),
+        });
+      } catch (e) {
+        console.warn('[checkout/create] referral attribute warn', e);
+      }
+    }
 
     // ₹0 payable (100% coupon or wallet) → fulfill immediately via orchestration plane
     if (isZeroPayable) {

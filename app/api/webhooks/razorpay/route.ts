@@ -9,6 +9,7 @@ import {
   pgFindOneByColumn,
   pgUpdateWhere,
 } from '@/lib/db/pgFallback';
+import { claimWebhookEvent } from '@/lib/billing/webhookEvents';
 
 export async function POST(req: Request) {
   try {
@@ -41,6 +42,7 @@ export async function POST(req: Request) {
 
     const event = JSON.parse(rawBody) as {
       event?: string;
+      id?: string;
       payload?: { payment?: { entity?: { id?: string; order_id?: string } } };
     };
     console.log(`Razorpay webhook event: ${event.event}`);
@@ -57,6 +59,18 @@ export async function POST(req: Request) {
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false },
     });
+
+    const paymentEntity = event.payload?.payment?.entity;
+    const claim = await claimWebhookEvent(supabaseAdmin, {
+      eventId: event.id || '',
+      eventType: event.event,
+      paymentId: paymentEntity?.id || null,
+      razorpayOrderId: paymentEntity?.order_id || null,
+      rawBody,
+    });
+    if (claim.duplicate) {
+      return NextResponse.json({ received: true, message: 'Duplicate event' });
+    }
 
     if (event.event === 'payment.captured') {
       const payment = event.payload?.payment?.entity;

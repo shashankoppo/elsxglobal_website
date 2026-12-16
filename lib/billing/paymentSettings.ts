@@ -402,6 +402,10 @@ export function mergePaymentSettingsForSave(
   );
   next.razorpay_mode = mode;
 
+  // Stripe MoR charge path is not implemented — never persist as live checkout.
+  next.stripe_enabled = false;
+  next.stripe_mode = 'not_implemented';
+
   if (next.razorpay_enabled && nonEmpty(next.razorpay_key_id)) {
     const check = validateRazorpayKeyForMode(nonEmpty(next.razorpay_key_id), mode);
     if (!check.ok) return { row: next, error: check.error };

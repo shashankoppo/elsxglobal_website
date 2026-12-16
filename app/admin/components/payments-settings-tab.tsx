@@ -472,46 +472,48 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
 
       <div className="v4-panel bg-zinc-900/50 rounded-2xl p-6 mb-6">
         <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10 border border-indigo-500/20"><CreditCard className="h-5 w-5 text-indigo-500" /></div><div><h3 className="font-semibold">Stripe</h3><p className="text-xs text-zinc-500">{settings.stripe_enabled && settings.stripe_publishable_key ? 'Connected' : 'Not configured'}</p></div></div>
-          <ToggleSwitch checked={settings.stripe_enabled} onChange={(v) => setSettings({ ...settings, stripe_enabled: v })} />
+          <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10 border border-indigo-500/20"><CreditCard className="h-5 w-5 text-indigo-500" /></div><div><h3 className="font-semibold">Stripe (MoR — not live)</h3><p className="text-xs text-zinc-500">Charge path not implemented · Razorpay INR only</p></div></div>
+          <span className="text-[11px] px-2 py-1 rounded-md bg-amber-500/10 text-amber-600 border border-amber-500/20">Unavailable</span>
         </div>
-        {settings.stripe_enabled && (
-          <div className="space-y-4 mt-4 pt-4 border-t border-border">
-            <div><label className="text-sm font-medium mb-1.5 block">Publishable Key</label><input type="text" value={settings.stripe_publishable_key || ''} onChange={(e) => setSettings({ ...settings, stripe_publishable_key: e.target.value })} placeholder="pk_test_xxxxxxxxxxxx" className="input-base font-mono" autoComplete="off" /></div>
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">
-                Secret Key
-                {settings.stripe_secret_key_configured && (
-                  <span className="ml-2 text-[11px] font-normal text-green-500">configured (leave blank to keep)</span>
-                )}
-              </label>
-              <input
-                type="password"
-                value={settings.stripe_secret_key || ''}
-                onChange={(e) => setSettings({ ...settings, stripe_secret_key: e.target.value })}
-                placeholder={settings.stripe_secret_key_configured ? '•••••••• (leave blank to keep)' : 'sk_test_xxxxxxxxxxxx'}
-                className="input-base font-mono"
-                autoComplete="new-password"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">
-                Webhook Secret
-                {settings.stripe_webhook_secret_configured && (
-                  <span className="ml-2 text-[11px] font-normal text-green-500">configured (leave blank to keep)</span>
-                )}
-              </label>
-              <input
-                type="password"
-                value={settings.stripe_webhook_secret || ''}
-                onChange={(e) => setSettings({ ...settings, stripe_webhook_secret: e.target.value })}
-                placeholder={settings.stripe_webhook_secret_configured ? '•••••••• (leave blank to keep)' : 'whsec_xxxxxxxxxxxx'}
-                className="input-base font-mono"
-                autoComplete="new-password"
-              />
-            </div>
+        <p className="text-sm text-muted-foreground">
+          Keys may be stored for a future Merchant-of-Record rollout, but checkout never routes to Stripe.
+          Settlement stays INR via Razorpay until a MoR agreement and charge API ship.
+        </p>
+        <div className="space-y-4 mt-4 pt-4 border-t border-border opacity-70">
+          <div><label className="text-sm font-medium mb-1.5 block">Publishable Key (staging only)</label><input type="text" value={settings.stripe_publishable_key || ''} onChange={(e) => setSettings({ ...settings, stripe_publishable_key: e.target.value, stripe_enabled: false })} placeholder="pk_test_xxxxxxxxxxxx" className="input-base font-mono" autoComplete="off" /></div>
+          <div>
+            <label className="text-sm font-medium mb-1.5 block">
+              Secret Key
+              {settings.stripe_secret_key_configured && (
+                <span className="ml-2 text-[11px] font-normal text-green-500">configured (leave blank to keep)</span>
+              )}
+            </label>
+            <input
+              type="password"
+              value={settings.stripe_secret_key || ''}
+              onChange={(e) => setSettings({ ...settings, stripe_secret_key: e.target.value, stripe_enabled: false })}
+              placeholder={settings.stripe_secret_key_configured ? '•••••••• (leave blank to keep)' : 'sk_test_xxxxxxxxxxxx'}
+              className="input-base font-mono"
+              autoComplete="new-password"
+            />
           </div>
-        )}
+          <div>
+            <label className="text-sm font-medium mb-1.5 block">
+              Webhook Secret
+              {settings.stripe_webhook_secret_configured && (
+                <span className="ml-2 text-[11px] font-normal text-green-500">configured (leave blank to keep)</span>
+              )}
+            </label>
+            <input
+              type="password"
+              value={settings.stripe_webhook_secret || ''}
+              onChange={(e) => setSettings({ ...settings, stripe_webhook_secret: e.target.value, stripe_enabled: false })}
+              placeholder={settings.stripe_webhook_secret_configured ? '•••••••• (leave blank to keep)' : 'whsec_xxxxxxxxxxxx'}
+              className="input-base font-mono"
+              autoComplete="new-password"
+            />
+          </div>
+        </div>
       </div>
 
       <div className="v4-panel bg-zinc-900/50 rounded-2xl p-6 mb-6">

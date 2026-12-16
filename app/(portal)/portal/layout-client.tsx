@@ -33,6 +33,7 @@ const operationsNav = [
   { href: '/portal/service', label: 'Hosting Slices', icon: Server },
   { href: '/portal/deploy', label: 'One-click install', icon: Server },
   { href: '/portal/billing', label: 'Billing', icon: CreditCard },
+  { href: '/portal/usage', label: 'Usage & cost', icon: Receipt },
   { href: '/portal/invoice', label: 'Invoices', icon: Receipt },
   { href: '/portal/support', label: 'Support Tickets', icon: Mail },
   { href: '/portal/lifecycle', label: 'Account journey', icon: Shield },

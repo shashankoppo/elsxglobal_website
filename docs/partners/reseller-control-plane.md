@@ -1,7 +1,7 @@
 # Reseller Control Plane — Operator Guide
 
-**Status:** Real for dual-track ledger, KPI overview, portal **order_create** for linked customers, `/api/v1/reseller`, connector registry.  
-**Not real yet:** White-label custom domain / MoR, automatic bank payout rails, partner webhooks, RHEL/ISP connectors (`later`). Mixpanel is excluded. VMware is Wave D.
+**Status:** Real for dual-track ledger, KPI overview, portal/API **order_create**, wholesale **credit drawdown**, brand kit, HMAC **webhooks**, statement CSV/JSON, `/api/v1/reseller`, partner API docs.  
+**Not real yet:** White-label custom domain / MoR checkout, automatic bank transfer rails (UTR is staff-recorded), RHEL/ISP connectors (`later`). Mixpanel is excluded. VMware is Wave D.
 
 ## Surfaces
 

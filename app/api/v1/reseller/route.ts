@@ -194,6 +194,7 @@ export async function POST(req: NextRequest) {
         domain: body.domain,
         location: body.location || body.server_location,
         os: body.os || body.os_selection,
+        useCredit: Boolean(body.use_credit || body.useCredit),
       });
 
       if (created.totalPaise > 0 && auth.dailySpendCapPaise != null) {
@@ -218,8 +219,12 @@ export async function POST(req: NextRequest) {
           customer_user_id: created.customerUserId,
           customer_email: created.customerEmail,
           status: created.status,
+          payment_path: created.paymentPath,
+          claimed: created.claimed || false,
           next:
-            'Customer pays via portal / Razorpay; fulfillment runs after claim_order_for_fulfillment (verify or webhook).',
+            created.paymentPath === 'wholesale_credit'
+              ? 'Credit drawn; order claimed for fulfillment.'
+              : 'Customer pays via portal / Razorpay; fulfillment runs after claim_order_for_fulfillment (verify or webhook).',
         },
       };
     } else {

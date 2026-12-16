@@ -30,6 +30,21 @@ async function runOrderPostClaim(admin: SupabaseClient, job: OrchestrationJob): 
     checkpoint.commission_done = true;
   }
 
+  if (!checkpoint.webhook_paid_done && order.reseller_id) {
+    const { dispatchResellerWebhook } = await import('@/lib/modules/reseller/webhooks');
+    await dispatchResellerWebhook(admin, {
+      resellerId: order.reseller_id,
+      event: 'order.paid',
+      data: {
+        order_id: order.id,
+        total: order.total,
+        plan_name: order.plan_name,
+        user_id: order.user_id,
+      },
+    });
+    checkpoint.webhook_paid_done = true;
+  }
+
   await completeJob(admin, job.id, checkpoint);
 }
 

@@ -11,6 +11,8 @@ type Tab =
   | 'catalog'
   | 'ledger'
   | 'keys'
+  | 'brand'
+  | 'webhooks'
   | 'audit'
   | 'docs';
 
@@ -99,6 +101,33 @@ type Snap = {
     activeApiKeys: number;
     payoutsRecorded: number;
   };
+  brand?: {
+    brand_logo_url: string | null;
+    brand_support_email: string | null;
+    brand_primary_color: string | null;
+    brand_tagline: string | null;
+    brand_website_url: string | null;
+  };
+  webhooks?: {
+    endpoints: Array<{
+      id: string;
+      url: string;
+      description: string | null;
+      secret_prefix: string;
+      events: string[];
+      is_active: boolean;
+      created_at: string;
+    }>;
+    deliveries: Array<{
+      id: string;
+      endpoint_id: string;
+      event_type: string;
+      response_status: number | null;
+      success: boolean;
+      created_at: string;
+    }>;
+    events: string[];
+  };
   audit: Array<Record<string, unknown>>;
   blocked?: boolean;
 };
@@ -111,6 +140,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'catalog', label: 'Catalog' },
   { id: 'ledger', label: 'Ledger' },
   { id: 'keys', label: 'API keys' },
+  { id: 'brand', label: 'Brand kit' },
+  { id: 'webhooks', label: 'Webhooks' },
   { id: 'audit', label: 'Audit' },
   { id: 'docs', label: 'Docs' },
 ];
@@ -131,6 +162,16 @@ export default function ResellerConsolePage() {
   const [orderCycle, setOrderCycle] = useState<'monthly' | 'annual'>('monthly');
   const [orderCustomerId, setOrderCustomerId] = useState('');
   const [orderDomain, setOrderDomain] = useState('');
+  const [useCredit, setUseCredit] = useState(false);
+  const [brandForm, setBrandForm] = useState({
+    brand_logo_url: '',
+    brand_support_email: '',
+    brand_primary_color: '#0ea5e9',
+    brand_tagline: '',
+    brand_website_url: '',
+  });
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [webhookSecretOnce, setWebhookSecretOnce] = useState('');
 
   const load = useCallback(async () => {
     const res = await fetch('/api/reseller/console');
@@ -145,6 +186,17 @@ export default function ResellerConsolePage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!snap?.brand) return;
+    setBrandForm({
+      brand_logo_url: snap.brand.brand_logo_url || '',
+      brand_support_email: snap.brand.brand_support_email || '',
+      brand_primary_color: snap.brand.brand_primary_color || '#0ea5e9',
+      brand_tagline: snap.brand.brand_tagline || '',
+      brand_website_url: snap.brand.brand_website_url || '',
+    });
+  }, [snap?.brand]);
 
   async function post(body: Record<string, unknown>) {
     setMsg('');
@@ -392,10 +444,13 @@ export default function ResellerConsolePage() {
                 billingCycle: orderCycle,
                 customerUserId: orderCustomerId,
                 domain: orderDomain || undefined,
+                useCredit,
               });
               if (json?.orderId) {
                 setMsg(
-                  `Order ${String(json.orderId).slice(0, 8)}… created (${json.status}). Customer pays at checkout; total ₹${Number(json.totalInr || 0).toLocaleString('en-IN')}.`
+                  json.paymentPath === 'wholesale_credit'
+                    ? `Order ${String(json.orderId).slice(0, 8)}… credit-claimed (${json.status}). Total ₹${Number(json.totalInr || 0).toLocaleString('en-IN')}.`
+                    : `Order ${String(json.orderId).slice(0, 8)}… created (${json.status}). Customer pays at checkout; total ₹${Number(json.totalInr || 0).toLocaleString('en-IN')}.`
                 );
                 setOrderDomain('');
                 load();
@@ -404,8 +459,8 @@ export default function ResellerConsolePage() {
           >
             <h2 className="sm:col-span-2 text-sm font-semibold">Place order for linked customer</h2>
             <p className="sm:col-span-2 text-xs text-muted-foreground">
-              Creates a real hosting_orders row with your reseller_id. Customer must complete Razorpay — we do not fake
-              payment. List prices from plan registry; your margin accrues after claim.
+              Creates a real hosting_orders row with your reseller_id. Default: customer Razorpay. Wholesale credit
+              drawdown requires settlement_mode wholesale_invoice. List prices from plan registry.
             </p>
             <select
               required
@@ -451,6 +506,15 @@ export default function ResellerConsolePage() {
               placeholder="Domain (optional)"
               className="rounded border border-border bg-background px-3 py-2 text-sm"
             />
+            <label className="sm:col-span-2 flex items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                disabled={blocked || r.settlement_mode !== 'wholesale_invoice'}
+                checked={useCredit}
+                onChange={(e) => setUseCredit(e.target.checked)}
+              />
+              Draw wholesale credit (only when settlement_mode is wholesale_invoice)
+            </label>
             <button
               type="submit"
               disabled={blocked || !snap.customers?.length}
@@ -510,11 +574,19 @@ export default function ResellerConsolePage() {
 
       {tab === 'ledger' && (
         <section className="space-y-4">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap justify-between items-center gap-2">
             <h2 className="text-lg font-medium">Ledger</h2>
-            <a href="/api/reseller/console?export=ledger" className="text-sm text-signal">
-              Export CSV
-            </a>
+            <div className="flex gap-3 text-sm">
+              <a href="/api/reseller/console?export=ledger" className="text-signal">
+                Ledger CSV
+              </a>
+              <a href="/api/reseller/console?export=statement" className="text-signal">
+                Statement CSV
+              </a>
+              <a href="/api/reseller/console?export=statement&format=json" className="text-signal">
+                Statement JSON
+              </a>
+            </div>
           </div>
           <ul className="text-xs font-mono space-y-1 max-h-80 overflow-auto">
             {(snap.ledger || []).map((e) => (
@@ -639,6 +711,171 @@ export default function ResellerConsolePage() {
         </section>
       )}
 
+      {tab === 'brand' && (
+        <section className="space-y-4 max-w-xl">
+          <p className="text-sm text-muted-foreground">
+            Co-brand kit for partner communications. Custom domain / merchant-of-record remains a separate legal track —
+            this stores logo, support email, and colors used in console and future branded mail.
+          </p>
+          {brandForm.brand_logo_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={brandForm.brand_logo_url} alt="Brand logo preview" className="h-12 object-contain" />
+          )}
+          <form
+            className="grid gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const json = await post({ action: 'save_brand', ...brandForm });
+              if (json?.ok) {
+                setMsg('Brand kit saved');
+                load();
+              }
+            }}
+          >
+            <input
+              value={brandForm.brand_logo_url}
+              onChange={(e) => setBrandForm({ ...brandForm, brand_logo_url: e.target.value })}
+              placeholder="https://… logo URL"
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+              disabled={blocked}
+            />
+            <input
+              value={brandForm.brand_support_email}
+              onChange={(e) => setBrandForm({ ...brandForm, brand_support_email: e.target.value })}
+              placeholder="Partner support email"
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+              disabled={blocked}
+            />
+            <input
+              value={brandForm.brand_primary_color}
+              onChange={(e) => setBrandForm({ ...brandForm, brand_primary_color: e.target.value })}
+              placeholder="#0ea5e9"
+              className="rounded border border-border bg-background px-3 py-2 text-sm font-mono"
+              disabled={blocked}
+            />
+            <input
+              value={brandForm.brand_tagline}
+              onChange={(e) => setBrandForm({ ...brandForm, brand_tagline: e.target.value })}
+              placeholder="Tagline"
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+              disabled={blocked}
+            />
+            <input
+              value={brandForm.brand_website_url}
+              onChange={(e) => setBrandForm({ ...brandForm, brand_website_url: e.target.value })}
+              placeholder="https://partner.example"
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+              disabled={blocked}
+            />
+            <button
+              type="submit"
+              disabled={blocked}
+              className="w-fit rounded bg-signal px-3 py-2 text-sm font-semibold text-black disabled:opacity-50"
+            >
+              Save brand kit
+            </button>
+          </form>
+        </section>
+      )}
+
+      {tab === 'webhooks' && (
+        <section className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            HTTPS endpoints receive HMAC-signed JSON for order.created, order.paid, payout.recorded, customer.linked.
+            Verify <code className="text-foreground">X-VaultHost-Signature</code> = sha256(HMAC(secret, timestamp.body)).
+          </p>
+          {webhookSecretOnce && (
+            <p className="text-xs break-all rounded border border-amber-500/40 bg-amber-500/10 p-2">
+              Webhook secret (copy once): {webhookSecretOnce}
+            </p>
+          )}
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setWebhookSecretOnce('');
+              const json = await post({
+                action: 'create_webhook',
+                url: webhookUrl,
+                events: snap.webhooks?.events || [
+                  'order.created',
+                  'order.paid',
+                  'payout.recorded',
+                  'customer.linked',
+                ],
+              });
+              if (json?.secret) {
+                setWebhookSecretOnce(json.secret);
+                setWebhookUrl('');
+                setMsg('Webhook endpoint created');
+                load();
+              }
+            }}
+          >
+            <input
+              required
+              type="url"
+              disabled={blocked}
+              value={webhookUrl}
+              onChange={(e) => setWebhookUrl(e.target.value)}
+              placeholder="https://partner.example/hooks/vaulthost"
+              className="flex-1 min-w-[240px] rounded border border-border bg-background px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={blocked}
+              className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black disabled:opacity-50"
+            >
+              Add endpoint
+            </button>
+          </form>
+          <ul className="text-sm space-y-2">
+            {(snap.webhooks?.endpoints || []).map((ep) => (
+              <li key={ep.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2">
+                <div>
+                  <p className="font-mono text-xs">{ep.url}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {ep.secret_prefix}… · {(ep.events || []).join(', ')}
+                    {!ep.is_active && ' · revoked'}
+                  </p>
+                </div>
+                {ep.is_active && (
+                  <button
+                    type="button"
+                    disabled={blocked}
+                    className="text-xs text-rose-400"
+                    onClick={async () => {
+                      const json = await post({ action: 'revoke_webhook', endpointId: ep.id });
+                      if (json) {
+                        setMsg('Webhook revoked');
+                        load();
+                      }
+                    }}
+                  >
+                    Revoke
+                  </button>
+                )}
+              </li>
+            ))}
+            {!snap.webhooks?.endpoints?.length && (
+              <li className="text-muted-foreground">No webhook endpoints yet.</li>
+            )}
+          </ul>
+          <h3 className="text-sm font-medium">Recent deliveries</h3>
+          <ul className="text-xs font-mono space-y-1 max-h-48 overflow-auto">
+            {(snap.webhooks?.deliveries || []).map((d) => (
+              <li key={d.id}>
+                {d.created_at} · {d.event_type} · HTTP {d.response_status ?? '—'} ·{' '}
+                {d.success ? 'ok' : 'fail'}
+              </li>
+            ))}
+            {!snap.webhooks?.deliveries?.length && (
+              <li className="font-sans text-muted-foreground">No deliveries yet.</li>
+            )}
+          </ul>
+        </section>
+      )}
+
       {tab === 'audit' && (
         <section>
           <p className="text-sm text-muted-foreground mb-3">
@@ -678,6 +915,16 @@ export default function ResellerConsolePage() {
             <li>
               <Link className="text-signal" href="/vaulthost/kb/reseller-ledger-gst-tds">
                 Dual-track ledger & GST/TDS payouts
+              </Link>
+            </li>
+            <li>
+              <Link className="text-signal" href="/vaulthost/partner-api">
+                Partner API reference
+              </Link>
+            </li>
+            <li>
+              <Link className="text-signal" href="/blog/reseller-dual-track-ledger">
+                Dual-track ledger article
               </Link>
             </li>
             <li>

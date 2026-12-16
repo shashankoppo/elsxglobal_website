@@ -1,11 +1,15 @@
 /**
- * Reseller API order create — real hosting_orders row with reseller_id stamped.
- * Payment completes via Razorpay verify/webhook like portal checkout (not invented here).
+ * Reseller order create — real hosting_orders with reseller_id.
+ * Default: pending_payment → customer Razorpay.
+ * wholesale_invoice + useCredit: credit drawdown → claim → fulfill (no fake bank).
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { DomainError } from '@/lib/modules/errors';
+import { DomainError, InsufficientCreditError } from '@/lib/modules/errors';
 import { getPlan, validatePlanForOrder } from '@/lib/platform/plan-registry';
+import { drawdownCredit } from './ledger';
+import { getResellerById } from './service';
+import { dispatchResellerWebhook } from './webhooks';
 
 export type ResellerOrderCreateInput = {
   resellerId: string;
@@ -16,6 +20,8 @@ export type ResellerOrderCreateInput = {
   domain?: string;
   location?: string;
   os?: string;
+  /** When settlement_mode is wholesale_invoice, draw credit and claim immediately */
+  useCredit?: boolean;
 };
 
 export type ResellerOrderCreateResult = {
@@ -30,6 +36,8 @@ export type ResellerOrderCreateResult = {
   customerUserId: string;
   customerEmail: string;
   status: string;
+  paymentPath: 'razorpay' | 'wholesale_credit';
+  claimed?: boolean;
 };
 
 function gstOn(subtotalInr: number): { tax: number; total: number } {
@@ -74,6 +82,11 @@ export async function createResellerCustomerOrder(
   const { tax: taxInr, total: totalInr } = gstOn(subtotalInr);
   const totalPaise = Math.round(totalInr * 100);
 
+  const reseller = await getResellerById(admin, input.resellerId);
+  if (!reseller || reseller.status !== 'active') {
+    throw new DomainError('reseller_inactive', 'Reseller account is not active', 403);
+  }
+
   let customerUserId = (input.customerUserId || '').trim();
   let customerEmail = (input.customerEmail || '').trim().toLowerCase();
 
@@ -115,12 +128,29 @@ export async function createResellerCustomerOrder(
     throw new DomainError('validation', 'Could not resolve customer email', 400);
   }
 
+  const wantCredit = Boolean(input.useCredit);
+  if (wantCredit && reseller.settlement_mode !== 'wholesale_invoice') {
+    throw new DomainError(
+      'validation',
+      'Credit drawdown requires settlement_mode wholesale_invoice on the reseller account',
+      400
+    );
+  }
+  if (wantCredit) {
+    const remaining =
+      Number(reseller.credit_limit_paise || 0) - Number(reseller.credit_used_paise || 0);
+    if (totalPaise > remaining) {
+      throw new InsufficientCreditError('Insufficient wholesale credit for this order');
+    }
+  }
+
   const notes = {
-    source: 'reseller_api_order_create',
+    source: 'reseller_order_create',
     reseller_id: input.resellerId,
     os_selection: input.os || 'ubuntu-22.04',
     server_location: input.location || 'pune',
     billing_cycle: cycle,
+    payment_path: wantCredit ? 'wholesale_credit' : 'razorpay',
   };
 
   const payload: Record<string, unknown> = {
@@ -150,8 +180,8 @@ export async function createResellerCustomerOrder(
     .select('id, total, tax_amount, subtotal, status')
     .single();
 
-  if (error || !data) {
-    // Retry without payment_status if column missing on older DBs
+  let orderRow = data;
+  if (error || !orderRow) {
     if (error?.message && /payment_status/i.test(error.message)) {
       delete payload.payment_status;
       const retry = await admin
@@ -159,36 +189,90 @@ export async function createResellerCustomerOrder(
         .insert(payload)
         .select('id, total, tax_amount, subtotal, status')
         .single();
-      if (!retry.error && retry.data) {
-        return {
-          orderId: String(retry.data.id),
-          planId: plan.id,
-          planName: plan.name,
-          billingCycle: cycle,
-          totalInr: Number(retry.data.total),
-          taxInr: Number(retry.data.tax_amount || taxInr),
-          subtotalInr: Number(retry.data.subtotal || subtotalInr),
-          totalPaise,
-          customerUserId,
-          customerEmail,
-          status: String(retry.data.status || 'pending_payment'),
-        };
+      if (retry.error || !retry.data) {
+        throw new DomainError('validation', 'Unable to create hosting order', 503);
       }
+      orderRow = retry.data;
+    } else {
+      throw new DomainError('validation', 'Unable to create hosting order', 503);
     }
-    throw new DomainError('validation', 'Unable to create hosting order', 503);
+  }
+
+  const orderId = String(orderRow.id);
+  let status = String(orderRow.status || 'pending_payment');
+  let paymentPath: 'razorpay' | 'wholesale_credit' = 'razorpay';
+  let claimed = false;
+
+  if (wantCredit) {
+    await drawdownCredit(admin, {
+      resellerId: input.resellerId,
+      orderId,
+      amountPaise: totalPaise,
+    });
+
+    const { data: claimedRow, error: claimErr } = await admin.rpc('claim_order_for_fulfillment', {
+      p_order_id: orderId,
+    });
+    if (claimErr) {
+      throw new DomainError('validation', 'Credit drawn but order claim failed — contact support', 503);
+    }
+    const claimedOk = Array.isArray(claimedRow) ? claimedRow[0] : claimedRow;
+    if (claimedOk) {
+      claimed = true;
+      status = 'provisioning';
+      paymentPath = 'wholesale_credit';
+      try {
+        const { fulfillOrder } = await import('@/lib/billing/orderFulfillment');
+        await fulfillOrder(orderId, 'wholesale_credit', `credit:${orderId}`);
+      } catch {
+        /* fulfillment may be manual — order is claimed */
+      }
+    } else {
+      status = 'pending_payment';
+      paymentPath = 'wholesale_credit';
+    }
+  }
+
+  void dispatchResellerWebhook(admin, {
+    resellerId: input.resellerId,
+    event: 'order.created',
+    data: {
+      order_id: orderId,
+      plan_id: plan.id,
+      plan_name: plan.name,
+      total_paise: totalPaise,
+      customer_user_id: customerUserId,
+      customer_email: customerEmail,
+      status,
+      payment_path: paymentPath,
+    },
+  }).catch(() => {});
+
+  if (claimed) {
+    void dispatchResellerWebhook(admin, {
+      resellerId: input.resellerId,
+      event: 'order.paid',
+      data: {
+        order_id: orderId,
+        payment_path: 'wholesale_credit',
+        total_paise: totalPaise,
+      },
+    }).catch(() => {});
   }
 
   return {
-    orderId: String(data.id),
+    orderId,
     planId: plan.id,
     planName: plan.name,
     billingCycle: cycle,
-    totalInr: Number(data.total),
-    taxInr: Number(data.tax_amount || taxInr),
-    subtotalInr: Number(data.subtotal || subtotalInr),
+    totalInr: Number(orderRow.total),
+    taxInr: Number(orderRow.tax_amount || taxInr),
+    subtotalInr: Number(orderRow.subtotal || subtotalInr),
     totalPaise,
     customerUserId,
     customerEmail,
-    status: String(data.status || 'pending_payment'),
+    status,
+    paymentPath,
+    claimed,
   };
 }

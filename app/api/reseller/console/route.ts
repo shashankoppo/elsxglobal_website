@@ -55,6 +55,25 @@ export async function GET(request: Request) {
       });
     }
 
+    if (url.searchParams.get('export') === 'statement') {
+      const { buildResellerStatement, statementToCsv } = await import('@/lib/modules/reseller/statements');
+      const statement = await buildResellerStatement(ctx.admin, ctx.reseller, {
+        since: url.searchParams.get('since') || undefined,
+        until: url.searchParams.get('until') || undefined,
+      });
+      if (url.searchParams.get('format') === 'json') {
+        return NextResponse.json(statement);
+      }
+      const csv = statementToCsv(statement);
+      return new NextResponse(csv, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="reseller-statement-${ctx.reseller.id}.csv"`,
+        },
+      });
+    }
+
     const snap = await getConsoleSnapshot(ctx.admin, ctx.reseller);
     return NextResponse.json(snap);
   } catch (e) {
@@ -149,14 +168,54 @@ export async function POST(request: Request) {
         domain: body.domain ? String(body.domain) : undefined,
         location: body.location ? String(body.location) : undefined,
         os: body.os ? String(body.os) : undefined,
+        useCredit: Boolean(body.useCredit),
       });
       return NextResponse.json({
         ok: true,
         ...result,
         message:
-          'Order created as pending_payment. Customer completes Razorpay checkout; commission accrues after atomic claim.',
+          result.paymentPath === 'wholesale_credit'
+            ? 'Credit drawn and order claimed for fulfillment.'
+            : 'Order created as pending_payment. Customer completes Razorpay checkout; commission accrues after atomic claim.',
         checkoutHint: '/vaulthost/checkout',
       });
+    }
+
+    if (body?.action === 'save_brand') {
+      const { updateResellerBrand } = await import('@/lib/modules/reseller/brand');
+      const brand = await updateResellerBrand(ctx.admin, {
+        resellerId: reseller.id,
+        brand_logo_url: body.brand_logo_url,
+        brand_support_email: body.brand_support_email,
+        brand_primary_color: body.brand_primary_color,
+        brand_tagline: body.brand_tagline,
+        brand_website_url: body.brand_website_url,
+      });
+      return NextResponse.json({ ok: true, brand });
+    }
+
+    if (body?.action === 'create_webhook') {
+      const { createWebhookEndpoint } = await import('@/lib/modules/reseller/webhooks');
+      const created = await createWebhookEndpoint(ctx.admin, {
+        resellerId: reseller.id,
+        url: String(body.url || ''),
+        description: body.description ? String(body.description) : undefined,
+        events: Array.isArray(body.events) ? body.events.map(String) : undefined,
+      });
+      return NextResponse.json({
+        ok: true,
+        ...created,
+        message: 'Copy the webhook secret now. It is sealed server-side and not shown again.',
+      });
+    }
+
+    if (body?.action === 'revoke_webhook') {
+      const { revokeWebhookEndpoint } = await import('@/lib/modules/reseller/webhooks');
+      await revokeWebhookEndpoint(ctx.admin, {
+        resellerId: reseller.id,
+        endpointId: String(body.endpointId || ''),
+      });
+      return NextResponse.json({ ok: true });
     }
 
     const linked = await linkCustomerByEmail(ctx.admin, {

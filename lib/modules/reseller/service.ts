@@ -27,10 +27,15 @@ export interface ResellerAccount {
   tax_id?: string | null;
   settlement_mode: string;
   allow_commission_offset: boolean;
+  brand_logo_url?: string | null;
+  brand_support_email?: string | null;
+  brand_primary_color?: string | null;
+  brand_tagline?: string | null;
+  brand_website_url?: string | null;
 }
 
 const RESELLER_SELECT =
-  'id, user_id, company_name, margin_percent, credit_limit_paise, credit_used_paise, commission_payable_paise, balance_paise, status, jurisdiction, gst_number, tax_id, settlement_mode, allow_commission_offset';
+  'id, user_id, company_name, margin_percent, credit_limit_paise, credit_used_paise, commission_payable_paise, balance_paise, status, jurisdiction, gst_number, tax_id, settlement_mode, allow_commission_offset, brand_logo_url, brand_support_email, brand_primary_color, brand_tagline, brand_website_url';
 
 export async function getResellerByUserId(
   admin: SupabaseClient,
@@ -82,6 +87,14 @@ export async function linkCustomerByEmail(
     { onConflict: 'reseller_id,customer_user_id' }
   );
   if (error) throw new DomainError('validation', 'Could not link that customer');
+
+  const { dispatchResellerWebhook } = await import('./webhooks');
+  void dispatchResellerWebhook(admin, {
+    resellerId: opts.resellerId,
+    event: 'customer.linked',
+    data: { customer_user_id: customerId, email },
+  }).catch(() => {});
+
   return { customer_user_id: customerId };
 }
 
@@ -200,6 +213,12 @@ export async function getConsoleSnapshot(admin: SupabaseClient, reseller: Resell
   const creditLimit = Number(reseller.credit_limit_paise || 0);
   const creditUsed = Number(reseller.credit_used_paise || 0);
 
+  const { listWebhookEndpoints, listWebhookDeliveries } = await import('./webhooks');
+  const [webhookEndpoints, webhookDeliveries] = await Promise.all([
+    listWebhookEndpoints(admin, reseller.id).catch(() => []),
+    listWebhookDeliveries(admin, reseller.id, 25).catch(() => []),
+  ]);
+
   return {
     reseller,
     customers,
@@ -210,6 +229,18 @@ export async function getConsoleSnapshot(admin: SupabaseClient, reseller: Resell
     invites: invites || [],
     apiKeys,
     catalog: getResellerCatalog(Number(reseller.margin_percent || 0)),
+    brand: {
+      brand_logo_url: reseller.brand_logo_url || null,
+      brand_support_email: reseller.brand_support_email || null,
+      brand_primary_color: reseller.brand_primary_color || null,
+      brand_tagline: reseller.brand_tagline || null,
+      brand_website_url: reseller.brand_website_url || null,
+    },
+    webhooks: {
+      endpoints: webhookEndpoints,
+      deliveries: webhookDeliveries,
+      events: ['order.created', 'order.paid', 'payout.recorded', 'customer.linked'],
+    },
     audit,
     kpis: {
       linkedCustomers: customers.length,
@@ -281,6 +312,18 @@ export async function recordStaffPayout(
     createdBy: opts.recordedBy,
     note,
   });
+
+  const { dispatchResellerWebhook } = await import('./webhooks');
+  void dispatchResellerWebhook(admin, {
+    resellerId: opts.resellerId,
+    event: 'payout.recorded',
+    data: {
+      payout_id: data.id,
+      gross_paise: opts.grossPaise,
+      net_paid_paise: net,
+      bank_utr: opts.bankUtr || null,
+    },
+  }).catch(() => {});
 
   return { payoutId: data.id, ledger };
 }

@@ -27,6 +27,8 @@ const ALLOWED_TABLES = new Set([
   'subscriptions',
   'resellers',
   'reseller_customers',
+  'reseller_webhook_endpoints',
+  'reseller_webhook_deliveries',
   'partner_applications',
   'iam_bindings',
   'pam_grants',

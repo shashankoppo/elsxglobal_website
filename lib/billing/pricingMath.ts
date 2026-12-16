@@ -165,6 +165,8 @@ export interface CheckoutMathInput {
   availableCreditInr?: number;
   applyWalletCredit?: boolean;
   includeGst?: boolean;
+  /** Override GST fraction (e.g. 0 for EXPORT_SERVICES). Default 0.18 when includeGst. */
+  taxRate?: number | null;
 }
 
 export interface CheckoutMathResult {
@@ -179,6 +181,7 @@ export interface CheckoutMathResult {
   subtotalBeforeCoupon: number;
   couponDiscount: number;
   taxAmount: number;
+  taxRate: number;
   creditApplied: number;
   payableTotal: number;
   hourlyRate: number;
@@ -225,9 +228,14 @@ export function calculateCheckoutTotals(input: CheckoutMathInput): CheckoutMathR
   }
 
   const afterCoupon = Math.max(0, subtotalBeforeCoupon - couponDiscount);
-  // Default ON: VaultHost bills INR+GST. Only skip when explicitly false (legacy/tests).
-  const taxAmount =
-    input.includeGst === false ? 0 : Math.round(afterCoupon * 0.18);
+  // Default ON: India GST 18%. Export profiles pass taxRate=0. Only skip when includeGst=false (tests).
+  const taxRate =
+    input.includeGst === false
+      ? 0
+      : typeof input.taxRate === 'number'
+        ? Math.max(0, input.taxRate)
+        : 0.18;
+  const taxAmount = Math.round(afterCoupon * taxRate);
   const totalWithTax = afterCoupon + taxAmount;
 
   let creditApplied = 0;
@@ -252,6 +260,7 @@ export function calculateCheckoutTotals(input: CheckoutMathInput): CheckoutMathR
     subtotalBeforeCoupon,
     couponDiscount,
     taxAmount,
+    taxRate,
     creditApplied,
     payableTotal,
     hourlyRate,

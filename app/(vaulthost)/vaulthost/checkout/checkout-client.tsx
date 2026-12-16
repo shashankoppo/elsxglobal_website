@@ -47,6 +47,8 @@ export function CheckoutClient() {
   const [os, setOs] = useState('ubuntu-22.04');
   const [panel, setPanel] = useState('none');
   const [location, setLocation] = useState('pune');
+  const [billingCountry, setBillingCountry] = useState('IN');
+  const [buyerGstin, setBuyerGstin] = useState('');
 
   const osOptions = [
     { id: 'ubuntu-22.04', label: 'Ubuntu 22.04 LTS', desc: 'Recommended for most apps' },
@@ -64,12 +66,21 @@ export function CheckoutClient() {
     { id: 'aapanel', label: 'aaPanel (Free)', desc: 'Open-source control panel' },
   ];
 
+  // Self-serve deploy = India GA only. International regions → /contact quote.
   const locationOptions = [
-    { id: 'pune', label: 'Pune, India', desc: 'Low latency for India' },
-    { id: 'delhi', label: 'Delhi NCR, India', desc: 'North India coverage' },
-    { id: 'mumbai', label: 'Mumbai, India', desc: 'West India hub' },
-    { id: 'eindhoven', label: 'Eindhoven, EU', desc: 'European edge' },
-    { id: 'chicago', label: 'Chicago, USA', desc: 'North America' },
+    { id: 'pune', label: 'Pune, India', desc: 'Primary engineering region (GA)' },
+    { id: 'delhi', label: 'Delhi NCR, India', desc: 'North India (GA)' },
+    { id: 'mumbai', label: 'Mumbai, India', desc: 'West India (GA)' },
+  ];
+  const billingCountryOptions = [
+    { id: 'IN', label: 'India (GST)' },
+    { id: 'AE', label: 'United Arab Emirates (export)' },
+    { id: 'SG', label: 'Singapore (export)' },
+    { id: 'US', label: 'United States (export)' },
+    { id: 'GB', label: 'United Kingdom (export)' },
+    { id: 'NL', label: 'Netherlands / EU (export)' },
+    { id: 'AU', label: 'Australia (export)' },
+    { id: 'XX', label: 'Other (export)' },
   ];
   const [paymentSettings, setPaymentSettings] = useState<any>(null);
   const [methodsLoading, setMethodsLoading] = useState(true);
@@ -305,6 +316,14 @@ export function CheckoutClient() {
           os,
           panel,
           location,
+          billing_country: billingCountry.length === 2 ? billingCountry : 'XX',
+          tax_profile:
+            billingCountry === 'IN'
+              ? buyerGstin.trim().length >= 15
+                ? 'IN_B2B'
+                : 'IN_B2C'
+              : 'EXPORT_SERVICES',
+          buyer_gstin: billingCountry === 'IN' ? buyerGstin.trim() || null : null,
           hostname: hostname.trim(),
           ssh_public_key: sshPublicKey.trim(),
           addons,
@@ -649,7 +668,7 @@ export function CheckoutClient() {
                   </div>
 
                   <div>
-                    <label className="text-sm font-medium mb-2 block">Server Location</label>
+                    <label className="text-sm font-medium mb-2 block">Server Location (India GA)</label>
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                       {locationOptions.map((opt) => (
                         <button
@@ -663,7 +682,45 @@ export function CheckoutClient() {
                         </button>
                       ))}
                     </div>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Dubai / Singapore / EU / US regions are quote-only until nodes are live.{' '}
+                      <Link href="/contact?intent=quote&product=international-region" className="text-signal underline">
+                        Request quote
+                      </Link>
+                    </p>
                   </div>
+
+                  <div>
+                    <label className="text-sm font-medium mb-2 block">Billing country</label>
+                    <select
+                      value={billingCountry}
+                      onChange={(e) => setBillingCountry(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm"
+                    >
+                      {billingCountryOptions.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Settlement is always INR via Razorpay. Non-India buyers get export-of-services tax
+                      profile (0% GST). Card FX is on your issuer — we do not settle USD/AED/EUR.
+                    </p>
+                  </div>
+
+                  {billingCountry === 'IN' ? (
+                    <div>
+                      <label className="text-sm font-medium mb-2 block">GSTIN (optional · B2B)</label>
+                      <input
+                        value={buyerGstin}
+                        onChange={(e) => setBuyerGstin(e.target.value.toUpperCase())}
+                        maxLength={15}
+                        placeholder="15-character GSTIN"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm font-mono"
+                      />
+                    </div>
+                  ) : null}
                 </>
               )}
 

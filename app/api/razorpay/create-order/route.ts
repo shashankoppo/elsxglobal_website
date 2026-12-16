@@ -12,7 +12,9 @@ import {
 
 export async function POST(req: Request) {
   try {
-    const { orderId, currency = 'INR', receipt } = await req.json();
+    const { orderId, receipt } = await req.json();
+    // Settlement is always INR — ignore client currency (international cards FX on issuer side).
+    const currency = 'INR';
 
     if (!orderId) {
       return NextResponse.json({ error: 'Order ID is required' }, { status: 400 });

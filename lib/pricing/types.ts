@@ -11,7 +11,11 @@ export type BillingCycle =
   | 'annual'
   | 'pay_as_you_go';
 
+/** Settlement currency — Razorpay + invoices. Display FX is separate (lib/billing/fxRates). */
 export type Currency = 'INR';
+
+/** Indicative display currencies only — never settlement. */
+export type DisplayCurrencyCode = 'USD' | 'AED' | 'EUR' | 'GBP' | 'SGD';
 
 export type ProductMaturity = 'ga' | 'beta' | 'alpha' | 'roadmap';
 
@@ -30,3 +34,4 @@ export interface PricingPlan {
 
 export const GST_RATE = 0.18;
 export const GST_RATE_PERCENT = 18;
+export const SETTLEMENT_CURRENCY: Currency = 'INR';

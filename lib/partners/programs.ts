@@ -36,7 +36,7 @@ export const PARTNER_PROGRAMS: PartnerProgram[] = [
       'Brand kit boundaries for co-branded checkout (custom domain still requires MoR addendum)',
     ],
     commercial:
-      'Margin, credit limit, and payout currency are set in the partner record. India accounts bill INR+GST with a GSTIN. Other countries bill in the contracted currency with that country’s tax identity.',
+      'Margin and credit limits are set on the partner record. India accounts: INR+GST with GSTIN. International partners: tax identity (VAT/EIN/TRN/UEN) is captured; platform settlement remains INR via Razorpay unless a separate MoR contract is signed.',
     sla: 'Customer-facing uptime follows the published VaultHost terms. Reseller-caused misconfiguration is outside platform credits.',
     orchestration:
       'Every paid order is claimed once by the orchestration plane (claim_order_for_fulfillment) and provisioned through the active fulfillment mode. Partners do not bypass that plane.',

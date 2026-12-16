@@ -11,6 +11,7 @@ import {
   getAnnualPricing,
 } from '@/lib/billing/pricingMath';
 import { getPlan } from '@/lib/platform/plan-registry';
+import { inrToIndicativeLabel } from '@/lib/billing/fxRates';
 
 const CYCLE_ORDER: CanonicalBillingCycle[] = ['pay_as_you_go', 'monthly', 'semi_annual', 'annual'];
 
@@ -137,6 +138,11 @@ export function ProductPricingSection({
                   ₹{displayPrice.toLocaleString('en-IN')}{' '}
                   <span className="text-sm font-normal text-text-muted-v4">{suffix}</span>
                 </div>
+                {!isFree && displayPrice > 0 ? (
+                  <p className="text-[11px] text-text-muted-v4 mb-1">
+                    {inrToIndicativeLabel(Number(displayPrice), 'USD')} · charged in INR
+                  </p>
+                ) : null}
                 <p className="text-xs text-signal/90 font-medium mb-3 min-h-[18px]">
                   {isFree ? 'Free tier — zero commitment' : cycleNote}
                 </p>

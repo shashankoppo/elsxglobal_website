@@ -130,6 +130,29 @@ export const OFFICE_REGISTRY: Record<string, OfficeLocation> = {
       'International meetings by appointment. Use India support lines or email — no separate UAE DID is published.',
     timezone: 'Asia/Dubai',
   },
+  singapore: {
+    id: 'singapore',
+    city: 'Singapore',
+    region: 'Singapore',
+    country: 'Singapore',
+    addressLines: [
+      `${CONTACT.company.legal}`,
+      'APAC partner / advisory coverage',
+      'Singapore',
+    ],
+    focus: 'APAC gateway for regional programmes (advisory — not a live DC PoP)',
+    services: [
+      'Regional partner coordination',
+      'Enterprise cloud advisory',
+      'Localization & support routing to India engineering',
+    ],
+    industries: ['Regional HQ', 'Fintech', 'Logistics'],
+    phones: [CONTACT.phone.primary, CONTACT.phone.secondary],
+    email: CONTACT.email.general,
+    visitPolicy:
+      'Meetings by appointment. No separate Singapore DID — use India support or email.',
+    timezone: 'Asia/Singapore',
+  },
 }
 
 export function getOffice(id: string): OfficeLocation | undefined {

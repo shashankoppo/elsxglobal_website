@@ -45,6 +45,9 @@ export async function POST(req: Request) {
       ssh_public_key,
       coupon_code,
       include_gst: _includeGstIgnored,
+      billing_country,
+      tax_profile: requestedTaxProfile,
+      buyer_gstin,
       use_credits,
       addons,
       custom_vcpu,
@@ -272,6 +275,36 @@ export async function POST(req: Request) {
       );
     }
 
+    const { resolveTaxProfile } = await import('@/lib/billing/taxProfiles');
+    const { isSelfServeDeployRegion, getDeployRegion } = await import(
+      '@/lib/international/deploy-regions'
+    );
+    const deployLocation = String(location || 'pune').toLowerCase();
+    if (deployLocation && !isSelfServeDeployRegion(deployLocation)) {
+      const region = getDeployRegion(deployLocation);
+      return NextResponse.json(
+        {
+          error: region
+            ? `${region.label} is ${region.status} — request a quote for non-India regions.`
+            : 'Unknown deploy region. Choose an India GA region or contact sales.',
+          checkout: '/contact?intent=quote&product=international-region',
+        },
+        { status: 400 }
+      );
+    }
+
+    const taxProfile = resolveTaxProfile({
+      billingCountry: billing_country,
+      gstin: buyer_gstin,
+      taxProfile: requestedTaxProfile,
+    });
+    if (taxProfile.requiresGstin && !String(buyer_gstin || '').trim()) {
+      return NextResponse.json(
+        { error: 'GSTIN is required for India B2B tax profile.' },
+        { status: 400 }
+      );
+    }
+
     const math = calculateCheckoutTotals({
       baseMonthly,
       panelMonthly,
@@ -282,11 +315,12 @@ export async function POST(req: Request) {
       coupon: validCoupon,
       availableCreditInr,
       applyWalletCredit: use_credits,
-      // INR+GST is always on — ignore client attempts to disable tax.
       includeGst: true,
+      taxRate: taxProfile.rate,
     });
 
     const isZeroPayable = math.payableTotal === 0;
+    const billingCountryNorm = String(billing_country || 'IN').toUpperCase();
 
     const orderPayload = {
       plan_id: dbPlanExists ? planId : null,
@@ -298,15 +332,20 @@ export async function POST(req: Request) {
       discount_amount: math.couponDiscount + math.creditApplied,
       tax_amount: math.taxAmount,
       total: math.payableTotal,
+      currency: 'INR',
+      billing_country: billingCountryNorm,
+      tax_profile: taxProfile.id,
+      buyer_gstin: String(buyer_gstin || '').trim() || null,
+      place_of_supply: billingCountryNorm === 'IN' ? 'IN' : billingCountryNorm,
       domain: domain || null,
       os_selection: os || 'ubuntu-22.04',
       panel_selection: panel || 'none',
-      server_location: location || 'pune',
+      server_location: deployLocation || 'pune',
       user_email: authUser.email,
       notes: JSON.stringify({
         os_selection: os || 'ubuntu-22.04',
         panel_selection: panel || 'none',
-        server_location: location || 'pune',
+        server_location: deployLocation || 'pune',
         addons,
         user_email: authUser.email,
         hostname: hostname || null,
@@ -321,6 +360,10 @@ export async function POST(req: Request) {
         hourly_rate: math.hourlyRate,
         term_months: resolvedTermMonths,
         billing_mode: normalizedCycle === 'pay_as_you_go' ? 'hourly_metered' : 'commitment',
+        tax_profile: taxProfile.id,
+        tax_rate: taxProfile.rate,
+        billing_country: billingCountryNorm,
+        settlement_currency: 'INR',
       }),
       status: 'pending_payment',
       user_id: authUser.id,

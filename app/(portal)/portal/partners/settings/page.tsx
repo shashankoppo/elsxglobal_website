@@ -1,0 +1,150 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+
+type Settings = {
+  program: string;
+  display_name?: string | null;
+  support_email?: string | null;
+  escalation_email?: string | null;
+  timezone: string;
+  preferred_locale: string;
+  notify_orders: boolean;
+  notify_payouts: boolean;
+  notify_deal_rooms: boolean;
+  allow_customer_invites: boolean;
+  allow_api_keys: boolean;
+  brand_logo_url?: string | null;
+  brand_primary_color?: string | null;
+  brand_tagline?: string | null;
+  brand_website_url?: string | null;
+  notes?: string | null;
+};
+
+export default function PartnerSettingsPage() {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const res = await fetch('/api/portal/partner-settings?program=reseller');
+    const json = await res.json();
+    if (res.ok) setSettings(json.data?.settings || null);
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!settings) return;
+    setBusy(true);
+    setMsg('');
+    const res = await fetch('/api/portal/partner-settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setMsg(json.error || 'Save failed');
+      return;
+    }
+    setSettings(json.data.settings);
+    setMsg('Saved — brand mirrors to reseller kit when linked');
+  }
+
+  if (!settings) {
+    return <div className="p-6 text-sm text-muted-foreground">Loading settings…</div>;
+  }
+
+  function field(key: keyof Settings, label: string, type: 'text' | 'checkbox' = 'text') {
+    const s = settings;
+    if (!s) return null;
+    if (type === 'checkbox') {
+      return (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={Boolean(s[key])}
+            onChange={(e) => setSettings({ ...s, [key]: e.target.checked })}
+          />
+          {label}
+        </label>
+      );
+    }
+    return (
+      <label className="block text-sm space-y-1">
+        <span className="text-muted-foreground">{label}</span>
+        <input
+          className="w-full rounded border px-3 py-2 bg-background"
+          value={String(s[key] ?? '')}
+          onChange={(e) => setSettings({ ...s, [key]: e.target.value })}
+        />
+      </label>
+    );
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto p-6 space-y-6">
+      <div>
+        <h1 className="text-xl font-semibold">Collaboration settings</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Partner / reseller notifications, brand kit, and deal-room preferences.
+        </p>
+        <p className="text-xs mt-2">
+          <Link href="/portal/partners" className="text-signal underline">
+            Programs
+          </Link>
+          {' · '}
+          <Link href="/portal/reseller" className="text-signal underline">
+            Reseller console
+          </Link>
+          {' · '}
+          <Link href="/portal/deal-room" className="text-signal underline">
+            Deal rooms
+          </Link>
+        </p>
+      </div>
+
+      <form onSubmit={save} className="space-y-4 rounded-xl border border-border p-4">
+        {field('display_name', 'Display name')}
+        {field('support_email', 'Support email')}
+        {field('escalation_email', 'Escalation email')}
+        {field('timezone', 'Timezone')}
+        {field('preferred_locale', 'Locale (en-IN / en-GB / en-US)')}
+        {field('brand_logo_url', 'Brand logo URL')}
+        {field('brand_primary_color', 'Brand primary color')}
+        {field('brand_tagline', 'Brand tagline')}
+        {field('brand_website_url', 'Brand website')}
+        <div className="space-y-2 pt-2 border-t border-border">
+          {field('notify_orders', 'Notify on orders', 'checkbox')}
+          {field('notify_payouts', 'Notify on payouts', 'checkbox')}
+          {field('notify_deal_rooms', 'Notify on deal-room activity', 'checkbox')}
+          {field('allow_customer_invites', 'Allow customer invites', 'checkbox')}
+          {field('allow_api_keys', 'Allow API keys', 'checkbox')}
+        </div>
+        <label className="block text-sm space-y-1">
+          <span className="text-muted-foreground">Internal notes</span>
+          <textarea
+            className="w-full rounded border px-3 py-2 bg-background"
+            rows={3}
+            value={settings.notes || ''}
+            onChange={(e) => setSettings({ ...settings, notes: e.target.value })}
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={busy}
+          className="rounded bg-signal text-black px-3 py-2 text-sm font-semibold disabled:opacity-50"
+        >
+          Save settings
+        </button>
+      </form>
+      {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+    </div>
+  );
+}

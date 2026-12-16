@@ -1,0 +1,69 @@
+export const dynamic = 'force-dynamic';
+
+import { NextResponse } from 'next/server';
+import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
+import {
+  getCollaborationSettings,
+  upsertCollaborationSettings,
+} from '@/lib/partners/collaborationSettings';
+import type { PartnerProgramId } from '@/lib/partners/programs';
+
+export async function GET(request: Request) {
+  const supabase = createUserScopedClient();
+  const { data: auth, error } = await supabase.auth.getUser();
+  if (error || !auth.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const program = (new URL(request.url).searchParams.get('program') ||
+    'reseller') as PartnerProgramId;
+  try {
+    const admin = createServiceClient();
+    const settings = await getCollaborationSettings(admin, auth.user.id, program);
+    return NextResponse.json({ data: { settings }, error: null });
+  } catch {
+    return NextResponse.json({ error: 'Unable to load settings' }, { status: 500 });
+  }
+}
+
+export async function PUT(request: Request) {
+  const supabase = createUserScopedClient();
+  const { data: auth, error } = await supabase.auth.getUser();
+  if (error || !auth.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  try {
+    const admin = createServiceClient();
+    const settings = await upsertCollaborationSettings(admin, auth.user.id, {
+      program: (body.program as PartnerProgramId) || 'reseller',
+      display_name: body.display_name != null ? String(body.display_name) : undefined,
+      support_email: body.support_email != null ? String(body.support_email) : undefined,
+      escalation_email:
+        body.escalation_email != null ? String(body.escalation_email) : undefined,
+      timezone: body.timezone != null ? String(body.timezone) : undefined,
+      preferred_locale:
+        body.preferred_locale != null ? String(body.preferred_locale) : undefined,
+      notify_orders: body.notify_orders != null ? Boolean(body.notify_orders) : undefined,
+      notify_payouts: body.notify_payouts != null ? Boolean(body.notify_payouts) : undefined,
+      notify_deal_rooms:
+        body.notify_deal_rooms != null ? Boolean(body.notify_deal_rooms) : undefined,
+      allow_customer_invites:
+        body.allow_customer_invites != null
+          ? Boolean(body.allow_customer_invites)
+          : undefined,
+      allow_api_keys: body.allow_api_keys != null ? Boolean(body.allow_api_keys) : undefined,
+      brand_logo_url: body.brand_logo_url != null ? String(body.brand_logo_url) : undefined,
+      brand_primary_color:
+        body.brand_primary_color != null ? String(body.brand_primary_color) : undefined,
+      brand_tagline: body.brand_tagline != null ? String(body.brand_tagline) : undefined,
+      brand_website_url:
+        body.brand_website_url != null ? String(body.brand_website_url) : undefined,
+      notes: body.notes != null ? String(body.notes) : undefined,
+      reseller_id: body.reseller_id != null ? String(body.reseller_id) : undefined,
+    });
+    return NextResponse.json({ data: { settings }, error: null });
+  } catch (e: unknown) {
+    console.error('[partner-settings]', e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: 'Unable to save settings' }, { status: 500 });
+  }
+}

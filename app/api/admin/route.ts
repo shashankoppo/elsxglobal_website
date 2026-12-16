@@ -1229,6 +1229,84 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, ...result });
     }
 
+    if (action === 'oss-list-integrations') {
+      const { data, error } = await supabaseAdmin
+        .from('oss_integrations')
+        .select(
+          'id, provider, name, base_url, status, auth_mode, username, last_health_at, last_health_ok, last_health_detail, updated_at'
+        )
+        .order('updated_at', { ascending: false })
+        .limit(100);
+      if (error) return NextResponse.json({ error: 'Unable to list OSS integrations' }, { status: 500 });
+      return NextResponse.json({ ok: true, integrations: data || [] });
+    }
+
+    if (action === 'oss-upsert-integration') {
+      const provider = String(payload.provider || '');
+      const name = String(payload.name || 'primary');
+      const base_url = String(payload.base_url || payload.baseUrl || '').trim();
+      if (!provider || !base_url) {
+        return NextResponse.json({ error: 'provider and base_url required' }, { status: 400 });
+      }
+      const row: Record<string, unknown> = {
+        provider,
+        name,
+        base_url,
+        status: 'configured',
+        auth_mode: String(payload.auth_mode || 'api_key'),
+        username: payload.username ? String(payload.username) : null,
+        updated_at: new Date().toISOString(),
+      };
+      if (payload.api_key) row.api_key_cipher = String(payload.api_key);
+      if (payload.password) row.password_cipher = String(payload.password);
+      const { data, error } = await supabaseAdmin
+        .from('oss_integrations')
+        .upsert(row, { onConflict: 'provider,name' })
+        .select(
+          'id, provider, name, base_url, status, auth_mode, username, updated_at'
+        )
+        .single();
+      if (error || !data) {
+        return NextResponse.json({ error: error?.message || 'Upsert failed' }, { status: 500 });
+      }
+      await logActivity('oss_integration_upsert', `${provider}/${name}`, { id: data.id });
+      return NextResponse.json({ ok: true, integration: data });
+    }
+
+    if (action === 'oss-health') {
+      const id = String(payload.id || '');
+      if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+      const { data: row, error } = await supabaseAdmin
+        .from('oss_integrations')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (error || !row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      const { getOssAdapter } = await import('@/lib/opensource');
+      const health = await getOssAdapter(row as never).health();
+      await supabaseAdmin
+        .from('oss_integrations')
+        .update({
+          last_health_at: health.checkedAt,
+          last_health_ok: health.ok,
+          last_health_detail: health.detail,
+          status: health.ok ? 'online' : 'degraded',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', id);
+      return NextResponse.json({ ok: true, health });
+    }
+
+    if (action === 'list-deal-rooms') {
+      const { data, error } = await supabaseAdmin
+        .from('deal_rooms')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(Number(payload.limit || 100));
+      if (error) return NextResponse.json({ error: 'Unable to list deal rooms' }, { status: 500 });
+      return NextResponse.json({ ok: true, rooms: data || [] });
+    }
+
     if (action === 'update-sales-quote') {
       const { updateSalesQuoteStatus } = await import('@/lib/billing/salesQuotes');
       const quoteId = String(payload.quoteId || payload.quote_id || '');

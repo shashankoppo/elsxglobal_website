@@ -115,6 +115,21 @@ export const FIRST_PARTY_LISTINGS: readonly FirstPartyListingSeed[] = [
     install_kind: 'connector',
     connector_id: 'stripe',
   },
+  {
+    slug: 'coneshare-vdr',
+    name: 'ConeShare VDR',
+    tagline: 'Self-hosted virtual data room',
+    description:
+      'MIT DocSend alternative. Bind from /portal/deal-room. Watermarks, NDA gates, page analytics via webhook.',
+    category: 'security',
+    maturity: 'beta',
+    pricing_model: 'paid_plan',
+    plan_id: 'vdr-coneshare-starter',
+    price_monthly_paise: 249900,
+    install_kind: 'connector',
+    connector_id: 'coneshare',
+    homepage_url: '/portal/deal-room',
+  },
 ] as const;
 
 function seedAsListing(seed: FirstPartyListingSeed): MarketplaceListing {

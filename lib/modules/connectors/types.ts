@@ -11,7 +11,9 @@ export type ConnectorFamily =
   | 'dns'
   | 'storage'
   | 'edge'
-  | 'marketplace';
+  | 'marketplace'
+  | 'vdr'
+  | 'collaboration'
 
 export type ConnectorStatus = 'real' | 'partial' | 'later' | 'partner' | 'human';
 

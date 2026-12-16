@@ -34,6 +34,19 @@ export default function PortalPartnersPage() {
         <p className="text-sm text-muted-foreground mt-2">
           Apply as a reseller, infrastructure collaborator, or delivery partner. Your applications appear here when you are signed in.
         </p>
+        <p className="text-xs text-muted-foreground mt-2 space-x-2">
+          <a href="/portal/partners/settings" className="text-signal underline">
+            Collaboration settings
+          </a>
+          <span>·</span>
+          <a href="/portal/deal-room" className="text-signal underline">
+            Deal rooms (ConeShare VDR)
+          </a>
+          <span>·</span>
+          <a href="/portal/reseller" className="text-signal underline">
+            Reseller console
+          </a>
+        </p>
       </div>
       {rows.length > 0 && (
         <ul className="space-y-2">

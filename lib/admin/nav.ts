@@ -118,6 +118,18 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: 'App Store',
         manages: 'Marketplace listings, seeds, private offers',
       },
+      {
+        id: 'opensource',
+        href: '/admin/opensource/',
+        label: 'OSS integrations',
+        manages: 'ConeShare VDR, Nextcloud, MinIO, collaboration slots',
+      },
+      {
+        id: 'deal-rooms',
+        href: '/admin/deal-rooms/',
+        label: 'Deal rooms',
+        manages: 'Universal deal rooms across partner/reseller/investor',
+      },
       { id: 'retainers', href: '/admin/retainers/', label: 'Retainer hours', manages: 'Burn engineering hours on retainer ledgers' },
       { id: 'payments', href: '/admin/payments/', label: 'Transactions', manages: 'Payment records' },
       { id: 'leads', href: '/admin/leads/', label: 'Leads', manages: 'Inbound sales leads (local table — not a live Odoo pull)' },

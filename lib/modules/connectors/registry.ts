@@ -322,6 +322,112 @@ export const CONNECTOR_REGISTRY: readonly ConnectorManifest[] = [
     summary: 'App Store publish/review plane. Listings + installs are real; ISV payouts remain staff.',
     healthcheck: okHealth('Catalog + install APIs online'),
   },
+  {
+    id: 'coneshare',
+    name: 'ConeShare VDR',
+    family: 'vdr',
+    status: 'partial',
+    capabilities: {
+      ...EMPTY_CAPABILITIES,
+      supportsCreate: true,
+      supportsHealthcheck: true,
+      supportsEventsIngest: true,
+    },
+    auth: 'api_key',
+    summary:
+      'MIT self-hosted DocSend/VDR. Bound to deal rooms via lib/opensource. Deploy coneshare-compose separately.',
+    healthcheck: async () => {
+      const base = process.env.CONESHARE_BASE_URL;
+      if (!base) {
+        return {
+          ok: false,
+          detail: 'CONESHARE_BASE_URL unset — use docker-compose.oss.yml or Coolify',
+          checkedAt: new Date().toISOString(),
+        };
+      }
+      try {
+        const { createConeShareAdapter } = await import('@/lib/opensource/coneshare/client');
+        const h = await createConeShareAdapter({
+          id: 'env',
+          provider: 'coneshare',
+          name: 'env',
+          base_url: base,
+          status: 'configured',
+          auth_mode: 'api_key',
+          api_key_cipher: process.env.CONESHARE_API_KEY || null,
+          username: process.env.CONESHARE_USERNAME || null,
+          password_cipher: process.env.CONESHARE_PASSWORD || null,
+        }).health();
+        return h;
+      } catch (e: unknown) {
+        return {
+          ok: false,
+          detail: e instanceof Error ? e.message : 'ConeShare health failed',
+          checkedAt: new Date().toISOString(),
+        };
+      }
+    },
+  },
+  {
+    id: 'nextcloud',
+    name: 'Nextcloud',
+    family: 'collaboration',
+    status: 'partial',
+    capabilities: { ...EMPTY_CAPABILITIES, supportsCreate: true, supportsHealthcheck: true },
+    auth: 'basic',
+    summary: 'Team files + ConeShare import source. Probe /status.php.',
+    healthcheck: async () => {
+      const base = process.env.NEXTCLOUD_BASE_URL;
+      const checkedAt = new Date().toISOString();
+      if (!base) return { ok: false, detail: 'NEXTCLOUD_BASE_URL unset', checkedAt };
+      try {
+        const res = await fetch(`${base.replace(/\/+$/, '')}/status.php`);
+        return { ok: res.ok, detail: res.ok ? 'Nextcloud up' : `HTTP ${res.status}`, checkedAt };
+      } catch {
+        return { ok: false, detail: 'Nextcloud unreachable', checkedAt };
+      }
+    },
+  },
+  {
+    id: 'minio',
+    name: 'MinIO',
+    family: 'storage',
+    status: 'partial',
+    capabilities: { ...EMPTY_CAPABILITIES, supportsCreate: true, supportsHealthcheck: true },
+    auth: 'api_key',
+    summary: 'S3-compatible blobs for VaultR2 / VDR archives.',
+    healthcheck: async () => {
+      const base = process.env.MINIO_ENDPOINT;
+      const checkedAt = new Date().toISOString();
+      if (!base) return { ok: false, detail: 'MINIO_ENDPOINT unset', checkedAt };
+      try {
+        const res = await fetch(`${base.replace(/\/+$/, '')}/minio/health/live`);
+        return { ok: res.ok, detail: res.ok ? 'MinIO live' : `HTTP ${res.status}`, checkedAt };
+      } catch {
+        return { ok: false, detail: 'MinIO unreachable', checkedAt };
+      }
+    },
+  },
+  {
+    id: 'onlyoffice',
+    name: 'ONLYOFFICE Docs',
+    family: 'collaboration',
+    status: 'later',
+    capabilities: { ...EMPTY_CAPABILITIES, supportsHealthcheck: true },
+    auth: 'api_key',
+    summary: 'Office editing for deal-room SOWs. Slot until Document Server is deployed.',
+    healthcheck: stubHealth('ONLYOFFICE slot — set ONLYOFFICE_URL when DS is live'),
+  },
+  {
+    id: 'matrix-synapse',
+    name: 'Matrix Synapse',
+    family: 'collaboration',
+    status: 'later',
+    capabilities: { ...EMPTY_CAPABILITIES, supportsEventsIngest: true, supportsHealthcheck: true },
+    auth: 'oauth',
+    summary: 'Encrypted partner war-room chat. Slot.',
+    healthcheck: stubHealth('Matrix slot — not deployed'),
+  },
 ] as const;
 
 const BY_ID = new Map(CONNECTOR_REGISTRY.map((c) => [c.id, c]));

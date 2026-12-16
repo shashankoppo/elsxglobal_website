@@ -24,7 +24,7 @@ export type Tab =
   | 'settings-provisioning' | 'settings-site' | 'settings-platform' | 'settings-integrations' | 'settings-nodes'
   | 'cloud' | 'approval-queue' | 'actions' | 'terminal' | 'activity' | 'ai-governance' | 'security'
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
-  | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'quotes' | 'marketplace' | 'retainers' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
+  | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'quotes' | 'marketplace' | 'opensource' | 'deal-rooms' | 'retainers' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
   | 'hosting-power';
 
 interface AdminInfo { email: string; name: string; }
@@ -81,6 +81,8 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   partners: Users,
   quotes: Receipt,
   marketplace: Package,
+  opensource: Package,
+  'deal-rooms': LifeBuoy,
   retainers: LifeBuoy,
   payments: Wallet,
   leads: DbIcon,

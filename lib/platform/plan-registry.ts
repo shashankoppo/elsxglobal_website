@@ -825,6 +825,25 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     short_description: 'ISV / partner publisher seat for VaultHost App Store.',
     is_active: true, is_popular: true, sort_order: 10, maturity: 'ga',
   },
+  {
+    id: 'vdr-coneshare-starter',
+    name: 'VaultVDR Starter (ConeShare)',
+    tier: 'starter',
+    category: 'marketplace',
+    price_monthly_paise: 249900,
+    price_annual_paise:  212400,
+    features: [
+      'Deal-room ↔ ConeShare bind',
+      'NDA gate + watermark links',
+      'Engagement webhook into VaultHost',
+      'Partner / investor room kinds',
+      'Self-hosted data residency',
+    ],
+    short_description:
+      'Managed VDR entitlement wrapping MIT ConeShare. Requires CONESHARE_BASE_URL on the node.',
+    is_active: true, is_popular: true, sort_order: 20, maturity: 'beta',
+    admin_notes: 'Fulfill by enabling oss_integrations coneshare + deal room bind.',
+  },
 
 ];
 

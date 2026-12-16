@@ -1,0 +1,46 @@
+# Optional OSS collaboration overlay — does NOT replace core elsxglobal stack.
+# Usage (after core is healthy):
+#   docker compose -f docker-compose.yml -f docker-compose.oss.yml up -d
+#
+# Prefer official images / upstream compose where noted.
+# ConeShare: use https://github.com/coneshare/coneshare-compose for production VDR.
+# This file documents env wiring into the app service only + lightweight peers.
+
+services:
+  app:
+    environment:
+      CONESHARE_BASE_URL: ${CONESHARE_BASE_URL:-}
+      CONESHARE_API_KEY: ${CONESHARE_API_KEY:-}
+      CONESHARE_USERNAME: ${CONESHARE_USERNAME:-}
+      CONESHARE_PASSWORD: ${CONESHARE_PASSWORD:-}
+      CONESHARE_WEBHOOK_SECRET: ${CONESHARE_WEBHOOK_SECRET:-}
+      NEXTCLOUD_BASE_URL: ${NEXTCLOUD_BASE_URL:-}
+      NEXTCLOUD_USERNAME: ${NEXTCLOUD_USERNAME:-}
+      NEXTCLOUD_APP_PASSWORD: ${NEXTCLOUD_APP_PASSWORD:-}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-}
+      ONLYOFFICE_URL: ${ONLYOFFICE_URL:-}
+      MATRIX_HOMESERVER: ${MATRIX_HOMESERVER:-}
+
+  # Example MinIO peer (optional). Disable if you already run object storage.
+  minio:
+    profiles: ["oss"]
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    container_name: elsx-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin_change_me}
+    volumes:
+      - minio_data:/data
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  minio_data:

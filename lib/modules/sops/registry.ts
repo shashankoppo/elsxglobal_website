@@ -205,6 +205,83 @@ export const SOP_REGISTRY: readonly SopDefinition[] = [
     ],
   },
   {
+    slug: 'sop-revenue-lifecycle',
+    title: 'End-to-end revenue lifecycle',
+    category: 'billing',
+    audience: 'staff',
+    riskTier: 2,
+    status: 'published',
+    summary:
+      'Lead/partner → checkout or wholesale credit → atomic claim → fulfill → invoice/GST → renewal reminders → reseller payout; meter→invoice still open.',
+    targetService: 'billing',
+    sortOrder: 15,
+    steps: [
+      {
+        order: 1,
+        title: 'Qualify inbound',
+        body: 'Triage leads and partner_applications. Enterprise deals need a human quote until the quote object ships.',
+        isHumanGate: true,
+      },
+      {
+        order: 2,
+        title: 'Confirm SKU is registry-backed',
+        body: 'Only sell IDs from lib/platform/plan-registry.ts. Reject marketing drift IDs (vps-1, dedicated-metal, wp-managed) unless synced.',
+        actionHint: 'plan-registry:validatePlanForOrder',
+      },
+      {
+        order: 3,
+        title: 'Checkout or wholesale order',
+        body: 'Retail: Razorpay checkout create. Reseller wholesale_invoice: order_create with use_credit when credit allows.',
+      },
+      {
+        order: 4,
+        title: 'Atomic claim',
+        body: 'Payment verify or webhook HMAC → claim_order_for_fulfillment. Coupons/wallet/credits commit only after claim.',
+        actionHint: 'rpc:claim_order_for_fulfillment',
+      },
+      {
+        order: 5,
+        title: 'Fulfill and invoice',
+        body: 'Winner provisions (auto or manual credentials). hosting_invoices + tax_records written; loser returns already fulfilled.',
+        isHumanGate: true,
+      },
+      {
+        order: 6,
+        title: 'GST period close',
+        body: 'export-gstr1 from hosting_invoices + tax_records. Empty period = empty CSV, never sample rows.',
+        actionHint: 'admin:export-gstr1',
+      },
+      {
+        order: 7,
+        title: 'Renewals',
+        body: 'notification-collect sends reminders; customer re-checkouts with renewal_service_id. No saved-card auto-charge yet.',
+        actionHint: 'job:notification-collect',
+      },
+      {
+        order: 8,
+        title: 'Reseller settlement',
+        body: 'Reconcile commission ledger; record payout with GST/TDS; bank UTR is human.',
+        actionHint: 'sop:sop-reseller-payout-gst-tds',
+        isHumanGate: true,
+      },
+      {
+        order: 9,
+        title: 'Meter review (open loop)',
+        body: 'Review usage_records. Overage invoicing (flip invoiced + supplemental invoice) is P0 — do not treat uninvoiced meters as revenue.',
+        isHumanGate: true,
+      },
+    ],
+    formats: [
+      {
+        key: 'revenue_lifecycle_csv',
+        label: 'Revenue lifecycle checklist CSV',
+        mime: 'text/csv',
+        templateBody:
+          'phase,order_or_lead_id,sku,claimed,invoice_id,gst_exported,renewal_notified,payout_utr,meter_reviewed,operator,timestamp\n',
+      },
+    ],
+  },
+  {
     slug: 'sop-reseller-api-spend-caps',
     title: 'Reseller API keys and spend caps',
     category: 'reseller',

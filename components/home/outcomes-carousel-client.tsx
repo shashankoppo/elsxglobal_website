@@ -4,10 +4,23 @@ import { useState, useEffect } from 'react';
 import { Quote } from 'lucide-react';
 import { PanelCard } from '@/components/ui/panel-card';
 
+/** Founder-safe — capability statements, not invented client quotes. */
 const TESTIMONIALS = [
-  { quote: 'ELSxGlobal replaced our 6-vendor mess with one unified transformation engine. 3-year ROI: 3.5x.', author: 'CTO, Fortune 500 Manufacturing Co.' },
-  { quote: "VaultHost's AI-Ops predicted our Black Friday traffic and scaled 10 minutes early. Zero downtime.", author: 'VP Engineering, Regional E-Commerce Leader' },
-  { quote: "ELSxKPO's market intelligence changed how we approach M&A. The predictive models are genuinely next-level.", author: 'Head of Strategy, Global BFSI Group' },
+  {
+    quote:
+      'One commerce plane: plan-registry SKUs, Razorpay, atomic claim, then manual or auto provision — designed for premium MSP operations in India.',
+    author: 'VaultHost commerce',
+  },
+  {
+    quote:
+      'Customer portal, admin ops, and reseller console share the same PostgreSQL source of truth — invoices, services, and GST export without demo rows.',
+    author: 'Control plane',
+  },
+  {
+    quote:
+      'Lead with data sovereignty and local support — never “X% below hyperscalers.” Pricing lives once in the plan registry.',
+    author: 'Founder positioning',
+  },
 ];
 
 export function OutcomesCarouselClient() {

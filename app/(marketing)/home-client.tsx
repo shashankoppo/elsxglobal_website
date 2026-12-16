@@ -14,7 +14,7 @@ import {
   Cpu, GitBranch, BarChart3, Briefcase,
   BrainCircuit, Shield, Globe, Zap, Database, Server, Network,
   Building2, Heart, Factory, ShoppingCart, Landmark,
-  Star, Users, TrendingUp, Activity, CheckCircle2, Lock,
+  Users, TrendingUp, Activity, CheckCircle2, Lock,
 } from 'lucide-react';
 import { ElsxHero } from '@/components/home/ElsxHero';
 import { getClaim } from '@/lib/claims';
@@ -610,21 +610,24 @@ function IndustriesSection() {
 /* ═══════════════════════════════════════════════
    SOCIAL PROOF
 ═══════════════════════════════════════════════ */
+/** Founder-safe proof — no fictitious clients, no AWS % cheaper claims. */
 const TESTIMONIALS = [
   {
-    quote: `ELSxGlobal reduced our operational costs by 64% while improving SLA compliance to ${C_UPTIME}. They are not a vendor — they are a capability multiplier.`,
-    author: 'Chief Technology Officer',
-    company: 'Fortune 500 Logistics Group',
+    quote: `VaultHost is built for INR+GST billing, data sovereignty, and local engineering support — with a published ${C_UPTIME} uptime target on the claims registry.`,
+    author: 'Platform positioning',
+    company: 'Verified claims · lib/claims',
   },
   {
-    quote: 'The AI Intelligence Layer gave us 14-day demand forecasts with 93% accuracy. Our inventory write-offs dropped by ₹18Cr in the first year alone.',
-    author: 'VP Operations',
-    company: 'BFSI Conglomerate',
+    quote:
+      'Orders recognize revenue only after atomic claim and fulfillment — dual-path Razorpay verify plus webhook, without double provisioning.',
+    author: 'Billing architecture',
+    company: 'Production commerce path',
   },
   {
-    quote: 'VaultHost cut our infrastructure bill by 41% versus AWS. Zero cold starts, true S3-compatible storage with no egress surprises. Genuinely better.',
-    author: 'Head of Engineering',
-    company: 'SaaS Unicorn',
+    quote:
+      'Partners run a dual-track reseller ledger: wholesale credit drawdown or commission accrual after claim, with GST/TDS payout recorded by staff.',
+    author: 'Partner plane',
+    company: 'Reseller console + API',
   },
 ];
 
@@ -639,14 +642,14 @@ function SocialProof() {
           viewport={{ once: true, amount: 0.08 }}
           className="mb-14"
         >
-          <motion.div variants={fadeUp}><SectionLabel>Client Results</SectionLabel></motion.div>
+          <motion.div variants={fadeUp}><SectionLabel>How we operate</SectionLabel></motion.div>
           <motion.h2
             variants={fadeUp}
             className="text-4xl sm:text-5xl font-bold tracking-[-0.032em] leading-[1.06] text-text-primary-v4"
           >
-            Measured outcomes.
+            Production systems.
             <br />
-            <span className="text-text-secondary-v4 font-semibold">Not promises.</span>
+            <span className="text-text-secondary-v4 font-semibold">Verified claims only.</span>
           </motion.h2>
         </motion.div>
 
@@ -660,13 +663,8 @@ function SocialProof() {
           {TESTIMONIALS.map((t, i) => (
             <motion.div key={i} variants={fadeUp}>
               <div className="h-full rounded-2xl border border-hairline bg-ink-surface p-7 flex flex-col">
-                <div className="flex gap-0.5 mb-5">
-                  {[...Array(5)].map((_, j) => (
-                    <Star key={j} className="w-3.5 h-3.5 fill-amber-400/80 text-amber-400/80" />
-                  ))}
-                </div>
                 <p className="text-sm text-text-secondary-v4 leading-relaxed flex-1 mb-6">
-                  &ldquo;{t.quote}&rdquo;
+                  {t.quote}
                 </p>
                 <div className="border-t border-hairline pt-5">
                   <p className="text-xs font-semibold text-text-primary-v4">{t.author}</p>

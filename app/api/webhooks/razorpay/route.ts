@@ -137,6 +137,14 @@ export async function POST(req: Request) {
       const result = await fulfillOrder(String(matchedOrder.id), 'razorpay', razorpay_payment_id);
       console.log(`Webhook fulfillment result for order ${matchedOrder.id}:`, result.success);
 
+      // W1.0: strict claim fail-closed → 503 so Razorpay retries (do not ack as fulfilled)
+      if (result.failClosed) {
+        return NextResponse.json(
+          { error: 'Claim path temporarily unavailable', received: false },
+          { status: 503 }
+        );
+      }
+
       return NextResponse.json({ received: true, fulfilled: result.success });
     }
 

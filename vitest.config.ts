@@ -13,8 +13,13 @@ export default defineConfig({
       'node_modules/**',
       'e2e/**',
       '**/*.spec.ts', // Playwright-style specs if any slip under tests/
-      // Order-claim needs the compose harness (A1). CI runs it via test-db-harness.mjs.
-      ...(dbGuardOn ? [] : ['tests/invariants/order-claim.test.ts']),
+      // DB-guarded suites need the compose harness (A1). CI runs via test-db-harness.mjs.
+      ...(dbGuardOn
+        ? []
+        : [
+            'tests/invariants/order-claim.test.ts',
+            'tests/billing/strict-order-claim-db.test.ts',
+          ]),
     ],
     env: dbGuardOn
       ? {

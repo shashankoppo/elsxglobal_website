@@ -303,6 +303,7 @@ async function main() {
         'run',
         'tests/invariants',
         'tests/helpers/testDbGuard.test.ts',
+        'tests/billing/strict-order-claim-db.test.ts',
         '--reporter=default',
         '--reporter=json',
         '--outputFile',

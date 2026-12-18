@@ -96,6 +96,13 @@ export async function POST(req: Request) {
     const result = await fulfillOrder(String(order.id), 'razorpay', razorpay_payment_id);
 
     if (!result.success) {
+      // W1.0: strict claim fail-closed → 503 (retryable), never treat as permanent 500 success path
+      if (result.failClosed) {
+        return NextResponse.json(
+          { error: 'Payment received but claim path is temporarily unavailable. Retry shortly.' },
+          { status: 503 }
+        );
+      }
       return NextResponse.json(
         { error: 'Payment received but fulfillment is pending. Contact support with your payment ID.' },
         { status: 500 }

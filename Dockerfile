@@ -32,8 +32,10 @@ COPY packages/platform-kit/package.json ./packages/platform-kit/package.json
 # inside the same Node image tag: docker run --rm -v "$PWD":/app -w /app node:20-slim npm install --package-lock-only
 RUN npm ci --include=dev
 
-# Copy workspace sources before build (transpilePackages)
+# Copy workspace sources before build (transpilePackages + plain-Node dist)
 COPY packages ./packages
+# W1.1: emit CJS+ESM dist so @vaulthost/contracts loads under plain Node
+RUN npm run build -w @vaulthost/contracts && npm run schema:check -w @vaulthost/contracts
 
 # Copy application source (.dockerignore filters out unnecessary files)
 COPY . .

@@ -1,0 +1,29 @@
+{
+  "sha256": "170a365b7e27f6f853e7fd3575e68e1996c02b3bf894175a76db9a004e4c1192",
+  "contractsVersion": "0.1.0",
+  "nodeStatusValues": [
+    "active",
+    "degraded",
+    "disabled",
+    "draining",
+    "error",
+    "maintenance",
+    "offline",
+    "online",
+    "pending",
+    "unknown"
+  ],
+  "healthyAliases": [
+    "active",
+    "online"
+  ],
+  "canonicalHealthy": "active",
+  "exportKeys": [
+    "ALL_KNOWN_NODE_STATUSES",
+    "CANONICAL_HEALTHY_STATUS",
+    "CONTRACTS_VERSION",
+    "HEALTHY_NODE_STATUS_ALIASES",
+    "NodeStatus",
+    "NodeStatusSchema"
+  ]
+}

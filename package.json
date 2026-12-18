@@ -9,7 +9,7 @@
     "scripts": {
         "dev": "next dev",
         "dev:port": "next dev --port 3001",
-        "build": "next build",
+        "build": "npm run contracts:build && next build",
         "migrate": "node scripts/migrate.mjs",
         "start": "node scripts/migrate.mjs && next start",
         "lint": "next lint",
@@ -38,6 +38,8 @@
         "gen:service-role-inventory": "node tools/gen-service-role-inventory.mjs",
         "gen:admin-action-map": "node tools/gen-admin-action-map.mjs",
         "arch-docs-freshness": "node tools/arch-docs-freshness.mjs",
+        "contracts:build": "npm run build -w @vaulthost/contracts",
+        "contracts:schema-check": "npm run schema:check -w @vaulthost/contracts",
         "test:e2e": "playwright test",
         "test:e2e:ui": "playwright test --ui"
     },

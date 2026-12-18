@@ -43,6 +43,7 @@ import {
   withPgClient,
   publicDbErrorMessage,
 } from '@/lib/db/pgFallback';
+import { dispatchSlicedAdminAction } from '@/lib/admin/actions/dispatch';
 
 function isMissingRelationError(err: unknown): boolean {
   const msg = String((err as { message?: string })?.message || err || '');
@@ -277,6 +278,18 @@ export async function POST(request: Request) {
     };
 
     // --- HANDLE ACTIONS ---
+    // W1.4: auth + RBAC above; sliced reporting reads dispatch next (auth-before-dispatch).
+    {
+      const sliced = await dispatchSlicedAdminAction(String(action || ''), {
+        supabaseAdmin,
+        user,
+        payload,
+        resilientList,
+        isPostgrestUnavailable,
+        healPostgrestSchema,
+      });
+      if (sliced) return sliced;
+    }
 
     if (action === 'stats') {
       let [ordersRes, adminUsersRes, plansRes, ticketsRes, invoicesRes, servicesRes, authUsersRes] = await Promise.all([
@@ -397,11 +410,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ order, services: services || [], transactions: invoices || [] });
     }
 
-    if (action === 'get-tickets') {
-      const data = await resilientList(supabaseAdmin, 'support_tickets', 'created_at', false, 50);
-      return NextResponse.json({ data });
-    }
-
     if (action === 'reply-ticket') {
       const { ticketId, message, adminEmail } = payload;
       const { error: replyError } = await supabaseAdmin.from('ticket_replies').insert({
@@ -511,12 +519,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, data });
     }
 
-    if (action === 'list-support-macros') {
-      const { listSupportMacros } = await import('@/lib/support/macros');
-      const macros = await listSupportMacros(supabaseAdmin, { includeInactive: true });
-      return NextResponse.json({ macros });
-    }
-
     if (action === 'save-support-macro') {
       const { upsertSupportMacro } = await import('@/lib/support/macros');
       const macro = await upsertSupportMacro(supabaseAdmin, {
@@ -557,11 +559,6 @@ export async function POST(request: Request) {
         .maybeSingle();
       if (error) throw error;
       return NextResponse.json({ ok: true, data });
-    }
-
-    if (action === 'get-leads') {
-      const data = await resilientList(supabaseAdmin, 'leads', 'created_at', false, 100);
-      return NextResponse.json({ data });
     }
 
     if (action === 'list-users') {
@@ -1169,34 +1166,11 @@ export async function POST(request: Request) {
       });
     }
 
-    if (action === 'list-sales-quotes') {
-      const { data, error } = await supabaseAdmin
-        .from('sales_quotes')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(Number(payload.limit || 50));
-      if (error) return NextResponse.json({ error: 'Unable to list quotes' }, { status: 500 });
-      return NextResponse.json({ ok: true, quotes: data || [] });
-    }
-
     if (action === 'marketplace-sync-seeds') {
       const { syncFirstPartyListings } = await import('@/lib/marketplace');
       const result = await syncFirstPartyListings(supabaseAdmin);
       await logActivity('marketplace_sync', `Synced ${result.upserted} listings`, result);
       return NextResponse.json({ ok: true, ...result });
-    }
-
-    if (action === 'marketplace-list-listings') {
-      const { data, error } = await supabaseAdmin
-        .from('marketplace_listings')
-        .select('*')
-        .order('updated_at', { ascending: false })
-        .limit(Number(payload.limit || 100));
-      if (error) {
-        const { listSeedListings } = await import('@/lib/marketplace');
-        return NextResponse.json({ ok: true, listings: listSeedListings({ includeRoadmap: true }) });
-      }
-      return NextResponse.json({ ok: true, listings: data || [] });
     }
 
     if (action === 'marketplace-list-private-offers') {
@@ -1227,18 +1201,6 @@ export async function POST(request: Request) {
         offerId: result.offer.id,
       });
       return NextResponse.json({ ok: true, ...result });
-    }
-
-    if (action === 'oss-list-integrations') {
-      const { data, error } = await supabaseAdmin
-        .from('oss_integrations')
-        .select(
-          'id, provider, name, base_url, status, auth_mode, username, last_health_at, last_health_ok, last_health_detail, updated_at'
-        )
-        .order('updated_at', { ascending: false })
-        .limit(100);
-      if (error) return NextResponse.json({ error: 'Unable to list OSS integrations' }, { status: 500 });
-      return NextResponse.json({ ok: true, integrations: data || [] });
     }
 
     if (action === 'oss-upsert-integration') {
@@ -1295,26 +1257,6 @@ export async function POST(request: Request) {
         })
         .eq('id', id);
       return NextResponse.json({ ok: true, health });
-    }
-
-    if (action === 'list-deal-rooms') {
-      const { data, error } = await supabaseAdmin
-        .from('deal_rooms')
-        .select('*')
-        .order('updated_at', { ascending: false })
-        .limit(Number(payload.limit || 100));
-      if (error) return NextResponse.json({ error: 'Unable to list deal rooms' }, { status: 500 });
-      return NextResponse.json({ ok: true, rooms: data || [] });
-    }
-
-    if (action === 'list-referral-rewards') {
-      const { data, error } = await supabaseAdmin
-        .from('referral_rewards')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(Number(payload.limit || 100));
-      if (error) return NextResponse.json({ error: 'Unable to list referral rewards' }, { status: 500 });
-      return NextResponse.json({ ok: true, rewards: data || [] });
     }
 
     if (action === 'credit-referral-reward') {
@@ -2731,24 +2673,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
-    if (action === 'get-activity-log') {
-      const limit = Math.min(Number(payload.limit) || 100, 200);
-      const typeFilter = payload.type ? String(payload.type) : null;
-      let query = supabaseAdmin
-        .from('admin_activity_log')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(limit);
-      if (typeFilter) query = query.eq('type', typeFilter);
-      const { data, error } = await query;
-      if (error && isPostgrestUnavailable(error)) {
-        healPostgrestSchema().catch(() => {});
-        return NextResponse.json({ data: [] });
-      }
-      if (error) throw error;
-      return NextResponse.json({ data: data || [] });
-    }
-
     if (action === 'export-orders-csv') {
       const { data: orders } = await supabaseAdmin.from('hosting_orders').select('*').order('created_at', { ascending: false });
       if (!orders) return NextResponse.json({ csv: '' });
@@ -2788,27 +2712,6 @@ export async function POST(request: Request) {
         orders: ordersRes.data || [],
         tickets: ticketsRes.data || [],
         users: users.map(u => ({ id: u.id, email: u.email }))
-      });
-    }
-
-    if (action === 'get-email-log') {
-      const { data } = await supabaseAdmin.from('email_log').select('*').order('created_at', { ascending: false }).limit(200);
-      const { mailTransportConfigured } = await import('@/lib/mail/transport');
-      const { loadPlatformControls } = await import('@/lib/platform/controls');
-      const controls = await loadPlatformControls();
-      const smtpEnv = Boolean((process.env.SMTP_HOST || '').trim());
-      const resendEnv = Boolean((process.env.RESEND_API_KEY || '').trim());
-      const smtpControls = Boolean((controls.smtp_host || '').trim());
-      return NextResponse.json({
-        data: data || [],
-        mail: {
-          appTransportReady: mailTransportConfigured() || smtpControls,
-          smtpHostSet: smtpEnv || smtpControls,
-          resendSet: resendEnv,
-          authServiceNote:
-            'Signup / magic-link / recovery mail requires the same SMTP_* on the Coolify auth service, not only the app.',
-          configureHref: '/admin/settings-platform/',
-        },
       });
     }
 

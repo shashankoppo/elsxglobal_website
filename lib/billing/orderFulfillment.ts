@@ -89,16 +89,42 @@ async function shouldUseManualFulfillment(
   if (mode !== 'auto') return true;
 
   try {
+    const {
+      isCanonicalNodeStatusAutoFulfillEnabled,
+      healthyStatusesForQuery,
+    } = await import('@/lib/platform/node-status');
+
+    // Flag OFF (default): byte-identical to pre-Wave-0 — count only status='active'.
+    if (!isCanonicalNodeStatusAutoFulfillEnabled()) {
+      const { count, error } = await supabaseAdmin
+        .from('infrastructure_nodes')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'active');
+      if (error) {
+        console.warn('[fulfillOrder] infra node check failed — defaulting to manual:', error.message);
+        return true;
+      }
+      if (!count || count < 1) {
+        console.info('[fulfillOrder] No active infrastructure_nodes — using manual fulfillment');
+        return true;
+      }
+      return false;
+    }
+
+    // Flag ON: treat healthy-equivalent aliases consistently (still requires FULFILLMENT_MODE=auto).
+    const healthy = healthyStatusesForQuery();
     const { count, error } = await supabaseAdmin
       .from('infrastructure_nodes')
       .select('id', { count: 'exact', head: true })
-      .eq('status', 'active');
+      .in('status', [...healthy]);
     if (error) {
       console.warn('[fulfillOrder] infra node check failed — defaulting to manual:', error.message);
       return true;
     }
     if (!count || count < 1) {
-      console.info('[fulfillOrder] No active infrastructure_nodes — using manual fulfillment');
+      console.info(
+        `[fulfillOrder] No healthy infrastructure_nodes (${healthy.join('|')}) — using manual fulfillment`
+      );
       return true;
     }
     return false;

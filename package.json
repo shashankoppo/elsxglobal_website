@@ -26,6 +26,10 @@
         "test:db-harness:up": "node scripts/test-db-harness.mjs --up",
         "test:db-harness:down": "node scripts/test-db-harness.mjs --down",
         "test:invariants": "vitest run tests/invariants tests/helpers/testDbGuard.test.ts",
+        "boundary-ratchet": "node tools/boundary-ratchet.mjs --check",
+        "gen:service-role-inventory": "node tools/gen-service-role-inventory.mjs",
+        "gen:admin-action-map": "node tools/gen-admin-action-map.mjs",
+        "arch-docs-freshness": "node tools/arch-docs-freshness.mjs",
         "test:e2e": "playwright test",
         "test:e2e:ui": "playwright test --ui"
     },

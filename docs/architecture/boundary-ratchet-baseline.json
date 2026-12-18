@@ -1,0 +1,27 @@
+{
+  "generatedAt": "2026-12-18T20:08:16.163Z",
+  "count": 7,
+  "top20": [
+    {
+      "file": "lib/orchestration/index.ts",
+      "count": 2
+    },
+    {
+      "file": "lib/mcp/server.ts",
+      "count": 2
+    },
+    {
+      "file": "lib/modules/intelligence/handlerRegistry.ts",
+      "count": 1
+    },
+    {
+      "file": "lib/billing/orderFulfillment.ts",
+      "count": 1
+    },
+    {
+      "file": "lib/mcp/client.ts",
+      "count": 1
+    }
+  ],
+  "note": "Ratchet baseline — CI fails if count increases. Do not raise without Wave approval."
+}

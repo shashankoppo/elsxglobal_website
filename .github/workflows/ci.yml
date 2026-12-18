@@ -59,6 +59,10 @@ jobs:
           node tools/migration-guard.mjs
       - name: Catalog / AG drift (orchestration sync)
         run: npx vitest run tests/platform/orchestration-catalog.test.ts tests/action-gateway/risk-tiers.test.ts
+      - name: Boundary ratchet + arch doc freshness
+        run: |
+          npm run boundary-ratchet
+          npm run arch-docs-freshness
 
   build:
     name: Production Build

@@ -7,3 +7,9 @@ export {
   CONTRACTS_VERSION,
   type NodeStatusValue,
 } from './node-status';
+
+export {
+  TenantContextSchema,
+  assertTenantContext,
+  type TenantContext,
+} from './tenancy';

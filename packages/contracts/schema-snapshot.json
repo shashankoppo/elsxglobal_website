@@ -1,6 +1,6 @@
 {
-  "sha256": "170a365b7e27f6f853e7fd3575e68e1996c02b3bf894175a76db9a004e4c1192",
-  "contractsVersion": "0.1.0",
+  "sha256": "4b01192523d1538fcffa4ee01a617b34bee892844e17b663e9af6f6035620664",
+  "contractsVersion": "0.1.1",
   "nodeStatusValues": [
     "active",
     "degraded",
@@ -24,6 +24,8 @@
     "CONTRACTS_VERSION",
     "HEALTHY_NODE_STATUS_ALIASES",
     "NodeStatus",
-    "NodeStatusSchema"
+    "NodeStatusSchema",
+    "TenantContextSchema",
+    "assertTenantContext"
   ]
 }

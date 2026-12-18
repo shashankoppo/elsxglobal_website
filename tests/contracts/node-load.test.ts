@@ -29,7 +29,7 @@ describe('W1.1 @vaulthost/contracts plain Node load', () => {
     ensureBuilt();
     const req = createRequire(import.meta.url);
     const mod = req(CJS);
-    expect(mod.CONTRACTS_VERSION).toBe('0.1.0');
+    expect(mod.CONTRACTS_VERSION).toBe('0.1.1');
     expect(mod.CANONICAL_HEALTHY_STATUS).toBe('active');
     expect(mod.NodeStatusSchema.parse('active')).toBe('active');
   });
@@ -37,7 +37,7 @@ describe('W1.1 @vaulthost/contracts plain Node load', () => {
   it('loads via dynamic import() (ESM)', async () => {
     ensureBuilt();
     const mod = await import(pathToFileUrl(ESM));
-    expect(mod.CONTRACTS_VERSION).toBe('0.1.0');
+    expect(mod.CONTRACTS_VERSION).toBe('0.1.1');
     expect(mod.HEALTHY_NODE_STATUS_ALIASES).toContain('online');
   });
 
@@ -71,7 +71,7 @@ describe('W1.1 @vaulthost/contracts plain Node load', () => {
       });
       const req = createRequire(path.join(installDir, 'package.json'));
       const mod = req('@vaulthost/contracts');
-      expect(mod.CONTRACTS_VERSION).toBe('0.1.0');
+      expect(mod.CONTRACTS_VERSION).toBe('0.1.1');
       expect(mod.NodeStatus.ACTIVE).toBe('active');
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

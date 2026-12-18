@@ -67,12 +67,47 @@ export interface FulfillmentResult {
   serviceId?: string;
   invoiceId?: string;
   error?: string;
+  /**
+   * W1.0: when ENABLE_STRICT_ORDER_CLAIM=true and the atomic claim path is unavailable,
+   * fulfillment fails closed. API routes MUST map this to HTTP 503 (not 500 retry-as-success).
+   */
+  failClosed?: boolean;
 }
 
 export interface FulfillOptions {
   /** If true, marks service for manual setup without invoking automated hypervisor adapters */
   manualOnly?: boolean;
 }
+
+/** W1.0 — only the exact string "true" enables strict claim (A4-style). Default OFF. */
+export const STRICT_ORDER_CLAIM_FLAG = 'ENABLE_STRICT_ORDER_CLAIM';
+
+export function isStrictOrderClaimEnabled(
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  return env[STRICT_ORDER_CLAIM_FLAG] === 'true';
+}
+
+/**
+ * Proven defect (Wave 0 discovery): legacy PG fallback hand-rolls an UPDATE that
+ * (a) does not call claim_order_for_fulfillment, and (b) incorrectly accepts status 'paid'.
+ * Kept ONLY when ENABLE_STRICT_ORDER_CLAIM is unset/false.
+ * Exported for the failing-then-passing characterization test.
+ */
+export const LEGACY_PG_CLAIM_UPDATE_SQL = `
+UPDATE public.hosting_orders
+SET status = 'provisioning',
+    payment_status = 'paid',
+    updated_at = now()
+WHERE id::text = $1
+  AND lower(status) IN ('pending', 'pending_payment', 'processing', 'paid')
+RETURNING *
+`.trim();
+
+/** Strict PG path — must invoke the real atomic claim RPC (never hand-roll). */
+export const STRICT_PG_CLAIM_RPC_SQL = `
+SELECT * FROM public.claim_order_for_fulfillment($1::uuid)
+`.trim();
 
 /**
  * Day-1 / launch default: prefer manual fulfillment unless infrastructure nodes exist
@@ -179,28 +214,33 @@ export async function fulfillOrder(
       console.warn('[fulfillOrder] RPC claim exception:', claimErrorMsg);
     }
 
-    // Fallback: direct PG. Ensure payment_status exists, match id as text, accept checkout statuses.
+    // Fallback: direct PG. Strict mode uses claim_order_for_fulfillment only.
     if (!order) {
+      const strict = isStrictOrderClaimEnabled();
       const { withPgClient } = await import('@/lib/db/pgFallback');
+      let pgPathFailed = false;
       await withPgClient(async (client: any) => {
         await client.query(`
           ALTER TABLE public.hosting_orders ADD COLUMN IF NOT EXISTS payment_status text DEFAULT 'unpaid';
           ALTER TABLE public.hosting_orders ADD COLUMN IF NOT EXISTS transaction_id text;
         `);
-        const res = await client.query(
-          `UPDATE public.hosting_orders
-           SET status = 'provisioning',
-               payment_status = 'paid',
-               updated_at = now()
-           WHERE id::text = $1
-             AND lower(status) IN ('pending', 'pending_payment', 'processing', 'paid')
-           RETURNING *`,
-          [String(orderId)]
-        );
-        if (res.rowCount > 0) {
-          order = res.rows[0];
-          return;
+
+        if (strict) {
+          const res = await client.query(STRICT_PG_CLAIM_RPC_SQL, [String(orderId)]);
+          const row = res.rows?.[0];
+          if (row?.id) {
+            order = row;
+            return;
+          }
+        } else {
+          // LEGACY (flag OFF): hand-rolled UPDATE — proven defect vs claim RPC semantics.
+          const res = await client.query(LEGACY_PG_CLAIM_UPDATE_SQL, [String(orderId)]);
+          if (res.rowCount > 0) {
+            order = res.rows[0];
+            return;
+          }
         }
+
         const existing = await client.query(
           `SELECT id, status FROM public.hosting_orders WHERE id::text = $1 LIMIT 1`,
           [String(orderId)]
@@ -211,9 +251,19 @@ export async function fulfillOrder(
           claimErrorMsg = `status:${existing.rows[0].status}`;
         }
       }).catch((e: any) => {
+        pgPathFailed = true;
         claimErrorMsg = e?.message || claimErrorMsg;
         console.warn('[fulfillOrder] PG claim fallback failed:', e?.message);
       });
+
+      if (!order && strict && pgPathFailed && !claimErrorMsg?.startsWith('status:')) {
+        console.error('[fulfillOrder] STRICT claim path unavailable for', orderId, claimErrorMsg);
+        return {
+          success: false,
+          failClosed: true,
+          error: 'Order claim path temporarily unavailable. Retry shortly.',
+        };
+      }
     }
 
     if (!order) {
@@ -229,6 +279,14 @@ export async function fulfillOrder(
       }
       if (claimErrorMsg === 'order-missing') {
         return { success: false, error: 'Order not found' };
+      }
+      if (isStrictOrderClaimEnabled()) {
+        console.error('[fulfillOrder] STRICT claim failed for', orderId, claimErrorMsg);
+        return {
+          success: false,
+          failClosed: true,
+          error: 'Order claim path temporarily unavailable. Retry shortly.',
+        };
       }
       console.error('[fulfillOrder] claim failed for', orderId, claimErrorMsg);
       return { success: false, error: 'Could not claim this order. Retry in a few seconds.' };

@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Next 13.5.9 — transpile workspace packages (available since Next 13.0)
+  transpilePackages: ['@vaulthost/contracts', '@vaulthost/platform-kit'],
   eslint: {
     // ESLint is enforced in CI (npm run lint). ESLint errors must not be
     // ignored during builds — they catch real bugs.

@@ -26,6 +26,12 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@vaulthost/contracts": [
+        "packages/contracts/src/index.ts"
+      ],
+      "@vaulthost/platform-kit": [
+        "packages/platform-kit/src/index.ts"
       ]
     }
   },

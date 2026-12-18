@@ -24,12 +24,23 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_OPTIONS="--max-old-space-size=4096"
 
-# Install all dependencies including devDependencies (needed for build: tailwind, postcss, autoprefixer)
-COPY package*.json ./
+# Workspaces: npm ci needs root lockfile + every workspace package.json before install.
+COPY package.json package-lock.json ./
+COPY packages/contracts/package.json ./packages/contracts/package.json
+COPY packages/platform-kit/package.json ./packages/platform-kit/package.json
+# Prefer lockfile-faithful install. `npm ci` fails on optional platform-specific
+# lock entries missing across Win→Linux; npm install still honors the lockfile.
 RUN npm install --include=dev --prefer-offline --no-audit
+
+# Copy workspace sources before build (transpilePackages)
+COPY packages ./packages
 
 # Copy application source (.dockerignore filters out unnecessary files)
 COPY . .
+
+# Secrets hygiene: never ship .env copies (also listed in .dockerignore)
+RUN rm -f .env .env.local .env.production .env.development \
+  packages/*/.env packages/*/.env.production 2>/dev/null || true
 
 # Build Next.js application in production mode
 ENV NODE_ENV=production

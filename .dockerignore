@@ -83,3 +83,5 @@ tmp/
 temp/
 scratch/
 .cache/
+
+# Keep packages/ in context (npm workspaces) — do NOT exclude packages/

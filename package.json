@@ -2,6 +2,10 @@
     "name": "nextjs",
     "version": "0.1.0",
     "private": true,
+    "workspaces": [
+        "packages/contracts",
+        "packages/platform-kit"
+    ],
     "scripts": {
         "dev": "next dev",
         "dev:port": "next dev --port 3001",
@@ -34,6 +38,8 @@
         "test:e2e:ui": "playwright test --ui"
     },
     "dependencies": {
+        "@vaulthost/contracts": "0.1.0",
+        "@vaulthost/platform-kit": "0.1.0",
         "@auth/core": "^0.41.3",
         "@hookform/resolvers": "^3.9.0",
         "@netlify/plugin-nextjs": "^5.15.1",

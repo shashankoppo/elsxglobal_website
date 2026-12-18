@@ -1,0 +1,41 @@
+# Wave 0.1 — test harness overlay for db + auth only.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.harness.yml up -d db auth
+# Images pinned by digest (A1). Host port 54322 → never collide with a local Postgres.
+# Never point this at production.
+
+name: elsxglobal-harness
+
+services:
+  db:
+    image: supabase/postgres:17.6.1.136@sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00
+    container_name: elsxglobal-harness-db
+    ports:
+      - "54322:5432"
+    environment:
+      POSTGRES_PASSWORD: harness_test_pg_password_w01
+      PGPASSWORD: harness_test_pg_password_w01
+      JWT_SECRET: harness-test-jwt-secret-wave0-must-be-32chars-min
+    volumes:
+      # Fresh anonymous volume — do not reuse production db_data
+      - harness_db_data:/var/lib/postgresql/data
+      - harness_db_config:/etc/postgresql-custom
+
+  auth:
+    container_name: elsxglobal-harness-auth
+    build:
+      context: ./supabase/auth
+      dockerfile: Dockerfile
+      args:
+        GOTRUE_IMAGE: supabase/gotrue:v2.197.0@sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b
+    environment:
+      # Harness-only credentials (never production). Match scripts/test-db-harness.mjs.
+      POSTGRES_PASSWORD: harness_test_pg_password_w01
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:harness_test_pg_password_w01@db:5432/postgres
+      GOTRUE_JWT_SECRET: harness-test-jwt-secret-wave0-must-be-32chars-min
+      GOTRUE_SITE_URL: http://localhost:3000
+      API_EXTERNAL_URL: http://localhost:8000
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+
+volumes:
+  harness_db_data:
+  harness_db_config:

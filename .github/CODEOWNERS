@@ -1,0 +1,15 @@
+# Wave 0.1 / A3 — invariant tests and CI require human owner review.
+# Agents must never weaken or delete an invariant test.
+
+# Invariant safety net
+/tests/invariants/ @shashankoppo
+
+# Rollback scripts (W0.2 path — ops/rollbacks once landed; protect early)
+/ops/rollbacks/ @shashankoppo
+/migrations/rollbacks/ @shashankoppo
+
+# CI workflows
+/.github/workflows/ @shashankoppo
+
+# Protected Odoo marketing host export
+/lib/integrations/odoo-marketing-host.ts @shashankoppo

@@ -1,10 +1,21 @@
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 
+const dbGuardOn = process.env.TEST_DB_GUARD === '1';
+
 export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    // Playwright specs live under e2e/ — never collect them in Vitest (W0.3 completes the split).
+    include: ['tests/**/*.{test,spec}.{ts,tsx}'],
+    exclude: [
+      'node_modules/**',
+      'e2e/**',
+      '**/*.spec.ts', // Playwright-style specs if any slip under tests/
+      // Order-claim needs the compose harness (A1). CI runs it via test-db-harness.mjs.
+      ...(dbGuardOn ? [] : ['tests/invariants/order-claim.test.ts']),
+    ],
     env: {
       // Stub env vars so Supabase client modules load without crashing.
       // These are non-functional test values — no real Supabase calls are made.

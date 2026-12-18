@@ -22,6 +22,10 @@
         "validate-prod": "node tools/validate-env.mjs --prod",
         "generate-secrets": "node tools/generate-prod-secrets.mjs",
         "smoke-test": "node tools/smoke-test.mjs",
+        "test:db-harness": "node scripts/test-db-harness.mjs --run",
+        "test:db-harness:up": "node scripts/test-db-harness.mjs --up",
+        "test:db-harness:down": "node scripts/test-db-harness.mjs --down",
+        "test:invariants": "vitest run tests/invariants tests/helpers/testDbGuard.test.ts",
         "test:e2e": "playwright test",
         "test:e2e:ui": "playwright test --ui"
     },

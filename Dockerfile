@@ -66,8 +66,13 @@ COPY --from=builder /app/public         ./public
 COPY --from=builder /app/.next          ./.next
 COPY --from=builder /app/node_modules   ./node_modules
 COPY --from=builder /app/package.json   ./package.json
+# Workspace packages — node_modules/@vaulthost/* are symlinks into packages/
+COPY --from=builder /app/packages       ./packages
 COPY --from=builder /app/supabase       ./supabase
 COPY --from=builder /app/scripts        ./scripts
+# Secrets hygiene in runner (builder already strips; belt-and-suspenders)
+RUN rm -f .env .env.local .env.production .env.development \
+  packages/*/.env packages/*/.env.production 2>/dev/null || true
 
 # Make startup entrypoint executable
 RUN chmod +x /app/scripts/entrypoint.sh

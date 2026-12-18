@@ -68,11 +68,15 @@ async function insertPendingOrder(userId: string): Promise<string> {
 }
 
 async function claimRpc(orderId: string) {
+  // PL/pgSQL RETURN of a NULL composite can surface as a row of nulls via SELECT *.
   const res = await client.query(
-    `SELECT * FROM public.claim_order_for_fulfillment($1::uuid)`,
+    `SELECT (public.claim_order_for_fulfillment($1::uuid)).id AS id`,
     [orderId]
   );
-  return res.rows[0] ?? null;
+  const id = res.rows[0]?.id;
+  if (!id) return null;
+  const full = await client.query(`SELECT * FROM public.hosting_orders WHERE id = $1::uuid`, [id]);
+  return full.rows[0] ?? null;
 }
 
 async function countRows(table: string, whereSql: string, params: unknown[]) {
@@ -141,10 +145,12 @@ describe('invariant: order-claim idempotency (real RPC)', () => {
     expect(services).toBe(1);
     expect(invoices).toBe(1);
 
+    // Wait briefly for fire-and-forget emitMailEvent → email_log
+    await new Promise((r) => setTimeout(r, 1500));
     // email_log: transport may be unset → status skipped still counts as enqueue
     const emails = await countRows(
       'email_log',
-      `related_id = $1 OR body LIKE $2`,
+      `related_id::text = $1 OR body LIKE $2`,
       [orderId, `%${orderId}%`]
     );
     expect(emails).toBeGreaterThanOrEqual(1);

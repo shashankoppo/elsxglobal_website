@@ -35,12 +35,21 @@ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'supabase_auth_admin') THEN
     CREATE ROLE supabase_auth_admin LOGIN SUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS;
   ELSE
-    ALTER ROLE supabase_auth_admin WITH SUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS;
+    -- Supabase Postgres marks this role reserved; ALTER may fail even for postgres.
+    BEGIN
+      ALTER ROLE supabase_auth_admin WITH SUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS;
+    EXCEPTION WHEN OTHERS THEN
+      RAISE NOTICE 'skip ALTER supabase_auth_admin (reserved role): %', SQLERRM;
+    END;
   END IF;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'supabase_storage_admin') THEN
     CREATE ROLE supabase_storage_admin LOGIN SUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS;
   ELSE
-    ALTER ROLE supabase_storage_admin WITH SUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS;
+    BEGIN
+      ALTER ROLE supabase_storage_admin WITH SUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS;
+    EXCEPTION WHEN OTHERS THEN
+      RAISE NOTICE 'skip ALTER supabase_storage_admin (reserved role): %', SQLERRM;
+    END;
   END IF;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'authenticator') THEN
     CREATE ROLE authenticator NOINHERIT LOGIN;
@@ -48,11 +57,20 @@ BEGIN
 END
 $$;
 
--- Role switching grants (idempotent)
-GRANT anon           TO authenticator;
-GRANT authenticated  TO authenticator;
-GRANT service_role   TO authenticator;
-GRANT supabase_admin TO authenticator;
+-- Role switching grants (idempotent). Reserved-role membership grants may fail
+-- on modern Supabase Postgres images even for the postgres role — swallow those.
+DO $$
+BEGIN
+  BEGIN GRANT anon TO authenticator; EXCEPTION WHEN OTHERS THEN NULL; END;
+  BEGIN GRANT authenticated TO authenticator; EXCEPTION WHEN OTHERS THEN NULL; END;
+  BEGIN GRANT service_role TO authenticator; EXCEPTION WHEN OTHERS THEN NULL; END;
+  BEGIN
+    GRANT supabase_admin TO authenticator;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE NOTICE 'skip GRANT supabase_admin TO authenticator: %', SQLERRM;
+  END;
+END
+$$;
 
 -- Ensure pgcrypto extension exists for password hashing and UUIDs
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;

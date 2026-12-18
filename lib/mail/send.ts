@@ -22,9 +22,18 @@ async function logEmail(row: {
   error?: string | null
 }) {
   const supabase = adminClient()
-  if (!supabase) return
-  const { error } = await supabase.from('email_log').insert(row)
-  if (error) console.error('[mail] email_log insert failed:', error.message)
+  if (supabase) {
+    const { error } = await supabase.from('email_log').insert(row)
+    if (!error) return
+    console.error('[mail] email_log insert failed:', error.message)
+  }
+  // PG fallback during PostgREST boot / JWT mismatch (same table fulfillOrder uses)
+  try {
+    const { pgInsertRow } = await import('@/lib/db/pgFallback')
+    await pgInsertRow('email_log', row)
+  } catch (e) {
+    console.error('[mail] email_log pg fallback failed:', e instanceof Error ? e.message : e)
+  }
 }
 
 function relatedType(event: MailEventId): string {

@@ -36,6 +36,17 @@ services:
       API_EXTERNAL_URL: http://localhost:8000
       GOTRUE_MAILER_AUTOCONFIRM: "true"
 
+  # PostgREST so fulfillOrder / email_log can use the same client shape as production.
+  # Still the repo compose stack — not a bare postgres container (A1).
+  rest:
+    container_name: elsxglobal-harness-rest
+    ports:
+      - "54321:3000"
+    environment:
+      PGPASSWORD: harness_test_pg_password_w01
+      PGRST_DB_URI: "host=db port=5432 dbname=postgres user=authenticator password=harness_test_pg_password_w01"
+      PGRST_JWT_SECRET: harness-test-jwt-secret-wave0-must-be-32chars-min
+
 volumes:
   harness_db_data:
   harness_db_config:

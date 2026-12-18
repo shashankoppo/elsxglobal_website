@@ -44,3 +44,6 @@ backups/
 # ─── Supabase local ───────────────────────────────────
 supabase/.branches/
 supabase/.temp/
+
+.harness.env
+

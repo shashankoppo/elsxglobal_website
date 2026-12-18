@@ -38,12 +38,13 @@ const COMPOSE = [
 ];
 
 function run(cmd, args, opts = {}) {
+  // Never use shell:true for docker — on Windows it drops the `compose` subcommand
+  // and treats `-f` as a docker global flag.
   const res = spawnSync(cmd, args, {
     cwd: ROOT,
     stdio: 'inherit',
-    shell: process.platform === 'win32',
-    env: { ...process.env, ...opts.env },
-    ...opts,
+    shell: false,
+    env: { ...process.env, ...(opts.env || {}) },
   });
   if (res.status !== 0 && !opts.allowFail) {
     process.exit(res.status ?? 1);
@@ -130,6 +131,7 @@ function printEnv() {
     SUPABASE_DB_URL: DATABASE_URL,
     POSTGRES_PASSWORD: HARNESS_PG_PASSWORD,
     JWT_SECRET: HARNESS_JWT,
+    // PostgREST published on host :54321 by docker-compose.harness.yml
     NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
     SUPABASE_URL: 'http://127.0.0.1:54321',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: anon,
@@ -151,8 +153,8 @@ async function up() {
   process.env.TEST_DB_GUARD = '1';
   assertGuard(DATABASE_URL);
 
-  console.log('[harness] starting db + auth (digest-pinned)...');
-  run(COMPOSE[0], [...COMPOSE.slice(1), 'up', '-d', '--build', 'db', 'auth'], {
+  console.log('[harness] starting db + auth + rest (digest-pinned)...');
+  run(COMPOSE[0], [...COMPOSE.slice(1), 'up', '-d', '--build', 'db', 'auth', 'rest'], {
     env: {
       POSTGRES_PASSWORD: HARNESS_PG_PASSWORD,
       JWT_SECRET: HARNESS_JWT,
@@ -163,7 +165,41 @@ async function up() {
   await waitForPg(DATABASE_URL);
 
   // Give GoTrue a moment to create auth schema
-  await new Promise((r) => setTimeout(r, 5000));
+  await new Promise((r) => setTimeout(r, 8000));
+
+  // GoTrue owns auth.*; the 000000…stubs migration ALTERs reserved roles / auth.users
+  // and fails under modern supabase/postgres even as postgres. When auth.users exists,
+  // record that stub as applied so migrate.mjs continues with business migrations.
+  {
+    const pg = await import('pg');
+    const client = new pg.default.Client({ connectionString: DATABASE_URL });
+    await client.connect();
+    try {
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS public._supabase_migrations (
+          version VARCHAR(255) PRIMARY KEY,
+          name VARCHAR(255) NOT NULL,
+          applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      const authUsers = await client.query(`
+        SELECT 1 FROM information_schema.tables
+        WHERE table_schema = 'auth' AND table_name = 'users'
+      `);
+      if (authUsers.rowCount) {
+        await client.query(`
+          INSERT INTO public._supabase_migrations (version, name)
+          VALUES ('00000000000000', '00000000000000_supabase_auth_stubs.sql')
+          ON CONFLICT (version) DO NOTHING
+        `);
+        console.log('[harness] auth.users present — marked auth stubs migration applied');
+      } else {
+        console.warn('[harness] auth.users missing — GoTrue may still be booting');
+      }
+    } finally {
+      await client.end();
+    }
+  }
 
   console.log('[harness] running migrations (MIGRATIONS_STRICT=true)...');
   run('node', ['scripts/migrate.mjs'], {

@@ -16,13 +16,19 @@ export default defineConfig({
       // Order-claim needs the compose harness (A1). CI runs it via test-db-harness.mjs.
       ...(dbGuardOn ? [] : ['tests/invariants/order-claim.test.ts']),
     ],
-    env: {
-      // Stub env vars so Supabase client modules load without crashing.
-      // These are non-functional test values — no real Supabase calls are made.
-      NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321',
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InRlc3QifQ.test-stub',
-      SUPABASE_SERVICE_ROLE_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoidGVzdCJ9.test-stub',
-    },
+    env: dbGuardOn
+      ? {
+          // Harness supplies real JWT keys via process.env — do not stub over them.
+        }
+      : {
+          // Stub env vars so Supabase client modules load without crashing.
+          // These are non-functional test values — no real Supabase calls are made.
+          NEXT_PUBLIC_SUPABASE_URL: 'http://localhost:54321',
+          NEXT_PUBLIC_SUPABASE_ANON_KEY:
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InRlc3QifQ.test-stub',
+          SUPABASE_SERVICE_ROLE_KEY:
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoidGVzdCJ9.test-stub',
+        },
   },
   resolve: {
     alias: {

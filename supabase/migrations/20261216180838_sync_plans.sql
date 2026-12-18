@@ -18,7 +18,7 @@ ALTER TABLE public.hosting_plans
 -- Upsert all plans from the registry
 -- ON CONFLICT: update all mutable fields; never delete (preserve order history)
 INSERT INTO public.hosting_plans (
-  id, name, tier, category,
+  id, slug, name, tier, category,
   price_monthly_paise, price_annual_paise,
   price_monthly, price_annual,
   features, short_description,
@@ -26,7 +26,8 @@ INSERT INTO public.hosting_plans (
 )
 VALUES
   (
-    'shared-starter',                           -- id (slug, immutable)
+    'shared-starter',                           -- id (immutable)
+    'shared-starter',                           -- slug (legacy NOT NULL)
     'Starter',                 -- name
     'starter',                         -- tier
     'shared_hosting',                     -- category
@@ -42,7 +43,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'shared-business',                           -- id (slug, immutable)
+    'shared-business',                           -- id (immutable)
+    'shared-business',                           -- slug (legacy NOT NULL)
     'Business',                 -- name
     'standard',                         -- tier
     'shared_hosting',                     -- category
@@ -58,7 +60,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'shared-pro',                           -- id (slug, immutable)
+    'shared-pro',                           -- id (immutable)
+    'shared-pro',                           -- slug (legacy NOT NULL)
     'Pro',                 -- name
     'pro',                         -- tier
     'shared_hosting',                     -- category
@@ -74,7 +77,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'vps-nano',                           -- id (slug, immutable)
+    'vps-nano',                           -- id (immutable)
+    'vps-nano',                           -- slug (legacy NOT NULL)
     'VPS Nano',                 -- name
     'nano',                         -- tier
     'vps',                     -- category
@@ -90,7 +94,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'vps-standard',                           -- id (slug, immutable)
+    'vps-standard',                           -- id (immutable)
+    'vps-standard',                           -- slug (legacy NOT NULL)
     'VPS Standard',                 -- name
     'standard',                         -- tier
     'vps',                     -- category
@@ -106,7 +111,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'vps-pro',                           -- id (slug, immutable)
+    'vps-pro',                           -- id (immutable)
+    'vps-pro',                           -- slug (legacy NOT NULL)
     'VPS Pro',                 -- name
     'pro',                         -- tier
     'vps',                     -- category
@@ -122,7 +128,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'vps-elite',                           -- id (slug, immutable)
+    'vps-elite',                           -- id (immutable)
+    'vps-elite',                           -- slug (legacy NOT NULL)
     'VPS Elite',                 -- name
     'elite',                         -- tier
     'vps',                     -- category
@@ -138,7 +145,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'workers-free',                           -- id (slug, immutable)
+    'workers-free',                           -- id (immutable)
+    'workers-free',                           -- slug (legacy NOT NULL)
     'Workers Free (Retired)',                 -- name
     'free',                         -- tier
     'edge_compute',                     -- category
@@ -154,7 +162,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'workers-starter',                           -- id (slug, immutable)
+    'workers-starter',                           -- id (immutable)
+    'workers-starter',                           -- slug (legacy NOT NULL)
     'Workers Starter',                 -- name
     'starter',                         -- tier
     'edge_compute',                     -- category
@@ -170,7 +179,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'workers-pro',                           -- id (slug, immutable)
+    'workers-pro',                           -- id (immutable)
+    'workers-pro',                           -- slug (legacy NOT NULL)
     'Workers Pro',                 -- name
     'pro',                         -- tier
     'edge_compute',                     -- category
@@ -186,7 +196,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'workers-business',                           -- id (slug, immutable)
+    'workers-business',                           -- id (immutable)
+    'workers-business',                           -- slug (legacy NOT NULL)
     'Workers Business',                 -- name
     'business',                         -- tier
     'edge_compute',                     -- category
@@ -202,7 +213,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'storage-free',                           -- id (slug, immutable)
+    'storage-free',                           -- id (immutable)
+    'storage-free',                           -- slug (legacy NOT NULL)
     'Storage Free (Retired)',                 -- name
     'free',                         -- tier
     'object_storage',                     -- category
@@ -218,7 +230,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'storage-starter',                           -- id (slug, immutable)
+    'storage-starter',                           -- id (immutable)
+    'storage-starter',                           -- slug (legacy NOT NULL)
     'Storage Starter',                 -- name
     'starter',                         -- tier
     'object_storage',                     -- category
@@ -234,7 +247,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'storage-pro',                           -- id (slug, immutable)
+    'storage-pro',                           -- id (immutable)
+    'storage-pro',                           -- slug (legacy NOT NULL)
     'Storage Pro',                 -- name
     'pro',                         -- tier
     'object_storage',                     -- category
@@ -250,7 +264,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'storage-business',                           -- id (slug, immutable)
+    'storage-business',                           -- id (immutable)
+    'storage-business',                           -- slug (legacy NOT NULL)
     'Storage Business',                 -- name
     'business',                         -- tier
     'object_storage',                     -- category
@@ -266,7 +281,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'db-starter',                           -- id (slug, immutable)
+    'db-starter',                           -- id (immutable)
+    'db-starter',                           -- slug (legacy NOT NULL)
     'Managed DB Starter',                 -- name
     'starter',                         -- tier
     'managed_db',                     -- category
@@ -282,7 +298,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'db-pro',                           -- id (slug, immutable)
+    'db-pro',                           -- id (immutable)
+    'db-pro',                           -- slug (legacy NOT NULL)
     'Managed DB Pro',                 -- name
     'pro',                         -- tier
     'managed_db',                     -- category
@@ -298,7 +315,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'db-enterprise',                           -- id (slug, immutable)
+    'db-enterprise',                           -- id (immutable)
+    'db-enterprise',                           -- slug (legacy NOT NULL)
     'Managed DB Enterprise',                 -- name
     'enterprise',                         -- tier
     'managed_db',                     -- category
@@ -314,7 +332,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'containers-starter',                           -- id (slug, immutable)
+    'containers-starter',                           -- id (immutable)
+    'containers-starter',                           -- slug (legacy NOT NULL)
     'VaultContainers Starter',                 -- name
     'starter',                         -- tier
     'containers',                     -- category
@@ -330,7 +349,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'containers-pro',                           -- id (slug, immutable)
+    'containers-pro',                           -- id (immutable)
+    'containers-pro',                           -- slug (legacy NOT NULL)
     'VaultContainers Pro',                 -- name
     'pro',                         -- tier
     'containers',                     -- category
@@ -346,7 +366,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'tunnel-free',                           -- id (slug, immutable)
+    'tunnel-free',                           -- id (immutable)
+    'tunnel-free',                           -- slug (legacy NOT NULL)
     'Tunnel Free (Retired)',                 -- name
     'free',                         -- tier
     'tunnels',                     -- category
@@ -362,7 +383,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'tunnel-starter',                           -- id (slug, immutable)
+    'tunnel-starter',                           -- id (immutable)
+    'tunnel-starter',                           -- slug (legacy NOT NULL)
     'Tunnel Starter',                 -- name
     'starter',                         -- tier
     'tunnels',                     -- category
@@ -378,7 +400,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'tunnel-pro',                           -- id (slug, immutable)
+    'tunnel-pro',                           -- id (immutable)
+    'tunnel-pro',                           -- slug (legacy NOT NULL)
     'Tunnel Pro',                 -- name
     'pro',                         -- tier
     'tunnels',                     -- category
@@ -394,7 +417,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'ai-gateway-free',                           -- id (slug, immutable)
+    'ai-gateway-free',                           -- id (immutable)
+    'ai-gateway-free',                           -- slug (legacy NOT NULL)
     'AI Gateway Free (Retired)',                 -- name
     'free',                         -- tier
     'ai_services',                     -- category
@@ -410,7 +434,8 @@ VALUES
     'beta'             -- maturity
   ),
   (
-    'ai-gateway-starter',                           -- id (slug, immutable)
+    'ai-gateway-starter',                           -- id (immutable)
+    'ai-gateway-starter',                           -- slug (legacy NOT NULL)
     'AI Gateway Starter',                 -- name
     'starter',                         -- tier
     'ai_services',                     -- category
@@ -426,7 +451,8 @@ VALUES
     'beta'             -- maturity
   ),
   (
-    'ai-gateway-pro',                           -- id (slug, immutable)
+    'ai-gateway-pro',                           -- id (immutable)
+    'ai-gateway-pro',                           -- slug (legacy NOT NULL)
     'AI Gateway Pro',                 -- name
     'pro',                         -- tier
     'ai_services',                     -- category
@@ -442,7 +468,8 @@ VALUES
     'beta'             -- maturity
   ),
   (
-    'retainer-support-starter',                           -- id (slug, immutable)
+    'retainer-support-starter',                           -- id (immutable)
+    'retainer-support-starter',                           -- slug (legacy NOT NULL)
     'Support Retainer Starter',                 -- name
     'starter',                         -- tier
     'retainer',                     -- category
@@ -458,7 +485,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'retainer-support-pro',                           -- id (slug, immutable)
+    'retainer-support-pro',                           -- id (immutable)
+    'retainer-support-pro',                           -- slug (legacy NOT NULL)
     'Support Retainer Pro',                 -- name
     'pro',                         -- tier
     'retainer',                     -- category
@@ -474,7 +502,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'retainer-devops',                           -- id (slug, immutable)
+    'retainer-devops',                           -- id (immutable)
+    'retainer-devops',                           -- slug (legacy NOT NULL)
     'Managed DevOps Retainer',                 -- name
     'business',                         -- tier
     'retainer',                     -- category
@@ -490,7 +519,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'dns-starter',                           -- id (slug, immutable)
+    'dns-starter',                           -- id (immutable)
+    'dns-starter',                           -- slug (legacy NOT NULL)
     'DNS Zones Starter',                 -- name
     'starter',                         -- tier
     'dns',                     -- category
@@ -506,7 +536,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'pages-starter',                           -- id (slug, immutable)
+    'pages-starter',                           -- id (immutable)
+    'pages-starter',                           -- slug (legacy NOT NULL)
     'VaultPages Starter',                 -- name
     'starter',                         -- tier
     'pages',                     -- category
@@ -522,7 +553,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'kv-starter',                           -- id (slug, immutable)
+    'kv-starter',                           -- id (immutable)
+    'kv-starter',                           -- slug (legacy NOT NULL)
     'VaultKV Starter',                 -- name
     'starter',                         -- tier
     'kv_store',                     -- category
@@ -538,7 +570,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'queues-starter',                           -- id (slug, immutable)
+    'queues-starter',                           -- id (immutable)
+    'queues-starter',                           -- slug (legacy NOT NULL)
     'VaultQueues Starter',                 -- name
     'starter',                         -- tier
     'queues',                     -- category
@@ -554,7 +587,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'analytics-starter',                           -- id (slug, immutable)
+    'analytics-starter',                           -- id (immutable)
+    'analytics-starter',                           -- slug (legacy NOT NULL)
     'VaultAnalytics Starter',                 -- name
     'starter',                         -- tier
     'analytics',                     -- category
@@ -570,7 +604,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'wordpress-managed',                           -- id (slug, immutable)
+    'wordpress-managed',                           -- id (immutable)
+    'wordpress-managed',                           -- slug (legacy NOT NULL)
     'Managed WordPress',                 -- name
     'pro',                         -- tier
     'wordpress',                     -- category
@@ -586,7 +621,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'dedicated-metal',                           -- id (slug, immutable)
+    'dedicated-metal',                           -- id (immutable)
+    'dedicated-metal',                           -- slug (legacy NOT NULL)
     'Dedicated Metal',                 -- name
     'enterprise',                         -- tier
     'dedicated',                     -- category
@@ -602,7 +638,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'email-starter',                           -- id (slug, immutable)
+    'email-starter',                           -- id (immutable)
+    'email-starter',                           -- slug (legacy NOT NULL)
     'Email Starter',                 -- name
     'starter',                         -- tier
     'email_hosting',                     -- category
@@ -618,7 +655,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'email-business',                           -- id (slug, immutable)
+    'email-business',                           -- id (immutable)
+    'email-business',                           -- slug (legacy NOT NULL)
     'Email Business',                 -- name
     'business',                         -- tier
     'email_hosting',                     -- category
@@ -634,7 +672,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'website-builder-starter',                           -- id (slug, immutable)
+    'website-builder-starter',                           -- id (immutable)
+    'website-builder-starter',                           -- slug (legacy NOT NULL)
     'Website Builder Starter',                 -- name
     'starter',                         -- tier
     'website_builder',                     -- category
@@ -650,7 +689,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'backup-daily',                           -- id (slug, immutable)
+    'backup-daily',                           -- id (immutable)
+    'backup-daily',                           -- slug (legacy NOT NULL)
     'Daily Backup Retainer',                 -- name
     'starter',                         -- tier
     'backup',                     -- category
@@ -666,7 +706,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'reseller-hosting-starter',                           -- id (slug, immutable)
+    'reseller-hosting-starter',                           -- id (immutable)
+    'reseller-hosting-starter',                           -- slug (legacy NOT NULL)
     'Reseller Hosting Starter',                 -- name
     'starter',                         -- tier
     'reseller',                     -- category
@@ -682,7 +723,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'cdn-starter',                           -- id (slug, immutable)
+    'cdn-starter',                           -- id (immutable)
+    'cdn-starter',                           -- slug (legacy NOT NULL)
     'VaultCDN Starter',                 -- name
     'starter',                         -- tier
     'cdn',                     -- category
@@ -698,7 +740,8 @@ VALUES
     'beta'             -- maturity
   ),
   (
-    'cdn-pro',                           -- id (slug, immutable)
+    'cdn-pro',                           -- id (immutable)
+    'cdn-pro',                           -- slug (legacy NOT NULL)
     'VaultCDN Pro',                 -- name
     'pro',                         -- tier
     'cdn',                     -- category
@@ -714,7 +757,8 @@ VALUES
     'beta'             -- maturity
   ),
   (
-    'waf-starter',                           -- id (slug, immutable)
+    'waf-starter',                           -- id (immutable)
+    'waf-starter',                           -- slug (legacy NOT NULL)
     'VaultWAF Starter',                 -- name
     'starter',                         -- tier
     'waf',                     -- category
@@ -730,7 +774,8 @@ VALUES
     'beta'             -- maturity
   ),
   (
-    'marketplace-publisher',                           -- id (slug, immutable)
+    'marketplace-publisher',                           -- id (immutable)
+    'marketplace-publisher',                           -- slug (legacy NOT NULL)
     'Marketplace Publisher Seat',                 -- name
     'business',                         -- tier
     'marketplace',                     -- category
@@ -746,7 +791,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-com',                           -- id (slug, immutable)
+    'domain-com',                           -- id (immutable)
+    'domain-com',                           -- slug (legacy NOT NULL)
     '.com Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -762,7 +808,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-in',                           -- id (slug, immutable)
+    'domain-in',                           -- id (immutable)
+    'domain-in',                           -- slug (legacy NOT NULL)
     '.in Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -778,7 +825,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-io',                           -- id (slug, immutable)
+    'domain-io',                           -- id (immutable)
+    'domain-io',                           -- slug (legacy NOT NULL)
     '.io Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -794,7 +842,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-ai',                           -- id (slug, immutable)
+    'domain-ai',                           -- id (immutable)
+    'domain-ai',                           -- slug (legacy NOT NULL)
     '.ai Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -810,7 +859,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-co',                           -- id (slug, immutable)
+    'domain-co',                           -- id (immutable)
+    'domain-co',                           -- slug (legacy NOT NULL)
     '.co Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -826,7 +876,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-net',                           -- id (slug, immutable)
+    'domain-net',                           -- id (immutable)
+    'domain-net',                           -- slug (legacy NOT NULL)
     '.net Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -842,7 +893,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-org',                           -- id (slug, immutable)
+    'domain-org',                           -- id (immutable)
+    'domain-org',                           -- slug (legacy NOT NULL)
     '.org Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -858,7 +910,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-dev',                           -- id (slug, immutable)
+    'domain-dev',                           -- id (immutable)
+    'domain-dev',                           -- slug (legacy NOT NULL)
     '.dev Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -874,7 +927,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-app',                           -- id (slug, immutable)
+    'domain-app',                           -- id (immutable)
+    'domain-app',                           -- slug (legacy NOT NULL)
     '.app Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -890,7 +944,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-cloud',                           -- id (slug, immutable)
+    'domain-cloud',                           -- id (immutable)
+    'domain-cloud',                           -- slug (legacy NOT NULL)
     '.cloud Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -906,7 +961,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-tech',                           -- id (slug, immutable)
+    'domain-tech',                           -- id (immutable)
+    'domain-tech',                           -- slug (legacy NOT NULL)
     '.tech Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -922,7 +978,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-store',                           -- id (slug, immutable)
+    'domain-store',                           -- id (immutable)
+    'domain-store',                           -- slug (legacy NOT NULL)
     '.store Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -938,7 +995,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-site',                           -- id (slug, immutable)
+    'domain-site',                           -- id (immutable)
+    'domain-site',                           -- slug (legacy NOT NULL)
     '.site Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -954,7 +1012,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-online',                           -- id (slug, immutable)
+    'domain-online',                           -- id (immutable)
+    'domain-online',                           -- slug (legacy NOT NULL)
     '.online Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -970,7 +1029,8 @@ VALUES
     'ga'             -- maturity
   ),
   (
-    'domain-info',                           -- id (slug, immutable)
+    'domain-info',                           -- id (immutable)
+    'domain-info',                           -- slug (legacy NOT NULL)
     '.info Domain Registration',                 -- name
     'domain',                         -- tier
     'domains',                     -- category
@@ -986,6 +1046,7 @@ VALUES
     'ga'             -- maturity
   )
 ON CONFLICT (id) DO UPDATE SET
+  slug                 = EXCLUDED.slug,
   name                 = EXCLUDED.name,
   tier                 = EXCLUDED.tier,
   category             = EXCLUDED.category,

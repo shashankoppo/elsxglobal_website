@@ -197,7 +197,8 @@ function generateMigrationSQL(plans) {
     const annualRupees  = (p.price_annual_paise  ?? 0) / 100;
 
     return `  (
-    '${p.id}',                           -- id (slug, immutable)
+    '${p.id}',                           -- id (immutable)
+    '${p.id}',                           -- slug (legacy NOT NULL UNIQUE column)
     '${escape(p.name)}',                 -- name
     '${p.tier}',                         -- tier
     '${p.category}',                     -- category
@@ -234,7 +235,7 @@ ALTER TABLE public.hosting_plans
 -- Upsert all plans from the registry
 -- ON CONFLICT: update all mutable fields; never delete (preserve order history)
 INSERT INTO public.hosting_plans (
-  id, name, tier, category,
+  id, slug, name, tier, category,
   price_monthly_paise, price_annual_paise,
   price_monthly, price_annual,
   features, short_description,
@@ -243,6 +244,7 @@ INSERT INTO public.hosting_plans (
 VALUES
 ${rows}
 ON CONFLICT (id) DO UPDATE SET
+  slug                 = EXCLUDED.slug,
   name                 = EXCLUDED.name,
   tier                 = EXCLUDED.tier,
   category             = EXCLUDED.category,

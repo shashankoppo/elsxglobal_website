@@ -292,14 +292,14 @@ async function main() {
     }
 
     console.log('[harness] running invariant tests...');
-    // Avoid Windows `shell:true` splitting on spaces in the project path:
-    // write JSON under a short relative name and parse from cwd.
+    // Invoke vitest via node (no npx/shell) so Windows paths with spaces work.
     const jsonOutRel = '.harness-vitest-report.json';
     const jsonOut = path.join(ROOT, jsonOutRel);
+    const vitestEntry = path.join(ROOT, 'node_modules', 'vitest', 'vitest.mjs');
     const res = spawnSync(
-      process.platform === 'win32' ? 'npx.cmd' : 'npx',
+      process.execPath,
       [
-        'vitest',
+        vitestEntry,
         'run',
         'tests/invariants',
         'tests/helpers/testDbGuard.test.ts',
@@ -315,23 +315,28 @@ async function main() {
         env: { ...process.env, ...envBlock },
       }
     );
+    console.log(`[harness] vitest exit=${res.status} signal=${res.signal || ''} error=${res.error || ''}`);
 
     // Skip-guard: DB-guarded suites must not be empty or skipped
     try {
       const report = JSON.parse(fs.readFileSync(jsonOut, 'utf8'));
       const files = report?.testResults || report?.tests || [];
       // vitest JSON structure varies; also parse numPassed/numFailed/numSkipped
-      const skipped = report?.numSkippedTests ?? report?.skipped ?? 0;
-      const passed = report?.numPassedTests ?? report?.passed ?? 0;
-      const failed = report?.numFailedTests ?? report?.failed ?? 0;
-      const total = passed + failed + skipped;
+      const skipped = Number(report?.numSkippedTests ?? report?.skipped ?? 0);
+      const passed = Number(report?.numPassedTests ?? report?.passed ?? 0);
+      const failed = Number(report?.numFailedTests ?? report?.failed ?? 0);
+      const total = Number(report?.numTotalTests ?? passed + failed + skipped);
       console.log(`[harness] vitest JSON counts: passed=${passed} failed=${failed} skipped=${skipped} total=${total}`);
-      if (total === 0) {
+      if (total === 0 || passed + failed === 0) {
         console.error('[harness] SKIP-GUARD FAIL: 0 tests executed under TEST_DB_GUARD=1');
         process.exit(1);
       }
       if (skipped > 0) {
         console.error('[harness] SKIP-GUARD FAIL: skipped tests not allowed in DB-guarded suite');
+        process.exit(1);
+      }
+      if (failed > 0) {
+        console.error('[harness] SKIP-GUARD FAIL: failed tests in DB-guarded suite');
         process.exit(1);
       }
     } catch (e) {

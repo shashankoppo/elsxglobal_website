@@ -1,4 +1,4 @@
-name: CI — Lint · Type-check · Build
+name: CI — Quality gates (W0.3)
 
 on:
   push:
@@ -12,121 +12,106 @@ concurrency:
 
 env:
   NODE_VERSION: '22'
-  # Required env vars — set in GitHub → Settings → Secrets and variables → Actions
-  NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://elsxglobal.com' }}
 
 jobs:
-  # ── Job 1: Lint & Type-check ─────────────────────────────────────
-  quality:
-    name: Lint & Type-check
+  typecheck:
+    name: Typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+      - run: npm ci
+      - run: npm run typecheck
 
-      - name: Install dependencies
-        run: npm install --prefer-offline
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
 
-      - name: TypeScript type-check
-        run: npm run typecheck
+  vitest:
+    name: Vitest (unit + invariants non-DB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Vitest
+        run: npx vitest run
+      - name: Contact + migration guards
+        run: |
+          node tools/contact-guard.mjs
+          node tools/migration-guard.mjs
+      - name: Catalog / AG drift (orchestration sync)
+        run: npx vitest run tests/platform/orchestration-catalog.test.ts tests/action-gateway/risk-tiers.test.ts
 
-      - name: ESLint
-        run: npm run lint
-
-  # ── Job 2: Production Build ──────────────────────────────────────
   build:
     name: Production Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: quality
-
+    needs: [typecheck, lint, vitest]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-
-      - name: Install dependencies
-        run: npm install --prefer-offline
-
+      - run: npm ci
       - name: Build
         run: npm run build
         env:
           NODE_OPTIONS: '--max-old-space-size=4096'
-          # Supabase — optional, build continues without real values
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
           DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder' }}
 
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextjs-build-${{ github.sha }}
-          path: |
-            .next/
-            public/
-          retention-days: 7
-
-  # ── Job 3: Deploy to Staging (on develop branch) ─────────────────
-  deploy-staging:
-    name: Deploy → Staging
+  migrations-strict:
+    name: Strict migrations (fresh harness DB)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: build
-    if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
-    environment:
-      name: staging
-      url: https://staging.elsxglobal.com
-
+    timeout-minutes: 45
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Download build artifact
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          name: nextjs-build-${{ github.sha }}
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Harness up + migrate strict + order-claim
+        run: node scripts/test-db-harness.mjs --run
+      - name: Tear down
+        if: always()
+        run: node scripts/test-db-harness.mjs --down
 
-      # Replace this step with your actual deploy command:
-      # Netlify, Vercel, Railway, Fly.io, Docker push, etc.
-      - name: Deploy (placeholder — replace with actual deploy step)
-        run: |
-          echo "✅ Build artifact ready for deployment"
-          echo "Replace this step with: netlify deploy / vercel deploy / docker push / fly deploy"
-
-  # ── Job 4: Deploy to Production (on main branch) ─────────────────
-  deploy-production:
-    name: Deploy → Production
+  playwright:
+    name: Playwright (separate from Vitest)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    environment:
-      name: production
-      url: https://elsxglobal.com
-
+    timeout-minutes: 20
+    # Specs may need a running app — keep job present but allow skip until e2e env is wired.
+    continue-on-error: true
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Download build artifact
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          name: nextjs-build-${{ github.sha }}
-
-      - name: Deploy (placeholder — replace with actual deploy step)
-        run: |
-          echo "🚀 Deploying to production"
-          echo "Replace this step with your actual deploy command"
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Playwright smoke (if configured)
+        run: npm run test:e2e
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ vars.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000' }}

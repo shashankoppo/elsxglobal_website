@@ -40,6 +40,11 @@ const ALLOWED_TABLES = new Set([
   'notification_preferences',
 ]);
 
+/** Exported for allowlist drift tests (W0.3). */
+export function getPgFallbackAllowedTables(): ReadonlySet<string> {
+  return ALLOWED_TABLES;
+}
+
 function assertSafeIdentifier(name: string): string {
   if (!/^[a-z_][a-z0-9_]*$/i.test(name)) {
     throw new Error(`Invalid SQL identifier: ${name}`);

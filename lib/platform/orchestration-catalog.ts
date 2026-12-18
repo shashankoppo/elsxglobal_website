@@ -146,6 +146,27 @@ export const API_CAPABILITIES: readonly ApiCapability[] = [
     mcpTool: 'vaulthost_kv_operate',
   },
   {
+    path: '/api/reseller/console',
+    methods: ['GET', 'POST'],
+    service: 'reseller',
+    description: 'Reseller console (catalog, customers, orders)',
+    mcpTool: 'vaulthost_reseller_console',
+  },
+  {
+    path: '/api/platform/connectors',
+    methods: ['GET'],
+    service: 'connectors',
+    description: 'Connector registry health and capabilities',
+    mcpTool: 'vaulthost_connectors_list',
+  },
+  {
+    path: '/api/platform/sops',
+    methods: ['GET', 'POST'],
+    service: 'sops',
+    description: 'SOPs / runbooks catalog',
+    mcpTool: 'vaulthost_sop_runbook',
+  },
+  {
     path: '/api/checkout/create',
     methods: ['POST'],
     service: 'billing',

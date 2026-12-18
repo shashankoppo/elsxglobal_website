@@ -120,6 +120,22 @@ async function powerViaEngine(intent: ActionIntent, command: 'restart' | 'suspen
   return { success: true, command, serviceId, via: 'ProvisioningEngine' };
 }
 
+/** Tier-0 read — describe/get surface for AG risk-tier tests and MCP introspection. */
+registerIntentHandler('compute', 'describe', async (intent) => ({
+  success: true,
+  action: 'compute.describe',
+  resourceUri: intent.resourceUri,
+  parameters: intent.parameters,
+  note: 'Read-only describe; no hypervisor mutation',
+}));
+registerIntentHandler('compute', 'get', async (intent) => ({
+  success: true,
+  action: 'compute.get',
+  resourceUri: intent.resourceUri,
+  parameters: intent.parameters,
+  note: 'Read-only get; no hypervisor mutation',
+}));
+
 registerIntentHandler('compute', 'restart', (i) => powerViaEngine(i, 'restart'));
 registerIntentHandler('compute', 'suspend', (i) => powerViaEngine(i, 'suspend'));
 registerIntentHandler('compute', 'terminate', (i) => powerViaEngine(i, 'terminate'));

@@ -10,20 +10,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assertTestDbGuard } from '../helpers/testDbGuard';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
 
-type PgClient = {
-  query: (sql: string, params?: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }>;
-  end: () => Promise<void>;
-};
+import pg from 'pg';
 
-let client: PgClient;
+let client: pg.Client;
 let databaseUrl: string;
 let testUserId: string;
 
 async function connect() {
   databaseUrl = assertTestDbGuard();
-  const pg = await import('pg');
-  client = new pg.default.Client({ connectionString: databaseUrl }) as unknown as PgClient;
-  await (client as any).connect();
+  client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
 }
 
 async function ensureTestUser(): Promise<string> {

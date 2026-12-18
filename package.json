@@ -32,6 +32,7 @@
         "test:db-harness:down": "node scripts/test-db-harness.mjs --down",
         "test:invariants": "vitest run tests/invariants tests/helpers/testDbGuard.test.ts",
         "boundary-ratchet": "node tools/boundary-ratchet.mjs --check",
+        "service-role-ratchet": "node tools/service-role-ratchet.mjs --check",
         "depcruise": "depcruise app lib packages --config .dependency-cruiser.cjs",
         "depcruise:baseline": "depcruise app lib packages --config .dependency-cruiser.cjs --output-type baseline --output-to dependency-cruiser-known-violations.json",
         "depcruise:ci": "depcruise app lib packages --config .dependency-cruiser.cjs --ignore-known dependency-cruiser-known-violations.json",

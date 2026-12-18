@@ -1,8 +1,8 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
-import { getEnabledPortalNav, listAppStates, syncPlatformApps } from '@/lib/apps';
+import { createUserScopedClient } from '@/lib/supabase/server';
+import { getEnabledPortalNav, listAppStates } from '@/lib/apps';
 
 export async function GET(request: Request) {
   const supabase = createUserScopedClient();
@@ -12,11 +12,10 @@ export async function GET(request: Request) {
   }
   const persona = new URL(request.url).searchParams.get('persona') || undefined;
   try {
-    const admin = createServiceClient();
-    await syncPlatformApps(admin);
+    // W1.3: user-scoped reads (catalog sync remains admin/cron — see Discovered)
     const [nav, apps] = await Promise.all([
-      getEnabledPortalNav(admin, persona),
-      listAppStates(admin),
+      getEnabledPortalNav(supabase, persona),
+      listAppStates(supabase),
     ]);
     return NextResponse.json({
       data: {

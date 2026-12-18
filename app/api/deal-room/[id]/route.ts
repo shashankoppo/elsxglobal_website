@@ -27,17 +27,17 @@ export async function GET(_req: Request, ctx: Ctx) {
   }
 
   try {
-    const admin = createServiceClient();
-    const room = await getDealRoom(admin, id);
+    // W1.3: user-scoped read path (access check + RLS)
+    const room = await getDealRoom(supabase, id);
     if (!room) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const ok = await userCanAccessRoom(admin, room, auth.user.id, auth.user.email);
+    const ok = await userCanAccessRoom(supabase, room, auth.user.id, auth.user.email);
     if (!ok) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const [participants, documents, activity, ossBindings] = await Promise.all([
-      listParticipants(admin, room.id),
-      listDocuments(admin, room.id),
-      listDealActivity(admin, room.id),
-      listRoomBindings(admin, room.id),
+      listParticipants(supabase, room.id),
+      listDocuments(supabase, room.id),
+      listDealActivity(supabase, room.id),
+      listRoomBindings(supabase, room.id),
     ]);
 
     return NextResponse.json({

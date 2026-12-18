@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
 import { blockIfUnpaidCreate } from '@/lib/billing/entitlement';
 import { createCdnPolicy, listCdnPolicies } from '@/lib/edge';
 
@@ -9,8 +9,8 @@ export async function GET() {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const admin = createServiceClient();
-  const policies = await listCdnPolicies(admin, auth.user.id);
+  // W1.3: user-scoped client — RLS + explicit user_id filter (no service_role)
+  const policies = await listCdnPolicies(supabase, auth.user.id);
   return NextResponse.json({ data: { policies }, error: null });
 }
 
@@ -33,8 +33,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const admin = createServiceClient();
-    const policy = await createCdnPolicy(admin, {
+    const policy = await createCdnPolicy(supabase, {
       userId: auth.user.id,
       name: body.name,
       domain: body.domain,

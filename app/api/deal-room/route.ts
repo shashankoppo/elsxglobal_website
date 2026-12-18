@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
 import { createDealRoom, listDealRoomsForUser } from '@/lib/deal-room';
 import type { DealRoomKind } from '@/lib/deal-room';
 
@@ -12,8 +12,8 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    const admin = createServiceClient();
-    const rooms = await listDealRoomsForUser(admin, auth.user.id, auth.user.email);
+    // W1.3: user-scoped listing (RLS + owner/email filters inside helper)
+    const rooms = await listDealRoomsForUser(supabase, auth.user.id, auth.user.email);
     return NextResponse.json({ data: { rooms }, error: null });
   } catch {
     return NextResponse.json({ error: 'Unable to list deal rooms' }, { status: 500 });
@@ -44,8 +44,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const admin = createServiceClient();
-    const room = await createDealRoom(admin, {
+    const room = await createDealRoom(supabase, {
       title: body.title,
       summary: body.summary,
       kind: body.kind || 'general',
@@ -63,7 +62,7 @@ export async function POST(request: Request) {
 
     if (body.seed_claims || body.kind === 'investor') {
       const { seedClaimsPack } = await import('@/lib/deal-room');
-      await seedClaimsPack(admin, room.id, auth.user.id);
+      await seedClaimsPack(supabase, room.id, auth.user.id);
     }
 
     return NextResponse.json({ data: { room }, error: null });

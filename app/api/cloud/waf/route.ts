@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
 import { blockIfUnpaidCreate } from '@/lib/billing/entitlement';
 import { createWafPolicy, listWafPolicies } from '@/lib/edge';
 
@@ -9,8 +9,7 @@ export async function GET() {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const admin = createServiceClient();
-  const policies = await listWafPolicies(admin, auth.user.id);
+  const policies = await listWafPolicies(supabase, auth.user.id);
   return NextResponse.json({ data: { policies }, error: null });
 }
 
@@ -32,8 +31,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const admin = createServiceClient();
-    const policy = await createWafPolicy(admin, {
+    const policy = await createWafPolicy(supabase, {
       userId: auth.user.id,
       name: body.name,
       mode: body.mode,

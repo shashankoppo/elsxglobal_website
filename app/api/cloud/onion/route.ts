@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
 import { assertAppEnabled } from '@/lib/apps';
 import { blockIfUnpaidCreate } from '@/lib/billing/entitlement';
 import { getConnector } from '@/lib/modules/connectors';
@@ -11,11 +11,11 @@ export async function GET() {
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const admin = createServiceClient();
-  const blocked = await assertAppEnabled(admin, 'onion');
+  // W1.3: user-scoped for app gate + own onion_services rows
+  const blocked = await assertAppEnabled(supabase, 'onion');
   if (blocked) return blocked;
 
-  const { data } = await admin
+  const { data } = await supabase
     .from('onion_services')
     .select('*')
     .eq('user_id', auth.user.id)
@@ -29,8 +29,7 @@ export async function POST(request: Request) {
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const admin = createServiceClient();
-  const blocked = await assertAppEnabled(admin, 'onion');
+  const blocked = await assertAppEnabled(supabase, 'onion');
   if (blocked) return blocked;
 
   const unpaid = await blockIfUnpaidCreate(auth.user, 'create', { category: 'privacy' });
@@ -48,7 +47,7 @@ export async function POST(request: Request) {
   const health = connector ? await connector.healthcheck() : { ok: false };
   const status = health.ok ? 'provisioning' : 'pending_manual';
 
-  const { data, error: insErr } = await admin
+  const { data, error: insErr } = await supabase
     .from('onion_services')
     .insert({
       user_id: auth.user.id,

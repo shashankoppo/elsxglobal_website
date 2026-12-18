@@ -10,8 +10,8 @@ export async function GET() {
   if (error || !auth.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const admin = createServiceClient();
-  const installs = await listUserInstalls(admin, auth.user.id);
+  // W1.3: user-scoped install listing
+  const installs = await listUserInstalls(supabase, auth.user.id);
   return NextResponse.json({ data: { installs }, error: null });
 }
 

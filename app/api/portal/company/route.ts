@@ -10,8 +10,8 @@ export async function GET() {
   const { data, error } = await session.auth.getUser();
   if (error || !data.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const admin = createServiceClient();
-  const { data: seats } = await admin
+  // W1.3: own-account seats via user-scoped client (entity_id = caller)
+  const { data: seats } = await session
     .from('iam_bindings')
     .select('id, user_id, role, created_at')
     .eq('entity_type', 'customer')

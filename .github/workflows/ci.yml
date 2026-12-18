@@ -59,10 +59,11 @@ jobs:
         run: |
           node tools/contact-guard.mjs
           node tools/migration-guard.mjs
-      - name: Arch doc freshness + secondary boundary ratchet
+      - name: Arch doc freshness + secondary boundary + service-role ratchets
         run: |
           npm run arch-docs-freshness
           npm run boundary-ratchet
+          npm run service-role-ratchet
 
   boundary-depcruise:
     name: dependency-cruiser (ignore-known)

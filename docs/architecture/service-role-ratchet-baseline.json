@@ -1,0 +1,23 @@
+{
+  "generatedAt": "2026-12-18T21:48:01.951Z",
+  "count": 89,
+  "wave": "W1.3",
+  "note": "Ratchet baseline — CI fails if count increases. Lower only after verified conversions.",
+  "sample": [
+    "app/api/admin/lifecycle/route.ts:120",
+    "app/api/admin/lifecycle/route.ts:179",
+    "app/api/admin/route.ts:202",
+    "app/api/checkout/availability/route.ts:16",
+    "app/api/checkout/availability/route.ts:20",
+    "app/api/cloud/vps/route.ts:19",
+    "app/api/cloud/workers/route.ts:197",
+    "app/api/deal-room/[id]/route.ts:73",
+    "app/api/marketplace/installs/route.ts:33",
+    "app/api/partners/apply/route.ts:59",
+    "app/api/payments/create-charge/route.ts:28",
+    "app/api/platform/apps/route.ts:14",
+    "app/api/platform/apps/route.ts:37",
+    "app/api/platform/sops/route.ts:33",
+    "app/api/platform/sops/route.ts:80"
+  ]
+}

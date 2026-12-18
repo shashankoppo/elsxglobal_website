@@ -2,14 +2,19 @@
 /**
  * Wave 0.1 — Supabase-compatible DB test harness (A1).
  *
- * Brings up compose `db` + `auth` (digest-pinned via docker-compose.harness.yml),
+ * Brings up compose `db` + `auth` (+ `rest`) digest-pinned via docker-compose.harness.yml,
  * waits for health, runs scripts/migrate.mjs with MIGRATIONS_STRICT=true,
  * verifies auth.users / roles / claim_order_for_fulfillment, then either:
  *   --up     leave stack running and print env for tests
  *   --run    run vitest invariants with TEST_DB_GUARD=1 (default)
  *   --down   tear down harness volumes
+ *   --migrate-only  up + strict migrate + verify (no vitest); used by CI skip-guard path
  *
  * Never connects to production. Refuses if DATABASE_URL host is not local/compose.
+ *
+ * HONESTY: does NOT pre-record any migration as applied. Auth stubs run for real.
+ * Pre-step mirrors production: wait until GoTrue has created auth.users (compose auth
+ * healthy), then migrate — same ordering as Coolify (db → auth → app migrate).
  */
 
 import { spawnSync } from 'child_process';
@@ -38,8 +43,6 @@ const COMPOSE = [
 ];
 
 function run(cmd, args, opts = {}) {
-  // Never use shell:true for docker — on Windows it drops the `compose` subcommand
-  // and treats `-f` as a docker global flag.
   const res = spawnSync(cmd, args, {
     cwd: ROOT,
     stdio: 'inherit',
@@ -92,6 +95,37 @@ async function waitForPg(url, attempts = 60) {
   throw new Error('Postgres did not become ready in time');
 }
 
+/**
+ * Production mirror: Coolify waits for auth healthy before app migrate.
+ * GoTrue creates auth.users; we wait for that table before migrate.mjs.
+ */
+async function waitForAuthUsers(url, attempts = 90) {
+  const pg = await import('pg');
+  for (let i = 0; i < attempts; i++) {
+    const client = new pg.default.Client({ connectionString: url });
+    try {
+      await client.connect();
+      const res = await client.query(`
+        SELECT 1 FROM information_schema.tables
+        WHERE table_schema = 'auth' AND table_name = 'users'
+      `);
+      await client.end();
+      if (res.rowCount) {
+        console.log('[harness] auth.users present (GoTrue ready) — mirroring production boot order');
+        return;
+      }
+    } catch {
+      try {
+        await client.end();
+      } catch {
+        /* ignore */
+      }
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  throw new Error('auth.users not created by GoTrue in time — cannot mirror production migrate gate');
+}
+
 async function verifySchema(url) {
   const pg = await import('pg');
   const client = new pg.default.Client({ connectionString: url });
@@ -113,10 +147,38 @@ async function verifySchema(url) {
     );
     if (!rpc.rowCount) throw new Error('claim_order_for_fulfillment RPC missing after migrate');
 
-    console.log('[harness] schema OK: auth.users, roles (service_role/anon/authenticated), claim_order_for_fulfillment');
+    // Poison canary: ops/rollbacks must never be discovered or recorded as applied.
+    const poison = await client.query(`
+      SELECT version, name FROM public._supabase_migrations
+      WHERE name ILIKE '%rollback%' OR name ILIKE '%poison%' OR version LIKE 'poison%'
+    `);
+    if (poison.rowCount) {
+      throw new Error(`poison/rollback migration recorded: ${JSON.stringify(poison.rows)}`);
+    }
+
+    const applied = await client.query(
+      `SELECT COUNT(*)::int AS n FROM public._supabase_migrations`
+    );
+    console.log(
+      `[harness] schema OK: auth.users, roles, claim RPC; migrations recorded=${applied.rows[0].n}; poison canary absent`
+    );
   } finally {
     await client.end();
   }
+}
+
+async function reloadPostgrest(url) {
+  const pg = await import('pg');
+  const client = new pg.default.Client({ connectionString: url });
+  await client.connect();
+  try {
+    await client.query(`NOTIFY pgrst, 'reload schema'`);
+    console.log('[harness] NOTIFY pgrst reload schema (email_log / fulfillOrder PostgREST path)');
+  } finally {
+    await client.end();
+  }
+  // Brief settle for PostgREST schema cache
+  await new Promise((r) => setTimeout(r, 2000));
 }
 
 function printEnv() {
@@ -131,7 +193,6 @@ function printEnv() {
     SUPABASE_DB_URL: DATABASE_URL,
     POSTGRES_PASSWORD: HARNESS_PG_PASSWORD,
     JWT_SECRET: HARNESS_JWT,
-    // PostgREST published on host :54321 by docker-compose.harness.yml
     NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
     SUPABASE_URL: 'http://127.0.0.1:54321',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: anon,
@@ -149,12 +210,30 @@ function printEnv() {
   return envBlock;
 }
 
+function assertNoPoisonDiscovery() {
+  const rollbacksDir = path.join(ROOT, 'ops', 'rollbacks');
+  if (!fs.existsSync(rollbacksDir)) {
+    console.log('[harness] ops/rollbacks/ absent — poison canary N/A');
+    return;
+  }
+  // migrate.mjs only scans supabase/migrations — prove rollbacks are outside that path
+  const migrationsDir = path.join(ROOT, 'supabase', 'migrations');
+  const migFiles = fs.readdirSync(migrationsDir);
+  const leaked = migFiles.filter((f) => /rollback|poison/i.test(f));
+  if (leaked.length) {
+    console.error('[harness] poison/rollback files inside supabase/migrations:', leaked);
+    process.exit(1);
+  }
+  console.log('[harness] ops/rollbacks/ exists but is outside migrate scan path — OK');
+}
+
 async function up() {
   process.env.TEST_DB_GUARD = '1';
   assertGuard(DATABASE_URL);
+  assertNoPoisonDiscovery();
 
-  console.log('[harness] starting db + auth + rest (digest-pinned)...');
-  run(COMPOSE[0], [...COMPOSE.slice(1), 'up', '-d', '--build', 'db', 'auth', 'rest'], {
+  console.log('[harness] starting db + auth + rest + api-gw (digest-pinned; /rest/v1/ rewrite)...');
+  run(COMPOSE[0], [...COMPOSE.slice(1), 'up', '-d', '--build', 'db', 'auth', 'rest', 'api-gw'], {
     env: {
       POSTGRES_PASSWORD: HARNESS_PG_PASSWORD,
       JWT_SECRET: HARNESS_JWT,
@@ -163,45 +242,9 @@ async function up() {
 
   console.log('[harness] waiting for Postgres on', DATABASE_URL.replace(HARNESS_PG_PASSWORD, '***'));
   await waitForPg(DATABASE_URL);
+  await waitForAuthUsers(DATABASE_URL);
 
-  // Give GoTrue a moment to create auth schema
-  await new Promise((r) => setTimeout(r, 8000));
-
-  // GoTrue owns auth.*; the 000000…stubs migration ALTERs reserved roles / auth.users
-  // and fails under modern supabase/postgres even as postgres. When auth.users exists,
-  // record that stub as applied so migrate.mjs continues with business migrations.
-  {
-    const pg = await import('pg');
-    const client = new pg.default.Client({ connectionString: DATABASE_URL });
-    await client.connect();
-    try {
-      await client.query(`
-        CREATE TABLE IF NOT EXISTS public._supabase_migrations (
-          version VARCHAR(255) PRIMARY KEY,
-          name VARCHAR(255) NOT NULL,
-          applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-      `);
-      const authUsers = await client.query(`
-        SELECT 1 FROM information_schema.tables
-        WHERE table_schema = 'auth' AND table_name = 'users'
-      `);
-      if (authUsers.rowCount) {
-        await client.query(`
-          INSERT INTO public._supabase_migrations (version, name)
-          VALUES ('00000000000000', '00000000000000_supabase_auth_stubs.sql')
-          ON CONFLICT (version) DO NOTHING
-        `);
-        console.log('[harness] auth.users present — marked auth stubs migration applied');
-      } else {
-        console.warn('[harness] auth.users missing — GoTrue may still be booting');
-      }
-    } finally {
-      await client.end();
-    }
-  }
-
-  console.log('[harness] running migrations (MIGRATIONS_STRICT=true)...');
+  console.log('[harness] running migrations (MIGRATIONS_STRICT=true) — no pre-recorded versions...');
   run('node', ['scripts/migrate.mjs'], {
     env: {
       DATABASE_URL,
@@ -212,6 +255,18 @@ async function up() {
     },
   });
 
+  console.log('[harness] re-running migrations (must be no-op)...');
+  run('node', ['scripts/migrate.mjs'], {
+    env: {
+      DATABASE_URL,
+      MIGRATIONS_STRICT: 'true',
+      SKIP_MIGRATIONS: 'false',
+      POSTGRES_PASSWORD: HARNESS_PG_PASSWORD,
+      JWT_SECRET: HARNESS_JWT,
+    },
+  });
+
+  await reloadPostgrest(DATABASE_URL);
   await verifySchema(DATABASE_URL);
   return printEnv();
 }
@@ -229,28 +284,68 @@ async function main() {
     return;
   }
 
-  if (mode === '--up' || mode === '--run') {
+  if (mode === '--up' || mode === '--run' || mode === '--migrate-only') {
     const envBlock = await up();
-    if (mode === '--up') {
-      console.log('[harness] stack is up. Run: npm run test:invariants');
+    if (mode === '--up' || mode === '--migrate-only') {
+      console.log('[harness] stack is up (migrate-only/up).');
       return;
     }
 
     console.log('[harness] running invariant tests...');
+    // Avoid Windows `shell:true` splitting on spaces in the project path:
+    // write JSON under a short relative name and parse from cwd.
+    const jsonOutRel = '.harness-vitest-report.json';
+    const jsonOut = path.join(ROOT, jsonOutRel);
     const res = spawnSync(
-      'npx',
-      ['vitest', 'run', 'tests/invariants', 'tests/helpers/testDbGuard.test.ts'],
+      process.platform === 'win32' ? 'npx.cmd' : 'npx',
+      [
+        'vitest',
+        'run',
+        'tests/invariants',
+        'tests/helpers/testDbGuard.test.ts',
+        '--reporter=default',
+        '--reporter=json',
+        '--outputFile',
+        jsonOutRel,
+      ],
       {
         cwd: ROOT,
         stdio: 'inherit',
-        shell: true,
+        shell: false,
         env: { ...process.env, ...envBlock },
       }
     );
+
+    // Skip-guard: DB-guarded suites must not be empty or skipped
+    try {
+      const report = JSON.parse(fs.readFileSync(jsonOut, 'utf8'));
+      const files = report?.testResults || report?.tests || [];
+      // vitest JSON structure varies; also parse numPassed/numFailed/numSkipped
+      const skipped = report?.numSkippedTests ?? report?.skipped ?? 0;
+      const passed = report?.numPassedTests ?? report?.passed ?? 0;
+      const failed = report?.numFailedTests ?? report?.failed ?? 0;
+      const total = passed + failed + skipped;
+      console.log(`[harness] vitest JSON counts: passed=${passed} failed=${failed} skipped=${skipped} total=${total}`);
+      if (total === 0) {
+        console.error('[harness] SKIP-GUARD FAIL: 0 tests executed under TEST_DB_GUARD=1');
+        process.exit(1);
+      }
+      if (skipped > 0) {
+        console.error('[harness] SKIP-GUARD FAIL: skipped tests not allowed in DB-guarded suite');
+        process.exit(1);
+      }
+    } catch (e) {
+      console.warn('[harness] could not parse vitest JSON report:', e instanceof Error ? e.message : e);
+      if (res.status === 0) {
+        console.error('[harness] SKIP-GUARD FAIL: missing vitest JSON report');
+        process.exit(1);
+      }
+    }
+
     process.exit(res.status ?? 1);
   }
 
-  console.error('Usage: node scripts/test-db-harness.mjs [--run|--up|--down]');
+  console.error('Usage: node scripts/test-db-harness.mjs [--run|--up|--down|--migrate-only]');
   process.exit(2);
 }
 

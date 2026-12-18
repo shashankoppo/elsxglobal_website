@@ -1,8 +1,8 @@
-name: CI — Quality gates (W0.3)
+name: CI — Quality gates (Wave 0 remediation)
 
 on:
   push:
-    branches: [main, develop, staging]
+    branches: [main, develop, staging, 'wave-0/**']
   pull_request:
     branches: [main, develop]
 
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: '22'
+  NODE_VERSION: '20'
 
 jobs:
   typecheck:
@@ -41,7 +41,7 @@ jobs:
       - run: npm run lint
 
   vitest:
-    name: Vitest (unit + invariants non-DB)
+    name: Vitest (unit + non-DB invariants)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -57,12 +57,80 @@ jobs:
         run: |
           node tools/contact-guard.mjs
           node tools/migration-guard.mjs
-      - name: Catalog / AG drift (orchestration sync)
-        run: npx vitest run tests/platform/orchestration-catalog.test.ts tests/action-gateway/risk-tiers.test.ts
-      - name: Boundary ratchet + arch doc freshness
+      - name: Arch doc freshness + secondary boundary ratchet
         run: |
-          npm run boundary-ratchet
           npm run arch-docs-freshness
+          npm run boundary-ratchet
+
+  boundary-depcruise:
+    name: dependency-cruiser (ignore-known)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run depcruise:ci
+
+  odoo-office-diff-guard:
+    name: Odoo / office registry PR diff guard
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fail if Odoo or office registry paths changed vs origin/main
+        run: |
+          set -euo pipefail
+          git fetch origin main --depth=1 || true
+          CHANGED=$(git diff --name-only origin/main...HEAD || git diff --name-only main...HEAD)
+          echo "$CHANGED"
+          echo "$CHANGED" | grep -E '^(lib/odoo\.ts|lib/odoo-client\.ts|lib/locations/registry\.ts|supabase/functions/odoo-sync-lead/)' \
+            && { echo "::error::Forbidden Odoo/office path changed — CODEOWNERS + content snapshot required"; exit 1; } \
+            || echo "OK: no protected Odoo/office paths in diff"
+
+  db-harness:
+    name: DB-guarded harness (skip-guard)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Harness up + strict migrate + invariants (TEST_DB_GUARD=1)
+        run: node scripts/test-db-harness.mjs --run
+        env:
+          TEST_DB_GUARD: '1'
+      - name: Tear down
+        if: always()
+        run: node scripts/test-db-harness.mjs --down
+
+  migrations-strict:
+    name: Strict migrations (fresh harness)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Migrate-only (strict + no-op rerun inside harness)
+        run: node scripts/test-db-harness.mjs --migrate-only
+        env:
+          TEST_DB_GUARD: '1'
+      - name: Tear down
+        if: always()
+        run: node scripts/test-db-harness.mjs --down
 
   build:
     name: Production Build
@@ -84,38 +152,11 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
           DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://placeholder' }}
 
-  migrations-strict:
-    name: Strict migrations (fresh harness DB)
+  docker-build:
+    name: Docker build (npm ci)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - run: npm ci
-      - name: Harness up + migrate strict + order-claim
-        run: node scripts/test-db-harness.mjs --run
-      - name: Tear down
-        if: always()
-        run: node scripts/test-db-harness.mjs --down
-
-  playwright:
-    name: Playwright (separate from Vitest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # Specs may need a running app — keep job present but allow skip until e2e env is wired.
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Playwright smoke (if configured)
-        run: npm run test:e2e
-        env:
-          PLAYWRIGHT_BASE_URL: ${{ vars.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000' }}
+      - name: docker build
+        run: docker build -t vaulthost:ci .

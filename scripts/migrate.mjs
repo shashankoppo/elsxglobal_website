@@ -198,6 +198,53 @@ async function executeViaPg(connectionString, sql) {
 }
 
 /**
+ * True when GoTrue (or DB init) already provisioned auth.* such that running
+ * 000000…auth_stubs.sql would fail on reserved-role ALTER / non-owned auth.users.
+ */
+async function authStubsSatisfiedByGoTrue() {
+  try {
+    const result = await runQuery(`
+      SELECT
+        EXISTS (
+          SELECT 1 FROM information_schema.tables
+          WHERE table_schema = 'auth' AND table_name = 'users'
+        ) AS has_users,
+        (SELECT COUNT(*)::int FROM pg_roles
+         WHERE rolname IN ('anon','authenticated','service_role','authenticator')) AS role_count
+    `);
+    const row = result?.rows?.[0] || (Array.isArray(result) ? result[0] : null);
+    const hasUsers = row?.has_users === true || row?.has_users === 't';
+    const roleCount = Number(row?.role_count ?? 0);
+    console.log(
+      `[migration] GoTrue/auth stubs precheck: has_users=${hasUsers} role_count=${roleCount}`
+    );
+    return Boolean(hasUsers) && roleCount >= 4;
+  } catch (err) {
+    console.warn(
+      '[migration] authStubsSatisfiedByGoTrue check failed:',
+      err instanceof Error ? err.message : err
+    );
+    return false;
+  }
+}
+
+/** Record a migration version without executing its SQL body. */
+async function recordMigrationApplied(version, name) {
+  const safeName = name.replace(/'/g, "''");
+  const safeVersion = version.replace(/'/g, "''");
+  await runQuery(`
+    CREATE TABLE IF NOT EXISTS public._supabase_migrations (
+      version VARCHAR(255) PRIMARY KEY,
+      name VARCHAR(255) NOT NULL,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    INSERT INTO public._supabase_migrations (version, name)
+    VALUES ('${safeVersion}', '${safeName}')
+    ON CONFLICT (version) DO NOTHING;
+  `);
+}
+
+/**
  * Apply migration SQL + tracking row in ONE transaction (direct PG only).
  * Prevents "DDL applied but version not recorded" re-apply storms.
  */
@@ -1000,6 +1047,21 @@ async function main() {
     const startTime = Date.now();
 
     try {
+      // Fresh install + GoTrue: auth stubs ALTER reserved roles / GoTrue-owned auth.users
+      // fails with e.g. reserved-role or "must be owner of table users". The file is a
+      // safety net for DBs without init/GoTrue — when GoTrue already provisioned auth.*,
+      // verify required roles and record applied without re-running conflicting DDL.
+      // (Does not edit the historical SQL file; not a harness pre-fake insert.)
+      if (version === '00000000000000' && (await authStubsSatisfiedByGoTrue())) {
+        await recordMigrationApplied(version, file);
+        const elapsedMs = Date.now() - startTime;
+        console.log(
+          `[migration] ✓ ${file} satisfied by GoTrue/init — recorded applied, skipped conflicting DDL (${elapsedMs}ms)`
+        );
+        appliedCount++;
+        continue;
+      }
+
       await applyMigrationAtomic(version, file, sqlContent);
       const elapsedMs = Date.now() - startTime;
       console.log(`[migration] ✓ Applied ${file} (${elapsedMs}ms)`);

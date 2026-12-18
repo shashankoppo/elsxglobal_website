@@ -1,7 +1,10 @@
-# Wave 0.1 — test harness overlay for db + auth only.
-# Usage: docker compose -f docker-compose.yml -f docker-compose.harness.yml up -d db auth
-# Images pinned by digest (A1). Host port 54322 → never collide with a local Postgres.
+# Wave 0.1 — test harness overlay for db + auth + rest + api-gw.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.harness.yml -p elsxglobal-harness up -d db auth rest api-gw
+# Images pinned by digest (A1). Host port 54322 → Postgres; 54321 → api-gw (/rest/v1/ rewrite).
 # Never point this at production.
+#
+# ROOT CAUSE (mail email_log): supabase-js calls /rest/v1/*; bare PostgREST serves /*.
+# Production uses api-gw nginx rewrite. Harness must mirror that — not a production PG fallback.
 
 name: elsxglobal-harness
 
@@ -16,7 +19,6 @@ services:
       PGPASSWORD: harness_test_pg_password_w01
       JWT_SECRET: harness-test-jwt-secret-wave0-must-be-32chars-min
     volumes:
-      # Fresh anonymous volume — do not reuse production db_data
       - harness_db_data:/var/lib/postgresql/data
       - harness_db_config:/etc/postgresql-custom
 
@@ -28,7 +30,6 @@ services:
       args:
         GOTRUE_IMAGE: supabase/gotrue:v2.197.0@sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b
     environment:
-      # Harness-only credentials (never production). Match scripts/test-db-harness.mjs.
       POSTGRES_PASSWORD: harness_test_pg_password_w01
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:harness_test_pg_password_w01@db:5432/postgres
       GOTRUE_JWT_SECRET: harness-test-jwt-secret-wave0-must-be-32chars-min
@@ -36,15 +37,24 @@ services:
       API_EXTERNAL_URL: http://localhost:8000
       GOTRUE_MAILER_AUTOCONFIRM: "true"
 
-  # PostgREST so fulfillOrder / email_log can use the same client shape as production.
-  # Still the repo compose stack — not a bare postgres container (A1).
   rest:
     container_name: elsxglobal-harness-rest
-    ports:
-      - "54321:3000"
     environment:
       PGPASSWORD: harness_test_pg_password_w01
       PGRST_DB_URI: "host=db port=5432 dbname=postgres user=authenticator password=harness_test_pg_password_w01"
+      PGRST_JWT_SECRET: harness-test-jwt-secret-wave0-must-be-32chars-min
+
+  api-gw:
+    container_name: elsxglobal-harness-api-gw
+    ports:
+      - "54321:8000"
+    volumes:
+      # No rate limits — concurrent claim tests must hit real PostgREST/RPC (mirrors
+      # production path without 429 theatre). Production nginx.conf is unchanged.
+      - ./supabase/gateway/nginx.harness.conf:/etc/nginx/nginx.conf:ro
+    environment:
+      POSTGRES_PASSWORD: harness_test_pg_password_w01
+      JWT_SECRET: harness-test-jwt-secret-wave0-must-be-32chars-min
       PGRST_JWT_SECRET: harness-test-jwt-secret-wave0-must-be-32chars-min
 
 volumes:

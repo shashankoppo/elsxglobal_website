@@ -28,9 +28,9 @@ ENV NODE_OPTIONS="--max-old-space-size=4096"
 COPY package.json package-lock.json ./
 COPY packages/contracts/package.json ./packages/contracts/package.json
 COPY packages/platform-kit/package.json ./packages/platform-kit/package.json
-# Prefer lockfile-faithful install. `npm ci` fails on optional platform-specific
-# lock entries missing across Win→Linux; npm install still honors the lockfile.
-RUN npm install --include=dev --prefer-offline --no-audit
+# Lockfile-faithful install (must match CI). If this fails, regenerate lockfile
+# inside the same Node image tag: docker run --rm -v "$PWD":/app -w /app node:20-slim npm install --package-lock-only
+RUN npm ci --include=dev
 
 # Copy workspace sources before build (transpilePackages)
 COPY packages ./packages

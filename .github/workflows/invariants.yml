@@ -1,46 +1,12 @@
-name: Invariants + DB harness (W0.1)
+name: Invariants + DB harness (merged into CI)
 
+# Kept as a thin alias so existing branch-protection references do not 404.
+# Canonical jobs live in ci.yml (db-harness + odoo-office-diff-guard).
 on:
-  pull_request:
-    branches: [main, develop]
-  push:
-    branches: [main, develop]
-
-concurrency:
-  group: invariants-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  NODE_VERSION: '22'
+  workflow_dispatch:
 
 jobs:
-  unit-invariants:
-    name: Pricing + forbidden-edits + DB guard
+  redirect-note:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - run: npm ci
-      - name: Unit invariants (no Docker)
-        run: npx vitest run tests/invariants/pricing.test.ts tests/invariants/forbidden-edits.test.ts tests/helpers/testDbGuard.test.ts
-
-  db-harness-invariants:
-    name: Order-claim against compose db+auth
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - run: npm ci
-      - name: Start harness + migrate + order-claim invariants
-        run: node scripts/test-db-harness.mjs --run
-      - name: Tear down harness
-        if: always()
-        run: node scripts/test-db-harness.mjs --down
+      - run: echo "Use CI — Quality gates (db-harness job). This workflow is dispatch-only."

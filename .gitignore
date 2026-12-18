@@ -47,3 +47,6 @@ supabase/.temp/
 
 .harness.env
 
+
+.harness-vitest-report.json
+

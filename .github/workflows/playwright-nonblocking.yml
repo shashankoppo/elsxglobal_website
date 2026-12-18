@@ -1,0 +1,31 @@
+# NON-BLOCKING — scheduled / manual Playwright smoke.
+# Not a required check. Do not add continue-on-error to blocking CI gates;
+# this workflow is intentionally separate from CI — Quality gates.
+name: Playwright (non-blocking, scheduled/manual)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+
+concurrency:
+  group: playwright-nonblocking-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playwright:
+    name: Playwright smoke (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Playwright smoke
+        run: npm run test:e2e
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ vars.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000' }}

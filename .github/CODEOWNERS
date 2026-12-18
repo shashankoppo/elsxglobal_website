@@ -11,5 +11,8 @@
 # CI workflows
 /.github/workflows/ @shashankoppo
 
-# Protected Odoo marketing host export
-/lib/integrations/odoo-marketing-host.ts @shashankoppo
+# Protected Odoo + office registry (content-snapshot + PR path diff guard)
+/lib/odoo.ts @shashankoppo
+/lib/odoo-client.ts @shashankoppo
+/lib/locations/registry.ts @shashankoppo
+/supabase/functions/odoo-sync-lead/ @shashankoppo

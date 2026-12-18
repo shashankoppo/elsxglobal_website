@@ -167,9 +167,11 @@ export async function fulfillOrder(
       if (claimErr) {
         claimErrorMsg = claimErr.message;
         console.warn('[fulfillOrder] RPC claim error:', claimErr.message);
-      } else if (claimed && !Array.isArray(claimed)) {
+      } else if (claimed && !Array.isArray(claimed) && claimed.id) {
+        // PostgREST may surface a SQL NULL composite as `{ id: null, ... }` (truthy).
+        // Only a real claimed row (non-null id) is a winner — do not change RPC semantics.
         order = claimed;
-      } else if (Array.isArray(claimed) && claimed[0]) {
+      } else if (Array.isArray(claimed) && claimed[0]?.id) {
         order = claimed[0];
       }
     } catch (e: any) {

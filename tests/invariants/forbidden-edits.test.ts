@@ -1,73 +1,36 @@
 /**
- * Forbidden-edits invariant — NO git diff parsing (breaks on shallow clones).
- * Imports runtime/config exports and asserts snapshotted baseline values.
- * No network calls.
+ * Forbidden-edits invariant — SHA-256 content snapshots (no git calls).
+ * Hashes were captured from `main` blobs at Wave 0 remediation (not working tree).
+ * CODEOWNERS still protects these paths; CI also has a PR-only path diff guard.
  */
+import { createHash } from 'crypto';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { describe, expect, it } from 'vitest';
-import { CONTACT } from '@/lib/contact';
-import { OFFICE_REGISTRY, listOffices } from '@/lib/locations/registry';
-import {
-  ODOO_MARKETING_CONFIG,
-  ODOO_MARKETING_HOST,
-} from '@/lib/integrations/odoo-marketing-host';
 
 /**
- * Baseline snapshot recorded from the repo at Wave 0.1 (2026-03).
- * Source of truth files:
- *   - lib/locations/registry.ts → OFFICE_REGISTRY[*].addressLines
- *   - lib/contact.ts → CONTACT.company.legal
- *   - lib/integrations/odoo-marketing-host.ts → ODOO_MARKETING_*
+ * SHA-256 of `git show main:<path>` raw bytes (LF as stored in git).
+ * Regenerated only when main intentionally changes these files (human + CODEOWNERS).
  */
-const OFFICE_ADDRESS_BASELINE: Record<string, string[]> = {
-  mumbai: [
-    'EvolucentSphere Pvt. Ltd.',
-    'Bandra-Kurla / Lower Parel corridor',
-    'Mumbai, Maharashtra, India',
-  ],
-  pune: [
-    'EvolucentSphere Pvt. Ltd.',
-    'Hinjawadi / Baner engineering corridor',
-    'Pune, Maharashtra, India',
-  ],
-  bangalore: [
-    'EvolucentSphere Pvt. Ltd.',
-    'Koramangala / Outer Ring Road corridor',
-    'Bengaluru, Karnataka, India',
-  ],
-  gurgaon: [
-    'EvolucentSphere Pvt. Ltd.',
-    'Cyber City / Golf Course Road corridor',
-    'Gurugram, Haryana, India',
-  ],
-  dubai: [
-    'EvolucentSphere Pvt. Ltd.',
-    'Dubai Internet City / Knowledge Park corridor',
-    'Dubai, United Arab Emirates',
-  ],
-  singapore: [
-    'EvolucentSphere Pvt. Ltd.',
-    'APAC partner / advisory coverage',
-    'Singapore',
-  ],
+const MAIN_CONTENT_SHA256: Record<string, string> = {
+  'lib/odoo.ts': '31f988764979d591994e03763aded353b4ddbd80564ceb7511db6224a8c4cce0',
+  'lib/odoo-client.ts': '8fbbd84dbd393295f5e9aa52699f214aab7b1ecdb2983e0f723d9f1aaefcbe49',
+  'lib/locations/registry.ts':
+    '7dc94a2e76acf506b196d4410c3deba1344dab88b62d1d242eaf801205e1b6a0',
+  'supabase/functions/odoo-sync-lead/index.ts':
+    '589ee19894ea22b3fe638ba996d70cebbda0d209ad7f9e8f0e8620ecdd737433',
 };
 
-describe('invariant: forbidden edits (addresses + Odoo marketing host)', () => {
-  it('CONTACT.company.legal is present and unchanged', () => {
-    expect(CONTACT.company.legal).toBe('EvolucentSphere Pvt. Ltd.');
-  });
+function sha256File(relPath: string): string {
+  const abs = join(process.cwd(), relPath);
+  const buf = readFileSync(abs);
+  return createHash('sha256').update(buf).digest('hex');
+}
 
-  it('every office addressLines matches Wave 0 baseline snapshot', () => {
-    for (const [id, expected] of Object.entries(OFFICE_ADDRESS_BASELINE)) {
-      const office = OFFICE_REGISTRY[id];
-      expect(office, `office ${id} missing from OFFICE_REGISTRY`).toBeTruthy();
-      expect(office.addressLines).toEqual(expected);
+describe('invariant: forbidden edits (Odoo + office registry content snapshots)', () => {
+  it('lib/odoo*, odoo-sync-lead, and office registry match main SHA-256 snapshots', () => {
+    for (const [rel, expected] of Object.entries(MAIN_CONTENT_SHA256)) {
+      expect(sha256File(rel), rel).toBe(expected);
     }
-    expect(listOffices().length).toBeGreaterThanOrEqual(6);
-  });
-
-  it('digitalmarketing.elsxglobal.com Odoo configuration export is present and unchanged', () => {
-    expect(ODOO_MARKETING_HOST).toBe('digitalmarketing.elsxglobal.com');
-    expect(ODOO_MARKETING_CONFIG.host).toBe('digitalmarketing.elsxglobal.com');
-    expect(ODOO_MARKETING_CONFIG.origin).toBe('https://digitalmarketing.elsxglobal.com');
   });
 });

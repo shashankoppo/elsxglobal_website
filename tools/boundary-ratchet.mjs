@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
- * W0.4 — dependency boundary ratchet (no behavior change).
- * Counts cross-module import smells; CI fails if count increases vs baseline.
+ * W0.4 — SECONDARY boundary ratchet (count-based).
+ * Primary gate: `npm run depcruise:ci` (dependency-cruiser + known-violations baseline).
+ * This script remains as a secondary smell-count ratchet only — do not treat it as
+ * the sole architecture boundary enforcer.
  *
  * Rule (Wave 1 target): modules may only import packages/contracts + platform-kit.
  * Today the monolith violates everything — we only ratchet the count down.

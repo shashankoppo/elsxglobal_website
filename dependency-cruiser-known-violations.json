@@ -1,0 +1,347 @@
+[
+  {
+    "type": "dependency",
+    "from": "lib/modules/intelligence/handlerRegistry.ts",
+    "to": "lib/modules/connectors/index.ts",
+    "rule": {
+      "severity": "error",
+      "name": "modules-no-cross-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "lib/modules/orchestration/postClaimWorker.ts",
+    "to": "lib/modules/billing/orders.ts",
+    "rule": {
+      "severity": "error",
+      "name": "modules-no-cross-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "lib/modules/orchestration/postClaimWorker.ts",
+    "to": "lib/modules/reseller/ledger.ts",
+    "rule": {
+      "severity": "error",
+      "name": "modules-no-cross-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "lib/modules/orchestration/postClaimWorker.ts",
+    "to": "lib/modules/reseller/service.ts",
+    "rule": {
+      "severity": "error",
+      "name": "modules-no-cross-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "lib/modules/orchestration/postClaimWorker.ts",
+    "to": "lib/modules/reseller/webhooks.ts",
+    "rule": {
+      "severity": "error",
+      "name": "modules-no-cross-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "lib/modules/reseller/service.ts",
+    "to": "lib/modules/billing/orders.ts",
+    "rule": {
+      "severity": "error",
+      "name": "modules-no-cross-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "lib/modules/reseller/service.ts",
+    "to": "lib/modules/billing/services.ts",
+    "rule": {
+      "severity": "error",
+      "name": "modules-no-cross-import"
+    }
+  },
+  {
+    "type": "cycle",
+    "from": "lib/i18n/index.ts",
+    "to": "lib/i18n/localeCookie.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/i18n/localeCookie.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-webpack",
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "lib/i18n/index.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-webpack",
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "lib/provisioning/cyberpanel.ts",
+    "to": "lib/provisioning/index.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/provisioning/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/provisioning/cyberpanel.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "lib/provisioning/hestiacp.ts",
+    "to": "lib/provisioning/index.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/provisioning/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/provisioning/hestiacp.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "lib/provisioning/index.ts",
+    "to": "lib/provisioning/ProvisioningEngine.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/provisioning/ProvisioningEngine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/provisioning/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "lib/provisioning/index.ts",
+    "to": "lib/provisioning/proxmox.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/provisioning/proxmox.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "lib/provisioning/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "lib/provisioning/index.ts",
+    "to": "lib/provisioning/pterodactyl.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/provisioning/pterodactyl.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "lib/provisioning/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "lib/provisioning/ProvisioningEngine.ts",
+    "to": "lib/provisioning/cyberpanel.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/provisioning/cyberpanel.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/provisioning/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/provisioning/ProvisioningEngine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "lib/provisioning/ProvisioningEngine.ts",
+    "to": "lib/provisioning/hestiacp.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/provisioning/hestiacp.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/provisioning/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/provisioning/ProvisioningEngine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "lib/provisioning/ProvisioningEngine.ts",
+    "to": "lib/provisioning/proxmox.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/provisioning/proxmox.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/provisioning/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/provisioning/ProvisioningEngine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "lib/provisioning/ProvisioningEngine.ts",
+    "to": "lib/provisioning/pterodactyl.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/provisioning/pterodactyl.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/provisioning/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/provisioning/ProvisioningEngine.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  }
+]

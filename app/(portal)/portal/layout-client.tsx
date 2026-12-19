@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type CSSProperties } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase';
@@ -57,6 +57,15 @@ const operationsNav = [
   { href: '/portal/access', label: 'Access', icon: Shield },
 ];
 
+type PortalBrand = {
+  source: string;
+  display_name: string;
+  logo_url: string | null;
+  primary_color: string | null;
+  support_email: string;
+  tagline: string | null;
+};
+
 export function PortalLayoutClient({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -64,15 +73,45 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [user, setUser] = useState<{ email: string } | null>(null);
   const [search, setSearch] = useState('');
+  const [brand, setBrand] = useState<PortalBrand | null>(null);
 
   useEffect(() => {
     const init = async () => {
       const supabase = createClient();
       const { data } = await supabase.auth.getUser();
       if (data.user) setUser({ email: data.user.email || '' });
+      try {
+        const res = await fetch('/api/portal/brand');
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data?.brand) setBrand(json.data.brand as PortalBrand);
+        }
+      } catch {
+        /* keep platform chrome */
+      }
     };
     init();
   }, []);
+
+  const brandName = brand?.display_name || 'ELSxGlobal';
+  const brandStyle: CSSProperties | undefined = brand?.primary_color
+    ? ({ ['--brand-accent']: brand.primary_color } as CSSProperties)
+    : undefined;
+
+  function BrandMark({ className }: { className?: string }) {
+    if (brand?.logo_url) {
+      return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={brand.logo_url}
+          alt={brandName}
+          className={className || 'h-8 w-auto shrink-0'}
+          draggable={false}
+        />
+      );
+    }
+    return <Logo className={className} />;
+  }
 
   const handleSignOut = async () => {
     await createClient().auth.signOut();
@@ -90,7 +129,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background" style={brandStyle}>
       {/* Mobile header */}
       <div className="lg:hidden flex items-center justify-between px-4 h-16 border-b border-border bg-background/90 backdrop-blur sticky top-0 z-50">
         <div className="flex items-center gap-3">
@@ -102,8 +141,8 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
             {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
           <Link href="/portal" className="inline-flex items-center gap-2">
-            <Logo className="h-7 w-7" />
-            <span className="font-semibold text-sm">Portal</span>
+            <BrandMark className="h-7 w-7" />
+            <span className="font-semibold text-sm truncate max-w-[9rem]">{brandName}</span>
           </Link>
         </div>
 
@@ -137,7 +176,16 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
           <div className="fixed right-4 sm:right-6 lg:right-8 top-16 mt-2 w-56 liquid-glass-strong rounded-2xl p-2 z-50 shadow-2xl bg-ink-surface/98 border border-hairline animate-fade-in">
             <div className="px-3 py-2 border-b border-border mb-2">
               <p className="text-sm font-medium truncate">{user?.email || 'User'}</p>
-              <p className="text-xs text-muted-foreground">Customer Portal</p>
+              <p className="text-xs text-muted-foreground truncate">
+                {brand?.source && brand.source !== 'platform'
+                  ? brand.tagline || `${brandName} portal`
+                  : 'Customer Portal'}
+              </p>
+              {brand?.support_email && brand.source !== 'platform' && (
+                <p className="text-[10px] text-muted-foreground truncate mt-0.5">
+                  {brand.support_email}
+                </p>
+              )}
             </div>
             <Link href="/portal/profile" onClick={() => setUserMenuOpen(false)} className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors">
               <User className="h-4 w-4" />Profile
@@ -161,10 +209,26 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
         {/* Sidebar */}
         <aside className={`fixed lg:sticky top-16 lg:top-0 left-0 h-[calc(100dvh-4rem)] lg:h-screen w-64 max-w-[85vw] border-r border-border bg-background/95 lg:bg-muted/20 backdrop-blur lg:backdrop-blur-none z-40 transition-transform flex flex-col ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
           <div className="p-6 hidden lg:block">
-            <Link href="/portal" className="inline-flex items-center gap-2.5">
-              <Logo className="h-8 w-8" />
-              <span className="font-semibold">ELS<span className="text-primary">x</span>Global</span>
+            <Link href="/portal" className="inline-flex items-center gap-2.5 min-w-0">
+              <BrandMark className="h-8 w-8" />
+              {brand?.logo_url ? (
+                <span className="font-semibold truncate">{brandName}</span>
+              ) : brand?.source && brand.source !== 'platform' ? (
+                <span
+                  className="font-semibold truncate"
+                  style={brand.primary_color ? { color: brand.primary_color } : undefined}
+                >
+                  {brandName}
+                </span>
+              ) : (
+                <span className="font-semibold">
+                  ELS<span className="text-primary">x</span>Global
+                </span>
+              )}
             </Link>
+            {brand?.tagline && brand.source !== 'platform' && (
+              <p className="text-[11px] text-muted-foreground mt-2 line-clamp-2">{brand.tagline}</p>
+            )}
           </div>
 
           <div className="px-4 mb-3 hidden lg:block">

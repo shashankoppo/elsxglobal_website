@@ -4,6 +4,10 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getListingBySlug } from '@/lib/marketplace/catalog';
+import {
+  enableFailedMessage,
+  entitlementRequiredMessage,
+} from '@/lib/marketplace/honesty';
 import type { MarketplaceInstall, MarketplaceListing } from '@/lib/marketplace/types';
 import { getPlan } from '@/lib/platform/plan-registry';
 
@@ -53,7 +57,7 @@ export async function installListing(
     if (!entitled) {
       return {
         ok: false,
-        error: `Purchase ${listing.plan_id} before installing this app.`,
+        error: entitlementRequiredMessage(listing.plan_id),
         checkoutHint: `/vaulthost/pricing?plan=${encodeURIComponent(listing.plan_id)}`,
         status: 402,
       };
@@ -95,7 +99,7 @@ export async function installListing(
 
   if (error || !data) {
     console.warn('[marketplace.install]', error?.message);
-    return { ok: false, error: 'Install failed. Try again after redeploy.', status: 500 };
+    return { ok: false, error: enableFailedMessage(), status: 500 };
   }
 
   return { ok: true, install: data as MarketplaceInstall };

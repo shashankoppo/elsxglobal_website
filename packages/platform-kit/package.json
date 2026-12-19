@@ -8,6 +8,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@vaulthost/contracts": "0.1.0"
+    "@vaulthost/contracts": "*"
   }
 }

@@ -202,7 +202,7 @@ export async function listUserInstallsEnriched(
         | null;
       const listing = Array.isArray(listingJoin) ? listingJoin[0] || null : listingJoin;
       const { marketplace_listings: _join, ...rest } = row;
-      return { ...(rest as MarketplaceInstall), listing: listing || null };
+      return { ...(rest as unknown as MarketplaceInstall), listing: listing || null };
     });
   }
 

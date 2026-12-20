@@ -20,6 +20,7 @@ export default function DNSManagementPage() {
   const [gatewayModalOpen, setGatewayModalOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
   const [pendingRecord, setPendingRecord] = useState<any>(null);
+  const [formError, setFormError] = useState('');
 
   // Sync records from real API
   useEffect(() => {
@@ -79,11 +80,11 @@ export default function DNSManagementPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.error) {
-        setGatewayResult({
-          status: 'failed',
-          message: data.error?.message || data.error || 'Create failed',
-        } as ActionExecutionResult);
-        setGatewayModalOpen(true);
+        const msg =
+          (typeof data.error === 'object' && data.error?.message) ||
+          (typeof data.error === 'string' ? data.error : null) ||
+          'Create failed';
+        setFormError(String(msg));
         return;
       }
       if (data.data?.gateway && data.data.gateway.status !== 'executed') {
@@ -91,12 +92,13 @@ export default function DNSManagementPage() {
         setGatewayModalOpen(true);
         return;
       }
+      setFormError('');
       setShowAddModal(false);
       setNewName('');
       setNewContent('');
       await reloadRecords();
     } catch {
-      setShowAddModal(false);
+      setFormError('Create failed');
     }
   };
 
@@ -241,7 +243,10 @@ export default function DNSManagementPage() {
           </div>
           
           <button
-            onClick={() => setShowAddModal(!showAddModal)}
+            onClick={() => {
+              setFormError('');
+              setShowAddModal(!showAddModal);
+            }}
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
           >
             {showAddModal ? 'Cancel' : <><Plus className="h-3.5 w-3.5" /> Add Record</>}
@@ -256,6 +261,9 @@ export default function DNSManagementPage() {
             </h3>
             
             <form onSubmit={handleAddRecord} className="space-y-4">
+              {formError ? (
+                <p className="text-sm text-red-400" role="alert">{formError}</p>
+              ) : null}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div>
                   <label className="text-[11px] font-semibold text-text-secondary-v4 block mb-1 uppercase tracking-wider">Type</label>

@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, Send, Clock, AlertCircle, Loader2, MessageSquare } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import { fadeUp, stagger } from '@/lib/animations';
+import { computeSlaClock, formatSlaBadge } from '@/lib/support/sla';
 
 export default function TicketDetailPage() {
   const params = useParams();
@@ -191,9 +192,34 @@ export default function TicketDetailPage() {
               </span>
             </div>
           </div>
-          <span className={`px-3 py-1 text-xs font-bold uppercase rounded-full border ${getStatusBadge(ticket.status)}`}>
-            {(ticket.status || 'open').replace('_', ' ')}
-          </span>
+          <div className="flex flex-col items-end gap-2">
+            <span className={`px-3 py-1 text-xs font-bold uppercase rounded-full border ${getStatusBadge(ticket.status)}`}>
+              {(ticket.status || 'open').replace('_', ' ')}
+            </span>
+            {(() => {
+              const clock = computeSlaClock({
+                priority: ticket.priority,
+                created_at: ticket.created_at,
+                first_response_at: ticket.first_response_at,
+                resolved_at: ticket.resolved_at,
+              });
+              return (
+                <span
+                  className={`px-2 py-0.5 text-[10px] font-mono rounded border ${
+                    clock.firstResponseBreached
+                      ? 'border-red-500/40 text-red-400'
+                      : 'border-hairline text-text-muted-v4'
+                  }`}
+                  title="Internal first-response target — not a marketed SLA guarantee"
+                >
+                  {formatSlaBadge(clock)}
+                  {clock.firstResponseDueAt
+                    ? ` · due ${new Date(clock.firstResponseDueAt).toLocaleString()}`
+                    : ''}
+                </span>
+              );
+            })()}
+          </div>
         </div>
         <div className="text-sm text-text-secondary-v4 whitespace-pre-wrap leading-relaxed bg-ink-surface-2 p-4 rounded-xl border border-hairline">
           {ticket.message || ticket.description || 'No initial description provided.'}

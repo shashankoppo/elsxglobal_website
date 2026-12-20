@@ -2,156 +2,107 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
-import { createServerClient } from '@/lib/supabase/server';
+import { createServerClient, createServiceClient } from '@/lib/supabase/server';
 import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import { LiteLLMClient } from '@/lib/ai/litellm';
 import { modelChain } from '@/lib/ai/router';
 
-export interface AIProvider {
+export interface AIProviderStatus {
   id: string;
   name: string;
-  defaultModel: string;
+  status: 'operational' | 'degraded' | 'unavailable';
   availableModels: string[];
-  status: 'operational' | 'degraded' | 'maintenance';
-  spend24h: number;
-  rateLimitTpm: string;
-  rateLimitRpm: string;
-  cacheHitRate: number;
-  p95LatencyMs: number;
+  note: string;
 }
-
-export interface CacheEntry {
-  hash: string;
-  promptPreview: string;
-  responsePreview: string;
-  model: string;
-  tokensSaved: number;
-  costSavedUsd: number;
-  timestamp: string;
-}
-
-const DEFAULT_PROVIDERS: AIProvider[] = [
-  {
-    id: 'openai',
-    name: 'OpenAI',
-    defaultModel: 'gpt-4o',
-    availableModels: ['gpt-4o', 'gpt-4o-mini', 'o1-preview'],
-    status: 'operational',
-    spend24h: 0,
-    rateLimitTpm: '2,500,000 TPM',
-    rateLimitRpm: '10,000 RPM',
-    cacheHitRate: 0,
-    p95LatencyMs: 420,
-  },
-  {
-    id: 'anthropic',
-    name: 'Anthropic',
-    defaultModel: 'claude-3-5-sonnet',
-    availableModels: ['claude-3-5-sonnet', 'claude-3-opus', 'claude-3-haiku'],
-    status: 'operational',
-    spend24h: 0,
-    rateLimitTpm: '1,200,000 TPM',
-    rateLimitRpm: '4,000 RPM',
-    cacheHitRate: 0,
-    p95LatencyMs: 580,
-  },
-  {
-    id: 'google',
-    name: 'Google Vertex AI',
-    defaultModel: 'gemini-2.0-flash',
-    availableModels: ['gemini-2.0-flash', 'gemini-1.5-pro'],
-    status: 'operational',
-    spend24h: 0,
-    rateLimitTpm: '4,000,000 TPM',
-    rateLimitRpm: '15,000 RPM',
-    cacheHitRate: 0,
-    p95LatencyMs: 290,
-  },
-  {
-    id: 'groq',
-    name: 'Groq LPU',
-    defaultModel: 'llama-3.3-70b',
-    availableModels: ['llama-3.3-70b', 'mixtral-8x7b-32768'],
-    status: 'operational',
-    spend24h: 0,
-    rateLimitTpm: '10,000,000 TPM',
-    rateLimitRpm: '30,000 RPM',
-    cacheHitRate: 0,
-    p95LatencyMs: 85,
-  },
-];
-
-let semanticCache: CacheEntry[] = [];
-let providersLive = false;
 
 export async function GET() {
   try {
     const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const {
+      data: { user },
+    } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
 
     if (!user) {
       return err('UNAUTHORIZED', 'Authentication required to access AI Gateway', { status: 401 });
     }
 
-    let providers: AIProvider[] = DEFAULT_PROVIDERS.map((p) => ({
-      ...p,
-      status: 'degraded',
-      rateLimitTpm: 'not measured',
-      rateLimitRpm: 'not measured',
-      p95LatencyMs: 0,
-    }));
-    providersLive = false;
+    let providersLive = false;
+    let models: string[] = [];
+    let proxyNote = 'LiteLLM proxy not reached. Set LITELLM_BASE_URL and LITELLM_MASTER_KEY in Admin → Provisioning.';
+
     try {
       const litellm = new LiteLLMClient();
       const modelsRes = await litellm.listModels();
       if (modelsRes.success && Array.isArray(modelsRes.data) && modelsRes.data.length > 0) {
         providersLive = true;
-        const liveModelIds = modelsRes.data.map((m: { id: string }) => m.id);
-        providers = DEFAULT_PROVIDERS.map((p) => ({
-          ...p,
-          availableModels: liveModelIds.slice(0, 8),
-          status: 'operational',
-        }));
+        models = modelsRes.data.map((m: { id: string }) => m.id).slice(0, 40);
+        proxyNote = 'LiteLLM proxy reachable. Completions use configured upstream models only.';
+      } else if (modelsRes.error) {
+        proxyNote = `LiteLLM responded without models: ${String(modelsRes.error).slice(0, 160)}`;
       }
     } catch (e: unknown) {
       console.warn('[AI Gateway] LiteLLM list failed:', e instanceof Error ? e.message : e);
     }
 
-    const totalSpend = providers.reduce((sum, p) => sum + p.spend24h, 0);
-    const avgCacheHit = providers.reduce((sum, p) => sum + p.cacheHitRate, 0) / providers.length;
+    const providers: AIProviderStatus[] = [
+      {
+        id: 'litellm',
+        name: 'LiteLLM proxy',
+        status: providersLive ? 'operational' : 'unavailable',
+        availableModels: models,
+        note: proxyNote,
+      },
+    ];
 
     return ok({
       stats: {
-        activeModels: providers.reduce((acc, p) => acc + p.availableModels.length, 0),
-        cacheHitRate: `${avgCacheHit.toFixed(1)}%`,
-        tokens24h: '0',
-        totalSpend24hUsd: totalSpend.toFixed(2),
-        savingsUsd: '0.00',
-        activeProviders: providers.filter(p => p.status === 'operational').length,
+        providersLive,
+        modelCount: models.length,
+        tokens24h: null,
+        spend24h: null,
+        cacheHitRate: null,
+        note: 'Usage meters for ai_tokens write on successful chat; dashboards stay empty until rows exist.',
       },
       providers,
-      cacheEntries: semanticCache,
+      models,
+      sessionApi: '/api/cloud/ai-gateway',
+      publicOpenAiBase: null,
+      publicOpenAiBaseNote:
+        'No public OpenAI-compatible host is mounted on this app yet. Use the portal playground (session cookie) or the TypeScript SDK.',
       user: { id: user.id, email: user.email },
     });
   } catch (caughtErr: unknown) {
     const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+    return err('INTERNAL_ERROR', 'Unable to load AI gateway status', {
+      status: 500,
+      details: { message: errorMsg.slice(0, 200) },
+    });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
     const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const {
+      data: { user },
+    } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
 
     if (!user) {
       return err('UNAUTHORIZED', 'Authentication required for AI Gateway operations', { status: 401 });
     }
 
     const body = await req.json();
-    const { action, prompt, model = 'gpt-4o', provider = 'openai', messages, options, intent } = body;
+    const {
+      action,
+      prompt,
+      model = 'gpt-4o',
+      provider = 'openai',
+      messages,
+      options,
+      intent,
+    } = body;
     const actorId = user.id;
     const tenantId = user.id;
 
@@ -165,7 +116,13 @@ export async function POST(req: NextRequest) {
       const blocked = await blockUnpaidCloudCreate(user, { category: 'ai_services' });
       if (blocked) return blocked;
 
-      const queryPrompt = prompt || (Array.isArray(messages) ? messages[messages.length - 1]?.content : typeof messages === 'string' ? messages : '');
+      const queryPrompt =
+        prompt ||
+        (Array.isArray(messages)
+          ? messages[messages.length - 1]?.content
+          : typeof messages === 'string'
+            ? messages
+            : '');
       if (!queryPrompt) {
         return err('BAD_REQUEST', 'Prompt or messages are required.', { status: 400 });
       }
@@ -193,9 +150,10 @@ export async function POST(req: NextRequest) {
 
       const chain = modelChain(String(provider), String(model));
       const litellm = new LiteLLMClient();
-      const chatMessages = Array.isArray(messages) && messages.length
-        ? messages
-        : [{ role: 'user' as const, content: String(queryPrompt) }];
+      const chatMessages =
+        Array.isArray(messages) && messages.length
+          ? messages
+          : [{ role: 'user' as const, content: String(queryPrompt) }];
       let lastError = 'No provider configured';
       for (const candidate of chain) {
         const start = Date.now();
@@ -204,6 +162,26 @@ export async function POST(req: NextRequest) {
         const text = llmRes.data?.choices?.[0]?.message?.content;
         if (llmRes.success && text) {
           const usage = llmRes.data?.usage;
+          const tokens = Number(usage?.total_tokens || 0);
+          if (tokens > 0) {
+            try {
+              const { recordUsage } = await import('@/lib/orchestration/usageMeter');
+              const { resolveMeterUnitPricePaise } = await import('@/lib/orchestration/meterRates');
+              const admin = createServiceClient();
+              await recordUsage(admin, {
+                userId: user.id,
+                productType: 'ai_tokens',
+                quantity: tokens,
+                unit: 'tokens',
+                unitPricePaise: resolveMeterUnitPricePaise('ai_tokens'),
+              });
+            } catch (meterErr) {
+              console.warn(
+                '[AI Gateway] meter write failed:',
+                meterErr instanceof Error ? meterErr.message : meterErr
+              );
+            }
+          }
           return ok({
             cached: false,
             latencyMs,
@@ -213,7 +191,7 @@ export async function POST(req: NextRequest) {
             fellBack: candidate !== model,
             tokensUsed: usage?.total_tokens ?? null,
             response: text,
-            providersLive,
+            providersLive: true,
             gateway: gatewayResult,
           });
         }
@@ -228,51 +206,19 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'purge_cache') {
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
-          tenantId,
-          roles: ['tenant_developer'],
-        },
-        targetService: 'ai_gateway',
-        actionVerb: 'purge_cache',
-        resourceUri: `ai_gateway://cache/all`,
-        parameters: { target: body.target || 'all' },
-        idempotencyKey: `ai_purge_${Date.now()}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const gatewayResult = await processActionIntent(actionIntent, options);
-      if (gatewayResult.status === 'executed') {
-        semanticCache = [];
-        return ok({ message: 'Global AI semantic cache purged successfully.', gateway: gatewayResult });
-      }
-
-      return ok(gatewayResult, { status: 202 });
+      return err(
+        'FORBIDDEN',
+        'Semantic cache purge is not a self-serve customer action. Cache is not a measured product surface yet.',
+        { status: 403 }
+      );
     }
 
     return err('BAD_REQUEST', `Unsupported action: ${action}`, { status: 400 });
   } catch (caughtErr: unknown) {
     const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
-  }
-}
-
-export async function DELETE() {
-  try {
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required', { status: 401 });
-    }
-
-    semanticCache = [];
-    return ok({ message: 'Semantic cache cleared successfully.' });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+    return err('INTERNAL_ERROR', 'AI gateway request failed', {
+      status: 500,
+      details: { message: errorMsg.slice(0, 200) },
+    });
   }
 }

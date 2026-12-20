@@ -36,7 +36,11 @@ const TIER_0_VERBS = new Set([
   'inspect',
   'diff',
   'preview_read',
-  'validate'
+  'validate',
+  // Entitled inference — non-destructive; route executes LiteLLM after AG audit
+  'chat',
+  'completion',
+  'test_prompt',
 ]);
 
 const TIER_1_VERBS = new Set([

@@ -8,6 +8,7 @@ export type TicketPriority = 'urgent' | 'high' | 'normal' | 'low' | string
 /** First-response target in minutes by priority. */
 export const SLA_FIRST_RESPONSE_MINUTES: Record<string, number> = {
   urgent: 60, // P1 ~1h
+  critical: 60, // alias used in portal forms
   high: 4 * 60, // P2 ~4h
   normal: 8 * 60, // P3 ~8h
   medium: 8 * 60,

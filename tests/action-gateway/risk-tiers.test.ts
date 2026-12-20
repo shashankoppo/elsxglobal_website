@@ -29,6 +29,17 @@ describe('Action Gateway Risk Tiers & Quorum Engine', () => {
       expect(classification.blastRadius).toBe('local');
     });
 
+    it('classifies entitled AI chat verbs as Tier 0', () => {
+      for (const verb of ['chat', 'completion', 'test_prompt'] as const) {
+        const intent: ActionIntent = {
+          ...baseIntent,
+          targetService: 'ai_gateway',
+          actionVerb: verb,
+        };
+        expect(classifyRisk(intent).riskTier).toBe(0);
+      }
+    });
+
     it('classifies simple resource creation as Tier 1', () => {
       const intent: ActionIntent = { ...baseIntent, actionVerb: 'create_record' };
       const classification = classifyRisk(intent);

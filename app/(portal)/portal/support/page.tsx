@@ -129,15 +129,26 @@ export default function SupportTicketsPage() {
 
       {!showNew && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-          {['How to deploy a Worker', 'Setting up custom domains', 'VaultAI Gateway setup guide', 'Upgrading your hosting plan', 'SSL/TLS configuration', 'Billing and payment methods'].map((title, i) => (
-            <div key={i} className="p-4 rounded-xl bg-ink-surface hover:bg-ink-surface-2 border border-hairline transition-colors flex flex-col justify-between group">
+          {[
+            { title: 'How to open the VPS you purchased', href: '/vaulthost/kb/access-your-vps' },
+            { title: 'Custom domain & certificate request', href: '/vaulthost/kb/custom-domain-ssl-setup' },
+            { title: 'Modules: enable entitlements', href: '/vaulthost/kb/marketplace-enable-modules' },
+            { title: 'Pay at checkout through Razorpay', href: '/vaulthost/kb/upi-cards-netbanking-payments' },
+            { title: 'Reseller brand → portal chrome', href: '/vaulthost/kb/reseller-brand-portal-chrome' },
+            { title: 'Browse full knowledge base', href: '/vaulthost/kb' },
+          ].map((card) => (
+            <Link
+              key={card.href}
+              href={card.href}
+              className="p-4 rounded-xl bg-ink-surface hover:bg-ink-surface-2 border border-hairline transition-colors flex flex-col justify-between group"
+            >
               <h3 className="text-sm font-semibold text-text-primary-v4 mb-2 flex items-start gap-2">
-                <BookOpen className="h-4 w-4 text-signal mt-0.5 shrink-0" /> {title}
+                <BookOpen className="h-4 w-4 text-signal mt-0.5 shrink-0" /> {card.title}
               </h3>
               <div className="flex items-center justify-end text-xs text-signal font-medium group-hover:translate-x-1 transition-transform">
-                Read More <ChevronRight className="h-3 w-3 ml-1" />
+                Open guide <ChevronRight className="h-3 w-3 ml-1" />
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}
@@ -188,7 +199,7 @@ export default function SupportTicketsPage() {
             </div>
             <div className="pt-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-t border-hairline/50">
               <div className="text-[10px] text-text-muted-v4 font-mono">
-                P1: &lt;1hr SLA • P2: &lt;4hr SLA • P3: &lt;24hr SLA • P4: &lt;72hr SLA
+                Internal first-response targets (not a marketed uptime guarantee): P1 ~1h · P2 ~4h · P3 ~8h · P4 ~24h
               </div>
               <button
                 type="submit"

@@ -5,57 +5,55 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase';
 import { Logo } from '@/components/site/logo';
+import { filterPortalNav } from '@/lib/portal/nav';
+import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, Server, Globe, Receipt, Bell, Menu, X,
   Search, User, LogOut, ChevronDown, Shield, Database, Mail,
   CreditCard, Zap, HardDrive, Bot, Lock, Layers, Handshake, Building2,
+  BarChart3,
 } from 'lucide-react';
 
-const coreNav = [
-  { href: '/portal', label: 'Dashboard', icon: LayoutDashboard },
-];
-
-const cloudNav = [
-  { href: '/portal/cloud', label: 'Cloud Overview', icon: Layers },
-  { href: '/portal/cloud/workers', label: 'Edge Workers', icon: Zap },
-  { href: '/portal/cloud/cdn', label: 'VaultCDN', icon: Globe },
-  { href: '/portal/cloud/waf', label: 'VaultWAF', icon: Shield },
-  { href: '/portal/cloud/onion', label: 'Onion hosting', icon: Lock },
-  { href: '/portal/cloud/storage', label: 'VaultR2 Storage', icon: HardDrive },
-  { href: '/portal/cloud/database', label: 'Managed DB', icon: Database },
-  { href: '/portal/cloud/dns', label: 'Anycast DNS', icon: Globe },
-  { href: '/portal/cloud/ai', label: 'VaultAI Gateway', icon: Bot },
-  { href: '/portal/cloud/tunnels', label: 'VaultTunnels', icon: Lock },
-  { href: '/portal/cloud/containers', label: 'Containers', icon: Server },
-  { href: '/portal/cloud/queues', label: 'Queues', icon: Layers },
-  { href: '/portal/cloud/kv', label: 'VaultKV', icon: Database },
-  { href: '/portal/cloud/pages', label: 'VaultPages', icon: Globe },
-];
-
-const operationsNav = [
-  { href: '/portal/service', label: 'Hosting Slices', icon: Server },
-  { href: '/portal/deploy', label: 'Queue panel stack', icon: Server },
-  { href: '/portal/billing', label: 'Billing', icon: CreditCard },
-  { href: '/portal/usage', label: 'Usage & cost', icon: Receipt },
-  { href: '/portal/invoice', label: 'Invoices', icon: Receipt },
-  { href: '/portal/support', label: 'Support Tickets', icon: Mail },
-  { href: '/portal/lifecycle', label: 'Account journey', icon: Shield },
-  { href: '/vaulthost/kb', label: 'Knowledge base', icon: Mail },
-  { href: '/portal/marketplace', label: 'Modules', icon: Layers },
-  { href: '/portal/referrals', label: 'Referrals', icon: Handshake },
-  { href: '/portal/deal-room', label: 'Deal rooms', icon: Shield },
-  { href: '/portal/partners', label: 'Partner programs', icon: Handshake },
-  { href: '/portal/partners/settings', label: 'Partner settings', icon: Building2 },
-  { href: '/portal/organization', label: 'Agency / Org', icon: Building2 },
-  { href: '/portal/reseller', label: 'Reseller console', icon: Handshake },
-  { href: '/portal/manage', label: 'Manage apps', icon: Layers },
-  { href: '/portal/sops', label: 'Operating guides', icon: Shield },
-  { href: '/portal/company', label: 'Company seats', icon: Handshake },
-  { href: '/portal/data-room', label: 'Claims data room', icon: Shield },
-  { href: '/portal/opensource', label: 'OSS stack', icon: Layers },
-  { href: '/portal/profile', label: 'Profile & Security', icon: Shield },
-  { href: '/portal/access', label: 'Access', icon: Shield },
-];
+const NAV_ICONS: Record<string, LucideIcon> = {
+  '/portal': LayoutDashboard,
+  '/portal/cloud': Layers,
+  '/portal/cloud/workers': Zap,
+  '/portal/cloud/cdn': Globe,
+  '/portal/cloud/waf': Shield,
+  '/portal/cloud/onion': Lock,
+  '/portal/cloud/storage': HardDrive,
+  '/portal/cloud/database': Database,
+  '/portal/cloud/dns': Globe,
+  '/portal/cloud/ai': Bot,
+  '/portal/analytics': BarChart3,
+  '/portal/cloud/tunnels': Lock,
+  '/portal/cloud/containers': Server,
+  '/portal/cloud/queues': Layers,
+  '/portal/cloud/kv': Database,
+  '/portal/cloud/pages': Globe,
+  '/portal/service': Server,
+  '/portal/deploy': Server,
+  '/portal/billing': CreditCard,
+  '/portal/usage': Receipt,
+  '/portal/invoice': Receipt,
+  '/portal/support': Mail,
+  '/portal/lifecycle': Shield,
+  '/vaulthost/kb': Mail,
+  '/portal/marketplace': Layers,
+  '/portal/referrals': Handshake,
+  '/portal/deal-room': Shield,
+  '/portal/partners': Handshake,
+  '/portal/partners/settings': Building2,
+  '/portal/organization': Building2,
+  '/portal/reseller': Handshake,
+  '/portal/manage': Layers,
+  '/portal/sops': Shield,
+  '/portal/company': Handshake,
+  '/portal/data-room': Shield,
+  '/portal/opensource': Layers,
+  '/portal/profile': Shield,
+  '/portal/access': Shield,
+};
 
 type PortalBrand = {
   source: string;
@@ -74,6 +72,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
   const [user, setUser] = useState<{ email: string } | null>(null);
   const [search, setSearch] = useState('');
   const [brand, setBrand] = useState<PortalBrand | null>(null);
+  const [enabledApps, setEnabledApps] = useState<Set<string> | null>(null);
 
   useEffect(() => {
     const init = async () => {
@@ -81,17 +80,43 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
       const { data } = await supabase.auth.getUser();
       if (data.user) setUser({ email: data.user.email || '' });
       try {
-        const res = await fetch('/api/portal/brand');
-        if (res.ok) {
-          const json = await res.json();
+        const [brandRes, appsRes] = await Promise.all([
+          fetch('/api/portal/brand'),
+          fetch('/api/portal/apps'),
+        ]);
+        if (brandRes.ok) {
+          const json = await brandRes.json();
           if (json.data?.brand) setBrand(json.data.brand as PortalBrand);
         }
+        if (appsRes.ok) {
+          const json = await appsRes.json();
+          const ids = new Set<string>(
+            (json.data?.apps || []).map((a: { id: string }) => String(a.id))
+          );
+          setEnabledApps(ids);
+        } else {
+          setEnabledApps(null);
+        }
       } catch {
-        /* keep platform chrome */
+        /* keep platform chrome + fail-open nav */
+        setEnabledApps(null);
       }
     };
     init();
   }, []);
+
+  const coreNav = filterPortalNav(enabledApps, 'core').map((item) => ({
+    ...item,
+    icon: NAV_ICONS[item.href] || LayoutDashboard,
+  }));
+  const cloudNav = filterPortalNav(enabledApps, 'cloud').map((item) => ({
+    ...item,
+    icon: NAV_ICONS[item.href] || Layers,
+  }));
+  const operationsNav = filterPortalNav(enabledApps, 'account').map((item) => ({
+    ...item,
+    icon: NAV_ICONS[item.href] || Shield,
+  }));
 
   const brandName = brand?.display_name || 'ELSxGlobal';
   const branded = Boolean(brand?.source && brand.source !== 'platform');

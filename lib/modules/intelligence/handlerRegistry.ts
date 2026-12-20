@@ -141,6 +141,20 @@ registerIntentHandler('compute', 'suspend', (i) => powerViaEngine(i, 'suspend'))
 registerIntentHandler('compute', 'terminate', (i) => powerViaEngine(i, 'terminate'));
 registerIntentHandler('compute', 'snapshot', (i) => powerViaEngine(i, 'snapshot'));
 
+/** AI gateway chat — AG audits; LiteLLM runs in /api/cloud/ai-gateway after executed. */
+async function aiGatewayPassthrough(intent: ActionIntent) {
+  return {
+    success: true,
+    action: `ai_gateway.${intent.actionVerb}`,
+    resourceUri: intent.resourceUri,
+    executeInRoute: true,
+    note: 'Inference executed by AI gateway route after entitlement check',
+  };
+}
+registerIntentHandler('ai_gateway', 'chat', aiGatewayPassthrough);
+registerIntentHandler('ai_gateway', 'completion', aiGatewayPassthrough);
+registerIntentHandler('ai_gateway', 'test_prompt', aiGatewayPassthrough);
+
 export async function dispatchRegisteredHandler(intent: ActionIntent): Promise<unknown> {
   const handler = handlers.get(keyFor(intent));
   if (handler) return handler(intent);

@@ -148,3 +148,104 @@ export async function listUserOrganizations(admin: SupabaseClient, userId: strin
     .eq('status', 'active')
   return memberships || []
 }
+
+export async function listOrgMembers(admin: SupabaseClient, orgId: string) {
+  const { data, error } = await admin
+    .from('organization_members')
+    .select('id, org_id, user_id, role, status, invited_email, created_at')
+    .eq('org_id', orgId)
+    .eq('status', 'active')
+    .order('created_at', { ascending: true })
+  if (error) throw new Error(error.message)
+  return data || []
+}
+
+export async function updateOrgMemberRole(
+  admin: SupabaseClient,
+  input: { orgId: string; memberId: string; role: OrgMemberRole; actorUserId: string }
+) {
+  if (!['owner', 'operator', 'billing', 'viewer'].includes(input.role)) {
+    throw new Error('Invalid role')
+  }
+  const { data: target } = await admin
+    .from('organization_members')
+    .select('id, user_id, role, status')
+    .eq('id', input.memberId)
+    .eq('org_id', input.orgId)
+    .maybeSingle()
+  if (!target || target.status !== 'active') throw new Error('Member not found')
+
+  if (target.role === 'owner' && input.role !== 'owner') {
+    const { data: owners } = await admin
+      .from('organization_members')
+      .select('id')
+      .eq('org_id', input.orgId)
+      .eq('status', 'active')
+      .eq('role', 'owner')
+    if ((owners || []).length <= 1) {
+      throw new Error('Cannot demote the last owner')
+    }
+  }
+
+  const { data: member, error } = await admin
+    .from('organization_members')
+    .update({ role: input.role })
+    .eq('id', input.memberId)
+    .eq('org_id', input.orgId)
+    .select('*')
+    .single()
+  if (error || !member) throw new Error(error?.message || 'Role update failed')
+
+  await admin.from('iam_bindings').upsert(
+    {
+      user_id: target.user_id,
+      entity_type: 'organization',
+      entity_id: input.orgId,
+      role: input.role,
+      granted_by: input.actorUserId,
+    },
+    { onConflict: 'user_id,entity_type,entity_id,role' }
+  )
+  return member
+}
+
+export async function removeOrgMember(
+  admin: SupabaseClient,
+  input: { orgId: string; memberId: string }
+) {
+  const { data: target } = await admin
+    .from('organization_members')
+    .select('id, user_id, role, status')
+    .eq('id', input.memberId)
+    .eq('org_id', input.orgId)
+    .maybeSingle()
+  if (!target || target.status !== 'active') throw new Error('Member not found')
+
+  if (target.role === 'owner') {
+    const { data: owners } = await admin
+      .from('organization_members')
+      .select('id')
+      .eq('org_id', input.orgId)
+      .eq('status', 'active')
+      .eq('role', 'owner')
+    if ((owners || []).length <= 1) {
+      throw new Error('Cannot remove the last owner')
+    }
+  }
+
+  const { error } = await admin
+    .from('organization_members')
+    .update({ status: 'removed' })
+    .eq('id', input.memberId)
+    .eq('org_id', input.orgId)
+  if (error) throw new Error(error.message)
+
+  await admin
+    .from('iam_bindings')
+    .delete()
+    .eq('user_id', target.user_id)
+    .eq('entity_type', 'organization')
+    .eq('entity_id', input.orgId)
+
+  return { ok: true, userId: target.user_id }
+}

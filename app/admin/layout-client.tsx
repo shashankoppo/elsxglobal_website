@@ -213,15 +213,24 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }, []);
 
   const fetchPlans = useCallback(async () => {
-    const supabase = createClient();
-    const { data } = await supabase.from('hosting_plans').select('*').order('tier', { ascending: true }).order('sort_order', { ascending: true });
-    setPlans(data || []);
+    const res = await adminFetch('list-plans', {});
+    if (res.ok) {
+      const d = await res.json();
+      setPlans(d.data || []);
+      return;
+    }
+    // Fallback if list-plans gated — never silently invent catalog
+    setPlans([]);
   }, []);
 
   const fetchAddons = useCallback(async () => {
-    const supabase = createClient();
-    const { data } = await supabase.from('hosting_addons').select('*').order('category', { ascending: true }).order('sort_order', { ascending: true });
-    setAddons(data || []);
+    const res = await adminFetch('list-addons', {});
+    if (res.ok) {
+      const d = await res.json();
+      setAddons(d.data || []);
+      return;
+    }
+    setAddons([]);
   }, []);
 
   const fetchTickets = useCallback(async () => {
@@ -371,9 +380,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   const togglePlanActive = async (planId: string, current: boolean) => {
     setActionLoading(planId);
-    const supabase = createClient();
-    const { error } = await supabase.from('hosting_plans').update({ is_active: !current }).eq('id', planId);
-    if (error) showToast('error', 'Failed'); else { showToast('success', `Plan ${!current ? 'activated' : 'deactivated'}`); fetchPlans(); fetchStats(); }
+    const plan = plans.find((p) => String(p.id) === planId);
+    const res = await adminFetch('save-plan', { ...(plan || { id: planId, name: planId, tier: 'shared', price_monthly: 0 }), id: planId, is_active: !current });
+    if (!res.ok) showToast('error', 'Failed'); else { showToast('success', `Plan ${!current ? 'activated' : 'deactivated'}`); fetchPlans(); fetchStats(); }
     setActionLoading(null);
   };
 
@@ -388,9 +397,13 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   const toggleAddonActive = async (addonId: string, current: boolean) => {
     setActionLoading(addonId);
-    const supabase = createClient();
-    const { error } = await supabase.from('hosting_addons').update({ is_active: !current }).eq('id', addonId);
-    if (error) showToast('error', 'Failed'); else { showToast('success', `Add-on ${!current ? 'activated' : 'deactivated'}`); fetchAddons(); fetchStats(); }
+    const addon = addons.find((a) => String(a.id) === addonId);
+    const res = await adminFetch('save-addon', {
+      ...(addon || { id: addonId, name: addonId, category: 'general', price_monthly: 0 }),
+      id: addonId,
+      is_active: !current,
+    });
+    if (!res.ok) showToast('error', 'Failed'); else { showToast('success', `Add-on ${!current ? 'activated' : 'deactivated'}`); fetchAddons(); fetchStats(); }
     setActionLoading(null);
   };
 

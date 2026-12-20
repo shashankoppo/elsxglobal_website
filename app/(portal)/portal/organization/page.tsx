@@ -11,11 +11,23 @@ type Membership = {
   organizations?: { id: string; name: string; slug: string; billing_email?: string }
 }
 
+type OrgMember = {
+  id: string
+  org_id: string
+  user_id: string
+  role: string
+  status: string
+  invited_email?: string | null
+}
+
+const ROLES = ['owner', 'operator', 'billing', 'viewer'] as const
+
 export default function OrganizationPage() {
   const [memberships, setMemberships] = useState<Membership[]>([])
   const [name, setName] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteOrgId, setInviteOrgId] = useState('')
+  const [inviteRole, setInviteRole] = useState<string>('viewer')
   const [budgetOrgId, setBudgetOrgId] = useState('')
   const [budgetInr, setBudgetInr] = useState('50000')
   const [budgetThreshold, setBudgetThreshold] = useState('80')
@@ -24,20 +36,44 @@ export default function OrganizationPage() {
     usedPaise?: number
     limitPaise?: number
   } | null>(null)
+  const [rosterOrgId, setRosterOrgId] = useState('')
+  const [members, setMembers] = useState<OrgMember[]>([])
   const [msg, setMsg] = useState('')
   const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState('')
 
   async function load() {
     setLoading(true)
     const res = await fetch('/api/portal/organizations')
     const json = await res.json().catch(() => ({}))
-    setMemberships(json?.data?.memberships || json?.memberships || [])
+    const list = json?.data?.memberships || json?.memberships || []
+    setMemberships(list)
+    if (!rosterOrgId && list[0]?.org_id) {
+      void loadMembers(list[0].org_id)
+    }
     setLoading(false)
   }
 
   useEffect(() => {
     void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  async function loadMembers(orgId: string) {
+    setRosterOrgId(orgId)
+    const res = await fetch('/api/portal/organizations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'list_members', org_id: orgId }),
+    })
+    const json = await res.json().catch(() => ({}))
+    if (res.ok) {
+      setMembers(json?.data?.members || [])
+    } else {
+      setMembers([])
+      setMsg(json?.error?.message || json?.error || 'Failed to load members')
+    }
+  }
 
   async function createOrg(e: React.FormEvent) {
     e.preventDefault()
@@ -99,7 +135,7 @@ export default function OrganizationPage() {
         action: 'invite',
         org_id: inviteOrgId,
         email: inviteEmail,
-        role: 'viewer',
+        role: inviteRole,
       }),
     })
     const json = await res.json().catch(() => ({}))
@@ -107,8 +143,52 @@ export default function OrganizationPage() {
     if (res.ok) {
       setInviteEmail('')
       void load()
+      if (inviteOrgId) void loadMembers(inviteOrgId)
     }
   }
+
+  async function changeRole(memberId: string, role: string) {
+    setBusy(`role:${memberId}`)
+    const res = await fetch('/api/portal/organizations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'update_member_role',
+        org_id: rosterOrgId,
+        member_id: memberId,
+        role,
+      }),
+    })
+    const json = await res.json().catch(() => ({}))
+    setBusy('')
+    setMsg(res.ok ? 'Role updated' : json?.error?.message || json?.error || 'Role update failed')
+    if (res.ok) void loadMembers(rosterOrgId)
+  }
+
+  async function removeMember(memberId: string) {
+    if (!confirm('Remove this member from the organization?')) return
+    setBusy(`rm:${memberId}`)
+    const res = await fetch('/api/portal/organizations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'remove_member',
+        org_id: rosterOrgId,
+        member_id: memberId,
+      }),
+    })
+    const json = await res.json().catch(() => ({}))
+    setBusy('')
+    setMsg(res.ok ? 'Member removed' : json?.error?.message || json?.error || 'Remove failed')
+    if (res.ok) {
+      void load()
+      void loadMembers(rosterOrgId)
+    }
+  }
+
+  const canManageRoster = memberships.some(
+    (m) => m.org_id === rosterOrgId && m.role === 'owner'
+  )
 
   return (
     <div className="v4-page space-y-6">
@@ -169,6 +249,17 @@ export default function OrganizationPage() {
               placeholder="Teammate email (must already have a portal login)"
               className="w-full rounded-md border border-hairline bg-ink-surface px-3 py-2 text-sm"
             />
+            <select
+              value={inviteRole}
+              onChange={(e) => setInviteRole(e.target.value)}
+              className="w-full rounded-md border border-hairline bg-ink-surface px-3 py-2 text-sm"
+            >
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
             <button type="submit" className="v4-btn-secondary rounded-btn text-xs px-4 py-2">
               Send invite
             </button>
@@ -228,6 +319,71 @@ export default function OrganizationPage() {
             {Number(budgetUsage.percent || 0)}%)
           </p>
         ) : null}
+      </PanelCard>
+
+      <PanelCard className="p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold">Member roster</h2>
+          <select
+            value={rosterOrgId}
+            onChange={(e) => void loadMembers(e.target.value)}
+            className="rounded-md border border-hairline bg-ink-surface px-3 py-1.5 text-xs"
+          >
+            <option value="">Select organization</option>
+            {memberships.map((m) => (
+              <option key={m.org_id} value={m.org_id}>
+                {m.organizations?.name || m.org_id}
+              </option>
+            ))}
+          </select>
+        </div>
+        {!rosterOrgId ? (
+          <p className="text-xs text-text-muted-v4">Select an organization to list members.</p>
+        ) : members.length === 0 ? (
+          <p className="text-xs text-text-muted-v4">No active members.</p>
+        ) : (
+          <ul className="space-y-2">
+            {members.map((m) => (
+              <li
+                key={m.id}
+                className="flex flex-wrap items-center justify-between gap-2 text-sm border border-hairline rounded-lg px-3 py-2"
+              >
+                <span className="font-mono text-xs">
+                  {m.invited_email || `${m.user_id.slice(0, 8)}…`}
+                </span>
+                {canManageRoster ? (
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={m.role}
+                      disabled={Boolean(busy)}
+                      onChange={(e) => void changeRole(m.id, e.target.value)}
+                      className="rounded border border-hairline bg-ink-surface px-2 py-1 text-xs"
+                    >
+                      {ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={Boolean(busy)}
+                      onClick={() => void removeMember(m.id)}
+                      className="text-xs text-red-400 underline disabled:opacity-50"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-[10px] uppercase tracking-wider text-signal">{m.role}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-[10px] text-text-muted-v4">
+          Role changes and removals require owner. Last owner cannot be demoted or removed.
+        </p>
       </PanelCard>
 
       <PanelCard className="p-5">

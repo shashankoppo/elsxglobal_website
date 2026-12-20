@@ -34,12 +34,23 @@ export async function POST(req: Request) {
       auth: { persistSession: false },
     });
 
+    // Owner check — never mint Razorpay orders for another user's cart
+    const { createServerClient } = await import('@/lib/supabase/server');
+    const userClient = createServerClient();
+    const {
+      data: { user },
+      error: userErr,
+    } = await userClient.auth.getUser();
+    if (userErr || !user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
     // Fetch order total from DB (with direct PG fallback) — NEVER trust client-provided amount
     let dbOrder: Record<string, unknown> | null = null;
     try {
       const { data, error: orderError } = await supabaseAdmin
         .from('hosting_orders')
-        .select('id, total, status, razorpay_order_id')
+        .select('id, total, status, razorpay_order_id, user_id')
         .eq('id', orderId)
         .maybeSingle();
       if (!orderError && data) dbOrder = data as Record<string, unknown>;
@@ -55,6 +66,10 @@ export async function POST(req: Request) {
 
     if (!dbOrder) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
+
+    if (String(dbOrder.user_id || '') !== user.id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const status = String(dbOrder.status || '');

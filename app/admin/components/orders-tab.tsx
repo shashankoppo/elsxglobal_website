@@ -30,6 +30,9 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
   });
   const [provisionMsg, setProvisionMsg] = useState('');
   const [provisioning, setProvisioning] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState('');
 
   useEffect(() => {
     void (async () => {
@@ -41,6 +44,43 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
       setEffectiveMode(d.effectiveMode === 'auto' ? 'auto' : 'manual');
     })();
   }, []);
+
+  function toggleSelect(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  async function bulkUpdate(newStatus: string) {
+    if (!selectedIds.length) return;
+    setBulkBusy(true);
+    setBulkMsg('');
+    const res = await adminFetch('bulk-update-orders', { orderIds: selectedIds, newStatus });
+    const json = await res.json().catch(() => ({}));
+    setBulkBusy(false);
+    if (!res.ok) {
+      setBulkMsg((json as { error?: string }).error || 'Bulk update failed');
+      return;
+    }
+    setBulkMsg(`Updated ${selectedIds.length} order(s) → ${newStatus}`);
+    setSelectedIds([]);
+    window.location.reload();
+  }
+
+  async function bulkDelete() {
+    if (!selectedIds.length) return;
+    if (!confirm(`Permanently delete ${selectedIds.length} order(s)? This requires orders.write / PAM grant.`)) return;
+    setBulkBusy(true);
+    setBulkMsg('');
+    const res = await adminFetch('bulk-delete-orders', { orderIds: selectedIds });
+    const json = await res.json().catch(() => ({}));
+    setBulkBusy(false);
+    if (!res.ok) {
+      setBulkMsg((json as { error?: string }).error || 'Bulk delete failed');
+      return;
+    }
+    setBulkMsg(`Deleted ${selectedIds.length} order(s)`);
+    setSelectedIds([]);
+    window.location.reload();
+  }
 
   const loadDetail = async (orderId: string) => {
     setDetailLoading(true);
@@ -108,6 +148,25 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
             <option value="refunded">Refunded</option>
             <option value="failed">Failed</option>
           </select>
+        </div>
+      )}
+
+      {!detailOrder && !refundModal && selectedIds.length > 0 && (
+        <div className="rounded-lg border border-border p-3 flex flex-wrap items-center gap-2 text-[12px]">
+          <span className="font-medium">{selectedIds.length} selected</span>
+          <button type="button" disabled={bulkBusy} onClick={() => void bulkUpdate('cancelled')} className="rounded border px-2 py-1 disabled:opacity-50">
+            Mark cancelled
+          </button>
+          <button type="button" disabled={bulkBusy} onClick={() => void bulkUpdate('paid')} className="rounded border px-2 py-1 disabled:opacity-50">
+            Mark paid
+          </button>
+          <button type="button" disabled={bulkBusy} onClick={() => void bulkDelete()} className="rounded border border-red-500/40 text-red-600 px-2 py-1 disabled:opacity-50">
+            Delete selected
+          </button>
+          <button type="button" onClick={() => setSelectedIds([])} className="text-muted-foreground underline">
+            Clear
+          </button>
+          {bulkMsg && <span className="text-muted-foreground">{bulkMsg}</span>}
         </div>
       )}
 
@@ -333,6 +392,16 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
+                  <th className="px-3 py-2 font-medium w-8">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all visible"
+                      checked={orders.length > 0 && selectedIds.length === orders.length}
+                      onChange={(e) =>
+                        setSelectedIds(e.target.checked ? orders.map((o) => String(o.id)) : [])
+                      }
+                    />
+                  </th>
                   <th className="px-4 py-2 font-medium">Identifier</th>
                   <th className="px-4 py-2 font-medium">Plan / Customer</th>
                   <th className="px-4 py-2 font-medium">Billing</th>
@@ -345,6 +414,14 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
               <tbody className="text-[12px]">
                 {orders.map((order) => (
                   <tr key={order.id as string} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
+                    <td className="px-3 py-2.5">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(order.id as string)}
+                        onChange={() => toggleSelect(order.id as string)}
+                        aria-label={`Select order ${(order.id as string).slice(0, 8)}`}
+                      />
+                    </td>
                     <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
                       {(order.id as string).slice(0, 8)}
                     </td>

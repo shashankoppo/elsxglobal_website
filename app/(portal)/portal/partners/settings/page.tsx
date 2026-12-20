@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BrandChromePreview } from '@/components/portal/BrandChromePreview';
+import { PARTNER_PROGRAMS, type PartnerProgramId } from '@/lib/partners/programs';
 
 type Settings = {
   program: string;
@@ -24,19 +25,26 @@ type Settings = {
 };
 
 export default function PartnerSettingsPage() {
+  const [program, setProgram] = useState<PartnerProgramId>('reseller');
   const [settings, setSettings] = useState<Settings | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function load() {
-    const res = await fetch('/api/portal/partner-settings?program=reseller');
+  async function load(prog: PartnerProgramId = program) {
+    setSettings(null);
+    const res = await fetch(`/api/portal/partner-settings?program=${prog}`);
     const json = await res.json();
-    if (res.ok) setSettings(json.data?.settings || null);
+    if (res.ok) {
+      setSettings(json.data?.settings || { program: prog, timezone: 'Asia/Kolkata', preferred_locale: 'en-IN', notify_orders: true, notify_payouts: true, notify_deal_rooms: true, allow_customer_invites: false, allow_api_keys: false });
+    } else {
+      setMsg(json.error || 'Failed to load settings');
+    }
   }
 
   useEffect(() => {
-    void load();
-  }, []);
+    void load(program);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [program]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -94,9 +102,23 @@ export default function PartnerSettingsPage() {
       <div>
         <h1 className="text-xl font-semibold">Collaboration settings</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Partner / reseller notifications, brand kit, and deal-room preferences. Brand fields mirror to the reseller
-          row and drive linked-customer portal chrome (logo, accent, support email) — not custom-domain MoR.
+          Per-program notifications, brand kit, and deal-room preferences. Brand fields mirror to the reseller row when
+          program is reseller — not custom-domain MoR.
         </p>
+        <label className="mt-3 block text-sm space-y-1 max-w-sm">
+          <span className="text-muted-foreground">Program</span>
+          <select
+            className="w-full rounded border px-3 py-2 bg-background"
+            value={program}
+            onChange={(e) => setProgram(e.target.value as PartnerProgramId)}
+          >
+            {PARTNER_PROGRAMS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <p className="text-xs mt-2">
           <Link href="/portal/partners" className="text-signal underline">
             Programs

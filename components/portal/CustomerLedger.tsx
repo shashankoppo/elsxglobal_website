@@ -14,6 +14,7 @@ import {
   storedRupees,
 } from '@/lib/billing/customerLedger';
 import { PLAN_REGISTRY } from '@/lib/platform/plan-registry';
+import { PayOrderButton } from '@/components/portal/PayOrderButton';
 
 type Row = Record<string, unknown>;
 
@@ -262,12 +263,12 @@ export function CustomerLedger() {
                       <span>{formatWhen(order.created_at)}</span>
                     </div>
                     {isUnpaidStatus(status) && (
-                      <p className="text-xs text-text-muted-v4">
-                        This order is not paid. Pay-against-this-order is not available here.{' '}
+                      <p className="text-xs text-text-muted-v4 flex flex-wrap items-center gap-2">
+                        This order is unpaid.
+                        <PayOrderButton orderId={String(order.id)} />
                         <Link href="/vaulthost/pricing" className="text-signal hover:underline">
-                          Start a new checkout from pricing
-                        </Link>{' '}
-                        if you still want the plan.
+                          or browse plans
+                        </Link>
                       </p>
                     )}
                   </article>
@@ -407,7 +408,9 @@ export function CustomerLedger() {
               <p className="text-sm text-text-muted-v4">No subscription is stored yet. It appears after a paid server exists.</p>
             ) : (
               subscriptions.map((sub) => {
-                const plan = PLAN_REGISTRY.find((item) => item.name === sub.plan_name);
+                const plan =
+                  PLAN_REGISTRY.find((item) => item.id === sub.plan_id) ||
+                  PLAN_REGISTRY.find((item) => item.name === sub.plan_name);
                 const renewHref = plan && sub.service_id
                   ? `/vaulthost/checkout?plan=${plan.id}&renewal=${sub.service_id}`
                   : '/portal/billing';

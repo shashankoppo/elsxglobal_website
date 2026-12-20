@@ -1,4 +1,11 @@
-export { createOrganization, inviteOrgMember, listUserOrganizations } from '@/lib/orgs/service'
+export {
+  createOrganization,
+  inviteOrgMember,
+  listUserOrganizations,
+  listOrgMembers,
+  updateOrgMemberRole,
+  removeOrgMember,
+} from '@/lib/orgs/service'
 export {
   canInviteToOrg,
   canManageOrg,

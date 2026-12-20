@@ -2,32 +2,37 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useAdmin } from '../layout-client';
-import { adminFetch } from '../components/admin-fetch';
 import { Loader2, RefreshCw, ShieldAlert } from 'lucide-react';
 
 export default function AdminSecurityPage() {
   const context = useAdmin();
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  const [telemetry, setTelemetry] = useState<Record<string, number> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [note, setNote] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
-    // Prefer DB table; never invent WAF hit counts
-    const res = await adminFetch('list-cloud-resources', { resource: 'workers' });
-    // security rules table via direct resilient path — use system-diagnostics-free empty until dedicated
+    setNote('');
     try {
       const r2 = await fetch('/api/cloud/security', { credentials: 'include' });
       if (r2.ok) {
         const data = await r2.json();
-        const rules = data?.data?.rules || data?.rules || data?.data || [];
+        const payload = data?.data || data || {};
+        const rules = payload.firewallRules || payload.rules || [];
         setRows(Array.isArray(rules) ? rules : []);
+        setTelemetry(payload.telemetry || null);
+        setNote(
+          'Showing firewallRules for the signed-in staff account tenant_id — not a fleet-wide edge WAF dump.'
+        );
       } else {
         setRows([]);
+        setNote('Security API returned an error for this session.');
       }
     } catch {
       setRows([]);
+      setNote('Could not load security rules.');
     }
-    void res;
     setLoading(false);
   }, []);
 
@@ -44,8 +49,15 @@ export default function AdminSecurityPage() {
           <h1 className="text-xl font-semibold">Security rules</h1>
           <p className="text-[13px] text-muted-foreground mt-1">
             Account-level rule dump from the control plane API — not a live edge WAF console. Empty means no
-            rules are stored. Hit counts and block telemetry are never fabricated.
+            rules are stored. Hit counts are never fabricated.
           </p>
+          {note && <p className="text-[11px] text-muted-foreground mt-1">{note}</p>}
+          {telemetry && (
+            <p className="text-[11px] font-mono text-muted-foreground mt-1">
+              rules={telemetry.rules ?? '—'} · enabled={telemetry.enabledRules ?? '—'} · events=
+              {telemetry.recordedEvents ?? '—'}
+            </p>
+          )}
         </div>
         <button onClick={load} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted text-[13px]">
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh

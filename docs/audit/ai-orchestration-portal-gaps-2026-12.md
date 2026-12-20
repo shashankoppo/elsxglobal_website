@@ -192,3 +192,16 @@ Razorpay webhook┘
 | Storage Anycast / fake R2 endpoint copy stripped | Portal storage |
 | Refund `markOnly` + credit-note toast | Orders refund modal |
 | Marketplace checkout failure → real link | Portal modules |
+
+### Next pass (2026-12-20)
+
+| Fix | Where |
+|-----|--------|
+| Org roster + role change + remove (owner-gated) | `/portal/organization` |
+| Partner settings program selector (reseller/infra/delivery) | `/portal/partners/settings` |
+| Catalog via `list-plans` / `list-addons` + save toggles | Admin layout |
+| Unpaid order **Pay now** (Razorpay) + create-order ownership | CustomerLedger |
+| Bulk update/delete orders | `/admin/orders` |
+| Deal room create/close | `/admin/deal-rooms` |
+| Security desk reads `firewallRules` | `/admin/security` |
+| LiteLLM probe + model list | `/admin/ai-governance` |

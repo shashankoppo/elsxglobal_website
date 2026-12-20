@@ -2079,6 +2079,47 @@ export async function POST(request: Request) {
       return NextResponse.json({ data });
     }
 
+    if (action === 'create-deal-room') {
+      const { createDealRoom } = await import('@/lib/deal-room');
+      const title = String(payload.title || '').trim();
+      if (!title) return NextResponse.json({ error: 'title required' }, { status: 400 });
+      try {
+        const room = await createDealRoom(supabaseAdmin, {
+          title,
+          summary: payload.summary ? String(payload.summary) : undefined,
+          kind: (payload.kind as never) || 'general',
+          ownerUserId: user.id,
+          ownerEmail: user.email || '',
+        });
+        await logActivity('deal_room_create', `Created deal room ${room.id}`, { roomId: room.id });
+        return NextResponse.json({ ok: true, room });
+      } catch (e) {
+        return NextResponse.json(
+          { error: e instanceof Error ? e.message : 'Unable to create deal room' },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (action === 'update-deal-room-status') {
+      const { updateDealRoomStatus } = await import('@/lib/deal-room');
+      const roomId = String(payload.roomId || payload.id || '').trim();
+      const status = String(payload.status || '').trim();
+      if (!roomId || !status) {
+        return NextResponse.json({ error: 'roomId and status required' }, { status: 400 });
+      }
+      try {
+        const room = await updateDealRoomStatus(supabaseAdmin, roomId, status as never, user.id);
+        await logActivity('deal_room_status', `Deal room ${roomId} → ${status}`, { roomId, status });
+        return NextResponse.json({ ok: true, room });
+      } catch (e) {
+        return NextResponse.json(
+          { error: e instanceof Error ? e.message : 'Unable to update deal room' },
+          { status: 400 }
+        );
+      }
+    }
+
     if (action === 'list-organizations') {
       const orgs = await resilientList(supabaseAdmin, 'organizations', 'created_at', false, 100);
       return NextResponse.json({ organizations: orgs || [] });

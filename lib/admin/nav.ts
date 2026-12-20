@@ -184,7 +184,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         id: 'deal-rooms',
         href: '/admin/deal-rooms/',
         label: 'Deal rooms',
-        manages: 'Universal deal rooms across partner/reseller/investor',
+        manages: 'Create / close / archive deal rooms (inventory + status)',
       },
       { id: 'retainers', href: '/admin/retainers/', label: 'Retainer hours', manages: 'Burn engineering hours on retainer ledgers' },
       { id: 'payments', href: '/admin/payments/', label: 'Transactions', manages: 'Payment records' },

@@ -3,7 +3,14 @@ export const dynamic = 'force-dynamic'
 import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { createClient } from '@supabase/supabase-js'
 import { ok, err } from '@/lib/core/api-response'
-import { createOrganization, inviteOrgMember, listUserOrganizations } from '@/lib/orgs'
+import {
+  createOrganization,
+  inviteOrgMember,
+  listUserOrganizations,
+  listOrgMembers,
+  updateOrgMemberRole,
+  removeOrgMember,
+} from '@/lib/orgs'
 
 function service() {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -102,6 +109,47 @@ export async function POST(request: Request) {
         }
       }
       return ok({ member })
+    }
+
+    if (action === 'list_members') {
+      const orgId = String(body.org_id || '')
+      const { getOrgMembership } = await import('@/lib/orgs')
+      const membership = await getOrgMembership(admin, orgId, auth.userId)
+      if (!membership) {
+        return err('FORBIDDEN', 'Not a member of this organization', { status: 403 })
+      }
+      const members = await listOrgMembers(admin, orgId)
+      return ok({ members })
+    }
+
+    if (action === 'update_member_role') {
+      const orgId = String(body.org_id || '')
+      const { getOrgMembership } = await import('@/lib/orgs')
+      const actor = await getOrgMembership(admin, orgId, auth.userId)
+      if (!actor || actor.role !== 'owner') {
+        return err('FORBIDDEN', 'Only org owners can change roles', { status: 403 })
+      }
+      const member = await updateOrgMemberRole(admin, {
+        orgId,
+        memberId: String(body.member_id || ''),
+        role: String(body.role || 'viewer') as 'owner' | 'operator' | 'billing' | 'viewer',
+        actorUserId: auth.userId,
+      })
+      return ok({ member })
+    }
+
+    if (action === 'remove_member') {
+      const orgId = String(body.org_id || '')
+      const { getOrgMembership } = await import('@/lib/orgs')
+      const actor = await getOrgMembership(admin, orgId, auth.userId)
+      if (!actor || actor.role !== 'owner') {
+        return err('FORBIDDEN', 'Only org owners can remove members', { status: 403 })
+      }
+      const result = await removeOrgMember(admin, {
+        orgId,
+        memberId: String(body.member_id || ''),
+      })
+      return ok(result)
     }
 
     const org = await createOrganization(admin, {

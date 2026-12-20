@@ -40,6 +40,12 @@ export const ADMIN_NAV: AdminNavSection[] = [
     items: [
       { id: 'approval-queue', href: '/admin/approval-queue/', label: 'Tier 3 Approvals', manages: 'Dual-control queue for critical actions', badgeable: true },
       { id: 'actions', href: '/admin/actions/', label: 'Audit Trail & Gateway', manages: 'Action gateway trail and intent tests' },
+      {
+        id: 'orchestration',
+        href: '/admin/orchestration/',
+        label: 'Orchestration outbox',
+        manages: 'Postgres job queue (order.post_claim) — process / inspect stuck jobs',
+      },
       { id: 'connectors', href: '/admin/connectors/', label: 'Connector registry', manages: 'Universal connector registry + health' },
       { id: 'sops', href: '/admin/sops/', label: 'SOPs & runbooks', manages: 'Platform runbooks synced to registry + DB' },
       { id: 'terminal', href: '/admin/terminal/', label: 'System terminal', manages: 'Audited health, mail, console, and API commands' },
@@ -52,6 +58,24 @@ export const ADMIN_NAV: AdminNavSection[] = [
       { id: 'pages', href: '/admin/pages/', label: 'VaultPages', manages: 'Inventory of hosted sites' },
       { id: 'containers', href: '/admin/containers/', label: 'Containers', manages: 'Inventory of container workloads' },
       { id: 'tunnels', href: '/admin/tunnels/', label: 'VaultTunnels', manages: 'Inventory of private ingress tunnels' },
+      {
+        id: 'cdn',
+        href: '/admin/cdn/',
+        label: 'VaultCDN',
+        manages: 'CDN policy inventory — edge push later until connector live',
+      },
+      {
+        id: 'waf',
+        href: '/admin/waf/',
+        label: 'VaultWAF',
+        manages: 'WAF policy inventory — not a scrubbing PoP console',
+      },
+      {
+        id: 'onion',
+        href: '/admin/onion/',
+        label: 'Onion hosting',
+        manages: 'Onion request inventory — staff fulfill; no Tor relay ops',
+      },
     ],
   },
   {
@@ -112,6 +136,12 @@ export const ADMIN_NAV: AdminNavSection[] = [
     title: 'Finance',
     items: [
       { id: 'billing', href: '/admin/billing/', label: 'Billing & Resellers', manages: 'Subscriptions, credits, resellers, tax export' },
+      {
+        id: 'usage',
+        href: '/admin/usage/',
+        label: 'Usage metering',
+        manages: 'Run collectors, dry-run/commit unbilled usage invoices',
+      },
       { id: 'partners', href: '/admin/partners/', label: 'Partner applications', manages: 'Reseller, infra, and delivery applications' },
       { id: 'quotes', href: '/admin/quotes/', label: 'Sales quotes', manages: 'Lead → quote → checkout links' },
       {

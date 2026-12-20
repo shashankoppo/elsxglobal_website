@@ -160,8 +160,17 @@ Razorpay webhook┘
 
 ## 4. Recommended build order (next)
 
-1. **AI honesty + executor** — kill fabricated portal tabs; wire chat so entitled users get LiteLLM or a clear blocked reason; optional `recordUsage(ai_tokens)`.
-2. **Portal nav ↔ apps registry** — one source of truth for enabled modules.
-3. **Admin usage + orchestration desks** — meter collect, invoice unbilled, outbox jobs.
-4. **Support / retainers / credit notes** — close customer-visible loops that already have APIs.
-5. **Edge admin inventories** — CDN/WAF/onion staff views (still “policy plane”, not scrubbing PoP claims).
+1. ~~**AI honesty + executor**~~ — shipped `6b6a2c9`
+2. ~~**Portal nav ↔ apps registry**~~ — shipped `6b6a2c9`
+3. ~~**Admin usage + orchestration desks**~~ — `/admin/usage`, `/admin/orchestration`
+4. ~~**Support / retainers / credit notes**~~ — portal SLA + `/portal/retainers` + `/portal/credit-notes`
+5. ~~**Edge admin inventories**~~ — `/admin/cdn`, `/admin/waf`, `/admin/onion`
+
+### Still open (P1 leftovers / P2)
+
+- Staff roster UI (`set-admin-role` / revoke)
+- Admin credit-notes list desk (beyond user 360)
+- Support macro editor
+- Brand kit staff review
+- Marketplace listing editor / review
+- Notification bell unread badge

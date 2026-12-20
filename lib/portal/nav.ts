@@ -31,6 +31,8 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal/service', label: 'Hosting Slices', group: 'account' },
   { href: '/portal/deploy', label: 'Queue panel stack', group: 'account' },
   { href: '/portal/billing', label: 'Billing', group: 'account', appId: 'commerce' },
+  { href: '/portal/retainers', label: 'Retainer hours', group: 'account', appId: 'commerce' },
+  { href: '/portal/credit-notes', label: 'Credit notes', group: 'account', appId: 'commerce' },
   { href: '/portal/usage', label: 'Usage & cost', group: 'account', appId: 'usage' },
   { href: '/portal/invoice', label: 'Invoices', group: 'account', appId: 'commerce' },
   { href: '/portal/support', label: 'Support Tickets', group: 'account', appId: 'support' },

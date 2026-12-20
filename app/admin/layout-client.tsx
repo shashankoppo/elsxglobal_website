@@ -11,7 +11,7 @@ import {
   Users, CreditCard, Package, Wallet, Plus, ShieldCheck, Globe,
   X as XIcon, RefreshCw, Send, Database as DbIcon, Settings,
   ChevronRight, Search, Tag, Sparkles, ShieldAlert, Zap, HardDrive, Network,
-  IndianRupee, BarChart3
+  IndianRupee, BarChart3, Lock, Gauge
 } from 'lucide-react';
 import Link from 'next/link';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
@@ -25,7 +25,7 @@ export type Tab =
   | 'cloud' | 'approval-queue' | 'actions' | 'terminal' | 'activity' | 'ai-governance' | 'security'
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
   | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'quotes' | 'marketplace' | 'opensource' | 'deal-rooms' | 'apps' | 'referrals' | 'retainers' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
-  | 'hosting-power';
+  | 'hosting-power' | 'orchestration' | 'usage' | 'cdn' | 'waf' | 'onion';
 
 interface AdminInfo { email: string; name: string; }
 
@@ -53,6 +53,7 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   'hosting-power': Zap,
   'approval-queue': ShieldCheck,
   actions: ShieldCheck,
+  orchestration: Server,
   connectors: Network,
   sops: ShieldCheck,
   terminal: ShieldCheck,
@@ -60,6 +61,9 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   pages: Globe,
   containers: Server,
   tunnels: ShieldAlert,
+  cdn: Globe,
+  waf: ShieldAlert,
+  onion: Lock,
   storage: HardDrive,
   databases: DbIcon,
   kv: DbIcon,
@@ -80,6 +84,7 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   tickets: LifeBuoy,
   invoices: Receipt,
   billing: IndianRupee,
+  usage: Gauge,
   partners: Users,
   quotes: Receipt,
   marketplace: Package,

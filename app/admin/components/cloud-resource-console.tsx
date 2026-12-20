@@ -16,7 +16,10 @@ export type CloudResourceKind =
   | 'kv'
   | 'queues'
   | 'ai_providers'
-  | 'hosting_services';
+  | 'hosting_services'
+  | 'cdn'
+  | 'waf'
+  | 'onion';
 
 const KIND_META: Record<
   CloudResourceKind,
@@ -105,6 +108,30 @@ const KIND_META: Record<
       'Adapter-backed start/restart/suspend/snapshot/terminate via ProvisioningEngine (Proxmox/Hestia/Ptero/Cyber). Empty = no services yet.',
     primary: 'plan_name',
     secondary: 'hostname',
+    statusKey: 'status',
+  },
+  cdn: {
+    title: 'VaultCDN policies',
+    subtitle:
+      'Policy-plane rows only. Edge push stays manual/partner until the CDN connector is live — empty is honest.',
+    primary: 'name',
+    secondary: 'domain',
+    statusKey: 'status',
+  },
+  waf: {
+    title: 'VaultWAF policies',
+    subtitle:
+      'Detect/block ruleset metadata. Not a global scrubbing network until the edge WAF adapter is online.',
+    primary: 'name',
+    secondary: 'mode',
+    statusKey: 'status',
+  },
+  onion: {
+    title: 'Onion hosting requests',
+    subtitle:
+      'Privacy ingress requests. This console does not operate Tor relays — staff fulfill or decline manually.',
+    primary: 'name',
+    secondary: 'onion_hostname',
     statusKey: 'status',
   },
 };

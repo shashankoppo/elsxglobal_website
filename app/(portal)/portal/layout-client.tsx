@@ -34,6 +34,8 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/portal/service': Server,
   '/portal/deploy': Server,
   '/portal/billing': CreditCard,
+  '/portal/retainers': Handshake,
+  '/portal/credit-notes': Receipt,
   '/portal/usage': Receipt,
   '/portal/invoice': Receipt,
   '/portal/support': Mail,

@@ -1340,6 +1340,60 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, ...result });
     }
 
+    if (action === 'list-usage-summary') {
+      const limit = Math.min(Number(payload.limit || 100), 500);
+      const { data: rows, error: usageErr } = await supabaseAdmin
+        .from('usage_records')
+        .select(
+          'id, user_id, product_type, quantity, unit, unit_price_paise, amount_paise, invoiced, billing_period_start, created_at'
+        )
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (usageErr) {
+        return NextResponse.json({ error: 'Unable to load usage records' }, { status: 503 });
+      }
+      const unbilled = (rows || []).filter((r) => !r.invoiced);
+      const unbilledPaise = unbilled.reduce((s, r) => s + Number(r.amount_paise || 0), 0);
+      return NextResponse.json({
+        ok: true,
+        rows: rows || [],
+        summary: {
+          shown: (rows || []).length,
+          unbilledInPage: unbilled.length,
+          unbilledPaiseInPage: unbilledPaise,
+        },
+      });
+    }
+
+    if (action === 'list-orchestration-jobs') {
+      const limit = Math.min(Number(payload.limit || 100), 300);
+      const state = payload.state ? String(payload.state) : null;
+      let q = supabaseAdmin
+        .from('orchestration_jobs')
+        .select(
+          'id, job_type, state, attempts, max_attempts, next_run_at, idempotency_key, last_error, created_at, updated_at'
+        )
+        .order('updated_at', { ascending: false })
+        .limit(limit);
+      if (state) q = q.eq('state', state);
+      const { data, error: jobsErr } = await q;
+      if (jobsErr) {
+        return NextResponse.json({ error: 'Unable to load orchestration jobs' }, { status: 503 });
+      }
+      return NextResponse.json({ ok: true, jobs: data || [] });
+    }
+
+    if (action === 'process-orchestration-batch') {
+      const { processOrchestrationBatch } = await import('@/lib/modules/orchestration/postClaimWorker');
+      const limit = Math.min(Number(payload.limit || 5), 25);
+      const processed = await processOrchestrationBatch(supabaseAdmin, limit);
+      await logActivity('orchestration_batch', `Processed ${processed} orchestration jobs`, {
+        processed,
+        limit,
+      });
+      return NextResponse.json({ ok: true, processed, limit });
+    }
+
     if (action === 'run-renewal-reminders') {
       const { runRenewalReminderCollector } = await import('@/lib/notifications');
       const result = await runRenewalReminderCollector(supabaseAdmin);
@@ -2193,6 +2247,9 @@ export async function POST(request: Request) {
       queues: 'cloud_queues',
       ai_providers: 'cloud_ai_providers',
       hosting_services: 'hosting_services',
+      cdn: 'edge_cdn_policies',
+      waf: 'edge_waf_policies',
+      onion: 'onion_services',
     };
 
     if (action === 'list-cloud-resources') {

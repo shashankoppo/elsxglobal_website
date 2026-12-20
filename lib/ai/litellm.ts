@@ -65,7 +65,9 @@ export class LiteLLMClient {
 
     if (!this.configLoaded) {
       try {
-        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        // Prefer internal Docker URL for server-side config load (public domain can hairpin-fail).
+        const supabaseUrl =
+          process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
         const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
         if (supabaseUrl && supabaseServiceKey) {
           const supabase = createClient(supabaseUrl, supabaseServiceKey);

@@ -3137,7 +3137,16 @@ export async function POST(request: Request) {
         .maybeSingle();
       const cfg = settings || {};
 
-      const targets: Record<string, { url?: string; headers?: Record<string, string>; label: string }> = {
+      const targets: Record<
+        string,
+        {
+          url?: string;
+          fallbackUrls?: string[];
+          headers?: Record<string, string>;
+          label: string;
+          warnUnsubstitutedSecret?: boolean;
+        }
+      > = {
         proxmox: {
           label: 'Proxmox VE',
           url: cfg.proxmox_url ? `${cfg.proxmox_url.replace(/\/+$/, '')}/api2/json/version` : '',
@@ -3175,12 +3184,22 @@ export async function POST(request: Request) {
         },
         litellm: {
           label: 'LiteLLM AI Proxy',
+          // Prefer unauthenticated liveliness first; /health often requires the master key.
           url: (cfg.litellm_base_url || process.env.LITELLM_BASE_URL)
-            ? `${(cfg.litellm_base_url || process.env.LITELLM_BASE_URL).replace(/\/+$/, '')}/health`
+            ? `${(cfg.litellm_base_url || process.env.LITELLM_BASE_URL).replace(/\/+$/, '')}/health/liveliness`
             : '',
+          fallbackUrls: (cfg.litellm_base_url || process.env.LITELLM_BASE_URL)
+            ? [
+                `${(cfg.litellm_base_url || process.env.LITELLM_BASE_URL).replace(/\/+$/, '')}/health/readiness`,
+                `${(cfg.litellm_base_url || process.env.LITELLM_BASE_URL).replace(/\/+$/, '')}/health`,
+              ]
+            : [],
           headers: (cfg.litellm_master_key || process.env.LITELLM_MASTER_KEY)
             ? { Authorization: `Bearer ${cfg.litellm_master_key || process.env.LITELLM_MASTER_KEY}` }
             : undefined,
+          warnUnsubstitutedSecret: /\$\{[A-Z0-9_]+\}/.test(
+            String(cfg.litellm_master_key || process.env.LITELLM_MASTER_KEY || '')
+          ),
         },
         frp: {
           label: 'FRP Tunnel Admin',
@@ -3241,29 +3260,60 @@ export async function POST(request: Request) {
         });
       }
 
+      if (target.warnUnsubstitutedSecret) {
+        return NextResponse.json({
+          ok: false,
+          configured: true,
+          reachable: false,
+          statusCode: 0,
+          message:
+            `${target.label}: master key still contains an unsubstituted Coolify template (e.g. \${SERVICE_PASSWORD_MASTERKEY}). ` +
+            'Paste the resolved secret value from the LiteLLM project env vars — not the ${…} reference.',
+        });
+      }
+
       const start = Date.now();
       let reachable = false;
       let statusCode = 0;
       let msg = '';
+      const probeUrls = [target.url, ...(target.fallbackUrls || [])].filter(Boolean);
 
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 4500);
-        const res = await fetch(target.url, {
-          method: 'GET',
-          headers: target.headers,
-          signal: controller.signal,
-        });
-        clearTimeout(timer);
-        reachable = true;
-        statusCode = res.status;
-        msg = `${target.label} responded HTTP ${res.status} in ${Date.now() - start}ms`;
-      } catch (err: any) {
-        msg = `${target.label} probe failed: ${err?.name === 'AbortError' ? 'timeout after 4.5s' : err?.message}`;
+      for (const probeUrl of probeUrls) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 4500);
+          const res = await fetch(probeUrl, {
+            method: 'GET',
+            headers: target.headers,
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+          reachable = true;
+          statusCode = res.status;
+          msg = `${target.label} responded HTTP ${res.status} in ${Date.now() - start}ms`;
+          // 401/403 = reachable but auth wrong; still stop — network path works.
+          break;
+        } catch (err: any) {
+          const cause = err?.cause;
+          const causeCode = cause?.code || cause?.errno || '';
+          const causeMsg = cause?.message ? String(cause.message) : '';
+          const detail =
+            err?.name === 'AbortError'
+              ? 'timeout after 4.5s'
+              : [err?.message, causeCode, causeMsg].filter(Boolean).join(' — ');
+          msg = `${target.label} probe failed: ${detail}`;
+          // Try next fallback URL on network failure only
+        }
+      }
+
+      if (!reachable && String(backend || '').toLowerCase() === 'litellm') {
+        msg +=
+          '. Tip: from the elsxglobal-app container, public HTTPS often fails (hairpin DNS). ' +
+          'Prefer Docker-internal URL on the coolify network (http://<litellm-container>:4000) and Save before Test.';
       }
 
       return NextResponse.json({
-        ok: reachable && statusCode < 500,
+        ok: reachable && statusCode > 0 && statusCode < 500,
         configured: true,
         reachable,
         statusCode,

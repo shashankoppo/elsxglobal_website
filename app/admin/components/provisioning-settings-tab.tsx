@@ -449,7 +449,9 @@ ansible-playbook -i inventory.yml deploy-services.yml
             <Cpu className="h-4 w-4 text-muted-foreground" />
             <div>
               <h3 className="font-medium text-[13px]">AI Gateway (LiteLLM)</h3>
-              <p className="text-[11px] text-muted-foreground">Universal LLM routing, token metering, and load balancing proxy.</p>
+              <p className="text-[11px] text-muted-foreground">
+                Same-server Coolify: prefer Docker DNS (http://litellm-container:4000) over public HTTPS. Paste the resolved master key value — not an unsubstituted Coolify template.
+              </p>
             </div>
           </div>
           {renderTestButton('litellm')}
@@ -461,7 +463,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
               type="text"
               value={settings.litellm_base_url || ''}
               onChange={(e) => setSettings({ ...settings, litellm_base_url: e.target.value })}
-              placeholder="https://ai.elsxglobal.com"
+              placeholder="http://litellm:4000"
               className="input-base text-[13px] py-1.5"
             />
           </div>
@@ -472,7 +474,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
                 type={showSecret['litellm'] ? 'text' : 'password'}
                 value={settings.litellm_master_key || ''}
                 onChange={(e) => setSettings({ ...settings, litellm_master_key: e.target.value })}
-                placeholder="sk-xxxxxxxxxxxxxxxx"
+                placeholder="sk-… (resolved value from LiteLLM env)"
                 className="input-base font-mono text-[13px] py-1.5 pr-10"
               />
               <button onClick={() => toggleSecret('litellm')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">

@@ -2670,7 +2670,27 @@ export async function POST(request: Request) {
 
     if (action === 'save-provisioning-settings') {
       const { settings } = payload;
-      await resilientUpsertSetting(supabaseAdmin, 'provisioning_settings', settings);
+      const row = { ...(settings && typeof settings === 'object' ? settings : {}) } as Record<string, unknown>;
+      if (typeof row.litellm_master_key === 'string') {
+        const { normalizeLiteLLMMasterKey, looksLikeUnsubstitutedTemplate } = await import(
+          '@/lib/ai/litellmConfig'
+        );
+        row.litellm_master_key = normalizeLiteLLMMasterKey(row.litellm_master_key);
+        if (looksLikeUnsubstitutedTemplate(String(row.litellm_master_key))) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error:
+                'LiteLLM master key looks like an unsubstituted Coolify template. Paste the resolved secret value from the LiteLLM project.',
+            },
+            { status: 400 }
+          );
+        }
+      }
+      if (typeof row.litellm_base_url === 'string') {
+        row.litellm_base_url = String(row.litellm_base_url).trim().replace(/\/+$/, '');
+      }
+      await resilientUpsertSetting(supabaseAdmin, 'provisioning_settings', row);
       return NextResponse.json({ ok: true });
     }
 
@@ -3128,6 +3148,64 @@ export async function POST(request: Request) {
     }
 
     // Live health & authentication probe across all backend platforms
+    if (action === 'sync-litellm-models') {
+      const { LiteLLMClient } = await import('@/lib/ai/litellm');
+      const { probeLiteLLM } = await import('@/lib/ai/litellmConfig');
+      const { data: cfgRow } = await supabaseAdmin
+        .from('provisioning_settings')
+        .select('*')
+        .eq('id', 1)
+        .maybeSingle();
+      const probe = await probeLiteLLM((cfgRow || {}) as Record<string, unknown>);
+      if (!probe.ok) {
+        return NextResponse.json({
+          ok: false,
+          synced: 0,
+          message: probe.message,
+          probe,
+        });
+      }
+      const litellm = new LiteLLMClient(cfgRow || {});
+      const modelsRes = await litellm.listModels();
+      if (!modelsRes.success || !modelsRes.data?.length) {
+        return NextResponse.json({
+          ok: false,
+          synced: 0,
+          message: modelsRes.error || 'No models returned from LiteLLM',
+          probe,
+        });
+      }
+      let synced = 0;
+      for (const model of modelsRes.data.slice(0, 80)) {
+        const modelId = String(model.id || '').trim();
+        if (!modelId) continue;
+        const row = {
+          tenant_id: 'platform',
+          provider_id: `litellm:${modelId}`.slice(0, 180),
+          provider_name: modelId.slice(0, 180),
+          default_model: modelId.slice(0, 180),
+          spend_limit_usd: 500,
+          spend_current_usd: 0,
+          rate_limit_tpm: 'proxy',
+          rate_limit_rpm: 'proxy',
+          api_key_masked: 'sk-••••platform',
+          status: 'operational',
+          updated_at: new Date().toISOString(),
+        };
+        const { error } = await supabaseAdmin
+          .from('cloud_ai_providers')
+          .upsert(row, { onConflict: 'tenant_id,provider_id' });
+        if (!error) synced += 1;
+      }
+      await logActivity('litellm', `Synced ${synced} model(s) into cloud_ai_providers`, { synced });
+      return NextResponse.json({
+        ok: true,
+        synced,
+        message: `Synced ${synced} LiteLLM model(s) into platform inventory.`,
+        probe,
+      });
+    }
+
     if (action === 'test-backend-service') {
       const { backend } = payload;
       const { data: settings } = await supabaseAdmin
@@ -3184,22 +3262,8 @@ export async function POST(request: Request) {
         },
         litellm: {
           label: 'LiteLLM AI Proxy',
-          // Prefer unauthenticated liveliness first; /health often requires the master key.
-          url: (cfg.litellm_base_url || process.env.LITELLM_BASE_URL)
-            ? `${(cfg.litellm_base_url || process.env.LITELLM_BASE_URL).replace(/\/+$/, '')}/health/liveliness`
-            : '',
-          fallbackUrls: (cfg.litellm_base_url || process.env.LITELLM_BASE_URL)
-            ? [
-                `${(cfg.litellm_base_url || process.env.LITELLM_BASE_URL).replace(/\/+$/, '')}/health/readiness`,
-                `${(cfg.litellm_base_url || process.env.LITELLM_BASE_URL).replace(/\/+$/, '')}/health`,
-              ]
-            : [],
-          headers: (cfg.litellm_master_key || process.env.LITELLM_MASTER_KEY)
-            ? { Authorization: `Bearer ${cfg.litellm_master_key || process.env.LITELLM_MASTER_KEY}` }
-            : undefined,
-          warnUnsubstitutedSecret: /\$\{[A-Z0-9_]+\}/.test(
-            String(cfg.litellm_master_key || process.env.LITELLM_MASTER_KEY || '')
-          ),
+          // Handled by dedicated probeLiteLLM() below — placeholder so unknown-backend check passes.
+          url: (cfg.litellm_base_url || process.env.LITELLM_BASE_URL) || 'litellm-dedicated',
         },
         frp: {
           label: 'FRP Tunnel Admin',
@@ -3247,28 +3311,25 @@ export async function POST(request: Request) {
         },
       };
 
-      const target = targets[String(backend || '').toLowerCase()];
+      const backendKey = String(backend || '').toLowerCase();
+      const target = targets[backendKey];
       if (!target) {
         return NextResponse.json({ error: `Unknown backend: ${backend}` }, { status: 400 });
       }
+
+      // LiteLLM: dedicated reachability + /models auth check (401 must not report ok=true).
+      if (backendKey === 'litellm') {
+        const { probeLiteLLM } = await import('@/lib/ai/litellmConfig');
+        const result = await probeLiteLLM(cfg as Record<string, unknown>);
+        return NextResponse.json(result);
+      }
+
       if (!target.url) {
         return NextResponse.json({
           ok: false,
           configured: false,
           reachable: false,
           message: `${target.label} URL is not configured yet. Enter endpoint credentials above or deploy via Docker/Ansible.`,
-        });
-      }
-
-      if (target.warnUnsubstitutedSecret) {
-        return NextResponse.json({
-          ok: false,
-          configured: true,
-          reachable: false,
-          statusCode: 0,
-          message:
-            `${target.label}: master key still contains an unsubstituted Coolify template (e.g. \${SERVICE_PASSWORD_MASTERKEY}). ` +
-            'Paste the resolved secret value from the LiteLLM project env vars — not the ${…} reference.',
         });
       }
 
@@ -3291,7 +3352,6 @@ export async function POST(request: Request) {
           reachable = true;
           statusCode = res.status;
           msg = `${target.label} responded HTTP ${res.status} in ${Date.now() - start}ms`;
-          // 401/403 = reachable but auth wrong; still stop — network path works.
           break;
         } catch (err: any) {
           const cause = err?.cause;
@@ -3302,18 +3362,12 @@ export async function POST(request: Request) {
               ? 'timeout after 4.5s'
               : [err?.message, causeCode, causeMsg].filter(Boolean).join(' — ');
           msg = `${target.label} probe failed: ${detail}`;
-          // Try next fallback URL on network failure only
         }
       }
 
-      if (!reachable && String(backend || '').toLowerCase() === 'litellm') {
-        msg +=
-          '. Tip: from the elsxglobal-app container, public HTTPS often fails (hairpin DNS). ' +
-          'Prefer Docker-internal URL on the coolify network (http://<litellm-container>:4000) and Save before Test.';
-      }
-
+      const authOk = statusCode >= 200 && statusCode < 300;
       return NextResponse.json({
-        ok: reachable && statusCode > 0 && statusCode < 500,
+        ok: reachable && authOk,
         configured: true,
         reachable,
         statusCode,

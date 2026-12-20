@@ -1,4 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
+import {
+  normalizeLiteLLMBaseUrl,
+  normalizeLiteLLMMasterKey,
+  resolveLiteLLMConfig,
+  looksLikeUnsubstitutedTemplate,
+} from '@/lib/ai/litellmConfig';
 
 export interface ChatMessage {
   role: 'user' | 'assistant' | 'system';
@@ -55,71 +61,74 @@ export class LiteLLMClient {
     this.config = config ? { ...config } : {};
   }
 
-  /**
-   * Resolves a configuration value from explicit config, Supabase provisioning_settings row id=1, or environment variables.
-   */
-  private async getConfigValue(key: string, envVar?: string): Promise<string | undefined> {
-    if (this.config[key] !== undefined && this.config[key] !== '') {
-      return String(this.config[key]);
-    }
-
-    if (!this.configLoaded) {
-      try {
-        // Prefer internal Docker URL for server-side config load (public domain can hairpin-fail).
-        const supabaseUrl =
-          process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-        if (supabaseUrl && supabaseServiceKey) {
-          const supabase = createClient(supabaseUrl, supabaseServiceKey);
-          const { data } = await supabase.from('provisioning_settings').select('*').eq('id', 1).single();
-          if (data) {
-            this.config = { ...data, ...this.config };
-          }
+  private async loadProvisioningConfig(): Promise<void> {
+    if (this.configLoaded) return;
+    try {
+      const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (supabaseUrl && supabaseServiceKey) {
+        const supabase = createClient(supabaseUrl, supabaseServiceKey);
+        const { data } = await supabase.from('provisioning_settings').select('*').eq('id', 1).maybeSingle();
+        if (data) {
+          this.config = { ...data, ...this.config };
         }
-      } catch (err: any) {
-        console.warn('[LiteLLMClient] Failed to load configuration from Supabase:', err.message);
       }
-      this.configLoaded = true;
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn('[LiteLLMClient] Failed to load configuration from Supabase:', message);
     }
+    this.configLoaded = true;
+  }
 
-    if (this.config[key] !== undefined && this.config[key] !== '') {
-      return String(this.config[key]);
+  private async resolvedEndpoint(): Promise<{ baseUrl: string; masterKey: string }> {
+    await this.loadProvisioningConfig();
+    const resolved = resolveLiteLLMConfig(this.config);
+    const baseUrl = resolved.baseUrl || 'http://localhost:4000';
+    const masterKey = resolved.masterKey;
+    if (!masterKey) {
+      throw new Error(
+        resolved.issues[0] ||
+          'LiteLLM master key missing. Set it under Admin → Provisioning (resolved secret, not a Coolify template).'
+      );
     }
-
-    if (envVar && process.env[envVar] !== undefined && process.env[envVar] !== '') {
-      return process.env[envVar];
+    if (looksLikeUnsubstitutedTemplate(masterKey)) {
+      throw new Error('LiteLLM master key looks like an unsubstituted Coolify ${VAR} template.');
     }
-
-    return undefined;
+    return {
+      baseUrl: normalizeLiteLLMBaseUrl(baseUrl),
+      masterKey: normalizeLiteLLMMasterKey(masterKey),
+    };
   }
 
   /**
    * Sends an authenticated request to LiteLLM server using the master key.
-   * @param endpoint API route path
-   * @param method HTTP method
-   * @param body Optional request payload
+   * Tries /v1-prefixed paths when a bare OpenAI path returns 404.
    */
   private async fetchLiteLLM(endpoint: string, method: string = 'GET', body?: any): Promise<Response> {
-    const rawUrl = (await this.getConfigValue('litellm_base_url', 'LITELLM_BASE_URL')) || 'http://localhost:4000';
-    const masterKey = (await this.getConfigValue('litellm_master_key', 'LITELLM_MASTER_KEY')) || '';
-
-    const baseUrl = rawUrl.replace(/\/+$/, '');
+    const { baseUrl, masterKey } = await this.resolvedEndpoint();
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+    const candidates =
+      cleanEndpoint.startsWith('/v1/') || cleanEndpoint === '/health' || cleanEndpoint.startsWith('/health/')
+        ? [cleanEndpoint]
+        : [cleanEndpoint.startsWith('/v1') ? cleanEndpoint : `/v1${cleanEndpoint}`, cleanEndpoint];
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      'Accept': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${masterKey}`,
     };
 
-    if (masterKey) {
-      headers['Authorization'] = `Bearer ${masterKey}`;
+    let last: Response | null = null;
+    for (const path of candidates) {
+      const res = await fetch(`${baseUrl}${path}`, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      last = res;
+      if (res.status !== 404) return res;
     }
-
-    return fetch(`${baseUrl}${cleanEndpoint}`, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    return last as Response;
   }
 
   /**
@@ -182,7 +191,15 @@ export class LiteLLMClient {
       const res = await this.fetchLiteLLM('/models', 'GET');
       if (!res.ok) {
         const errText = await res.text();
-        return { success: false, error: `Failed to list models: ${errText}` };
+        if (res.status === 401 || res.status === 403) {
+          return {
+            success: false,
+            error:
+              `LiteLLM rejected the master key (HTTP ${res.status}). ` +
+              'Paste the resolved key from the LiteLLM Coolify project into Admin → Provisioning and Save.',
+          };
+        }
+        return { success: false, error: `Failed to list models: ${errText.slice(0, 240)}` };
       }
 
       const json = await res.json();
@@ -300,10 +317,11 @@ export class LiteLLMClient {
    */
   async proxyRequest(req: Request, customerApiKey: string): Promise<LiteLLMResponse<any>> {
     try {
-      const rawUrl = (await this.getConfigValue('litellm_base_url', 'LITELLM_BASE_URL')) || 'http://localhost:4000';
-      const baseUrl = rawUrl.replace(/\/+$/, '');
+      await this.loadProvisioningConfig();
+      const resolved = resolveLiteLLMConfig(this.config);
+      const baseUrl = resolved.baseUrl || 'http://localhost:4000';
 
-      let pathname = '/chat/completions';
+      let pathname = '/v1/chat/completions';
       try {
         const parsed = new URL(req.url);
         pathname = parsed.pathname;
@@ -320,7 +338,7 @@ export class LiteLLMClient {
         method: req.method,
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${customerApiKey}`,
+          Authorization: `Bearer ${normalizeLiteLLMMasterKey(customerApiKey)}`,
         },
         body,
       });

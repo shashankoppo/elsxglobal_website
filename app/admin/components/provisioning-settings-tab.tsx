@@ -75,8 +75,10 @@ export function ProvisioningSettingsTab({ showToast }: { showToast: (t: 'success
       const res = await adminFetch('test-backend-service', { backend });
       const data = await res.json().catch(() => ({ ok: false, configured: false, reachable: false, message: 'Probe error' }));
       setBackendStatus((prev) => ({ ...prev, [backend]: data }));
-      if (data.reachable) {
-        showToast('success', `${backend.toUpperCase()} reachable (${data.latencyMs ?? 0}ms)`);
+      if (data.ok) {
+        showToast('success', data.message || `${backend.toUpperCase()} OK (${data.latencyMs ?? 0}ms)`);
+      } else if (data.reachable) {
+        showToast('error', data.message || `${backend.toUpperCase()} reachable but auth/health failed (HTTP ${data.statusCode || '?'})`);
       } else {
         showToast('error', data.message || `${backend.toUpperCase()} unreachable`);
       }
@@ -101,7 +103,13 @@ export function ProvisioningSettingsTab({ showToast }: { showToast: (t: 'success
             title={status.message || ''}
           >
             {status.reachable ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
-            {status.reachable ? `Online · ${status.latencyMs ?? 0}ms` : status.configured ? `Offline (${status.statusCode || 'ERR'})` : 'Not configured'}
+            {status.ok
+              ? `Online · ${status.latencyMs ?? 0}ms`
+              : status.reachable
+                ? `Auth fail (${status.statusCode || 'ERR'})`
+                : status.configured
+                  ? `Offline (${status.statusCode || 'ERR'})`
+                  : 'Not configured'}
           </span>
         )}
         <button

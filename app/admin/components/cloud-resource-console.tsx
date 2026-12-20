@@ -98,9 +98,9 @@ const KIND_META: Record<
   ai_providers: {
     title: 'AI Gateway Providers',
     subtitle:
-      'Inventory of cloud_ai_providers rows only — not LiteLLM spend or virtual keys. Configure proxy URL/key under Settings → Provisioning; probe health there.',
-    primary: 'name',
-    secondary: 'provider',
+      'Platform inventory (cloud_ai_providers). Use AI Gateway → Sync models after LiteLLM auth succeeds. Empty until synced — nothing is simulated.',
+    primary: 'provider_name',
+    secondary: 'default_model',
     statusKey: 'status',
   },
   hosting_services: {

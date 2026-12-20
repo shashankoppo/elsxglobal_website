@@ -67,7 +67,11 @@ export type MeterSupabase = {
   from: (table: string) => {
     insert: (row: UsageRecordRow | Record<string, unknown>) => {
       select: () => {
-        single: () => Promise<{ data: Record<string, unknown> | null; error: { message: string } | null }>;
+        // PostgREST builders are thenables, not full Promise instances — accept PromiseLike.
+        single: () => PromiseLike<{
+          data: Record<string, unknown> | null;
+          error: { message: string } | null;
+        }>;
       };
     };
   };

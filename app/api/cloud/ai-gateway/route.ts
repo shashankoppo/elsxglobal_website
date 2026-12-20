@@ -167,8 +167,8 @@ export async function POST(req: NextRequest) {
             try {
               const { recordUsage } = await import('@/lib/orchestration/usageMeter');
               const { resolveMeterUnitPricePaise } = await import('@/lib/orchestration/meterRates');
-              const admin = createServiceClient();
-              await recordUsage(admin, {
+              // Real Supabase client is structurally wider than MeterSupabase (PostgREST thenables).
+              await recordUsage(createServiceClient() as never, {
                 userId: user.id,
                 productType: 'ai_tokens',
                 quantity: tokens,

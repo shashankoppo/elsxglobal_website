@@ -89,6 +89,76 @@ export const SOP_REGISTRY: readonly SopDefinition[] = [
     ],
   },
   {
+    slug: 'sop-reseller-brand-portal-chrome',
+    title: 'Apply reseller brand kit to portal chrome',
+    category: 'reseller',
+    audience: 'reseller',
+    riskTier: 1,
+    status: 'published',
+    summary:
+      'Save brand kit; link customer; customer portal chrome resolves via /api/portal/brand. Not MoR / custom domain.',
+    kbSlug: 'reseller-brand-portal-chrome',
+    targetService: 'reseller',
+    sortOrder: 22,
+    steps: [
+      {
+        order: 1,
+        title: 'Edit brand kit',
+        body: 'Reseller console → Brand kit (or Partner settings). https logo, #RRGGBB color, support email, tagline.',
+        actionHint: 'reseller:save_brand',
+      },
+      {
+        order: 2,
+        title: 'Link customer',
+        body: 'Customers tab: invite or link so reseller_customers binds customer_user_id.',
+      },
+      {
+        order: 3,
+        title: 'Verify chrome',
+        body: 'Customer signs in → sidebar/header show logo/name/accent from GET /api/portal/brand.',
+      },
+      {
+        order: 4,
+        title: 'Honesty gate',
+        body: 'Do not claim custom domain MoR until legal addendum exists. Chrome alone is co-branding.',
+        isHumanGate: true,
+      },
+    ],
+    formats: [],
+  },
+  {
+    slug: 'sop-marketplace-enable-module',
+    title: 'Enable an App Store module (entitlement)',
+    category: 'fulfillment',
+    audience: 'customer',
+    riskTier: 1,
+    status: 'published',
+    summary:
+      'Portal Modules → Enable module upserts marketplace_installs. Not a package download; not One-click SSH stacks.',
+    kbSlug: 'marketplace-enable-modules',
+    targetService: 'marketplace',
+    sortOrder: 35,
+    steps: [
+      {
+        order: 1,
+        title: 'Open Modules',
+        body: 'Portal → Modules. Read maturity badge; Roadmap cannot enable.',
+      },
+      {
+        order: 2,
+        title: 'Enable module',
+        body: 'POST /api/marketplace/installs with slug. Paid plans require prior entitlement (402).',
+        actionHint: 'marketplace:install',
+      },
+      {
+        order: 3,
+        title: 'Do not confuse paths',
+        body: 'One-click install queues an SSH command on a bought VPS. Modules grant account entitlements only.',
+      },
+    ],
+    formats: [],
+  },
+  {
     slug: 'sop-reseller-payout-gst-tds',
     title: 'Record reseller payout with GST/TDS',
     category: 'billing',

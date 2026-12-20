@@ -23,6 +23,7 @@ describe('marketplace honesty copy', () => {
     expect(blob.toLowerCase()).not.toMatch(/\binstall\b/);
     expect(blob.toLowerCase()).not.toMatch(/\bdownload\b/);
     expect(MARKETPLACE_CTA.idle).toBe('Enable module');
+    expect(MARKETPLACE_STOREFRONT.title).toBe('Modules');
     expect(MARKETPLACE_STOREFRONT.subtitle.toLowerCase()).toContain('entitlement');
   });
 

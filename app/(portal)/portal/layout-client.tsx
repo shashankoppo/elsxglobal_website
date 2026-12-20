@@ -34,14 +34,14 @@ const cloudNav = [
 
 const operationsNav = [
   { href: '/portal/service', label: 'Hosting Slices', icon: Server },
-  { href: '/portal/deploy', label: 'One-click install', icon: Server },
+  { href: '/portal/deploy', label: 'Queue panel stack', icon: Server },
   { href: '/portal/billing', label: 'Billing', icon: CreditCard },
   { href: '/portal/usage', label: 'Usage & cost', icon: Receipt },
   { href: '/portal/invoice', label: 'Invoices', icon: Receipt },
   { href: '/portal/support', label: 'Support Tickets', icon: Mail },
   { href: '/portal/lifecycle', label: 'Account journey', icon: Shield },
   { href: '/vaulthost/kb', label: 'Knowledge base', icon: Mail },
-  { href: '/portal/marketplace', label: 'App Store', icon: Layers },
+  { href: '/portal/marketplace', label: 'Modules', icon: Layers },
   { href: '/portal/referrals', label: 'Referrals', icon: Handshake },
   { href: '/portal/deal-room', label: 'Deal rooms', icon: Shield },
   { href: '/portal/partners', label: 'Partner programs', icon: Handshake },

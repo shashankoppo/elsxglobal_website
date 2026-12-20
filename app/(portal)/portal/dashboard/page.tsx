@@ -7,7 +7,7 @@ import { ProvisioningTracker } from '@/components/portal/provisioning-tracker';
 import { SkeletonCard } from '@/components/ui/skeleton-loaders';
 import {
   Server, Power, Terminal, Zap, Calendar, Download, FileText,
-  ArrowRight, Activity, Shield, Clock, Plus, Globe, CheckCircle2
+  ArrowRight, Activity, Shield, Clock, Plus, Globe, CheckCircle2, Layers
 } from 'lucide-react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -245,20 +245,21 @@ export default function PortalDashboardPage() {
             ? [
                 { id: 'reboot', label: 'Reboot Server', icon: Power, color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20' },
                 { id: 'ssh', label: 'Access SSH Console', icon: Terminal, color: 'text-signal', bg: 'bg-signal/10 border-signal/20' },
-                { id: 'install', label: '1-Click App Install', icon: Globe, color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/20' },
-                { id: 'backup', label: 'Backup & Restore', icon: Calendar, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
+                { id: 'deploy', label: 'Queue panel stack', icon: Globe, color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/20' },
+                { id: 'modules', label: 'Enable modules', icon: Layers, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
               ]
             : [
                 { id: 'service', label: 'Open server details', icon: Server, color: 'text-signal', bg: 'bg-signal/10 border-signal/20' },
                 { id: 'support', label: 'Ask support for the IP', icon: Clock, color: 'text-warn', bg: 'bg-warn/10 border-warn/20' },
-                { id: 'kb', label: 'How access works', icon: FileText, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
+                { id: 'modules', label: 'Enable modules', icon: Layers, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
                 { id: 'billing', label: 'Invoices and GST', icon: Activity, color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/20' },
               ]
           ).map((action) => (
             <Link
               key={action.id}
               href={
-                action.id === 'install' ? '/portal/deploy'
+                action.id === 'deploy' ? '/portal/deploy'
+                : action.id === 'modules' ? '/portal/marketplace'
                 : action.id === 'support' ? '/portal/support'
                 : action.id === 'kb' ? '/vaulthost/kb/access-your-vps'
                 : action.id === 'billing' ? '/portal/billing'

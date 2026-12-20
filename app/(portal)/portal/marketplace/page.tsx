@@ -20,6 +20,13 @@ type Listing = {
   status: string;
 };
 
+type InstallRow = {
+  id: string;
+  listing_id: string;
+  status: string;
+  installed_at: string;
+};
+
 const maturityClass: Record<string, string> = {
   ga: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30',
   beta: 'bg-amber-500/10 text-amber-700 border-amber-500/30',
@@ -29,18 +36,27 @@ const maturityClass: Record<string, string> = {
 
 export default function PortalMarketplacePage() {
   const [listings, setListings] = useState<Listing[]>([]);
+  const [installs, setInstalls] = useState<InstallRow[]>([]);
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState('');
 
-  async function load(query = q) {
+  async function loadListings(query = q) {
     const res = await fetch(`/api/marketplace/listings?q=${encodeURIComponent(query)}`);
     const json = await res.json();
     setListings(json.data?.listings || []);
   }
 
+  async function loadInstalls() {
+    const res = await fetch('/api/marketplace/installs');
+    if (!res.ok) return;
+    const json = await res.json();
+    setInstalls(json.data?.installs || []);
+  }
+
   useEffect(() => {
-    void load('');
+    void loadListings('');
+    void loadInstalls();
   }, []);
 
   async function enableModule(slug: string) {
@@ -59,6 +75,7 @@ export default function PortalMarketplacePage() {
       return;
     }
     setMsg(MARKETPLACE_CTA.success(slug));
+    void loadInstalls();
   }
 
   return (
@@ -66,13 +83,39 @@ export default function PortalMarketplacePage() {
       <div>
         <h1 className="text-xl font-semibold">{MARKETPLACE_STOREFRONT.title}</h1>
         <p className="text-sm text-muted-foreground mt-1">{MARKETPLACE_STOREFRONT.subtitle}</p>
+        <p className="text-xs mt-2">
+          <Link href="/vaulthost/kb/marketplace-enable-modules" className="text-signal underline">
+            How enabling works
+          </Link>
+          {' · '}
+          <Link href="/portal/deploy" className="text-signal underline">
+            Queue panel stack (SSH)
+          </Link>
+          {' · '}
+          <Link href="/portal/manage" className="text-signal underline">
+            Manage apps directory
+          </Link>
+        </p>
       </div>
+
+      {installs.length > 0 && (
+        <div className="rounded-xl border border-border p-4 space-y-2">
+          <h2 className="text-sm font-medium">Enabled on this account</h2>
+          <ul className="text-xs text-muted-foreground space-y-1">
+            {installs.map((i) => (
+              <li key={i.id} className="font-mono">
+                {i.listing_id.slice(0, 8)}… · {i.status} · {new Date(i.installed_at).toLocaleDateString()}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <form
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          void load(q);
+          void loadListings(q);
         }}
       >
         <input

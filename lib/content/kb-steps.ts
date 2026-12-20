@@ -77,6 +77,32 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'marketplace-enable-modules',
+    problem:
+      'Customers confuse the App Store with a software download market, and confuse it with One-click panel stacks on a bought VPS.',
+    steps: [
+      'Sign in at /portal and open Modules (App Store). The subtitle states entitlements — not package downloads.',
+      'Read the maturity badge on each listing: GA (production-ready), Beta, Alpha, or Roadmap. Roadmap shows Coming soon and cannot be enabled.',
+      'Click Enable module. POST /api/marketplace/installs upserts marketplace_installs for your user. Paid listings require a matching plan entitlement first (402 + checkout hint).',
+      'Success means the module is enabled on the account. It does not install WordPress/n8n on a server — that path is Portal → One-click install (queues an SSH command on a service you already own).',
+      'Staff sync first-party seeds from Admin → Marketplace. Private offers are quote-backed and cannot be enabled from the public button alone.',
+      'Guides: /vaulthost/kb/marketplace-enable-modules. Do not market planetary app marketplaces that are not in the catalog.',
+    ],
+  },
+  {
+    slug: 'reseller-brand-portal-chrome',
+    problem:
+      'Resellers saved a brand kit that never appeared in the customer portal — chrome stayed ELSxGlobal-only.',
+    steps: [
+      'As an authorized reseller, open Portal → Reseller console → Brand kit (or Partner settings → brand fields).',
+      'Set https logo URL, support email, #RRGGBB primary color, optional tagline and https website. Save. Partner settings mirror onto the reseller row when linked.',
+      'Link the end customer under Customers (invite or link_customer) so reseller_customers maps customer_user_id → your reseller_id.',
+      'When that customer signs in, portal chrome calls GET /api/portal/brand. resolvePortalBrand loads your kit (service role — customers cannot SELECT parent reseller brand via RLS).',
+      'Chrome applies logo, display name, accent color CSS var, tagline, and support email. Reseller owners preview their own kit when no customer link applies.',
+      'Custom domain, SSL on partner hostname, and merchant-of-record checkout remain a separate legal / MoR track — brand chrome alone is not white-label MoR.',
+    ],
+  },
+  {
     slug: 'reseller-console-guide',
     problem: 'An authorized reseller needs one place for customers, money, and services without mixing commission and credit.',
     steps: [
@@ -84,6 +110,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'Open Portal → Reseller console. Overview shows commission payable (what ELSxGlobal owes you) and credit used / limit (what you owe for credit-funded orders) as two separate numbers.',
       'Under Customers, link an existing portal email or create an invite. Invites return a one-time token to share securely.',
       'Orders and Services list the subtree stamped with your reseller_id after paid claims. Catalog prices come from the plan registry — do not undercut hyperscalers in marketing.',
+      'Brand kit tab: save logo / color / support email so linked customers see your chrome in the portal (see reseller-brand-portal-chrome). Custom domain / MoR is still separate.',
       'Ledger exports CSV. Payouts show gross, TDS, GST, net, and UTR when staff recorded them. Bank transfer is not automatic.',
       'Docs tab links to API keys, GST/TDS, OpenAPI, and the connector catalog. White-label custom domains still need a written MoR addendum.',
     ],

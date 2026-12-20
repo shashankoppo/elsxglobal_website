@@ -11,6 +11,12 @@ describe('SOP registry', () => {
   it('links reseller SOPs to KB where applicable', () => {
     expect(getSopDefinition('sop-reseller-authorize')?.kbSlug).toBe('reseller-console-guide');
     expect(getSopDefinition('sop-reseller-api-spend-caps')?.audience).toBe('reseller');
+    expect(getSopDefinition('sop-reseller-brand-portal-chrome')?.kbSlug).toBe(
+      'reseller-brand-portal-chrome'
+    );
+    expect(getSopDefinition('sop-marketplace-enable-module')?.kbSlug).toBe(
+      'marketplace-enable-modules'
+    );
   });
 
   it('filters by category', () => {

@@ -93,7 +93,8 @@ export default function PartnerSettingsPage() {
       <div>
         <h1 className="text-xl font-semibold">Collaboration settings</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Partner / reseller notifications, brand kit, and deal-room preferences.
+          Partner / reseller notifications, brand kit, and deal-room preferences. Brand fields mirror to the reseller
+          row and drive linked-customer portal chrome (logo, accent, support email) — not custom-domain MoR.
         </p>
         <p className="text-xs mt-2">
           <Link href="/portal/partners" className="text-signal underline">
@@ -106,6 +107,10 @@ export default function PartnerSettingsPage() {
           {' · '}
           <Link href="/portal/deal-room" className="text-signal underline">
             Deal rooms
+          </Link>
+          {' · '}
+          <Link href="/vaulthost/kb/reseller-brand-portal-chrome" className="text-signal underline">
+            Brand chrome guide
           </Link>
         </p>
       </div>

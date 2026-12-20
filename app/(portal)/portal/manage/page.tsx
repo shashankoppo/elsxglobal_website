@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PortalShell } from '@/components/portal/PortalShell';
+import { maturityBadge } from '@/lib/marketplace/honesty';
 
 type AppCard = {
   id: string;
@@ -11,6 +12,13 @@ type AppCard = {
   settingsHref?: string;
   maturity: string;
   category: string;
+};
+
+const maturityClass: Record<string, string> = {
+  ga: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30',
+  beta: 'bg-amber-500/10 text-amber-700 border-amber-500/30',
+  alpha: 'bg-orange-500/10 text-orange-700 border-orange-500/30',
+  roadmap: 'bg-muted text-muted-foreground border-border',
 };
 
 export default function PortalManagePage() {
@@ -33,34 +41,48 @@ export default function PortalManagePage() {
         <div>
           <h1 className="text-xl font-semibold">Management directory</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            API-first index of enabled platform apps. Staff toggles live under Admin → Platform apps.
+            API-first index of platform apps staff can toggle. For catalog entitlements use{' '}
+            <Link href="/portal/marketplace" className="text-signal underline">
+              Modules
+            </Link>
+            ; maturity badges match the App Store honesty rules.
           </p>
         </div>
         {error && <p className="text-sm text-red-500">{error}</p>}
         <div className="grid sm:grid-cols-2 gap-3">
-          {apps.map((a) => (
-            <div key={a.id} className="rounded-xl border border-border p-4 space-y-2">
-              <div className="flex justify-between gap-2">
-                <h2 className="font-medium text-sm">{a.name}</h2>
-                <span className="text-[10px] uppercase text-muted-foreground">{a.maturity}</span>
+          {apps.map((a) => {
+            const badge = maturityBadge(a.maturity);
+            return (
+              <div key={a.id} className="rounded-xl border border-border p-4 space-y-2">
+                <div className="flex justify-between gap-2 items-start">
+                  <h2 className="font-medium text-sm">{a.name}</h2>
+                  <span
+                    title={badge.hint}
+                    className={`text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border shrink-0 ${
+                      maturityClass[badge.tone] || maturityClass.beta
+                    }`}
+                  >
+                    {badge.label}
+                  </span>
+                </div>
+                <p className="text-[10px] font-mono text-muted-foreground">
+                  {a.id} · {a.category}
+                </p>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {a.manageHref && (
+                    <Link href={a.manageHref} className="text-signal underline">
+                      Open
+                    </Link>
+                  )}
+                  {a.settingsHref && (
+                    <Link href={a.settingsHref} className="text-signal underline">
+                      Settings
+                    </Link>
+                  )}
+                </div>
               </div>
-              <p className="text-[10px] font-mono text-muted-foreground">
-                {a.id} · {a.category}
-              </p>
-              <div className="flex flex-wrap gap-2 text-xs">
-                {a.manageHref && (
-                  <Link href={a.manageHref} className="text-signal underline">
-                    Open
-                  </Link>
-                )}
-                {a.settingsHref && (
-                  <Link href={a.settingsHref} className="text-signal underline">
-                    Settings
-                  </Link>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </PortalShell>

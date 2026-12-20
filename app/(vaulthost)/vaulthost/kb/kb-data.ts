@@ -84,6 +84,30 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 16, 2026',
   },
   {
+    slug: 'marketplace-enable-modules',
+    title: 'App Store: enable modules (entitlements, not downloads)',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '5 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Portal → Modules enables a listing for your account. That upserts an entitlement row — it does not download packages. Maturity badges (GA / Beta / Alpha / Roadmap) are honest; Roadmap cannot be enabled. Paid listings need a matching plan first.',
+    tags: ['Marketplace', 'App Store', 'Entitlements', 'Portal'],
+    date: 'Dec 20, 2026',
+  },
+  {
+    slug: 'reseller-brand-portal-chrome',
+    title: 'Reseller brand kit → customer portal chrome',
+    category: 'billing',
+    categoryLabel: 'Billing & Account',
+    readTime: '6 min',
+    difficulty: 'Intermediate',
+    excerpt:
+      'Save logo (https), #RRGGBB color, support email, and tagline under Reseller → Brand kit or Partner settings. Linked customers see that kit in portal chrome via /api/portal/brand. Custom domain / MoR checkout is still a separate legal track.',
+    tags: ['Reseller', 'Brand', 'White-label', 'Portal'],
+    date: 'Dec 20, 2026',
+  },
+  {
     slug: 'reseller-console-guide',
     title: 'Reseller console: customers, orders, and dual-track finance',
     category: 'billing',
@@ -91,9 +115,9 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '8 min',
     difficulty: 'Intermediate',
     excerpt:
-      'Authorized resellers use /portal/reseller for commission payable vs credit used, invites, catalog, services, and ledger CSV — not a single overloaded balance.',
+      'Authorized resellers use /portal/reseller for commission payable vs credit used, invites, catalog, services, brand kit (portal chrome), and ledger CSV — not a single overloaded balance.',
     tags: ['Reseller', 'Portal', 'Commission', 'Credit'],
-    date: 'Dec 16, 2026',
+    date: 'Dec 20, 2026',
   },
   {
     slug: 'reseller-api-keys',

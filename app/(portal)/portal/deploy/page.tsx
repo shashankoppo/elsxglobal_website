@@ -46,9 +46,15 @@ export default function OneClickDeployPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">One-click install</h1>
+        <h1 className="text-2xl font-semibold">Queue panel stack</h1>
         <p className="text-sm text-muted-foreground mt-2">
-          Choose a stack for a server you already bought. The command is saved on that server. You run it over SSH after an IP exists. This does not mark the site live by itself.
+          Choose a stack for a server you already bought. The command is saved on that server. You run it over SSH after
+          an IP exists. This does not mark the site live by itself. For account module entitlements (not SSH packages),
+          use{' '}
+          <Link className="text-signal underline" href="/portal/marketplace">
+            Modules
+          </Link>
+          .
         </p>
       </div>
       {services.length === 0 ? (
@@ -73,7 +79,7 @@ export default function OneClickDeployPage() {
               <p className="text-sm text-muted-foreground">{app.summary}</p>
             </div>
             <button type="button" disabled={!serviceId} onClick={() => install(app.id)} className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black disabled:opacity-50">
-              Install
+              Queue command
             </button>
           </article>
         ))}

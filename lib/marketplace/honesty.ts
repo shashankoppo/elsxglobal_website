@@ -13,9 +13,9 @@ export const MARKETPLACE_CTA = {
 } as const;
 
 export const MARKETPLACE_STOREFRONT = {
-  title: 'App Store',
+  title: 'Modules',
   subtitle:
-    'Enable first-party and partner modules for your account. This grants entitlements — it does not download software packages.',
+    'Enable first-party and partner modules for your account. This grants entitlements — it does not download software packages. Separate from Queue panel stack (SSH commands on a bought VPS).',
   searchPlaceholder: 'Search modules',
 } as const;
 

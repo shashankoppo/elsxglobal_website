@@ -714,8 +714,13 @@ export default function ResellerConsolePage() {
       {tab === 'brand' && (
         <section className="space-y-4 max-w-xl">
           <p className="text-sm text-muted-foreground">
-            Co-brand kit for partner communications. Custom domain / merchant-of-record remains a separate legal track —
-            this stores logo, support email, and colors used in console and future branded mail.
+            Co-brand kit for linked customers. Logo, support email, #RRGGBB color, and tagline appear in their portal
+            chrome (sidebar / header) after they are linked under Customers. Custom domain / merchant-of-record remains
+            a separate legal track —{' '}
+            <Link href="/vaulthost/kb/reseller-brand-portal-chrome" className="text-signal underline">
+              brand chrome guide
+            </Link>
+            .
           </p>
           {brandForm.brand_logo_url && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -915,6 +920,16 @@ export default function ResellerConsolePage() {
             <li>
               <Link className="text-signal" href="/vaulthost/kb/reseller-ledger-gst-tds">
                 Dual-track ledger & GST/TDS payouts
+              </Link>
+            </li>
+            <li>
+              <Link className="text-signal" href="/vaulthost/kb/reseller-brand-portal-chrome">
+                Brand kit → portal chrome
+              </Link>
+            </li>
+            <li>
+              <Link className="text-signal" href="/vaulthost/kb/marketplace-enable-modules">
+                Modules: enable entitlements (not downloads)
               </Link>
             </li>
             <li>

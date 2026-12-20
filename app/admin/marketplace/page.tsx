@@ -58,9 +58,10 @@ export default function AdminMarketplacePage() {
   return (
     <div className="p-6 max-w-5xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Marketplace / App Store</h1>
+        <h1 className="text-xl font-semibold">Marketplace / Modules</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Sync first-party catalog, review DB listings, create private offers (quote-backed).
+          Sync first-party catalog, review DB listings, create private offers (quote-backed). Customer CTA is Enable
+          module (entitlement upsert) — not a package download. See KB marketplace-enable-modules.
         </p>
       </div>
 

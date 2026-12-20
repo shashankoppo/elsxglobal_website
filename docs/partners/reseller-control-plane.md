@@ -1,6 +1,6 @@
 # Reseller Control Plane — Operator Guide
 
-**Status:** Real for dual-track ledger, KPI overview, portal/API **order_create**, wholesale **credit drawdown**, brand kit, HMAC **webhooks**, statement CSV/JSON, `/api/v1/reseller`, partner API docs.  
+**Status:** Real for dual-track ledger, KPI overview, portal/API **order_create**, wholesale **credit drawdown**, brand kit → **portal chrome**, HMAC **webhooks**, statement CSV/JSON, `/api/v1/reseller`, partner API docs.  
 **Not real yet:** White-label custom domain / MoR checkout, automatic bank transfer rails (UTR is staff-recorded), RHEL/ISP connectors (`later`). Mixpanel is excluded. VMware is Wave D.
 
 ## Surfaces
@@ -8,14 +8,27 @@
 | Surface | Path |
 |---|---|
 | Portal console | `/portal/reseller` |
+| Brand kit (console tab) | `/portal/reseller` → Brand kit |
+| Partner brand mirror | `/portal/partners/settings` |
+| Portal chrome API | `GET /api/portal/brand` |
+| Brand resolver | `lib/reseller/brandContext.ts` |
 | Session API | `/api/reseller/console` |
 | Partner API | `/api/v1/reseller` |
+| Modules (entitlements) | `/portal/marketplace` |
 | Connectors | `/api/platform/connectors` |
 | Admin matrix | `/admin/connectors` |
 | Admin payouts | `/admin/billing` → Resellers |
 | OpenAPI | `/api/openapi` |
-| KB | `/vaulthost/kb/reseller-console-guide` |
+| KB | `/vaulthost/kb/reseller-console-guide` · `/vaulthost/kb/reseller-brand-portal-chrome` · `/vaulthost/kb/marketplace-enable-modules` |
 | SOPs | `/portal/sops` · `/admin/sops` · `/api/platform/sops` |
+
+## Brand → portal chrome workflow
+
+1. Reseller saves brand kit (https logo, `#RRGGBB`, support email, tagline).
+2. Customer is linked via `reseller_customers`.
+3. Customer session → `GET /api/portal/brand` → `resolvePortalBrand` (service role; RLS blocks customer SELECT on parent reseller).
+4. Portal layout applies logo / name / accent / support email.
+5. Custom domain + MoR remain out of scope until legal addendum.
 
 ## Invariants
 

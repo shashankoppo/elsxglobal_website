@@ -31,7 +31,7 @@ export default function StorageManagementPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showKeysModal, setShowKeysModal] = useState(false);
   const [newBucketName, setNewBucketName] = useState('');
-  const [newBucketRegion, setNewBucketRegion] = useState('Auto (Anycast Edge)');
+  const [newBucketRegion, setNewBucketRegion] = useState('ap-south-1');
   const [newBucketPublic, setNewBucketPublic] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -249,7 +249,7 @@ export default function StorageManagementPage() {
             <HardDrive className="h-6 w-6 text-signal" /> VaultR2 Object Storage
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5">
-            Store infinite objects with S3-compatible APIs. Zero egress fees worldwide.
+            S3-compatible object storage namespaces for your account. Endpoint appears when configured.
           </p>
         </div>
 
@@ -275,12 +275,12 @@ export default function StorageManagementPage() {
           <Key className="h-4 w-4 text-signal shrink-0" />
           <div>
             <span className="text-text-muted-v4 text-[11px] block">S3 Compatible API Endpoint</span>
-            <span className="text-text-primary-v4 font-bold text-xs">https://r2.elsxglobal.com</span>
+            <span className="text-text-primary-v4 font-bold text-xs">Endpoint not published until storage adapter is live</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => handleCopy('endpoint', 'https://r2.elsxglobal.com')}
+            onClick={() => handleCopy('endpoint', '')}
             className="px-3 py-1.5 rounded-lg bg-ink-surface-2 border border-hairline text-text-secondary-v4 hover:text-text-primary-v4 transition-colors text-xs flex items-center gap-1.5"
           >
             {copiedKey === 'endpoint' ? <Check className="h-3.5 w-3.5 text-good" /> : <Copy className="h-3.5 w-3.5" />}
@@ -393,7 +393,7 @@ export default function StorageManagementPage() {
                 >
                   <Upload className="w-6 h-6 text-text-muted-v4 group-hover:text-signal mb-2 transition-colors" />
                   <span className="text-sm font-medium text-text-primary-v4">Uploads use the S3 endpoint, not this button</span>
-                  <span className="text-xs text-text-muted-v4 mt-1">Multi-part S3 upload to Anycast edge</span>
+                  <span className="text-xs text-text-muted-v4 mt-1">Browser upload to object storage is not enabled in portal yet</span>
                 </div>
 
                 <div className="space-y-2 text-xs pt-4">
@@ -503,7 +503,7 @@ export default function StorageManagementPage() {
               <HardDrive className="h-5 w-5 text-signal" /> Create VaultR2 Storage Bucket
             </h3>
             <p className="text-xs text-text-secondary-v4 mt-1 leading-relaxed">
-              Create an S3-compatible bucket auto-replicated across global Anycast PoPs with zero bandwidth fees.
+              Create an S3-compatible namespace row in your account. Replication and egress claims stay off until the adapter is live.
             </p>
 
             <form onSubmit={handleCreate} className="mt-5 space-y-4">
@@ -526,7 +526,7 @@ export default function StorageManagementPage() {
                   onChange={e => setNewBucketRegion(e.target.value)}
                   className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal"
                 >
-                  <option value="Auto (Anycast Edge)">Global Anycast (Automatic closest replication)</option>
+                  <option value="ap-south-1">ap-south-1 (inventory region label)</option>
                   <option value="Mumbai, India (ap-south)">Asia-Pacific (Mumbai, India)</option>
                   <option value="Western Europe (Frankfurt)">Western Europe (Frankfurt)</option>
                   <option value="Eastern US (Virginia)">Eastern North America (Virginia)</option>

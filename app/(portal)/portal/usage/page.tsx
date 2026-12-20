@@ -80,6 +80,13 @@ export default function PortalUsageExplorerPage() {
             <div className="rounded-xl border border-border p-4">
               <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Uninvoiced</p>
               <p className="text-lg font-semibold mt-1">{formatPaise(data.uninvoiced_paise)}</p>
+              <p className="text-[10px] text-muted-foreground mt-1">
+                Not auto-charged. Staff closes this via invoice-unbilled-usage — see{' '}
+                <a href="/portal/billing" className="underline text-signal">
+                  Billing
+                </a>
+                .
+              </p>
             </div>
             <div className="rounded-xl border border-border p-4">
               <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Records</p>

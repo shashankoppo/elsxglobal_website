@@ -9,13 +9,16 @@ import {
 
 export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, setStatusFilter, actionLoading, updateOrderStatus, refundOrder, statusColors }: {
   orders: Record<string, unknown>[]; searchQuery: string; setSearchQuery: (v: string) => void; statusFilter: string; setStatusFilter: (v: string) => void;
-  actionLoading: string | null; updateOrderStatus: (id: string, s: string, manualOnly?: boolean) => void; refundOrder: (id: string, r: string) => void; statusColors: Record<string, string>;
+  actionLoading: string | null; updateOrderStatus: (id: string, s: string, manualOnly?: boolean) => void; refundOrder: (id: string, r: string, markOnly?: boolean) => void; statusColors: Record<string, string>;
 }) {
   const [detailOrder, setDetailOrder] = useState<Record<string, unknown> | null>(null);
   const [detailData, setDetailData] = useState<any>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [refundModal, setRefundModal] = useState<string | null>(null);
   const [refundReason, setRefundReason] = useState('');
+  const [refundMarkOnly, setRefundMarkOnly] = useState(false);
+  const [planeBanner, setPlaneBanner] = useState('Loading fulfillment mode…');
+  const [effectiveMode, setEffectiveMode] = useState<'manual' | 'auto'>('manual');
   const [provision, setProvision] = useState({
     hostname: '',
     ip_address: '',
@@ -23,10 +26,21 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
     password: '',
     ssh_port: '22',
     guacamole_connection_id: '',
-    web_console_url: 'https://lab.elsxglobal.com/guacamole',
+    web_console_url: '',
   });
   const [provisionMsg, setProvisionMsg] = useState('');
   const [provisioning, setProvisioning] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      const res = await adminFetch('get-fulfillment-plane', {});
+      if (!res.ok) return;
+      const json = await res.json().catch(() => ({}));
+      const d = (json as { data?: { banner?: string; effectiveMode?: string } }).data || {};
+      setPlaneBanner(d.banner || 'MANUAL fulfillment');
+      setEffectiveMode(d.effectiveMode === 'auto' ? 'auto' : 'manual');
+    })();
+  }, []);
 
   const loadDetail = async (orderId: string) => {
     setDetailLoading(true);
@@ -60,6 +74,23 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
       </div>
 
       {!detailOrder && !refundModal && <OpsToolsBar />}
+
+      {!detailOrder && !refundModal && (
+        <div
+          className={`rounded-lg border px-3 py-2 text-[12px] font-medium ${
+            effectiveMode === 'auto'
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+          }`}
+        >
+          Fulfillment plane: {planeBanner}
+          {effectiveMode === 'manual' && (
+            <span className="block mt-0.5 font-normal opacity-90">
+              Auto-Provision still creates a pending service for manual credential delivery unless Nodes + FULFILLMENT_MODE=auto are armed.
+            </span>
+          )}
+        </div>
+      )}
       
       {!detailOrder && !refundModal && (
         <div className="flex flex-col sm:flex-row gap-3">
@@ -85,19 +116,21 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
           <div className="flex flex-wrap items-center justify-between gap-2 p-4 border-b border-border/50 bg-muted/10">
             <h3 className="text-[14px] font-semibold text-foreground">Order Configuration &amp; Fulfillment</h3>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => updateOrderStatus(detailData.order.id, 'active', false)}
-                disabled={actionLoading === detailData?.order?.id}
-                className="px-3 py-1.5 rounded-md bg-green-600 text-white hover:bg-green-700 text-[12px] font-medium transition-colors"
-              >
-                Approve &amp; Auto-Provision
-              </button>
+              {effectiveMode === 'auto' && (
+                <button
+                  onClick={() => updateOrderStatus(detailData.order.id, 'active', false)}
+                  disabled={actionLoading === detailData?.order?.id}
+                  className="px-3 py-1.5 rounded-md bg-green-600 text-white hover:bg-green-700 text-[12px] font-medium transition-colors"
+                >
+                  Approve &amp; Auto-Provision
+                </button>
+              )}
               <button
                 onClick={() => updateOrderStatus(detailData.order.id, 'active', true)}
                 disabled={actionLoading === detailData?.order?.id}
                 className="px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 text-[12px] font-medium transition-colors"
               >
-                Approve &amp; Manual Setup
+                {effectiveMode === 'manual' ? 'Create service for manual setup' : 'Approve & Manual Setup'}
               </button>
               <button onClick={() => setDetailOrder(null)} className="px-3 py-1.5 rounded-md bg-muted text-muted-foreground hover:text-foreground text-[12px] font-medium transition-colors">
                 &larr; Back to List
@@ -209,12 +242,20 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                     });
                     const json = await res.json().catch(() => ({}));
                     setProvisioning(false);
-                    setProvisionMsg(res.ok ? 'Server and Guacamole link saved. The customer can open them in the portal.' : json.error || 'Save failed');
+                    setProvisionMsg(
+                      res.ok
+                        ? ((json as { emailed?: boolean }).emailed
+                            ? 'Credentials saved and customer notified by email.'
+                            : 'Credentials saved. Customer can open them in the portal (mail may be unset).')
+                        : (json as { error?: string }).error || 'Save failed'
+                    );
                     if (res.ok) loadDetail(detailData.order.id);
                   }}
                 >
-                  <p className="text-[13px] font-semibold text-foreground">Manual server and Guacamole</p>
-                  <p className="text-[11px] text-muted-foreground">Updates the service on this order. Console base is https://lab.elsxglobal.com/guacamole. A connection id becomes /#/client/…</p>
+                  <p className="text-[13px] font-semibold text-foreground">Deliver credentials</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Updates the service on this order via deliver-credentials. Leave console URL blank unless Guacamole is configured.
+                  </p>
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="Hostname" value={provision.hostname} onChange={(e) => setProvision({ ...provision, hostname: e.target.value })} />
                     <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="IP address" value={provision.ip_address} onChange={(e) => setProvision({ ...provision, ip_address: e.target.value })} />
@@ -265,16 +306,20 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
             <div className="bg-amber-500/10 border border-amber-500/20 rounded-md p-3 mb-4">
               <p className="text-[12px] text-amber-600 font-medium">Public policy: all sales are final. Customers are not entitled to refunds.</p>
               <p className="text-[11px] text-amber-600/80 mt-1">
-                Use this only for rare goodwill/chargeback/ops exceptions. It will suspend services and may call Razorpay. Requires a written audit reason.
+                Use this only for rare goodwill/chargeback/ops exceptions. Gateway refund needs a Razorpay payment id; otherwise use mark-only.
               </p>
             </div>
-            <div className="mb-4">
+            <div className="mb-4 space-y-2">
               <label className="text-[12px] font-medium mb-1.5 block text-foreground">Exception justification (required)</label>
               <textarea value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Chargeback case #… / founder-approved goodwill — never customer entitlement" className="w-full bg-background border border-border rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" rows={3} />
+              <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                <input type="checkbox" checked={refundMarkOnly} onChange={(e) => setRefundMarkOnly(e.target.checked)} />
+                Record manual refund only (no Razorpay API call) — for bank/UPI or missing payment id
+              </label>
             </div>
             <div className="flex justify-end gap-2">
-              <button onClick={() => { setRefundModal(null); setRefundReason(''); }} className="px-4 py-1.5 rounded-md bg-muted text-foreground text-[12px] font-medium hover:bg-muted/80 transition-colors">Abort</button>
-              <button onClick={() => { refundOrder(refundModal, refundReason); setRefundModal(null); setRefundReason(''); }} disabled={actionLoading === refundModal || refundReason.trim().length < 12} className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-destructive text-destructive-foreground text-[12px] font-medium hover:bg-destructive/90 disabled:opacity-50 transition-colors">
+              <button onClick={() => { setRefundModal(null); setRefundReason(''); setRefundMarkOnly(false); }} className="px-4 py-1.5 rounded-md bg-muted text-foreground text-[12px] font-medium hover:bg-muted/80 transition-colors">Abort</button>
+              <button onClick={() => { refundOrder(refundModal, refundReason, refundMarkOnly); setRefundModal(null); setRefundReason(''); setRefundMarkOnly(false); }} disabled={actionLoading === refundModal || refundReason.trim().length < 12} className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-destructive text-destructive-foreground text-[12px] font-medium hover:bg-destructive/90 disabled:opacity-50 transition-colors">
                 {actionLoading === refundModal ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />} Record exceptional refund
               </button>
             </div>
@@ -324,10 +369,12 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                         </button>
                         {(order.status === 'pending_verification' || order.status === 'pending_payment' || order.status === 'pending' || order.status === 'paid') && (
                           <div className="inline-flex items-center gap-1 border-l border-border/50 pl-1 ml-1">
-                            <button onClick={() => updateOrderStatus(order.id as string, 'active', false)} disabled={actionLoading === order.id} className="px-1.5 py-1 rounded bg-green-500/10 hover:bg-green-500/20 text-green-600 text-[10px] font-semibold transition-colors" title="Approve & Auto-Provision">
-                              {actionLoading === order.id ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Auto'}
-                            </button>
-                            <button onClick={() => updateOrderStatus(order.id as string, 'active', true)} disabled={actionLoading === order.id} className="px-1.5 py-1 rounded bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 text-[10px] font-semibold transition-colors" title="Approve for Manual Setup">
+                            {effectiveMode === 'auto' && (
+                              <button onClick={() => updateOrderStatus(order.id as string, 'active', false)} disabled={actionLoading === order.id} className="px-1.5 py-1 rounded bg-green-500/10 hover:bg-green-500/20 text-green-600 text-[10px] font-semibold transition-colors" title="Approve & Auto-Provision">
+                                {actionLoading === order.id ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Auto'}
+                              </button>
+                            )}
+                            <button onClick={() => updateOrderStatus(order.id as string, 'active', true)} disabled={actionLoading === order.id} className="px-1.5 py-1 rounded bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 text-[10px] font-semibold transition-colors" title="Create service for manual setup">
                               Manual
                             </button>
                             <button onClick={() => updateOrderStatus(order.id as string, 'cancelled')} disabled={actionLoading === order.id} className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-red-600 transition-colors" title="Reject">

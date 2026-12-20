@@ -148,7 +148,10 @@ export default function AdminBillingPage() {
   const [pendingAction, setPendingAction] = useState<'upgrade' | 'downgrade' | 'cancel' | 'pause' | null>(null);
 
   // Tax & Compliance State
-  const [taxPeriod, setTaxPeriod] = useState('2026-11');
+  const [taxPeriod, setTaxPeriod] = useState(() => {
+    const d = new Date();
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
   const [taxStateFilter, setTaxStateFilter] = useState('all');
   const [invoiceSeriesPrefix, setInvoiceSeriesPrefix] = useState('VH');
   const [nextInvoiceNum, setNextInvoiceNum] = useState(1);
@@ -187,15 +190,15 @@ export default function AdminBillingPage() {
           const mapped: SubscriptionItem[] = json.subscriptions.map((s: any) => ({
             id: s.id,
             userId: s.user_id,
-            customerEmail: s.user_email || s.user_id?.slice(0, 8) + '@client.elsxglobal.com',
-            customerName: s.customer_name || 'Client ' + s.user_id?.slice(0, 6),
+            customerEmail: s.user_email || (s.user_id ? `${String(s.user_id).slice(0, 8)}…` : '—'),
+            customerName: s.customer_name || '—',
             planId: s.plan_id,
             planName: s.hosting_plans?.name || s.plan_id,
             status: s.status,
             billingCycle: s.billing_cycle,
-            mrrPaise: s.next_invoice_amount_paise || 99900,
-            periodStart: s.current_period_start?.slice(0, 10) || '2026-11-01',
-            periodEnd: s.current_period_end?.slice(0, 10) || '2026-12-01',
+            mrrPaise: Number(s.next_invoice_amount_paise) || 0,
+            periodStart: s.current_period_start?.slice(0, 10) || '—',
+            periodEnd: s.current_period_end?.slice(0, 10) || '—',
             razorpaySubscriptionId: s.razorpay_subscription_id,
             cancelAtPeriodEnd: s.cancel_at_period_end || false,
           }));
@@ -210,7 +213,7 @@ export default function AdminBillingPage() {
           const mappedLedger: CreditLedgerItem[] = json.ledger.map((l: any) => ({
             id: l.id,
             userId: l.user_id,
-            customerEmail: l.user_email || l.user_id?.slice(0, 8) + '@client.elsxglobal.com',
+            customerEmail: l.user_email || (l.user_id ? `${String(l.user_id).slice(0, 8)}…` : '—'),
             amountPaise: l.amount_paise,
             balanceAfterPaise: l.balance_after_paise,
             type: l.type,
@@ -223,8 +226,8 @@ export default function AdminBillingPage() {
         if (json.balances && json.balances.length > 0) {
           const mappedBalances: CustomerCreditBalance[] = json.balances.map((b: any) => ({
             userId: b.user_id,
-            customerEmail: b.user_email || b.user_id?.slice(0, 8) + '@client.elsxglobal.com',
-            customerName: b.customer_name || 'Customer ' + b.user_id?.slice(0, 6),
+            customerEmail: b.user_email || (b.user_id ? `${String(b.user_id).slice(0, 8)}…` : '—'),
+            customerName: b.customer_name || '—',
             balancePaise: b.balance_paise,
             lifetimeCreditedPaise: b.lifetime_credited_paise,
             updatedAt: b.updated_at,
@@ -239,25 +242,43 @@ export default function AdminBillingPage() {
         const rows = invJson.data || [];
         if (rows.length > 0) {
           setLiveInvoices(rows);
-          setNextInvoiceNum(rows.length + 483);
+          // Sequence preview from highest invoice_number when present — never invent +483
+          const nums = rows
+            .map((r: { invoice_number?: string | number }) => Number(String(r.invoice_number || '').replace(/\D/g, '')))
+            .filter((n: number) => Number.isFinite(n) && n > 0);
+          setNextInvoiceNum(nums.length ? Math.max(...nums) + 1 : rows.length + 1);
         }
       }
 
-      // 4. Live Upcoming Renewals from Active Hosting Services
+      // 4. Upcoming renewals — only within next 7 days; no invented amounts
       if (svcRes.ok) {
         const svcJson = await svcRes.json();
-        const svcs = (svcJson.data || []).filter((s: any) => s.status === 'active' && (s.next_renewal_at || s.renewal_date));
+        const now = Date.now();
+        const week = now + 7 * 24 * 60 * 60 * 1000;
+        const svcs = (svcJson.data || []).filter((s: any) => {
+          if (s.status !== 'active') return false;
+          const raw = s.next_renewal_at || s.renewal_date;
+          if (!raw) return false;
+          const t = new Date(raw).getTime();
+          return Number.isFinite(t) && t >= now && t <= week;
+        });
         if (svcs.length > 0) {
           setUpcomingRenewals(
             svcs.slice(0, 12).map((s: any) => ({
               id: s.id,
-              customerEmail: s.domain || s.hostname || `tenant-${String(s.user_id || '').slice(0, 6)}@elsxglobal.com`,
-              planName: s.plan_name || 'Managed Compute',
+              customerEmail: s.domain || s.hostname || (s.user_id ? `${String(s.user_id).slice(0, 8)}…` : '—'),
+              planName: s.plan_name || '—',
               renewalDate: String(s.next_renewal_at || s.renewal_date).slice(0, 10),
-              amountPaise: Math.round((Number(s.price_monthly || s.amount || 999) || 999) * 100),
-              autoRenew: true,
+              amountPaise: s.price_monthly != null
+                ? Math.round(Number(s.price_monthly) * (Number(s.price_monthly) < 1000 ? 100 : 1))
+                : s.amount != null
+                  ? Math.round(Number(s.amount) * (Number(s.amount) < 1000 ? 100 : 1))
+                  : 0,
+              autoRenew: Boolean(s.auto_renew),
             }))
           );
+        } else {
+          setUpcomingRenewals([]);
         }
       }
 
@@ -1381,10 +1402,18 @@ export default function AdminBillingPage() {
                 onChange={e => setTaxPeriod(e.target.value)}
                 className="px-3 py-1.5 rounded-md bg-ink-surface border border-hairline text-xs font-mono focus:border-signal text-text-primary-v4"
               >
-                <option value="2026-11">November 2026</option>
-                <option value="2026-10">October 2026</option>
-                <option value="2026-09">September 2026</option>
-                <option value="2026-08">August 2026</option>
+                {Array.from({ length: 12 }, (_, i) => {
+                  const d = new Date();
+                  d.setUTCDate(1);
+                  d.setUTCMonth(d.getUTCMonth() - i);
+                  const value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+                  const label = d.toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+                  return (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  );
+                })}
               </select>
 
               <button

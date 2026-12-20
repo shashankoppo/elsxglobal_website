@@ -248,7 +248,7 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2">
               <Cpu className="h-4 w-4 text-primary" />
-              <h2 className="text-[14px] font-semibold text-foreground">Backend Infrastructure Readiness Matrix (14 Self-Hosted Adapters)</h2>
+              <h2 className="text-[14px] font-semibold text-foreground">Adapter credentials present (not live health)</h2>
             </div>
             <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
               <span>Catalog: <strong className="text-foreground">{diagnostics.counts.plans}</strong> plans</span>

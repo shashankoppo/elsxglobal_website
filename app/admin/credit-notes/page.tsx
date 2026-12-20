@@ -69,6 +69,7 @@ export default function AdminCreditNotesPage() {
               <th className="px-3 py-2">User</th>
               <th className="px-3 py-2">Amount</th>
               <th className="px-3 py-2">Order</th>
+              <th className="px-3 py-2">Invoice</th>
               <th className="px-3 py-2">Reason</th>
               <th className="px-3 py-2">Refund ref</th>
             </tr>
@@ -82,13 +83,14 @@ export default function AdminCreditNotesPage() {
                 <td className="px-3 py-2 font-mono">{String(n.user_id || '').slice(0, 8)}…</td>
                 <td className="px-3 py-2">₹{Number(n.amount || 0).toLocaleString('en-IN')}</td>
                 <td className="px-3 py-2 font-mono">{String(n.order_id || '—').slice(0, 8)}</td>
+                <td className="px-3 py-2 font-mono">{String(n.invoice_id || '—').slice(0, 8)}</td>
                 <td className="px-3 py-2 max-w-[12rem] truncate">{n.reason || '—'}</td>
                 <td className="px-3 py-2 font-mono">{n.refund_reference || '—'}</td>
               </tr>
             ))}
             {notes.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-6 text-muted-foreground">
+                <td colSpan={7} className="px-3 py-6 text-muted-foreground">
                   No credit notes.
                 </td>
               </tr>

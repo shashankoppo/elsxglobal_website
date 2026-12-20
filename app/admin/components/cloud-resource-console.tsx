@@ -97,7 +97,8 @@ const KIND_META: Record<
   },
   ai_providers: {
     title: 'AI Gateway Providers',
-    subtitle: 'Configured upstream providers and routing policy.',
+    subtitle:
+      'Inventory of cloud_ai_providers rows only — not LiteLLM spend or virtual keys. Configure proxy URL/key under Settings → Provisioning; probe health there.',
     primary: 'name',
     secondary: 'provider',
     statusKey: 'status',

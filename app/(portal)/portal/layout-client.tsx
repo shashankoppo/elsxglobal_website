@@ -315,7 +315,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
             {/* Cloud & Edge Platform */}
             <div className="space-y-1">
               <p className="text-[10px] uppercase font-mono font-semibold tracking-wider text-signal px-3 mb-1">
-                Cloud &amp; Edge (Anycast)
+                Cloud &amp; Edge
               </p>
               {cloudNav.map((item) => {
                 const active = pathname === item.href || (item.href !== '/portal/cloud' && pathname.startsWith(item.href));

@@ -28,14 +28,22 @@ export function InvoicesTab({ invoices, statusColors, showToast, onRefresh }: { 
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between pb-4 border-b border-border/50">
+      <div className="flex items-center justify-between pb-4 border-b border-border/50 gap-3 flex-wrap">
         <div>
           <h1 className="text-xl font-semibold text-foreground">Billing &amp; Invoices</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Mark paid/void, track GST totals, and reconcile hosting_invoices precisely</p>
+          <p className="text-[13px] text-muted-foreground mt-1">Mark paid/void and reconcile hosting_invoices. GST-R1 export lives on Billing → Tax.</p>
         </div>
-        <button onClick={onRefresh} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium transition-colors">
-          <RefreshCw className="h-3.5 w-3.5" />Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <a
+            href="/admin/billing?tab=tax"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-border text-[13px] font-medium hover:bg-muted/50 transition-colors"
+          >
+            Export GST-R1
+          </a>
+          <button onClick={onRefresh} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium transition-colors">
+            <RefreshCw className="h-3.5 w-3.5" />Refresh
+          </button>
+        </div>
       </div>
       {invoices.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Receipt className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No invoices generated yet.</p></div>
@@ -112,7 +120,7 @@ export function LeadsTab({ leads, onRefresh, statusColors }: { leads: Record<str
         ))}
       </div>
       {leads.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><DbIcon className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No leads synced yet.</p></div>
+        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><DbIcon className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No rows in the leads table.</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">
           <div className="overflow-x-auto"><table className="w-full text-left border-collapse">
@@ -159,12 +167,15 @@ export function PaymentsTab() {
 
   const handleAction = async (tx: any, action: 'approve' | 'reject') => {
     setProcessingId(tx.id);
-    const supabase = createClient();
-    if (action === 'approve') {
-      await supabase.from('transactions').update({ status: 'success' }).eq('id', tx.id);
-      if (tx.order_id) await supabase.from('hosting_orders').update({ status: 'paid' }).eq('id', tx.order_id);
-    } else {
-      await supabase.from('transactions').update({ status: 'failed' }).eq('id', tx.id);
+    // Must go through update-transaction so approve triggers fulfillOrder (claim + service row).
+    const res = await adminFetch('update-transaction', {
+      transactionId: tx.id,
+      status: action === 'approve' ? 'approved' : 'failed',
+      manualOnly: true,
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      console.error('update-transaction failed', (json as { error?: string }).error);
     }
     await fetchTransactions();
     setProcessingId(null);

@@ -344,11 +344,22 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     setActionLoading(null);
   };
 
-  const refundOrder = async (orderId: string, reason: string) => {
+  const refundOrder = async (orderId: string, reason: string, markOnly?: boolean) => {
     setActionLoading(orderId);
-    const res = await adminFetch('refund-order', { orderId, refundReason: reason });
+    const res = await adminFetch('refund-order', {
+      orderId,
+      refundReason: reason,
+      markOnly: Boolean(markOnly),
+    });
     if (res.ok) {
-      showToast('success', 'Exceptional refund recorded — services suspended (not a customer entitlement)');
+      const d = await res.json().catch(() => ({}));
+      const note = (d as { creditNoteId?: string }).creditNoteId;
+      showToast(
+        'success',
+        note
+          ? `Exceptional refund recorded · credit note ${String(note).slice(0, 8)}…`
+          : 'Exceptional refund recorded — services suspended (not a customer entitlement)'
+      );
       fetchOrders();
       fetchStats();
     } else {

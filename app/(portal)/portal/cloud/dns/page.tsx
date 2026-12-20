@@ -17,7 +17,6 @@ export default function DNSManagementPage() {
   const [newType, setNewType] = useState('A');
   const [newName, setNewName] = useState('');
   const [newContent, setNewContent] = useState('');
-  const [newProxied, setNewProxied] = useState(true);
   const [gatewayModalOpen, setGatewayModalOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
   const [pendingRecord, setPendingRecord] = useState<any>(null);
@@ -44,56 +43,58 @@ export default function DNSManagementPage() {
       .catch(() => {});
   }, []);
 
+  const reloadRecords = async () => {
+    const res = await fetch('/api/cloud/dns');
+    const data = await res.json().catch(() => ({}));
+    const list = data.records || data.data?.records || data.data || [];
+    if (!Array.isArray(list)) return;
+    const mapped = list.map((r: any) => ({
+      id: r.id,
+      type: r.type,
+      name: r.name,
+      content: r.content,
+      ttl: r.ttl ? `${r.ttl}s` : 'Auto',
+      proxied: Boolean(r.proxied),
+    }));
+    setRecords(mapped);
+  };
+
   const handleAddRecord = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newContent.trim()) return;
 
-    const newRec = {
-      id: `r-${Date.now()}`,
-      type: newType,
-      name: newName,
-      content: newContent,
-      ttl: 'Auto',
-      proxied: newProxied
-    };
-
-    setPendingRecord(newRec);
-
     try {
-      const intentId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'a0000000-0000-4000-8000-000000000001';
-      const intent = {
-        intentId,
-        actor: {
-          id: 'usr-client',
-          type: 'user' as const,
-          tenantId: 'tenant-default',
-          roles: ['tenant_admin'],
-        },
-        targetService: 'dns' as const,
-        actionVerb: 'create',
-        resourceUri: `vaulthost://tenants/tenant-default/dns/${selectedDomain}/${newType}/${newName}`,
-        parameters: { domain: selectedDomain, type: newType, name: newName, content: newContent, proxied: newProxied },
-        idempotencyKey: `idem-${Date.now()}-${Math.random().toString(36).substring(2)}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const res = await fetch('/api/action-gateway/intent', {
+      const res = await fetch('/api/cloud/dns', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(intent),
+        body: JSON.stringify({
+          action: 'create_record',
+          record: {
+            type: newType,
+            name: newName,
+            content: newContent,
+            proxied: false,
+          },
+        }),
       });
-
-      const data: ActionExecutionResult = await res.json();
-      setGatewayResult(data);
-
-      if (data.status === 'executed') {
-        setRecords([newRec, ...records]);
-        setShowAddModal(false);
-        setNewName('');
-        setNewContent('');
-      } else {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) {
+        setGatewayResult({
+          status: 'failed',
+          message: data.error?.message || data.error || 'Create failed',
+        } as ActionExecutionResult);
         setGatewayModalOpen(true);
+        return;
       }
+      if (data.data?.gateway && data.data.gateway.status !== 'executed') {
+        setGatewayResult(data.data.gateway as ActionExecutionResult);
+        setGatewayModalOpen(true);
+        return;
+      }
+      setShowAddModal(false);
+      setNewName('');
+      setNewContent('');
+      await reloadRecords();
     } catch {
       setShowAddModal(false);
     }
@@ -169,7 +170,7 @@ export default function DNSManagementPage() {
 
   const handleDeleteRecord = async (id: string) => {
     try {
-      await fetch('/api/cloud/dns', {
+      const res = await fetch('/api/cloud/dns', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -177,12 +178,11 @@ export default function DNSManagementPage() {
           record: { id },
         }),
       });
-    } catch {}
-    setRecords(records.filter(r => r.id !== id));
-  };
-
-  const toggleProxy = (id: string) => {
-    setRecords(records.map(r => r.id === id ? { ...r, proxied: !r.proxied } : r));
+      if (!res.ok) return;
+      await reloadRecords();
+    } catch {
+      /* keep list until reload succeeds */
+    }
   };
 
   return (
@@ -193,7 +193,7 @@ export default function DNSManagementPage() {
           <div className="flex items-center gap-2">
             <span className="text-xs text-signal font-mono">VaultHost Cloud</span>
             <span className="text-text-muted-v4 text-xs">/</span>
-            <span className="text-xs text-text-primary-v4 font-medium">Anycast DNS &amp; Domains</span>
+            <span className="text-xs text-text-primary-v4 font-medium">Managed DNS</span>
           </div>
           <h1 className="text-2xl font-bold text-text-primary-v4 mt-1 flex items-center gap-2.5">
             <Globe className="h-6 w-6 text-signal" /> DNS records
@@ -237,7 +237,7 @@ export default function DNSManagementPage() {
         <div className="p-4 border-b border-hairline flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <span className="text-xs font-bold text-text-primary-v4 block">DNS Management Records ({records.length})</span>
-            <span className="text-[11px] text-text-muted-v4 font-mono mt-0.5 block">Automatic SSL Included</span>
+            <span className="text-[11px] text-text-muted-v4 font-mono mt-0.5 block">Records from your account DB — proxy edge not enabled yet</span>
           </div>
           
           <button
@@ -296,35 +296,20 @@ export default function DNSManagementPage() {
                 />
               </div>
 
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-2">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="proxiedCheck"
-                    checked={newProxied}
-                    onChange={(e) => setNewProxied(e.target.checked)}
-                    className="rounded accent-signal"
-                  />
-                  <label htmlFor="proxiedCheck" className="text-xs text-text-secondary-v4 cursor-pointer hover:text-text-primary-v4">
-                    Proxy traffic through VaultHost (DDoS protection & WAF enabled)
-                  </label>
-                </div>
-
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddModal(false)}
-                    className="px-4 py-2 rounded-btn text-xs text-text-muted-v4 hover:text-text-primary-v4 flex-1 sm:flex-none"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow flex-1 sm:flex-none"
-                  >
-                    Save Record
-                  </button>
-                </div>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2 rounded-btn text-xs text-text-muted-v4 hover:text-text-primary-v4"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
+                >
+                  Save Record
+                </button>
               </div>
             </form>
           </div>
@@ -337,7 +322,6 @@ export default function DNSManagementPage() {
                 <th className="py-3 px-4">Type</th>
                 <th className="py-3 px-4">Name</th>
                 <th className="py-3 px-4">Content / Target</th>
-                <th className="py-3 px-4">Proxy Status</th>
                 <th className="py-3 px-4">TTL</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -352,19 +336,6 @@ export default function DNSManagementPage() {
                   </td>
                   <td className="py-3 px-4 font-semibold text-text-primary-v4">{r.name}</td>
                   <td className="py-3 px-4 text-text-secondary-v4 max-w-xs truncate">{r.content}</td>
-                  <td className="py-3 px-4">
-                    <button
-                      onClick={() => toggleProxy(r.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold transition-colors ${
-                        r.proxied
-                          ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                          : 'bg-ink-surface-2 text-text-muted-v4 border border-hairline'
-                      }`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${r.proxied ? 'bg-amber-400 animate-pulse' : 'bg-text-muted-v4'}`} />
-                      {r.proxied ? 'Proxied (Orange Cloud)' : 'DNS Only'}
-                    </button>
-                  </td>
                   <td className="py-3 px-4 text-text-muted-v4">{r.ttl}</td>
                   <td className="py-3 px-4 text-right">
                     <button

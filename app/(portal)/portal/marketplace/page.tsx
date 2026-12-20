@@ -51,6 +51,7 @@ export default function PortalMarketplacePage() {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [msg, setMsg] = useState('');
+  const [checkoutHref, setCheckoutHref] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -95,9 +96,10 @@ export default function PortalMarketplacePage() {
     setBusy('');
     if (!res.ok) {
       setMsg(json.error || MARKETPLACE_CTA.failure);
-      if (json.checkout) setMsg(`${json.error} → ${json.checkout}`);
+      setCheckoutHref(typeof json.checkout === 'string' ? json.checkout : null);
       return;
     }
+    setCheckoutHref(null);
     setMsg(MARKETPLACE_CTA.success(slug));
     void loadInstalls();
   }
@@ -223,7 +225,19 @@ export default function PortalMarketplacePage() {
         </button>
       </form>
 
-      {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+      {(msg || checkoutHref) && (
+        <p className="text-sm text-muted-foreground">
+          {msg}
+          {checkoutHref && (
+            <>
+              {' '}
+              <Link href={checkoutHref} className="text-signal underline font-medium">
+                Purchase plan, then enable
+              </Link>
+            </>
+          )}
+        </p>
+      )}
 
       <div className="space-y-3">
         {listings.map((l) => {

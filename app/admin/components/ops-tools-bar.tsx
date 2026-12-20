@@ -52,7 +52,15 @@ export function OpsToolsBar() {
       setMsg((json as { error?: string }).error || 'Renewal links failed');
       return;
     }
-    setMsg(`Created ${(json as { created?: number }).created ?? 0} renewal payment link(s)`);
+    const links = ((json as { links?: Array<{ shortUrl?: string; serviceId?: string }> }).links || [])
+      .map((l) => l.shortUrl)
+      .filter(Boolean);
+    const count = (json as { created?: number }).created ?? links.length;
+    setMsg(
+      links.length
+        ? `Created ${count} link(s): ${links.slice(0, 3).join(' · ')}${links.length > 3 ? '…' : ''}`
+        : `Created ${count} renewal payment link(s)`
+    );
   }
 
   return (

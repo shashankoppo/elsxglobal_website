@@ -243,7 +243,7 @@ export default function WorkersManagementPage() {
             <Zap className="h-6 w-6 text-signal" /> Edge Workers &amp; Functions
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5">
-            Run V8 isolate functions in regional Anycast PoPs worldwide with &lt;5ms cold starts.
+            Edge worker inventory for your account. Request counts and latency are not metered on this control plane yet.
           </p>
         </div>
 
@@ -255,22 +255,22 @@ export default function WorkersManagementPage() {
         </button>
       </div>
 
-      {/* Quick Summary Cards */}
+      {/* Quick Summary Cards — live count only; no invented traffic */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <PanelCard className="p-4">
-          <span className="text-xs text-text-muted-v4">Total Requests (24h)</span>
-          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">1,420,840</p>
-          <span className="text-[11px] text-good font-mono">+12.4% vs yesterday</span>
-        </PanelCard>
-        <PanelCard className="p-4">
-          <span className="text-xs text-text-muted-v4">Global Median Latency</span>
-          <p className="text-2xl font-bold font-mono text-signal mt-1">2.1ms</p>
-          <span className="text-[11px] text-text-secondary-v4 font-mono">Anycast BGP Routed</span>
-        </PanelCard>
-        <PanelCard className="p-4">
-          <span className="text-xs text-text-muted-v4">Active V8 Isolates</span>
+          <span className="text-xs text-text-muted-v4">Workers in account</span>
           <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">{workers.length}</p>
-          <span className="text-[11px] text-good font-mono">100% Operational</span>
+          <span className="text-[11px] text-text-secondary-v4 font-mono">From /api/cloud/workers</span>
+        </PanelCard>
+        <PanelCard className="p-4">
+          <span className="text-xs text-text-muted-v4">Requests (24h)</span>
+          <p className="text-2xl font-bold font-mono text-text-muted-v4 mt-1">—</p>
+          <span className="text-[11px] text-text-secondary-v4 font-mono">Not metered yet</span>
+        </PanelCard>
+        <PanelCard className="p-4">
+          <span className="text-xs text-text-muted-v4">Median latency</span>
+          <p className="text-2xl font-bold font-mono text-text-muted-v4 mt-1">—</p>
+          <span className="text-[11px] text-text-secondary-v4 font-mono">Not metered yet</span>
         </PanelCard>
       </div>
 
@@ -449,7 +449,7 @@ export default function WorkersManagementPage() {
               <Zap className="h-5 w-5 text-signal" /> Create New Edge Worker
             </h3>
             <p className="text-xs text-text-secondary-v4 mt-1 leading-relaxed">
-              Provision a new isolated V8 execution environment globally with automated Anycast BGP routing.
+              Register a worker namespace in your account. Global PoP routing is not claimed until the edge adapter is live.
             </p>
 
             <form onSubmit={handleCreate} className="mt-5 space-y-4">

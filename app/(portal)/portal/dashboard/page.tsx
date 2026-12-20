@@ -165,8 +165,18 @@ export default function PortalDashboardPage() {
         <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="w-2 h-2 rounded-full bg-good animate-pulse" />
-              <span className="text-xs font-semibold text-good uppercase tracking-wider">System Operational</span>
+              <span
+                className={`w-2 h-2 rounded-full ${pendingServices.length > 0 ? 'bg-warn animate-pulse' : 'bg-good animate-pulse'}`}
+              />
+              <span
+                className={`text-xs font-semibold uppercase tracking-wider ${
+                  pendingServices.length > 0 ? 'text-warn' : 'text-good'
+                }`}
+              >
+                {pendingServices.length > 0
+                  ? `${pendingServices.length} waiting for credentials`
+                  : 'Account ready'}
+              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight v4-display text-text-primary-v4 mb-2">
               Welcome back, <span className="text-signal">{user?.email?.split('@')[0] || 'User'}</span>
@@ -201,14 +211,13 @@ export default function PortalDashboardPage() {
         ))}
       </motion.div>
 
-      {/* Provisioning Tracker for pending services */}
+      {/* Honest post-payment status — no fake deploy timer */}
       {pendingServices.length > 0 && (
         <motion.div variants={fadeUp} className="mb-8">
-          <ProvisioningTracker onComplete={() => {
-            // In a real app, this would refresh the data from the DB.
-            // For now, we'll just update state.
-            setServices((prev) => prev.map((service) => ({ ...service, status: service.status === 'pending_provisioning' ? 'active' : service.status })));
-          }} />
+          <ProvisioningTracker
+            pendingCount={pendingServices.length}
+            hasReadyService={services.some((s) => Boolean(s.ip_address))}
+          />
         </motion.div>
       )}
 
@@ -264,6 +273,10 @@ export default function PortalDashboardPage() {
                 : action.id === 'kb' ? '/vaulthost/kb/access-your-vps'
                 : action.id === 'billing' ? '/portal/billing'
                 : action.id === 'service' ? (services[0] ? `/portal/service/${services[0].id}` : '/portal/service')
+                : action.id === 'ssh' && services.length === 1
+                  ? `/portal/service/${services[0].id}/console`
+                : action.id === 'ssh'
+                  ? '/portal/service'
                 : services.length === 1 ? `/portal/service/${services[0].id}?action=${action.id}` : '/portal/service'
               }
               className="group liquid-glass-card rounded-2xl p-4 sm:p-5 text-left hover:border-signal/30 transition-all flex flex-col hover:-translate-y-1"
@@ -316,7 +329,9 @@ export default function PortalDashboardPage() {
                       : s.status === 'suspended' ? 'bg-warn/10 text-warn border border-warn/20' 
                       : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
                     }`}>
-                      {s.status === 'pending_provisioning' ? 'Setting Up...' : s.status}
+                      {s.status === 'pending_provisioning' || s.status === 'pending'
+                        ? 'Waiting for credentials'
+                        : s.status}
                     </span>
                     <ArrowRight className="h-4 w-4 text-text-muted-v4 opacity-0 group-hover:opacity-100 group-hover:text-signal transition-all -ml-2 group-hover:ml-0" />
                   </div>

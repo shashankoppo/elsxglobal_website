@@ -395,22 +395,24 @@ export default function PagesManagementPage() {
         <PanelCard className="p-4">
           <span className="text-xs text-text-muted-v4">Total Projects</span>
           <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">{projects.length}</p>
-          <span className="text-[11px] text-good font-mono">{projects.filter(p => p.status === 'live').length} Active &amp; Live</span>
+          <span className="text-[11px] text-text-secondary-v4 font-mono">
+            {projects.filter((p) => p.status === 'live').length} marked live
+          </span>
         </PanelCard>
         <PanelCard className="p-4">
           <span className="text-xs text-text-muted-v4">Deployments Today</span>
-          <p className="text-2xl font-bold font-mono text-signal mt-1">18</p>
-          <span className="text-[11px] text-text-secondary-v4 font-mono">100% Build success</span>
+          <p className="text-2xl font-bold font-mono text-text-muted-v4 mt-1">—</p>
+          <span className="text-[11px] text-text-secondary-v4 font-mono">Not metered yet</span>
         </PanelCard>
         <PanelCard className="p-4">
           <span className="text-xs text-text-muted-v4">Avg Build Time</span>
-          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">45s</p>
-          <span className="text-[11px] text-good font-mono">Turbopack Cache Hit</span>
+          <p className="text-2xl font-bold font-mono text-text-muted-v4 mt-1">—</p>
+          <span className="text-[11px] text-text-secondary-v4 font-mono">Not metered yet</span>
         </PanelCard>
         <PanelCard className="p-4">
-          <span className="text-xs text-text-muted-v4">Total Bandwidth</span>
-          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">842 <span className="text-xs font-normal text-text-muted-v4">GB</span></p>
-          <span className="text-[11px] text-good font-mono">Zero egress charges</span>
+          <span className="text-xs text-text-muted-v4">Bandwidth</span>
+          <p className="text-2xl font-bold font-mono text-text-muted-v4 mt-1">—</p>
+          <span className="text-[11px] text-text-secondary-v4 font-mono">Not metered yet</span>
         </PanelCard>
       </div>
 
@@ -561,7 +563,7 @@ export default function PagesManagementPage() {
               </div>
               <h3 className="text-lg font-bold text-text-primary-v4 mb-2">No web applications deployed yet</h3>
               <p className="text-sm text-text-secondary-v4 max-w-md mx-auto mb-6">
-                Connect your Git repository to automatically build and deploy fast, global web applications to our Anycast edge network.
+                Connect a Git repository to register a VaultPages project. Edge PoP routing is not live on this control plane yet.
               </p>
               <button
                 onClick={() => setShowCreateModal(true)}
@@ -713,7 +715,7 @@ export default function PagesManagementPage() {
 
             <div className="flex items-center justify-between pt-2 border-t border-hairline">
               <span className="text-[11px] font-mono text-text-muted-v4">
-                Target PoP: Anycast Edge Gateway (bom1, fra1, iad1)
+                Target: project inventory only — no PoP assignment yet
               </span>
               <button
                 onClick={() => setActiveLogProject(null)}

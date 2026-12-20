@@ -45,7 +45,7 @@ export default function AdminAppsPage() {
       <div>
         <h1 className="text-xl font-semibold">Platform apps</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Odoo-style module toggles. Disabled apps hide portal/admin nav and gate APIs.
+          Odoo-style module toggles. Disabled apps hide portal nav and gate customer APIs — admin sidebar stays fully visible for ops.
         </p>
       </div>
       {msg && <p className="text-sm text-red-500">{msg}</p>}

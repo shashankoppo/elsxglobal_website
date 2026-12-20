@@ -90,7 +90,7 @@ Razorpay webhook┘
 | Arm auto | `FULFILLMENT_MODE=auto` + ≥1 `infrastructure_nodes` active + fill panel secrets in provisioning settings. Confirm Nodes banner. |
 | Power ops | Admin → Hosting power / Service power → start/restart/suspend/snapshot/terminate via same engine. |
 | Meters | Cron `scripts/meter-collect.mjs` → storage + tunnels. Workers/AI need explicit `POST /api/platform/meter`. Close with admin `invoice-unbilled-usage` (no Razorpay auto-charge). |
-| Stuck jobs | `orchestration_jobs` outbox — **no admin UI yet**; ops-preflight can SKIP. |
+| Stuck jobs | `orchestration_jobs` outbox — `/admin/orchestration` process/inspect. |
 
 ### Key paths
 
@@ -177,3 +177,18 @@ Razorpay webhook┘
 - ~~Ops CSV / sync / renewal links~~ — `OpsToolsBar`
 - Custom domain MoR — legal track only
 - ISV marketplace payouts — when publishers real
+
+### Perfection pass (2026-12-20) — money + honesty
+
+| Fix | Where |
+|-----|--------|
+| Bank/UPI Approve → `update-transaction` + fulfill | Admin Transactions |
+| Orders fulfillment-plane banner; hide Auto when manual | `/admin/orders` |
+| No invented billing emails/MRR/renewal ₹999 / +483 GST seq | `/admin/billing` |
+| GST period = rolling 12 months incl. current | Tax tab |
+| Honest provisioning tracker (no fake deploy timer) | Portal dashboard |
+| Workers/Pages invented metrics → "Not metered" | Portal cloud |
+| DNS Anycast / orange-cloud proxy removed; create via `/api/cloud/dns` | Portal DNS |
+| Storage Anycast / fake R2 endpoint copy stripped | Portal storage |
+| Refund `markOnly` + credit-note toast | Orders refund modal |
+| Marketplace checkout failure → real link | Portal modules |

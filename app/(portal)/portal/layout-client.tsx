@@ -94,9 +94,18 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
   }, []);
 
   const brandName = brand?.display_name || 'ELSxGlobal';
-  const brandStyle: CSSProperties | undefined = brand?.primary_color
-    ? ({ ['--brand-accent']: brand.primary_color } as CSSProperties)
+  const branded = Boolean(brand?.source && brand.source !== 'platform');
+  const brandAccent = brand?.primary_color || undefined;
+  const brandStyle: CSSProperties | undefined = brandAccent
+    ? ({ ['--brand-accent']: brandAccent } as CSSProperties)
     : undefined;
+  const activeCoreClass = branded && brandAccent
+    ? 'border text-xs font-medium'
+    : 'bg-primary/10 text-primary border border-primary/20';
+  const activeCoreStyle: CSSProperties | undefined =
+    branded && brandAccent
+      ? { backgroundColor: `${brandAccent}18`, borderColor: `${brandAccent}40`, color: brandAccent }
+      : undefined;
 
   function BrandMark({ className }: { className?: string }) {
     if (brand?.logo_url) {
@@ -182,9 +191,12 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
                   : 'Customer Portal'}
               </p>
               {brand?.support_email && brand.source !== 'platform' && (
-                <p className="text-[10px] text-muted-foreground truncate mt-0.5">
+                <a
+                  href={`mailto:${brand.support_email}`}
+                  className="text-[10px] text-signal truncate mt-0.5 block hover:underline"
+                >
                   {brand.support_email}
-                </p>
+                </a>
               )}
             </div>
             <Link href="/portal/profile" onClick={() => setUserMenuOpen(false)} className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors">
@@ -248,7 +260,12 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
                     key={item.label}
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${active ? 'bg-primary/10 text-primary border border-primary/20' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'}`}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                      active
+                        ? activeCoreClass
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                    }`}
+                    style={active ? activeCoreStyle : undefined}
                   >
                     <item.icon className="h-4 w-4" />
                     {item.label}
@@ -290,7 +307,12 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
                     key={item.label}
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${active ? 'bg-primary/10 text-primary border border-primary/20' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'}`}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                      active
+                        ? activeCoreClass
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                    }`}
+                    style={active ? activeCoreStyle : undefined}
                   >
                     <item.icon className="h-3.5 w-3.5" />
                     {item.label}

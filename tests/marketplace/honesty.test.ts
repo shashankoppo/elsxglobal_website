@@ -13,7 +13,11 @@ describe('marketplace honesty copy', () => {
       MARKETPLACE_CTA.idle,
       MARKETPLACE_CTA.busy,
       MARKETPLACE_CTA.failure,
+      MARKETPLACE_CTA.disable,
+      MARKETPLACE_CTA.disabling,
+      MARKETPLACE_CTA.disableFailure,
       MARKETPLACE_CTA.success('cdn-starter'),
+      MARKETPLACE_CTA.disabled('cdn-starter'),
       MARKETPLACE_STOREFRONT.title,
       MARKETPLACE_STOREFRONT.subtitle,
       MARKETPLACE_STOREFRONT.searchPlaceholder,
@@ -23,6 +27,7 @@ describe('marketplace honesty copy', () => {
     expect(blob.toLowerCase()).not.toMatch(/\binstall\b/);
     expect(blob.toLowerCase()).not.toMatch(/\bdownload\b/);
     expect(MARKETPLACE_CTA.idle).toBe('Enable module');
+    expect(MARKETPLACE_CTA.disable).toBe('Disable');
     expect(MARKETPLACE_STOREFRONT.title).toBe('Modules');
     expect(MARKETPLACE_STOREFRONT.subtitle.toLowerCase()).toContain('entitlement');
   });

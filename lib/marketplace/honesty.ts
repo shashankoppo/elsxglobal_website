@@ -10,7 +10,24 @@ export const MARKETPLACE_CTA = {
   busy: 'Enabling…',
   success: (slug: string) => `Enabled ${slug}`,
   failure: 'Enable failed',
+  disable: 'Disable',
+  disabling: 'Disabling…',
+  disabled: (slug: string) => `Disabled ${slug}`,
+  disableFailure: 'Disable failed',
 } as const;
+
+export const MARKETPLACE_CATEGORIES = [
+  { id: '', label: 'All' },
+  { id: 'integration', label: 'Integration' },
+  { id: 'analytics', label: 'Analytics' },
+  { id: 'ai', label: 'AI' },
+  { id: 'backup', label: 'Backup' },
+  { id: 'edge', label: 'Edge' },
+  { id: 'security', label: 'Security' },
+  { id: 'commerce', label: 'Commerce' },
+  { id: 'devops', label: 'DevOps' },
+  { id: 'other', label: 'Other' },
+] as const;
 
 export const MARKETPLACE_STOREFRONT = {
   title: 'Modules',

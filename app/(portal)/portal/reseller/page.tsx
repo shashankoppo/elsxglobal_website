@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { BrandChromePreview } from '@/components/portal/BrandChromePreview';
 
 type Tab =
   | 'overview'
@@ -722,17 +723,20 @@ export default function ResellerConsolePage() {
             </Link>
             .
           </p>
-          {brandForm.brand_logo_url && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={brandForm.brand_logo_url} alt="Brand logo preview" className="h-12 object-contain" />
-          )}
+          <BrandChromePreview
+            displayName={snap?.reseller?.company_name || 'Reseller'}
+            logoUrl={brandForm.brand_logo_url}
+            primaryColor={brandForm.brand_primary_color}
+            tagline={brandForm.brand_tagline}
+            supportEmail={brandForm.brand_support_email}
+          />
           <form
             className="grid gap-2"
             onSubmit={async (e) => {
               e.preventDefault();
               const json = await post({ action: 'save_brand', ...brandForm });
               if (json?.ok) {
-                setMsg('Brand kit saved');
+                setMsg('Brand kit saved — linked customers see this chrome on next portal load');
                 load();
               }
             }}

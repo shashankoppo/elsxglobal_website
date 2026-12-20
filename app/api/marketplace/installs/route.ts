@@ -2,7 +2,11 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
-import { installListing, uninstallListing, listUserInstalls } from '@/lib/marketplace';
+import {
+  installListing,
+  uninstallListing,
+  listUserInstallsEnriched,
+} from '@/lib/marketplace';
 
 export async function GET() {
   const supabase = createUserScopedClient();
@@ -10,8 +14,8 @@ export async function GET() {
   if (error || !auth.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  // W1.3: user-scoped install listing
-  const installs = await listUserInstalls(supabase, auth.user.id);
+  // W1.3: user-scoped install listing with listing metadata
+  const installs = await listUserInstallsEnriched(supabase, auth.user.id);
   return NextResponse.json({ data: { installs }, error: null });
 }
 

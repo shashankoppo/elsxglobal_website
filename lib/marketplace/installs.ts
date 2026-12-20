@@ -155,15 +155,58 @@ export async function uninstallListing(
     .maybeSingle();
 
   if (error || !data) {
-    return { ok: false, error: 'Uninstall failed or not installed', status: 404 };
+    return { ok: false, error: disableFailedMessage(), status: 404 };
   }
   return { ok: true, install: data as MarketplaceInstall };
 }
+
+export type EnrichedInstall = MarketplaceInstall & {
+  listing?: {
+    slug: string;
+    name: string;
+    tagline?: string | null;
+    maturity?: string;
+    homepage_url?: string | null;
+    category?: string;
+  } | null;
+};
 
 export async function listUserInstalls(
   admin: SupabaseClient,
   userId: string
 ): Promise<MarketplaceInstall[]> {
+  const enriched = await listUserInstallsEnriched(admin, userId);
+  return enriched.map(({ listing: _listing, ...row }) => row);
+}
+
+/** Active installs with listing metadata for portal Modules UX. */
+export async function listUserInstallsEnriched(
+  admin: SupabaseClient,
+  userId: string
+): Promise<EnrichedInstall[]> {
+  const joined = await admin
+    .from('marketplace_installs')
+    .select(
+      '*, marketplace_listings ( slug, name, tagline, maturity, homepage_url, category )'
+    )
+    .eq('user_id', userId)
+    .neq('status', 'uninstalled')
+    .order('installed_at', { ascending: false })
+    .limit(200);
+
+  if (!joined.error && joined.data) {
+    return (joined.data as Array<Record<string, unknown>>).map((row) => {
+      const listingJoin = row.marketplace_listings as
+        | EnrichedInstall['listing']
+        | EnrichedInstall['listing'][]
+        | null;
+      const listing = Array.isArray(listingJoin) ? listingJoin[0] || null : listingJoin;
+      const { marketplace_listings: _join, ...rest } = row;
+      return { ...(rest as MarketplaceInstall), listing: listing || null };
+    });
+  }
+
+  // Fallback when embed join unavailable
   const { data, error } = await admin
     .from('marketplace_installs')
     .select('*')
@@ -172,5 +215,9 @@ export async function listUserInstalls(
     .order('installed_at', { ascending: false })
     .limit(200);
   if (error || !data) return [];
-  return data as MarketplaceInstall[];
+  return (data as MarketplaceInstall[]).map((row) => ({ ...row, listing: null }));
+}
+
+export function disableFailedMessage(): string {
+  return 'Disable failed or module was not enabled.';
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { BrandChromePreview } from '@/components/portal/BrandChromePreview';
 
 type Settings = {
   program: string;
@@ -115,16 +116,24 @@ export default function PartnerSettingsPage() {
         </p>
       </div>
 
+      <BrandChromePreview
+        displayName={settings.display_name || 'Partner'}
+        logoUrl={settings.brand_logo_url}
+        primaryColor={settings.brand_primary_color}
+        tagline={settings.brand_tagline}
+        supportEmail={settings.support_email}
+      />
+
       <form onSubmit={save} className="space-y-4 rounded-xl border border-border p-4">
         {field('display_name', 'Display name')}
         {field('support_email', 'Support email')}
         {field('escalation_email', 'Escalation email')}
         {field('timezone', 'Timezone')}
         {field('preferred_locale', 'Locale (en-IN / en-GB / en-US)')}
-        {field('brand_logo_url', 'Brand logo URL')}
-        {field('brand_primary_color', 'Brand primary color')}
+        {field('brand_logo_url', 'Brand logo URL (https)')}
+        {field('brand_primary_color', 'Brand primary color (#RRGGBB)')}
         {field('brand_tagline', 'Brand tagline')}
-        {field('brand_website_url', 'Brand website')}
+        {field('brand_website_url', 'Brand website (https)')}
         <div className="space-y-2 pt-2 border-t border-border">
           {field('notify_orders', 'Notify on orders', 'checkbox')}
           {field('notify_payouts', 'Notify on payouts', 'checkbox')}

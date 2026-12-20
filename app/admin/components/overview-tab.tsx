@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { adminFetch } from './admin-fetch';
+import { OpsToolsBar } from './ops-tools-bar';
 import { ADMIN_MODULES } from '@/lib/admin/modules';
 import {
   RefreshCw, DollarSign, ShoppingCart, Server, CreditCard,
@@ -198,6 +199,8 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
           </div>
         ))}
       </div>
+
+      <OpsToolsBar />
 
       {/* Quick Actions */}
       <div className="flex flex-wrap items-center gap-2">

@@ -1179,6 +1179,69 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, offers });
     }
 
+    if (action === 'marketplace-update-listing') {
+      const id = String(payload.id || payload.listingId || '').trim();
+      if (!id || id.startsWith('seed:')) {
+        return NextResponse.json(
+          { error: 'DB listing id required (sync seeds first for first-party rows)' },
+          { status: 400 }
+        );
+      }
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (payload.status != null) {
+        const status = String(payload.status);
+        const allowed = ['draft', 'in_review', 'published', 'rejected', 'archived'];
+        if (!allowed.includes(status)) {
+          return NextResponse.json({ error: 'Invalid listing status' }, { status: 400 });
+        }
+        patch.status = status;
+      }
+      if (payload.maturity != null) {
+        const maturity = String(payload.maturity);
+        const allowedM = ['ga', 'beta', 'alpha', 'roadmap'];
+        if (!allowedM.includes(maturity)) {
+          return NextResponse.json({ error: 'Invalid maturity' }, { status: 400 });
+        }
+        patch.maturity = maturity;
+      }
+      if (payload.visibility != null) {
+        const visibility = String(payload.visibility);
+        if (!['public', 'unlisted', 'private'].includes(visibility)) {
+          return NextResponse.json({ error: 'Invalid visibility' }, { status: 400 });
+        }
+        patch.visibility = visibility;
+      }
+      if (payload.tagline != null) patch.tagline = String(payload.tagline).slice(0, 200);
+      if (Object.keys(patch).length <= 1) {
+        return NextResponse.json({ error: 'No listing fields to update' }, { status: 400 });
+      }
+      const { data, error } = await supabaseAdmin
+        .from('marketplace_listings')
+        .update(patch)
+        .eq('id', id)
+        .select('*')
+        .maybeSingle();
+      if (error || !data) {
+        return NextResponse.json({ error: 'Listing update failed' }, { status: 503 });
+      }
+      await logActivity('marketplace_listing_update', `Updated listing ${id}`, { id, patch });
+      return NextResponse.json({ ok: true, listing: data });
+    }
+
+    if (action === 'list-reseller-brands') {
+      const { data, error } = await supabaseAdmin
+        .from('resellers')
+        .select(
+          'id, company_name, status, brand_logo_url, brand_support_email, brand_primary_color, brand_tagline, brand_website_url, user_id, created_at'
+        )
+        .order('updated_at', { ascending: false })
+        .limit(200);
+      if (error) {
+        return NextResponse.json({ error: 'Unable to load reseller brands' }, { status: 503 });
+      }
+      return NextResponse.json({ ok: true, brands: data || [] });
+    }
+
     if (action === 'marketplace-create-private-offer') {
       const { createPrivateOffer } = await import('@/lib/marketplace');
       const planId = String(payload.planId || payload.plan_id || '');

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { adminFetch } from './admin-fetch';
+import { OpsToolsBar } from './ops-tools-bar';
 import {
   Loader2, Check, X as XIcon, Eye, RotateCcw, Search, CreditCard,
 } from 'lucide-react';
@@ -57,6 +58,8 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
           <p className="text-[13px] text-muted-foreground mt-1">View specs, approve automated provisioning, or assign to manual dedicated setup</p>
         </div>
       </div>
+
+      {!detailOrder && !refundModal && <OpsToolsBar />}
       
       {!detailOrder && !refundModal && (
         <div className="flex flex-col sm:flex-row gap-3">

@@ -3,11 +3,23 @@
 import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 
+type Listing = {
+  id?: string;
+  slug?: string;
+  name?: string;
+  status?: string;
+  maturity?: string;
+  visibility?: string;
+  tagline?: string | null;
+  pricing_model?: string;
+};
+
 export default function AdminMarketplacePage() {
   const [msg, setMsg] = useState('');
-  const [listings, setListings] = useState<Array<Record<string, unknown>>>([]);
+  const [listings, setListings] = useState<Listing[]>([]);
   const [offers, setOffers] = useState<Array<Record<string, unknown>>>([]);
   const [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState<Listing | null>(null);
   const [form, setForm] = useState({
     planId: 'cdn-starter',
     amountInr: '9999',
@@ -25,7 +37,7 @@ export default function AdminMarketplacePage() {
     const syncJson = await syncRes.json().catch(() => ({}));
     const listJson = await listRes.json().catch(() => ({}));
     const offerJson = await offerRes.json().catch(() => ({}));
-    setListings((listJson as { listings?: Array<Record<string, unknown>> }).listings || []);
+    setListings((listJson as { listings?: Listing[] }).listings || []);
     setOffers((offerJson as { offers?: Array<Record<string, unknown>> }).offers || []);
     if (syncJson.upserted != null) {
       setMsg(`Synced ${syncJson.upserted} first-party listings`);
@@ -55,13 +67,37 @@ export default function AdminMarketplacePage() {
     await load();
   }
 
+  async function saveListing() {
+    if (!edit?.id || String(edit.id).startsWith('seed:')) {
+      setMsg('Sync seeds so the listing has a DB id before editing status');
+      return;
+    }
+    setBusy(true);
+    const res = await adminFetch('marketplace-update-listing', {
+      id: edit.id,
+      status: edit.status,
+      maturity: edit.maturity,
+      visibility: edit.visibility,
+      tagline: edit.tagline,
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setMsg((json as { error?: string }).error || 'Update failed');
+      return;
+    }
+    setMsg(`Updated ${edit.slug}`);
+    setEdit(null);
+    await load();
+  }
+
   return (
     <div className="p-6 max-w-5xl space-y-6">
       <div>
         <h1 className="text-xl font-semibold">Marketplace / Modules</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Sync first-party catalog, review DB listings, create private offers (quote-backed). Customer CTA is Enable
-          module (entitlement upsert) — not a package download. See KB marketplace-enable-modules.
+          Sync catalog, review/publish listings, create private offers. Customer CTA is Enable module — not a package
+          download.
         </p>
       </div>
 
@@ -112,12 +148,84 @@ export default function AdminMarketplacePage() {
         </button>
       </div>
 
+      {edit && (
+        <div className="rounded-xl border border-signal/40 p-4 space-y-2">
+          <h2 className="font-medium">Review / edit · {edit.slug}</h2>
+          <div className="grid sm:grid-cols-3 gap-2">
+            <select
+              className="rounded border px-2 py-1.5 text-sm bg-background"
+              value={edit.status || 'draft'}
+              onChange={(e) => setEdit({ ...edit, status: e.target.value })}
+            >
+              {['draft', 'in_review', 'published', 'rejected', 'archived'].map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <select
+              className="rounded border px-2 py-1.5 text-sm bg-background"
+              value={edit.maturity || 'beta'}
+              onChange={(e) => setEdit({ ...edit, maturity: e.target.value })}
+            >
+              {['ga', 'beta', 'alpha', 'roadmap'].map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <select
+              className="rounded border px-2 py-1.5 text-sm bg-background"
+              value={edit.visibility || 'public'}
+              onChange={(e) => setEdit({ ...edit, visibility: e.target.value })}
+            >
+              {['public', 'unlisted', 'private'].map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+          <input
+            className="w-full rounded border px-2 py-1.5 text-sm bg-background"
+            value={edit.tagline || ''}
+            onChange={(e) => setEdit({ ...edit, tagline: e.target.value })}
+            placeholder="Tagline"
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void saveListing()}
+              className="rounded bg-signal text-black px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
+            >
+              Save listing
+            </button>
+            <button type="button" onClick={() => setEdit(null)} className="rounded border px-3 py-1.5 text-sm">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       <div>
         <h2 className="font-medium mb-2">Listings ({listings.length})</h2>
-        <ul className="text-sm space-y-1 max-h-64 overflow-auto">
+        <ul className="text-sm space-y-2 max-h-80 overflow-auto">
           {listings.map((l) => (
-            <li key={String(l.id || l.slug)} className="font-mono text-xs">
-              {String(l.slug)} · {String(l.status)} · {String(l.maturity)}
+            <li
+              key={String(l.id || l.slug)}
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2"
+            >
+              <span className="font-mono text-xs">
+                {String(l.slug)} · {String(l.status)} · {String(l.maturity)} · {String(l.visibility || 'public')}
+              </span>
+              <button
+                type="button"
+                className="text-xs text-signal underline"
+                onClick={() => setEdit({ ...l })}
+              >
+                Review
+              </button>
             </li>
           ))}
         </ul>

@@ -1,0 +1,101 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { adminFetch } from '../components/admin-fetch';
+import { useAdmin } from '../layout-client';
+import { RefreshCw, Loader2 } from 'lucide-react';
+
+type Note = {
+  id: string;
+  user_id?: string;
+  order_id?: string | null;
+  invoice_id?: string | null;
+  amount?: number;
+  reason?: string | null;
+  refund_reference?: string | null;
+  created_at: string;
+};
+
+export default function AdminCreditNotesPage() {
+  const context = useAdmin();
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    setMsg('');
+    const res = await adminFetch('list-credit-notes', {});
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setMsg((json as { error?: string }).error || 'Failed');
+      return;
+    }
+    setNotes(((json as { data?: Note[] }).data || []) as Note[]);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!context) return null;
+
+  return (
+    <div className="p-6 max-w-5xl space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold">Credit notes</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Exceptional refund credit notes. Empty is honest — not sample GST rows.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void load()}
+          className="rounded border px-3 py-1.5 text-sm inline-flex items-center gap-1.5 disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          Refresh
+        </button>
+      </div>
+      {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+      <div className="rounded-xl border border-border overflow-x-auto">
+        <table className="w-full text-xs text-left">
+          <thead className="bg-muted/30 text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2">Date</th>
+              <th className="px-3 py-2">User</th>
+              <th className="px-3 py-2">Amount</th>
+              <th className="px-3 py-2">Order</th>
+              <th className="px-3 py-2">Reason</th>
+              <th className="px-3 py-2">Refund ref</th>
+            </tr>
+          </thead>
+          <tbody>
+            {notes.map((n) => (
+              <tr key={n.id} className="border-t border-border">
+                <td className="px-3 py-2 font-mono whitespace-nowrap">
+                  {new Date(n.created_at).toLocaleString()}
+                </td>
+                <td className="px-3 py-2 font-mono">{String(n.user_id || '').slice(0, 8)}…</td>
+                <td className="px-3 py-2">₹{Number(n.amount || 0).toLocaleString('en-IN')}</td>
+                <td className="px-3 py-2 font-mono">{String(n.order_id || '—').slice(0, 8)}</td>
+                <td className="px-3 py-2 max-w-[12rem] truncate">{n.reason || '—'}</td>
+                <td className="px-3 py-2 font-mono">{n.refund_reference || '—'}</td>
+              </tr>
+            ))}
+            {notes.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-3 py-6 text-muted-foreground">
+                  No credit notes.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

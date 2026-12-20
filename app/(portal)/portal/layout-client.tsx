@@ -75,12 +75,21 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
   const [search, setSearch] = useState('');
   const [brand, setBrand] = useState<PortalBrand | null>(null);
   const [enabledApps, setEnabledApps] = useState<Set<string> | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     const init = async () => {
       const supabase = createClient();
       const { data } = await supabase.auth.getUser();
-      if (data.user) setUser({ email: data.user.email || '' });
+      if (data.user) {
+        setUser({ email: data.user.email || '' });
+        const { count } = await supabase
+          .from('notifications')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', data.user.id)
+          .eq('read', false);
+        setUnreadCount(typeof count === 'number' ? count : 0);
+      }
       try {
         const [brandRes, appsRes] = await Promise.all([
           fetch('/api/portal/brand'),
@@ -186,10 +195,12 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
           <Link
             href="/portal/notifications"
             className="p-2 rounded-lg hover:bg-muted transition-colors relative text-muted-foreground hover:text-foreground"
-            aria-label="Notifications"
+            aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}
           >
             <Bell className="h-4 w-4" />
-            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-signal" />
+            {unreadCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-signal" />
+            )}
           </Link>
 
           <button
@@ -380,9 +391,15 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
               </form>
 
               <div className="flex items-center gap-2">
-                <Link href="/portal/notifications" className="p-2 rounded-lg hover:bg-muted transition-colors relative" aria-label="Notifications">
+                <Link
+                  href="/portal/notifications"
+                  className="p-2 rounded-lg hover:bg-muted transition-colors relative"
+                  aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}
+                >
                   <Bell className="h-4 w-4" />
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
+                  )}
                 </Link>
 
                 {/* User dropdown desktop toggle */}

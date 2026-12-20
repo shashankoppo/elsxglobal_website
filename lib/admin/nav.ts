@@ -126,10 +126,28 @@ export const ADMIN_NAV: AdminNavSection[] = [
     title: 'Customers',
     items: [
       { id: 'users', href: '/admin/users/', label: 'Users', manages: 'Customers, roles, suspend, password reset' },
+      {
+        id: 'staff',
+        href: '/admin/staff/',
+        label: 'Staff roster',
+        manages: 'Assign / revoke admin roles via app_metadata',
+      },
       { id: 'lifecycle', href: '/admin/lifecycle/', label: 'Customer lifecycle', manages: 'Where each customer is in the journey' },
       { id: 'iam', href: '/admin/iam/', label: 'Identity & PAM', manages: 'Entity access and time-boxed privilege' },
       { id: 'tickets', href: '/admin/tickets/', label: 'Support', manages: 'Tickets and replies', badgeable: true },
+      {
+        id: 'macros',
+        href: '/admin/macros/',
+        label: 'Support macros',
+        manages: 'Reply templates for the tickets desk',
+      },
       { id: 'invoices', href: '/admin/invoices/', label: 'Invoices', manages: 'Invoice status and GST source rows', badgeable: true },
+      {
+        id: 'credit-notes',
+        href: '/admin/credit-notes/',
+        label: 'Credit notes',
+        manages: 'Exceptional refund credit-note desk',
+      },
     ],
   },
   {
@@ -143,12 +161,18 @@ export const ADMIN_NAV: AdminNavSection[] = [
         manages: 'Run collectors, dry-run/commit unbilled usage invoices',
       },
       { id: 'partners', href: '/admin/partners/', label: 'Partner applications', manages: 'Reseller, infra, and delivery applications' },
+      {
+        id: 'brand',
+        href: '/admin/brand/',
+        label: 'Brand review',
+        manages: 'Read-only reseller co-brand kit review (no MoR domains)',
+      },
       { id: 'quotes', href: '/admin/quotes/', label: 'Sales quotes', manages: 'Lead → quote → checkout links' },
       {
         id: 'marketplace',
         href: '/admin/marketplace/',
         label: 'App Store',
-        manages: 'Marketplace listings, seeds, private offers',
+        manages: 'Marketplace listings, review/publish, private offers',
       },
       {
         id: 'opensource',

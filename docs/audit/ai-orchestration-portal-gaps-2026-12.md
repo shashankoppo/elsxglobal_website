@@ -130,12 +130,12 @@ Razorpay webhook┘
 |-----|---------------------------|
 | Meter collect + invoice unbilled — API only | `/admin/billing?tab=usage` buttons |
 | No orchestration job queue | `/admin/orchestration` on `orchestration_jobs` |
-| Staff role UI (`set-admin-role` / revoke) | `/admin/staff` or IAM section |
-| Credit notes — 360 only | `/admin/credit-notes` + `/portal` invoice section |
-| Retainers — API exists, no buyer UI | `/portal/billing/retainers` |
-| Support macro editor | `/admin/tickets/macros` |
-| CDN / WAF / onion — portal only | `/admin/cdn`, `/admin/waf`, `/admin/onion` inventories |
-| Brand kit — no staff review | `/admin/brand` read-only |
+| ~~Staff role UI (`set-admin-role` / revoke)~~ | `/admin/staff` |
+| ~~Credit notes — 360 only~~ | `/admin/credit-notes` + `/portal/credit-notes` |
+| ~~Retainers — API exists, no buyer UI~~ | `/portal/retainers` |
+| ~~Support macro editor~~ | `/admin/macros` |
+| ~~CDN / WAF / onion — portal only~~ | `/admin/cdn`, `/admin/waf`, `/admin/onion` inventories |
+| ~~Brand kit — no staff review~~ | `/admin/brand` read-only |
 | Analytics orphaned from sidebar | Add `/portal/analytics` to cloud nav |
 | DNS nav says “Anycast”; proxy toggle local-only | Rename; persist or remove toggle |
 | AI admin not LiteLLM ops | `/admin/ai-gateway` health, keys, spend (not just provider rows) |
@@ -144,9 +144,9 @@ Razorpay webhook┘
 
 | Gap | Note |
 |-----|------|
-| Marketplace listing editor / review / ISV payouts | Keep honesty; expand when publishers real |
-| Notification bell always “unread” | Badge from `notifications.read` |
-| Orders CSV / sync-services / renewal payment-link buttons | Wire existing admin actions |
+| ~~Marketplace listing editor / review~~ | Shipped — `/admin/marketplace` review/publish + private offers; ISV payouts still later |
+| ~~Notification bell always “unread”~~ | Shipped — badge only when `notifications.read = false` |
+| ~~Orders CSV / sync-services / renewal payment-link buttons~~ | Shipped — `OpsToolsBar` on overview + orders |
 | Custom domain MoR | Legal track — do not fake UI |
 | Wave D connectors (VMware, RHEL, …) | Stay on `/admin/connectors` until status ≠ `later` |
 
@@ -168,9 +168,12 @@ Razorpay webhook┘
 
 ### Still open (P1 leftovers / P2)
 
-- Staff roster UI (`set-admin-role` / revoke)
-- Admin credit-notes list desk (beyond user 360)
-- Support macro editor
-- Brand kit staff review
-- Marketplace listing editor / review
-- Notification bell unread badge
+- ~~Staff roster UI~~ — `/admin/staff`
+- ~~Admin credit-notes list desk~~ — `/admin/credit-notes`
+- ~~Support macro editor~~ — `/admin/macros`
+- ~~Brand kit staff review~~ — `/admin/brand` (read-only; no MoR)
+- ~~Marketplace listing editor / review~~ — `/admin/marketplace`
+- ~~Notification bell unread badge~~ — portal layout from `notifications.read`
+- ~~Ops CSV / sync / renewal links~~ — `OpsToolsBar`
+- Custom domain MoR — legal track only
+- ISV marketplace payouts — when publishers real

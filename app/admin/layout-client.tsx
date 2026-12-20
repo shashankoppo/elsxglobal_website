@@ -25,7 +25,8 @@ export type Tab =
   | 'cloud' | 'approval-queue' | 'actions' | 'terminal' | 'activity' | 'ai-governance' | 'security'
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
   | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'quotes' | 'marketplace' | 'opensource' | 'deal-rooms' | 'apps' | 'referrals' | 'retainers' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
-  | 'hosting-power' | 'orchestration' | 'usage' | 'cdn' | 'waf' | 'onion';
+  | 'hosting-power' | 'orchestration' | 'usage' | 'cdn' | 'waf' | 'onion'
+  | 'staff' | 'macros' | 'credit-notes' | 'brand';
 
 interface AdminInfo { email: string; name: string; }
 
@@ -79,13 +80,17 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   addons: Plus,
   coupons: Tag,
   users: Users,
+  staff: Users,
   lifecycle: LifeBuoy,
   iam: ShieldCheck,
   tickets: LifeBuoy,
+  macros: LifeBuoy,
   invoices: Receipt,
+  'credit-notes': Receipt,
   billing: IndianRupee,
   usage: Gauge,
   partners: Users,
+  brand: Sparkles,
   quotes: Receipt,
   marketplace: Package,
   opensource: Package,

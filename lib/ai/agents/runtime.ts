@@ -4,10 +4,8 @@ import { PERSONA_SYSTEM } from '@/lib/ai/assistant/personas';
 import type { AssistantChatMessage, AssistantToolCall } from '@/lib/ai/assistant/types';
 import {
   circuitAllows,
-  getCapacitySnapshot,
   recordCircuitFailure,
   recordCircuitSuccess,
-  resolveModelPool,
   withAgentCapacity,
 } from './capacity';
 import { formatKnowledgeForPrompt, searchKnowledgeBase } from './knowledge';
@@ -17,6 +15,11 @@ import {
   loadMemoryFacts,
   maybePersistMemoryFacts,
 } from './memory';
+import {
+  publicOfflineAssistantReply,
+  resolveLiveModelPool,
+  sanitizePublicInferenceError,
+} from './model-pool';
 import { routeAgentIntent } from './router';
 import { specialistFor } from './specialists';
 import { buildToolPlane, executeToolsParallel } from './tool-plane';
@@ -25,13 +28,10 @@ import type { AgentRuntimeInput, AgentTurnResult } from './types';
 const MAX_TOOL_ROUNDS = 6;
 const MAX_HISTORY = 24;
 
-function offlineReply(persona: string): string {
-  return (
-    `I cannot reach the LiteLLM inference proxy right now, so generative answers are offline. ` +
-    `Contact ${CONTACT.email.support} or ${CONTACT.phone.primary}. ` +
-    `Admins: Settings → Provisioning → Probe LiteLLM (persona=${persona}). ` +
-    `Capacity: ${JSON.stringify(getCapacitySnapshot().circuits)}`
-  );
+function offlineReply(isAdmin: boolean): string {
+  const tip = publicOfflineAssistantReply({ isAdmin });
+  // Contact is public; never append LiteLLM JSON / circuits / model ids.
+  return `${tip} Support: ${CONTACT.email.support} · ${CONTACT.phone.primary}`;
 }
 
 function extractAssistantMessage(data: Record<string, unknown>): {
@@ -130,7 +130,7 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
     ];
 
     const litellm = new LiteLLMClient();
-    const models = resolveModelPool(input.model);
+    const models = await resolveLiveModelPool(input.model);
     const toolsUsed: string[] = [];
     let providerLive = false;
     let usedModel: string | null = null;
@@ -138,7 +138,7 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
     let reply = '';
 
     if (models.length === 0) {
-      reply = offlineReply(persona) + ' (all model circuits open)';
+      reply = offlineReply(ctx.isAdmin || persona === 'admin');
     }
 
     for (const model of models) {
@@ -154,6 +154,7 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
 
         if (!res.success || !res.data) {
           lastError = res.error || 'model failed';
+          console.warn('[agent.runtime] model failed', model, String(lastError).slice(0, 200));
           recordCircuitFailure(`model:${model}`);
           break;
         }
@@ -207,7 +208,9 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
     }
 
     if (!providerLive && !reply) {
-      reply = offlineReply(persona) + (lastError ? ` (${lastError.slice(0, 120)})` : '');
+      // lastError stays server-side only — never echo LiteLLM payloads to the browser.
+      void sanitizePublicInferenceError(lastError);
+      reply = offlineReply(ctx.isAdmin || persona === 'admin');
     }
 
     const sessionId = await ensureAssistantSession({

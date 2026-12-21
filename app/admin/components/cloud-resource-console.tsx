@@ -158,7 +158,15 @@ export function CloudResourceConsole({
       const data = await res.json();
       setRows(Array.isArray(data.data) ? data.data : []);
     } else {
-      showToast('error', `Failed to load ${meta.title}`);
+      const err = await res.json().catch(() => ({}));
+      const msg = String((err as { error?: string }).error || '').trim();
+      // Avoid scary "DB unreachable" toasts when inventory simply failed a soft load.
+      showToast(
+        'error',
+        msg && !/temporarily unreachable/i.test(msg)
+          ? msg
+          : `Could not refresh ${meta.title}. Retry in a moment.`
+      );
       setRows([]);
     }
     setLoading(false);
@@ -257,7 +265,10 @@ export function CloudResourceConsole({
           { label: 'Total', value: rows.length },
           {
             label: 'Active',
-            value: rows.filter((r) => String(r.status || '').toLowerCase() === 'active' || String(r.status || '').toLowerCase() === 'running').length,
+            value: rows.filter((r) => {
+              const s = String(r.status || '').toLowerCase();
+              return s === 'active' || s === 'running' || s === 'operational' || s === 'ready';
+            }).length,
           },
           {
             label: 'Suspended',
@@ -267,7 +278,14 @@ export function CloudResourceConsole({
             label: 'Other',
             value: rows.filter((r) => {
               const s = String(r.status || '').toLowerCase();
-              return s && s !== 'active' && s !== 'running' && !s.includes('suspend');
+              return (
+                s &&
+                s !== 'active' &&
+                s !== 'running' &&
+                s !== 'operational' &&
+                s !== 'ready' &&
+                !s.includes('suspend')
+              );
             }).length,
           },
         ].map((s) => (

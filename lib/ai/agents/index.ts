@@ -6,3 +6,9 @@ export { searchKnowledgeBase } from './knowledge';
 export { getCapacitySnapshot, AGENT_MODEL_POOL } from './capacity';
 export { buildToolPlane, executeToolsParallel } from './tool-plane';
 export { mcpToolsForAgentLoop, mcpToOpenAiTools } from './mcp-bridge';
+export {
+  resolveLiveModelPool,
+  publicOfflineAssistantReply,
+  sanitizePublicInferenceError,
+  isLikelyChatModel,
+} from './model-pool';

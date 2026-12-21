@@ -5,10 +5,11 @@
  */
 
 const FALLBACKS: Record<string, string[]> = {
-  openai: ['gpt-4o-mini', 'gemini-2.0-flash', 'claude-3-haiku'],
+  openai: ['gpt-4o-mini', 'gemini-2.0-flash', 'claude-3-haiku', 'grok-code-fast'],
   anthropic: ['claude-3-haiku', 'gpt-4o-mini', 'gemini-2.0-flash'],
   google: ['gemini-2.0-flash', 'gpt-4o-mini', 'claude-3-haiku'],
   groq: ['llama-3.3-70b', 'gpt-4o-mini', 'gemini-2.0-flash'],
+  xai: ['grok-code-fast', 'grok-4', 'gpt-4o-mini', 'gemini-2.0-flash'],
 };
 
 export function modelChain(provider: string, requested: string): string[] {

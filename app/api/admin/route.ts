@@ -2450,7 +2450,9 @@ export async function POST(request: Request) {
       }
       safe.updated_at = new Date().toISOString();
       const { data, error } = await supabaseAdmin.from(table).update(safe).eq('id', id).select('*').maybeSingle();
-      if (error) throw error;
+      if (error) {
+        return NextResponse.json({ error: publicDbErrorMessage(error) }, { status: 500 });
+      }
       return NextResponse.json({ ok: true, data });
     }
 
@@ -2460,7 +2462,9 @@ export async function POST(request: Request) {
       const id = payload.id;
       if (!table || !id) return NextResponse.json({ error: 'resource and id required' }, { status: 400 });
       const { error } = await supabaseAdmin.from(table).delete().eq('id', id);
-      if (error) throw error;
+      if (error) {
+        return NextResponse.json({ error: publicDbErrorMessage(error) }, { status: 500 });
+      }
       return NextResponse.json({ ok: true });
     }
 
@@ -3254,7 +3258,7 @@ export async function POST(request: Request) {
           rate_limit_tpm: 'proxy',
           rate_limit_rpm: 'proxy',
           api_key_masked: 'sk-••••platform',
-          status: 'operational',
+          status: 'active',
           updated_at: new Date().toISOString(),
         };
         const { error } = await supabaseAdmin
@@ -3262,6 +3266,12 @@ export async function POST(request: Request) {
           .upsert(row, { onConflict: 'tenant_id,provider_id' });
         if (!error) synced += 1;
       }
+      // Normalize legacy inventory rows that used status=operational (UI Active counter).
+      await supabaseAdmin
+        .from('cloud_ai_providers')
+        .update({ status: 'active', updated_at: new Date().toISOString() })
+        .eq('status', 'operational');
+
       await logActivity('litellm', `Synced ${synced} model(s) into cloud_ai_providers`, { synced });
       return NextResponse.json({
         ok: true,

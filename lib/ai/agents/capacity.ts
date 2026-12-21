@@ -23,13 +23,16 @@ let inFlight = 0;
 const waiters: Array<() => void> = [];
 const circuits = new Map<string, CircuitBreaker>();
 
-/** Model pool ordered for multi-provider failover (LiteLLM ids). */
+/**
+ * Static fallback aliases only — live chat prefers LiteLLM /models via resolveLiveModelPool.
+ * Keep short chat-oriented ids; never claim these are healthy until Probe/Sync succeeds.
+ */
 export const AGENT_MODEL_POOL = [
   'gpt-4o-mini',
   'gemini-2.0-flash',
   'claude-3-haiku',
+  'grok-code-fast',
   'llama-3.3-70b',
-  'mistral-7b',
 ] as const;
 
 export function getCapacitySnapshot() {

@@ -10,9 +10,9 @@ import {
   circuitAllows,
   recordCircuitFailure,
   recordCircuitSuccess,
-  resolveModelPool,
   withAgentCapacity,
 } from '@/lib/ai/agents/capacity';
+import { resolveLiveModelPool, sanitizePublicInferenceError } from '@/lib/ai/agents/model-pool';
 import { runAgentTurn } from '@/lib/ai/agents';
 
 /**
@@ -106,19 +106,26 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const models = resolveModelPool(typeof body.model === 'string' ? body.model : 'gpt-4o-mini');
+    const models = await resolveLiveModelPool(
+      typeof body.model === 'string' ? body.model : undefined
+    );
     const litellm = new LiteLLMClient();
 
     const completion = await withAgentCapacity(async () => {
       let lastError = '';
       for (const model of models) {
         if (!circuitAllows(`model:${model}`)) continue;
-        const res = await litellm.chatRaw(model, messages.length ? messages : [{ role: 'user', content: userContent }], {
-          temperature: typeof body.temperature === 'number' ? body.temperature : 0.3,
-          max_tokens: typeof body.max_tokens === 'number' ? body.max_tokens : 1200,
-        });
+        const res = await litellm.chatRaw(
+          model,
+          messages.length ? messages : [{ role: 'user', content: userContent }],
+          {
+            temperature: typeof body.temperature === 'number' ? body.temperature : 0.3,
+            max_tokens: typeof body.max_tokens === 'number' ? body.max_tokens : 1200,
+          }
+        );
         if (!res.success || !res.data) {
           lastError = res.error || 'failed';
+          console.warn('[v1.ai] model failed', model, String(lastError).slice(0, 200));
           recordCircuitFailure(`model:${model}`);
           continue;
         }
@@ -137,10 +144,11 @@ export async function POST(req: NextRequest) {
       object: data.object || 'chat.completion',
     });
   } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : 'Completion failed';
+    const raw = e instanceof Error ? e.message : 'Completion failed';
+    console.warn('[v1.ai] completion failed', raw.slice(0, 240));
     await logAgentApiUsage(auth.apiKeyId, '/api/v1/ai/chat/completions', 'POST', 502, req);
     return NextResponse.json(
-      { error: { message: message.slice(0, 240), type: 'api_error' } },
+      { error: { message: sanitizePublicInferenceError(raw), type: 'api_error' } },
       { status: 502 }
     );
   }

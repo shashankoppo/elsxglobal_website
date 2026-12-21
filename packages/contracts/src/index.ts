@@ -13,3 +13,10 @@ export {
   assertTenantContext,
   type TenantContext,
 } from './tenancy';
+
+export {
+  DomainEventEnvelopeSchema,
+  assertDomainEventEnvelope,
+  createDomainEvent,
+  type DomainEventEnvelope,
+} from './events';

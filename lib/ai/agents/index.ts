@@ -16,6 +16,7 @@ export {
   getAutonomyMode,
   getAutonomyPolicy,
   setAutonomyMode,
+  hydrateAutonomyModeFromDb,
   listAutonomyModes,
   type AutonomyMode,
   type AutonomyPolicy,

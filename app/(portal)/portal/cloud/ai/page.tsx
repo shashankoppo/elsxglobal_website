@@ -19,6 +19,9 @@ type GatewayStatus = {
   stats?: {
     providersLive?: boolean;
     modelCount?: number;
+    tokens24h?: number | null;
+    spend24h?: number | null;
+    spend24hPaise?: number | null;
     note?: string;
   };
   providers?: ProviderStatus[];
@@ -213,9 +216,18 @@ export default function AIGatewayPortalPage() {
               <span className="text-[11px] text-text-muted-v4">Empty until proxy is up</span>
             </PanelCard>
             <PanelCard className="p-4">
-              <span className="text-xs text-text-muted-v4">Tokens / spend</span>
-              <p className="text-2xl font-bold font-mono mt-1">—</p>
-              <span className="text-[11px] text-text-muted-v4">Written on successful chat</span>
+              <span className="text-xs text-text-muted-v4">Tokens / spend (24h)</span>
+              <p className="text-2xl font-bold font-mono mt-1">
+                {status?.stats?.tokens24h != null
+                  ? `${Number(status.stats.tokens24h).toLocaleString()}`
+                  : '—'}
+                {status?.stats?.spend24h != null ? (
+                  <span className="text-sm font-sans text-text-muted-v4 ml-2">
+                    ₹{Number(status.stats.spend24h).toFixed(2)}
+                  </span>
+                ) : null}
+              </p>
+              <span className="text-[11px] text-text-muted-v4">From usage_records ai_tokens</span>
             </PanelCard>
             <PanelCard className="p-4">
               <span className="text-xs text-text-muted-v4">Plan</span>
@@ -253,7 +265,7 @@ export default function AIGatewayPortalPage() {
               <Link href="/portal/profile" className="text-signal underline">
                 Profile API keys
               </Link>{' '}
-              (platform keys — not LiteLLM virtual keys yet)
+              (platform API keys; LiteLLM virtual keys provisioned on AI plan fulfillment when proxy is configured)
             </p>
           </div>
           {statusError && <p className="text-sm text-red-400">{statusError}</p>}

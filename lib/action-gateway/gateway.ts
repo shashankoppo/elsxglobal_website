@@ -48,7 +48,10 @@ const stepUpChallenges: Map<string, { intentId: string; actorId: string; expires
   globalThis.__vaulthost_step_up_challenges ?? (globalThis.__vaulthost_step_up_challenges = new Map());
 
 async function getGatewayDb() {
-  if (process.env.VITEST || process.env.NODE_ENV === 'test') return null;
+  // Memory fallback for unit tests unless AG_FORCE_DB=1 or TEST_DB_GUARD=1 (harness).
+  const forceDb =
+    process.env.AG_FORCE_DB === '1' || process.env.TEST_DB_GUARD === '1';
+  if (!forceDb && (process.env.VITEST || process.env.NODE_ENV === 'test')) return null;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY;
   if (!key || key.includes('placeholder')) return null;
   try {

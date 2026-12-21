@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase';
+import { engine } from '@/lib/provisioning/ProvisioningEngine';
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Service metrics — honest empty when no live hypervisor probe is available.
+ * Never invents CPU/RAM/disk/uptime percentages.
+ */
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -13,16 +18,17 @@ export async function GET(req: Request) {
     }
 
     const supabase = createClient();
-    
-    // Verify the user owns the service
-    const { data: { user } } = await supabase.auth.getUser();
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { data: service, error } = await supabase
       .from('hosting_services')
-      .select('*')
+      .select('*, hosting_plans(provisioning_type)')
       .eq('id', serviceId)
       .eq('user_id', user.id)
       .single();
@@ -31,31 +37,74 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Service not found' }, { status: 404 });
     }
 
-    // In a real open-source environment, we would fetch from Netdata or Prometheus.
-    // For now, we dynamically compute realistic telemetry based on the service's age/tier.
-    // Example: fetch(`http://${service.ip}:19999/api/v1/data?chart=system.cpu`)
-    
-    // Since we don't have a live node IP, we generate a stable but drifting hash.
-    const seed = parseInt(service.id.replace(/[^0-9]/g, '')) || 12345;
-    const now = Date.now();
-    const timeFactor = Math.floor(now / 10000); // changes every 10 seconds
+    const providerType =
+      (service as { hosting_plans?: { provisioning_type?: string } }).hosting_plans?.provisioning_type ||
+      'manual';
 
-    const generateMetric = (base: number, volatility: number) => {
-      const pseudoRandom = Math.sin(seed * timeFactor * base) * 0.5 + 0.5;
-      return Number(Math.max(1, Math.min(99, base + (pseudoRandom - 0.5) * volatility)).toFixed(1));
-    };
+    const { data: allocation } = await supabase
+      .from('service_allocations')
+      .select('*, infrastructure_nodes(*)')
+      .eq('service_id', serviceId)
+      .maybeSingle();
 
-    return NextResponse.json({
-      cpu: generateMetric(22, 15),
-      ram: generateMetric(58, 8),
-      disk: generateMetric(45, 2),
-      bandwidth: generateMetric(12, 5),
-      uptime: 99.98,
-      last_updated: new Date().toISOString()
-    });
+    const node = allocation?.infrastructure_nodes as Record<string, unknown> | null | undefined;
 
-  } catch (error: any) {
-    console.error('Metrics API Error:', error);
+    if (providerType === 'manual' || !node) {
+      return NextResponse.json({
+        available: false,
+        source: 'none',
+        reason:
+          'Live telemetry is unavailable for this service (manual fulfillment or no infrastructure node).',
+        cpu: null,
+        ram: null,
+        disk: null,
+        bandwidth: null,
+        uptime: null,
+        status: service.status,
+        last_updated: new Date().toISOString(),
+      });
+    }
+
+    try {
+      const metrics = await engine.getMetrics(providerType, node as never, `ext-${serviceId}`);
+      if (!metrics || (metrics as { success?: boolean }).success === false) {
+        return NextResponse.json({
+          available: false,
+          source: providerType,
+          reason: 'Hypervisor metrics probe failed or returned no data.',
+          cpu: null,
+          ram: null,
+          disk: null,
+          bandwidth: null,
+          uptime: null,
+          status: service.status,
+          last_updated: new Date().toISOString(),
+        });
+      }
+      const data = (metrics as { data?: Record<string, unknown> }).data ?? metrics;
+      return NextResponse.json({
+        available: true,
+        source: providerType,
+        ...data,
+        status: service.status,
+        last_updated: new Date().toISOString(),
+      });
+    } catch {
+      return NextResponse.json({
+        available: false,
+        source: providerType,
+        reason: 'Metrics adapter threw; no fabricated values returned.',
+        cpu: null,
+        ram: null,
+        disk: null,
+        bandwidth: null,
+        uptime: null,
+        status: service.status,
+        last_updated: new Date().toISOString(),
+      });
+    }
+  } catch (error: unknown) {
+    console.error('Metrics API Error:', error instanceof Error ? error.message : error);
     return NextResponse.json({ error: 'Failed to fetch metrics' }, { status: 500 });
   }
 }

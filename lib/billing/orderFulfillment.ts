@@ -676,6 +676,35 @@ export async function fulfillOrder(
       }
     }
 
+    // 10. AI services — provision LiteLLM virtual key when proxy is configured
+    if (serviceId && order.user_id) {
+      try {
+        const { getPlan } = await import('@/lib/platform/plan-registry');
+        const plan = order.plan_id ? getPlan(String(order.plan_id)) : null;
+        const isAi =
+          plan?.category === 'ai_services' ||
+          String(order.plan_id || '').startsWith('ai-gateway') ||
+          String(order.plan_name || '').toLowerCase().includes('ai gateway');
+        if (isAi && process.env.LITELLM_BASE_URL && process.env.LITELLM_MASTER_KEY) {
+          const { provisionAiCustomerKey } = await import('@/lib/ai/provisionCustomerKey');
+          const keyResult = await provisionAiCustomerKey({
+            admin: supabaseAdmin,
+            userId: String(order.user_id),
+            serviceId,
+            planId: order.plan_id ? String(order.plan_id) : null,
+          });
+          if (!keyResult.ok) {
+            console.warn('[fulfillOrder] AI virtual key skipped:', keyResult.error);
+          }
+        }
+      } catch (e) {
+        console.warn(
+          '[fulfillOrder] AI virtual key path skipped',
+          e instanceof Error ? e.message : e
+        );
+      }
+    }
+
     return {
       success: true,
       message: manualOnly

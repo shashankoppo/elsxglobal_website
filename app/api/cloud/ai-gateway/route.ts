@@ -57,21 +57,58 @@ export async function GET() {
       },
     ];
 
+    let tokens24h: number | null = null;
+    let spend24hPaise: number | null = null;
+    try {
+      const admin = getServiceRoleClient();
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { data: rows } = await admin
+        .from('usage_records')
+        .select('quantity, unit_price_paise, created_at')
+        .eq('user_id', user.id)
+        .eq('product_type', 'ai_tokens')
+        .gte('created_at', since);
+      if (Array.isArray(rows) && rows.length > 0) {
+        tokens24h = rows.reduce((s, r) => s + Number((r as { quantity?: number }).quantity || 0), 0);
+        spend24hPaise = rows.reduce((s, r) => {
+          const q = Number((r as { quantity?: number }).quantity || 0);
+          const p = Number((r as { unit_price_paise?: number }).unit_price_paise || 0);
+          return s + q * p;
+        }, 0);
+      } else {
+        tokens24h = 0;
+        spend24hPaise = 0;
+      }
+    } catch {
+      tokens24h = null;
+      spend24hPaise = null;
+    }
+
+    const publicOpenAiBase =
+      (process.env.NEXT_PUBLIC_AI_OPENAI_BASE_URL || process.env.AI_OPENAI_PUBLIC_BASE_URL || '')
+        .trim()
+        .replace(/\/+$/, '') || null;
+
     return ok({
       stats: {
         providersLive,
         modelCount: models.length,
-        tokens24h: null,
-        spend24h: null,
+        tokens24h,
+        spend24h: spend24hPaise != null ? spend24hPaise / 100 : null,
+        spend24hPaise,
         cacheHitRate: null,
-        note: 'Usage meters for ai_tokens write on successful chat; dashboards stay empty until rows exist.',
+        note:
+          tokens24h === null
+            ? 'Usage rollup unavailable; meters still write on successful chat.'
+            : '24h ai_tokens rollup from usage_records.',
       },
       providers,
       models,
       sessionApi: '/api/cloud/ai-gateway',
-      publicOpenAiBase: null,
-      publicOpenAiBaseNote:
-        'No public OpenAI-compatible host is mounted on this app yet. Use the portal playground (session cookie) or the TypeScript SDK.',
+      publicOpenAiBase,
+      publicOpenAiBaseNote: publicOpenAiBase
+        ? 'OpenAI-compatible base is configured. Authenticate with a platform or LiteLLM virtual key.'
+        : 'No public OpenAI-compatible host is mounted yet. Set NEXT_PUBLIC_AI_OPENAI_BASE_URL or use the portal playground.',
       user: { id: user.id, email: user.email },
     });
   } catch (caughtErr: unknown) {

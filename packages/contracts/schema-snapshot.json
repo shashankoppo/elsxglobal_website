@@ -1,6 +1,6 @@
 {
-  "sha256": "4b01192523d1538fcffa4ee01a617b34bee892844e17b663e9af6f6035620664",
-  "contractsVersion": "0.1.1",
+  "sha256": "df2a925c9630c437933fd438fb65705ece7450fd3f02717733b3f62491a1ca6c",
+  "contractsVersion": "0.1.2",
   "nodeStatusValues": [
     "active",
     "degraded",
@@ -22,10 +22,13 @@
     "ALL_KNOWN_NODE_STATUSES",
     "CANONICAL_HEALTHY_STATUS",
     "CONTRACTS_VERSION",
+    "DomainEventEnvelopeSchema",
     "HEALTHY_NODE_STATUS_ALIASES",
     "NodeStatus",
     "NodeStatusSchema",
     "TenantContextSchema",
-    "assertTenantContext"
+    "assertDomainEventEnvelope",
+    "assertTenantContext",
+    "createDomainEvent"
   ]
 }

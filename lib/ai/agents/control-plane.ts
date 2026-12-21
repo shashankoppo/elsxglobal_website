@@ -1,8 +1,14 @@
 import { SPECIALISTS } from './specialists';
 import { getCapacitySnapshot } from './capacity';
-import { getAutonomyPolicy, listAutonomyModes, type AutonomyMode } from './autonomy';
+import {
+  getAutonomyPolicy,
+  hydrateAutonomyModeFromDb,
+  listAutonomyModes,
+  type AutonomyMode,
+} from './autonomy';
 import { resolveLiveModelPool } from './model-pool';
 import { getServiceRoleClient } from '@/lib/supabase/service-role';
+
 
 export type AgentControlPlaneSnapshot = {
   generatedAt: string;
@@ -58,6 +64,7 @@ export async function getAgentControlPlane(opts?: {
   const [modelAttempts, inventory] = await Promise.all([
     resolveLiveModelPool(opts?.preferredModel),
     inventoryCounts(),
+    hydrateAutonomyModeFromDb(),
   ]);
 
   return {

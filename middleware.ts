@@ -131,10 +131,22 @@ export async function middleware(request: NextRequest) {
   const inboundHeaders = new Headers(request.headers)
   inboundHeaders.delete('x-middleware-subrequest')
   inboundHeaders.delete('x-middleware-subrequest-id')
+  // PR-C: strip untrusted tenant context; only keep if Ed25519 verify succeeds
+  try {
+    const { stripUntrustedTenantContextHeader } = await import('@/lib/tenancy/signedContext')
+    stripUntrustedTenantContextHeader(inboundHeaders)
+  } catch {
+    inboundHeaders.delete('x-vh-tenant-context')
+  }
+  // PR-E: mint/propagate correlation id
+  const { resolveCorrelationId, getCorrelationHeaderName } = await import('@/lib/core/correlation')
+  const correlationId = resolveCorrelationId(inboundHeaders.get(getCorrelationHeaderName()))
+  inboundHeaders.set(getCorrelationHeaderName(), correlationId)
 
   let supabaseResponse = NextResponse.next({
     request: { headers: inboundHeaders },
   })
+  supabaseResponse.headers.set(getCorrelationHeaderName(), correlationId)
 
   // Prefer internal Docker gateway — NEVER hairpin via NEXT_PUBLIC public URL
   // (public URL from inside the container causes flaky getUser → instant logout).

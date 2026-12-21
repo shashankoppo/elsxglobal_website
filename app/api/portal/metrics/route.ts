@@ -4,19 +4,28 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { engine } from '@/lib/provisioning/ProvisioningEngine';
 
+/**
+ * Portal metrics POST — returns live hypervisor metrics when allocated;
+ * otherwise an honest unavailable payload (never zeros dressed as telemetry).
+ */
 export async function POST(request: Request) {
   try {
-    const { serviceId, action } = await request.json();
+    const { serviceId } = await request.json();
     const token = request.headers.get('Authorization')?.replace('Bearer ', '');
-    
+
     if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const supabaseAdmin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) {
+      return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
+    }
+
+    const supabaseAdmin = createClient(url, key);
     const { data: user } = await supabaseAdmin.auth.getUser(token);
-    
+
     if (!user.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    // Fetch the service and its node
     const { data: service, error: svcError } = await supabaseAdmin
       .from('hosting_services')
       .select('*, hosting_plans(provisioning_type)')
@@ -30,27 +39,38 @@ export async function POST(request: Request) {
       .from('service_allocations')
       .select('*, infrastructure_nodes(*)')
       .eq('service_id', serviceId)
-      .single();
+      .maybeSingle();
 
-    const providerType = (service as any).hosting_plans?.provisioning_type || 'manual';
+    const providerType =
+      (service as { hosting_plans?: { provisioning_type?: string } }).hosting_plans?.provisioning_type ||
+      'manual';
 
     if (providerType === 'manual' || !allocation?.infrastructure_nodes) {
-      // Mock metrics for manual
       return NextResponse.json({
-        cpu: 0,
-        ram: 0,
-        disk: 0,
-        network: { in: 0, out: 0 },
-        status: service.status
+        available: false,
+        source: 'none',
+        reason:
+          'Live telemetry is unavailable (manual fulfillment or missing node allocation). Connect a hypervisor node or wait for credential delivery.',
+        cpu: null,
+        ram: null,
+        disk: null,
+        network: null,
+        status: service.status,
+        last_updated: new Date().toISOString(),
       });
     }
 
     const node = allocation.infrastructure_nodes;
-    const metrics = await engine.getMetrics(providerType, node as any, `ext-${serviceId}`);
-    return NextResponse.json({ ...metrics, status: service.status });
-
-  } catch (err: any) {
-    console.error('Metrics API Error:', err);
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    const metrics = await engine.getMetrics(providerType, node as never, `ext-${serviceId}`);
+    return NextResponse.json({
+      available: true,
+      source: providerType,
+      ...metrics,
+      status: service.status,
+      last_updated: new Date().toISOString(),
+    });
+  } catch (err: unknown) {
+    console.error('Metrics API Error:', err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

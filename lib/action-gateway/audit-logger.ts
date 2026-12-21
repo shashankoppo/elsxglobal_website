@@ -25,7 +25,9 @@ function getAuditSecret(): string {
 
 /** Lazily obtain service_role client only when real credentials are configured. */
 async function getAuditDb() {
-  if (process.env.VITEST || process.env.NODE_ENV === 'test') return null;
+  const forceDb =
+    process.env.AG_FORCE_DB === '1' || process.env.TEST_DB_GUARD === '1';
+  if (!forceDb && (process.env.VITEST || process.env.NODE_ENV === 'test')) return null;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY;
   if (!key || key.includes('placeholder')) return null;
   try {

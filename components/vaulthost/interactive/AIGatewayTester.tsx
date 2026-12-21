@@ -74,7 +74,9 @@ export function AIGatewayTester() {
           </div>
           <div>
             <h3 className="text-sm font-semibold text-text-primary-v4">VaultAI Gateway Simulator</h3>
-            <p className="text-xs text-text-muted-v4">Test universal routing, failover, and sub-2ms semantic caching live</p>
+            <p className="text-xs text-text-muted-v4">
+              Client-side demo only — does not call LiteLLM or bill tokens. Use the portal playground for real completions.
+            </p>
           </div>
         </div>
 

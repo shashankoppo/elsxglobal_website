@@ -79,8 +79,42 @@ export function getAutonomyMode(): AutonomyMode {
   return parseMode(process.env.AGENT_AUTONOMY_MODE) || 'assist';
 }
 
+async function persistAutonomyMode(mode: AutonomyMode): Promise<void> {
+  try {
+    const { getServiceRoleClient } = await import('@/lib/supabase/service-role');
+    const sb = getServiceRoleClient();
+    await sb.from('provisioning_settings').upsert(
+      { id: 1, agent_autonomy_mode: mode },
+      { onConflict: 'id' }
+    );
+  } catch {
+    /* non-fatal — in-memory still applies for this process */
+  }
+}
+
+/** Load persisted mode from provisioning_settings into process memory. */
+export async function hydrateAutonomyModeFromDb(): Promise<AutonomyMode> {
+  try {
+    const { getServiceRoleClient } = await import('@/lib/supabase/service-role');
+    const sb = getServiceRoleClient();
+    const { data } = await sb
+      .from('provisioning_settings')
+      .select('agent_autonomy_mode')
+      .eq('id', 1)
+      .maybeSingle();
+    const parsed = parseMode(
+      (data as { agent_autonomy_mode?: string } | null)?.agent_autonomy_mode
+    );
+    if (parsed) runtimeMode = parsed;
+  } catch {
+    /* keep env/default */
+  }
+  return getAutonomyMode();
+}
+
 export function setAutonomyMode(mode: AutonomyMode): AutonomyPolicy {
   runtimeMode = mode;
+  void persistAutonomyMode(mode);
   return getAutonomyPolicy();
 }
 

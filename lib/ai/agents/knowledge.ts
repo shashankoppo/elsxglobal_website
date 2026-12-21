@@ -1,4 +1,4 @@
-import { KB_ARTICLES } from '@/app/(vaulthost)/vaulthost/kb/kb-data';
+import { KB_ARTICLES } from '@/lib/content/kb-articles';
 
 export type KnowledgeHit = {
   source: 'kb' | 'sop';

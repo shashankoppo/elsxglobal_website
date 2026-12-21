@@ -1,5 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
 import { LiteLLMClient } from '@/lib/ai/litellm';
+import { getServiceRoleClient } from '@/lib/supabase/service-role';
 import { AGENT_MODEL_POOL, circuitAllows } from './capacity';
 
 const CHAT_DENY =
@@ -33,10 +33,7 @@ function rankChatModels(ids: string[]): string[] {
 
 async function loadInventoryFromDb(): Promise<string[]> {
   try {
-    const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!supabaseUrl || !key) return [];
-    const supabase = createClient(supabaseUrl, key);
+    const supabase = getServiceRoleClient();
     const { data } = await supabase
       .from('cloud_ai_providers')
       .select('default_model, provider_name, status')

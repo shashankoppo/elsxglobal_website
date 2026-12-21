@@ -1,5 +1,6 @@
 import { ActionIntent, RiskTier, TargetService, ActionExecutionResult } from '@/lib/action-gateway/types';
-import { processActionIntent } from '@/lib/action-gateway/gateway';
+// Dynamic import of processActionIntent breaks static cycle:
+// tool-plane → mcp-bridge → mcp/server → gateway → handlerRegistry → runtime → tool-plane
 
 export interface McpToolParameter {
   type: string;
@@ -492,6 +493,7 @@ export async function handleMcpToolCall(
   };
 
   // Route directly to Action Gateway execution plane with enforced risk tier from tool definition
+  const { processActionIntent } = await import('@/lib/action-gateway/gateway');
   const executionResult = await processActionIntent(intent, {
     confirmationToken: context.confirmationToken,
     stepUpAuthToken: context.stepUpAuthToken,

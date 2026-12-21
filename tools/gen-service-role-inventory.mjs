@@ -34,11 +34,21 @@ function classify(rel) {
 const files = [...walk(path.join(ROOT, 'app')), ...walk(path.join(ROOT, 'lib')), ...walk(path.join(ROOT, 'scripts'))];
 const rows = [];
 
+function isCommentOrDocLine(line) {
+  const t = line.trim();
+  if (!t) return true;
+  if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*') || t.startsWith('*/')) return true;
+  if (t.startsWith('│') || (t.startsWith('|') && t.includes('createServiceClient'))) return true;
+  return false;
+}
+
 for (const file of files) {
   const src = fs.readFileSync(file, 'utf8');
   const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+  if (rel === 'lib/supabase/server.ts' || rel === 'lib/supabase/service-role.ts') continue;
   const lines = src.split(/\r?\n/);
   lines.forEach((line, i) => {
+    if (isCommentOrDocLine(line)) return;
     if (
       /createServiceClient\s*\(/.test(line) ||
       (/createClient\s*\(/.test(line) &&

@@ -57,7 +57,7 @@ describe('W1.3 converted routes — no service_role', () => {
       installs.indexOf('export async function POST')
     );
     expect(getInstalls).not.toMatch(/createServiceClient/);
-    expect(getInstalls).toMatch(/listUserInstalls\(supabase/);
+    expect(getInstalls).toMatch(/listUserInstallsEnriched\(supabase/);
 
     const room = fs.readFileSync(path.join(ROOT, 'app/api/deal-room', '[id]', 'route.ts'), 'utf8');
     const getRoom = room.slice(room.indexOf('export async function GET'), room.indexOf('export async function POST'));

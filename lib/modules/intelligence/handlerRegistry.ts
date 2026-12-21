@@ -169,13 +169,13 @@ registerIntentHandler('ai_gateway', 'agent_run', async (intent) => {
       ? rawPersona
       : 'portal';
 
-  const { createServiceClient } = await import('@/lib/supabase/server');
+  const { getServiceRoleClient } = await import('@/lib/supabase/service-role');
   const { runAgentTurn } = await import('@/lib/ai/agents/runtime');
   const crypto = await import('crypto');
 
   let supabaseAdmin;
   try {
-    supabaseAdmin = createServiceClient();
+    supabaseAdmin = getServiceRoleClient();
   } catch {
     throw new DomainError('validation', 'Assistant backend is not configured', 503);
   }

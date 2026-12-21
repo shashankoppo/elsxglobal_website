@@ -2,7 +2,8 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
-import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
+import { getServiceRoleClient } from '@/lib/supabase/service-role';
 import { ok, err } from '@/lib/core/api-response';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import {
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
 
     let supabaseAdmin;
     try {
-      supabaseAdmin = createServiceClient();
+      supabaseAdmin = getServiceRoleClient();
     } catch {
       return err('CONFIG', 'Assistant backend is not configured', { status: 503 });
     }

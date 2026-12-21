@@ -3,7 +3,7 @@ export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createServiceClient } from '@/lib/supabase/server';
+import { getServiceRoleClient } from '@/lib/supabase/service-role';
 import { LiteLLMClient } from '@/lib/ai/litellm';
 import { authenticateAgentApiKey, logAgentApiUsage } from '@/lib/ai/agents/api-auth';
 import {
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const supabaseAdmin = createServiceClient();
+      const supabaseAdmin = getServiceRoleClient();
       const result = await runAgentTurn({
         persona: 'portal',
         userMessage: userContent.slice(0, 4000),

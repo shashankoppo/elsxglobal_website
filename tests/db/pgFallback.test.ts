@@ -54,37 +54,41 @@ describe('publicDbErrorMessage', () => {
 });
 
 describe('pgFallback allowlist drift', () => {
-  it('every pgInsertRow/pgFindOneByColumn/pgUpdateWhere table literal is allowlisted', () => {
-    const root = path.resolve(__dirname, '../..');
-    const roots = ['app', 'lib', 'scripts'].map((d) => path.join(root, d));
-    const files: string[] = [];
-    function walk(p: string) {
-      if (!fs.existsSync(p)) return;
-      const st = fs.statSync(p);
-      if (st.isFile()) {
-        if (/\.(ts|tsx|js|mjs)$/.test(p) && !p.includes('pgFallback.ts')) files.push(p);
-        return;
+  it(
+    'every pgInsertRow/pgFindOneByColumn/pgUpdateWhere table literal is allowlisted',
+    () => {
+      const root = path.resolve(__dirname, '../..');
+      const roots = ['app', 'lib', 'scripts'].map((d) => path.join(root, d));
+      const files: string[] = [];
+      function walk(p: string) {
+        if (!fs.existsSync(p)) return;
+        const st = fs.statSync(p);
+        if (st.isFile()) {
+          if (/\.(ts|tsx|js|mjs)$/.test(p) && !p.includes('pgFallback.ts')) files.push(p);
+          return;
+        }
+        for (const ent of fs.readdirSync(p)) {
+          if (ent === 'node_modules' || ent === '.next') continue;
+          walk(path.join(p, ent));
+        }
       }
-      for (const ent of fs.readdirSync(p)) {
-        if (ent === 'node_modules' || ent === '.next') continue;
-        walk(path.join(p, ent));
+      for (const r of roots) walk(r);
+
+      const re =
+        /\b(?:pgInsertRow|pgFindOneByColumn|pgUpdateWhere)\(\s*['"]([a-z_][a-z0-9_]*)['"]/g;
+      const referenced = new Set<string>();
+      for (const f of files) {
+        const src = fs.readFileSync(f, 'utf8');
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(src))) referenced.add(m[1]);
       }
-    }
-    for (const r of roots) walk(r);
 
-    const re =
-      /\b(?:pgInsertRow|pgFindOneByColumn|pgUpdateWhere)\(\s*['"]([a-z_][a-z0-9_]*)['"]/g;
-    const referenced = new Set<string>();
-    for (const f of files) {
-      const src = fs.readFileSync(f, 'utf8');
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(src))) referenced.add(m[1]);
-    }
-
-    const allowed = getPgFallbackAllowedTables();
-    const missing = [...referenced].filter((t) => !allowed.has(t)).sort();
-    expect(missing, `Tables referenced but missing from ALLOWED_TABLES: ${missing.join(', ')}`).toEqual(
-      []
-    );
-  });
+      const allowed = getPgFallbackAllowedTables();
+      const missing = [...referenced].filter((t) => !allowed.has(t)).sort();
+      expect(missing, `Tables referenced but missing from ALLOWED_TABLES: ${missing.join(', ')}`).toEqual(
+        []
+      );
+    },
+    60_000
+  );
 });

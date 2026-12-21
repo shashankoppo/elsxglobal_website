@@ -2,7 +2,7 @@ import { SPECIALISTS } from './specialists';
 import { getCapacitySnapshot } from './capacity';
 import { getAutonomyPolicy, listAutonomyModes, type AutonomyMode } from './autonomy';
 import { resolveLiveModelPool } from './model-pool';
-import { createClient } from '@supabase/supabase-js';
+import { getServiceRoleClient } from '@/lib/supabase/service-role';
 
 export type AgentControlPlaneSnapshot = {
   generatedAt: string;
@@ -35,10 +35,7 @@ export type AgentControlPlaneSnapshot = {
 
 async function inventoryCounts(): Promise<{ providers: number; operational: number }> {
   try {
-    const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !key) return { providers: 0, operational: 0 };
-    const sb = createClient(url, key);
+    const sb = getServiceRoleClient();
     const { data } = await sb
       .from('cloud_ai_providers')
       .select('status')

@@ -6,12 +6,12 @@
 # ROOT CAUSE (mail email_log): supabase-js calls /rest/v1/*; bare PostgREST serves /*.
 # Production uses api-gw nginx rewrite. Harness must mirror that — not a production PG fallback.
 
-name: elsxglobal-harness
+# Project name set by `docker compose -p vaulthost-harness` (scripts/test-db-harness.mjs).
+# Do NOT pin container_name — fixed names collide with crashed prior runs.
 
 services:
   db:
     image: supabase/postgres:17.6.1.136@sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00
-    container_name: elsxglobal-harness-db
     ports:
       - "54322:5432"
     environment:
@@ -23,7 +23,6 @@ services:
       - harness_db_config:/etc/postgresql-custom
 
   auth:
-    container_name: elsxglobal-harness-auth
     build:
       context: ./supabase/auth
       dockerfile: Dockerfile
@@ -38,14 +37,12 @@ services:
       GOTRUE_MAILER_AUTOCONFIRM: "true"
 
   rest:
-    container_name: elsxglobal-harness-rest
     environment:
       PGPASSWORD: harness_test_pg_password_w01
       PGRST_DB_URI: "host=db port=5432 dbname=postgres user=authenticator password=harness_test_pg_password_w01"
       PGRST_JWT_SECRET: harness-test-jwt-secret-wave0-must-be-32chars-min
 
   api-gw:
-    container_name: elsxglobal-harness-api-gw
     ports:
       - "54321:8000"
     volumes:

@@ -31,6 +31,8 @@ const HARNESS_JWT = 'harness-test-jwt-secret-wave0-must-be-32chars-min';
 const HARNESS_PORT = process.env.HARNESS_DB_PORT || '54322';
 const DATABASE_URL = `postgresql://postgres:${HARNESS_PG_PASSWORD}@127.0.0.1:${HARNESS_PORT}/postgres`;
 
+/** Isolated compose project — never reuse fixed container_name (crash collisions). */
+const COMPOSE_PROJECT = process.env.HARNESS_COMPOSE_PROJECT || 'vaulthost-harness';
 const COMPOSE = [
   'docker',
   'compose',
@@ -39,7 +41,7 @@ const COMPOSE = [
   '-f',
   'docker-compose.harness.yml',
   '-p',
-  'elsxglobal-harness',
+  COMPOSE_PROJECT,
 ];
 
 function run(cmd, args, opts = {}) {
@@ -285,6 +287,10 @@ async function main() {
   }
 
   if (mode === '--up' || mode === '--run' || mode === '--migrate-only') {
+    // Deterministic re-entry: tear down any prior crashed project first.
+    console.log(`[harness] ensuring clean project ${COMPOSE_PROJECT}…`);
+    run(COMPOSE[0], [...COMPOSE.slice(1), 'down', '--remove-orphans', '-v'], { allowFail: true });
+
     const envBlock = await up();
     if (mode === '--up' || mode === '--migrate-only') {
       console.log('[harness] stack is up (migrate-only/up).');
@@ -304,6 +310,7 @@ async function main() {
         'tests/invariants',
         'tests/helpers/testDbGuard.test.ts',
         'tests/billing/strict-order-claim-db.test.ts',
+        'tests/migrations/rollback-isolation.test.ts',
         '--reporter=default',
         '--reporter=json',
         '--outputFile',

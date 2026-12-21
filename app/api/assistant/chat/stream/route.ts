@@ -3,7 +3,8 @@ export const runtime = 'nodejs';
 
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
-import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
+import { getServiceRoleClient } from '@/lib/supabase/service-role';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import { resolvePersona, type AssistantChatMessage, type AssistantPersona } from '@/lib/ai/assistant';
 import { runAgentTurn } from '@/lib/ai/agents';
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
 
   let supabaseAdmin;
   try {
-    supabaseAdmin = createServiceClient();
+    supabaseAdmin = getServiceRoleClient();
   } catch {
     return new Response(JSON.stringify({ error: 'Assistant backend not configured' }), { status: 503 });
   }

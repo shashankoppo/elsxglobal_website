@@ -23,6 +23,15 @@ function walk(dir, out = []) {
   return out;
 }
 
+function isCommentOrDocLine(line) {
+  const t = line.trim();
+  if (!t) return true;
+  if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*') || t.startsWith('*/')) return true;
+  // Box-drawing / table docs in block comments (e.g. lib/supabase/server.ts banner)
+  if (t.startsWith('│') || (t.startsWith('|') && t.includes('createServiceClient'))) return true;
+  return false;
+}
+
 function collectSites() {
   const files = [
     ...walk(path.join(ROOT, 'app')),
@@ -33,8 +42,11 @@ function collectSites() {
   for (const file of files) {
     const src = fs.readFileSync(file, 'utf8');
     const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+    // Definition home is not a "call site" for sprawl — callers must use getServiceRoleClient / createServiceClient.
+    if (rel === 'lib/supabase/server.ts' || rel === 'lib/supabase/service-role.ts') continue;
     const lines = src.split(/\r?\n/);
     lines.forEach((line, i) => {
+      if (isCommentOrDocLine(line)) return;
       if (
         /createServiceClient\s*\(/.test(line) ||
         (/createClient\s*\(/.test(line) &&

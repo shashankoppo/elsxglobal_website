@@ -2,7 +2,8 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
-import { createServerClient, createServiceClient } from '@/lib/supabase/server';
+import { createServerClient } from '@/lib/supabase/server';
+import { getServiceRoleClient } from '@/lib/supabase/service-role';
 import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
@@ -168,7 +169,7 @@ export async function POST(req: NextRequest) {
               const { recordUsage } = await import('@/lib/orchestration/usageMeter');
               const { resolveMeterUnitPricePaise } = await import('@/lib/orchestration/meterRates');
               // Real Supabase client is structurally wider than MeterSupabase (PostgREST thenables).
-              await recordUsage(createServiceClient() as never, {
+              await recordUsage(getServiceRoleClient() as never, {
                 userId: user.id,
                 productType: 'ai_tokens',
                 quantity: tokens,

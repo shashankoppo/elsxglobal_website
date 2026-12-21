@@ -1,10 +1,10 @@
-import { createClient } from '@supabase/supabase-js';
 import {
   normalizeLiteLLMBaseUrl,
   normalizeLiteLLMMasterKey,
   resolveLiteLLMConfig,
   looksLikeUnsubstitutedTemplate,
 } from '@/lib/ai/litellmConfig';
+import { getServiceRoleClient } from '@/lib/supabase/service-role';
 
 export interface ChatMessage {
   role: 'user' | 'assistant' | 'system';
@@ -64,14 +64,10 @@ export class LiteLLMClient {
   private async loadProvisioningConfig(): Promise<void> {
     if (this.configLoaded) return;
     try {
-      const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-      if (supabaseUrl && supabaseServiceKey) {
-        const supabase = createClient(supabaseUrl, supabaseServiceKey);
-        const { data } = await supabase.from('provisioning_settings').select('*').eq('id', 1).maybeSingle();
-        if (data) {
-          this.config = { ...data, ...this.config };
-        }
+      const supabase = getServiceRoleClient();
+      const { data } = await supabase.from('provisioning_settings').select('*').eq('id', 1).maybeSingle();
+      if (data) {
+        this.config = { ...data, ...this.config };
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);

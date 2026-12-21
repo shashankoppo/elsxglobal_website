@@ -9,7 +9,8 @@ import {
 
 describe('marketplace honesty copy', () => {
   it('CTA never says Install or download', () => {
-    const blob = [
+    // CTA + titles only — subtitle may honestly say "does not download packages".
+    const ctaBlob = [
       MARKETPLACE_CTA.idle,
       MARKETPLACE_CTA.busy,
       MARKETPLACE_CTA.failure,
@@ -19,17 +20,17 @@ describe('marketplace honesty copy', () => {
       MARKETPLACE_CTA.success('cdn-starter'),
       MARKETPLACE_CTA.disabled('cdn-starter'),
       MARKETPLACE_STOREFRONT.title,
-      MARKETPLACE_STOREFRONT.subtitle,
       MARKETPLACE_STOREFRONT.searchPlaceholder,
       entitlementRequiredMessage('cdn-starter'),
       enableFailedMessage(),
     ].join(' ');
-    expect(blob.toLowerCase()).not.toMatch(/\binstall\b/);
-    expect(blob.toLowerCase()).not.toMatch(/\bdownload\b/);
+    expect(ctaBlob.toLowerCase()).not.toMatch(/\binstall\b/);
+    expect(ctaBlob.toLowerCase()).not.toMatch(/\bdownload\b/);
     expect(MARKETPLACE_CTA.idle).toBe('Enable module');
     expect(MARKETPLACE_CTA.disable).toBe('Disable');
     expect(MARKETPLACE_STOREFRONT.title).toBe('Modules');
     expect(MARKETPLACE_STOREFRONT.subtitle.toLowerCase()).toContain('entitlement');
+    expect(MARKETPLACE_STOREFRONT.subtitle.toLowerCase()).toContain('does not download');
   });
 
   it('exposes maturity badges with honest hints', () => {

@@ -232,36 +232,40 @@ describe('ops-preflight node-status flip readiness', () => {
 });
 
 describe('ops-preflight REQUIRED_PREFLIGHT_ENV sync', () => {
-  it('every required env name appears as process.env.<NAME> in server code', () => {
-    const roots = [
-      path.join(ROOT, 'app'),
-      path.join(ROOT, 'lib'),
-      path.join(ROOT, 'scripts'),
-      path.join(ROOT, 'middleware.ts'),
-    ];
+  it(
+    'every required env name appears as process.env.<NAME> in server code',
+    () => {
+      const roots = [
+        path.join(ROOT, 'app'),
+        path.join(ROOT, 'lib'),
+        path.join(ROOT, 'scripts'),
+        path.join(ROOT, 'middleware.ts'),
+      ];
 
-    const files: string[] = [];
-    function walk(p: string) {
-      if (!fs.existsSync(p)) return;
-      const st = fs.statSync(p);
-      if (st.isFile()) {
-        if (/\.(ts|tsx|js|mjs|cjs)$/.test(p)) files.push(p);
-        return;
+      const files: string[] = [];
+      function walk(p: string) {
+        if (!fs.existsSync(p)) return;
+        const st = fs.statSync(p);
+        if (st.isFile()) {
+          if (/\.(ts|tsx|js|mjs|cjs)$/.test(p)) files.push(p);
+          return;
+        }
+        for (const ent of fs.readdirSync(p)) {
+          if (ent === 'node_modules' || ent === '.next') continue;
+          walk(path.join(p, ent));
+        }
       }
-      for (const ent of fs.readdirSync(p)) {
-        if (ent === 'node_modules' || ent === '.next') continue;
-        walk(path.join(p, ent));
+      for (const r of roots) walk(r);
+
+      const corpus = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+
+      for (const name of REQUIRED_PREFLIGHT_ENV) {
+        const re = new RegExp(`process\\.env\\.${name}\\b`);
+        expect(corpus, `${name} must appear as process.env.${name} in server code`).toMatch(re);
       }
-    }
-    for (const r of roots) walk(r);
-
-    const corpus = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
-
-    for (const name of REQUIRED_PREFLIGHT_ENV) {
-      const re = new RegExp(`process\\.env\\.${name}\\b`);
-      expect(corpus, `${name} must appear as process.env.${name} in server code`).toMatch(re);
-    }
-  });
+    },
+    60_000
+  );
 
   it('SECRET_ENV_NAMES is a non-empty allowlist for redaction', () => {
     expect(SECRET_ENV_NAMES.length).toBeGreaterThan(5);

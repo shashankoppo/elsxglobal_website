@@ -1,7 +1,8 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
+import { getServiceRoleClient } from '@/lib/supabase/service-role';
 import { resolvePortalBrand } from '@/lib/reseller/brandContext';
 
 export async function GET() {
@@ -12,7 +13,7 @@ export async function GET() {
   }
 
   try {
-    const admin = createServiceClient();
+    const admin = getServiceRoleClient();
     const brand = await resolvePortalBrand(admin, auth.user.id);
     return NextResponse.json({ data: { brand }, error: null });
   } catch {

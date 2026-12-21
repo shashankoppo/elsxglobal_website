@@ -8,6 +8,7 @@ describe('multi-model chain', () => {
       'gpt-4o-mini',
       'gemini-2.0-flash',
       'claude-3-haiku',
+      'grok-code-fast',
     ]);
   });
 

@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { NextRequest } from 'next/server';
-import { createServiceClient } from '@/lib/supabase/server';
+import { getServiceRoleClient } from '@/lib/supabase/service-role';
 
 export type AgentApiAuth = {
   apiKeyId: string;
@@ -23,7 +23,7 @@ export async function authenticateAgentApiKey(req: NextRequest): Promise<AgentAp
   const keyHash = crypto.createHash('sha256').update(apiKey).digest('hex');
 
   try {
-    const supabase = createServiceClient();
+    const supabase = getServiceRoleClient();
     const { data, error } = await supabase
       .from('api_keys')
       .select('id, user_id, tenant_id, is_active')
@@ -50,7 +50,7 @@ export async function logAgentApiUsage(
   req: NextRequest
 ): Promise<void> {
   try {
-    const supabase = createServiceClient();
+    const supabase = getServiceRoleClient();
     await supabase.from('api_key_usage').insert({
       api_key_id: apiKeyId,
       endpoint,

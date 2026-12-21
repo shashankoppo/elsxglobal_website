@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 import { ok, err } from '@/lib/core/api-response';
-import { createServiceClient } from '@/lib/supabase/server';
+import { getServiceRoleClient } from '@/lib/supabase/service-role';
 import { SPECIALISTS, runAgentTurn, getCapacitySnapshot, getAutonomyPolicy } from '@/lib/ai/agents';
 import { getAgentControlPlane } from '@/lib/ai/agents/control-plane';
 import { authenticateAgentApiKey, logAgentApiUsage } from '@/lib/ai/agents/api-auth';
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
 
   let supabaseAdmin;
   try {
-    supabaseAdmin = createServiceClient();
+    supabaseAdmin = getServiceRoleClient();
   } catch {
     await logAgentApiUsage(auth.apiKeyId, '/api/v1/agents', 'POST', 503, req);
     return err('CONFIG', 'Assistant backend is not configured', { status: 503 });

@@ -64,6 +64,122 @@
   },
   {
     "type": "cycle",
+    "from": "lib/action-gateway/gateway.ts",
+    "to": "lib/modules/intelligence/handlerRegistry.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/modules/intelligence/handlerRegistry.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-webpack",
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "lib/ai/agents/runtime.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-webpack",
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "lib/ai/agents/tool-plane.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/ai/agents/mcp-bridge.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/mcp/server.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-webpack",
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/action-gateway/gateway.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-webpack",
+          "local",
+          "dynamic-import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "lib/ai/agents/tool-plane.ts",
+    "to": "lib/mcp/server.ts",
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "lib/mcp/server.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-webpack",
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "lib/action-gateway/gateway.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-webpack",
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "lib/modules/intelligence/handlerRegistry.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-webpack",
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "lib/ai/agents/runtime.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-webpack",
+          "local",
+          "dynamic-import"
+        ]
+      },
+      {
+        "name": "lib/ai/agents/tool-plane.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "lib/i18n/index.ts",
     "to": "lib/i18n/localeCookie.ts",
     "rule": {

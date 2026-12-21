@@ -451,7 +451,7 @@ export default function SslPage() {
                   <td className="py-3 px-4 font-medium text-text-primary-v4">SLA &amp; CA Warranty</td>
                   <td className="py-3 px-4 text-text-muted-v4">Standard Community</td>
                   <td className="py-3 px-4 text-text-primary-v4">99.99% Uptime SLA</td>
-                  <td className="py-3 px-4 text-purple-300">99.999% SLA + $1,750,000 CA Warranty</td>
+                  <td className="py-3 px-4 text-purple-300">CA warranty terms vary by certificate SKU (vendor)</td>
                 </tr>
               </tbody>
             </table>

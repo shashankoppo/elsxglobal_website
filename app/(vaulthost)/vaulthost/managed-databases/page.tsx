@@ -34,7 +34,7 @@ export default function ManagedDatabasesPage() {
     <ProductPageV4 data={{
       eyebrow: 'VaultHost Databases', eyebrowIcon: Database,
       title: <>Elastic Storage That Never Fails</>,
-      description: 'Auto-scaling Postgres + Redis clusters. Point-in-time recovery. 99.999% durability. Zero-downtime migrations.',
+      description: 'Managed Postgres + Redis clusters with point-in-time recovery when the panel adapter is configured. Durability claims follow the claims registry.',
       ctaTitle: 'Provision a Database', ctaHref: '/vaulthost',
       features: [
         { icon: Database, title: 'PostgreSQL', desc: 'Auto-scaling connection pooling, read replicas, and point-in-time recovery.' },

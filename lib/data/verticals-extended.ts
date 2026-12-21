@@ -84,7 +84,7 @@ export const verticalsData: Record<string, VerticalData> = {
       'Real-time fraud detection and prevention',
       'Core banking system modernization and integration',
       'Regulatory reporting (RBI, SEBI, GST) automation',
-      'High-availability requirements (99.999% uptime)',
+      'High-availability requirements (SLA target per claims registry)',
     ],
     solutions: [
       { icon: Banknote, title: 'Core Banking Systems', desc: 'Core banking with account management, ledger, interest calculation, and multi-currency support.' },
@@ -95,7 +95,7 @@ export const verticalsData: Record<string, VerticalData> = {
       { icon: Zap, title: 'API Banking', desc: 'Open banking APIs (Account Aggregator, BBPS) for third-party fintech integration.' },
     ],
     results: [
-      { metric: '99.999%', label: 'Uptime' },
+      { metric: '99.9%', label: 'SLA target' },
       { metric: '< 100ms', label: 'Transaction Latency' },
       { metric: '90%', label: 'Fraud Detection Rate' },
       { metric: '50%', label: 'Cost Reduction' },
@@ -104,7 +104,7 @@ export const verticalsData: Record<string, VerticalData> = {
       { question: 'Are your fintech solutions PCI-DSS compliant?', answer: 'Yes. We build payment systems to PCI-DSS Level 1 standards — tokenization, encryption, secure key management, and quarterly ASV scans. We also handle SAQ-D documentation.' },
       { question: 'Do you support RBI regulatory compliance?', answer: 'Yes. We implement RBI guidelines for data localization, KYC, AML, CTF, and regulatory reporting. Our systems generate RBI-compliant reports automatically.' },
       { question: 'Can you integrate with UPI and BBPS?', answer: 'Yes. We integrate with NPCI UPI, BBPS, IMPS, NEFT, RTGS, and Account Aggregator framework. We are a licensed TPP for Account Aggregator APIs.' },
-      { question: 'How do you ensure high availability?', answer: 'We architect for 99.999% uptime with multi-AZ deployment, active-active clustering, automated failover, and chaos engineering. Our SLA includes service credits for any downtime.' },
+      { question: 'How do you ensure high availability?', answer: 'We design for high availability with redundant paths where the panel supports it. Published SLA targets live in the claims registry — we do not invent five-nines guarantees.' },
     ],
     serviceSchemaName: 'Fintech & Banking Technology',
     serviceSchemaDescription: 'PCI-DSS compliant banking, payment processing, digital wallet, and regulatory reporting systems.',

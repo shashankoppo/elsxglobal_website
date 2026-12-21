@@ -811,7 +811,7 @@ export const legalData: Record<string, {
       { heading: '2. Service Credits', content: 'If monthly uptime falls below 99.99%, you receive service credits calculated as: 99.00-99.99% = 10% of monthly fee; 95.00-99.00% = 25% of monthly fee; below 95.00% = 50% of monthly fee. Credits are applied to your next invoice and do not exceed one monthly fee.' },
       { heading: '3. Exclusions', content: 'The SLA does not cover: (a) scheduled maintenance (notified 72 hours in advance); (b) issues caused by your configuration, code, or third-party applications; (c) force majeure events; (d) network issues upstream of our infrastructure; (e) DNS issues outside our managed DNS service.' },
       { heading: '4. Claim Process', content: 'To claim a service credit, submit a ticket within 7 days of the end of the affected month. Include your account ID, affected service, and downtime periods. We verify against our monitoring data and issue credits within 30 days.' },
-      { heading: '5. Plan Coverage', content: 'Shared Hosting: 99.9% uptime guarantee. VPS: 99.95% uptime guarantee. Cloud: 99.99% uptime guarantee. Dedicated Servers: 99.99% uptime guarantee. Higher tiers available with Enterprise add-on (99.999%).' },
+      { heading: '5. Plan Coverage', content: 'SLA targets are published in the claims registry (typically 99.9% platform target). Tier-specific percentages are not marketed as measured history until an external monitor is wired.' },
     ],
   },
   privacy: {
@@ -830,7 +830,7 @@ export const legalData: Record<string, {
       { heading: '3. Data Retention', content: 'Account data is retained while your account is active and for 7 years after closure for tax/legal compliance. Server logs are retained for 90 days. Backup data is retained per your plan retention policy. Support tickets are retained for 3 years.' },
       { heading: '4. Subprocessors', content: 'Our subprocessors include: Razorpay (payments), Cloudflare (CDN/WAF), Google Cloud (object storage backups), and our data center partners (Mumbai, Singapore, Dubai). A full subprocessor list with DPA links is available on request.' },
       { heading: '5. Your Rights', content: `You have the right to: (a) access your data; (b) correct inaccurate data; (c) request deletion (subject to legal retention); (d) export your data; (e) object to processing. Contact ${CONTACT.email.privacy} to exercise these rights.` },
-      { heading: '6. Security Measures', content: 'We protect your data with: AES-256 encryption at rest, TLS 1.3 in transit, role-based access control, 2FA for all admin access, regular security audits, and SOC 2 Type II certified data centers.' },
+      { heading: '6. Security Measures', content: 'We protect your data with: AES-256 encryption at rest where the panel supports it, TLS in transit, role-based access control, and 2FA for admin access. Compliance wording is ISO 27001-aligned — not certified — until an attestation is registered. Payments: PCI-DSS via Razorpay.' },
     ],
   },
   terms: {

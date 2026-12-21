@@ -373,8 +373,8 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'edge_compute',
     price_monthly_paise: 249900,
     price_annual_paise:  199900,
-    features: ['Unlimited requests', 'No CPU limits', 'All bindings + Private peering', '99.999% SLA guarantee', 'Dedicated support'],
-    short_description: 'Enterprise edge compute with guaranteed SLA.',
+    features: ['Unlimited requests (fair use)', 'No CPU limits', 'All bindings + Private peering', '99.9% SLA target (claims registry)', 'Dedicated support'],
+    short_description: 'Enterprise edge compute with dedicated support (SLA target per claims registry).',
     is_active: true, is_popular: false, sort_order: 30, maturity: 'ga',
   },
 

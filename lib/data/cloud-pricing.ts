@@ -1,6 +1,7 @@
 // lib/data/cloud-pricing.ts
-// Single source of truth for all VaultHost product pricing
-// Positioning: India-first enterprise cloud with transparent INR billing and zero egress fees
+// Marketing/checkout presentation layer for cloud SKUs.
+// BILLING SSOT = lib/platform/plan-registry.ts (paise). Keep monthlyPrice in sync with
+// price_monthly_paise / 100. Run node tools/sync-plans.mjs --check after registry edits.
 
 export interface PricingTier {
   id: string;           // plan ID — matches hosting_plans table
@@ -57,8 +58,9 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
       {
         id: 'workers-pro',
         name: 'Pro',
-        monthlyPrice: 1630,
-        annualPrice: 1358,
+        // Prices must match plan-registry (paise → INR)
+        monthlyPrice: 699,
+        annualPrice: 559,
         highlighted: true,
         description: 'Production-ready edge compute for growing web apps and APIs.',
         features: [
@@ -75,17 +77,17 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
       {
         id: 'workers-business',
         name: 'Business',
-        monthlyPrice: 4890,
-        annualPrice: 4075,
-        description: 'Enterprise-grade edge compute with guaranteed 99.999% SLA.',
+        monthlyPrice: 2499,
+        annualPrice: 1999,
+        description: 'Enterprise edge compute with dedicated support (SLA target per claims registry).',
         features: [
-          'Unlimited requests',
+          'Unlimited requests (fair use)',
           'No CPU execution limits',
           'All bindings + Private network peering',
-          '99.999% uptime SLA guarantee',
+          '99.9% SLA target (claims registry)',
           '24/7 dedicated support engineer',
         ],
-        limits: { requests: 'Unlimited', cpuTime: 'Unlimited', support: 'Dedicated SLA' },
+        limits: { requests: 'Unlimited', cpuTime: 'Unlimited', support: 'Dedicated' },
         cta: 'Get Started',
         ctaPlanId: 'workers-business',
       },

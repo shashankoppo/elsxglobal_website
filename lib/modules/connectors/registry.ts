@@ -276,8 +276,11 @@ export const CONNECTOR_REGISTRY: readonly ConnectorManifest[] = [
       supportsMetrics: true,
     },
     auth: 'api_key',
-    summary: 'Pushes edge_cdn_policies to a CDN vendor. Slot until partner/node is online.',
-    healthcheck: stubHealth('Not implemented — STATUS later (policy store exists)'),
+    summary:
+      'BETA: portal/admin store edge_cdn_policies only. No live CDN vendor push until this adapter leaves later.',
+    healthcheck: stubHealth(
+      'Policy store only — edge push not implemented (STATUS later). Do not market as live CDN.'
+    ),
   },
   {
     id: 'edge-waf',
@@ -291,8 +294,11 @@ export const CONNECTOR_REGISTRY: readonly ConnectorManifest[] = [
       supportsEventsIngest: true,
     },
     auth: 'api_key',
-    summary: 'Pushes edge_waf_policies to a scrubbing/WAF vendor. Slot until online.',
-    healthcheck: stubHealth('Not implemented — STATUS later (policy store exists)'),
+    summary:
+      'BETA: portal/admin store edge_waf_policies only. No live WAF/scrubbing vendor until this adapter leaves later.',
+    healthcheck: stubHealth(
+      'Policy store only — WAF push not implemented (STATUS later). Do not market as live WAF.'
+    ),
   },
   {
     id: 'vmware-vcenter',

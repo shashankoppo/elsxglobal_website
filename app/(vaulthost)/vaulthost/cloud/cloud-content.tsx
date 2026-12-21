@@ -19,7 +19,7 @@ export default function CloudContent() {
         eyebrow="Cloud Infrastructure"
         eyebrowIcon={Cloud}
         title={<>Infinite Scale.<br/>Zero Operations.</>}
-        description="Deploy to our globally distributed, auto-scaling cloud network. Built for enterprises that demand 99.999% uptime and microsecond latency."
+        description="India-first cloud and edge products with INR+GST billing. SLA targets come from the claims registry — not unverified five-nines marketing."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link href="#pricing" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium">

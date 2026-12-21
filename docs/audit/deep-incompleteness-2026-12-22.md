@@ -2,7 +2,7 @@
 
 **Verdict:** INR commerce spine (plans → Razorpay → atomic claim → manual fulfill) is real. Most “hyperscaler” surfaces are control-plane inventory + honesty labels, not live global runtime.
 
-**Repo status at audit:** `feat/post-pra-gaps` @ `22de58f` (ahead of `main` @ `ed654aa` / PR-A). Local gate/harness junk cleared; honesty theater patches applied same day.
+**Repo status at audit:** Gaps merged to `main` @ `01dd02a+`. P0 follow-up on `fix/p0-gaps-complete` closes remaining claim/pricing/meter honesty.
 
 ---
 

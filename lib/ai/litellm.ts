@@ -167,6 +167,44 @@ export class LiteLLMClient {
   }
 
   /**
+   * OpenAI-compatible chat with optional tools (function calling).
+   * Used by the modular assistant plane.
+   */
+  async chatRaw(
+    model: string,
+    messages: unknown[],
+    options?: {
+      temperature?: number;
+      max_tokens?: number;
+      tools?: unknown[];
+      tool_choice?: 'auto' | 'none' | object;
+    }
+  ): Promise<LiteLLMResponse<Record<string, unknown>>> {
+    try {
+      const payload: Record<string, unknown> = {
+        model,
+        messages,
+        temperature: options?.temperature ?? 0.3,
+        max_tokens: options?.max_tokens ?? 1200,
+      };
+      if (options?.tools?.length) {
+        payload.tools = options.tools;
+        payload.tool_choice = options.tool_choice ?? 'auto';
+      }
+      const res = await this.fetchLiteLLM('/chat/completions', 'POST', payload);
+      if (!res.ok) {
+        const errText = await res.text();
+        return { success: false, error: `LiteLLM chat error: ${errText.slice(0, 400)}` };
+      }
+      const data = (await res.json()) as Record<string, unknown>;
+      return { success: true, data };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Chat failed';
+      return { success: false, error: message };
+    }
+  }
+
+  /**
    * Generates vector embeddings for the provided input text(s).
    * @param model Embedding model name (e.g. 'text-embedding-3-small')
    * @param input Single text string or array of texts

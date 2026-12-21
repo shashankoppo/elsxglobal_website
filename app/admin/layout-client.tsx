@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { CONTACT } from '@/lib/contact';
 import { ADMIN_NAV } from '@/lib/admin/nav';
+import { AdminAssistant } from '@/components/admin/admin-assistant';
 
 export type Tab =
   | 'overview' | 'backend' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets'
@@ -648,6 +649,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </div>
+      <AdminAssistant />
     </AdminContext.Provider>
   );
 }

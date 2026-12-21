@@ -1,0 +1,102 @@
+export const dynamic = 'force-dynamic';
+
+import { NextRequest } from 'next/server';
+import crypto from 'crypto';
+import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
+import { ok, err } from '@/lib/core/api-response';
+import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
+import {
+  resolvePersona,
+  runAssistantTurn,
+  type AssistantChatMessage,
+  type AssistantPersona,
+} from '@/lib/ai/assistant';
+
+/**
+ * POST /api/assistant/chat
+ * Modular assistant plane — marketing (public), portal (auth), admin (staff).
+ */
+export async function POST(request: NextRequest) {
+  const requestId = crypto.randomUUID();
+  try {
+    const body = await request.json().catch(() => ({}));
+    const userMessage = String(body.message || body.content || '').trim();
+    if (userMessage.length < 1) {
+      return err('BAD_REQUEST', 'message is required', { status: 400 });
+    }
+    if (userMessage.length > 4000) {
+      return err('BAD_REQUEST', 'message too long', { status: 400 });
+    }
+
+    const supabase = createUserScopedClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+
+    const isAdmin = user ? isStaffAdminFromAppMetadata(user) : false;
+    const persona: AssistantPersona = resolvePersona(body.persona, {
+      isAdmin,
+      authenticated: Boolean(user),
+    });
+
+    if (persona === 'portal' && !user) {
+      return err('UNAUTHORIZED', 'Sign in required for the portal assistant', { status: 401 });
+    }
+    if (persona === 'admin' && !isAdmin) {
+      return err('FORBIDDEN', 'Admin privilege required', { status: 403 });
+    }
+
+    const historyRaw = Array.isArray(body.history) ? body.history : [];
+    const history: AssistantChatMessage[] = historyRaw
+      .slice(-16)
+      .map((m: { role?: string; content?: string }) => ({
+        role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+        content: String(m.content || '').slice(0, 4000),
+      }))
+      .filter((m: AssistantChatMessage) => Boolean(m.content));
+
+    let supabaseAdmin;
+    try {
+      supabaseAdmin = createServiceClient();
+    } catch {
+      return err('CONFIG', 'Assistant backend is not configured', { status: 503 });
+    }
+
+    const result = await runAssistantTurn({
+      persona,
+      history,
+      userMessage,
+      model: typeof body.model === 'string' ? body.model : undefined,
+      ctx: {
+        persona,
+        userId: user?.id || null,
+        email: user?.email || null,
+        isAdmin,
+        supabaseAdmin,
+        supabaseUser: user ? supabase : null,
+        requestId,
+      },
+    });
+
+    return ok({
+      reply: result.reply,
+      persona: result.persona,
+      model: result.model,
+      providerLive: result.providerLive,
+      toolsUsed: result.toolsUsed,
+      requestId: result.requestId,
+    });
+  } catch (e: unknown) {
+    console.warn('[assistant.chat]', e instanceof Error ? e.message : e);
+    return err('ASSISTANT_ERROR', 'Assistant failed to respond', { status: 500 });
+  }
+}
+
+export async function GET() {
+  return ok({
+    service: 'assistant',
+    personas: ['marketing', 'portal', 'admin'],
+    endpoint: '/api/assistant/chat',
+    note: 'POST { persona, message, history[] }. Inference via LiteLLM; tools are server-side.',
+  });
+}

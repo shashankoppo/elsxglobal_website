@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase';
 import { Logo } from '@/components/site/logo';
 import { filterPortalNav } from '@/lib/portal/nav';
+import { PortalAssistant } from '@/components/portal/portal-assistant';
 import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, Server, Globe, Receipt, Bell, Menu, X,
@@ -422,6 +423,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
           </main>
         </div>
       </div>
+      <PortalAssistant />
     </div>
   );
 }

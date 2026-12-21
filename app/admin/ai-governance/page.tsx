@@ -7,6 +7,7 @@ import { CloudResourceConsole } from '../components/cloud-resource-console';
 import { adminFetch } from '../components/admin-fetch';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { ConsolePageHeader, ConsoleChip } from '@/components/console/ConsolePageHeader';
+import { ConsoleBtn } from '@/components/console/ConsoleKit';
 
 type ProbeHealth = {
   ok?: boolean;
@@ -84,64 +85,62 @@ export default function AdminAiGovernancePage() {
 
   const authBroken = Boolean(health?.reachable && health?.ok === false);
   const healthy = Boolean(health?.ok);
+  const modelList = models.length ? models : health?.modelsSample || [];
 
   return (
-    <div className="space-y-4 px-4 sm:px-6 pt-4">
+    <div className="space-y-4 px-4 sm:px-5 pt-4 pb-8">
       <ConsolePageHeader
         title="AI Gateway"
-        description="Probe LiteLLM, sync model inventory, and manage platform providers. Empty inventory is honest — nothing is simulated."
+        description="Probe LiteLLM, sync inventory, manage providers. Empty means empty."
         breadcrumbs={[
           { href: '/admin/overview/', label: 'Admin' },
           { label: 'AI Gateway' },
         ]}
         actions={
-          <ConsoleChip tone={healthy ? 'good' : authBroken ? 'warn' : 'bad'}>
-            {healthy ? 'Proxy OK' : authBroken ? 'Auth failed' : 'Offline'}
-          </ConsoleChip>
-        }
-      />
-      <div className="console-panel p-4 text-sm space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p className="font-medium text-text-primary-v4">LiteLLM control plane</p>
-            <p className="text-text-muted-v4 mt-1 text-[13px]">
-              Probe checks reachability and authenticates with{' '}
-              <code className="text-xs">GET /v1/models</code>. HTTP 401 means the master key is wrong —
-              not a network outage. Fix under Provisioning, then Sync inventory.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void probe()}
-              className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs disabled:opacity-50"
-            >
+          <div className="flex flex-wrap items-center gap-2">
+            <ConsoleChip tone={healthy ? 'good' : authBroken ? 'warn' : 'bad'}>
+              {healthy ? 'Proxy OK' : authBroken ? 'Auth failed' : 'Offline'}
+            </ConsoleChip>
+            <ConsoleBtn disabled={busy} onClick={() => void probe()}>
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
               Probe
-            </button>
-            <button
-              type="button"
+            </ConsoleBtn>
+            <ConsoleBtn
+              variant="primary"
               disabled={syncBusy || !healthy}
               onClick={() => void syncModels()}
-              className="inline-flex items-center gap-1.5 rounded border border-signal/40 bg-signal/10 px-2.5 py-1 text-xs text-signal disabled:opacity-50"
-              title={healthy ? 'Upsert LiteLLM /models into cloud_ai_providers' : 'Authenticate first (Probe must be ok)'}
+              title={healthy ? 'Upsert LiteLLM /models into inventory' : 'Authenticate first'}
             >
               {syncBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-              Sync models → inventory
-            </button>
+              Sync models
+            </ConsoleBtn>
           </div>
+        }
+        metrics={[
+          { label: 'Configured', value: health ? String(Boolean(health.configured)) : '—' },
+          { label: 'Reachable', value: health ? String(Boolean(health.reachable)) : '—' },
+          { label: 'Models', value: modelList.length, tone: 'signal' },
+          {
+            label: 'Latency',
+            value: health?.latencyMs != null ? `${health.latencyMs}ms` : '—',
+            tone: healthy ? 'good' : undefined,
+          },
+        ]}
+      />
+
+      <div className="console-panel p-3 space-y-3">
+        <div>
+          <p className="text-[13px] font-medium text-text-primary-v4">LiteLLM control plane</p>
+          <p className="text-[12px] text-text-muted-v4 mt-1 leading-relaxed">
+            Probe runs <span className="console-mono">GET /v1/models</span>. HTTP 401 is a master-key mismatch,
+            not an outage. Fix under Provisioning, then Sync.
+          </p>
         </div>
 
-        {health && (
+        {health ? (
           <div
-            className={`rounded-lg border px-3 py-2 text-xs font-mono space-y-1 ${
-              healthy
-                ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400'
-                : authBroken
-                  ? 'border-amber-500/30 bg-amber-500/5 text-amber-800 dark:text-amber-300'
-                  : 'border-red-500/30 bg-red-500/5 text-red-700 dark:text-red-400'
-            }`}
+            className="console-probe"
+            data-tone={healthy ? 'good' : authBroken ? 'warn' : 'bad'}
           >
             <p>
               configured={String(health.configured)} · reachable={String(health.reachable)} · authenticated=
@@ -149,41 +148,44 @@ export default function AdminAiGovernancePage() {
               {health.statusCode != null ? ` · HTTP ${health.statusCode}` : ''}
               {health.latencyMs != null ? ` · ${health.latencyMs}ms` : ''}
             </p>
-            {health.message ? <p className="whitespace-pre-wrap font-sans text-[12px] leading-relaxed">{health.message}</p> : null}
+            {health.message ? (
+              <p className="mt-1 whitespace-pre-wrap font-sans text-[12px] leading-relaxed opacity-90">
+                {health.message}
+              </p>
+            ) : null}
           </div>
-        )}
+        ) : null}
 
         {authBroken ? (
-          <p className="text-xs text-amber-700 dark:text-amber-300">
-            Next step:{' '}
+          <p className="text-[12px] text-warn">
+            Next:{' '}
             <Link href="/admin/settings-provisioning/" className="underline text-signal">
               Settings → Provisioning
             </Link>
-            {' '}→ paste the <strong>resolved</strong> LiteLLM master key (from Coolify LiteLLM env — the real{' '}
-            <code className="text-[11px]">sk-…</code> value, never an unsubstituted template) → Save → Probe
-            here again.
+            {' '}→ paste the resolved LiteLLM master key → Save → Probe again.
           </p>
         ) : null}
 
         <div>
-          <p className="text-xs font-medium mb-1">Models from proxy</p>
-          {models.length === 0 && !(health?.modelsSample?.length) ? (
-            <p className="text-xs text-muted-foreground">
-              None listed — authenticate the proxy first, then Sync to fill the inventory table below.
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4 mb-1.5">
+            Models from proxy
+          </p>
+          {modelList.length === 0 ? (
+            <p className="text-[12px] text-text-muted-v4">
+              None listed — authenticate, then Sync to fill inventory below.
             </p>
           ) : (
-            <ul className="text-[11px] font-mono max-h-32 overflow-auto space-y-0.5">
-              {(models.length ? models : health?.modelsSample || []).slice(0, 40).map((m) => (
+            <ul className="console-mono max-h-36 overflow-auto space-y-0.5 text-text-secondary-v4">
+              {modelList.slice(0, 40).map((m) => (
                 <li key={m}>{m}</li>
               ))}
-              {(models.length || health?.modelsSample?.length || 0) > 40 && (
-                <li>…+{(models.length || health?.modelsSample?.length || 0) - 40} more</li>
-              )}
+              {modelList.length > 40 ? <li>…+{modelList.length - 40} more</li> : null}
             </ul>
           )}
-          {syncNote ? <p className="text-[11px] text-muted-foreground mt-2">{syncNote}</p> : null}
+          {syncNote ? <p className="text-[11px] text-text-muted-v4 mt-2">{syncNote}</p> : null}
         </div>
       </div>
+
       <CloudResourceConsole kind="ai_providers" showToast={context.showToast} />
     </div>
   );

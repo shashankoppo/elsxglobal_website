@@ -6,6 +6,7 @@ import {
   Zap, HardDrive, Database, Globe, Bot, Lock, Layers, Loader2, Server, Box,
 } from 'lucide-react';
 import { ConsolePageHeader, ConsoleChip } from '@/components/console/ConsolePageHeader';
+import { ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
 
 const CLOUD_SERVICES = [
   { id: 'workers', title: 'Edge Workers', desc: 'Serverless V8 isolates at the edge.', icon: Zap, href: '/portal/cloud/workers', api: '/api/cloud/workers', listKey: 'workers', badge: 'Compute' },
@@ -21,6 +22,7 @@ const CLOUD_SERVICES = [
 export default function CloudOverviewPage() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -66,56 +68,95 @@ export default function CloudOverviewPage() {
     [counts]
   );
 
+  const filtered = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q) return CLOUD_SERVICES;
+    return CLOUD_SERVICES.filter(
+      (s) =>
+        s.title.toLowerCase().includes(q) ||
+        s.badge.toLowerCase().includes(q) ||
+        s.desc.toLowerCase().includes(q)
+    );
+  }, [filter]);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <ConsolePageHeader
-        title="Cloud Control Plane"
-        description="Live counts from your account. Empty products show zero — nothing is demo-filled."
+        title="Cloud"
+        description="Account inventory only — empty products stay at zero."
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { label: 'Cloud' },
         ]}
         actions={
-          <span className="console-chip" data-tone="signal">
+          <ConsoleChip tone="signal">
             <Layers className="h-3 w-3" />
-            {CLOUD_SERVICES.length} products
-          </span>
+            {CLOUD_SERVICES.length} services
+          </ConsoleChip>
         }
         metrics={[
-          { label: 'Products', value: CLOUD_SERVICES.length },
-          { label: 'With resources', value: loading ? '—' : provisioned, tone: 'signal' },
-          { label: 'Total resources', value: loading ? '—' : total },
-          { label: 'Inventory', value: loading ? '…' : 'Live', tone: 'good' },
+          { label: 'Services', value: CLOUD_SERVICES.length },
+          { label: 'In use', value: loading ? '—' : provisioned, tone: 'signal' },
+          { label: 'Resources', value: loading ? '—' : total },
+          { label: 'Source', value: loading ? '…' : 'Live', tone: 'good' },
         ]}
+      />
+
+      <ConsoleToolbar
+        search={filter}
+        onSearchChange={setFilter}
+        searchPlaceholder="Filter services…"
       />
 
       {loading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-5 w-5 animate-spin text-text-muted-v4" />
         </div>
+      ) : filtered.length === 0 ? (
+        <ConsoleEmpty title="No matching services" hint="Clear the filter to see the full catalog." />
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {CLOUD_SERVICES.map((s) => (
-            <Link
-              key={s.id}
-              href={s.href}
-              className="console-panel p-4 hover:border-hairline-2 transition-colors group"
-            >
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="flex items-center gap-2">
-                  <s.icon className="h-3.5 w-3.5 text-signal" />
-                  <ConsoleChip>{s.badge}</ConsoleChip>
-                </div>
-                <span className="text-[11px] text-text-muted-v4 opacity-0 group-hover:opacity-100 transition-opacity">
-                  Open →
-                </span>
-              </div>
-              <h2 className="text-[13px] font-semibold text-text-primary-v4">{s.title}</h2>
-              <p className="text-[12px] text-text-muted-v4 mt-1 mb-3 leading-relaxed">{s.desc}</p>
-              <p className="text-xl font-semibold tabular-nums text-text-primary-v4">{counts[s.id] ?? 0}</p>
-              <p className="text-[10px] uppercase tracking-wider text-text-muted-v4 mt-1">Resources</p>
-            </Link>
-          ))}
+        <div className="console-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Category</th>
+                <th>Resources</th>
+                <th className="text-right"> </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((s) => {
+                const n = counts[s.id] ?? 0;
+                return (
+                  <tr key={s.id}>
+                    <td>
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <s.icon className="h-3.5 w-3.5 mt-0.5 text-signal shrink-0" />
+                        <div className="min-w-0">
+                          <Link href={s.href} className="row-link">
+                            {s.title}
+                          </Link>
+                          <p className="text-[11.5px] text-text-muted-v4 mt-0.5 leading-snug">{s.desc}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <ConsoleChip>{s.badge}</ConsoleChip>
+                    </td>
+                    <td>
+                      <span className="tabular-nums font-semibold text-text-primary-v4">{n}</span>
+                    </td>
+                    <td className="text-right">
+                      <Link href={s.href} className="console-btn h-7 text-[11.5px]">
+                        Open
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

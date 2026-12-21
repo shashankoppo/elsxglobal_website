@@ -261,45 +261,42 @@ export function CloudResourceConsole({
   }).length;
 
   return (
-    <div className="space-y-4 console-page">
+    <div className="space-y-3 console-page">
       <div className="console-header">
         <div>
           <h1>{meta.title}</h1>
-          <p>
-            {meta.subtitle} Live rows from the database — empty means nothing provisioned yet.
-          </p>
+          <p>{meta.subtitle} Live DB rows — empty means nothing provisioned.</p>
         </div>
-        <button
-          onClick={load}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-panel border border-hairline bg-ink-surface hover:border-hairline-2 text-[13px] font-medium"
-        >
+        <button type="button" onClick={load} className="console-btn">
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
         </button>
       </div>
 
-      <div className="console-metrics">
+      <div className="console-stat-strip">
         {[
           { label: 'Total', value: rows.length },
           { label: 'Active', value: activeCount },
           { label: 'Suspended', value: suspendedCount },
           { label: 'Other', value: otherCount },
         ].map((s) => (
-          <div key={s.label} className="console-metric">
-            <p className="label">{s.label}</p>
-            <p className="value">{s.value}</p>
+          <div key={s.label} className="stat">
+            <span className="label">{s.label}</span>
+            <span className="value">{s.value}</span>
           </div>
         ))}
       </div>
 
-      <div className="relative">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={`Filter ${meta.title.toLowerCase()}…`}
-          className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px]"
-        />
+      <div className="console-toolbar">
+        <label className="console-search">
+          <Search aria-hidden />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={`Filter ${meta.title.toLowerCase()}…`}
+            aria-label={`Filter ${meta.title}`}
+          />
+        </label>
       </div>
 
       {loading ? (
@@ -307,140 +304,96 @@ export function CloudResourceConsole({
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5">
-          <AlertTriangle className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
-          <p className="text-[13px] text-muted-foreground">
-            No {meta.title.toLowerCase()} in the database yet. Empty is correct — nothing is simulated.
-          </p>
+        <div className="console-empty">
+          <AlertTriangle className="h-5 w-5 text-text-muted-v4 mb-1" />
+          <p className="title">No {meta.title.toLowerCase()}</p>
+          <p className="hint">Empty is correct — nothing is simulated.</p>
         </div>
       ) : (
-        <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-3">
-          <div className="rounded-lg border border-border bg-background overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-border/50 bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
-                    <th className="px-3 py-2 font-medium">Resource</th>
-                    <th className="px-3 py-2 font-medium">Tenant</th>
-                    <th className="px-3 py-2 font-medium">Status</th>
-                    <th className="px-3 py-2 font-medium text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="text-[12px]">
-                  {filtered.map((r) => {
-                    const id = String(r.id);
-                    const status = String(r[meta.statusKey || 'status'] || '—');
-                    return (
-                      <tr
-                        key={id}
-                        className={`border-b border-border/30 hover:bg-muted/10 cursor-pointer ${selected?.id === r.id ? 'bg-primary/5' : ''}`}
-                        onClick={() => setSelected(r)}
-                      >
-                        <td className="px-3 py-2.5">
-                          <p className="font-medium text-foreground">{primaryOf(r)}</p>
-                          <p className="text-[11px] text-muted-foreground font-mono truncate max-w-[240px]">
-                            {secondaryOf(r) || id.slice(0, 8)}
-                          </p>
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-[10px] text-muted-foreground">
-                          {String(r.tenant_id || r.user_id || '—').slice(0, 8)}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase bg-muted/40">
-                            {status}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
-                          <div className="inline-flex gap-1 flex-wrap justify-end">
-                            {kind === 'hosting_services' ? (
-                              <>
-                                <button
-                                  disabled={busyId === id}
-                                  onClick={() => power(id, 'start')}
-                                  className="p-1 rounded bg-green-500/10 text-green-600"
-                                  title="Start / unsuspend (adapter)"
-                                >
-                                  <Play className="h-3 w-3" />
-                                </button>
-                                <button
-                                  disabled={busyId === id}
-                                  onClick={() => power(id, 'restart')}
-                                  className="px-1.5 py-1 rounded bg-cyan-500/10 text-cyan-700 text-[10px] font-semibold"
-                                  title="Restart (adapter)"
-                                >
-                                  Re
-                                </button>
-                                <button
-                                  disabled={busyId === id}
-                                  onClick={() => power(id, 'suspend')}
-                                  className="p-1 rounded bg-amber-500/10 text-amber-700"
-                                  title="Suspend (adapter)"
-                                >
-                                  <Pause className="h-3 w-3" />
-                                </button>
-                                <button
-                                  disabled={busyId === id}
-                                  onClick={() => power(id, 'snapshot')}
-                                  className="px-1.5 py-1 rounded bg-violet-500/10 text-violet-700 text-[10px] font-semibold"
-                                  title="Snapshot (Proxmox; panels may refuse)"
-                                >
-                                  Snap
-                                </button>
-                                <button
-                                  disabled={busyId === id}
-                                  onClick={() => power(id, 'terminate')}
-                                  className="p-1 rounded bg-red-500/10 text-red-600"
-                                  title="Terminate (adapter)"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  disabled={busyId === id}
-                                  onClick={() => setStatus(id, 'active')}
-                                  className="p-1 rounded bg-green-500/10 text-green-600"
-                                  title="Activate (DB status)"
-                                >
-                                  <Play className="h-3 w-3" />
-                                </button>
-                                <button
-                                  disabled={busyId === id}
-                                  onClick={() => setStatus(id, 'suspended')}
-                                  className="p-1 rounded bg-amber-500/10 text-amber-700"
-                                  title="Suspend (DB status)"
-                                >
-                                  <Pause className="h-3 w-3" />
-                                </button>
-                                <button
-                                  disabled={busyId === id}
-                                  onClick={() => remove(id)}
-                                  className="p-1 rounded bg-red-500/10 text-red-600"
-                                  title="Delete row"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+        <div className="console-split">
+          <div className="console-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Resource</th>
+                  <th>Tenant</th>
+                  <th>Status</th>
+                  <th className="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((r) => {
+                  const id = String(r.id);
+                  const status = String(r[meta.statusKey || 'status'] || '—');
+                  return (
+                    <tr
+                      key={id}
+                      data-selected={selected?.id === r.id || undefined}
+                      className="cursor-pointer"
+                      onClick={() => setSelected(r)}
+                    >
+                      <td>
+                        <p className="font-medium text-text-primary-v4">{primaryOf(r)}</p>
+                        <p className="console-mono text-text-muted-v4 truncate max-w-[240px]">
+                          {secondaryOf(r) || id.slice(0, 8)}
+                        </p>
+                      </td>
+                      <td className="console-mono text-text-muted-v4">
+                        {String(r.tenant_id || r.user_id || '—').slice(0, 8)}
+                      </td>
+                      <td>
+                        <span className="console-chip">{status}</span>
+                      </td>
+                      <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex gap-1 flex-wrap justify-end">
+                          {kind === 'hosting_services' ? (
+                            <>
+                              <button disabled={busyId === id} onClick={() => power(id, 'start')} className="console-btn h-7 w-7 !px-0" title="Start">
+                                <Play className="h-3 w-3" />
+                              </button>
+                              <button disabled={busyId === id} onClick={() => power(id, 'restart')} className="console-btn h-7 text-[10px]" title="Restart">
+                                Re
+                              </button>
+                              <button disabled={busyId === id} onClick={() => power(id, 'suspend')} className="console-btn h-7 w-7 !px-0" title="Suspend">
+                                <Pause className="h-3 w-3" />
+                              </button>
+                              <button disabled={busyId === id} onClick={() => power(id, 'snapshot')} className="console-btn h-7 text-[10px]" title="Snapshot">
+                                Snap
+                              </button>
+                              <button disabled={busyId === id} onClick={() => power(id, 'terminate')} className="console-btn h-7 w-7 !px-0" data-variant="danger" title="Terminate">
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button disabled={busyId === id} onClick={() => setStatus(id, 'active')} className="console-btn h-7 w-7 !px-0" title="Activate">
+                                <Play className="h-3 w-3" />
+                              </button>
+                              <button disabled={busyId === id} onClick={() => setStatus(id, 'suspended')} className="console-btn h-7 w-7 !px-0" title="Suspend">
+                                <Pause className="h-3 w-3" />
+                              </button>
+                              <button disabled={busyId === id} onClick={() => remove(id)} className="console-btn h-7 w-7 !px-0" data-variant="danger" title="Delete">
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
 
-          <div className="rounded-lg border border-border bg-background p-3 min-h-[280px]">
+          <div className="console-panel p-3 min-h-[280px]">
             {!selected ? (
-              <p className="text-[12px] text-muted-foreground py-8 text-center">Select a row for precise resource detail.</p>
+              <p className="text-[12px] text-text-muted-v4 py-10 text-center">Select a row for detail.</p>
             ) : (
               <div className="space-y-2">
-                <h2 className="text-[14px] font-semibold">{primaryOf(selected)}</h2>
-                <p className="text-[11px] font-mono text-muted-foreground break-all">{String(selected.id)}</p>
-                <pre className="text-[11px] font-mono bg-muted/20 border border-border/50 rounded-md p-2 overflow-auto max-h-[420px] whitespace-pre-wrap">
+                <h2 className="text-[13px] font-semibold text-text-primary-v4">{primaryOf(selected)}</h2>
+                <p className="console-mono text-text-muted-v4 break-all">{String(selected.id)}</p>
+                <pre className="console-mono bg-muted/25 border border-hairline rounded p-2 overflow-auto max-h-[420px] whitespace-pre-wrap text-text-secondary-v4">
                   {JSON.stringify(selected, null, 2)}
                 </pre>
               </div>

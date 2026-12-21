@@ -483,39 +483,35 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Mobile header */}
-        <div className="lg:hidden flex items-center justify-between p-4 border-b border-hairline bg-background/90 backdrop-blur sticky top-0 z-50">
+        <div className="lg:hidden flex items-center justify-between px-4 h-12 border-b border-hairline bg-background sticky top-0 z-50">
           <Logo />
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 -mr-2 rounded-panel hover:bg-muted/50 transition-colors">
-            {sidebarOpen ? <XIcon className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 -mr-2 rounded hover:bg-muted/50 transition-colors">
+            {sidebarOpen ? <XIcon className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
 
-        <div className="flex min-h-[calc(100dvh-65px)] lg:h-screen">
-          {/* Sidebar overlay */}
+        <div className="flex min-h-[calc(100dvh-3rem)] lg:h-screen">
           {sidebarOpen && (
-            <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+            <div className="fixed inset-0 bg-black/40 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
           )}
 
-          {/* Sidebar — console rail (V4 tokens, not hardcoded hex) */}
-          <aside className={`admin-sidebar console-rail fixed top-16 bottom-0 left-0 z-40 w-[min(240px,85vw)] flex flex-col transition-transform duration-300 ease-out lg:static lg:inset-y-0 lg:z-auto lg:w-[240px] lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-            {/* Logo area */}
-            <div className="h-14 flex items-center px-4 shrink-0 border-b border-hairline">
-              <Link href="/admin/overview/" className="flex items-center gap-2 hover:opacity-80 transition-opacity group">
-                <div className="h-6 w-6 rounded-panel bg-signal flex items-center justify-center">
-                  <ShieldCheck className="h-3.5 w-3.5 text-ink" />
+          <aside className={`admin-sidebar console-rail !w-[min(220px,85vw)] lg:!w-[220px] fixed top-12 bottom-0 left-0 z-40 flex flex-col transition-transform duration-200 ease-out lg:static lg:inset-y-0 lg:z-auto lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+            <div className="h-12 flex items-center px-3 shrink-0 border-b border-hairline">
+              <Link href="/admin/overview/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+                <div className="h-5 w-5 rounded border border-signal/40 bg-signal/15 flex items-center justify-center">
+                  <ShieldCheck className="h-3 w-3 text-signal" />
                 </div>
-                <span className="font-semibold text-sm tracking-tight text-text-primary-v4">
-                  Admin Console
+                <span className="font-semibold text-[13px] tracking-tight text-text-primary-v4">
+                  Admin
                 </span>
               </Link>
             </div>
 
-            {/* Nav sections */}
-            <nav className="px-2 py-3 flex-1 overflow-y-auto admin-scroll">
+            <nav className="px-1 py-2 flex-1 overflow-y-auto admin-scroll">
               {navSections.map((section) => (
-                <div key={section.label} className="mb-4">
+                <div key={section.label} className="mb-3">
                   <p className="console-section-label">{section.label}</p>
-                  <div className="space-y-0.5">
+                  <div>
                     {section.items.map((item) => (
                       <Link
                         key={item.id}
@@ -526,7 +522,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                         className={`console-nav-link admin-nav-item ${activeTabId === item.id ? 'active' : ''}`}
                       >
                         <item.icon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="flex-1 text-left">{item.label}</span>
+                        <span className="flex-1 text-left truncate">{item.label}</span>
                         {item.badge !== undefined && item.badge > 0 && (
                           <span className="console-chip" data-tone="signal">{item.badge}</span>
                         )}
@@ -557,14 +553,12 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             </div>
           </aside>
 
-          {/* Main content */}
-          <div className="flex-1 flex flex-col min-w-0 bg-muted/15">
-            {/* Desktop top bar */}
+          <div className="flex-1 flex flex-col min-w-0 bg-background">
             <div className="console-topbar hidden lg:flex">
-              <div className="flex items-center gap-2 text-[13px]">
-                <span className="text-text-muted-v4 font-medium">ELSxGlobal</span>
-                <ChevronRight className="h-3.5 w-3.5 text-text-muted-v4" />
-                <span className="text-text-primary-v4 font-semibold">{activeLabel}</span>
+              <div className="flex items-center gap-1.5 text-[12.5px]">
+                <span className="text-text-muted-v4">ELSxGlobal</span>
+                <ChevronRight className="h-3 w-3 text-text-muted-v4 opacity-50" />
+                <span className="text-text-primary-v4 font-medium">{activeLabel}</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="relative">
@@ -650,8 +644,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             </div>
 
             {/* Page content */}
-            <main className="flex-1 p-6 w-full min-w-0 overflow-auto">
-              <div key={activeTabId} className="admin-page-enter max-w-full">
+            <main className="flex-1 p-4 sm:p-5 w-full min-w-0 overflow-auto">
+              <div key={activeTabId} className="admin-page-enter console-page max-w-6xl">
                 {children}
               </div>
             </main>

@@ -172,9 +172,9 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
   }
 
   return (
-    <div className="min-h-screen bg-background" style={brandStyle}>
+    <div className="console-shell min-h-screen" style={brandStyle}>
       {/* Mobile header */}
-      <div className="lg:hidden flex items-center justify-between px-4 h-16 border-b border-border bg-background/90 backdrop-blur sticky top-0 z-50">
+      <div className="lg:hidden flex items-center justify-between px-4 h-12 border-b border-hairline bg-background sticky top-0 z-50">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -255,38 +255,28 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
 
       <div className="flex flex-col lg:flex-row min-h-screen">
         {/* Sidebar */}
-        <aside className={`console-rail fixed lg:sticky top-16 lg:top-0 left-0 h-[calc(100dvh-4rem)] lg:h-screen w-64 max-w-[85vw] z-40 transition-transform flex flex-col ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
-          <div className="p-5 hidden lg:block border-b border-hairline">
-            <Link href="/portal" className="inline-flex items-center gap-2.5 min-w-0">
-              <BrandMark className="h-8 w-8" />
+        <aside className={`console-rail !w-[min(220px,85vw)] lg:!w-[220px] fixed lg:sticky top-12 lg:top-0 left-0 h-[calc(100dvh-3rem)] lg:h-screen max-w-[85vw] z-40 transition-transform flex flex-col ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+          <div className="h-12 px-3 hidden lg:flex items-center border-b border-hairline shrink-0">
+            <Link href="/portal" className="inline-flex items-center gap-2 min-w-0">
+              <BrandMark className="h-6 w-6" />
               {brand?.logo_url ? (
-                <span className="font-semibold truncate text-text-primary-v4">{brandName}</span>
+                <span className="text-[13px] font-semibold truncate text-text-primary-v4">{brandName}</span>
               ) : brand?.source && brand.source !== 'platform' ? (
                 <span
-                  className="font-semibold truncate"
+                  className="text-[13px] font-semibold truncate"
                   style={brand.primary_color ? { color: brand.primary_color } : undefined}
                 >
                   {brandName}
                 </span>
               ) : (
-                <span className="font-semibold text-text-primary-v4">
+                <span className="text-[13px] font-semibold text-text-primary-v4">
                   ELS<span className="text-signal">x</span>Global
                 </span>
               )}
             </Link>
-            {brand?.tagline && brand.source !== 'platform' && (
-              <p className="text-[11px] text-text-muted-v4 mt-2 line-clamp-2">{brand.tagline}</p>
-            )}
           </div>
 
-          <div className="px-3 py-3 hidden lg:block">
-            <div className="console-panel px-3 py-2.5">
-              <p className="text-[10px] uppercase tracking-wider font-semibold text-text-muted-v4">Signed in as</p>
-              <p className="text-xs font-medium truncate text-text-primary-v4 mt-0.5">{user?.email || 'Loading...'}</p>
-            </div>
-          </div>
-
-          <nav className="px-2 space-y-4 flex-1 overflow-y-auto terminal-scrollbar pr-1">
+          <nav className="px-1 py-2 space-y-3 flex-1 overflow-y-auto terminal-scrollbar">
             {/* Core */}
             <div className="space-y-0.5">
               <p className="console-section-label">Core</p>
@@ -350,12 +340,15 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
             </div>
           </nav>
 
-          <div className="p-4 border-t border-border space-y-1">
-            <Link href="/vaulthost" className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors">
-              <Server className="h-4 w-4" />Browse Plans
+          <div className="p-2 border-t border-hairline space-y-0.5 shrink-0">
+            <p className="px-2.5 pb-1 text-[10px] text-text-muted-v4 truncate" title={user?.email || undefined}>
+              {user?.email || '…'}
+            </p>
+            <Link href="/vaulthost" className="console-nav-link">
+              <Server className="h-3.5 w-3.5" />Browse plans
             </Link>
-            <button onClick={handleSignOut} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-red-500 hover:bg-red-500/5 transition-colors">
-              <LogOut className="h-4 w-4" />Sign Out
+            <button type="button" onClick={handleSignOut} className="console-nav-link hover:!text-bad">
+              <LogOut className="h-3.5 w-3.5" />Sign out
             </button>
           </div>
         </aside>
@@ -365,47 +358,45 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
         {/* Main content area */}
         <div className="flex-1 min-w-0">
           {/* Topbar — Desktop only */}
-          <header className="console-topbar hidden lg:flex px-4 sm:px-6 lg:px-8 !min-h-14">
-              <form onSubmit={handleSearch} className="flex-1 max-w-md">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted-v4" />
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search knowledge base…"
-                    className="w-full pl-9 pr-3 py-1.5 rounded-panel bg-muted/30 border border-hairline text-[13px] focus:outline-none focus:ring-1 focus:ring-signal/40"
-                  />
-                </div>
-              </form>
-
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/portal/notifications"
-                  className="p-2 rounded-lg hover:bg-muted transition-colors relative"
-                  aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}
-                >
-                  <Bell className="h-4 w-4" />
-                  {unreadCount > 0 && (
-                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
-                  )}
-                </Link>
-
-                {/* User dropdown desktop toggle */}
-                <button
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2 p-1.5 rounded-panel hover:bg-muted transition-colors"
-                >
-                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-signal/10 border border-signal/20">
-                    <User className="h-3.5 w-3.5 text-signal" />
-                  </div>
-                  <ChevronDown className="h-3.5 w-3.5 text-text-muted-v4" />
-                </button>
+          <header className="console-topbar hidden lg:flex">
+            <form onSubmit={handleSearch} className="flex-1 max-w-sm">
+              <div className="relative console-search">
+                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted-v4 pointer-events-none" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search docs…"
+                  className="w-full h-8 pl-8 pr-2 rounded border border-hairline bg-background text-[12.5px] focus:outline-none focus:border-signal/50"
+                />
               </div>
+            </form>
+
+            <div className="flex items-center gap-1.5">
+              <Link
+                href="/portal/notifications"
+                className="p-1.5 rounded hover:bg-muted/60 transition-colors relative"
+                aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-signal" />
+                )}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                className="flex items-center gap-1.5 p-1 rounded hover:bg-muted/60 transition-colors"
+              >
+                <div className="flex h-6 w-6 items-center justify-center rounded border border-hairline bg-muted/40">
+                  <User className="h-3 w-3 text-text-secondary-v4" />
+                </div>
+                <ChevronDown className="h-3 w-3 text-text-muted-v4" />
+              </button>
+            </div>
           </header>
 
-          {/* Page content */}
-          <main className="console-page p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden">
+          <main className="console-page p-4 sm:p-5 lg:p-6 max-w-6xl w-full min-w-0 overflow-x-hidden">
             {children}
           </main>
         </div>

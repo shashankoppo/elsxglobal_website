@@ -26,7 +26,7 @@ export function detectPersona(pathname: string): PortalPersona {
 }
 
 /**
- * Portal management layer wrapper — persona switcher + optional console page header.
+ * Portal management wrapper — quiet persona segment + optional console header.
  */
 export function PortalShell({
   children,
@@ -48,21 +48,15 @@ export function PortalShell({
 
   return (
     <div className="console-page space-y-4">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {PERSONAS.map((p) => (
-          <Link
-            key={p.id}
-            href={p.href}
-            className="console-chip"
-            data-tone={active === p.id ? 'signal' : undefined}
-          >
-            {p.label}
-          </Link>
-        ))}
-        <Link
-          href="/portal/manage"
-          className="console-chip ml-auto hover:border-signal/40"
-        >
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="console-segment" aria-label="Portal persona">
+          {PERSONAS.map((p) => (
+            <Link key={p.id} href={p.href} data-active={active === p.id || undefined}>
+              {p.label}
+            </Link>
+          ))}
+        </div>
+        <Link href="/portal/manage" className="console-btn ml-auto h-7 text-[11.5px]">
           Manage apps
         </Link>
       </div>
@@ -79,7 +73,7 @@ export function PortalShell({
         <nav className="text-[11px] text-text-muted-v4 flex flex-wrap gap-1">
           {breadcrumbs.map((b, i) => (
             <span key={`${b.label}-${i}`} className="inline-flex items-center gap-1">
-              {i > 0 && <span>/</span>}
+              {i > 0 && <span className="opacity-40">/</span>}
               {b.href ? (
                 <Link href={b.href} className="text-signal hover:underline">
                   {b.label}

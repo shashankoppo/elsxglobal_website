@@ -14,7 +14,7 @@ import {
 
 /**
  * POST /api/assistant/chat
- * Modular assistant plane — marketing (public), portal (auth), admin (staff).
+ * Multi-agent plane — route → plan → KB ground → tools → session memory.
  */
 export async function POST(request: NextRequest) {
   const requestId = crypto.randomUUID();
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
 
     const historyRaw = Array.isArray(body.history) ? body.history : [];
     const history: AssistantChatMessage[] = historyRaw
-      .slice(-16)
+      .slice(-24)
       .map((m: { role?: string; content?: string }) => ({
         role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
         content: String(m.content || '').slice(0, 4000),
@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
       history,
       userMessage,
       model: typeof body.model === 'string' ? body.model : undefined,
+      sessionId: typeof body.sessionId === 'string' ? body.sessionId : null,
       ctx: {
         persona,
         userId: user?.id || null,
@@ -85,6 +86,10 @@ export async function POST(request: NextRequest) {
       providerLive: result.providerLive,
       toolsUsed: result.toolsUsed,
       requestId: result.requestId,
+      agentId: result.agentId,
+      sessionId: result.sessionId,
+      plan: result.plan,
+      groundedSources: result.groundedSources,
     });
   } catch (e: unknown) {
     console.warn('[assistant.chat]', e instanceof Error ? e.message : e);
@@ -94,9 +99,13 @@ export async function POST(request: NextRequest) {
 
 export async function GET() {
   return ok({
-    service: 'assistant',
+    service: 'assistant-agents',
     personas: ['marketing', 'portal', 'admin'],
-    endpoint: '/api/assistant/chat',
-    note: 'POST { persona, message, history[] }. Inference via LiteLLM; tools are server-side.',
+    agents: ['knowledge', 'billing', 'support', 'ops', 'sales', 'general'],
+    endpoints: {
+      chat: 'POST /api/assistant/chat',
+      stream: 'POST /api/assistant/chat/stream',
+    },
+    note: 'Supervisor routes to specialists, grounds on KB, persists sessions, runs LiteLLM tool loops.',
   });
 }

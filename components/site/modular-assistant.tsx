@@ -4,9 +4,15 @@ import { useState, useEffect, useRef } from 'react';
 import { MessageSquare, X, Send, Sparkles, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+
 type AssistantPersona = 'marketing' | 'portal' | 'admin';
 
-type Msg = { role: 'assistant' | 'user'; text: string };
+type Msg = {
+  role: 'assistant' | 'user';
+  text: string;
+  agentId?: string;
+  toolsUsed?: string[];
+};
 
 export type ModularAssistantProps = {
   persona: AssistantPersona;
@@ -14,50 +20,134 @@ export type ModularAssistantProps = {
   subtitle?: string;
   greeting: string;
   suggested?: string[];
-  /** Hide FAB on these path prefixes (marketing widget). */
   hideOnPrefixes?: string[];
-  /** Offset FAB when stacked with other widgets. */
   bottomClassName?: string;
 };
 
-async function postAssistantChat(input: {
+type StreamDone = {
+  reply: string;
+  providerLive: boolean;
+  toolsUsed: string[];
+  agentId?: string;
+  sessionId?: string | null;
+  plan?: string[];
+  groundedSources?: string[];
+};
+
+async function streamAssistantChat(input: {
   persona: AssistantPersona;
   message: string;
   history: Msg[];
-}): Promise<{ reply: string; providerLive: boolean; toolsUsed: string[] }> {
-  const res = await fetch('/api/assistant/chat', {
+  sessionId: string | null;
+  onProgress?: (label: string) => void;
+}): Promise<StreamDone> {
+  const res = await fetch('/api/assistant/chat/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
     body: JSON.stringify({
       persona: input.persona,
       message: input.message,
+      sessionId: input.sessionId,
       history: input.history.map((m) => ({ role: m.role, content: m.text })),
     }),
   });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok || json?.success === false) {
-    const msg =
-      json?.error?.message ||
-      (res.status === 401
-        ? 'Sign in required.'
-        : res.status === 403
-          ? 'Admin privilege required.'
-          : 'Assistant is temporarily unavailable.');
-    throw new Error(msg);
+
+  if (!res.ok || !res.body) {
+    // Fallback to non-stream JSON endpoint
+    const fallback = await fetch('/api/assistant/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        persona: input.persona,
+        message: input.message,
+        sessionId: input.sessionId,
+        history: input.history.map((m) => ({ role: m.role, content: m.text })),
+      }),
+    });
+    const json = await fallback.json().catch(() => ({}));
+    if (!fallback.ok || json?.success === false) {
+      throw new Error(json?.error?.message || 'Assistant unavailable');
+    }
+    const data = json.data || {};
+    return {
+      reply: String(data.reply || '').trim() || 'No reply returned.',
+      providerLive: Boolean(data.providerLive),
+      toolsUsed: Array.isArray(data.toolsUsed) ? data.toolsUsed.map(String) : [],
+      agentId: data.agentId,
+      sessionId: data.sessionId,
+      plan: data.plan,
+      groundedSources: data.groundedSources,
+    };
   }
-  const data = json?.data || {};
-  return {
-    reply: String(data.reply || '').trim() || 'No reply returned.',
-    providerLive: Boolean(data.providerLive),
-    toolsUsed: Array.isArray(data.toolsUsed) ? data.toolsUsed.map(String) : [],
-  };
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let donePayload: StreamDone | null = null;
+  let errorMessage = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const chunks = buffer.split('\n\n');
+    buffer = chunks.pop() || '';
+
+    for (const chunk of chunks) {
+      const lines = chunk.split('\n');
+      let event = 'message';
+      let dataLine = '';
+      for (const line of lines) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        if (line.startsWith('data:')) dataLine += line.slice(5).trim();
+      }
+      if (!dataLine) continue;
+      let data: Record<string, unknown> = {};
+      try {
+        data = JSON.parse(dataLine);
+      } catch {
+        continue;
+      }
+
+      if (event === 'route') {
+        input.onProgress?.(`Routing → ${String(data.agentId || 'agent')}`);
+      } else if (event === 'plan') {
+        const steps = Array.isArray(data.steps) ? data.steps : [];
+        input.onProgress?.(`Plan: ${steps.slice(0, 2).join(' · ')}`);
+      } else if (event === 'tool_start') {
+        input.onProgress?.(`Tool: ${String(data.name || '')}`);
+      } else if (event === 'tool_end') {
+        input.onProgress?.(
+          `Tool ${String(data.name || '')} ${data.ok ? 'ok' : 'failed'}`
+        );
+      } else if (event === 'done') {
+        donePayload = {
+          reply: String(data.reply || '').trim() || 'No reply returned.',
+          providerLive: Boolean(data.providerLive),
+          toolsUsed: Array.isArray(data.toolsUsed) ? data.toolsUsed.map(String) : [],
+          agentId: typeof data.agentId === 'string' ? data.agentId : undefined,
+          sessionId: (data.sessionId as string | null) ?? null,
+          plan: Array.isArray(data.plan) ? data.plan.map(String) : [],
+          groundedSources: Array.isArray(data.groundedSources)
+            ? data.groundedSources.map(String)
+            : [],
+        };
+      } else if (event === 'error') {
+        errorMessage = String(data.message || 'Agent failed');
+      }
+    }
+  }
+
+  if (donePayload) return donePayload;
+  throw new Error(errorMessage || 'Stream ended without a reply');
 }
 
 export function ModularAssistant({
   persona,
   title,
-  subtitle = 'Live — LiteLLM + tools',
+  subtitle = 'Multi-agent · LiteLLM · tools',
   greeting,
   suggested = [],
   hideOnPrefixes = [],
@@ -67,9 +157,12 @@ export function ModularAssistant({
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
   const [showPrompt, setShowPrompt] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [live, setLive] = useState(true);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [lastAgent, setLastAgent] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -93,7 +186,7 @@ export function ModularAssistant({
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages, busy]);
+  }, [messages, busy, progress]);
 
   if (hidden) return null;
 
@@ -109,25 +202,38 @@ export function ModularAssistant({
     const content = (text ?? input).trim();
     if (!content || busy) return;
 
-    const nextHistory = [...messages, { role: 'user' as const, text: content }];
-    setMessages(nextHistory);
+    setMessages((prev) => [...prev, { role: 'user', text: content }]);
     setInput('');
     setBusy(true);
+    setProgress('Routing specialists…');
 
     try {
-      const result = await postAssistantChat({
+      const result = await streamAssistantChat({
         persona,
         message: content,
         history: messages.filter((m) => m.role === 'user' || m.role === 'assistant'),
+        sessionId,
+        onProgress: setProgress,
       });
       setLive(result.providerLive);
-      setMessages((prev) => [...prev, { role: 'assistant', text: result.reply }]);
+      if (result.sessionId) setSessionId(result.sessionId);
+      if (result.agentId) setLastAgent(result.agentId);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          text: result.reply,
+          agentId: result.agentId,
+          toolsUsed: result.toolsUsed,
+        },
+      ]);
     } catch (e: unknown) {
       setLive(false);
       const msg = e instanceof Error ? e.message : 'Assistant failed.';
       setMessages((prev) => [...prev, { role: 'assistant', text: msg }]);
     } finally {
       setBusy(false);
+      setProgress('');
     }
   }
 
@@ -136,7 +242,12 @@ export function ModularAssistant({
   return (
     <>
       {showPrompt && !open && persona === 'marketing' && (
-        <div className={cn('fixed right-6 z-40 max-w-[280px] animate-slide-up', fabBottom === 'bottom-6' ? 'bottom-24' : 'bottom-28')}>
+        <div
+          className={cn(
+            'fixed right-6 z-40 max-w-[280px] animate-slide-up',
+            fabBottom === 'bottom-6' ? 'bottom-24' : 'bottom-28'
+          )}
+        >
           <div
             className="rounded-2xl p-4 shadow-xl"
             style={{
@@ -148,7 +259,9 @@ export function ModularAssistant({
             <div className="flex items-start gap-2.5">
               <div
                 className="flex h-8 w-8 items-center justify-center rounded-full shrink-0"
-                style={{ background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))' }}
+                style={{
+                  background: 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))',
+                }}
               >
                 <Sparkles className="h-4 w-4 text-white" />
               </div>
@@ -191,7 +304,7 @@ export function ModularAssistant({
           <div
             className="rounded-2xl overflow-hidden flex flex-col"
             style={{
-              maxHeight: '520px',
+              maxHeight: '560px',
               background: 'rgba(10, 14, 26, 0.96)',
               border: '1px solid rgba(255,255,255,0.08)',
               boxShadow: '0 32px 80px rgba(0,0,0,0.75)',
@@ -210,10 +323,12 @@ export function ModularAssistant({
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-white leading-tight">{title}</p>
                 <p
-                  className="text-[11px] font-medium mt-0.5"
+                  className="text-[11px] font-medium mt-0.5 truncate"
                   style={{ color: live ? 'rgba(52,211,153,0.9)' : 'rgba(251,191,36,0.95)' }}
                 >
-                  {live ? `● ${subtitle}` : '○ Inference offline — contact still available'}
+                  {live
+                    ? `● ${subtitle}${lastAgent ? ` · ${lastAgent}` : ''}`
+                    : '○ Inference offline — contact still available'}
                 </p>
               </div>
             </div>
@@ -226,7 +341,7 @@ export function ModularAssistant({
               {messages.map((m, i) => (
                 <div key={i} className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
                   <div
-                    className="max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap"
+                    className="max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap"
                     style={
                       m.role === 'user'
                         ? {
@@ -241,16 +356,24 @@ export function ModularAssistant({
                     }
                   >
                     {m.text}
+                    {m.role === 'assistant' && (m.agentId || (m.toolsUsed && m.toolsUsed.length > 0)) && (
+                      <p className="mt-2 text-[10px] opacity-60">
+                        {[m.agentId ? `agent:${m.agentId}` : null, m.toolsUsed?.length ? `tools:${m.toolsUsed.join(',')}` : null]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}
               {busy && (
                 <div className="flex justify-start">
                   <div
-                    className="rounded-2xl px-3.5 py-2.5 text-sm text-white/70 flex items-center gap-2"
+                    className="rounded-2xl px-3.5 py-2.5 text-sm text-white/70 flex items-center gap-2 max-w-[88%]"
                     style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}
                   >
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Thinking…
+                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                    <span className="truncate">{progress || 'Thinking…'}</span>
                   </div>
                 </div>
               )}
@@ -281,7 +404,7 @@ export function ModularAssistant({
               style={{ background: 'rgba(14,18,32,0.98)', borderTop: '1px solid rgba(255,255,255,0.07)' }}
             >
               <Input
-                placeholder="Ask anything…"
+                placeholder="Ask the agent mesh…"
                 value={input}
                 disabled={busy}
                 onChange={(e) => setInput(e.target.value)}

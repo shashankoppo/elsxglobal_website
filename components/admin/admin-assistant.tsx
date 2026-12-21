@@ -5,17 +5,17 @@ import { ModularAssistant } from '@/components/site/modular-assistant';
 const SUGGESTED = [
   'Probe LiteLLM',
   'Ops snapshot',
-  'Where is provisioning?',
-  'Open tickets count',
+  'List platform SOPs',
+  'Recent leads',
 ];
 
 export function AdminAssistant() {
   return (
     <ModularAssistant
       persona="admin"
-      title="Ops Copilot"
-      subtitle="Live — LiteLLM + ops tools"
-      greeting="I'm the admin ops copilot. I can probe LiteLLM, summarize recent orders/tickets, and point you to the right desk. I won't invent health."
+      title="Ops Agent Mesh"
+      subtitle="Ops · knowledge · dual-control aware"
+      greeting="I'm the admin ops agent mesh. I route ops/knowledge specialists, probe LiteLLM, summarize tickets/orders, and cite SOPs — never invent health."
       suggested={SUGGESTED}
     />
   );

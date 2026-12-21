@@ -1,0 +1,234 @@
+import { CONTACT } from '@/lib/contact';
+import { LiteLLMClient } from '@/lib/ai/litellm';
+import { modelChain } from '@/lib/ai/router';
+import { PERSONA_SYSTEM } from '@/lib/ai/assistant/personas';
+import { executeAssistantTool, toolDefinitionsForPersona } from '@/lib/ai/assistant/tools/registry';
+import type { AssistantChatMessage, AssistantToolCall } from '@/lib/ai/assistant/types';
+import { formatKnowledgeForPrompt, searchKnowledgeBase } from './knowledge';
+import {
+  appendAssistantMessages,
+  ensureAssistantSession,
+  loadMemoryFacts,
+  maybePersistMemoryFacts,
+} from './memory';
+import { routeAgentIntent } from './router';
+import { specialistFor } from './specialists';
+import type { AgentRuntimeInput, AgentTurnResult } from './types';
+
+const MAX_TOOL_ROUNDS = 6;
+const MAX_HISTORY = 24;
+
+function offlineReply(persona: string): string {
+  return (
+    `I cannot reach the LiteLLM inference proxy right now, so generative answers are offline. ` +
+    `Contact ${CONTACT.email.support} or ${CONTACT.phone.primary}. ` +
+    `Admins: Settings → Provisioning → Probe LiteLLM (persona=${persona}).`
+  );
+}
+
+function extractAssistantMessage(data: Record<string, unknown>): {
+  content: string;
+  tool_calls: AssistantToolCall[];
+} {
+  const choices = data.choices as Array<{ message?: Record<string, unknown> }> | undefined;
+  const message = choices?.[0]?.message || {};
+  const content = typeof message.content === 'string' ? message.content : '';
+  const rawCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+  const tool_calls: AssistantToolCall[] = rawCalls
+    .map((c: unknown) => {
+      const call = c as {
+        id?: string;
+        type?: string;
+        function?: { name?: string; arguments?: string };
+      };
+      if (!call?.function?.name) return null;
+      return {
+        id: String(call.id || `call_${Math.random().toString(36).slice(2, 10)}`),
+        type: 'function' as const,
+        function: {
+          name: String(call.function.name),
+          arguments: String(call.function.arguments || '{}'),
+        },
+      };
+    })
+    .filter(Boolean) as AssistantToolCall[];
+  return { content, tool_calls };
+}
+
+/**
+ * Multi-agent supervisor runtime:
+ * route → plan → ground (KB) → tool loop → persist memory/session → emit events.
+ */
+export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnResult> {
+  const { persona, ctx, onEvent } = input;
+  const emit = async (e: Parameters<NonNullable<typeof onEvent>>[0]) => {
+    if (onEvent) await onEvent(e);
+  };
+
+  const routed = routeAgentIntent(input.userMessage, persona);
+  const specialist = specialistFor(routed.agentId);
+  await emit({ type: 'route', agentId: routed.agentId, reason: routed.reason });
+  await emit({ type: 'plan', steps: routed.plan });
+
+  const grounded = searchKnowledgeBase(input.userMessage, 4);
+  const groundedSources = grounded.map((g) => `${g.source}:${g.id}`);
+  const groundingPack = formatKnowledgeForPrompt(grounded);
+
+  const memoryFacts = await loadMemoryFacts({
+    supabaseAdmin: ctx.supabaseAdmin,
+    userId: ctx.userId,
+    persona,
+  });
+
+  const memoryBlock =
+    memoryFacts.length > 0
+      ? `Known user facts:\n${memoryFacts.map((f) => `- ${f.key}: ${f.value}`).join('\n')}`
+      : '';
+
+  const system = [
+    PERSONA_SYSTEM[persona],
+    specialist.systemAddon,
+    `Active agent: ${specialist.label} (${specialist.id}). Route reason: ${routed.reason}.`,
+    `Plan:\n${routed.plan.map((s, i) => `${i + 1}. ${s}`).join('\n')}`,
+    groundingPack,
+    memoryBlock,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const history = (input.history || [])
+    .filter((m) => m.role === 'user' || m.role === 'assistant' || m.role === 'tool')
+    .slice(-MAX_HISTORY);
+
+  const messages: AssistantChatMessage[] = [
+    { role: 'system', content: system },
+    ...history.map((m) => ({
+      role: m.role as AssistantChatMessage['role'],
+      content: m.content,
+    })),
+    { role: 'user', content: String(input.userMessage || '').slice(0, 4000) },
+  ];
+
+  const allTools = toolDefinitionsForPersona(persona);
+  const tools =
+    specialist.preferredTools.length > 0
+      ? allTools.filter((t) => specialist.preferredTools.includes(t.function.name))
+      : allTools;
+  // Always allow knowledge search when present
+  const knowledgeDef = allTools.find((t) => t.function.name === 'search_knowledge');
+  if (knowledgeDef && !tools.some((t) => t.function.name === 'search_knowledge')) {
+    tools.push(knowledgeDef);
+  }
+
+  const litellm = new LiteLLMClient();
+  const models = input.model
+    ? modelChain('openai', input.model)
+    : modelChain('openai', 'gpt-4o-mini');
+
+  const toolsUsed: string[] = [];
+  let providerLive = false;
+  let usedModel: string | null = null;
+  let lastError = '';
+  let reply = '';
+
+  for (const model of models) {
+    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+      const res = await litellm.chatRaw(model, messages, {
+        tools: tools.length ? tools : undefined,
+        tool_choice: tools.length ? 'auto' : 'none',
+        temperature: 0.3,
+        max_tokens: 1400,
+      });
+
+      if (!res.success || !res.data) {
+        lastError = res.error || 'model failed';
+        break;
+      }
+
+      providerLive = true;
+      usedModel = model;
+      const extracted = extractAssistantMessage(res.data);
+
+      if (extracted.tool_calls.length === 0) {
+        reply = (extracted.content || '').trim() || 'I do not have a useful answer for that yet.';
+        await emit({ type: 'token', text: reply });
+        break;
+      }
+
+      messages.push({
+        role: 'assistant',
+        content: extracted.content || null,
+        tool_calls: extracted.tool_calls,
+      });
+
+      for (const call of extracted.tool_calls) {
+        toolsUsed.push(call.function.name);
+        await emit({ type: 'tool_start', name: call.function.name });
+        const result = await executeAssistantTool(call.function.name, call.function.arguments, ctx);
+        await emit({ type: 'tool_end', name: call.function.name, ok: result.ok });
+        messages.push({
+          role: 'tool',
+          tool_call_id: call.id,
+          name: call.function.name,
+          content: JSON.stringify(result).slice(0, 6000),
+        });
+      }
+    }
+
+    if (providerLive && reply) break;
+    if (providerLive && !reply) {
+      reply =
+        'I ran tools across specialists but could not finish a final answer. Try a more specific ask.';
+      break;
+    }
+  }
+
+  if (!providerLive) {
+    reply = offlineReply(persona) + (lastError ? ` (${lastError.slice(0, 120)})` : '');
+  }
+
+  const sessionId = await ensureAssistantSession({
+    supabaseAdmin: ctx.supabaseAdmin,
+    sessionId: input.sessionId,
+    userId: ctx.userId,
+    persona,
+    agentRoute: routed.agentId,
+  });
+
+  if (sessionId) {
+    await appendAssistantMessages({
+      supabaseAdmin: ctx.supabaseAdmin,
+      sessionId,
+      userMessage: input.userMessage,
+      assistantReply: reply,
+      agentId: routed.agentId,
+      toolsUsed,
+      model: usedModel,
+    });
+  }
+
+  await maybePersistMemoryFacts({
+    supabaseAdmin: ctx.supabaseAdmin,
+    userId: ctx.userId,
+    persona,
+    sessionId,
+    userMessage: input.userMessage,
+  });
+
+  const result: AgentTurnResult = {
+    reply,
+    messages: [...messages, { role: 'assistant', content: reply }],
+    toolsUsed,
+    model: usedModel,
+    providerLive,
+    persona,
+    requestId: ctx.requestId,
+    agentId: routed.agentId,
+    sessionId,
+    plan: routed.plan,
+    groundedSources,
+  };
+
+  await emit({ type: 'done', result });
+  return result;
+}

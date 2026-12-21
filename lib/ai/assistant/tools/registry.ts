@@ -2,8 +2,14 @@ import type { AssistantPersona, AssistantTool, AssistantToolContext, AssistantTo
 import { marketingTools } from './marketing';
 import { portalTools } from './portal';
 import { adminTools } from './admin';
+import { knowledgeTools } from './knowledge';
 
-const ALL_TOOLS: AssistantTool[] = [...marketingTools, ...portalTools, ...adminTools];
+const ALL_TOOLS: AssistantTool[] = [
+  ...marketingTools,
+  ...portalTools,
+  ...adminTools,
+  ...knowledgeTools,
+];
 
 export function toolsForPersona(persona: AssistantPersona): AssistantTool[] {
   return ALL_TOOLS.filter((t) => t.personas.includes(persona));

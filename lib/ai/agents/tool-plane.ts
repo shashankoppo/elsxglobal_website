@@ -40,7 +40,13 @@ export function buildToolPlane(input: {
   }
 
   const mcpNames = new Set<string>();
-  if (input.enableMcp && input.ctx.userId) {
+  // MCP schemas are large — only attach for admin (or when explicitly requested via preferredTools).
+  const wantsMcp =
+    input.enableMcp &&
+    Boolean(input.ctx.userId) &&
+    (input.persona === 'admin' ||
+      input.preferredTools.some((n) => n.startsWith('vaulthost_') || n.includes('mcp')));
+  if (wantsMcp) {
     const mcpDefs = mcpToOpenAiTools(
       mcpToolsForAgentLoop({ includeTier2: input.persona === 'admin' && input.ctx.isAdmin })
     );

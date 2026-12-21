@@ -16,7 +16,7 @@ const DEFAULT_MAX_CONCURRENT = Math.max(
   2,
   Math.min(32, Number(process.env.AGENT_MAX_CONCURRENT || 8) || 8)
 );
-const FAILURE_THRESHOLD = Math.max(2, Number(process.env.AGENT_CIRCUIT_FAILURES || 5) || 5);
+const FAILURE_THRESHOLD = Math.max(1, Number(process.env.AGENT_CIRCUIT_FAILURES || 2) || 2);
 const OPEN_MS = Math.max(5_000, Number(process.env.AGENT_CIRCUIT_OPEN_MS || 30_000) || 30_000);
 
 let inFlight = 0;

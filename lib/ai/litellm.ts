@@ -106,7 +106,12 @@ export class LiteLLMClient {
    * Tries /v1-prefixed paths when a bare OpenAI path returns 404.
    * Retries with sk- prefix if the first key form returns 401.
    */
-  private async fetchLiteLLM(endpoint: string, method: string = 'GET', body?: any): Promise<Response> {
+  private async fetchLiteLLM(
+    endpoint: string,
+    method: string = 'GET',
+    body?: unknown,
+    opts?: { timeoutMs?: number }
+  ): Promise<Response> {
     const { baseUrl, masterKeys } = await this.resolvedEndpoint();
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
     const pathCandidates =
@@ -114,22 +119,39 @@ export class LiteLLMClient {
         ? [cleanEndpoint]
         : [cleanEndpoint.startsWith('/v1') ? cleanEndpoint : `/v1${cleanEndpoint}`, cleanEndpoint];
 
+    const timeoutMs = Math.max(
+      3_000,
+      opts?.timeoutMs ?? (Number(process.env.AGENT_CHAT_TIMEOUT_MS || 28_000) || 28_000)
+    );
+
     let last: Response | null = null;
     for (const key of masterKeys) {
       for (const path of pathCandidates) {
-        const res = await fetch(`${baseUrl}${path}`, {
-          method,
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            Authorization: `Bearer ${key}`,
-          },
-          body: body ? JSON.stringify(body) : undefined,
-        });
-        last = res;
-        if (res.status === 404) continue;
-        if (res.status === 401 || res.status === 403) break; // try next key form
-        return res;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(`${baseUrl}${path}`, {
+            method,
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              Authorization: `Bearer ${key}`,
+            },
+            body: body ? JSON.stringify(body) : undefined,
+            signal: controller.signal,
+          });
+          last = res;
+          if (res.status === 404) continue;
+          if (res.status === 401 || res.status === 403) break; // try next key form
+          return res;
+        } catch (err: unknown) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            throw new Error(`LiteLLM request timed out after ${timeoutMs}ms`);
+          }
+          throw err;
+        } finally {
+          clearTimeout(timer);
+        }
       }
     }
     return last as Response;
@@ -178,6 +200,7 @@ export class LiteLLMClient {
       max_tokens?: number;
       tools?: unknown[];
       tool_choice?: 'auto' | 'none' | object;
+      timeoutMs?: number;
     }
   ): Promise<LiteLLMResponse<Record<string, unknown>>> {
     try {
@@ -191,7 +214,9 @@ export class LiteLLMClient {
         payload.tools = options.tools;
         payload.tool_choice = options.tool_choice ?? 'auto';
       }
-      const res = await this.fetchLiteLLM('/chat/completions', 'POST', payload);
+      const res = await this.fetchLiteLLM('/chat/completions', 'POST', payload, {
+        timeoutMs: options?.timeoutMs,
+      });
       if (!res.ok) {
         const errText = await res.text();
         return { success: false, error: `LiteLLM chat error: ${errText.slice(0, 400)}` };

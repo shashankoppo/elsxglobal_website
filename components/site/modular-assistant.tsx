@@ -40,6 +40,7 @@ async function streamAssistantChat(input: {
   history: Msg[];
   sessionId: string | null;
   onProgress?: (label: string) => void;
+  onToken?: (text: string) => void;
 }): Promise<StreamDone> {
   const res = await fetch('/api/assistant/chat/stream', {
     method: 'POST',
@@ -122,17 +123,38 @@ async function streamAssistantChat(input: {
         input.onProgress?.(
           `Tool ${String(data.name || '')} ${data.ok ? 'ok' : 'failed'}`
         );
+      } else if (event === 'token') {
+        const text = String(data.text || data.delta || '').trim();
+        if (text) input.onToken?.(text);
       } else if (event === 'done') {
+        const nested = (data.result as Record<string, unknown> | undefined) || data;
         donePayload = {
-          reply: String(data.reply || '').trim() || 'No reply returned.',
-          providerLive: Boolean(data.providerLive),
-          toolsUsed: Array.isArray(data.toolsUsed) ? data.toolsUsed.map(String) : [],
-          agentId: typeof data.agentId === 'string' ? data.agentId : undefined,
-          sessionId: (data.sessionId as string | null) ?? null,
-          plan: Array.isArray(data.plan) ? data.plan.map(String) : [],
-          groundedSources: Array.isArray(data.groundedSources)
-            ? data.groundedSources.map(String)
-            : [],
+          reply: String(nested.reply || data.reply || '').trim() || 'No reply returned.',
+          providerLive: Boolean(nested.providerLive ?? data.providerLive),
+          toolsUsed: Array.isArray(nested.toolsUsed)
+            ? nested.toolsUsed.map(String)
+            : Array.isArray(data.toolsUsed)
+              ? data.toolsUsed.map(String)
+              : [],
+          agentId: typeof nested.agentId === 'string'
+            ? nested.agentId
+            : typeof data.agentId === 'string'
+              ? data.agentId
+              : undefined,
+          sessionId:
+            (nested.sessionId as string | null | undefined) ??
+            (data.sessionId as string | null | undefined) ??
+            null,
+          plan: Array.isArray(nested.plan)
+            ? nested.plan.map(String)
+            : Array.isArray(data.plan)
+              ? data.plan.map(String)
+              : [],
+          groundedSources: Array.isArray(nested.groundedSources)
+            ? nested.groundedSources.map(String)
+            : Array.isArray(data.groundedSources)
+              ? data.groundedSources.map(String)
+              : [],
         };
       } else if (event === 'error') {
         errorMessage = String(data.message || 'Agent failed');
@@ -205,7 +227,8 @@ export function ModularAssistant({
     setMessages((prev) => [...prev, { role: 'user', text: content }]);
     setInput('');
     setBusy(true);
-    setProgress('Routing specialists…');
+    setProgress('Thinking…');
+    let draftStarted = false;
 
     try {
       const result = await streamAssistantChat({
@@ -214,23 +237,62 @@ export function ModularAssistant({
         history: messages.filter((m) => m.role === 'user' || m.role === 'assistant'),
         sessionId,
         onProgress: setProgress,
+        onToken: (text) => {
+          setProgress('');
+          setMessages((prev) => {
+            if (!draftStarted) {
+              draftStarted = true;
+              return [...prev, { role: 'assistant', text }];
+            }
+            const next = [...prev];
+            const last = next[next.length - 1];
+            if (last?.role === 'assistant') {
+              next[next.length - 1] = { ...last, text };
+              return next;
+            }
+            return [...next, { role: 'assistant', text }];
+          });
+        },
       });
       setLive(result.providerLive);
       if (result.sessionId) setSessionId(result.sessionId);
       if (result.agentId) setLastAgent(result.agentId);
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          text: result.reply,
-          agentId: result.agentId,
-          toolsUsed: result.toolsUsed,
-        },
-      ]);
+      setMessages((prev) => {
+        const next = [...prev];
+        const last = next[next.length - 1];
+        if (last?.role === 'assistant' && draftStarted) {
+          next[next.length - 1] = {
+            ...last,
+            text: result.reply || last.text,
+            agentId: result.agentId,
+            toolsUsed: result.toolsUsed,
+          };
+          return next;
+        }
+        return [
+          ...next,
+          {
+            role: 'assistant',
+            text: result.reply,
+            agentId: result.agentId,
+            toolsUsed: result.toolsUsed,
+          },
+        ];
+      });
     } catch (e: unknown) {
       setLive(false);
       const msg = e instanceof Error ? e.message : 'Assistant failed.';
-      setMessages((prev) => [...prev, { role: 'assistant', text: msg }]);
+      setMessages((prev) => {
+        if (draftStarted) {
+          const next = [...prev];
+          const last = next[next.length - 1];
+          if (last?.role === 'assistant') {
+            next[next.length - 1] = { ...last, text: msg };
+            return next;
+          }
+        }
+        return [...prev, { role: 'assistant', text: msg }];
+      });
     } finally {
       setBusy(false);
       setProgress('');

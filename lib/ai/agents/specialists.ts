@@ -75,9 +75,10 @@ export const SPECIALISTS: SpecialistDef[] = [
     id: 'general',
     label: 'General Agent',
     personas: ['marketing', 'portal', 'admin'],
-    preferredTools: [],
+    // Keep tool surface small — empty preferredTools previously dumped the full persona+MCP set and stalled TTFT.
+    preferredTools: ['search_knowledge', 'get_contact', 'list_public_plans'],
     systemAddon:
-      'You are the General Agent. Route mentally: use tools when facts are needed; stay concise and honest about gaps.',
+      'You are the General Agent. Answer from grounding first; call at most one tool when facts are missing. Stay concise. Never invent capacity or certifications.',
   },
 ];
 

@@ -9,6 +9,7 @@ import {
 import { cn } from '@/lib/utils';
 import { VaultHostLogo } from '@/components/ui/logo';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { NavAuthCta } from '@/components/navigation/nav-auth-cta';
 import { VAULTHOST_MENU } from '@/lib/nav-config';
 
 export function VaultHostNavbar() {
@@ -181,9 +182,7 @@ export function VaultHostNavbar() {
               <span className="v4-readout text-[10px] text-good uppercase tracking-widest">Operational</span>
             </div>
             <ThemeToggle />
-            <Link href="/portal/login" className="text-sm font-medium text-text-secondary-v4 hover:text-text-primary-v4 transition-colors whitespace-nowrap">
-              Sign in
-            </Link>
+            <NavAuthCta variant="desktop" />
             <Link href="/vaulthost/pricing" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-btn v4-btn-primary text-sm">
               <ShoppingCart className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Plans</span>
@@ -220,20 +219,7 @@ export function VaultHostNavbar() {
 
             <div className="px-4 py-5 space-y-4">
               <div className="grid grid-cols-2 gap-2">
-                <Link
-                  href="/portal/login"
-                  className="text-center px-3 py-3 rounded-xl text-sm font-bold"
-                  style={{ background: 'hsl(var(--v4-signal))', color: 'hsl(215,35%,6%)' }}
-                >
-                  Sign in
-                </Link>
-                <Link
-                  href="/portal/signup"
-                  className="text-center px-3 py-3 rounded-xl text-sm font-semibold"
-                  style={{ background: 'hsl(215,25%,13%)', border: '1px solid hsl(215,18%,22%)', color: 'hsl(210,20%,88%)' }}
-                >
-                  Create account
-                </Link>
+                <NavAuthCta variant="mobile-grid" />
               </div>
               {/* Domain search */}
               <form onSubmit={handleDomainSearch}>

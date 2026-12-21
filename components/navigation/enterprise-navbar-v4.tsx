@@ -9,6 +9,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/ui/logo';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { NavAuthCta } from '@/components/navigation/nav-auth-cta';
 import { NAV_PILLARS } from '@/lib/nav-config';
 
 export function EnterpriseNavbarV4() {
@@ -164,9 +165,7 @@ export function EnterpriseNavbarV4() {
               <kbd className="hidden 2xl:inline-flex items-center rounded border border-hairline px-1 py-0.5 text-[10px] v4-readout">{isMac ? '⌘' : 'Ctrl'}K</kbd>
             </button>
             <ThemeToggle />
-            <Link href="/portal/login" className="text-sm font-medium text-text-secondary-v4 hover:text-text-primary-v4 transition-colors v4-focus-ring rounded-chip px-2 whitespace-nowrap">
-              Sign in
-            </Link>
+            <NavAuthCta variant="desktop" />
             <Link
               href="/vaulthost"
               className="inline-flex items-center gap-1 px-3 py-2 rounded-btn v4-btn-primary text-sm v4-focus-ring whitespace-nowrap"
@@ -273,21 +272,8 @@ export function EnterpriseNavbarV4() {
               {/* Divider */}
               <div className="my-4 h-px" style={{ background: 'hsl(215,18%,18%)' }} />
 
-              {/* Auth CTAs */}
-              <Link
-                href="/portal/login"
-                className="block px-4 py-3.5 text-sm font-semibold rounded-xl transition-colors"
-                style={{ color: 'hsl(215,14%,78%)' }}
-              >
-                Sign in
-              </Link>
-              <Link
-                href="/portal/signup"
-                className="block px-4 py-3.5 text-sm font-semibold rounded-xl transition-colors"
-                style={{ color: 'hsl(215,14%,78%)' }}
-              >
-                Create account
-              </Link>
+              {/* Auth CTAs — session-aware */}
+              <NavAuthCta variant="mobile" />
               <Link
                 href="/vaulthost"
                 className="flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl text-sm font-bold mt-2"

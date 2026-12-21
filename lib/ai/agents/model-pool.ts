@@ -1,3 +1,4 @@
+import { createClient } from '@supabase/supabase-js';
 import { LiteLLMClient } from '@/lib/ai/litellm';
 import { AGENT_MODEL_POOL, circuitAllows } from './capacity';
 
@@ -9,7 +10,10 @@ const CHAT_BOOST =
   /gpt-4o-mini|gemini-2\.0-flash|gemini-flash|claude-3-haiku|claude-haiku|grok-.*fast|grok-code|llama-3|mistral|gpt-4o(?!-mini)|claude-3-5|grok-4/i;
 
 let cachedLive: { at: number; ids: string[] } | null = null;
-const CACHE_MS = 60_000;
+/** Longer cache — avoid /models on every cold turn. */
+const CACHE_MS = Math.max(60_000, Number(process.env.AGENT_MODEL_CACHE_MS || 300_000) || 300_000);
+/** Chat hot path only tries a few models so timeouts don't stack. */
+const MAX_CHAT_ATTEMPTS = Math.max(1, Math.min(4, Number(process.env.AGENT_MODEL_ATTEMPTS || 2) || 2));
 
 export function isLikelyChatModel(modelId: string): boolean {
   const id = String(modelId || '').trim();
@@ -27,33 +31,63 @@ function rankChatModels(ids: string[]): string[] {
   });
 }
 
+async function loadInventoryFromDb(): Promise<string[]> {
+  try {
+    const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!supabaseUrl || !key) return [];
+    const supabase = createClient(supabaseUrl, key);
+    const { data } = await supabase
+      .from('cloud_ai_providers')
+      .select('default_model, provider_name, status')
+      .eq('tenant_id', 'platform')
+      .in('status', ['operational', 'active'])
+      .limit(40);
+    if (!data?.length) return [];
+    return rankChatModels(
+      data
+        .map((r) => String(r.default_model || r.provider_name || '').trim())
+        .filter(isLikelyChatModel)
+    );
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Build a chat model attempt list from live LiteLLM /models (cached 60s),
- * falling back to the static pool only when discovery fails.
+ * Build a short chat model attempt list:
+ * 1) preferred · 2) synced DB inventory · 3) cached LiteLLM /models · 4) static pool
+ * Caps attempts so one dead model cannot burn 60s+.
  */
 export async function resolveLiveModelPool(preferred?: string): Promise<string[]> {
-  const primary = String(preferred || '').trim();
+  const primary = String(preferred || process.env.AGENT_PRIMARY_MODEL || '').trim();
   let live: string[] = [];
 
   if (cachedLive && Date.now() - cachedLive.at < CACHE_MS) {
     live = cachedLive.ids;
   } else {
-    try {
-      const client = new LiteLLMClient();
-      const res = await client.listModels();
-      if (res.success && Array.isArray(res.data) && res.data.length) {
-        live = rankChatModels(
-          res.data
-            .map((m) => String(m.id || '').trim())
-            .filter(isLikelyChatModel)
-        ).slice(0, 12);
-        cachedLive = { at: Date.now(), ids: live };
+    const fromDb = await loadInventoryFromDb();
+    if (fromDb.length) {
+      live = fromDb.slice(0, 12);
+      cachedLive = { at: Date.now(), ids: live };
+    } else {
+      try {
+        const client = new LiteLLMClient();
+        const res = await client.listModels();
+        if (res.success && Array.isArray(res.data) && res.data.length) {
+          live = rankChatModels(
+            res.data
+              .map((m) => String(m.id || '').trim())
+              .filter(isLikelyChatModel)
+          ).slice(0, 12);
+          cachedLive = { at: Date.now(), ids: live };
+        }
+      } catch (e: unknown) {
+        console.warn(
+          '[agent.model-pool] live discovery failed',
+          e instanceof Error ? e.message.slice(0, 160) : e
+        );
       }
-    } catch (e: unknown) {
-      console.warn(
-        '[agent.model-pool] live discovery failed',
-        e instanceof Error ? e.message.slice(0, 160) : e
-      );
     }
   }
 
@@ -66,7 +100,8 @@ export async function resolveLiveModelPool(preferred?: string): Promise<string[]
 
   const unique = [...new Set(merged.map((m) => m.trim()).filter(Boolean))];
   const allowed = unique.filter((m) => circuitAllows(`model:${m}`));
-  return allowed.length ? allowed : unique.slice(0, 8);
+  const pool = allowed.length ? allowed : unique;
+  return pool.slice(0, MAX_CHAT_ATTEMPTS);
 }
 
 /** Public-safe offline copy — never append LiteLLM JSON, circuit maps, or hostnames. */

@@ -25,8 +25,19 @@ import { specialistFor } from './specialists';
 import { buildToolPlane, executeToolsParallel } from './tool-plane';
 import type { AgentRuntimeInput, AgentTurnResult } from './types';
 
-const MAX_TOOL_ROUNDS = 6;
 const MAX_HISTORY = 24;
+
+function maxToolRounds(persona: AgentRuntimeInput['persona']): number {
+  if (persona === 'marketing') return 2;
+  if (persona === 'portal') return 3;
+  return Math.max(2, Math.min(6, Number(process.env.AGENT_MAX_TOOL_ROUNDS || 4) || 4));
+}
+
+function failFastTimeoutMs(attemptIndex: number): number {
+  const primary = Number(process.env.AGENT_CHAT_TIMEOUT_MS || 28_000) || 28_000;
+  const failfast = Number(process.env.AGENT_MODEL_FAILFAST_MS || 12_000) || 12_000;
+  return attemptIndex === 0 ? primary : Math.min(primary, failfast);
+}
 
 function offlineReply(isAdmin: boolean): string {
   const tip = publicOfflineAssistantReply({ isAdmin });
@@ -136,20 +147,23 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
     let usedModel: string | null = null;
     let lastError = '';
     let reply = '';
+    const roundsCap = maxToolRounds(persona);
 
     if (models.length === 0) {
       reply = offlineReply(ctx.isAdmin || persona === 'admin');
     }
 
-    for (const model of models) {
+    for (let mi = 0; mi < models.length; mi++) {
+      const model = models[mi];
       if (!circuitAllows(`model:${model}`)) continue;
 
-      for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+      for (let round = 0; round < roundsCap; round++) {
         const res = await litellm.chatRaw(model, messages, {
           tools: toolPlane.definitions.length ? toolPlane.definitions : undefined,
           tool_choice: toolPlane.definitions.length ? 'auto' : 'none',
           temperature: 0.3,
-          max_tokens: 1400,
+          max_tokens: persona === 'marketing' ? 800 : 1200,
+          timeoutMs: failFastTimeoutMs(mi),
         });
 
         if (!res.success || !res.data) {
@@ -213,34 +227,6 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
       reply = offlineReply(ctx.isAdmin || persona === 'admin');
     }
 
-    const sessionId = await ensureAssistantSession({
-      supabaseAdmin: ctx.supabaseAdmin,
-      sessionId: input.sessionId,
-      userId: ctx.userId,
-      persona,
-      agentRoute: routed.agentId,
-    });
-
-    if (sessionId) {
-      await appendAssistantMessages({
-        supabaseAdmin: ctx.supabaseAdmin,
-        sessionId,
-        userMessage: input.userMessage,
-        assistantReply: reply,
-        agentId: routed.agentId,
-        toolsUsed,
-        model: usedModel,
-      });
-    }
-
-    await maybePersistMemoryFacts({
-      supabaseAdmin: ctx.supabaseAdmin,
-      userId: ctx.userId,
-      persona,
-      sessionId,
-      userMessage: input.userMessage,
-    });
-
     const result: AgentTurnResult = {
       reply,
       messages: [...messages, { role: 'assistant', content: reply }],
@@ -250,12 +236,50 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
       persona,
       requestId: ctx.requestId,
       agentId: routed.agentId,
-      sessionId,
+      sessionId: input.sessionId || null,
       plan: routed.plan,
       groundedSources,
     };
 
+    // Emit answer first — persistence must not block the user-visible reply.
     await emit({ type: 'done', result });
+
+    void (async () => {
+      try {
+        const sessionId = await ensureAssistantSession({
+          supabaseAdmin: ctx.supabaseAdmin,
+          sessionId: input.sessionId,
+          userId: ctx.userId,
+          persona,
+          agentRoute: routed.agentId,
+        });
+        result.sessionId = sessionId;
+        if (sessionId) {
+          await appendAssistantMessages({
+            supabaseAdmin: ctx.supabaseAdmin,
+            sessionId,
+            userMessage: input.userMessage,
+            assistantReply: reply,
+            agentId: routed.agentId,
+            toolsUsed,
+            model: usedModel,
+          });
+        }
+        await maybePersistMemoryFacts({
+          supabaseAdmin: ctx.supabaseAdmin,
+          userId: ctx.userId,
+          persona,
+          sessionId,
+          userMessage: input.userMessage,
+        });
+      } catch (e: unknown) {
+        console.warn(
+          '[agent.runtime] session persist failed',
+          e instanceof Error ? e.message.slice(0, 160) : e
+        );
+      }
+    })();
+
     return result;
   });
 }

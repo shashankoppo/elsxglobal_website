@@ -2443,7 +2443,16 @@ export async function POST(request: Request) {
       }
       const safe: Record<string, unknown> = {};
       if (typeof (updates as { status?: unknown }).status === 'string') {
-        safe.status = (updates as { status: string }).status;
+        let nextStatus = String((updates as { status: string }).status).trim().toLowerCase();
+        // Map console verbs onto cloud_ai_providers CHECK vocabulary.
+        if (resource === 'ai_providers') {
+          if (nextStatus === 'active' || nextStatus === 'running' || nextStatus === 'ready') {
+            nextStatus = 'operational';
+          } else if (nextStatus === 'suspended' || nextStatus === 'paused' || nextStatus === 'stopped') {
+            nextStatus = 'maintenance';
+          }
+        }
+        safe.status = nextStatus;
       }
       if (Object.keys(safe).length === 0) {
         return NextResponse.json({ error: 'No allowed fields to update' }, { status: 400 });
@@ -3245,6 +3254,8 @@ export async function POST(request: Request) {
         });
       }
       let synced = 0;
+      let failed = 0;
+      let lastWriteError = '';
       for (const model of modelsRes.data.slice(0, 80)) {
         const modelId = String(model.id || '').trim();
         if (!modelId) continue;
@@ -3258,25 +3269,32 @@ export async function POST(request: Request) {
           rate_limit_tpm: 'proxy',
           rate_limit_rpm: 'proxy',
           api_key_masked: 'sk-••••platform',
-          status: 'active',
+          // Canonical CHECK value (also accept active after widen migration).
+          status: 'operational',
           updated_at: new Date().toISOString(),
         };
         const { error } = await supabaseAdmin
           .from('cloud_ai_providers')
           .upsert(row, { onConflict: 'tenant_id,provider_id' });
         if (!error) synced += 1;
+        else {
+          failed += 1;
+          lastWriteError = error.message || 'write failed';
+        }
       }
-      // Normalize legacy inventory rows that used status=operational (UI Active counter).
-      await supabaseAdmin
-        .from('cloud_ai_providers')
-        .update({ status: 'active', updated_at: new Date().toISOString() })
-        .eq('status', 'operational');
 
-      await logActivity('litellm', `Synced ${synced} model(s) into cloud_ai_providers`, { synced });
-      return NextResponse.json({
-        ok: true,
+      await logActivity('litellm', `Synced ${synced} model(s) into cloud_ai_providers`, {
         synced,
-        message: `Synced ${synced} LiteLLM model(s) into platform inventory.`,
+        failed,
+      });
+      return NextResponse.json({
+        ok: synced > 0 || failed === 0,
+        synced,
+        failed,
+        message:
+          failed > 0 && synced === 0
+            ? `Inventory write failed (${failed}). ${lastWriteError || 'Check cloud_ai_providers status constraint.'}`
+            : `Synced ${synced} LiteLLM model(s) into platform inventory${failed ? ` (${failed} failed)` : ''}.`,
         probe,
       });
     }

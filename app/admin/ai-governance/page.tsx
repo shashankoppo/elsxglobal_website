@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAdmin } from '../layout-client';
 import { CloudResourceConsole } from '../components/cloud-resource-console';
 import { adminFetch } from '../components/admin-fetch';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { ConsolePageHeader, ConsoleChip } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleTabs } from '@/components/console/ConsoleKit';
+import { KB_ARTICLES } from '@/app/(vaulthost)/vaulthost/kb/kb-data';
 
 type ProbeHealth = {
   ok?: boolean;
@@ -20,13 +21,49 @@ type ProbeHealth = {
   modelsSample?: string[];
 };
 
+type SopRow = {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  summary?: string;
+  kb_slug?: string | null;
+  status?: string;
+};
+
+type TabId = 'control' | 'inventory' | 'related';
+
+const AI_SCHEMA = [
+  { column: 'id', type: 'uuid', note: 'Primary key' },
+  { column: 'tenant_id', type: 'text', note: 'platform for synced LiteLLM models' },
+  { column: 'provider_id', type: 'text', note: 'Unique with tenant — litellm:{model}' },
+  { column: 'provider_name', type: 'text', note: 'Display / model id' },
+  { column: 'default_model', type: 'text', note: 'Routed model id' },
+  { column: 'status', type: 'text', note: 'operational · maintenance · degraded · active · suspended' },
+  { column: 'api_key_masked', type: 'text', note: 'Never stores raw secrets' },
+  { column: 'spend_limit_usd / spend_current_usd', type: 'numeric', note: 'Budget counters' },
+];
+
 export default function AdminAiGovernancePage() {
   const context = useAdmin();
+  const [tab, setTab] = useState<TabId>('inventory');
   const [health, setHealth] = useState<ProbeHealth | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncNote, setSyncNote] = useState('');
+  const [sops, setSops] = useState<SopRow[]>([]);
+  const [sopsLoading, setSopsLoading] = useState(false);
+
+  const kbHits = useMemo(
+    () =>
+      KB_ARTICLES.filter(
+        (a) =>
+          a.category === 'ai-gateway' ||
+          /ai|llm|gateway|sop|knowledge/i.test(`${a.title} ${a.tags.join(' ')} ${a.slug}`)
+      ).slice(0, 12),
+    []
+  );
 
   const probe = useCallback(async () => {
     setBusy(true);
@@ -66,6 +103,7 @@ export default function AdminAiGovernancePage() {
       if (json.probe) setHealth(json.probe);
       if (json.ok) {
         context?.showToast?.('success', json.message || `Synced ${json.synced || 0} models`);
+        setTab('inventory');
         await probe();
       } else {
         context?.showToast?.('error', json.message || 'Sync failed');
@@ -77,9 +115,32 @@ export default function AdminAiGovernancePage() {
     setSyncBusy(false);
   }, [context, probe]);
 
+  const loadSops = useCallback(async () => {
+    setSopsLoading(true);
+    try {
+      const res = await fetch('/api/platform/sops?status=all&audience=all&steps=0');
+      const json = await res.json().catch(() => ({}));
+      const rows: SopRow[] = json.data?.sops || json.sops || [];
+      setSops(
+        rows.filter(
+          (s) =>
+            s.category === 'ai' ||
+            /ai|llm|gateway|litellm|agent/i.test(`${s.title} ${s.slug} ${s.summary || ''}`)
+        )
+      );
+    } catch {
+      setSops([]);
+    }
+    setSopsLoading(false);
+  }, []);
+
   useEffect(() => {
     void probe();
   }, [probe]);
+
+  useEffect(() => {
+    if (tab === 'related') void loadSops();
+  }, [tab, loadSops]);
 
   if (!context) return null;
 
@@ -91,7 +152,7 @@ export default function AdminAiGovernancePage() {
     <div className="space-y-4 px-4 sm:px-5 pt-4 pb-8">
       <ConsolePageHeader
         title="AI Gateway"
-        description="Probe LiteLLM, sync inventory, manage providers. Empty means empty."
+        description="LiteLLM control plane, model inventory, SOPs, and KB — wired to live tables, not demos."
         breadcrumbs={[
           { href: '/admin/overview/', label: 'Admin' },
           { label: 'AI Gateway' },
@@ -128,65 +189,173 @@ export default function AdminAiGovernancePage() {
         ]}
       />
 
-      <div className="console-panel p-3 space-y-3">
-        <div>
-          <p className="text-[13px] font-medium text-text-primary-v4">LiteLLM control plane</p>
-          <p className="text-[12px] text-text-muted-v4 mt-1 leading-relaxed">
-            Probe runs <span className="console-mono">GET /v1/models</span>. HTTP 401 is a master-key mismatch,
-            not an outage. Fix under Provisioning, then Sync.
-          </p>
-        </div>
+      <ConsoleTabs
+        items={[
+          { label: 'Inventory', active: tab === 'inventory', onClick: () => setTab('inventory') },
+          { label: 'Control plane', active: tab === 'control', onClick: () => setTab('control') },
+          { label: 'SOPs · KB · Schema', active: tab === 'related', onClick: () => setTab('related') },
+        ]}
+      />
 
-        {health ? (
-          <div
-            className="console-probe"
-            data-tone={healthy ? 'good' : authBroken ? 'warn' : 'bad'}
-          >
-            <p>
-              configured={String(health.configured)} · reachable={String(health.reachable)} · authenticated=
-              {String(health.authenticated ?? health.ok)} · ok={String(health.ok)}
-              {health.statusCode != null ? ` · HTTP ${health.statusCode}` : ''}
-              {health.latencyMs != null ? ` · ${health.latencyMs}ms` : ''}
+      {tab === 'control' ? (
+        <div className="console-panel p-3 space-y-3">
+          <div>
+            <p className="text-[13px] font-medium text-text-primary-v4">LiteLLM control plane</p>
+            <p className="text-[12px] text-text-muted-v4 mt-1 leading-relaxed">
+              Probe runs <span className="console-mono">GET /v1/models</span>. HTTP 401 is a master-key mismatch,
+              not an outage. Fix under Provisioning, then Sync. Status writes use{' '}
+              <span className="console-mono">operational</span> / <span className="console-mono">maintenance</span>{' '}
+              (Play / Pause) — matching the table CHECK.
             </p>
-            {health.message ? (
-              <p className="mt-1 whitespace-pre-wrap font-sans text-[12px] leading-relaxed opacity-90">
-                {health.message}
-              </p>
-            ) : null}
           </div>
-        ) : null}
 
-        {authBroken ? (
-          <p className="text-[12px] text-warn">
-            Next:{' '}
-            <Link href="/admin/settings-provisioning/" className="underline text-signal">
-              Settings → Provisioning
-            </Link>
-            {' '}→ paste the resolved LiteLLM master key → Save → Probe again.
-          </p>
-        ) : null}
+          {health ? (
+            <div className="console-probe" data-tone={healthy ? 'good' : authBroken ? 'warn' : 'bad'}>
+              <p>
+                configured={String(health.configured)} · reachable={String(health.reachable)} · authenticated=
+                {String(health.authenticated ?? health.ok)} · ok={String(health.ok)}
+                {health.statusCode != null ? ` · HTTP ${health.statusCode}` : ''}
+                {health.latencyMs != null ? ` · ${health.latencyMs}ms` : ''}
+              </p>
+              {health.message ? (
+                <p className="mt-1 whitespace-pre-wrap font-sans text-[12px] leading-relaxed opacity-90">
+                  {health.message}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4 mb-1.5">
-            Models from proxy
-          </p>
-          {modelList.length === 0 ? (
-            <p className="text-[12px] text-text-muted-v4">
-              None listed — authenticate, then Sync to fill inventory below.
+          {authBroken ? (
+            <p className="text-[12px] text-warn">
+              Next:{' '}
+              <Link href="/admin/settings-provisioning/" className="underline text-signal">
+                Settings → Provisioning
+              </Link>
+              {' '}→ paste the resolved LiteLLM master key → Save → Probe again.
             </p>
-          ) : (
-            <ul className="console-mono max-h-36 overflow-auto space-y-0.5 text-text-secondary-v4">
-              {modelList.slice(0, 40).map((m) => (
-                <li key={m}>{m}</li>
-              ))}
-              {modelList.length > 40 ? <li>…+{modelList.length - 40} more</li> : null}
-            </ul>
-          )}
-          {syncNote ? <p className="text-[11px] text-text-muted-v4 mt-2">{syncNote}</p> : null}
-        </div>
-      </div>
+          ) : null}
 
-      <CloudResourceConsole kind="ai_providers" showToast={context.showToast} />
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4 mb-1.5">
+              Models from proxy
+            </p>
+            {modelList.length === 0 ? (
+              <p className="text-[12px] text-text-muted-v4">
+                None listed — authenticate, then Sync to fill inventory.
+              </p>
+            ) : (
+              <ul className="console-mono max-h-36 overflow-auto space-y-0.5 text-text-secondary-v4">
+                {modelList.slice(0, 40).map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+                {modelList.length > 40 ? <li>…+{modelList.length - 40} more</li> : null}
+              </ul>
+            )}
+            {syncNote ? <p className="text-[11px] text-text-muted-v4 mt-2">{syncNote}</p> : null}
+          </div>
+        </div>
+      ) : null}
+
+      {tab === 'inventory' ? (
+        <CloudResourceConsole kind="ai_providers" showToast={context.showToast} />
+      ) : null}
+
+      {tab === 'related' ? (
+        <div className="space-y-4">
+          <div className="console-split">
+            <div className="console-panel p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[13px] font-semibold text-text-primary-v4">SOPs (AI / agent)</p>
+                <Link href="/admin/sops/" className="text-[11px] text-signal hover:underline">
+                  Open SOP desk →
+                </Link>
+              </div>
+              {sopsLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin text-text-muted-v4" />
+              ) : sops.length === 0 ? (
+                <p className="text-[12px] text-text-muted-v4">
+                  No AI-tagged SOPs in <span className="console-mono">platform_sops</span> yet. Sync registry
+                  from the SOP desk, or create category=ai.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {sops.map((s) => (
+                    <li key={s.id} className="border-b border-hairline pb-2 last:border-0">
+                      <p className="text-[12.5px] font-medium text-text-primary-v4">{s.title}</p>
+                      <p className="console-mono text-[10px] text-text-muted-v4">{s.slug}</p>
+                      {s.summary ? (
+                        <p className="text-[11.5px] text-text-muted-v4 mt-0.5 leading-snug">{s.summary}</p>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2 mt-1 text-[11px]">
+                        <ConsoleChip>{s.category}</ConsoleChip>
+                        {s.kb_slug ? (
+                          <Link href={`/vaulthost/kb/${s.kb_slug}`} className="text-signal hover:underline">
+                            KB · {s.kb_slug}
+                          </Link>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="console-panel p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[13px] font-semibold text-text-primary-v4">Knowledge (KB)</p>
+                <Link href="/vaulthost/kb?q=ai+gateway" className="text-[11px] text-signal hover:underline">
+                  Browse KB →
+                </Link>
+              </div>
+              <ul className="space-y-2">
+                {kbHits.map((a) => (
+                  <li key={a.slug}>
+                    <Link href={`/vaulthost/kb/${a.slug}`} className="text-[12.5px] font-medium text-signal hover:underline">
+                      {a.title}
+                    </Link>
+                    <p className="text-[11px] text-text-muted-v4 mt-0.5 leading-snug">{a.excerpt}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <div className="console-panel p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[13px] font-semibold text-text-primary-v4">
+                Schema · <span className="console-mono font-normal">cloud_ai_providers</span>
+              </p>
+              <Link href="/admin/databases/" className="text-[11px] text-signal hover:underline">
+                Managed DB inventory →
+              </Link>
+            </div>
+            <div className="console-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Column</th>
+                    <th>Type</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {AI_SCHEMA.map((row) => (
+                    <tr key={row.column}>
+                      <td className="console-mono text-text-primary-v4">{row.column}</td>
+                      <td className="console-mono">{row.type}</td>
+                      <td className="text-[12px]">{row.note}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-[11px] text-text-muted-v4">
+              Play maps to <span className="console-mono">operational</span>; Pause maps to{' '}
+              <span className="console-mono">maintenance</span>. Click any inventory row for live field detail.
+            </p>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

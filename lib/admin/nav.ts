@@ -98,7 +98,12 @@ export const ADMIN_NAV: AdminNavSection[] = [
   {
     title: 'AI & Security',
     items: [
-      { id: 'ai-governance', href: '/admin/ai-governance/', label: 'AI Gateway', manages: 'Inventory of AI gateway providers' },
+      {
+        id: 'ai-governance',
+        href: '/admin/ai-governance/',
+        label: 'AI Gateway',
+        manages: 'LiteLLM probe, model inventory, linked SOPs / KB / schema',
+      },
       {
         id: 'analytics',
         href: '/admin/analytics/',

@@ -80,11 +80,11 @@ export class LiteLLMClient {
     this.configLoaded = true;
   }
 
-  private async resolvedEndpoint(): Promise<{ baseUrl: string; masterKey: string }> {
+  private async resolvedEndpoint(): Promise<{ baseUrl: string; masterKeys: string[] }> {
     await this.loadProvisioningConfig();
     const resolved = resolveLiteLLMConfig(this.config);
     const baseUrl = resolved.baseUrl || 'http://localhost:4000';
-    const masterKey = resolved.masterKey;
+    const masterKey = normalizeLiteLLMMasterKey(resolved.masterKey);
     if (!masterKey) {
       throw new Error(
         resolved.issues[0] ||
@@ -94,39 +94,43 @@ export class LiteLLMClient {
     if (looksLikeUnsubstitutedTemplate(masterKey)) {
       throw new Error('LiteLLM master key looks like an unsubstituted Coolify ${VAR} template.');
     }
+    const keys = masterKey.startsWith('sk-') ? [masterKey] : [masterKey, `sk-${masterKey}`];
     return {
       baseUrl: normalizeLiteLLMBaseUrl(baseUrl),
-      masterKey: normalizeLiteLLMMasterKey(masterKey),
+      masterKeys: keys,
     };
   }
 
   /**
    * Sends an authenticated request to LiteLLM server using the master key.
    * Tries /v1-prefixed paths when a bare OpenAI path returns 404.
+   * Retries with sk- prefix if the first key form returns 401.
    */
   private async fetchLiteLLM(endpoint: string, method: string = 'GET', body?: any): Promise<Response> {
-    const { baseUrl, masterKey } = await this.resolvedEndpoint();
+    const { baseUrl, masterKeys } = await this.resolvedEndpoint();
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-    const candidates =
+    const pathCandidates =
       cleanEndpoint.startsWith('/v1/') || cleanEndpoint === '/health' || cleanEndpoint.startsWith('/health/')
         ? [cleanEndpoint]
         : [cleanEndpoint.startsWith('/v1') ? cleanEndpoint : `/v1${cleanEndpoint}`, cleanEndpoint];
 
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      Authorization: `Bearer ${masterKey}`,
-    };
-
     let last: Response | null = null;
-    for (const path of candidates) {
-      const res = await fetch(`${baseUrl}${path}`, {
-        method,
-        headers,
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      last = res;
-      if (res.status !== 404) return res;
+    for (const key of masterKeys) {
+      for (const path of pathCandidates) {
+        const res = await fetch(`${baseUrl}${path}`, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            Authorization: `Bearer ${key}`,
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        last = res;
+        if (res.status === 404) continue;
+        if (res.status === 401 || res.status === 403) break; // try next key form
+        return res;
+      }
     }
     return last as Response;
   }

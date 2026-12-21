@@ -97,6 +97,8 @@ export type LiteLLMProbeResult = {
   latencyMs: number;
   message: string;
   modelsSample?: string[];
+  /** Present when auth only succeeded after prepending sk- — caller should persist this. */
+  suggestedMasterKey?: string;
 };
 
 /**
@@ -157,69 +159,97 @@ export async function probeLiteLLM(
   }
 
   const modelPaths = ['/v1/models', '/models'];
+  // Coolify often stores LITELLM_MASTER_KEY=sk-${SERVICE_PASSWORD_…}. Pasting only the
+  // password half (no sk-) causes exact-match 401 — try both forms.
+  const keyCandidates = Array.from(
+    new Set(
+      [
+        resolved.masterKey,
+        resolved.masterKey.startsWith('sk-') ? '' : `sk-${resolved.masterKey}`,
+      ].filter(Boolean)
+    )
+  );
+
   let authStatus = 0;
   let modelsSample: string[] = [];
   let lastAuthErr = '';
+  let workingKey = '';
 
-  for (const path of modelPaths) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      const res = await fetch(`${resolved.baseUrl}${path}`, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${resolved.masterKey}`,
-        },
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      reachable = true;
-      authStatus = res.status;
-      statusCode = res.status;
+  outer: for (const key of keyCandidates) {
+    for (const path of modelPaths) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        const res = await fetch(`${resolved.baseUrl}${path}`, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${key}`,
+          },
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        reachable = true;
+        authStatus = res.status;
+        statusCode = res.status;
 
-      if (res.ok) {
-        const json = await res.json().catch(() => ({}));
-        const rawList: unknown[] = Array.isArray(json)
-          ? json
-          : Array.isArray((json as { data?: unknown[] }).data)
-            ? ((json as { data: unknown[] }).data)
-            : [];
-        modelsSample = rawList
-          .map((m) => {
-            if (typeof m === 'string') return m;
-            if (m && typeof m === 'object' && 'id' in m) return String((m as { id: unknown }).id || '');
-            return '';
-          })
-          .filter(Boolean)
-          .slice(0, 12);
+        if (res.ok) {
+          const json = await res.json().catch(() => ({}));
+          const rawList: unknown[] = Array.isArray(json)
+            ? json
+            : Array.isArray((json as { data?: unknown[] }).data)
+              ? (json as { data: unknown[] }).data
+              : [];
+          modelsSample = rawList
+            .map((m) => {
+              if (typeof m === 'string') return m;
+              if (m && typeof m === 'object' && 'id' in m) return String((m as { id: unknown }).id || '');
+              return '';
+            })
+            .filter(Boolean)
+            .slice(0, 12);
 
-        return {
-          ok: true,
-          configured: true,
-          reachable: true,
-          authenticated: true,
-          statusCode: res.status,
-          latencyMs: Date.now() - start,
-          message: `LiteLLM authenticated via ${path} (${modelsSample.length} model id(s) sample). key=${resolved.source.key} url=${resolved.source.url}`,
-          modelsSample,
-        };
+          workingKey = key;
+          const usedSkPrefix = key !== resolved.masterKey && key.startsWith('sk-');
+          return {
+            ok: true,
+            configured: true,
+            reachable: true,
+            authenticated: true,
+            statusCode: res.status,
+            latencyMs: Date.now() - start,
+            message:
+              `LiteLLM authenticated via ${path} (${modelsSample.length} model id(s) sample). ` +
+              `key=${resolved.source.key} url=${resolved.source.url}` +
+              (usedSkPrefix
+                ? '. NOTE: key worked only with sk- prefix — re-Save Provisioning as sk-<your-secret> so chat/completions match.'
+                : ''),
+            modelsSample,
+            suggestedMasterKey: usedSkPrefix ? key : undefined,
+          };
+        }
+
+        lastAuthErr = `HTTP ${res.status} from ${path}`;
+        if (res.status === 401 || res.status === 403) {
+          // try next key candidate
+          continue outer;
+        }
+      } catch (err: unknown) {
+        const e = err as { name?: string; message?: string; cause?: { code?: string; message?: string } };
+        lastAuthErr =
+          e?.name === 'AbortError'
+            ? 'timeout'
+            : [e?.message, e?.cause?.code, e?.cause?.message].filter(Boolean).join(' — ');
       }
-
-      lastAuthErr = `HTTP ${res.status} from ${path}`;
-      if (res.status === 401 || res.status === 403) {
-        break;
-      }
-    } catch (err: unknown) {
-      const e = err as { name?: string; message?: string; cause?: { code?: string; message?: string } };
-      lastAuthErr =
-        e?.name === 'AbortError'
-          ? 'timeout'
-          : [e?.message, e?.cause?.code, e?.cause?.message].filter(Boolean).join(' — ');
     }
   }
 
+  void workingKey;
+
   if (authStatus === 401 || authStatus === 403) {
+    const missingSkHint = !resolved.masterKey.startsWith('sk-')
+      ? ` Your saved key has no sk- prefix. If Coolify set LITELLM_MASTER_KEY=sk-\${SERVICE_PASSWORD_…}, paste sk-${resolved.masterKey.slice(0, 6)}… (full sk- + secret), Save, Probe.`
+      : '';
     return {
       ok: false,
       configured: true,
@@ -229,8 +259,8 @@ export async function probeLiteLLM(
       latencyMs: Date.now() - start,
       message:
         `LiteLLM reachable but master key rejected (HTTP ${authStatus}). ` +
-        `Open the LiteLLM Coolify project → Environment → copy the resolved LITELLM_MASTER_KEY / UI master key, ` +
-        `paste into Admin → Provisioning (not a \${VAR} template), Save, then Probe again.`,
+        `Copy the exact resolved LITELLM_MASTER_KEY from the LiteLLM Coolify project (must match character-for-character).` +
+        missingSkHint,
     };
   }
 

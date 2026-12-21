@@ -458,7 +458,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
             <div>
               <h3 className="font-medium text-[13px]">AI Gateway (LiteLLM)</h3>
               <p className="text-[11px] text-muted-foreground">
-                Same-server Coolify: prefer Docker DNS (http://litellm-container:4000) over public HTTPS. Paste the resolved master key value — not an unsubstituted Coolify template.
+                Paste the exact Coolify LITELLM_MASTER_KEY (usually starts with sk-). If Coolify generated sk- + a random password, include the sk- prefix — the password alone returns HTTP 401. Same-server Docker DNS (http://litellm-container:4000) also works.
               </p>
             </div>
           </div>

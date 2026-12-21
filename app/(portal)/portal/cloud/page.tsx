@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Zap, HardDrive, Database, Globe, Bot, Lock, Layers, Loader2, Server, Box,
 } from 'lucide-react';
+import { ConsolePageHeader, ConsoleChip } from '@/components/console/ConsolePageHeader';
 
 const CLOUD_SERVICES = [
   { id: 'workers', title: 'Edge Workers', desc: 'Serverless V8 isolates at the edge.', icon: Zap, href: '/portal/cloud/workers', api: '/api/cloud/workers', listKey: 'workers', badge: 'Compute' },
@@ -56,38 +57,63 @@ export default function CloudOverviewPage() {
     };
   }, []);
 
+  const total = useMemo(
+    () => Object.values(counts).reduce((a, b) => a + (Number(b) || 0), 0),
+    [counts]
+  );
+  const provisioned = useMemo(
+    () => Object.values(counts).filter((n) => Number(n) > 0).length,
+    [counts]
+  );
+
   return (
-    <div className="space-y-8">
-      <div className="rounded-2xl border border-border bg-gradient-to-br from-muted/30 to-background p-6 sm:p-8">
-        <div className="flex items-center gap-2 mb-2">
-          <Layers className="h-5 w-5 text-primary" />
-          <h1 className="text-xl font-semibold">Cloud Control Plane</h1>
-        </div>
-        <p className="text-sm text-muted-foreground max-w-2xl">
-          Live counts from your account. Empty products show zero — nothing is demo-filled.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <ConsolePageHeader
+        title="Cloud Control Plane"
+        description="Live counts from your account. Empty products show zero — nothing is demo-filled."
+        breadcrumbs={[
+          { href: '/portal', label: 'Portal' },
+          { label: 'Cloud' },
+        ]}
+        actions={
+          <span className="console-chip" data-tone="signal">
+            <Layers className="h-3 w-3" />
+            {CLOUD_SERVICES.length} products
+          </span>
+        }
+        metrics={[
+          { label: 'Products', value: CLOUD_SERVICES.length },
+          { label: 'With resources', value: loading ? '—' : provisioned, tone: 'signal' },
+          { label: 'Total resources', value: loading ? '—' : total },
+          { label: 'Inventory', value: loading ? '…' : 'Live', tone: 'good' },
+        ]}
+      />
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          <Loader2 className="h-5 w-5 animate-spin text-text-muted-v4" />
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {CLOUD_SERVICES.map((s) => (
             <Link
               key={s.id}
               href={s.href}
-              className="rounded-xl border border-border bg-background p-5 hover:border-primary/40 transition-colors"
+              className="console-panel p-4 hover:border-hairline-2 transition-colors group"
             >
-              <div className="flex items-center gap-2 mb-2">
-                <s.icon className="h-4 w-4 text-primary" />
-                <span className="text-[11px] uppercase tracking-wider text-muted-foreground">{s.badge}</span>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2">
+                  <s.icon className="h-3.5 w-3.5 text-signal" />
+                  <ConsoleChip>{s.badge}</ConsoleChip>
+                </div>
+                <span className="text-[11px] text-text-muted-v4 opacity-0 group-hover:opacity-100 transition-opacity">
+                  Open →
+                </span>
               </div>
-              <h2 className="font-semibold text-foreground">{s.title}</h2>
-              <p className="text-[13px] text-muted-foreground mt-1 mb-4">{s.desc}</p>
-              <p className="text-2xl font-semibold">{counts[s.id] ?? 0}</p>
-              <p className="text-[11px] text-muted-foreground mt-1">Active resources · Open →</p>
+              <h2 className="text-[13px] font-semibold text-text-primary-v4">{s.title}</h2>
+              <p className="text-[12px] text-text-muted-v4 mt-1 mb-3 leading-relaxed">{s.desc}</p>
+              <p className="text-xl font-semibold tabular-nums text-text-primary-v4">{counts[s.id] ?? 0}</p>
+              <p className="text-[10px] uppercase tracking-wider text-text-muted-v4 mt-1">Resources</p>
             </Link>
           ))}
         </div>

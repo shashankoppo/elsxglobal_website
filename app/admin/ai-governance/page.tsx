@@ -6,6 +6,7 @@ import { useAdmin } from '../layout-client';
 import { CloudResourceConsole } from '../components/cloud-resource-console';
 import { adminFetch } from '../components/admin-fetch';
 import { Loader2, RefreshCw } from 'lucide-react';
+import { ConsolePageHeader, ConsoleChip } from '@/components/console/ConsolePageHeader';
 
 type ProbeHealth = {
   ok?: boolean;
@@ -85,15 +86,28 @@ export default function AdminAiGovernancePage() {
   const healthy = Boolean(health?.ok);
 
   return (
-    <div className="space-y-4">
-      <div className="mx-6 mt-6 rounded-xl border border-border p-4 text-sm space-y-3">
+    <div className="space-y-4 px-4 sm:px-6 pt-4">
+      <ConsolePageHeader
+        title="AI Gateway"
+        description="Probe LiteLLM, sync model inventory, and manage platform providers. Empty inventory is honest — nothing is simulated."
+        breadcrumbs={[
+          { href: '/admin/overview/', label: 'Admin' },
+          { label: 'AI Gateway' },
+        ]}
+        actions={
+          <ConsoleChip tone={healthy ? 'good' : authBroken ? 'warn' : 'bad'}>
+            {healthy ? 'Proxy OK' : authBroken ? 'Auth failed' : 'Offline'}
+          </ConsoleChip>
+        }
+      />
+      <div className="console-panel p-4 text-sm space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p className="font-medium">LiteLLM control plane</p>
-            <p className="text-muted-foreground mt-1">
-              Probe checks Docker reachability and authenticates with{' '}
+            <p className="font-medium text-text-primary-v4">LiteLLM control plane</p>
+            <p className="text-text-muted-v4 mt-1 text-[13px]">
+              Probe checks reachability and authenticates with{' '}
               <code className="text-xs">GET /v1/models</code>. HTTP 401 means the master key is wrong —
-              not a network outage. Fix the key under Provisioning, then Sync inventory.
+              not a network outage. Fix under Provisioning, then Sync inventory.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

@@ -2823,3 +2823,255 @@
     }
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CONSOLE MANAGEMENT LAYER — hyperscaler-inspired minimalism
+   Flat panels, dense type, hairline rails. No glass / no glow / no lift theater.
+   Portal + Admin shells share these primitives.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.console-shell {
+  --console-rail: hsl(var(--v4-ink-surface));
+  --console-canvas: hsl(var(--background));
+  --console-line: hsl(var(--v4-hairline));
+  min-height: 100dvh;
+  background: var(--console-canvas);
+}
+
+.console-rail {
+  background: var(--console-rail);
+  border-right: 1px solid var(--console-line);
+}
+
+.console-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  background: color-mix(in srgb, hsl(var(--background)) 88%, transparent);
+  border-bottom: 1px solid var(--console-line);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.console-section-label {
+  padding: 0 0.5rem;
+  margin-bottom: 0.25rem;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: hsl(var(--v4-text-muted));
+}
+
+.console-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: hsl(var(--v4-text-secondary));
+  transition: background-color 160ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+    color 160ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.console-nav-link:hover {
+  color: hsl(var(--v4-text-primary));
+  background: hsl(var(--v4-hairline) / 0.35);
+}
+
+.console-nav-link[data-active='true'],
+.console-nav-link.active {
+  color: hsl(var(--v4-text-primary));
+  background: hsl(var(--v4-signal) / 0.12);
+  box-shadow: inset 2px 0 0 hsl(var(--v4-signal));
+}
+
+.console-page {
+  animation: console-enter 320ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.console-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--console-line, hsl(var(--v4-hairline)));
+}
+
+.console-header h1 {
+  font-size: 1.125rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: hsl(var(--v4-text-primary));
+}
+
+.console-header p {
+  margin-top: 0.25rem;
+  max-width: 42rem;
+  font-size: 13px;
+  line-height: 1.45;
+  color: hsl(var(--v4-text-muted));
+}
+
+.console-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .console-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.console-metric {
+  border: 1px solid var(--console-line, hsl(var(--v4-hairline)));
+  border-radius: 6px;
+  background: hsl(var(--v4-ink-surface));
+  padding: 0.625rem 0.75rem;
+  transition: border-color 180ms ease;
+}
+
+.console-metric:hover {
+  border-color: hsl(var(--v4-hairline-2));
+}
+
+.console-metric .label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: hsl(var(--v4-text-muted));
+}
+
+.console-metric .value {
+  margin-top: 0.15rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--v4-text-primary));
+}
+
+.console-panel {
+  border: 1px solid var(--console-line, hsl(var(--v4-hairline)));
+  border-radius: 6px;
+  background: hsl(var(--v4-ink-surface));
+}
+
+.console-table-wrap {
+  overflow: hidden;
+  border: 1px solid var(--console-line, hsl(var(--v4-hairline)));
+  border-radius: 6px;
+  background: hsl(var(--v4-ink-surface));
+}
+
+.console-table-wrap table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+
+.console-table-wrap thead th {
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: hsl(var(--v4-text-muted));
+  background: hsl(var(--v4-ink-surface-2) / 0.55);
+  border-bottom: 1px solid var(--console-line, hsl(var(--v4-hairline)));
+}
+
+.console-table-wrap tbody td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid hsl(var(--v4-hairline) / 0.7);
+  color: hsl(var(--v4-text-secondary));
+  vertical-align: middle;
+}
+
+.console-table-wrap tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.console-table-wrap tbody tr {
+  transition: background-color 140ms ease;
+}
+
+.console-table-wrap tbody tr:hover {
+  background: hsl(var(--v4-signal) / 0.04);
+}
+
+.console-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  border: 1px solid hsl(var(--v4-hairline));
+  font-size: 11px;
+  font-weight: 500;
+  color: hsl(var(--v4-text-secondary));
+  background: transparent;
+}
+
+.console-chip[data-tone='good'] {
+  color: hsl(var(--v4-good));
+  border-color: hsl(var(--v4-good) / 0.35);
+  background: hsl(var(--v4-good) / 0.08);
+}
+
+.console-chip[data-tone='warn'] {
+  color: hsl(var(--v4-warn));
+  border-color: hsl(var(--v4-warn) / 0.35);
+  background: hsl(var(--v4-warn) / 0.08);
+}
+
+.console-chip[data-tone='bad'] {
+  color: hsl(var(--v4-bad));
+  border-color: hsl(var(--v4-bad) / 0.35);
+  background: hsl(var(--v4-bad) / 0.08);
+}
+
+.console-chip[data-tone='signal'] {
+  color: hsl(var(--v4-signal));
+  border-color: hsl(var(--v4-signal) / 0.35);
+  background: hsl(var(--v4-signal) / 0.1);
+}
+
+@keyframes console-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .console-page,
+  .admin-page-enter,
+  .animate-fade-in,
+  .animate-fade-up,
+  .animate-scale-in,
+  .animate-slide-up {
+    animation: none !important;
+    transition: none !important;
+  }
+}

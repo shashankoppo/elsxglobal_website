@@ -241,57 +241,53 @@ export function CloudResourceConsole({
     return v != null ? String(v) : '';
   };
 
+  const activeCount = rows.filter((r) => {
+    const s = String(r.status || '').toLowerCase();
+    return s === 'active' || s === 'running' || s === 'operational' || s === 'ready';
+  }).length;
+  const suspendedCount = rows.filter((r) =>
+    String(r.status || '').toLowerCase().includes('suspend')
+  ).length;
+  const otherCount = rows.filter((r) => {
+    const s = String(r.status || '').toLowerCase();
+    return (
+      s &&
+      s !== 'active' &&
+      s !== 'running' &&
+      s !== 'operational' &&
+      s !== 'ready' &&
+      !s.includes('suspend')
+    );
+  }).length;
+
   return (
-    <div className="space-y-4 animate-fade-in">
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-border/50">
+    <div className="space-y-4 console-page">
+      <div className="console-header">
         <div>
-          <h1 className="text-xl font-semibold text-foreground">{meta.title}</h1>
-          <p className="text-[13px] text-muted-foreground mt-1 max-w-2xl">{meta.subtitle}</p>
-          <p className="text-[11px] text-muted-foreground mt-1">
-            Live rows from the database via admin API. Empty means nothing provisioned yet — not a demo.
+          <h1>{meta.title}</h1>
+          <p>
+            {meta.subtitle} Live rows from the database — empty means nothing provisioned yet.
           </p>
         </div>
         <button
           onClick={load}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-panel border border-hairline bg-ink-surface hover:border-hairline-2 text-[13px] font-medium"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
         </button>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className="console-metrics">
         {[
           { label: 'Total', value: rows.length },
-          {
-            label: 'Active',
-            value: rows.filter((r) => {
-              const s = String(r.status || '').toLowerCase();
-              return s === 'active' || s === 'running' || s === 'operational' || s === 'ready';
-            }).length,
-          },
-          {
-            label: 'Suspended',
-            value: rows.filter((r) => String(r.status || '').toLowerCase().includes('suspend')).length,
-          },
-          {
-            label: 'Other',
-            value: rows.filter((r) => {
-              const s = String(r.status || '').toLowerCase();
-              return (
-                s &&
-                s !== 'active' &&
-                s !== 'running' &&
-                s !== 'operational' &&
-                s !== 'ready' &&
-                !s.includes('suspend')
-              );
-            }).length,
-          },
+          { label: 'Active', value: activeCount },
+          { label: 'Suspended', value: suspendedCount },
+          { label: 'Other', value: otherCount },
         ].map((s) => (
-          <div key={s.label} className="rounded-lg border border-border/50 bg-muted/10 px-3 py-2">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{s.label}</p>
-            <p className="text-lg font-semibold text-foreground">{s.value}</p>
+          <div key={s.label} className="console-metric">
+            <p className="label">{s.label}</p>
+            <p className="value">{s.value}</p>
           </div>
         ))}
       </div>

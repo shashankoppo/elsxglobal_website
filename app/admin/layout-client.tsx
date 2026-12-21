@@ -473,19 +473,19 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   return (
     <AdminContext.Provider value={contextValue}>
-      <div className="min-h-screen bg-background">
+      <div className="console-shell min-h-screen">
         {/* Toast */}
         {toast && (
-          <div className={`fixed top-6 right-6 z-[100] px-5 py-3.5 rounded-xl border text-sm font-medium shadow-xl animate-fade-up flex items-center gap-2.5 ${toast.type === 'success' ? 'bg-green-500/10 border-green-500/30 text-green-600' : 'bg-red-500/10 border-red-500/30 text-red-600'}`}>
+          <div className={`fixed top-6 right-6 z-[100] px-5 py-3.5 rounded-panel border text-sm font-medium shadow-xl animate-fade-up flex items-center gap-2.5 ${toast.type === 'success' ? 'bg-good/10 border-good/30 text-good' : 'bg-bad/10 border-bad/30 text-bad'}`}>
             {toast.type === 'success' ? <ShieldCheck className="h-4 w-4" /> : <XIcon className="h-4 w-4" />}
             {toast.msg}
           </div>
         )}
 
         {/* Mobile header */}
-        <div className="lg:hidden flex items-center justify-between p-4 border-b border-border/50 bg-background/80 backdrop-blur-xl sticky top-0 z-50">
+        <div className="lg:hidden flex items-center justify-between p-4 border-b border-hairline bg-background/90 backdrop-blur sticky top-0 z-50">
           <Logo />
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 -mr-2 rounded-lg hover:bg-muted/50 transition-colors">
+          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 -mr-2 rounded-panel hover:bg-muted/50 transition-colors">
             {sidebarOpen ? <XIcon className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
         </div>
@@ -496,15 +496,15 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
           )}
 
-          {/* Sidebar */}
-          <aside className={`fixed top-16 bottom-0 left-0 z-40 w-[min(240px,85vw)] bg-[#0f1115] border-r border-border/10 flex flex-col transition-transform duration-300 ease-out lg:static lg:inset-y-0 lg:z-auto lg:w-[240px] lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+          {/* Sidebar — console rail (V4 tokens, not hardcoded hex) */}
+          <aside className={`admin-sidebar console-rail fixed top-16 bottom-0 left-0 z-40 w-[min(240px,85vw)] flex flex-col transition-transform duration-300 ease-out lg:static lg:inset-y-0 lg:z-auto lg:w-[240px] lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
             {/* Logo area */}
-            <div className="h-14 flex items-center px-4 shrink-0 border-b border-border/10 bg-[#0f1115]">
+            <div className="h-14 flex items-center px-4 shrink-0 border-b border-hairline">
               <Link href="/admin/overview/" className="flex items-center gap-2 hover:opacity-80 transition-opacity group">
-                <div className="h-6 w-6 rounded-md bg-signal flex items-center justify-center">
-                  <ShieldCheck className="h-3.5 w-3.5 text-black" />
+                <div className="h-6 w-6 rounded-panel bg-signal flex items-center justify-center">
+                  <ShieldCheck className="h-3.5 w-3.5 text-ink" />
                 </div>
-                <span className="font-semibold text-sm tracking-tight text-white">
+                <span className="font-semibold text-sm tracking-tight text-text-primary-v4">
                   Admin Console
                 </span>
               </Link>
@@ -514,7 +514,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             <nav className="px-2 py-3 flex-1 overflow-y-auto admin-scroll">
               {navSections.map((section) => (
                 <div key={section.label} className="mb-4">
-                  <p className="px-2 mb-1 text-[#6b7280] text-[10px] uppercase tracking-wider font-semibold">{section.label}</p>
+                  <p className="console-section-label">{section.label}</p>
                   <div className="space-y-0.5">
                     {section.items.map((item) => (
                       <Link
@@ -522,12 +522,13 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                         href={item.link}
                         prefetch={false}
                         onClick={() => { setSidebarOpen(false); setSearchQuery(''); setStatusFilter('all'); }}
-                        className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-[13px] font-medium transition-colors ${activeTabId === item.id ? 'bg-[#1f2937] text-white' : 'text-[#9ca3af] hover:text-white hover:bg-[#1f2937]/50'}`}
+                        data-active={activeTabId === item.id}
+                        className={`console-nav-link admin-nav-item ${activeTabId === item.id ? 'active' : ''}`}
                       >
                         <item.icon className="h-3.5 w-3.5 shrink-0" />
                         <span className="flex-1 text-left">{item.label}</span>
                         {item.badge !== undefined && item.badge > 0 && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-signal/20 text-signal">{item.badge}</span>
+                          <span className="console-chip" data-tone="signal">{item.badge}</span>
                         )}
                       </Link>
                     ))}
@@ -537,33 +538,33 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             </nav>
 
             {/* Footer */}
-            <div className="p-3 border-t border-border/10 space-y-1 shrink-0 bg-[#0f1115]">
+            <div className="p-3 border-t border-hairline space-y-1 shrink-0">
               <div className="flex items-center gap-2 px-2 py-2 mb-2">
-                <div className="w-6 h-6 rounded bg-signal/20 flex items-center justify-center text-signal font-semibold text-xs shrink-0">
+                <div className="w-6 h-6 rounded-panel bg-signal/20 flex items-center justify-center text-signal font-semibold text-xs shrink-0">
                   {admin?.name?.charAt(0).toUpperCase() || 'A'}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-white truncate">{admin?.name}</p>
-                  <p className="text-[10px] text-[#9ca3af] truncate">{admin?.email}</p>
+                  <p className="text-xs font-medium text-text-primary-v4 truncate">{admin?.name}</p>
+                  <p className="text-[10px] text-text-muted-v4 truncate">{admin?.email}</p>
                 </div>
               </div>
-              <Link href="/" className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-[13px] font-medium text-[#9ca3af] hover:text-white hover:bg-[#1f2937]/50 transition-colors">
+              <Link href="/" className="console-nav-link">
                 <Globe className="h-3.5 w-3.5" />View Site
               </Link>
-              <button onClick={handleSignOut} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-[13px] font-medium text-[#9ca3af] hover:text-destructive hover:bg-destructive/10 transition-colors">
+              <button onClick={handleSignOut} className="console-nav-link hover:!text-bad hover:!bg-bad/10">
                 <LogOut className="h-3.5 w-3.5" />Sign Out
               </button>
             </div>
           </aside>
 
           {/* Main content */}
-          <div className="flex-1 flex flex-col min-w-0 bg-muted/20">
+          <div className="flex-1 flex flex-col min-w-0 bg-muted/15">
             {/* Desktop top bar */}
-            <div className="hidden lg:flex items-center justify-between px-6 py-2.5 bg-background border-b border-border sticky top-0 z-30">
+            <div className="console-topbar hidden lg:flex">
               <div className="flex items-center gap-2 text-[13px]">
-                <span className="text-muted-foreground font-medium">ELSxGlobal</span>
-                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-foreground font-semibold">{activeLabel}</span>
+                <span className="text-text-muted-v4 font-medium">ELSxGlobal</span>
+                <ChevronRight className="h-3.5 w-3.5 text-text-muted-v4" />
+                <span className="text-text-primary-v4 font-semibold">{activeLabel}</span>
               </div>
               <div className="flex items-center gap-3">
                 <div className="relative">

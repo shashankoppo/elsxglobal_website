@@ -1,0 +1,147 @@
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
+import { createServiceClient } from '@/lib/supabase/server';
+import { LiteLLMClient } from '@/lib/ai/litellm';
+import { authenticateAgentApiKey, logAgentApiUsage } from '@/lib/ai/agents/api-auth';
+import {
+  circuitAllows,
+  recordCircuitFailure,
+  recordCircuitSuccess,
+  resolveModelPool,
+  withAgentCapacity,
+} from '@/lib/ai/agents/capacity';
+import { runAgentTurn } from '@/lib/ai/agents';
+
+/**
+ * POST /api/v1/ai/chat/completions
+ * OpenAI-compatible edge for API keys.
+ * - Default: LiteLLM proxy completion (multi-model pool + circuit breaker)
+ * - Header x-vaulthost-agent: mesh → runs multi-agent supervisor instead
+ */
+export async function POST(req: NextRequest) {
+  const auth = await authenticateAgentApiKey(req);
+  if (!auth) {
+    return NextResponse.json(
+      { error: { message: 'Invalid API key', type: 'invalid_request_error' } },
+      { status: 401 }
+    );
+  }
+
+  const body = await req.json().catch(() => ({}));
+  const messages = Array.isArray(body.messages) ? body.messages : [];
+  const lastUser = [...messages]
+    .reverse()
+    .find((m: { role?: string }) => m.role === 'user');
+  const userContent =
+    typeof lastUser?.content === 'string'
+      ? lastUser.content
+      : Array.isArray(lastUser?.content)
+        ? lastUser.content.map((c: { text?: string }) => c.text || '').join(' ')
+        : String(body.prompt || '').trim();
+
+  const useAgentMesh =
+    req.headers.get('x-vaulthost-agent') === 'mesh' ||
+    body.vaulthost_agent === 'mesh' ||
+    body.agent === true;
+
+  try {
+    if (useAgentMesh) {
+      if (!userContent) {
+        await logAgentApiUsage(auth.apiKeyId, '/api/v1/ai/chat/completions', 'POST', 400, req);
+        return NextResponse.json(
+          { error: { message: 'messages with a user turn are required', type: 'invalid_request_error' } },
+          { status: 400 }
+        );
+      }
+
+      const supabaseAdmin = createServiceClient();
+      const result = await runAgentTurn({
+        persona: 'portal',
+        userMessage: userContent.slice(0, 4000),
+        history: messages
+          .filter((m: { role?: string }) => m.role === 'user' || m.role === 'assistant')
+          .slice(-24)
+          .map((m: { role?: string; content?: string }) => ({
+            role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+            content: String(m.content || '').slice(0, 4000),
+          })),
+        model: typeof body.model === 'string' ? body.model : undefined,
+        enableMcp: true,
+        ctx: {
+          persona: 'portal',
+          userId: auth.userId,
+          email: null,
+          isAdmin: false,
+          supabaseAdmin,
+          supabaseUser: null,
+          requestId: crypto.randomUUID(),
+        },
+      });
+
+      await logAgentApiUsage(auth.apiKeyId, '/api/v1/ai/chat/completions', 'POST', 200, req);
+      return NextResponse.json({
+        id: `chatcmpl_${result.requestId}`,
+        object: 'chat.completion',
+        created: Math.floor(Date.now() / 1000),
+        model: result.model || body.model || 'vaulthost-agent-mesh',
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: result.reply },
+            finish_reason: 'stop',
+          },
+        ],
+        usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+        vaulthost: {
+          agentId: result.agentId,
+          toolsUsed: result.toolsUsed,
+          plan: result.plan,
+          groundedSources: result.groundedSources,
+          sessionId: result.sessionId,
+          providerLive: result.providerLive,
+        },
+      });
+    }
+
+    const models = resolveModelPool(typeof body.model === 'string' ? body.model : 'gpt-4o-mini');
+    const litellm = new LiteLLMClient();
+
+    const completion = await withAgentCapacity(async () => {
+      let lastError = '';
+      for (const model of models) {
+        if (!circuitAllows(`model:${model}`)) continue;
+        const res = await litellm.chatRaw(model, messages.length ? messages : [{ role: 'user', content: userContent }], {
+          temperature: typeof body.temperature === 'number' ? body.temperature : 0.3,
+          max_tokens: typeof body.max_tokens === 'number' ? body.max_tokens : 1200,
+        });
+        if (!res.success || !res.data) {
+          lastError = res.error || 'failed';
+          recordCircuitFailure(`model:${model}`);
+          continue;
+        }
+        recordCircuitSuccess(`model:${model}`);
+        return { model, data: res.data };
+      }
+      throw new Error(lastError || 'All models unavailable');
+    });
+
+    await logAgentApiUsage(auth.apiKeyId, '/api/v1/ai/chat/completions', 'POST', 200, req);
+    const data = completion.data as Record<string, unknown>;
+    return NextResponse.json({
+      ...data,
+      model: completion.model,
+      id: data.id || `chatcmpl_${crypto.randomUUID()}`,
+      object: data.object || 'chat.completion',
+    });
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : 'Completion failed';
+    await logAgentApiUsage(auth.apiKeyId, '/api/v1/ai/chat/completions', 'POST', 502, req);
+    return NextResponse.json(
+      { error: { message: message.slice(0, 240), type: 'api_error' } },
+      { status: 502 }
+    );
+  }
+}

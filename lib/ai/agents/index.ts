@@ -3,3 +3,6 @@ export { runAgentTurn } from './runtime';
 export { routeAgentIntent } from './router';
 export { SPECIALISTS, specialistFor } from './specialists';
 export { searchKnowledgeBase } from './knowledge';
+export { getCapacitySnapshot, AGENT_MODEL_POOL } from './capacity';
+export { buildToolPlane, executeToolsParallel } from './tool-plane';
+export { mcpToolsForAgentLoop, mcpToOpenAiTools } from './mcp-bridge';

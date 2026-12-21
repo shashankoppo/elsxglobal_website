@@ -155,6 +155,65 @@ registerIntentHandler('ai_gateway', 'chat', aiGatewayPassthrough);
 registerIntentHandler('ai_gateway', 'completion', aiGatewayPassthrough);
 registerIntentHandler('ai_gateway', 'test_prompt', aiGatewayPassthrough);
 
+/** Multi-agent mesh via MCP `vaulthost_agent_run` — nested MCP tools disabled. */
+registerIntentHandler('ai_gateway', 'agent_run', async (intent) => {
+  const params = (intent.parameters || {}) as Record<string, unknown>;
+  const message = String(params.message || '').trim();
+  if (!message) {
+    throw new DomainError('validation', 'message is required for agent_run', 400);
+  }
+
+  const rawPersona = String(params.persona || 'portal').toLowerCase();
+  const persona =
+    rawPersona === 'admin' || rawPersona === 'marketing' || rawPersona === 'portal'
+      ? rawPersona
+      : 'portal';
+
+  const { createServiceClient } = await import('@/lib/supabase/server');
+  const { runAgentTurn } = await import('@/lib/ai/agents/runtime');
+  const crypto = await import('crypto');
+
+  let supabaseAdmin;
+  try {
+    supabaseAdmin = createServiceClient();
+  } catch {
+    throw new DomainError('validation', 'Assistant backend is not configured', 503);
+  }
+
+  const turn = await runAgentTurn({
+    persona,
+    userMessage: message.slice(0, 4000),
+    history: [],
+    model: typeof params.model === 'string' ? params.model : undefined,
+    sessionId: typeof params.sessionId === 'string' ? params.sessionId : null,
+    enableMcp: false,
+    ctx: {
+      persona,
+      userId: intent.actor.tenantId || intent.actor.id || null,
+      email: null,
+      isAdmin: persona === 'admin',
+      supabaseAdmin,
+      supabaseUser: null,
+      requestId: crypto.randomUUID(),
+    },
+  });
+
+  return {
+    success: true,
+    action: 'ai_gateway.agent_run',
+    resourceUri: intent.resourceUri,
+    agentId: turn.agentId,
+    reply: turn.reply,
+    toolsUsed: turn.toolsUsed,
+    model: turn.model,
+    providerLive: turn.providerLive,
+    sessionId: turn.sessionId,
+    plan: turn.plan,
+    groundedSources: turn.groundedSources,
+    requestId: turn.requestId,
+  };
+});
+
 export async function dispatchRegisteredHandler(intent: ActionIntent): Promise<unknown> {
   const handler = handlers.get(keyFor(intent));
   if (handler) return handler(intent);

@@ -508,6 +508,53 @@ export class AiModule {
     }
     return res as unknown as SdkResponse<Model[]>;
   }
+
+  /** OpenAI-compatible completions via /api/v1/ai/chat/completions (API key). */
+  public async chatCompletions(body: Record<string, unknown>): Promise<SdkResponse<any>> {
+    return this.http.request<any>('/api/v1/ai/chat/completions', {
+      method: 'POST',
+      body,
+    });
+  }
+}
+
+/** Modular multi-agent mesh — API-first + MCP `vaulthost_agent_run`. */
+export class AgentsModule {
+  constructor(private http: SdkHttpTransport) {}
+
+  public async catalog(): Promise<SdkResponse<any>> {
+    return this.http.request<any>('/api/v1/agents', { method: 'GET' });
+  }
+
+  public async run(input: {
+    message: string;
+    persona?: 'marketing' | 'portal' | 'admin';
+    model?: string;
+    sessionId?: string;
+    history?: Array<{ role: string; content: string }>;
+  }): Promise<SdkResponse<any>> {
+    return this.http.request<any>('/api/v1/agents', {
+      method: 'POST',
+      body: input,
+      idempotencyKey: `agent_${Date.now()}`,
+    });
+  }
+
+  /** MCP-first entry (same mesh as POST /api/v1/agents). */
+  public async runViaMcp(message: string, persona: string = 'portal'): Promise<SdkResponse<any>> {
+    return this.http.request<any>('/api/action-gateway/mcp', {
+      method: 'POST',
+      body: {
+        jsonrpc: '2.0',
+        id: crypto.randomUUID(),
+        method: 'tools/call',
+        params: {
+          name: 'vaulthost_agent_run',
+          arguments: { message, persona },
+        },
+      },
+    });
+  }
 }
 
 export class TunnelModule {
@@ -808,6 +855,7 @@ export class VaultHostClient {
   public storage: StorageModule;
   public ai: AiModule;
   public aiGateway: AiGatewayModule;
+  public agents: AgentsModule;
   public tunnel: TunnelModule;
   public billing: BillingModule;
   public kv: KVModule;
@@ -823,6 +871,7 @@ export class VaultHostClient {
     this.storage = new StorageModule(this.transport);
     this.ai = new AiModule(this.transport);
     this.aiGateway = new AiGatewayModule(this.transport);
+    this.agents = new AgentsModule(this.transport);
     this.tunnel = new TunnelModule(this.transport);
     this.billing = new BillingModule(this.transport);
     this.kv = new KVModule(this.transport);

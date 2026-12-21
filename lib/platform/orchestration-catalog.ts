@@ -125,6 +125,32 @@ export const API_CAPABILITIES: readonly ApiCapability[] = [
     mcpTool: 'vaulthost_ai_chat',
   },
   {
+    path: '/api/v1/agents',
+    methods: ['GET', 'POST'],
+    service: 'ai_gateway',
+    description: 'Modular multi-agent mesh (API-key) — catalog + run',
+    mcpTool: 'vaulthost_agent_run',
+  },
+  {
+    path: '/api/v1/ai/chat/completions',
+    methods: ['POST'],
+    service: 'ai_gateway',
+    description: 'OpenAI-compatible completions (+ optional agent mesh via x-vaulthost-agent: mesh)',
+  },
+  {
+    path: '/api/assistant/chat',
+    methods: ['GET', 'POST'],
+    service: 'ai_gateway',
+    description: 'Session cookie assistant chat (personas + specialists)',
+  },
+  {
+    path: '/api/assistant/chat/stream',
+    methods: ['POST'],
+    service: 'ai_gateway',
+    description: 'SSE agent telemetry stream (route/plan/tools/done)',
+  },
+
+  {
     path: '/api/cloud/containers',
     methods: ['GET', 'POST'],
     service: 'compute',

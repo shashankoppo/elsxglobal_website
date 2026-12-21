@@ -100,12 +100,17 @@ export async function POST(request: NextRequest) {
 export async function GET() {
   return ok({
     service: 'assistant-agents',
+    apiFirst: true,
+    mcpFirst: true,
     personas: ['marketing', 'portal', 'admin'],
     agents: ['knowledge', 'billing', 'support', 'ops', 'sales', 'general'],
     endpoints: {
       chat: 'POST /api/assistant/chat',
       stream: 'POST /api/assistant/chat/stream',
+      agentsApi: 'GET|POST /api/v1/agents',
+      openaiCompat: 'POST /api/v1/ai/chat/completions',
+      mcp: 'POST /api/action-gateway/mcp (tools/call vaulthost_agent_run)',
     },
-    note: 'Supervisor routes to specialists, grounds on KB, persists sessions, runs LiteLLM tool loops.',
+    note: 'MCP-first multi-agent mesh: route → plan → KB → parallel assistant+MCP tools → memory. Capacity is process-local with circuit breakers — not a fake global PoP claim.',
   });
 }

@@ -1,9 +1,15 @@
 import { CONTACT } from '@/lib/contact';
 import { LiteLLMClient } from '@/lib/ai/litellm';
-import { modelChain } from '@/lib/ai/router';
 import { PERSONA_SYSTEM } from '@/lib/ai/assistant/personas';
-import { executeAssistantTool, toolDefinitionsForPersona } from '@/lib/ai/assistant/tools/registry';
 import type { AssistantChatMessage, AssistantToolCall } from '@/lib/ai/assistant/types';
+import {
+  circuitAllows,
+  getCapacitySnapshot,
+  recordCircuitFailure,
+  recordCircuitSuccess,
+  resolveModelPool,
+  withAgentCapacity,
+} from './capacity';
 import { formatKnowledgeForPrompt, searchKnowledgeBase } from './knowledge';
 import {
   appendAssistantMessages,
@@ -13,6 +19,7 @@ import {
 } from './memory';
 import { routeAgentIntent } from './router';
 import { specialistFor } from './specialists';
+import { buildToolPlane, executeToolsParallel } from './tool-plane';
 import type { AgentRuntimeInput, AgentTurnResult } from './types';
 
 const MAX_TOOL_ROUNDS = 6;
@@ -22,7 +29,8 @@ function offlineReply(persona: string): string {
   return (
     `I cannot reach the LiteLLM inference proxy right now, so generative answers are offline. ` +
     `Contact ${CONTACT.email.support} or ${CONTACT.phone.primary}. ` +
-    `Admins: Settings → Provisioning → Probe LiteLLM (persona=${persona}).`
+    `Admins: Settings → Provisioning → Probe LiteLLM (persona=${persona}). ` +
+    `Capacity: ${JSON.stringify(getCapacitySnapshot().circuits)}`
   );
 }
 
@@ -56,179 +64,195 @@ function extractAssistantMessage(data: Record<string, unknown>): {
 }
 
 /**
- * Multi-agent supervisor runtime:
- * route → plan → ground (KB) → tool loop → persist memory/session → emit events.
+ * MCP-first multi-agent supervisor:
+ * capacity → route → plan → ground → unified tool plane (assistant + MCP/AG) → parallel tools → memory.
  */
 export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnResult> {
-  const { persona, ctx, onEvent } = input;
-  const emit = async (e: Parameters<NonNullable<typeof onEvent>>[0]) => {
-    if (onEvent) await onEvent(e);
-  };
+  return withAgentCapacity(async () => {
+    const { persona, ctx, onEvent } = input;
+    const emit = async (e: Parameters<NonNullable<typeof onEvent>>[0]) => {
+      if (onEvent) await onEvent(e);
+    };
 
-  const routed = routeAgentIntent(input.userMessage, persona);
-  const specialist = specialistFor(routed.agentId);
-  await emit({ type: 'route', agentId: routed.agentId, reason: routed.reason });
-  await emit({ type: 'plan', steps: routed.plan });
+    const routed = routeAgentIntent(input.userMessage, persona);
+    const specialist = specialistFor(routed.agentId);
+    await emit({ type: 'route', agentId: routed.agentId, reason: routed.reason });
+    await emit({ type: 'plan', steps: routed.plan });
 
-  const grounded = searchKnowledgeBase(input.userMessage, 4);
-  const groundedSources = grounded.map((g) => `${g.source}:${g.id}`);
-  const groundingPack = formatKnowledgeForPrompt(grounded);
+    const grounded = searchKnowledgeBase(input.userMessage, 4);
+    const groundedSources = grounded.map((g) => `${g.source}:${g.id}`);
+    const groundingPack = formatKnowledgeForPrompt(grounded);
 
-  const memoryFacts = await loadMemoryFacts({
-    supabaseAdmin: ctx.supabaseAdmin,
-    userId: ctx.userId,
-    persona,
-  });
-
-  const memoryBlock =
-    memoryFacts.length > 0
-      ? `Known user facts:\n${memoryFacts.map((f) => `- ${f.key}: ${f.value}`).join('\n')}`
-      : '';
-
-  const system = [
-    PERSONA_SYSTEM[persona],
-    specialist.systemAddon,
-    `Active agent: ${specialist.label} (${specialist.id}). Route reason: ${routed.reason}.`,
-    `Plan:\n${routed.plan.map((s, i) => `${i + 1}. ${s}`).join('\n')}`,
-    groundingPack,
-    memoryBlock,
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-
-  const history = (input.history || [])
-    .filter((m) => m.role === 'user' || m.role === 'assistant' || m.role === 'tool')
-    .slice(-MAX_HISTORY);
-
-  const messages: AssistantChatMessage[] = [
-    { role: 'system', content: system },
-    ...history.map((m) => ({
-      role: m.role as AssistantChatMessage['role'],
-      content: m.content,
-    })),
-    { role: 'user', content: String(input.userMessage || '').slice(0, 4000) },
-  ];
-
-  const allTools = toolDefinitionsForPersona(persona);
-  const tools =
-    specialist.preferredTools.length > 0
-      ? allTools.filter((t) => specialist.preferredTools.includes(t.function.name))
-      : allTools;
-  // Always allow knowledge search when present
-  const knowledgeDef = allTools.find((t) => t.function.name === 'search_knowledge');
-  if (knowledgeDef && !tools.some((t) => t.function.name === 'search_knowledge')) {
-    tools.push(knowledgeDef);
-  }
-
-  const litellm = new LiteLLMClient();
-  const models = input.model
-    ? modelChain('openai', input.model)
-    : modelChain('openai', 'gpt-4o-mini');
-
-  const toolsUsed: string[] = [];
-  let providerLive = false;
-  let usedModel: string | null = null;
-  let lastError = '';
-  let reply = '';
-
-  for (const model of models) {
-    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const res = await litellm.chatRaw(model, messages, {
-        tools: tools.length ? tools : undefined,
-        tool_choice: tools.length ? 'auto' : 'none',
-        temperature: 0.3,
-        max_tokens: 1400,
-      });
-
-      if (!res.success || !res.data) {
-        lastError = res.error || 'model failed';
-        break;
-      }
-
-      providerLive = true;
-      usedModel = model;
-      const extracted = extractAssistantMessage(res.data);
-
-      if (extracted.tool_calls.length === 0) {
-        reply = (extracted.content || '').trim() || 'I do not have a useful answer for that yet.';
-        await emit({ type: 'token', text: reply });
-        break;
-      }
-
-      messages.push({
-        role: 'assistant',
-        content: extracted.content || null,
-        tool_calls: extracted.tool_calls,
-      });
-
-      for (const call of extracted.tool_calls) {
-        toolsUsed.push(call.function.name);
-        await emit({ type: 'tool_start', name: call.function.name });
-        const result = await executeAssistantTool(call.function.name, call.function.arguments, ctx);
-        await emit({ type: 'tool_end', name: call.function.name, ok: result.ok });
-        messages.push({
-          role: 'tool',
-          tool_call_id: call.id,
-          name: call.function.name,
-          content: JSON.stringify(result).slice(0, 6000),
-        });
-      }
-    }
-
-    if (providerLive && reply) break;
-    if (providerLive && !reply) {
-      reply =
-        'I ran tools across specialists but could not finish a final answer. Try a more specific ask.';
-      break;
-    }
-  }
-
-  if (!providerLive) {
-    reply = offlineReply(persona) + (lastError ? ` (${lastError.slice(0, 120)})` : '');
-  }
-
-  const sessionId = await ensureAssistantSession({
-    supabaseAdmin: ctx.supabaseAdmin,
-    sessionId: input.sessionId,
-    userId: ctx.userId,
-    persona,
-    agentRoute: routed.agentId,
-  });
-
-  if (sessionId) {
-    await appendAssistantMessages({
+    const memoryFacts = await loadMemoryFacts({
       supabaseAdmin: ctx.supabaseAdmin,
+      userId: ctx.userId,
+      persona,
+    });
+
+    const memoryBlock =
+      memoryFacts.length > 0
+        ? `Known user facts:\n${memoryFacts.map((f) => `- ${f.key}: ${f.value}`).join('\n')}`
+        : '';
+
+    const enableMcp = input.enableMcp !== false && Boolean(ctx.userId);
+    const toolPlane = buildToolPlane({
+      persona,
+      preferredTools: specialist.preferredTools,
+      ctx,
+      enableMcp,
+    });
+
+    const system = [
+      PERSONA_SYSTEM[persona],
+      specialist.systemAddon,
+      `Active agent: ${specialist.label} (${specialist.id}). Route reason: ${routed.reason}.`,
+      `Plan:\n${routed.plan.map((s, i) => `${i + 1}. ${s}`).join('\n')}`,
+      enableMcp
+        ? 'MCP/Action-Gateway tools are available for cloud ops. If a tool returns pending_approval, tell the user an admin must approve — do not claim it succeeded.'
+        : 'MCP cloud tools are disabled for this anonymous turn; use local knowledge/contact/plan tools.',
+      groundingPack,
+      memoryBlock,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const history = (input.history || [])
+      .filter((m) => m.role === 'user' || m.role === 'assistant' || m.role === 'tool')
+      .slice(-MAX_HISTORY);
+
+    const messages: AssistantChatMessage[] = [
+      { role: 'system', content: system },
+      ...history.map((m) => ({
+        role: m.role as AssistantChatMessage['role'],
+        content: m.content,
+      })),
+      { role: 'user', content: String(input.userMessage || '').slice(0, 4000) },
+    ];
+
+    const litellm = new LiteLLMClient();
+    const models = resolveModelPool(input.model);
+    const toolsUsed: string[] = [];
+    let providerLive = false;
+    let usedModel: string | null = null;
+    let lastError = '';
+    let reply = '';
+
+    if (models.length === 0) {
+      reply = offlineReply(persona) + ' (all model circuits open)';
+    }
+
+    for (const model of models) {
+      if (!circuitAllows(`model:${model}`)) continue;
+
+      for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+        const res = await litellm.chatRaw(model, messages, {
+          tools: toolPlane.definitions.length ? toolPlane.definitions : undefined,
+          tool_choice: toolPlane.definitions.length ? 'auto' : 'none',
+          temperature: 0.3,
+          max_tokens: 1400,
+        });
+
+        if (!res.success || !res.data) {
+          lastError = res.error || 'model failed';
+          recordCircuitFailure(`model:${model}`);
+          break;
+        }
+
+        recordCircuitSuccess(`model:${model}`);
+        providerLive = true;
+        usedModel = model;
+        const extracted = extractAssistantMessage(res.data);
+
+        if (extracted.tool_calls.length === 0) {
+          reply = (extracted.content || '').trim() || 'I do not have a useful answer for that yet.';
+          await emit({ type: 'token', text: reply });
+          break;
+        }
+
+        messages.push({
+          role: 'assistant',
+          content: extracted.content || null,
+          tool_calls: extracted.tool_calls,
+        });
+
+        const executed = await executeToolsParallel(
+          extracted.tool_calls,
+          toolPlane.execute,
+          async (phase, name, ok) => {
+            if (phase === 'start') {
+              toolsUsed.push(name);
+              await emit({ type: 'tool_start', name });
+            } else {
+              await emit({ type: 'tool_end', name, ok: Boolean(ok) });
+            }
+          }
+        );
+
+        for (const { call, result } of executed) {
+          messages.push({
+            role: 'tool',
+            tool_call_id: call.id,
+            name: call.function.name,
+            content: JSON.stringify(result).slice(0, 6000),
+          });
+        }
+      }
+
+      if (providerLive && reply) break;
+      if (providerLive && !reply) {
+        reply =
+          'I ran tools across the agent mesh but could not finish a final answer. Try a more specific ask.';
+        break;
+      }
+    }
+
+    if (!providerLive && !reply) {
+      reply = offlineReply(persona) + (lastError ? ` (${lastError.slice(0, 120)})` : '');
+    }
+
+    const sessionId = await ensureAssistantSession({
+      supabaseAdmin: ctx.supabaseAdmin,
+      sessionId: input.sessionId,
+      userId: ctx.userId,
+      persona,
+      agentRoute: routed.agentId,
+    });
+
+    if (sessionId) {
+      await appendAssistantMessages({
+        supabaseAdmin: ctx.supabaseAdmin,
+        sessionId,
+        userMessage: input.userMessage,
+        assistantReply: reply,
+        agentId: routed.agentId,
+        toolsUsed,
+        model: usedModel,
+      });
+    }
+
+    await maybePersistMemoryFacts({
+      supabaseAdmin: ctx.supabaseAdmin,
+      userId: ctx.userId,
+      persona,
       sessionId,
       userMessage: input.userMessage,
-      assistantReply: reply,
-      agentId: routed.agentId,
+    });
+
+    const result: AgentTurnResult = {
+      reply,
+      messages: [...messages, { role: 'assistant', content: reply }],
       toolsUsed,
       model: usedModel,
-    });
-  }
+      providerLive,
+      persona,
+      requestId: ctx.requestId,
+      agentId: routed.agentId,
+      sessionId,
+      plan: routed.plan,
+      groundedSources,
+    };
 
-  await maybePersistMemoryFacts({
-    supabaseAdmin: ctx.supabaseAdmin,
-    userId: ctx.userId,
-    persona,
-    sessionId,
-    userMessage: input.userMessage,
+    await emit({ type: 'done', result });
+    return result;
   });
-
-  const result: AgentTurnResult = {
-    reply,
-    messages: [...messages, { role: 'assistant', content: reply }],
-    toolsUsed,
-    model: usedModel,
-    providerLive,
-    persona,
-    requestId: ctx.requestId,
-    agentId: routed.agentId,
-    sessionId,
-    plan: routed.plan,
-    groundedSources,
-  };
-
-  await emit({ type: 'done', result });
-  return result;
 }

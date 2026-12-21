@@ -383,6 +383,29 @@ export const VAULTHOST_MCP_TOOLS: McpToolDefinition[] = [
       required: ['action'],
     },
   },
+  // 16. vaulthost_agent_run — modular multi-agent mesh entry (MCP-first)
+  {
+    name: 'vaulthost_agent_run',
+    description:
+      'Run the VaultHost multi-agent mesh (route → plan → KB ground → tools → memory). Nested MCP cloud tools are disabled inside this call to prevent recursion; use other MCP tools directly for mutations.',
+    riskTier: 0,
+    targetService: 'ai_gateway',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', description: 'User or system prompt for the agent mesh' },
+        persona: {
+          type: 'string',
+          enum: ['marketing', 'portal', 'admin'],
+          description: 'Assistant persona (admin requires staff actor)',
+          default: 'portal',
+        },
+        model: { type: 'string', description: 'Optional preferred LiteLLM model id' },
+        sessionId: { type: 'string', description: 'Optional durable assistant session id' },
+      },
+      required: ['message'],
+    },
+  },
 ];
 
 export interface McpCallContext {
@@ -415,6 +438,8 @@ export async function handleMcpToolCall(
   let actionVerb = String(parameters.action || 'query');
   if (toolName === 'vaulthost_ai_chat') {
     actionVerb = 'chat';
+  } else if (toolName === 'vaulthost_agent_run') {
+    actionVerb = 'agent_run';
   } else if (toolName === 'vaulthost_sql_query') {
     const sql = String(parameters.sqlStatement || '').trim().toLowerCase();
     if (sql.startsWith('select') || sql.startsWith('explain') || sql.startsWith('pragma')) {

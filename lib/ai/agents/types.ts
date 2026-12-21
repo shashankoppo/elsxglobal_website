@@ -33,6 +33,8 @@ export type AgentRuntimeInput = {
   ctx: AssistantToolContext;
   model?: string;
   sessionId?: string | null;
+  /** When false, skip MCP/AG tools (anonymous marketing or nested MCP agent_run). */
+  enableMcp?: boolean;
   /** Emit progressive events for SSE. */
   onEvent?: (event: AgentEvent) => void | Promise<void>;
 };

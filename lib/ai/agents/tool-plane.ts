@@ -12,27 +12,42 @@ import {
   mcpToolsForAgentLoop,
 } from './mcp-bridge';
 import type { McpCallContext } from '@/lib/mcp/server';
+import { filterToolsForAutonomy, getAutonomyPolicy, type AutonomyPolicy } from './autonomy';
 
 export type UnifiedToolPlane = {
   definitions: AssistantToolDefinition[];
   execute: (call: AssistantToolCall) => Promise<AssistantToolResult>;
+  autonomy: AutonomyPolicy;
 };
 
 /**
  * Modular tool plane: persona assistant tools + MCP/Action-Gateway tools.
- * MCP mutations surface approval status instead of silently mutating.
+ * Autonomy policy gates tools; MCP mutations surface approval status.
  */
 export function buildToolPlane(input: {
   persona: AssistantPersona;
   preferredTools: string[];
   ctx: AssistantToolContext;
   enableMcp: boolean;
+  autonomy?: AutonomyPolicy;
 }): UnifiedToolPlane {
+  const autonomy = input.autonomy || getAutonomyPolicy();
   const assistantDefs = toolDefinitionsForPersona(input.persona);
-  let definitions =
+  const preferred = filterToolsForAutonomy(
     input.preferredTools.length > 0
-      ? assistantDefs.filter((t) => input.preferredTools.includes(t.function.name))
-      : [...assistantDefs];
+      ? input.preferredTools
+      : assistantDefs.map((t) => t.function.name),
+    autonomy
+  );
+
+  let definitions =
+    preferred.length > 0
+      ? assistantDefs.filter((t) => preferred.includes(t.function.name))
+      : autonomy.allowsReadTools
+        ? [...assistantDefs]
+        : assistantDefs.filter((t) =>
+            ['search_knowledge', 'get_contact'].includes(t.function.name)
+          );
 
   const knowledge = assistantDefs.find((t) => t.function.name === 'search_knowledge');
   if (knowledge && !definitions.some((t) => t.function.name === 'search_knowledge')) {
@@ -40,11 +55,14 @@ export function buildToolPlane(input: {
   }
 
   const mcpNames = new Set<string>();
-  // MCP schemas are large — only attach for admin (or when explicitly requested via preferredTools).
+  // MCP schemas are large — autonomy + admin gate.
   const wantsMcp =
+    autonomy.allowsMcp &&
     input.enableMcp &&
     Boolean(input.ctx.userId) &&
     (input.persona === 'admin' ||
+      autonomy.mode === 'propose' ||
+      autonomy.mode === 'execute_gated' ||
       input.preferredTools.some((n) => n.startsWith('vaulthost_') || n.includes('mcp')));
   if (wantsMcp) {
     const mcpDefs = mcpToOpenAiTools(
@@ -69,6 +87,7 @@ export function buildToolPlane(input: {
 
   return {
     definitions,
+    autonomy,
     execute: async (call) => {
       if (mcpNames.has(call.function.name) && mcpContext) {
         return executeMcpToolForAgent(call.function.name, call.function.arguments, mcpContext);

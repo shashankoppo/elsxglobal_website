@@ -4,7 +4,8 @@ import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 import { ok, err } from '@/lib/core/api-response';
 import { createServiceClient } from '@/lib/supabase/server';
-import { SPECIALISTS, runAgentTurn, getCapacitySnapshot } from '@/lib/ai/agents';
+import { SPECIALISTS, runAgentTurn, getCapacitySnapshot, getAutonomyPolicy } from '@/lib/ai/agents';
+import { getAgentControlPlane } from '@/lib/ai/agents/control-plane';
 import { authenticateAgentApiKey, logAgentApiUsage } from '@/lib/ai/agents/api-auth';
 import type { AssistantPersona } from '@/lib/ai/assistant/types';
 
@@ -17,9 +18,11 @@ export async function GET(req: NextRequest) {
   if (!auth) return err('UNAUTHORIZED', 'Invalid API key', { status: 401 });
   await logAgentApiUsage(auth.apiKeyId, '/api/v1/agents', 'GET', 200, req);
 
+  const plane = await getAgentControlPlane();
   return ok({
     apiFirst: true,
     mcpFirst: true,
+    autonomyFirst: true,
     mcpTool: 'vaulthost_agent_run',
     mcpEndpoint: '/api/action-gateway/mcp',
     stream: '/api/assistant/chat/stream',
@@ -32,6 +35,14 @@ export async function GET(req: NextRequest) {
       preferredTools: s.preferredTools,
     })),
     capacity: getCapacitySnapshot(),
+    autonomy: getAutonomyPolicy(),
+    controlPlane: {
+      generatedAt: plane.generatedAt,
+      modelAttempts: plane.modelAttempts,
+      inventory: plane.inventory,
+      honesty: plane.honesty,
+      surfaces: plane.surfaces,
+    },
   });
 }
 

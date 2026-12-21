@@ -23,14 +23,16 @@ import {
 import { routeAgentIntent } from './router';
 import { specialistFor } from './specialists';
 import { buildToolPlane, executeToolsParallel } from './tool-plane';
+import { getAutonomyPolicy } from './autonomy';
 import type { AgentRuntimeInput, AgentTurnResult } from './types';
 
 const MAX_HISTORY = 24;
 
 function maxToolRounds(persona: AgentRuntimeInput['persona']): number {
-  if (persona === 'marketing') return 2;
-  if (persona === 'portal') return 3;
-  return Math.max(2, Math.min(6, Number(process.env.AGENT_MAX_TOOL_ROUNDS || 4) || 4));
+  const hint = getAutonomyPolicy().maxToolRoundsHint;
+  if (persona === 'marketing') return Math.min(2, hint);
+  if (persona === 'portal') return Math.min(3, hint);
+  return Math.max(2, Math.min(6, Number(process.env.AGENT_MAX_TOOL_ROUNDS || hint) || hint));
 }
 
 function failFastTimeoutMs(attemptIndex: number): number {
@@ -105,22 +107,28 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
         ? `Known user facts:\n${memoryFacts.map((f) => `- ${f.key}: ${f.value}`).join('\n')}`
         : '';
 
-    const enableMcp = input.enableMcp !== false && Boolean(ctx.userId);
+    const autonomy = getAutonomyPolicy();
+    const enableMcp =
+      autonomy.allowsMcp && input.enableMcp !== false && Boolean(ctx.userId);
     const toolPlane = buildToolPlane({
       persona,
       preferredTools: specialist.preferredTools,
       ctx,
       enableMcp,
+      autonomy,
     });
 
     const system = [
       PERSONA_SYSTEM[persona],
       specialist.systemAddon,
       `Active agent: ${specialist.label} (${specialist.id}). Route reason: ${routed.reason}.`,
+      `Autonomy mode: ${autonomy.mode} — ${autonomy.summary}`,
       `Plan:\n${routed.plan.map((s, i) => `${i + 1}. ${s}`).join('\n')}`,
       enableMcp
         ? 'MCP/Action-Gateway tools are available for cloud ops. If a tool returns pending_approval, tell the user an admin must approve — do not claim it succeeded.'
-        : 'MCP cloud tools are disabled for this anonymous turn; use local knowledge/contact/plan tools.',
+        : autonomy.mode === 'observe'
+          ? 'Observe mode: answer from grounding; avoid inventing ops state.'
+          : 'MCP cloud tools are disabled for this turn; use local knowledge/contact/plan tools.',
       groundingPack,
       memoryBlock,
     ]

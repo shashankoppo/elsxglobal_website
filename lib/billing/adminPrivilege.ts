@@ -244,6 +244,8 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'admin-service-power': 'admin.services.write',
   'test-backend-service': 'admin.diagnostics',
   'sync-litellm-models': 'admin.diagnostics',
+  'get-agent-control-plane': 'admin.diagnostics',
+  'set-agent-autonomy': 'admin.diagnostics',
   'repair-postgrest': 'admin.diagnostics',
   'get-platform-connectivity': 'admin.diagnostics',
   'save-platform-controls': 'admin.site_settings',

@@ -12,3 +12,12 @@ export {
   sanitizePublicInferenceError,
   isLikelyChatModel,
 } from './model-pool';
+export {
+  getAutonomyMode,
+  getAutonomyPolicy,
+  setAutonomyMode,
+  listAutonomyModes,
+  type AutonomyMode,
+  type AutonomyPolicy,
+} from './autonomy';
+export { getAgentControlPlane, type AgentControlPlaneSnapshot } from './control-plane';

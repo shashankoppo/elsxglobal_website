@@ -3226,6 +3226,32 @@ export async function POST(request: Request) {
     }
 
     // Live health & authentication probe across all backend platforms
+    if (action === 'get-agent-control-plane') {
+      const { getAgentControlPlane } = await import('@/lib/ai/agents/control-plane');
+      const plane = await getAgentControlPlane();
+      return NextResponse.json({ ok: true, ...plane });
+    }
+
+    if (action === 'set-agent-autonomy') {
+      const { setAutonomyMode, listAutonomyModes } = await import('@/lib/ai/agents/autonomy');
+      const raw = String(payload.mode || '').trim().toLowerCase().replace(/-/g, '_');
+      const allowed = new Set(['observe', 'assist', 'propose', 'execute_gated']);
+      if (!allowed.has(raw)) {
+        return NextResponse.json(
+          {
+            error: 'mode must be observe | assist | propose | execute_gated',
+            modes: listAutonomyModes(),
+          },
+          { status: 400 }
+        );
+      }
+      const policy = setAutonomyMode(
+        raw as 'observe' | 'assist' | 'propose' | 'execute_gated'
+      );
+      await logActivity('ai_autonomy', `Autonomy mode → ${policy.mode}`, { mode: policy.mode });
+      return NextResponse.json({ ok: true, autonomy: policy });
+    }
+
     if (action === 'sync-litellm-models') {
       const { LiteLLMClient } = await import('@/lib/ai/litellm');
       const { probeLiteLLM } = await import('@/lib/ai/litellmConfig');

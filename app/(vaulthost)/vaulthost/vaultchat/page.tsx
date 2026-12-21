@@ -173,7 +173,7 @@ export default function VaultChatPage() {
                   </tr>
                   <tr className="bg-signal/5">
                     <td className="py-4 px-6 font-semibold text-text-primary-v4">Compliance Status</td>
-                    <td className="py-4 px-6 text-signal font-medium">Indian DPDP Act, ISO 27001, RBI Certified</td>
+                    <td className="py-4 px-6 text-signal font-medium">Indian DPDP Act · ISO 27001-aligned (not certified)</td>
                     <td className="py-4 px-6 text-text-muted-v4">US CLOUD Act jurisdiction (subpoena risk)</td>
                   </tr>
                   <tr>
@@ -324,7 +324,7 @@ export default function VaultChatPage() {
                     <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Dedicated Technical Account Manager (TAM)
                   </li>
                   <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 99.999% uptime SLA guarantee
+                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Platform SLA target per claims registry
                   </li>
                 </ul>
               </div>

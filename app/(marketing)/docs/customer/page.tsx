@@ -34,9 +34,9 @@ export default function CustomerDocsPage() {
               <div className="p-3 rounded-xl bg-signal/10 border border-signal/30 text-signal w-fit">
                 <Zap className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-text-primary-v4">99.999% Edge SLA</h3>
+              <h3 className="text-base font-bold text-text-primary-v4">SLA target (not measured history)</h3>
               <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                VaultHost DNS and Edge Worker networks operate across regional anycast PoPs worldwide with contractual five-nines uptime guarantees and financial remedies.
+                Platform SLA target is published via the claims registry (typically 99.9%). We do not market five-nines edge anycast or contractual financial remedies until those are verified.
               </p>
             </PanelCard>
 
@@ -44,9 +44,9 @@ export default function CustomerDocsPage() {
               <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 w-fit">
                 <ShieldCheck className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-text-primary-v4">SOC 2 & ISO 27001</h3>
+              <h3 className="text-base font-bold text-text-primary-v4">ISO 27001-aligned · PCI via Razorpay</h3>
               <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                All data centers, cryptographic hardware, and cloud hypervisors are certified compliant with SOC 2 Type II, ISO 27001, and HIPAA BAA readiness.
+                We describe controls as ISO 27001-aligned — not certified — until an audit attestation is registered. Card data is handled by Razorpay (PCI-DSS).
               </p>
             </PanelCard>
 

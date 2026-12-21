@@ -122,36 +122,8 @@ export class N8nClient {
       }));
     }
 
-    // Default mock workflows for dashboard display
-    return [
-      {
-        id: 'wf-001',
-        name: 'Razorpay Payment → Slack & Customer SMS',
-        active: true,
-        nodes: 5,
-        executions: 1240,
-        tags: [userId || 'default', 'billing', 'notifications'],
-        createdAt: new Date(Date.now() - 86400000 * 7).toISOString(),
-      },
-      {
-        id: 'wf-002',
-        name: 'Lead Webhook → Supabase CRM & Email Welcome',
-        active: true,
-        nodes: 4,
-        executions: 489,
-        tags: [userId || 'default', 'leads', 'marketing'],
-        createdAt: new Date(Date.now() - 86400000 * 14).toISOString(),
-      },
-      {
-        id: 'wf-003',
-        name: 'PostgreSQL Nightly Backup to VaultR2',
-        active: false,
-        nodes: 3,
-        executions: 31,
-        tags: [userId || 'default', 'devops', 'backup'],
-        createdAt: new Date(Date.now() - 86400000 * 30).toISOString(),
-      },
-    ];
+    // Honest empty: never invent workflow rows or execution counts.
+    return [];
   }
 
   async createWorkflow(

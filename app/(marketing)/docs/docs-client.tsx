@@ -48,8 +48,8 @@ export default function DocsHubPage() {
       color: 'text-green-400',
       badge: 'Compliance & SLA',
       description:
-        'SLA commitments (99.999%), SOC 2 Type II and ISO 27001 compliance, zero-egress billing guarantees, and tenant isolation.',
-      topics: ['99.999% Edge SLA', 'Tenant Isolation Model', 'Zero Egress Billing', 'SOC 2 / ISO 27001'],
+        'SLA targets from the claims registry, ISO 27001-aligned controls, PCI-DSS via Razorpay, and tenant isolation.',
+      topics: ['SLA targets (claims registry)', 'Tenant Isolation Model', 'INR + GST billing', 'ISO 27001-aligned'],
     },
     {
       role: 'Partners & SaaS Vendors',

@@ -124,16 +124,16 @@ export default function VaultCloudPage() {
                     <div className="text-text-muted-v4 text-sm uppercase tracking-wider">Edge PoPs</div>
                   </div>
                   <div>
-                    <div className="text-3xl font-bold text-signal mb-2">15+</div>
-                    <div className="text-text-muted-v4 text-sm uppercase tracking-wider">Data Center Regions</div>
+                    <div className="text-3xl font-bold text-signal mb-2">IN</div>
+                    <div className="text-text-muted-v4 text-sm uppercase tracking-wider">India-first locations</div>
                   </div>
                   <div>
-                    <div className="text-3xl font-bold text-signal mb-2">99.999%</div>
-                    <div className="text-text-muted-v4 text-sm uppercase tracking-wider">Uptime SLA</div>
+                    <div className="text-3xl font-bold text-signal mb-2">99.9%</div>
+                    <div className="text-text-muted-v4 text-sm uppercase tracking-wider">SLA target (claims)</div>
                   </div>
                   <div>
-                    <div className="text-3xl font-bold text-signal mb-2">12 Tbps</div>
-                    <div className="text-text-muted-v4 text-sm uppercase tracking-wider">DDoS Capacity</div>
+                    <div className="text-3xl font-bold text-signal mb-2">INR</div>
+                    <div className="text-text-muted-v4 text-sm uppercase tracking-wider">+ GST billing</div>
                   </div>
                 </div>
               </div>

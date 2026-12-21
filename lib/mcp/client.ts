@@ -73,16 +73,12 @@ export class VaultHostMcpClient {
 
       let responseData: T;
 
-      // Mock/Simulated network dispatch for sandbox & demo
+      // Fail closed: never fabricate successful MCP tool results.
       if (this.connection.endpointUrl.includes('mock') || !process.env.ENABLE_EXTERNAL_NETWORK) {
         clearTimeout(timeoutId);
-        responseData = {
-          provider: this.connection.provider,
-          tool: toolName,
-          invokedAt: new Date().toISOString(),
-          status: 'success',
-          resultSummary: `Executed ${toolName} via delegated OAuth on ${this.connection.provider}`,
-        } as unknown as T;
+        throw new Error(
+          'External MCP network disabled (set ENABLE_EXTERNAL_NETWORK=1) or mock endpoint — no fabricated success.'
+        );
       } else {
         const response = await fetch(this.connection.endpointUrl, {
           method: 'POST',

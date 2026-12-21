@@ -66,7 +66,7 @@ export default function AboutPage() {
                 </motion.p>
                 <motion.div variants={itemVariants} className="flex items-center gap-4 text-signal font-semibold">
                   <Shield className="w-5 h-5 shrink-0" />
-                  <span>ISO 27001 & SOC 2 Type II Certified</span>
+                  <span>ISO 27001-aligned controls · PCI-DSS via Razorpay</span>
                 </motion.div>
               </motion.div>
               <motion.div variants={containerVariants} initial="hidden" whileInView="show" viewport={{ once: true }} className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 gap-3 sm:gap-4">

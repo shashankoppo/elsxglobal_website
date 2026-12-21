@@ -135,14 +135,36 @@ export function isPostgrestUnavailable(errOrRes: any): boolean {
 /** Safe message for admin/API clients — never includes Docker hostnames or PG internals. */
 export function publicDbErrorMessage(err: unknown): string {
   const msg = String((err as { message?: string })?.message || err || '');
+
+  // Schema / constraint failures are NOT connectivity — do not gaslight admins.
   if (
-    /getaddrinfo|EAI_AGAIN|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ECONNRESET|fetch failed|Direct PostgreSQL|supabase-db|api-gw|:5432|password authentication|relation |column |schema cache|Could not find the table/i.test(
+    /violates not-null|null value in column|duplicate key|unique constraint|check constraint|foreign key|invalid input syntax|permission denied for/i.test(
+      msg
+    )
+  ) {
+    if (/invoice_number/i.test(msg)) {
+      return 'Refund bookkeeping failed: invoice number is required. Retry — this build fixes the insert.';
+    }
+    if (/credit_notes/i.test(msg)) {
+      return 'Order was updated but credit-note write failed. Check Credit Notes desk or retry.';
+    }
+    return 'Database rejected the write (schema or constraint). Check server logs; this is not a connection outage.';
+  }
+
+  if (
+    /getaddrinfo|EAI_AGAIN|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ECONNRESET|fetch failed|Direct PostgreSQL|supabase-db|api-gw|:5432|password authentication|schema cache|Could not find the table|PGRST00|PGRST205|503 Service Unavailable/i.test(
       msg
     )
   ) {
     return 'Database temporarily unreachable. Wait a few seconds and retry.';
   }
-  return msg || 'Internal Server Error';
+
+  // Strip accidental internal identifiers if a raw message slips through.
+  if (/relation |column /i.test(msg) && /does not exist/i.test(msg)) {
+    return 'Database schema mismatch. Run migrations and retry.';
+  }
+
+  return 'Internal Server Error';
 }
 
 export async function withPgClient<T>(fn: (client: any) => Promise<T>): Promise<T> {

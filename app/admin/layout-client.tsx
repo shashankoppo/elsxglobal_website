@@ -354,29 +354,37 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     setActionLoading(null);
   };
 
-  const refundOrder = async (orderId: string, reason: string, markOnly?: boolean) => {
+  const refundOrder = async (orderId: string, reason: string, markOnly?: boolean): Promise<boolean> => {
     setActionLoading(orderId);
-    const res = await adminFetch('refund-order', {
-      orderId,
-      refundReason: reason,
-      markOnly: Boolean(markOnly),
-    });
-    if (res.ok) {
+    try {
+      const res = await adminFetch('refund-order', {
+        orderId,
+        refundReason: reason,
+        markOnly: Boolean(markOnly),
+      });
       const d = await res.json().catch(() => ({}));
-      const note = (d as { creditNoteId?: string }).creditNoteId;
-      showToast(
-        'success',
-        note
-          ? `Exceptional refund recorded · credit note ${String(note).slice(0, 8)}…`
-          : 'Exceptional refund recorded — services suspended (not a customer entitlement)'
-      );
-      fetchOrders();
-      fetchStats();
-    } else {
-      const d = await res.json().catch(() => ({}));
-      showToast('error', d.error || 'Exceptional refund failed');
+      if (res.ok) {
+        const note = (d as { creditNoteId?: string }).creditNoteId;
+        const warn = (d as { bookkeepingWarning?: string | null }).bookkeepingWarning;
+        showToast(
+          'success',
+          note
+            ? `Exceptional refund recorded · credit note ${String(note).slice(0, 8)}…`
+            : 'Exceptional refund recorded — services suspended (not a customer entitlement)'
+        );
+        if (warn) showToast('error', warn);
+        fetchOrders();
+        fetchStats();
+        return true;
+      }
+      showToast('error', (d as { error?: string }).error || 'Exceptional refund failed');
+      return false;
+    } catch {
+      showToast('error', 'Exceptional refund failed — network error');
+      return false;
+    } finally {
+      setActionLoading(null);
     }
-    setActionLoading(null);
   };
 
   const togglePlanActive = async (planId: string, current: boolean) => {

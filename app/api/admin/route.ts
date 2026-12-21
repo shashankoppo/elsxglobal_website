@@ -39,6 +39,8 @@ import {
   pgGetSingleRow,
   pgListTable,
   pgUpsertRow,
+  pgInsertRow,
+  pgUpdateWhere,
   pgDeleteById,
   withPgClient,
   publicDbErrorMessage,
@@ -182,7 +184,7 @@ const couponSchema = z.object({
 
 const refundOrderSchema = z.object({
   orderId: z.string().uuid(),
-  refundReason: z.string().min(1),
+  refundReason: z.string().min(12, 'Exception justification must be at least 12 characters'),
 }).passthrough();
 
 const updateServiceSchema = z.object({
@@ -2010,7 +2012,33 @@ export async function POST(request: Request) {
           updated_at: new Date().toISOString(),
         })
         .eq('id', orderId);
-      if (error) throw error;
+      if (error) {
+        if (isPostgrestUnavailable(error)) {
+          healPostgrestSchema().catch(() => {});
+          const patched = await pgUpdateWhere(
+            'hosting_orders',
+            {
+              status: 'refunded',
+              payment_status: 'refunded',
+              metadata: nextMeta,
+              updated_at: new Date().toISOString(),
+            },
+            'id',
+            orderId
+          ).catch(() => null);
+          if (!patched) {
+            return NextResponse.json(
+              { error: publicDbErrorMessage(error) },
+              { status: 503 }
+            );
+          }
+        } else {
+          return NextResponse.json(
+            { error: publicDbErrorMessage(error) },
+            { status: 500 }
+          );
+        }
+      }
 
       const { data: services } = await supabaseAdmin
         .from('hosting_services')
@@ -2032,45 +2060,82 @@ export async function POST(request: Request) {
         }
       }
 
-      const { data: creditInvoice } = await supabaseAdmin
-        .from('hosting_invoices')
-        .insert({
-          user_id: order.user_id,
-          order_id: order.id,
-          amount: -(Number(order.total) || 0),
-          status: 'refunded',
-          due_date: new Date().toISOString(),
-        })
-        .select('id')
-        .maybeSingle();
+      // Credit invoice + credit note are bookkeeping — never fail the refund if order already marked.
+      const refundTotal = Math.abs(Number(order.total) || 0);
+      const creditInvoiceNumber = `CN-${Date.now().toString().slice(-10)}`;
+      const creditInvoicePayload = {
+        user_id: order.user_id,
+        order_id: order.id,
+        invoice_number: creditInvoiceNumber,
+        amount: -refundTotal,
+        tax_amount: 0,
+        total: -refundTotal,
+        currency: order.currency || 'INR',
+        status: 'refunded',
+        due_date: new Date().toISOString(),
+        paid_at: new Date().toISOString(),
+      };
 
-      const { data: creditNote } = await supabaseAdmin
-        .from('credit_notes')
-        .insert({
-          user_id: order.user_id,
-          order_id: order.id,
-          invoice_id: creditInvoice?.id || null,
-          amount: Math.abs(Number(order.total) || 0),
-          reason: refundReason,
-          refund_reference: refundId,
-        })
+      let creditInvoiceId: string | null = null;
+      const { data: creditInvoice, error: creditInvErr } = await supabaseAdmin
+        .from('hosting_invoices')
+        .insert(creditInvoicePayload)
         .select('id')
         .maybeSingle();
+      if (creditInvoice?.id) {
+        creditInvoiceId = creditInvoice.id;
+      } else if (creditInvErr) {
+        console.warn('[refund-order] credit invoice insert failed', creditInvErr.message);
+        const pgInv = await pgInsertRow('hosting_invoices', creditInvoicePayload).catch((e) => {
+          console.warn('[refund-order] pg credit invoice failed', e instanceof Error ? e.message : e);
+          return null;
+        });
+        creditInvoiceId = pgInv?.id ? String(pgInv.id) : null;
+      }
+
+      let creditNoteId: string | null = null;
+      const creditNotePayload = {
+        user_id: order.user_id,
+        order_id: order.id,
+        invoice_id: creditInvoiceId,
+        amount: Math.round(refundTotal),
+        reason: refundReason.slice(0, 2000),
+        refund_reference: refundId || (markOnly ? 'mark_only' : null),
+      };
+      const { data: creditNote, error: creditNoteErr } = await supabaseAdmin
+        .from('credit_notes')
+        .insert(creditNotePayload)
+        .select('id')
+        .maybeSingle();
+      if (creditNote?.id) {
+        creditNoteId = creditNote.id;
+      } else if (creditNoteErr) {
+        console.warn('[refund-order] credit_notes insert failed', creditNoteErr.message);
+        const pgNote = await pgInsertRow('credit_notes', creditNotePayload).catch((e) => {
+          console.warn('[refund-order] pg credit_notes failed', e instanceof Error ? e.message : e);
+          return null;
+        });
+        creditNoteId = pgNote?.id ? String(pgNote.id) : null;
+      }
 
       await logActivity('order_refund', `Refunded order ${orderId}`, {
         orderId,
         refundId,
         refundReason,
         markOnly: markOnly || !paymentId,
-        creditNoteId: creditNote?.id,
-        invoiceId: creditInvoice?.id,
+        creditNoteId,
+        invoiceId: creditInvoiceId,
       });
 
       return NextResponse.json({
         ok: true,
         refundId,
-        creditNoteId: creditNote?.id || null,
-        invoiceId: creditInvoice?.id || null,
+        creditNoteId,
+        invoiceId: creditInvoiceId,
+        bookkeepingWarning:
+          !creditNoteId || !creditInvoiceId
+            ? 'Order marked refunded; credit note/invoice bookkeeping incomplete — check Credit Notes desk.'
+            : null,
       });
     }
 

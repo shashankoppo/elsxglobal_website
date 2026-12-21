@@ -9,7 +9,7 @@ import {
 
 export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, setStatusFilter, actionLoading, updateOrderStatus, refundOrder, statusColors }: {
   orders: Record<string, unknown>[]; searchQuery: string; setSearchQuery: (v: string) => void; statusFilter: string; setStatusFilter: (v: string) => void;
-  actionLoading: string | null; updateOrderStatus: (id: string, s: string, manualOnly?: boolean) => void; refundOrder: (id: string, r: string, markOnly?: boolean) => void; statusColors: Record<string, string>;
+  actionLoading: string | null; updateOrderStatus: (id: string, s: string, manualOnly?: boolean) => void; refundOrder: (id: string, r: string, markOnly?: boolean) => void | Promise<boolean>; statusColors: Record<string, string>;
 }) {
   const [detailOrder, setDetailOrder] = useState<Record<string, unknown> | null>(null);
   const [detailData, setDetailData] = useState<any>(null);
@@ -378,7 +378,21 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
             </div>
             <div className="flex justify-end gap-2">
               <button onClick={() => { setRefundModal(null); setRefundReason(''); setRefundMarkOnly(false); }} className="px-4 py-1.5 rounded-md bg-muted text-foreground text-[12px] font-medium hover:bg-muted/80 transition-colors">Abort</button>
-              <button onClick={() => { refundOrder(refundModal, refundReason, refundMarkOnly); setRefundModal(null); setRefundReason(''); setRefundMarkOnly(false); }} disabled={actionLoading === refundModal || refundReason.trim().length < 12} className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-destructive text-destructive-foreground text-[12px] font-medium hover:bg-destructive/90 disabled:opacity-50 transition-colors">
+              <button
+                onClick={async () => {
+                  const id = refundModal;
+                  const reason = refundReason;
+                  const markOnly = refundMarkOnly;
+                  const ok = await refundOrder(id, reason, markOnly);
+                  if (ok) {
+                    setRefundModal(null);
+                    setRefundReason('');
+                    setRefundMarkOnly(false);
+                  }
+                }}
+                disabled={actionLoading === refundModal || refundReason.trim().length < 12}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-destructive text-destructive-foreground text-[12px] font-medium hover:bg-destructive/90 disabled:opacity-50 transition-colors"
+              >
                 {actionLoading === refundModal ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />} Record exceptional refund
               </button>
             </div>

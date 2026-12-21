@@ -43,6 +43,14 @@ describe('publicDbErrorMessage', () => {
       'Database temporarily unreachable. Wait a few seconds and retry.'
     );
   });
+
+  it('does not mask NOT NULL invoice_number as connectivity', () => {
+    const msg = publicDbErrorMessage(
+      new Error('null value in column "invoice_number" of relation "hosting_invoices" violates not-null constraint')
+    );
+    expect(msg).not.toMatch(/temporarily unreachable/i);
+    expect(msg).toMatch(/invoice number/i);
+  });
 });
 
 describe('pgFallback allowlist drift', () => {

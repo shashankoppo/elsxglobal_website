@@ -131,15 +131,11 @@ export async function middleware(request: NextRequest) {
   const inboundHeaders = new Headers(request.headers)
   inboundHeaders.delete('x-middleware-subrequest')
   inboundHeaders.delete('x-middleware-subrequest-id')
-  // PR-C: strip untrusted tenant context; only keep if Ed25519 verify succeeds
-  try {
-    const { stripUntrustedTenantContextHeader } = await import('@/lib/tenancy/signedContext')
-    stripUntrustedTenantContextHeader(inboundHeaders)
-  } catch {
-    inboundHeaders.delete('x-vh-tenant-context')
-  }
-  // PR-E: mint/propagate correlation id
-  const { resolveCorrelationId, getCorrelationHeaderName } = await import('@/lib/core/correlation')
+  // PR-C: never trust inbound tenant context on the Edge runtime.
+  // Node crypto / ALS helpers must not be imported here (causes /portal + /admin 500s).
+  inboundHeaders.delete('x-vh-tenant-context')
+  // PR-E: mint/propagate correlation id (Edge-safe; Web Crypto only)
+  const { resolveCorrelationId, getCorrelationHeaderName } = await import('@/lib/core/correlation-edge')
   const correlationId = resolveCorrelationId(inboundHeaders.get(getCorrelationHeaderName()))
   inboundHeaders.set(getCorrelationHeaderName(), correlationId)
 

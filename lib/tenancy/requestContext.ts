@@ -33,5 +33,4 @@ export async function withUserTenantContext<T>(
   return runWithTenantContext(ctx, fn);
 }
 
-/** Header used for signed tenant context (verify+strip at edge). */
-export const TENANT_CONTEXT_HEADER = 'x-vh-tenant-context';
+export { TENANT_CONTEXT_HEADER } from '@/lib/tenancy/headers';

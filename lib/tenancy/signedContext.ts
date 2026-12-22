@@ -3,7 +3,7 @@
  * When TENANT_CONTEXT_PUBLIC_KEY is unset, inbound header is treated as untrusted and stripped.
  */
 import crypto from 'crypto';
-import { TENANT_CONTEXT_HEADER } from '@/lib/tenancy/requestContext';
+import { TENANT_CONTEXT_HEADER } from '@/lib/tenancy/headers';
 import type { TenantContext } from '@vaulthost/contracts';
 import { assertTenantContext } from '@vaulthost/contracts';
 

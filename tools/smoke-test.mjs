@@ -76,19 +76,30 @@ async function main() {
     if (res.status !== 200 && res.status !== 308) throw new Error(`HTTP ${res.status}`);
   });
 
-  await check('Unauthenticated GET /portal redirects to /portal/login', async () => {
+  await check('Unauthenticated GET /portal is not 500 and redirects to login', async () => {
     const res = await fetchNoRedirect('/portal');
+    if (res.status === 500) throw new Error('HTTP 500 — middleware/runtime crash on /portal');
     if (res.status < 300 || res.status >= 400) throw new Error(`Expected 3xx redirect, got ${res.status}`);
     const loc = res.headers.get('location') || '';
     if (!loc.includes('/portal/login')) throw new Error(`Unexpected redirect target: ${loc}`);
   });
 
-  await check('Unauthenticated GET /admin redirects to /admin/login', async () => {
+  await check('Unauthenticated GET /admin is not 500 and redirects to login', async () => {
     const res = await fetchNoRedirect('/admin');
+    if (res.status === 500) throw new Error('HTTP 500 — middleware/runtime crash on /admin');
     if (res.status < 300 || res.status >= 400) throw new Error(`Expected 3xx redirect, got ${res.status}`);
     const loc = res.headers.get('location') || '';
     if (!loc.includes('/admin/login')) throw new Error(`Unexpected redirect target: ${loc}`);
   });
+
+  await check('GET /portal/login and /admin/login are not 500', async () => {
+    for (const p of ['/portal/login', '/admin/login']) {
+      const res = await fetchNoRedirect(p);
+      if (res.status === 500) throw new Error(`${p} returned 500`);
+      if (res.status >= 400) throw new Error(`${p} HTTP ${res.status}`);
+    }
+  });
+
 
   await check('Unauthenticated GET /api/admin returns 401/403', async () => {
     const res = await fetchNoRedirect('/api/admin');

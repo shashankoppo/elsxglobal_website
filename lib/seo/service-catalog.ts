@@ -346,7 +346,13 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
 
 /** Existing product URLs that keep custom UI but receive catalog SEO metadata. */
 export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
-  seoExisting('/vaulthost', 'VaultHost Cloud Platform', 'Premium India-first hosting and cloud control plane with INR+GST billing.', 'platform'),
+  seoExisting(
+    '/vaulthost',
+    'VaultHost — premium India-first hosting and cloud desks',
+    'VaultHost home lists plan-registry SKUs, INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment, signed-in inventory desks, and local engineering support. Cloud desks are tenant inventory until an adapter reports runtime. No competitor undercut table, counted PoP fleet, or published serverless cold-start time.',
+    'platform',
+    { keywords: ['VaultHost', 'managed hosting India', 'INR GST hosting', 'India VPS', 'data sovereignty hosting'] }
+  ),
   seoExisting(
     '/vaulthost/vps',
     'VPS catalog — INR+GST checkout, staff fulfillment',

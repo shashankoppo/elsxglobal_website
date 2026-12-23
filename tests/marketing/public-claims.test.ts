@@ -37,6 +37,8 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/pricing/page.tsx',
   'app/(vaulthost)/vaulthost/pricing/pricing-client.tsx',
   'app/(vaulthost)/vaulthost/pricing/layout.tsx',
+  'app/(vaulthost)/vaulthost/page.tsx',
+  'app/(vaulthost)/vaulthost/vaulthost-home-content.tsx',
   'components/hosting/cloud-calculator.tsx',
 ];
 
@@ -208,5 +210,39 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/service-catalog.ts')).toMatch(/No competitor price table/);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/pricing lists active paid plan-registry SKUs/i);
     expect(existsSync(path.join(ROOT, 'components/hosting/comparison-matrix.tsx'))).toBe(false);
+  });
+
+  it('describes the VaultHost home as registry SKUs, staff fulfillment, and inventory desks', () => {
+    const page = read('app/(vaulthost)/vaulthost/page.tsx');
+    const home = read('app/(vaulthost)/vaulthost/vaulthost-home-content.tsx');
+    expect(page).toMatch(/INR plus GST/i);
+    expect(page).not.toMatch(/38\+/);
+    expect(page).not.toMatch(/4ms/);
+    expect(page).not.toMatch(/cold start/i);
+    expect(page).not.toMatch(/Deploy free/i);
+    expect(home).toMatch(/plan registry/i);
+    expect(home).toMatch(/INR plus GST/i);
+    expect(home).toMatch(/data sovereignty/i);
+    expect(home).toMatch(/local engineering support/i);
+    expect(home).toMatch(/staff-managed/i);
+    expect(home).toMatch(/listGaDeployRegions/);
+    expect(home).toMatch(/getActivePlans/);
+    expect(home).toMatch(/renderClaimValue\('uptime_sla'\)/);
+    expect(home).toMatch(/renderClaimValue\('edge_locations'\)/);
+    expect(home).toMatch(/Portal Support/);
+    expect(home).not.toMatch(/typical edge vendor/i);
+    expect(home).not.toMatch(/typical hyperscaler/i);
+    expect(home).not.toMatch(/38\+/);
+    expect(home).not.toMatch(/4ms/);
+    expect(home).not.toMatch(/99\.99%/);
+    expect(home).not.toMatch(/Deploy Free/i);
+    expect(home).not.toMatch(/AWS/i);
+    expect(home).not.toMatch(/Azure/i);
+    expect(home).not.toMatch(/GCP/i);
+    expect(home).not.toMatch(/Cloudflare/i);
+    expect(home).not.toMatch(/Explore 32 Cloud Services/);
+    expect(home).not.toMatch(/InfrastructureSliderV4/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost home lists plan-registry SKUs/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost is the VaultHost public landing/i);
   });
 });

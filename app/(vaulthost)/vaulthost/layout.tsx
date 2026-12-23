@@ -5,7 +5,7 @@ import { JsonLd } from '@/components/seo/JsonLd';
 export const metadata: Metadata = buildMetadata({
   title: 'Premium India-First Cloud & Managed Hosting',
   description:
-    'VaultHost by ELSxGlobal — premium VPS, dedicated, WordPress, DNS, storage, tunnels, and AI gateway with INR+GST billing, data sovereignty, and local engineering support.',
+    'VaultHost by ELSxGlobal — premium managed hosting and signed-in cloud desks with INR+GST billing, data sovereignty, staff fulfillment, and local engineering support.',
   path: '/vaulthost',
   keywords: [
     'VaultHost',

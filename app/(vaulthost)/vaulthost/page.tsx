@@ -3,21 +3,19 @@ import { buildMetadata } from '@/lib/metadata';
 import VaultHostHomeContent from './vaulthost-home-content';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'VaultHost — Cloud Infrastructure Platform | Edge, Serverless, AI-Ops',
+  title: 'VaultHost — Premium India-First Hosting and Cloud Desks',
   description:
-    'VaultHost by ELSxGlobal — infinite-scale cloud hosting with 38+ edge PoPs, 4ms serverless cold starts, AI-Ops auto-scaling, zero-trust WAF, and managed databases. Deploy free in 60 seconds.',
+    'VaultHost by ELSxGlobal — premium managed hosting and signed-in cloud desks. Registry SKUs, INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment, and local engineering support.',
   path: '/vaulthost',
   keywords: [
-    'VaultHost cloud hosting',
-    'edge network hosting',
-    'serverless functions India',
-    'managed databases PostgreSQL',
-    'AI-Ops auto-scaling',
-    'zero-trust WAF security',
-    'CI/CD pipeline hosting',
-    'cloud infrastructure platform India',
-    'edge CDN hosting',
-    'free cloud hosting trial',
+    'VaultHost',
+    'managed hosting India',
+    'VPS India INR',
+    'dedicated server India',
+    'INR GST hosting',
+    'India cloud desks',
+    'data sovereignty hosting',
+    'local engineering support',
   ],
 });
 

@@ -2846,6 +2846,106 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'list-pages-inventory') {
+      const { isUuid, MAX_DEPLOYMENTS, probePagesBuilder } = await import('@/lib/pages/inventory');
+      const {
+        PAGES_INVENTORY_LIMIT,
+        mapAdminPagesDeployment,
+        mapAdminPagesProject,
+        ownerLookupId,
+        staffPagesBackendCopy,
+        staffPagesDetailCopy,
+        storedLogsForStaff,
+        summarizePagesProjects,
+      } = await import('@/lib/admin/pagesDesk');
+      const probe = await probePagesBuilder();
+      const backend = staffPagesBackendCopy(probe);
+      const projectId = typeof payload.projectId === 'string' ? payload.projectId.trim() : '';
+      const PROJECT_SELECT =
+        'id, user_id, tenant_id, name, git_repo, branch, build_command, output_dir, domain, status, last_deploy_at, created_at';
+
+      if (projectId) {
+        if (!isUuid(projectId)) {
+          return err('INVALID_PROJECT', 'Project id is not valid.', { status: 400 });
+        }
+        const { data: project, error: projectError } = await supabaseAdmin
+          .from('cloud_pages_projects')
+          .select(PROJECT_SELECT)
+          .eq('id', projectId)
+          .maybeSingle();
+        if (projectError) return err('PAGES_INVENTORY_FAILED', 'Pages inventory could not be loaded.', { status: 503 });
+        if (!project) return err('NOT_FOUND', 'Pages project not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(project as { user_id?: string; tenant_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+
+        const { data: deploymentRows, error: deploymentError } = await supabaseAdmin
+          .from('cloud_deployments')
+          .select('id, project_id, status, commit_sha, logs, created_at, completed_at')
+          .eq('project_id', projectId)
+          .order('created_at', { ascending: false })
+          .limit(MAX_DEPLOYMENTS);
+        if (deploymentError) return err('PAGES_INVENTORY_FAILED', 'Project detail could not be loaded.', { status: 503 });
+
+        const deployments = (deploymentRows || []).map((row: Record<string, unknown>) =>
+          mapAdminPagesDeployment(row, probe),
+        );
+        const logs = storedLogsForStaff((deploymentRows || [])[0]?.logs);
+        const copy = staffPagesDetailCopy(deployments.length, logs.length);
+        return ok({
+          project: mapAdminPagesProject(project as Record<string, unknown>, probe, ownerEmail),
+          deployments,
+          logs,
+          deploymentsMeta: copy.deployments,
+          logsMeta: copy.logs,
+          meters: copy.meters,
+          adapterTitle: backend.title,
+          adapterDetail: backend.detail,
+          builder: backend,
+        });
+      }
+
+      const { data: projectRows, error: projectsError } = await supabaseAdmin
+        .from('cloud_pages_projects')
+        .select(PROJECT_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(PAGES_INVENTORY_LIMIT);
+      if (projectsError) return err('PAGES_INVENTORY_FAILED', 'Pages inventory could not be loaded.', { status: 503 });
+
+      const rows = projectRows || [];
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((row: { user_id?: string; tenant_id?: string }) => ownerLookupId(row)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const projects = rows.map((row: Record<string, unknown>) =>
+        mapAdminPagesProject(row, probe, emails.get(ownerLookupId(row)) || ''),
+      );
+      return ok({
+        projects,
+        stats: summarizePagesProjects(projects),
+        adapterTitle: backend.title,
+        adapterDetail: backend.detail,
+        builder: backend,
+      });
+    }
+
     if (action === 'update-cloud-resource') {
       const resource = String(payload.resource || '');
       const table = CLOUD_RESOURCE_TABLES[resource];

@@ -56,7 +56,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
     title: 'Compute & Edge',
     items: [
       { id: 'workers', href: '/admin/workers/', label: 'Edge Workers', manages: 'Inventory of edge workers (DB rows only)' },
-      { id: 'pages', href: '/admin/pages/', label: 'VaultPages', manages: 'Inventory of hosted sites' },
+      { id: 'pages', href: '/admin/pages/', label: 'VaultPages', manages: 'Staff inventory of customer Pages projects, git remotes, and stored hostnames' },
       { id: 'containers', href: '/admin/containers/', label: 'Containers', manages: 'Inventory of container workloads' },
       { id: 'tunnels', href: '/admin/tunnels/', label: 'VaultTunnels', manages: 'Inventory of private ingress tunnels' },
       {

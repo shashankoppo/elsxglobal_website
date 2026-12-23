@@ -19,4 +19,5 @@ export {
   assertDomainEventEnvelope,
   createDomainEvent,
   type DomainEventEnvelope,
+  type EventTransport,
 } from './events';

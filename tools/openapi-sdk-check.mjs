@@ -23,7 +23,7 @@ function walkRoutes(dir, base = '') {
   return out;
 }
 
-const openapiSrc = fs.readFileSync(path.join(root, 'app/api/openapi/route.ts'), 'utf8');
+const openapiSrc = fs.readFileSync(path.join(root, 'lib/openapi/spec.ts'), 'utf8');
 const pathMatches = [...openapiSrc.matchAll(/['"](\/api\/[^'"]+)['"]\s*:/g)].map((m) => m[1]);
 const openapiPaths = [...new Set(pathMatches)];
 

@@ -22,6 +22,9 @@ describe('download packs', () => {
     expect(sdk?.body.includes(Buffer.from('INSTALL.md'))).toBe(true);
     const missing = await buildDownloadArtifact('nope');
     expect(missing).toBeNull();
+    const openapi = await buildDownloadArtifact('openapi');
+    expect(openapi?.filename).toBe('vaulthost-openapi.json');
+    expect(openapi?.body.toString('utf8')).toContain('"openapi": "3.1.0"');
   });
 
   it('sync snapshot counts registry sources', () => {

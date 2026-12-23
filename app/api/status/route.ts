@@ -10,8 +10,8 @@ import { collectPublicStatus } from '@/lib/health/status';
 export async function GET() {
   let openapiOk = false;
   try {
-    const { GET: openapiGet } = await import('@/app/api/openapi/route');
-    openapiOk = (await openapiGet()).ok;
+    const { getOpenApiSpec } = await import('@/lib/openapi/spec');
+    openapiOk = Boolean(getOpenApiSpec()?.openapi);
   } catch {
     openapiOk = false;
   }

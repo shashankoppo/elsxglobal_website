@@ -3,8 +3,8 @@
  *
  * Tier-1 (auto-approved, audit-logged): low-risk customer writes that must still
  * leave an AG audit trail when routed through processActionIntent.
- * Direct inserts remain for legacy assistant tools until fully migrated —
- * mark them here so red-team / audits see the inventory.
+ * Hybrid assistant writes still insert directly, then emit recordAuditLog.
+ * Full processActionIntent routing remains inventoried until migrated.
  */
 
 export type WritePathTier = 0 | 1 | 2 | 3;
@@ -27,25 +27,25 @@ export const WRITE_PATH_INVENTORY: readonly WritePathEntry[] = [
     action: 'support.create_ticket',
     domain: 'support',
     tier: 1,
-    currentPath: 'direct_insert',
+    currentPath: 'hybrid',
     fileHint: 'lib/ai/assistant/tools/portal.ts',
-    note: 'open_support_ticket inserts support_tickets; migrate to registerIntentHandler.',
+    note: 'open_support_ticket inserts support_tickets, then recordAuditLog. Full processActionIntent still pending (Tier-1 confirmation UX).',
   },
   {
     action: 'marketing.create_lead',
     domain: 'marketing',
     tier: 1,
-    currentPath: 'direct_insert',
+    currentPath: 'hybrid',
     fileHint: 'lib/ai/assistant/tools/marketing.ts',
-    note: 'leads.insert (+ optional Odoo); Tier-1 AG when dual-control not required.',
+    note: 'leads.insert (+ optional Odoo), then recordAuditLog. Full processActionIntent still pending.',
   },
   {
     action: 'memory.upsert_fact',
     domain: 'memory',
     tier: 1,
-    currentPath: 'direct_insert',
+    currentPath: 'hybrid',
     fileHint: 'lib/ai/agents/memory.ts',
-    note: 'assistant_memory_facts upsert; session-scoped, Tier-1 audit sufficient.',
+    note: 'assistant_memory_facts upsert, then recordAuditLog. Session-scoped.',
   },
   {
     action: 'ai_gateway.chat',

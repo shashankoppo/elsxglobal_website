@@ -17,6 +17,11 @@ export const DomainEventEnvelopeSchema = z.object({
 
 export type DomainEventEnvelope = z.infer<typeof DomainEventEnvelopeSchema>;
 
+/** Publish/subscribe surface for DomainEventEnvelope. Durable delivery uses the outbox. */
+export interface EventTransport {
+  publish(event: DomainEventEnvelope): Promise<void>;
+}
+
 export function assertDomainEventEnvelope(input: unknown): DomainEventEnvelope {
   return DomainEventEnvelopeSchema.parse(input);
 }

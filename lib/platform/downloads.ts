@@ -125,9 +125,8 @@ export function listDownloadArtifacts(): DownloadArtifact[] {
 }
 
 async function openApiJson(): Promise<string> {
-  const { GET } = await import('@/app/api/openapi/route');
-  const res = await GET();
-  return JSON.stringify(await res.json(), null, 2);
+  const { getOpenApiSpec } = await import('@/lib/openapi/spec');
+  return JSON.stringify(getOpenApiSpec(), null, 2);
 }
 
 export async function buildDownloadArtifact(

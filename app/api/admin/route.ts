@@ -3436,7 +3436,7 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      const policy = setAutonomyMode(
+      const policy = await setAutonomyMode(
         raw as 'observe' | 'assist' | 'propose' | 'execute_gated'
       );
       await logActivity('ai_autonomy', `Autonomy mode → ${policy.mode}`, { mode: policy.mode });

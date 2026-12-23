@@ -1,4 +1,5 @@
 import type { AssistantTool } from '../types';
+import { auditAssistantDirectWrite } from '../audit-write';
 
 /** PostgREST client is untyped at the assistant boundary. */
 type AnySb = {
@@ -124,6 +125,13 @@ export const portalTools: AssistantTool[] = [
       }
 
       if (error || !data) return { ok: false, error: 'Ticket create failed.' };
+      await auditAssistantDirectWrite({
+        userId: ctx.userId,
+        email: ctx.email,
+        actionVerb: 'support.create_ticket',
+        resourceUri: `support://ticket/${(data as { id?: string }).id || 'unknown'}`,
+        after: { id: (data as { id?: string }).id, status: (data as { status?: string }).status },
+      });
       return { ok: true, data: { ticket: data, href: '/portal/support' } };
     },
   },

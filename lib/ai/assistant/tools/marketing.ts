@@ -1,6 +1,7 @@
 import { CONTACT } from '@/lib/contact';
 import { PLAN_REGISTRY } from '@/lib/platform/plan-registry';
 import type { AssistantTool } from '../types';
+import { auditAssistantDirectWrite } from '../audit-write';
 
 function paiseToInrLabel(paise: number): string {
   if (!Number.isFinite(paise) || paise < 0) return '—';
@@ -113,6 +114,13 @@ export const marketingTools: AssistantTool[] = [
       if (error) {
         return { ok: false, error: 'Could not save lead. Ask them to email support instead.' };
       }
+      await auditAssistantDirectWrite({
+        userId: ctx.userId,
+        email: work_email,
+        actionVerb: 'marketing.create_lead',
+        resourceUri: 'marketing://lead/assistant',
+        after: { source: 'assistant_marketing', saved: true },
+      });
       try {
         const { syncLeadToOdoo } = await import('@/lib/odoo');
         void syncLeadToOdoo({

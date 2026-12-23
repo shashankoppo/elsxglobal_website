@@ -1,4 +1,5 @@
 import type { AssistantPersona } from '@/lib/ai/assistant/types';
+import { auditAssistantDirectWrite } from '@/lib/ai/assistant/audit-write';
 
 type AnySb = {
   from: (t: string) => any; /* PostgREST — TODO: generated types */
@@ -148,4 +149,10 @@ export async function maybePersistMemoryFacts(input: {
     );
     if (error) console.warn('[assistant.memory] fact upsert failed', error.message);
   }
+  await auditAssistantDirectWrite({
+    userId: input.userId,
+    actionVerb: 'memory.upsert_fact',
+    resourceUri: `memory://facts/${input.userId}`,
+    after: { keys: facts.map((f) => f.key) },
+  });
 }

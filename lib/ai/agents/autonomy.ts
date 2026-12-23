@@ -112,9 +112,9 @@ export async function hydrateAutonomyModeFromDb(): Promise<AutonomyMode> {
   return getAutonomyMode();
 }
 
-export function setAutonomyMode(mode: AutonomyMode): AutonomyPolicy {
+export async function setAutonomyMode(mode: AutonomyMode): Promise<AutonomyPolicy> {
   runtimeMode = mode;
-  void persistAutonomyMode(mode);
+  await persistAutonomyMode(mode);
   return getAutonomyPolicy();
 }
 

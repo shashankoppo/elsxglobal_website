@@ -1,76 +1,105 @@
 export const dynamic = 'force-dynamic';
 
-import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { engine } from '@/lib/provisioning/ProvisioningEngine';
+import { requireAuth } from '@/lib/supabase/auth-helpers';
+import { ok, err } from '@/lib/core/api-response';
+import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
+import { isUuid } from '@/lib/portal/serviceDetail';
 
 /**
- * Portal metrics POST — returns live hypervisor metrics when allocated;
- * otherwise an honest unavailable payload (never zeros dressed as telemetry).
+ * Portal metrics — live hypervisor sample when the adapter reports one;
+ * otherwise available:false. Never zeros dressed as telemetry.
  */
-export async function POST(request: Request) {
-  try {
-    const { serviceId } = await request.json();
-    const token = request.headers.get('Authorization')?.replace('Bearer ', '');
 
-    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+async function resolveOwner(request: Request) {
+  const cookieAuth = await requireAuth();
+  if (cookieAuth.ok) {
+    return { ok: true as const, supabase: cookieAuth.supabase, userId: cookieAuth.userId };
+  }
 
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !key) {
-      return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
-    }
+  const header = request.headers.get('Authorization');
+  const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) return { ok: false as const, response: cookieAuth.response };
 
-    const supabaseAdmin = createClient(url, key);
-    const { data: user } = await supabaseAdmin.auth.getUser(token);
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.ANON_KEY;
+  if (!url || !anon) {
+    return { ok: false as const, response: err('UNAUTHORIZED', 'Unauthorized', { status: 401 }) };
+  }
 
-    if (!user.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const supabase = createClient(url, anon, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) {
+    return { ok: false as const, response: err('UNAUTHORIZED', 'Unauthorized', { status: 401 }) };
+  }
+  return { ok: true as const, supabase, userId: data.user.id };
+}
 
-    const { data: service, error: svcError } = await supabaseAdmin
-      .from('hosting_services')
-      .select('*, hosting_plans(provisioning_type)')
-      .eq('id', serviceId)
-      .eq('user_id', user.user.id)
-      .single();
+async function readServiceId(request: Request): Promise<string> {
+  if (request.method === 'GET') {
+    return new URL(request.url).searchParams.get('serviceId')?.trim() || '';
+  }
+  const body = await request.json().catch(() => ({}));
+  return String((body as { serviceId?: string }).serviceId || '').trim();
+}
 
-    if (svcError || !service) return NextResponse.json({ error: 'Service not found' }, { status: 404 });
+async function handle(request: Request) {
+  const auth = await resolveOwner(request);
+  if (!auth.ok) return auth.response;
 
-    const { data: allocation } = await supabaseAdmin
-      .from('service_allocations')
-      .select('*, infrastructure_nodes(*)')
-      .eq('service_id', serviceId)
-      .maybeSingle();
+  const serviceId = await readServiceId(request);
+  if (!serviceId) return err('VALIDATION_ERROR', 'serviceId is required', { status: 400 });
+  if (!isUuid(serviceId)) return err('NOT_FOUND', 'Service not found', { status: 404 });
 
-    const providerType =
-      (service as { hosting_plans?: { provisioning_type?: string } }).hosting_plans?.provisioning_type ||
-      'manual';
+  const { data: service, error } = await auth.supabase
+    .from('hosting_services')
+    .select('id,user_id,status,provisioning_mode,adapter')
+    .eq('id', serviceId)
+    .maybeSingle();
 
-    if (providerType === 'manual' || !allocation?.infrastructure_nodes) {
-      return NextResponse.json({
-        available: false,
-        source: 'none',
-        reason:
-          'Live telemetry is unavailable (manual fulfillment or missing node allocation). Connect a hypervisor node or wait for credential delivery.',
-        cpu: null,
-        ram: null,
-        disk: null,
-        network: null,
-        status: service.status,
-        last_updated: new Date().toISOString(),
-      });
-    }
+  if (error) return err('SERVICE_LOAD_FAILED', 'This service could not be loaded.', { status: 500 });
+  if (!service) return err('NOT_FOUND', 'Service not found', { status: 404 });
 
-    const node = allocation.infrastructure_nodes;
-    const metrics = await engine.getMetrics(providerType, node as never, `ext-${serviceId}`);
-    return NextResponse.json({
-      available: true,
-      source: providerType,
-      ...metrics,
-      status: service.status,
+  const live = await ProvisioningEngine.getLiveServiceMetrics(serviceId);
+  if (!live.available) {
+    return ok({
+      available: false,
+      source: 'none',
+      reason: live.reason,
+      cpu: null,
+      ram: null,
+      disk: null,
+      network: null,
+      status: live.status || service.status,
       last_updated: new Date().toISOString(),
     });
-  } catch (err: unknown) {
-    console.error('Metrics API Error:', err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
+
+  return ok({
+    available: true,
+    source: live.source,
+    cpu: live.cpuPercent,
+    ram: live.memoryTotalMb ? Math.round((live.memoryUsedMb / live.memoryTotalMb) * 100) : null,
+    disk: live.diskTotalGb ? Math.round((live.diskUsedGb / live.diskTotalGb) * 100) : null,
+    network: { in: live.networkInMbps, out: live.networkOutMbps },
+    cpuPercent: live.cpuPercent,
+    memoryUsedMb: live.memoryUsedMb,
+    memoryTotalMb: live.memoryTotalMb,
+    diskUsedGb: live.diskUsedGb,
+    diskTotalGb: live.diskTotalGb,
+    uptime: live.uptime,
+    status: live.status || service.status,
+    last_updated: new Date().toISOString(),
+  });
+}
+
+export async function GET(request: Request) {
+  return handle(request);
+}
+
+export async function POST(request: Request) {
+  return handle(request);
 }

@@ -154,13 +154,18 @@ class PortalStore {
         body: JSON.stringify({ serviceId: primaryServiceId })
       });
       if (res.ok) {
-        const data = await res.json();
+        const payload = await res.json();
+        const data = payload?.data || payload;
+        if (!data || data.available === false) {
+          this.setState({ metrics: null });
+          return;
+        }
         this.setState({ metrics: { 
-          cpu: data.cpu || 0,
-          ram: data.ram || 0,
-          disk: data.disk || 0,
+          cpu: Number(data.cpu || 0),
+          ram: Number(data.ram || 0),
+          disk: Number(data.disk || 0),
           bandwidth: (data.network && data.network.out) ? data.network.out : 0,
-          uptime: data.uptime || 100,
+          uptime: Number(data.uptime || 0),
           lastUpdated: new Date().toISOString() 
         } });
       }

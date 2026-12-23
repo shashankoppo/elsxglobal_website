@@ -1,0 +1,188 @@
+import { requireAuth } from '@/lib/supabase/auth-helpers';
+import { ok, err } from '@/lib/core/api-response';
+import { resolveAccessFields } from '@/lib/console/accessFields';
+import { resolveServiceConsole } from '@/lib/console/guacamole';
+import {
+  billingCycleLabel,
+  credentialState,
+  credentialStateLabel,
+  formatIstDate,
+  isUuid,
+  planAllocation,
+  serviceCapabilities,
+  asText,
+  type ServiceRow,
+} from '@/lib/portal/serviceDetail';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(_request: Request, { params }: { params: { id: string } }) {
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+
+  const id = String(params.id || '').trim();
+  if (!isUuid(id)) return err('NOT_FOUND', 'Service not found', { status: 404 });
+
+  const { data: service, error: serviceError } = await auth.supabase
+    .from('hosting_services')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (serviceError) {
+    return err('SERVICE_LOAD_FAILED', 'This service could not be loaded.', { status: 500 });
+  }
+
+  if (service) {
+    return ok(await assembleServiceDetail(auth.supabase, service as ServiceRow));
+  }
+
+  const { data: order, error: orderError } = await auth.supabase
+    .from('hosting_orders')
+    .select('id,plan_id,plan_name,plan_tier,status,payment_status,billing_cycle,domain,server_location,total,currency,created_at')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (orderError) {
+    return err('SERVICE_LOAD_FAILED', 'This purchase could not be loaded.', { status: 500 });
+  }
+  if (!order) return err('NOT_FOUND', 'Service not found', { status: 404 });
+
+  const { data: invoices } = await auth.supabase
+    .from('hosting_invoices')
+    .select('id,invoice_number,status,total,currency,created_at,order_id')
+    .eq('order_id', id)
+    .order('created_at', { ascending: false })
+    .limit(20);
+
+  return ok({
+    kind: 'order' as const,
+    order: {
+      id: order.id,
+      planId: order.plan_id || null,
+      planName: order.plan_name || 'Order',
+      status: order.status || 'pending_payment',
+      paymentStatus: order.payment_status || null,
+      billingCycle: billingCycleLabel(order.billing_cycle),
+      domain: order.domain || null,
+      location: order.server_location || null,
+      total: order.total ?? null,
+      currency: order.currency || 'INR',
+      createdAt: order.created_at || null,
+      createdLabel: formatIstDate(order.created_at),
+    },
+    invoices: invoices || [],
+    links: {
+      billing: '/portal/billing',
+      invoices: '/portal/invoice',
+      support: '/portal/support',
+      services: '/portal/service',
+    },
+  });
+}
+
+async function assembleServiceDetail(
+  supabase: { from: (table: string) => any /* PostgREST builder — TODO: generate types */ },
+  service: ServiceRow
+) {
+  const orderId = asText(service.order_id);
+  const [{ data: order }, invoicesRes] = await Promise.all([
+    orderId
+      ? supabase
+          .from('hosting_orders')
+          .select('id,plan_id,plan_name,status,payment_status,billing_cycle,created_at,domain,server_location')
+          .eq('id', orderId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    orderId
+      ? supabase
+          .from('hosting_invoices')
+          .select('id,invoice_number,status,total,currency,created_at,order_id')
+          .eq('order_id', orderId)
+          .order('created_at', { ascending: false })
+          .limit(20)
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const access = resolveAccessFields({
+    notes: service.manual_setup_notes,
+    password: service.password,
+    login: service.username,
+  });
+  const allocation = planAllocation({
+    ...service,
+    plan_id: service.plan_id || order?.plan_id,
+  });
+  const capabilities = serviceCapabilities(service);
+  const credentials = credentialState(service);
+  const launch = resolveServiceConsole({
+    web_console_url: asText(service.web_console_url) || null,
+    access_endpoints: (service.access_endpoints as Record<string, unknown> | null) || null,
+    specs_json: (service.specs_json as Record<string, unknown> | null) || null,
+  });
+  const billingCycle = service.billing_cycle || order?.billing_cycle;
+
+  return {
+    kind: 'service' as const,
+    service: {
+      id: service.id,
+      orderId: orderId || null,
+      planId: allocation.planId || order?.plan_id || null,
+      planName: allocation.planName,
+      hostname: asText(service.hostname) || asText(service.domain) || null,
+      domain: asText(service.domain) || null,
+      status: asText(service.status) || 'unknown',
+      setupStatus: asText(service.setup_status) || null,
+      provisioningMode: asText(service.provisioning_mode) || 'manual',
+      adapter: asText(service.adapter) || null,
+      billingCycle: billingCycleLabel(billingCycle),
+      createdAt: service.created_at || null,
+      createdLabel: formatIstDate(service.created_at),
+      renewsAt: service.next_renewal_at || service.renewal_date || null,
+      renewsLabel: formatIstDate(service.next_renewal_at || service.renewal_date),
+      location: asText(service.location) || asText(order?.server_location) || null,
+      osTemplate: asText(service.os_template) || null,
+      ipAddress: asText(service.ip_address) || null,
+      ipv6Address: asText(service.ipv6_address) || null,
+      sshPort: Number(service.ssh_port || 22) || 22,
+      sshUser: asText(service.username) || 'root',
+      sshPublicKeySaved: Boolean(asText(service.ssh_public_key)),
+      allocation: {
+        vcpu: allocation.vcpu,
+        ram: allocation.ram,
+        disk: allocation.disk,
+      },
+    },
+    credentials: {
+      state: credentials,
+      label: credentialStateLabel(credentials),
+      login: access.login || asText(service.username) || null,
+      password: access.password || null,
+      notes: access.remainder || null,
+      deliveredByStaff: credentials === 'delivered',
+    },
+    console: {
+      url: launch.url,
+      mode: launch.mode,
+      reason: launch.reason || null,
+      bound: capabilities.consoleBound,
+    },
+    capabilities,
+    order: order
+      ? {
+          id: order.id,
+          status: order.status || null,
+          paymentStatus: order.payment_status || null,
+          billingCycle: billingCycleLabel(order.billing_cycle),
+        }
+      : null,
+    invoices: invoicesRes.data || [],
+    links: {
+      billing: '/portal/billing',
+      invoices: '/portal/invoice',
+      support: '/portal/support',
+      services: '/portal/service',
+      console: `/portal/service/${service.id}/console`,
+    },
+  };
+}

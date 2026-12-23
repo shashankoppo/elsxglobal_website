@@ -415,9 +415,9 @@ export class ProvisioningEngine {
         return {
           cpuPercent: Math.round(Number(d.cpu || 0) * 100),
           memoryUsedMb: Math.round(Number(d.mem || 0) / (1024 * 1024)),
-          memoryTotalMb: Math.round(Number(d.maxmem || 2147483648) / (1024 * 1024)),
+          memoryTotalMb: Math.round(Number(d.maxmem || 0) / (1024 * 1024)),
           diskUsedGb: Math.round(Number(d.disk || 0) / (1024 * 1024 * 1024)),
-          diskTotalGb: Math.round(Number(d.maxdisk || 21474836480) / (1024 * 1024 * 1024)),
+          diskTotalGb: Math.round(Number(d.maxdisk || 0) / (1024 * 1024 * 1024)),
           networkInMbps: Number((((d.netin || 0) * 8) / 1000000).toFixed(2)),
           networkOutMbps: Number((((d.netout || 0) * 8) / 1000000).toFixed(2)),
           uptime: Number(d.uptime || 0),
@@ -426,17 +426,40 @@ export class ProvisioningEngine {
       }
     }
 
-    return {
-      cpuPercent: 0,
-      memoryUsedMb: 0,
-      memoryTotalMb: 2048,
-      diskUsedGb: 0,
-      diskTotalGb: 20,
-      networkInMbps: 0,
-      networkOutMbps: 0,
-      uptime: 0,
-      status: service.status || 'active',
-    };
+    throw new Error('Live hypervisor metrics are unavailable for this service');
+  }
+
+  /**
+   * Honest metrics: available only when the adapter returns a live sample.
+   * Manual fulfillment and missing adapters never invent CPU/RAM zeros.
+   */
+  static async getLiveServiceMetrics(serviceId: string): Promise<
+    | ({ available: true; source: string } & ServiceMetrics)
+    | { available: false; source: 'none'; reason: string; status: string }
+  > {
+    try {
+      const { adapter, service } = await ProvisioningEngine.getServiceContext(serviceId);
+      const mode = String(service.provisioning_mode || '').toLowerCase();
+      const adapterId = String(service.adapter || adapter.id || '').toLowerCase();
+      if (mode === 'manual' || adapterId === 'manual' || !service.adapter) {
+        return {
+          available: false,
+          source: 'none',
+          reason:
+            'Live telemetry is unavailable (manual fulfillment or missing hypervisor adapter). Staff credential delivery does not report CPU graphs.',
+          status: String(service.status || 'unknown'),
+        };
+      }
+      const metrics = await ProvisioningEngine.getServiceMetrics(serviceId);
+      return { available: true, source: adapterId || adapter.id || 'hypervisor', ...metrics };
+    } catch {
+      return {
+        available: false,
+        source: 'none',
+        reason: 'Live telemetry is unavailable. The hypervisor did not report metrics for this server.',
+        status: 'unknown',
+      };
+    }
   }
 
   /**
@@ -604,13 +627,7 @@ export class ProvisioningEngine {
     externalId: string
   ): Promise<MetricsResult> {
     console.log(`[ProvisioningEngine] getMetrics for ${providerType}/${externalId} on ${node?.hostname}`);
-    return {
-      cpu: 0,
-      ram: 0,
-      disk: 0,
-      network: { in: 0, out: 0 },
-      uptime: 100,
-    };
+    throw new Error('Live hypervisor metrics are unavailable for this service');
   }
 
   async suspend(

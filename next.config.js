@@ -30,6 +30,8 @@ const nextConfig = {
       { source: '/vaulthost/vdr/', destination: '/vaulthost/deal-room/', permanent: false },
       { source: '/vaulthost/downloads', destination: '/docs/developer/', permanent: false },
       { source: '/vaulthost/downloads/', destination: '/docs/developer/', permanent: false },
+      { source: '/portal/services', destination: '/portal/service/', permanent: false },
+      { source: '/portal/services/', destination: '/portal/service/', permanent: false },
     ];
   },
   async rewrites() {

@@ -55,7 +55,17 @@ export async function resolveGuacamolePublicUrl(): Promise<string> {
 }
 
 export function guacamoleConfigured(): boolean {
-  return Boolean(getGuacamolePublicUrl())
+  return guacamoleExplicitlyConfigured()
+}
+
+/** True only when Coolify/platform controls set a public Guacamole URL. The in-code lab default is not configuration. */
+export function guacamoleExplicitlyConfigured(): boolean {
+  const saved = rememberedPlatformControls().guacamole_public_url?.trim();
+  return Boolean(
+    saved ||
+      process.env.GUACAMOLE_PUBLIC_URL?.trim() ||
+      process.env.NEXT_PUBLIC_GUACAMOLE_URL?.trim()
+  );
 }
 
 export function guacamoleEmbedEnabled(): boolean {
@@ -106,12 +116,30 @@ export function resolveServiceConsole(service: {
     (typeof specs.guacamole_connection === 'string' && specs.guacamole_connection) ||
     null
 
-  const url = buildGuacamoleLaunchUrl({ absoluteUrl: absolute, connectionId })
+  const absoluteUrl = typeof absolute === 'string' && /^https?:\/\//i.test(absolute.trim()) ? absolute.trim() : null
+  if (!absoluteUrl && !connectionId) {
+    return {
+      url: null,
+      mode: 'none',
+      reason: guacamoleExplicitlyConfigured()
+        ? 'No console URL or Guacamole connection id on this service yet.'
+        : 'GUACAMOLE_PUBLIC_URL is not set on the app.',
+    }
+  }
+  if (!absoluteUrl && connectionId && !guacamoleExplicitlyConfigured()) {
+    return {
+      url: null,
+      mode: 'none',
+      reason: 'GUACAMOLE_PUBLIC_URL is not set on the app.',
+    }
+  }
+
+  const url = buildGuacamoleLaunchUrl({ absoluteUrl, connectionId })
   if (!url) {
     return {
       url: null,
       mode: 'none',
-      reason: guacamoleConfigured()
+      reason: guacamoleExplicitlyConfigured()
         ? 'No console URL or Guacamole connection id on this service yet.'
         : 'GUACAMOLE_PUBLIC_URL is not set on the app.',
     }

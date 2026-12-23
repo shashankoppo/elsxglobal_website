@@ -95,8 +95,8 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ success: false, error: 'Forbidden: You do not own this service' }, { status: 403 });
       }
 
-      const metrics = await ProvisioningEngine.getServiceMetrics(serviceId);
-      return NextResponse.json({ success: true, serviceId, metrics });
+      const metrics = await ProvisioningEngine.getLiveServiceMetrics(serviceId);
+      return NextResponse.json({ success: true, serviceId, metrics, available: metrics.available });
     }
 
     // 2. Snapshots query

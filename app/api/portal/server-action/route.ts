@@ -64,23 +64,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Service not found' }, { status: 404 });
     }
 
-    let metrics;
-    try {
-      metrics = await ProvisioningEngine.getServiceMetrics(serviceId);
-    } catch {
-      const specs = service.specs_json || {};
-      metrics = {
-        cpuPercent: 0,
-        memoryUsedMb: 0,
-        memoryTotalMb: (Number(specs.ram_gb) || 4) * 1024,
-        diskUsedGb: 0,
-        diskTotalGb: Number(specs.disk_gb) || 40,
-        networkInMbps: 0,
-        networkOutMbps: 0,
-        uptime: 0,
-        status: service.status || 'active',
-      };
-    }
+    const metrics = await ProvisioningEngine.getLiveServiceMetrics(serviceId);
 
     return NextResponse.json({ ok: true, service, metrics });
   } catch (err: any) {
@@ -203,17 +187,35 @@ export async function POST(request: Request) {
     switch (action) {
       case 'start':
       case 'unsuspend': {
-        if (!isManual && service.adapter === 'proxmox') {
-          try {
-            const ctx = await ProvisioningEngine.getServiceContext(serviceId);
-            if (ctx.adapter.startService) {
-              await ctx.adapter.startService(ctx.externalId);
-            } else {
-              await ProvisioningEngine.restartService(serviceId);
+        if (isManual) {
+          return NextResponse.json(
+            {
+              error:
+                'Power-on is staff-managed while this server has no hypervisor adapter. Open a support ticket to request start.',
+              status: 'pending_manual',
+            },
+            { status: 409 }
+          );
+        }
+        try {
+          const ctx = await ProvisioningEngine.getServiceContext(serviceId);
+          if (ctx.adapter.startService) {
+            const started = await ctx.adapter.startService(ctx.externalId);
+            if (!started.success) {
+              return NextResponse.json(
+                { error: publicPanelError(started.error, 'The hypervisor did not start this server.') },
+                { status: 502 }
+              );
             }
-          } catch (e: any) {
-            console.warn('[server-action start] backend warning:', e.message);
+          } else {
+            await ProvisioningEngine.restartService(serviceId);
           }
+        } catch (e: unknown) {
+          console.warn('[server-action start]', e instanceof Error ? e.message : e);
+          return NextResponse.json(
+            { error: publicPanelError(e, 'The hypervisor did not start this server.') },
+            { status: 502 }
+          );
         }
         await supabaseAdmin
           .from('hosting_services')
@@ -224,38 +226,49 @@ export async function POST(request: Request) {
 
       case 'stop':
       case 'suspend': {
-        if (!isManual) {
-          try {
-            await ProvisioningEngine.suspendService(serviceId);
-          } catch (e: any) {
-            console.warn('[server-action stop] backend warning:', e.message);
-            await supabaseAdmin
-              .from('hosting_services')
-              .update({ status: 'stopped', updated_at: new Date().toISOString() })
-              .eq('id', serviceId);
-          }
-        } else {
-          await supabaseAdmin
-            .from('hosting_services')
-            .update({ status: 'stopped', updated_at: new Date().toISOString() })
-            .eq('id', serviceId);
+        if (isManual) {
+          return NextResponse.json(
+            {
+              error:
+                'Stop is staff-managed while this server has no hypervisor adapter. Open a support ticket to request stop.',
+              status: 'pending_manual',
+            },
+            { status: 409 }
+          );
+        }
+        try {
+          await ProvisioningEngine.suspendService(serviceId);
+        } catch (e: unknown) {
+          console.warn('[server-action stop]', e instanceof Error ? e.message : e);
+          return NextResponse.json(
+            { error: publicPanelError(e, 'The hypervisor did not stop this server.') },
+            { status: 502 }
+          );
         }
         return NextResponse.json({ ok: true, status: 'stopped', message: 'Instance stopped cleanly.' });
       }
 
       case 'restart':
       case 'reboot': {
-        if (!isManual) {
-          try {
-            await ProvisioningEngine.restartService(serviceId);
-          } catch (e: any) {
-            console.warn('[server-action restart] backend warning:', e.message);
-          }
+        if (isManual) {
+          return NextResponse.json(
+            {
+              error:
+                'Reboot is staff-managed while this server has no hypervisor adapter. Open a support ticket to request restart.',
+              status: 'pending_manual',
+            },
+            { status: 409 }
+          );
         }
-        await supabaseAdmin
-          .from('hosting_services')
-          .update({ status: 'active', updated_at: new Date().toISOString() })
-          .eq('id', serviceId);
+        try {
+          await ProvisioningEngine.restartService(serviceId);
+        } catch (e: unknown) {
+          console.warn('[server-action restart]', e instanceof Error ? e.message : e);
+          return NextResponse.json(
+            { error: publicPanelError(e, 'The hypervisor did not restart this server.') },
+            { status: 502 }
+          );
+        }
         return NextResponse.json({ ok: true, status: 'active', message: 'Reboot command dispatched.' });
       }
 

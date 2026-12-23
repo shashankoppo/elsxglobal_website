@@ -407,7 +407,7 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
               <tbody className="text-[12px]">
                 {tickets.slice(0, 6).map((ticket) => (
                   <tr key={ticket.id as string} className="border-b border-border/30 hover:bg-muted/20 transition-colors last:border-0">
-                    <td className="px-3 py-2.5 font-medium truncate max-w-[150px]">{ticket.subject as string}</td>
+                    <td className="px-3 py-2.5 font-medium truncate max-w-[150px]">{(ticket.title as string) || (ticket.subject as string)}</td>
                     <td className="px-3 py-2.5 capitalize">{ticket.priority as string}</td>
                     <td className="px-3 py-2.5">
                       <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${statusColors[ticket.status as string] || 'bg-muted text-muted-foreground'}`}>

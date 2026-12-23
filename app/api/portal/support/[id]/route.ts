@@ -1,0 +1,101 @@
+import { requireAuth } from '@/lib/supabase/auth-helpers'
+import { ok, err } from '@/lib/core/api-response'
+import {
+  insertTicketReply,
+  isTicketId,
+  nextStatusAfterCustomerReply,
+  normalizeReply,
+  normalizeTicket,
+  type SupportTicketRow,
+} from '@/lib/support/tickets'
+
+export const dynamic = 'force-dynamic'
+
+async function loadOwnTicket(
+  auth: { supabase: { from: (t: string) => any /* PostgREST builder — TODO: generate types */ }; userId: string },
+  id: string
+) {
+  const { data, error } = await auth.supabase
+    .from('support_tickets')
+    .select('*')
+    .eq('id', id)
+    .eq('user_id', auth.userId)
+    .maybeSingle()
+  if (error || !data) return null
+  return normalizeTicket(data as SupportTicketRow)
+}
+
+export async function GET(_request: Request, { params }: { params: { id: string } }) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+
+  const id = String(params.id || '')
+  if (!isTicketId(id)) return err('NOT_FOUND', 'Ticket not found', { status: 404 })
+
+  const ticket = await loadOwnTicket(auth, id)
+  if (!ticket) return err('NOT_FOUND', 'Ticket not found', { status: 404 })
+
+  const { data: replies, error } = await auth.supabase
+    .from('ticket_replies')
+    .select('*')
+    .eq('ticket_id', id)
+    .order('created_at', { ascending: true })
+
+  if (error) {
+    return err('TICKET_LOAD_FAILED', 'Ticket conversation could not be loaded', { status: 500 })
+  }
+
+  return ok({
+    ticket,
+    replies: ((replies || []) as SupportTicketRow[]).map(normalizeReply),
+  })
+}
+
+export async function POST(request: Request, { params }: { params: { id: string } }) {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+
+  const id = String(params.id || '')
+  if (!isTicketId(id)) return err('NOT_FOUND', 'Ticket not found', { status: 404 })
+
+  const ticket = await loadOwnTicket(auth, id)
+  if (!ticket) return err('NOT_FOUND', 'Ticket not found', { status: 404 })
+
+  if (String(ticket.status).toLowerCase() === 'closed') {
+    return err('TICKET_CLOSED', 'This ticket is closed. Open a new ticket if you still need help.', { status: 409 })
+  }
+
+  let body: Record<string, unknown> = {}
+  try {
+    body = await request.json()
+  } catch {
+    return err('BAD_REQUEST', 'Invalid JSON', { status: 400 })
+  }
+
+  const message = String(body.message || body.reply || '').trim()
+  if (message.length < 2) {
+    return err('VALIDATION_ERROR', 'Reply message is required', { status: 400 })
+  }
+
+  const inserted = await insertTicketReply(auth.supabase, {
+    ticketId: id,
+    userId: auth.userId,
+    message,
+    senderType: 'user',
+    senderEmail: auth.user.email || null,
+  })
+
+  if (inserted.failed || !inserted.reply) {
+    return err('REPLY_FAILED', 'Reply could not be saved', { status: 500 })
+  }
+
+  const nextStatus = nextStatusAfterCustomerReply(String(ticket.status))
+  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() }
+  if (nextStatus) {
+    updates.status = nextStatus
+    updates.resolved_at = null
+  }
+  await auth.supabase.from('support_tickets').update(updates).eq('id', id).eq('user_id', auth.userId)
+
+  return ok({ reply: inserted.reply, status: nextStatus || ticket.status })
+}

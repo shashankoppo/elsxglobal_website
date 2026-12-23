@@ -413,19 +413,42 @@ export async function POST(request: Request) {
       return NextResponse.json({ order, services: services || [], transactions: invoices || [] });
     }
 
+    if (action === 'get-ticket-replies') {
+      const ticketId = String(payload.ticketId || payload.ticket_id || '');
+      if (!ticketId) return NextResponse.json({ error: 'ticketId required' }, { status: 400 });
+      const { data, error } = await supabaseAdmin
+        .from('ticket_replies')
+        .select('*')
+        .eq('ticket_id', ticketId)
+        .order('created_at', { ascending: true });
+      if (error) return NextResponse.json({ error: 'Unable to load ticket replies' }, { status: 500 });
+      const { normalizeReply } = await import('@/lib/support/tickets');
+      return NextResponse.json({
+        data: (data || []).map((row: Record<string, unknown>) => normalizeReply(row)),
+      });
+    }
+
     if (action === 'reply-ticket') {
       const { ticketId, message, adminEmail } = payload;
-      const { error: replyError } = await supabaseAdmin.from('ticket_replies').insert({
-        ticket_id: ticketId,
-        message: message,
-        sender_type: 'admin',
-        sender_email: adminEmail || 'admin',
+      const replyText = String(message || '').trim();
+      if (!ticketId || replyText.length < 2) {
+        return NextResponse.json({ error: 'ticketId and message required' }, { status: 400 });
+      }
+      const { insertTicketReply, ticketTitle } = await import('@/lib/support/tickets');
+      const inserted = await insertTicketReply(supabaseAdmin, {
+        ticketId: String(ticketId),
+        userId: user.id,
+        message: replyText,
+        senderType: 'admin',
+        senderEmail: adminEmail || user.email || null,
       });
-      if (replyError) throw replyError;
+      if (inserted.failed) {
+        return NextResponse.json({ error: 'Unable to save ticket reply' }, { status: 500 });
+      }
       const now = new Date().toISOString();
       const { data: existingTicket } = await supabaseAdmin
         .from('support_tickets')
-        .select('first_response_at')
+        .select('*')
         .eq('id', ticketId)
         .maybeSingle();
       const ticketUpdate: Record<string, unknown> = { status: 'answered', updated_at: now };
@@ -434,9 +457,9 @@ export async function POST(request: Request) {
         .from('support_tickets')
         .update(ticketUpdate)
         .eq('id', ticketId)
-        .select('id,user_id,user_email,title,subject')
+        .select('*')
         .maybeSingle();
-      if (error) throw error;
+      if (error) return NextResponse.json({ error: 'Reply saved but ticket status could not be updated' }, { status: 500 });
       const customerEmail = ticketRow?.user_email;
       let to = typeof customerEmail === 'string' ? customerEmail : '';
       if (!to && ticketRow?.user_id) {
@@ -448,8 +471,8 @@ export async function POST(request: Request) {
         void emitMailEvent('ticket_replied', {
           to,
           ticketId: String(ticketId),
-          subject: String(ticketRow?.title || ticketRow?.subject || 'Support ticket'),
-          replyPreview: String(message || '').slice(0, 400),
+          subject: ticketTitle(ticketRow || {}),
+          replyPreview: replyText.slice(0, 400),
         });
       }
       if (ticketRow?.user_id) {
@@ -458,14 +481,14 @@ export async function POST(request: Request) {
           userId: String(ticketRow.user_id),
           type: 'support',
           title: 'Support reply',
-          message: String(ticketRow?.title || ticketRow?.subject || 'Your ticket has a new reply'),
+          message: ticketTitle(ticketRow || {}),
           severity: 'info',
-          href: '/portal/support',
+          href: `/portal/support/${ticketId}`,
           relatedType: 'ticket',
           relatedId: String(ticketId),
         });
       }
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, reply: inserted.reply });
     }
 
     if (action === 'update-ticket') {
@@ -495,7 +518,7 @@ export async function POST(request: Request) {
         .eq('id', ticketId)
         .select('*')
         .maybeSingle();
-      if (error) throw error;
+      if (error) return NextResponse.json({ error: 'Unable to update ticket' }, { status: 500 });
       if (justResolved && data?.user_id) {
         const { data: owner } = await supabaseAdmin.auth.admin.getUserById(String(data.user_id));
         const to = data.user_email || owner?.user?.email;
@@ -513,7 +536,7 @@ export async function POST(request: Request) {
           type: 'support',
           title: 'Rate your support experience',
           message: 'Your ticket was resolved. A quick score helps us keep quality honest.',
-          href: `/portal/support`,
+          href: `/portal/support/${ticketId}`,
           relatedType: 'ticket',
           relatedId: String(ticketId),
           severity: 'info',

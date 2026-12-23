@@ -14,5 +14,5 @@ export default function AdminPage() {
     updateTicketStatus, filteredOrders, statusColors
   } = context;
 
-  return <TicketsTab tickets={tickets} searchQuery={searchQuery} setSearchQuery={setSearchQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter} actionLoading={actionLoading} updateTicketStatus={updateTicketStatus} admin={admin} showToast={showToast} statusColors={statusColors} />;
+  return <TicketsTab tickets={tickets} searchQuery={searchQuery} setSearchQuery={setSearchQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter} actionLoading={actionLoading} updateTicketStatus={updateTicketStatus} admin={admin} showToast={showToast} statusColors={statusColors} fetchTickets={fetchTickets} />;
 }

@@ -1,8 +1,28 @@
 import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { emitMailEvent } from '@/lib/mail'
 import { ok, err } from '@/lib/core/api-response'
+import { insertSupportTicket, normalizeTicket, type SupportTicketRow } from '@/lib/support/tickets'
 
 export const dynamic = 'force-dynamic'
+
+export async function GET() {
+  const auth = await requireAuth()
+  if (!auth.ok) return auth.response
+
+  const { data, error } = await auth.supabase
+    .from('support_tickets')
+    .select('*')
+    .eq('user_id', auth.userId)
+    .order('created_at', { ascending: false })
+    .limit(200)
+
+  if (error) {
+    return err('TICKET_LIST_FAILED', 'Support tickets could not be loaded', { status: 500 })
+  }
+
+  const tickets = ((data || []) as SupportTicketRow[]).map(normalizeTicket)
+  return ok({ tickets })
+}
 
 export async function POST(request: Request) {
   const auth = await requireAuth()
@@ -17,39 +37,19 @@ export async function POST(request: Request) {
       return err('VALIDATION_ERROR', 'Title and message are required', { status: 400 })
     }
 
-    let { data, error } = await auth.supabase
-      .from('support_tickets')
-      .insert({
-        user_id: auth.userId,
-        user_email: auth.user.email || null,
-        title,
-        message,
-        priority,
-        status: 'open',
-      })
-      .select('id,title,subject,status,created_at')
-      .single()
+    const created = await insertSupportTicket(auth.supabase, {
+      userId: auth.userId,
+      userEmail: auth.user.email || null,
+      subject: title,
+      description: message,
+      priority,
+    })
 
-    if (error) {
-      const retry = await auth.supabase
-        .from('support_tickets')
-        .insert({
-          user_id: auth.userId,
-          user_email: auth.user.email || null,
-          subject: title,
-          description: message,
-          priority,
-          status: 'open',
-        })
-        .select('id,title,subject,status,created_at')
-        .single()
-      data = retry.data
-      error = retry.error
-    }
-
-    if (error || !data) {
+    if (created.failed || !created.ticket) {
       return err('TICKET_CREATE_FAILED', 'Failed to create ticket', { status: 500 })
     }
+
+    const data = created.ticket
 
     if (auth.user.email) {
       void emitMailEvent('ticket_created', {
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       title: 'Support ticket opened',
       message: title,
       severity: 'info',
-      href: '/portal/support',
+      href: `/portal/support/${data.id}`,
       relatedType: 'ticket',
       relatedId: String(data.id),
     })

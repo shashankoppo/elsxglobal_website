@@ -30,40 +30,18 @@ export const createTicketHandler: IntentHandler = async (intent) => {
   }
 
   const sb = await adminClient();
-  let { data, error } = await sb
-    .from('support_tickets')
-    .insert({
-      user_id: userId,
-      user_email: intent.actor.email || null,
-      title,
-      message,
-      priority,
-      status: 'open',
-    })
-    .select('id,title,subject,status,created_at')
-    .single();
-
-  if (error) {
-    const retry = await sb
-      .from('support_tickets')
-      .insert({
-        user_id: userId,
-        user_email: intent.actor.email || null,
-        subject: title,
-        description: message,
-        priority,
-        status: 'open',
-      })
-      .select('id,subject,status,created_at')
-      .single();
-    data = retry.data;
-    error = retry.error;
-  }
-
-  if (error || !data) {
+  const { insertSupportTicket } = await import('@/lib/support/tickets');
+  const created = await insertSupportTicket(sb, {
+    userId,
+    userEmail: intent.actor.email || null,
+    subject: title,
+    description: message,
+    priority,
+  });
+  if (created.failed || !created.ticket) {
     throw new DomainError('validation', 'Ticket create failed.', 500);
   }
-  return { ticket: data, href: '/portal/support' };
+  return { ticket: created.ticket, href: `/portal/support/${created.ticket.id}` };
 };
 
 export const createLeadHandler: IntentHandler = async (intent) => {

@@ -6,8 +6,12 @@ import { NextResponse } from 'next/server';
 import type { AdminActionHandler } from '@/lib/admin/actions/types';
 
 export const getTickets: AdminActionHandler = async ({ supabaseAdmin, resilientList }) => {
-  const data = await resilientList(supabaseAdmin, 'support_tickets', 'created_at', false, 50);
-  return NextResponse.json({ data });
+  const { normalizeTicket } = await import('@/lib/support/tickets');
+  const data = await resilientList(supabaseAdmin, 'support_tickets', 'created_at', false, 200);
+  const tickets = (Array.isArray(data) ? data : []).map((row) =>
+    normalizeTicket((row || {}) as Record<string, unknown>)
+  );
+  return NextResponse.json({ data: tickets });
 };
 
 export const listSupportMacros: AdminActionHandler = async ({ supabaseAdmin }) => {

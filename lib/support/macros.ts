@@ -98,6 +98,6 @@ export async function recordTicketCsat(
     .eq('user_id', input.userId)
     .select('id, csat_score')
     .single()
-  if (error) throw error
+  if (error) throw new Error('Could not save rating')
   return data
 }

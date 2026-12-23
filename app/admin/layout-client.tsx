@@ -237,7 +237,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   const fetchTickets = useCallback(async () => {
     const res = await adminFetch('get-tickets');
-    if (res.ok) { const d = await res.json(); setTickets(d.data || []); }
+    const d = await res.json().catch(() => ({}));
+    if (res.ok) { setTickets((d as { data?: Record<string, unknown>[] }).data || []); return; }
+    showToast('error', (d as { error?: string }).error || 'Could not load tickets');
   }, []);
 
   const fetchInvoices = useCallback(async () => {

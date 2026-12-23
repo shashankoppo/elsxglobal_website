@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { adminFetch, createClient } from './admin-fetch';
+import { adminFetch } from './admin-fetch';
 import {
   Loader2, Server, RefreshCw, Edit3, Pause, Play, Save, LifeBuoy,
   Search, Check, X as XIcon, ChevronDown, ChevronRight, MessageSquare, Send,
   Users, Plus, RotateCw, Camera, Zap, KeyRound,
 } from 'lucide-react';
 import { computeSlaClock, formatSlaBadge } from '@/lib/support/sla';
+import { ticketBody, ticketTitle, ticketMatchesQuery, normalizeTicket } from '@/lib/support/tickets';
 
 // ─── SERVICES ────────────────────────────────────────────────
 const DEFAULT_MANUAL_FORM = {
@@ -1034,12 +1035,16 @@ export function UsersTab({
 }
 
 // ─── TICKETS ─────────────────────────────────────────────────
-export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter, setStatusFilter, actionLoading, updateTicketStatus, admin, showToast, statusColors }: {
+export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter, setStatusFilter, actionLoading, updateTicketStatus, admin, showToast, statusColors, fetchTickets }: {
   tickets: Record<string, unknown>[]; searchQuery: string; setSearchQuery: (v: string) => void; statusFilter: string; setStatusFilter: (v: string) => void;
   actionLoading: string | null; updateTicketStatus: (id: string, s: string, extra?: Record<string, string>) => void; admin: { email: string; name: string } | null; showToast: (t: 'success' | 'error', m: string) => void; statusColors: Record<string, string>;
+  fetchTickets?: () => Promise<void> | void;
 }) {
   const [expandedTicket, setExpandedTicket] = useState<string | null>(null);
   const [macros, setMacros] = useState<{ id: string; title: string; body: string }[]>([]);
+  const [slaFilter, setSlaFilter] = useState('all');
+  const [assigneeFilter, setAssigneeFilter] = useState('all');
+  const [repliesError, setRepliesError] = useState('');
   useEffect(() => {
     void (async () => {
       const res = await adminFetch('list-support-macros', {});
@@ -1055,9 +1060,15 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
   const [notesDraft, setNotesDraft] = useState<Record<string, string>>({});
 
   const loadTicketReplies = async (ticketId: string) => {
-    const supabase = createClient();
-    const { data } = await supabase.from('ticket_replies').select('*').eq('ticket_id', ticketId).order('created_at', { ascending: true });
-    setTicketReplies(data || []);
+    setRepliesError('');
+    const res = await adminFetch('get-ticket-replies', { ticketId });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setTicketReplies([]);
+      setRepliesError(json.error || 'Could not load replies');
+      return;
+    }
+    setTicketReplies(Array.isArray(json.data) ? json.data : []);
   };
 
   const handleTicketExpand = (ticketId: string) => {
@@ -1069,19 +1080,39 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
     if (!replyText.trim() || !admin) return;
     setReplyLoading(true);
     const res = await adminFetch('reply-ticket', { ticketId, message: replyText, adminEmail: admin.email });
-    if (res.ok) { showToast('success', 'Reply sent'); setReplyText(''); loadTicketReplies(ticketId); }
-    else showToast('error', 'Failed to send reply');
+    if (res.ok) {
+      showToast('success', 'Reply sent');
+      setReplyText('');
+      loadTicketReplies(ticketId);
+      await fetchTickets?.();
+    } else {
+      const json = await res.json().catch(() => ({}));
+      showToast('error', json.error || 'Failed to send reply');
+    }
     setReplyLoading(false);
   };
 
-  const filteredTickets = tickets.filter((t) => {
-    const q = searchQuery.toLowerCase();
-    const matchesSearch = !searchQuery
-      || (t.subject as string)?.toLowerCase().includes(q)
-      || (t.user_email as string)?.toLowerCase().includes(q)
-      || (t.assigned_to as string)?.toLowerCase().includes(q);
+  const normalizedTickets = tickets.map((row) => normalizeTicket(row));
+  const assignees = Array.from(new Set(normalizedTickets.map((t) => t.assigned_to).filter(Boolean))) as string[];
+
+  const filteredTickets = normalizedTickets.filter((t) => {
+    const matchesSearch = ticketMatchesQuery(t, searchQuery);
     const matchesStatus = statusFilter === 'all' || t.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const sla = computeSlaClock({
+      priority: t.priority,
+      created_at: t.created_at as string,
+      first_response_at: t.first_response_at as string | null,
+      resolved_at: t.resolved_at as string | null,
+    });
+    const matchesSla =
+      slaFilter === 'all' ||
+      (slaFilter === 'breached' && sla.firstResponseBreached) ||
+      (slaFilter === 'awaiting' && !t.first_response_at && !t.resolved_at);
+    const matchesAssignee =
+      assigneeFilter === 'all' ||
+      (assigneeFilter === 'unassigned' && !t.assigned_to) ||
+      t.assigned_to === assigneeFilter;
+    return matchesSearch && matchesStatus && matchesSla && matchesAssignee;
   });
 
   return (
@@ -1093,13 +1124,25 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Filter by subject, email, or assignee..." className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
+          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search subject, customer email, assignee, or ticket id..." className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
         </div>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-foreground w-[160px]">
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-foreground w-[150px]">
           <option value="all">All Statuses</option><option value="open">Open</option><option value="pending">Pending</option><option value="answered">Answered</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
+        </select>
+        <select value={slaFilter} onChange={(e) => setSlaFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] text-foreground w-[160px]">
+          <option value="all">All clocks</option>
+          <option value="breached">First reply overdue</option>
+          <option value="awaiting">Awaiting first reply</option>
+        </select>
+        <select value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] text-foreground w-[170px]">
+          <option value="all">All assignees</option>
+          <option value="unassigned">Unassigned</option>
+          {assignees.map((email) => (
+            <option key={email} value={email}>{email}</option>
+          ))}
         </select>
       </div>
 
@@ -1120,16 +1163,19 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
               <div className="flex items-start justify-between p-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <h3 className="text-[13px] font-semibold text-foreground truncate">{ticket.subject as string}</h3>
+                    <h3 className="text-[13px] font-semibold text-foreground truncate">{ticketTitle(ticket)}</h3>
                     <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${statusColors[ticket.status as string] || 'text-muted-foreground bg-muted'}`}>{ticket.status as string}</span>
                     <span className="text-[10px] text-muted-foreground capitalize bg-muted/30 px-1.5 py-0.5 rounded">{ticket.priority as string}</span>
                     <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${sla.firstResponseBreached ? 'bg-red-500/15 text-red-600' : 'bg-emerald-500/10 text-emerald-700'}`}>
                       {slaLabel}
                     </span>
                   </div>
-                  <p className="text-[12px] text-muted-foreground line-clamp-1">{ticket.description as string}</p>
+                  <p className="text-[12px] text-muted-foreground line-clamp-1">{ticketBody(ticket)}</p>
                   <p className="text-[10px] text-muted-foreground mt-1 font-mono">
-                    FR {sla.firstResponseAt ? new Date(sla.firstResponseAt).toLocaleString() : '—'}
+                    {(ticket.user_email as string) || 'No customer email'}
+                    {' · '}
+                    {ticket.assigned_to ? `Assigned ${ticket.assigned_to}` : 'Unassigned'}
+                    {' · '}FR {sla.firstResponseAt ? new Date(sla.firstResponseAt).toLocaleString() : '—'}
                     {' · '}Resolved {sla.resolvedAt ? new Date(sla.resolvedAt).toLocaleString() : '—'}
                     {sla.firstResponseDueAt ? ` · due ${new Date(sla.firstResponseDueAt).toLocaleString()}` : ''}
                   </p>
@@ -1145,8 +1191,10 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                   disabled={actionLoading === ticket.id}
                 >
                   <option value="low">Low</option>
+                  <option value="medium">Medium</option>
                   <option value="normal">Normal</option>
                   <option value="high">High</option>
+                  <option value="critical">Critical</option>
                   <option value="urgent">Urgent</option>
                 </select>
                 {ticket.status !== 'resolved' && ticket.status !== 'closed' && (
@@ -1179,7 +1227,7 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                     <div className="rounded-md border border-border/60 p-2 space-y-1">
                       <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Customer</p>
                       <p className="font-mono text-[11px]">{(ticket.user_email as string) || (ticket.user_id as string)?.slice(0, 8) || '—'}</p>
-                      <p className="text-muted-foreground line-clamp-3">{ticket.description as string}</p>
+                      <p className="text-muted-foreground whitespace-pre-wrap">{ticketBody(ticket)}</p>
                     </div>
                     <div className="rounded-md border border-border/60 p-2 space-y-2">
                       <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Assignment &amp; notes</p>
@@ -1219,16 +1267,17 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                       </button>
                     </div>
                   </div>
-                  <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                  <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
+                    {repliesError ? <p className="text-[11px] text-red-500 text-center py-3">{repliesError}</p> : null}
                     {ticketReplies.length > 0 ? ticketReplies.map((reply) => (
-                      <div key={reply.id as string} className={`flex ${reply.sender_type === 'admin' ? 'justify-end' : 'justify-start'}`}>
-                        <div className={`max-w-[80%] rounded-md px-3 py-2 text-[12px] ${reply.sender_type === 'admin' ? 'bg-primary/10 border border-primary/20' : 'bg-muted/50 border border-border'}`}>
-                          <p className="text-[10px] text-muted-foreground mb-0.5 capitalize font-semibold">{reply.sender_type as string}</p>
-                          <p className="text-foreground">{reply.message as string}</p>
-                          <p className="text-[10px] text-muted-foreground mt-1">{new Date(reply.created_at as string).toLocaleString()}</p>
+                      <div key={reply.id as string} className={`flex ${reply.sender_type === 'admin' || reply.is_staff ? 'justify-end' : 'justify-start'}`}>
+                        <div className={`max-w-[80%] rounded-md px-3 py-2 text-[12px] ${reply.sender_type === 'admin' || reply.is_staff ? 'bg-primary/10 border border-primary/20' : 'bg-muted/50 border border-border'}`}>
+                          <p className="text-[10px] text-muted-foreground mb-0.5 capitalize font-semibold">{reply.sender_type === 'admin' || reply.is_staff ? 'staff' : 'customer'}</p>
+                          <p className="text-foreground whitespace-pre-wrap">{reply.message as string}</p>
+                          <p className="text-[10px] text-muted-foreground mt-1">{reply.created_at ? new Date(reply.created_at as string).toLocaleString() : ''}</p>
                         </div>
                       </div>
-                    )) : <p className="text-[11px] text-muted-foreground text-center py-3">No replies yet.</p>}
+                    )) : !repliesError ? <p className="text-[11px] text-muted-foreground text-center py-3">No replies yet.</p> : null}
                   </div>
                   {macros.length > 0 && (
                     <select
@@ -1246,9 +1295,15 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                       ))}
                     </select>
                   )}
-                  <div className="flex gap-2">
-                    <input type="text" value={replyText} onChange={(e) => setReplyText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && sendTicketReply(ticket.id as string)} placeholder="Type reply..." className="flex-1 px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
-                    <button onClick={() => sendTicketReply(ticket.id as string)} disabled={replyLoading || !replyText.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <textarea
+                      value={replyText}
+                      onChange={(e) => setReplyText(e.target.value)}
+                      rows={3}
+                      placeholder="Write a staff reply. The customer sees this on the ticket."
+                      className="flex-1 px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all"
+                    />
+                    <button onClick={() => sendTicketReply(ticket.id as string)} disabled={replyLoading || !replyText.trim()} className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
                       {replyLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}Send
                     </button>
                   </div>

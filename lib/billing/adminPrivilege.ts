@@ -149,6 +149,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'get-orders': 'admin.orders.read',
   'order-detail': 'admin.orders.read',
   'get-tickets': 'admin.tickets.read',
+  'get-ticket-replies': 'admin.tickets.read',
   'reply-ticket': 'admin.tickets.write',
   'update-ticket': 'admin.tickets.write',
   'get-invoices': 'admin.orders.read',

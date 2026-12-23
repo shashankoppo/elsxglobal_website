@@ -3,16 +3,16 @@ import { buildMetadata, buildBreadcrumbJsonLd, buildFaqJsonLd, buildServiceJsonL
 import { JsonLd } from '@/components/seo/JsonLd';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Pricing — Premium Cloud Plans in INR',
+  title: 'Pricing — Plan registry SKUs, INR + GST',
   description:
-    'Transparent VaultHost pricing in INR + GST. Shared, VPS, dedicated, WordPress, and cloud plans — premium India-first infrastructure with local support. PAYG and 1/6/12-month billing.',
+    'VaultHost catalog prices from the plan registry. INR list prices, GST at checkout, local engineering support, and data sovereignty. Staff fulfillment until a node adapter is assigned.',
   path: '/vaulthost/pricing',
   keywords: [
     'VaultHost pricing',
     'VPS price India',
     'dedicated server price INR',
-    'WordPress hosting cost India',
-    'cloud hosting pricing India',
+    'INR GST hosting India',
+    'VaultHost plan registry',
   ],
 });
 
@@ -20,27 +20,32 @@ const FAQ = [
   {
     question: 'How is VaultHost pricing structured?',
     answer:
-      'Transparent INR list prices with GST at checkout. Shared, VPS, dedicated, WordPress, and cloud tiers with PAYG (hourly) and 1/6/12-month cycles.',
+      'This page lists active paid SKUs from the plan registry. List prices are INR. GST is applied at checkout on the India billing profile. Most SKUs sell monthly and annual cycles. Domain rows are one-year registrations.',
   },
   {
     question: 'Are VaultHost prices inclusive of GST?',
     answer:
-      'List prices are shown in INR; GST is applied at checkout as required for Indian billing.',
+      'List prices are shown in INR. GST is applied at checkout as required for Indian billing. Export services use the export tax profile and still settle in INR.',
   },
   {
     question: 'Is VaultHost a budget host?',
     answer:
-      'No. VaultHost is premium India-first infrastructure with local engineering support — not discount cloud.',
+      'VaultHost is premium India-first infrastructure. Lead reasons are data sovereignty, INR plus GST billing, and local engineering support.',
+  },
+  {
+    question: 'What happens after I pay?',
+    answer:
+      'Checkout creates the order. After the order is claimed, a hosting service row is written. Default fulfillment is staff-managed until a node adapter is assigned. Credentials appear on the portal after they are recorded.',
   },
   {
     question: 'Is there a money-back guarantee?',
     answer:
-      'No. VaultHost orders are non-refundable once placed. Contact sales before purchase if you need help sizing.',
+      'VaultHost orders are non-refundable once placed. Contact sales before purchase if you need help sizing.',
   },
   {
     question: 'What payment methods do you accept?',
     answer:
-      'Razorpay (cards, net banking, wallets), UPI, wallet credits, and bank transfer (NEFT/IMPS).',
+      'PCI-DSS compliant payment processing is via Razorpay, including cards, net banking, and wallets. UPI, wallet credits, and bank transfer stay available when checkout shows them.',
   },
 ];
 
@@ -56,9 +61,9 @@ export default function VaultHostPricingLayout({ children }: { children: React.R
           ]),
           buildFaqJsonLd(FAQ),
           buildServiceJsonLd({
-            name: 'VaultHost Hosting Plans',
+            name: 'VaultHost plan catalog',
             description:
-              'Enterprise hosting plans with transparent INR pricing — shared, VPS, cloud, dedicated, and WordPress.',
+              'Plan-registry SKUs with INR list prices, GST at checkout, local engineering support, and staff fulfillment until a node adapter is assigned.',
             path: '/vaulthost/pricing',
             category: 'Web Hosting',
           }),

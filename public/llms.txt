@@ -35,10 +35,11 @@
 - Compare: /vaulthost/compare maps published plan-registry SKUs, INR+GST billing, India GA checkout ids, and local engineering support. Cloud desks are tenant inventory until an adapter reports runtime. Do not treat that landing as a competitor price table, a facility-tier claim, a metro ping SLA, or a live global CDN/WAF/Workers/Pages/KV/tunnel/queue fleet.
 - Dedicated: /vaulthost/dedicated sells Dedicated Metal (plan id dedicated-metal) from the plan registry. Checkout is INR+GST with India GA ids pune, mumbai, and delhi. Default fulfillment is staff-managed until a node adapter is assigned. Custom RAM, disk, GPU, and named chassis builds are quotes. Do not claim a facility tier, datacenter tour, dedicated network SLA, hardware-swap clock, DDoS capacity, or a live IPMI fleet from that landing.
 - VPS: /vaulthost/vps sells vps-nano, vps-standard, vps-pro, and vps-elite from the plan registry. Checkout is INR+GST with India GA ids pune, mumbai, and delhi. OS, panel, hostname, and SSH key on the order are fulfillment labels. Default fulfillment is staff-managed until a node adapter is assigned. The portal service desk shows credentials, console, IP, and live controls only after they are recorded. firewallLive stays false. Do not claim Terabit DDoS, anycast scrubbing, unmetered egress, a 10Gbps VPS port, instant 60-second deploy, a live OS image catalog, Geekbench scores, or a competitor undercut from that landing.
+- Pricing: /vaulthost/pricing lists active paid plan-registry SKUs with INR list prices. GST is added at checkout. Families include shared, WordPress, VPS, dedicated, email, reseller, backup, website builder, retainers, cloud desks, and domain registrations. Custom compute is a checkout path priced by the published rupee formula. Default fulfillment is staff-managed until a node adapter is assigned. Do not treat that landing as a competitor undercut table, a DDoS SKU, a zero-egress product, or a live global CDN/WAF/Workers/Pages/KV/tunnel/queue/k3s fleet.
 
 ## Key routes
 - /vaulthost/services — every VaultHost service landing
-- /vaulthost/pricing — hosting plans
+- /vaulthost/pricing — plan-registry SKUs, INR+GST
 - /vaulthost/deal-room — deal rooms and VaultVDR
 - /vaulthost/reseller — reseller office and storefront
 - /sops — operating procedures

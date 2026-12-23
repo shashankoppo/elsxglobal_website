@@ -1046,7 +1046,7 @@ export function CheckoutClient() {
                 <div className="mb-4">
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-sm font-medium">Billing Cycle</label>
-                    <span className="text-[11px] text-muted-foreground font-mono">Transparent INR · ₹0 egress</span>
+                    <span className="text-[11px] text-muted-foreground font-mono">Transparent INR · GST at checkout</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {(Object.keys(cycleConfig) as BillingCycle[]).map((c) => (

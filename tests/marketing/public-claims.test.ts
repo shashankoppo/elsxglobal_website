@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -34,6 +34,10 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/compare/compare-client.tsx',
   'app/(vaulthost)/vaulthost/dedicated/page.tsx',
   'app/(vaulthost)/vaulthost/vps/page.tsx',
+  'app/(vaulthost)/vaulthost/pricing/page.tsx',
+  'app/(vaulthost)/vaulthost/pricing/pricing-client.tsx',
+  'app/(vaulthost)/vaulthost/pricing/layout.tsx',
+  'components/hosting/cloud-calculator.tsx',
 ];
 
 const FORBIDDEN = [
@@ -175,5 +179,34 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost VPS SKUs from the plan registry/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vps sells vps-nano/i);
     expect(read('lib/platform/plan-registry.ts')).not.toMatch(/DDoS Protection \+ Snapshots/);
+  });
+
+  it('describes pricing as registry SKUs with INR+GST, not a competitor undercut table', () => {
+    const source = read('app/(vaulthost)/vaulthost/pricing/page.tsx');
+    const client = read('app/(vaulthost)/vaulthost/pricing/pricing-client.tsx');
+    const layout = read('app/(vaulthost)/vaulthost/pricing/layout.tsx');
+    const calculator = read('components/hosting/cloud-calculator.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/data sovereignty/i);
+    expect(source).toMatch(/local engineering support/i);
+    expect(source).toMatch(/staff-managed/i);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/getActivePlans/);
+    expect(client).toMatch(/plan registry/i);
+    expect(layout).toMatch(/plan registry/i);
+    expect(calculator).toMatch(/GST extra/i);
+    expect(source).not.toMatch(/AWS/i);
+    expect(source).not.toMatch(/Azure/i);
+    expect(client).not.toMatch(/AWS/i);
+    expect(client).not.toMatch(/Azure/i);
+    expect(source).not.toMatch(/save with VaultHost vs/i);
+    expect(client).not.toMatch(/See exactly how much you save/i);
+    expect(calculator).not.toMatch(/₹0 Egress/i);
+    expect(calculator).not.toMatch(/AMD EPYC/i);
+    expect(calculator).not.toMatch(/DDoS shield/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/No competitor price table/);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/pricing lists active paid plan-registry SKUs/i);
+    expect(existsSync(path.join(ROOT, 'components/hosting/comparison-matrix.tsx'))).toBe(false);
   });
 });

@@ -637,7 +637,13 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting('/vaulthost/ci-cd', 'CI/CD', 'Build and deploy pipelines.', 'platform'),
   seoExisting('/vaulthost/website-builder', 'Website Builder', 'Website builder add-on.', 'platform'),
   seoExisting('/vaulthost/partner-api', 'Partner API', 'Reseller and partner HTTP API reference.', 'channel'),
-  seoExisting('/vaulthost/pricing', 'Pricing', 'INR+GST VaultHost plans for hosting and cloud products.', 'platform'),
+  seoExisting(
+    '/vaulthost/pricing',
+    'Pricing — plan registry SKUs, INR+GST',
+    'VaultHost catalog prices from the plan registry. INR list prices, GST at checkout, India GA checkout ids, local engineering support, and staff fulfillment until a node adapter is assigned. No competitor price table.',
+    'platform',
+    { keywords: ['VaultHost pricing', 'INR GST hosting India', 'plan registry SKUs', 'VPS price India'] }
+  ),
   seoExisting('/vaulthost/kb', 'Knowledge Base', 'Customer guides for VaultHost.', 'knowledge'),
   seoExisting(
     '/vaulthost/migration',

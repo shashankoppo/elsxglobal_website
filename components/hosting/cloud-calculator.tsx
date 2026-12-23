@@ -1,209 +1,148 @@
 'use client';
 
 import { useState } from 'react';
-import { Server, Cpu, Database, HardDrive, ArrowRight, Activity, Zap, ShieldCheck } from 'lucide-react';
+import { Cpu, Database, HardDrive, ArrowRight, Activity } from 'lucide-react';
 import Link from 'next/link';
-import { cn } from '@/lib/utils';
-import { calculateCustomComputeMonthly, calculateHourlyRate } from '@/lib/billing/pricingMath';
-
-type BillingCycle = 'payg' | 'monthly' | 'semi_annual' | 'annual';
+import { calculateCustomComputeMonthly } from '@/lib/billing/pricingMath';
 
 export function CloudCalculator() {
   const [vcpu, setVcpu] = useState(4);
   const [ram, setRam] = useState(8);
   const [storage, setStorage] = useState(100);
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
 
-  // Enterprise VaultHost Base Rate
-  const vhMonthlyBase = calculateCustomComputeMonthly(vcpu, ram, storage);
-  
-  // Cycle calculation
-  let displayPrice = vhMonthlyBase;
-  let priceSuffix = '/mo';
-  let billingParam = 'monthly';
-  let cycleNote = 'Standard 1-Month Commitment · Flat INR pricing';
-
-  if (billingCycle === 'payg') {
-    displayPrice = calculateHourlyRate(vhMonthlyBase);
-    priceSuffix = '/hr';
-    billingParam = 'pay_as_you_go';
-    cycleNote = 'Metered Pay As You Go (730 hrs/mo · Billed hourly, 0 commitment)';
-  } else if (billingCycle === 'semi_annual') {
-    displayPrice = Math.round(vhMonthlyBase * 0.95);
-    priceSuffix = '/mo';
-    billingParam = 'semi_annual';
-    cycleNote = '6-Month Commitment: Save 5% on monthly compute';
-  } else if (billingCycle === 'annual') {
-    displayPrice = Math.round(vhMonthlyBase * 0.833);
-    priceSuffix = '/mo';
-    billingParam = 'annual';
-    cycleNote = '12-Month Commitment: 2 Months Free (~16.7% savings)';
-  }
+  const monthly = calculateCustomComputeMonthly(vcpu, ram, storage);
 
   return (
     <div className="liquid-glass-card rounded-3xl p-6 md:p-8 mb-16 relative overflow-hidden">
-      {/* Decorative bg */}
       <div className="absolute -top-24 -right-24 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-      
+
       <div className="text-center mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-signal/10 border border-signal/20 mb-3">
-          <Zap className="h-3.5 w-3.5 text-signal" />
           <span className="text-xs font-semibold text-signal uppercase tracking-wider">
-            India-First Enterprise Compute · INR billing
+            Custom compute checkout path · INR estimate
           </span>
         </div>
         <h2 className="text-2xl font-bold mb-2 flex items-center justify-center gap-2">
           <Activity className="h-6 w-6 text-primary" />
-          Interactive Cloud Compute Calculator
+          Custom compute estimator
         </h2>
         <p className="text-muted-foreground text-sm max-w-xl mx-auto">
-          Configure vCPU, RAM, and NVMe storage. Predictable INR pricing with flexible billing cycles.
+          This estimator prices a custom vCPU, RAM, and storage request with the published monthly
+          formula: ₹1,488 per vCPU, ₹211 per GB RAM, and ₹6.70 per GB storage. GST is extra at
+          checkout. Named hardware is a sales quote. Catalog VPS sizes stay on the VPS family tab.
         </p>
-
-        {/* 4-Way Billing Cycle Switcher */}
-        <div className="inline-flex flex-wrap items-center justify-center gap-1.5 mt-6 p-1.5 rounded-xl bg-ink-surface border border-hairline">
-          <button
-            type="button"
-            onClick={() => setBillingCycle('payg')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-              billingCycle === 'payg'
-                ? 'bg-signal text-black font-semibold shadow-sm'
-                : 'text-text-muted-v4 hover:text-text-primary-v4'
-            }`}
-          >
-            Pay As You Go
-          </button>
-          <button
-            type="button"
-            onClick={() => setBillingCycle('monthly')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-              billingCycle === 'monthly'
-                ? 'bg-signal text-black font-semibold shadow-sm'
-                : 'text-text-muted-v4 hover:text-text-primary-v4'
-            }`}
-          >
-            1 Month
-          </button>
-          <button
-            type="button"
-            onClick={() => setBillingCycle('semi_annual')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
-              billingCycle === 'semi_annual'
-                ? 'bg-signal text-black font-semibold shadow-sm'
-                : 'text-text-muted-v4 hover:text-text-primary-v4'
-            }`}
-          >
-            6 Months
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${billingCycle === 'semi_annual' ? 'bg-black/20 text-black' : 'bg-good/20 text-good'}`}>Save 5%</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setBillingCycle('annual')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
-              billingCycle === 'annual'
-                ? 'bg-signal text-black font-semibold shadow-sm'
-                : 'text-text-muted-v4 hover:text-text-primary-v4'
-            }`}
-          >
-            12 Months
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${billingCycle === 'annual' ? 'bg-black/20 text-black' : 'bg-good/20 text-good'}`}>2 Mo Free</span>
-          </button>
-        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Sliders */}
         <div className="lg:col-span-7 space-y-8">
-          {/* vCPU */}
           <div className="space-y-3">
             <div className="flex justify-between items-end">
               <label className="text-sm font-medium flex items-center gap-2">
-                <Cpu className="h-4 w-4 text-primary" /> Compute (vCPUs)
+                <Cpu className="h-4 w-4 text-primary" /> Compute (vCPU)
               </label>
-              <span className="text-xl font-bold font-mono">{vcpu} <span className="text-sm text-muted-foreground font-sans font-normal">Cores (AMD EPYC)</span></span>
+              <span className="text-xl font-bold font-mono">
+                {vcpu} <span className="text-sm text-muted-foreground font-sans font-normal">vCPU</span>
+              </span>
             </div>
-            <input 
-              type="range" min="1" max="64" step="1" value={vcpu} 
+            <input
+              type="range"
+              min="1"
+              max="64"
+              step="1"
+              value={vcpu}
               onChange={(e) => setVcpu(Number(e.target.value))}
               className="w-full h-2 bg-ink-surface-2 rounded-lg appearance-none cursor-pointer accent-primary"
             />
           </div>
 
-          {/* RAM */}
           <div className="space-y-3">
             <div className="flex justify-between items-end">
               <label className="text-sm font-medium flex items-center gap-2">
                 <Database className="h-4 w-4 text-primary" /> Memory (RAM)
               </label>
-              <span className="text-xl font-bold font-mono">{ram} <span className="text-sm text-muted-foreground font-sans font-normal">GB DDR5</span></span>
+              <span className="text-xl font-bold font-mono">
+                {ram} <span className="text-sm text-muted-foreground font-sans font-normal">GB</span>
+              </span>
             </div>
-            <input 
-              type="range" min="1" max="256" step="1" value={ram} 
+            <input
+              type="range"
+              min="1"
+              max="256"
+              step="1"
+              value={ram}
               onChange={(e) => setRam(Number(e.target.value))}
               className="w-full h-2 bg-ink-surface-2 rounded-lg appearance-none cursor-pointer accent-primary"
             />
           </div>
 
-          {/* Storage */}
           <div className="space-y-3">
             <div className="flex justify-between items-end">
               <label className="text-sm font-medium flex items-center gap-2">
-                <HardDrive className="h-4 w-4 text-primary" /> NVMe Storage
+                <HardDrive className="h-4 w-4 text-primary" /> Storage
               </label>
-              <span className="text-xl font-bold font-mono">{storage} <span className="text-sm text-muted-foreground font-sans font-normal">GB PCIe 4.0</span></span>
+              <span className="text-xl font-bold font-mono">
+                {storage} <span className="text-sm text-muted-foreground font-sans font-normal">GB</span>
+              </span>
             </div>
-            <input 
-              type="range" min="20" max="2000" step="10" value={storage} 
+            <input
+              type="range"
+              min="20"
+              max="2000"
+              step="10"
+              value={storage}
               onChange={(e) => setStorage(Number(e.target.value))}
               className="w-full h-2 bg-ink-surface-2 rounded-lg appearance-none cursor-pointer accent-primary"
             />
           </div>
 
-          <div className="text-xs text-text-muted-v4 flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-signal" />
-            Bandwidth and IP assignment follow the plan you checkout. A dedicated IPv4 is an add-on on some SKUs.
-          </div>
+          <p className="text-xs text-text-muted-v4">
+            Bandwidth and IP assignment follow fulfillment of the custom order. Static IPv4 is an
+            add-on on catalog compute SKUs. Staff deliver credentials until a node adapter is
+            assigned.
+          </p>
         </div>
 
-        {/* Pricing Results */}
         <div className="lg:col-span-5 flex flex-col justify-center">
           <div className="bg-ink-surface border border-hairline rounded-2xl p-6">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-sm font-medium text-muted-foreground">Estimated Cost</span>
-              <span className="px-2.5 py-1 rounded-full bg-good/10 text-good text-xs font-bold border border-good/20">
-                ₹0 Egress Included
+              <span className="text-sm font-medium text-muted-foreground">Monthly estimate</span>
+              <span className="px-2.5 py-1 rounded-full bg-signal/10 text-signal text-xs font-bold border border-signal/20">
+                GST extra
               </span>
             </div>
-            
+
             <div className="flex items-baseline gap-2 mb-2">
               <span className="text-4xl font-bold tracking-tight">
-                ₹{displayPrice.toLocaleString('en-IN')}
+                ₹{monthly.toLocaleString('en-IN')}
               </span>
-              <span className="text-muted-foreground font-medium">{priceSuffix}</span>
+              <span className="text-muted-foreground font-medium">/mo</span>
             </div>
             <p className="text-xs text-signal mb-6 border-b border-hairline pb-4 font-mono">
-              {cycleNote}
+              Monthly cycle estimate from the published formula
             </p>
 
             <div className="space-y-2.5 mb-6 text-sm text-text-secondary-v4">
               <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Compute &amp; Memory</span>
-                <span className="font-mono">{vcpu} vCPU · {ram} GB DDR5</span>
+                <span className="text-muted-foreground">Compute and memory</span>
+                <span className="font-mono">
+                  {vcpu} vCPU · {ram} GB
+                </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">NVMe Storage</span>
-                <span className="font-mono">{storage} GB PCIe 4.0</span>
+                <span className="text-muted-foreground">Storage</span>
+                <span className="font-mono">{storage} GB</span>
               </div>
               <div className="text-[11px] text-text-muted-v4 pt-2 border-t border-hairline/50">
-                Predictable INR billing with unmetered bandwidth, DDoS shield, and ₹0 outbound egress fees.
+                Checkout uses plan=custom with these values. An unpaid order does not create a
+                reachable host. The portal shows credentials after fulfillment records them.
               </div>
             </div>
 
-            <Link 
-              href={`/vaulthost/checkout?plan=custom&vcpu=${vcpu}&ram=${ram}&storage=${storage}&billing=${billingParam}`}
+            <Link
+              href={`/vaulthost/checkout/?plan=custom&vcpu=${vcpu}&ram=${ram}&storage=${storage}&billing=monthly`}
               className="flex items-center justify-center gap-2 w-full py-3 rounded-xl v4-btn-primary font-medium"
             >
-              Deploy Custom Server ({billingCycle === 'payg' ? 'Pay As You Go' : billingCycle === 'annual' ? '12 Months' : billingCycle === 'semi_annual' ? '6 Months' : '1 Month'}) <ArrowRight className="h-4 w-4" />
+              Checkout custom compute <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>

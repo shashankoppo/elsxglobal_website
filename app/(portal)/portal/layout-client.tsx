@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase';
 import { Logo } from '@/components/site/logo';
-import { filterPortalNav } from '@/lib/portal/nav';
+import { filterPortalNav, PORTAL_NAV_GROUPS, portalNavGroupForPath, searchPortalNav } from '@/lib/portal/nav';
 import { PortalAssistant } from '@/components/portal/portal-assistant';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -79,6 +79,8 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
   const [brand, setBrand] = useState<PortalBrand | null>(null);
   const [enabledApps, setEnabledApps] = useState<Set<string> | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [searchHits, setSearchHits] = useState<Array<{ href: string; label: string }>>([]);
 
   useEffect(() => {
     const init = async () => {
@@ -119,18 +121,14 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
     init();
   }, []);
 
-  const coreNav = filterPortalNav(enabledApps, 'core').map((item) => ({
-    ...item,
-    icon: NAV_ICONS[item.href] || LayoutDashboard,
-  }));
-  const cloudNav = filterPortalNav(enabledApps, 'cloud').map((item) => ({
-    ...item,
-    icon: NAV_ICONS[item.href] || Layers,
-  }));
-  const operationsNav = filterPortalNav(enabledApps, 'account').map((item) => ({
-    ...item,
-    icon: NAV_ICONS[item.href] || Shield,
-  }));
+  const navGroups = PORTAL_NAV_GROUPS.map((group) => ({
+    ...group,
+    items: filterPortalNav(enabledApps, group.id).map((item) => ({
+      ...item,
+      icon: NAV_ICONS[item.href] || LayoutDashboard,
+    })),
+  })).filter((group) => group.items.length > 0);
+  const activeGroup = portalNavGroupForPath(pathname || '/portal');
 
   const brandName = brand?.display_name || 'ELSxGlobal';
   const branded = Boolean(brand?.source && brand.source !== 'platform');
@@ -165,6 +163,12 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    const hits = searchPortalNav(search, enabledApps);
+    if (hits[0]) {
+      router.push(hits[0].href);
+      setSearchHits([]);
+      return;
+    }
     if (search.trim()) router.push(`/vaulthost/kb?q=${encodeURIComponent(search)}`);
   };
 
@@ -279,67 +283,42 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
           </div>
 
           <nav className="px-1 py-2 space-y-3 flex-1 overflow-y-auto terminal-scrollbar">
-            {/* Core */}
-            <div className="space-y-0.5">
-              <p className="console-section-label">Core</p>
-              {coreNav.map((item) => {
-                const active = pathname === item.href || (item.href === '/portal' && pathname === '/portal/dashboard');
-                return (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    onClick={() => setSidebarOpen(false)}
-                    data-active={active}
-                    className="console-nav-link"
-                    style={active && brandAccent ? activeCoreStyle : undefined}
+            {navGroups.map((group) => {
+              const expanded = openGroups[group.id] ?? (group.id === 'home' || group.id === 'hosting' || group.id === activeGroup);
+              return (
+                <div key={group.id} className="space-y-0.5">
+                  <button
+                    type="button"
+                    className="console-section-label w-full text-left flex items-center justify-between"
+                    onClick={() => setOpenGroups((prev) => ({ ...prev, [group.id]: !expanded }))}
                   >
-                    <item.icon className="h-3.5 w-3.5" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </div>
-
-            {/* Cloud & Edge Platform */}
-            <div className="space-y-0.5">
-              <p className="console-section-label">Cloud &amp; Edge</p>
-              {cloudNav.map((item) => {
-                const active = pathname === item.href || (item.href !== '/portal/cloud' && pathname.startsWith(item.href));
-                return (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    onClick={() => setSidebarOpen(false)}
-                    data-active={active}
-                    className="console-nav-link"
-                  >
-                    <item.icon className="h-3.5 w-3.5" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </div>
-
-            {/* Operations */}
-            <div className="space-y-0.5">
-              <p className="console-section-label">Hosting &amp; Account</p>
-              {operationsNav.map((item) => {
-                const active = pathname.startsWith(item.href);
-                return (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    onClick={() => setSidebarOpen(false)}
-                    data-active={active}
-                    className="console-nav-link"
-                    style={active && brandAccent ? activeCoreStyle : undefined}
-                  >
-                    <item.icon className="h-3.5 w-3.5" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </div>
+                    <span>{group.label}</span>
+                    <span className="text-[10px] opacity-60">{expanded ? '–' : '+'}</span>
+                  </button>
+                  {expanded && group.items.map((item) => {
+                    const active =
+                      item.href === '/portal'
+                        ? pathname === '/portal' || pathname === '/portal/dashboard' || pathname === '/portal/'
+                        : item.href === '/portal/cloud'
+                          ? pathname === '/portal/cloud' || pathname === '/portal/cloud/'
+                          : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setSidebarOpen(false)}
+                        data-active={active}
+                        className="console-nav-link"
+                        style={active && brandAccent ? activeCoreStyle : undefined}
+                      >
+                        <item.icon className="h-3.5 w-3.5" />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              );
+            })}
           </nav>
 
           <div className="p-2 border-t border-hairline space-y-0.5 shrink-0">
@@ -361,17 +340,39 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
         <div className="flex-1 min-w-0">
           {/* Topbar — Desktop only */}
           <header className="console-topbar hidden lg:flex">
-            <form onSubmit={handleSearch} className="flex-1 max-w-sm">
+            <form onSubmit={handleSearch} className="flex-1 max-w-sm relative">
               <div className="relative console-search">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted-v4 pointer-events-none" />
                 <input
                   type="text"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search docs…"
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setSearch(value);
+                    setSearchHits(searchPortalNav(value, enabledApps));
+                  }}
+                  placeholder="Search portal or docs…"
                   className="w-full h-8 pl-8 pr-2 rounded border border-hairline bg-background text-[12.5px] focus:outline-none focus:border-signal/50"
                 />
               </div>
+              {searchHits.length > 0 && (
+                <div className="absolute left-0 right-0 top-9 z-50 rounded border border-hairline bg-background shadow-lg p-1">
+                  {searchHits.map((hit) => (
+                    <button
+                      key={hit.href}
+                      type="button"
+                      className="w-full text-left px-2 py-1.5 text-[12px] rounded hover:bg-muted/50"
+                      onClick={() => {
+                        router.push(hit.href);
+                        setSearch('');
+                        setSearchHits([]);
+                      }}
+                    >
+                      {hit.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </form>
 
             <div className="flex items-center gap-1.5">

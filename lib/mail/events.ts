@@ -77,6 +77,12 @@ export const MAIL_EVENTS = {
     audience: 'customer',
     required: ['to', 'subject'] as const,
   },
+  deal_room_invite: {
+    id: 'deal_room_invite',
+    trigger: 'Deal room owner invites a participant by email',
+    audience: 'customer',
+    required: ['to', 'subject', 'href'] as const,
+  },
   ticket_csat: {
     id: 'ticket_csat',
     trigger: 'Support ticket resolved — ask for CSAT',

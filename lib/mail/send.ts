@@ -33,6 +33,7 @@ function relatedType(event: MailEventId): string {
   if (event === 'credentials_delivered' || event === 'renewal_reminder') return 'service'
   if (event === 'invoice_issued') return 'invoice'
   if (event === 'offer_notice') return 'offer'
+  if (event === 'deal_room_invite' || event === 'org_invite') return 'invite'
   return 'order'
 }
 

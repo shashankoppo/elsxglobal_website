@@ -14,7 +14,31 @@ export async function GET() {
   try {
     // W1.3: user-scoped listing (RLS + owner/email filters inside helper)
     const rooms = await listDealRoomsForUser(supabase, auth.user.id, auth.user.email);
-    return NextResponse.json({ data: { rooms }, error: null });
+    const email = String(auth.user.email || '').toLowerCase();
+    const { data: memberships } = await supabase
+      .from('deal_room_participants')
+      .select('room_id, invite_status, role')
+      .or(email ? `user_id.eq.${auth.user.id},email.eq.${email}` : `user_id.eq.${auth.user.id}`);
+    const membershipMap = new Map(
+      (memberships || []).map((row: { room_id: string; invite_status: string; role: string }) => [
+        String(row.room_id),
+        row,
+      ])
+    );
+    return NextResponse.json({
+      data: {
+        rooms: rooms.map((room) => ({
+          ...room,
+          viewer_invite_status:
+            room.owner_user_id === auth.user.id
+              ? 'accepted'
+              : membershipMap.get(room.id)?.invite_status || 'accepted',
+          viewer_role:
+            room.owner_user_id === auth.user.id ? 'owner' : membershipMap.get(room.id)?.role || 'viewer',
+        })),
+      },
+      error: null,
+    });
   } catch {
     return NextResponse.json({ error: 'Unable to list deal rooms' }, { status: 500 });
   }
@@ -63,6 +87,20 @@ export async function POST(request: Request) {
     if (body.seed_claims || body.kind === 'investor') {
       const { seedClaimsPack } = await import('@/lib/deal-room');
       await seedClaimsPack(supabase, room.id, auth.user.id);
+    }
+
+    const inviteEmails = (body.invite_emails || []).map((e) => String(e).trim().toLowerCase()).filter((e) => e.includes('@'));
+    if (inviteEmails.length) {
+      const { emitMailEvent } = await import('@/lib/mail');
+      const site = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') || '';
+      for (const to of inviteEmails) {
+        await emitMailEvent('deal_room_invite', {
+          to,
+          subject: `Invite: ${room.title}`,
+          message: `You were invited to the deal room “${room.title}”. Sign in with this email to accept and open it.`,
+          href: `${site}/portal/deal-room/${room.id}/`,
+        }).catch(() => null);
+      }
     }
 
     return NextResponse.json({ data: { room }, error: null });

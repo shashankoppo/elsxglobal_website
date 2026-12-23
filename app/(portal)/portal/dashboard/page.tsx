@@ -254,7 +254,7 @@ export default function PortalDashboardPage() {
             ? [
                 { id: 'reboot', label: 'Reboot Server', icon: Power, color: 'text-red-400', bg: 'bg-red-500/10 border-red-500/20' },
                 { id: 'ssh', label: 'Access SSH Console', icon: Terminal, color: 'text-signal', bg: 'bg-signal/10 border-signal/20' },
-                { id: 'deploy', label: 'Queue panel stack', icon: Globe, color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/20' },
+                { id: 'deploy', label: 'Install on a server', icon: Globe, color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/20' },
                 { id: 'modules', label: 'Enable modules', icon: Layers, color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
               ]
             : [

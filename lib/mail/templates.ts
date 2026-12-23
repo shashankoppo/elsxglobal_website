@@ -226,6 +226,18 @@ export function renderMail(
       )
       return { subject, html, text }
     }
+    case 'deal_room_invite': {
+      const subject = payload.subject || 'You were invited to a deal room'
+      const href = payload.href || `${siteUrl()}/portal/deal-room/`
+      const text = `${subject}\n\n${payload.message || 'Sign in to the portal to accept the invite and open the room.'}\n${href}`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Deal room invite</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;white-space:pre-wrap;">${escapeHtml(payload.message || 'Sign in to accept the invite and open the room.')}</p>
+         ${cta(href, 'Open deal room')}`
+      )
+      return { subject, html, text }
+    }
     case 'org_invite': {
       const subject = payload.subject || 'Organization invite'
       const text = `${subject}\n\n${payload.message || ''}\n${payload.href || `${siteUrl()}/portal/organization`}`

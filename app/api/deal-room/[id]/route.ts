@@ -5,6 +5,7 @@ import { createUserScopedClient, createServiceClient } from '@/lib/supabase/serv
 import {
   getDealRoom,
   userCanAccessRoom,
+  getViewerMembership,
   updateDealRoomStatus,
   listParticipants,
   listDocuments,
@@ -32,16 +33,29 @@ export async function GET(_req: Request, ctx: Ctx) {
     if (!room) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const ok = await userCanAccessRoom(supabase, room, auth.user.id, auth.user.email);
     if (!ok) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const viewer = await getViewerMembership(supabase, room.id, auth.user.id, auth.user.email);
+    const pending = room.owner_user_id !== auth.user.id && viewer?.invite_status === 'pending';
 
     const [participants, documents, activity, ossBindings] = await Promise.all([
-      listParticipants(supabase, room.id),
-      listDocuments(supabase, room.id),
-      listDealActivity(supabase, room.id),
-      listRoomBindings(supabase, room.id),
+      pending ? Promise.resolve(viewer ? [viewer] : []) : listParticipants(supabase, room.id),
+      pending ? Promise.resolve([]) : listDocuments(supabase, room.id),
+      pending ? Promise.resolve([]) : listDealActivity(supabase, room.id),
+      pending ? Promise.resolve([]) : listRoomBindings(supabase, room.id),
     ]);
 
     return NextResponse.json({
-      data: { room, participants, documents, activity, ossBindings },
+      data: {
+        room,
+        participants,
+        documents,
+        activity,
+        ossBindings,
+        viewer: {
+          role: room.owner_user_id === auth.user.id ? 'owner' : viewer?.role || 'viewer',
+          invite_status: room.owner_user_id === auth.user.id ? 'accepted' : viewer?.invite_status || 'accepted',
+          nda_accepted_at: viewer?.nda_accepted_at || null,
+        },
+      },
       error: null,
     });
   } catch {
@@ -108,6 +122,14 @@ export async function POST(req: Request, ctx: Ctx) {
         role: body.role || 'viewer',
         invitedBy: auth.user.id,
       });
+      const { emitMailEvent } = await import('@/lib/mail');
+      const site = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') || '';
+      await emitMailEvent('deal_room_invite', {
+        to: String(part.email || body.email || ''),
+        subject: `Invite: ${room.title}`,
+        message: `You were invited to the deal room “${room.title}”. Sign in with this email to accept and open it.`,
+        href: `${site}/portal/deal-room/${room.id}/`,
+      }).catch(() => null);
       return NextResponse.json({ data: { participant: part }, error: null });
     }
 

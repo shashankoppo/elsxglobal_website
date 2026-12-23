@@ -97,13 +97,13 @@ export async function listDealRoomsForUser(
 
   const { data: parts } = await admin
     .from('deal_room_participants')
-    .select('room_id')
+    .select('room_id, invite_status')
     .or(
       email
         ? `user_id.eq.${userId},email.eq.${email.toLowerCase()}`
         : `user_id.eq.${userId}`
     )
-    .eq('invite_status', 'accepted')
+    .in('invite_status', ['pending', 'accepted'])
     .limit(200);
 
   const partIds = (parts || []).map((p) => p.room_id).filter(Boolean);
@@ -171,8 +171,23 @@ export async function userCanAccessRoom(
     .from('deal_room_participants')
     .select('id')
     .eq('room_id', room.id)
-    .eq('invite_status', 'accepted')
+    .in('invite_status', ['pending', 'accepted'])
     .or(email ? `user_id.eq.${userId},email.eq.${email.toLowerCase()}` : `user_id.eq.${userId}`)
     .maybeSingle();
   return Boolean(data);
+}
+
+export async function getViewerMembership(
+  admin: SupabaseClient,
+  roomId: string,
+  userId: string,
+  email?: string | null
+) {
+  const { data } = await admin
+    .from('deal_room_participants')
+    .select('*')
+    .eq('room_id', roomId)
+    .or(email ? `user_id.eq.${userId},email.eq.${email.toLowerCase()}` : `user_id.eq.${userId}`)
+    .maybeSingle();
+  return data;
 }

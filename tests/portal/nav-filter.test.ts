@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { filterPortalNav, PORTAL_NAV } from '@/lib/portal/nav';
+import { filterPortalNav, PORTAL_NAV, portalNavGroupForPath, searchPortalNav } from '@/lib/portal/nav';
 
 describe('portal nav app gating', () => {
   it('always shows items without appId', () => {
     const enabled = new Set<string>();
-    const core = filterPortalNav(enabled, 'core');
-    expect(core.some((i) => i.href === '/portal')).toBe(true);
+    const home = filterPortalNav(enabled, 'home');
+    expect(home.some((i) => i.href === '/portal')).toBe(true);
   });
 
   it('hides gated items when app disabled', () => {
@@ -25,5 +25,13 @@ describe('portal nav app gating', () => {
 
   it('fail-open when enabledIds is null', () => {
     expect(filterPortalNav(null).length).toBe(PORTAL_NAV.length);
+  });
+
+  it('keeps hosting, billing, and deal rooms in separate groups', () => {
+    expect(filterPortalNav(null, 'hosting').some((i) => i.href === '/portal/service')).toBe(true);
+    expect(filterPortalNav(null, 'billing').some((i) => i.href === '/portal/invoice')).toBe(true);
+    expect(filterPortalNav(null, 'work').some((i) => i.href === '/portal/deal-room')).toBe(true);
+    expect(portalNavGroupForPath('/portal/deal-room/abc')).toBe('work');
+    expect(searchPortalNav('invoice', null).some((i) => i.href === '/portal/invoice')).toBe(true);
   });
 });

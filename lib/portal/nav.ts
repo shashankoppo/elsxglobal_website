@@ -3,17 +3,30 @@
  * Enabled apps come from GET /api/portal/apps (platform_apps toggles).
  */
 
+export type PortalNavGroup = 'home' | 'hosting' | 'cloud' | 'billing' | 'work' | 'account';
+
 export type PortalNavItem = {
   href: string;
   label: string;
   /** When set, item is shown only if this app id is enabled (or always if unknown). */
   appId?: string;
-  group: 'core' | 'cloud' | 'account';
+  group: PortalNavGroup;
 };
 
+export const PORTAL_NAV_GROUPS: ReadonlyArray<{ id: PortalNavGroup; label: string }> = [
+  { id: 'home', label: 'Home' },
+  { id: 'hosting', label: 'Hosting' },
+  { id: 'cloud', label: 'Cloud' },
+  { id: 'billing', label: 'Billing' },
+  { id: 'work', label: 'Partners & deals' },
+  { id: 'account', label: 'Account' },
+];
+
 export const PORTAL_NAV: readonly PortalNavItem[] = [
-  { href: '/portal', label: 'Dashboard', group: 'core' },
-  { href: '/portal/cloud', label: 'Cloud Overview', group: 'cloud', appId: 'cloud' },
+  { href: '/portal', label: 'Dashboard', group: 'home' },
+  { href: '/portal/service', label: 'My services', group: 'hosting' },
+  { href: '/portal/deploy', label: 'Install on a server', group: 'hosting' },
+  { href: '/portal/cloud', label: 'Cloud overview', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/workers', label: 'Edge Workers', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/cdn', label: 'VaultCDN', group: 'cloud', appId: 'cdn' },
   { href: '/portal/cloud/waf', label: 'VaultWAF', group: 'cloud', appId: 'waf' },
@@ -28,31 +41,29 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal/cloud/queues', label: 'Queues', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/kv', label: 'VaultKV', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/pages', label: 'VaultPages', group: 'cloud', appId: 'cloud' },
-  { href: '/portal/service', label: 'Hosting Slices', group: 'account' },
-  { href: '/portal/deploy', label: 'Queue panel stack', group: 'account' },
-  { href: '/portal/billing', label: 'Billing', group: 'account', appId: 'commerce' },
-  { href: '/portal/retainers', label: 'Retainer hours', group: 'account', appId: 'commerce' },
-  { href: '/portal/credit-notes', label: 'Credit notes', group: 'account', appId: 'commerce' },
-  { href: '/portal/usage', label: 'Usage & cost', group: 'account', appId: 'usage' },
-  { href: '/portal/invoice', label: 'Invoices', group: 'account', appId: 'commerce' },
-  { href: '/portal/support', label: 'Support Tickets', group: 'account', appId: 'support' },
-  { href: '/portal/lifecycle', label: 'Account journey', group: 'account' },
-  { href: '/vaulthost/kb', label: 'Knowledge base', group: 'account' },
+  { href: '/portal/billing', label: 'Billing', group: 'billing', appId: 'commerce' },
+  { href: '/portal/invoice', label: 'Invoices', group: 'billing', appId: 'commerce' },
+  { href: '/portal/usage', label: 'Usage & cost', group: 'billing', appId: 'usage' },
+  { href: '/portal/credit-notes', label: 'Credit notes', group: 'billing', appId: 'commerce' },
+  { href: '/portal/retainers', label: 'Retainer hours', group: 'billing', appId: 'commerce' },
+  { href: '/portal/deal-room', label: 'Deal rooms', group: 'work', appId: 'deal_room' },
+  { href: '/portal/data-room', label: 'Published claims', group: 'work', appId: 'deal_room' },
+  { href: '/portal/partners', label: 'Partner programs', group: 'work', appId: 'partners' },
+  { href: '/portal/partners/settings', label: 'Partner settings', group: 'work', appId: 'partners' },
+  { href: '/portal/reseller', label: 'Reseller console', group: 'work', appId: 'reseller' },
+  { href: '/reseller', label: 'Reseller office', group: 'work', appId: 'reseller' },
+  { href: '/portal/referrals', label: 'Referrals', group: 'work', appId: 'referrals' },
+  { href: '/portal/organization', label: 'Organization', group: 'work', appId: 'org' },
+  { href: '/portal/support', label: 'Support', group: 'account', appId: 'support' },
   { href: '/portal/marketplace', label: 'Modules', group: 'account', appId: 'marketplace' },
   { href: '/portal/downloads', label: 'Downloads', group: 'account' },
-  { href: '/portal/referrals', label: 'Referrals', group: 'account', appId: 'referrals' },
-  { href: '/portal/deal-room', label: 'Deal rooms', group: 'account', appId: 'deal_room' },
-  { href: '/portal/partners', label: 'Partner programs', group: 'account', appId: 'partners' },
-  { href: '/portal/partners/settings', label: 'Partner settings', group: 'account', appId: 'partners' },
-  { href: '/portal/organization', label: 'Agency / Org', group: 'account', appId: 'org' },
-  { href: '/reseller', label: 'Reseller office', group: 'account', appId: 'reseller' },
-  { href: '/portal/reseller', label: 'Reseller console', group: 'account', appId: 'reseller' },
-  { href: '/portal/manage', label: 'Manage apps', group: 'account' },
-  { href: '/portal/sops', label: 'Operating guides', group: 'account' },
+  { href: '/portal/opensource', label: 'Integrations', group: 'account', appId: 'opensource' },
   { href: '/portal/company', label: 'Company seats', group: 'account' },
-  { href: '/portal/data-room', label: 'Claims data room', group: 'account', appId: 'deal_room' },
-  { href: '/portal/opensource', label: 'OSS stack', group: 'account', appId: 'opensource' },
-  { href: '/portal/profile', label: 'Profile & Security', group: 'account' },
+  { href: '/portal/lifecycle', label: 'Account journey', group: 'account' },
+  { href: '/portal/sops', label: 'Operating guides', group: 'account' },
+  { href: '/vaulthost/kb', label: 'Knowledge base', group: 'account' },
+  { href: '/portal/manage', label: 'Manage apps', group: 'account' },
+  { href: '/portal/profile', label: 'Profile & security', group: 'account' },
   { href: '/portal/access', label: 'Access', group: 'account' },
 ] as const;
 
@@ -70,4 +81,20 @@ export function filterPortalNav(
     if (!enabledIds) return true;
     return enabledIds.has(item.appId);
   });
+}
+
+export function searchPortalNav(query: string, enabledIds: Set<string> | null): PortalNavItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  return filterPortalNav(enabledIds)
+    .filter((item) => `${item.label} ${item.href}`.toLowerCase().includes(q))
+    .slice(0, 8);
+}
+
+export function portalNavGroupForPath(pathname: string): PortalNavGroup {
+  const match = PORTAL_NAV.find((item) => item.href !== '/portal' && pathname.startsWith(item.href));
+  if (match) return match.group;
+  if (pathname.startsWith('/portal/cloud') || pathname.startsWith('/portal/analytics')) return 'cloud';
+  if (pathname.startsWith('/portal/deal-room') || pathname.startsWith('/portal/data-room')) return 'work';
+  return 'home';
 }

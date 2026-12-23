@@ -220,6 +220,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'list-onion-requests': 'admin.read',
   'list-storage-inventory': 'admin.read',
   'list-pages-inventory': 'admin.read',
+  'list-workers-inventory': 'admin.read',
   'list-platform-subdomains': 'admin.read',
   'upsert-platform-subdomain': 'admin.cloud.write',
   'update-cloud-resource': 'admin.cloud.write',

@@ -2946,6 +2946,125 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'list-workers-inventory') {
+      const { isUuid, probeWorkerd } = await import('@/lib/workers/inventory');
+      const {
+        WORKERS_DETAIL_DEPLOY_LIMIT,
+        WORKERS_DETAIL_LOG_LIMIT,
+        WORKERS_INVENTORY_LIMIT,
+        mapAdminWorker,
+        mapAdminWorkerDeployment,
+        mapAdminWorkerLog,
+        ownerLookupId,
+        staffWorkersBackendCopy,
+        staffWorkersDetailCopy,
+        summarizeWorkers,
+      } = await import('@/lib/admin/workersDesk');
+      const probe = await probeWorkerd();
+      const backend = staffWorkersBackendCopy(probe);
+      const workerId = typeof payload.workerId === 'string' ? payload.workerId.trim() : '';
+      const WORKER_SELECT =
+        'id, tenant_id, name, route_pattern, script_code, runtime, memory_limit_mb, cpu_limit_ms, replicas, status, created_at, updated_at';
+
+      const sourceHashFor = (script: unknown) =>
+        crypto.createHash('sha256').update(String(script || ''), 'utf8').digest('hex');
+
+      if (workerId) {
+        if (!isUuid(workerId)) {
+          return err('INVALID_WORKER', 'Worker id is not valid.', { status: 400 });
+        }
+        const { data: worker, error: workerError } = await supabaseAdmin
+          .from('cloud_workers')
+          .select(WORKER_SELECT)
+          .eq('id', workerId)
+          .maybeSingle();
+        if (workerError) return err('WORKERS_INVENTORY_FAILED', 'Workers inventory could not be loaded.', { status: 503 });
+        if (!worker) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(worker as { tenant_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+
+        const { data: logRows, error: logError } = await supabaseAdmin
+          .from('cloud_worker_logs')
+          .select('id, timestamp, level, method, path, status_code, message')
+          .eq('worker_id', workerId)
+          .order('timestamp', { ascending: false })
+          .limit(WORKERS_DETAIL_LOG_LIMIT);
+        if (logError) return err('WORKERS_INVENTORY_FAILED', 'Worker detail could not be loaded.', { status: 503 });
+
+        const { data: deploymentRows, error: deploymentError } = await supabaseAdmin
+          .from('cloud_worker_deployments')
+          .select('id, version, code_hash, status, deployed_at')
+          .eq('worker_id', workerId)
+          .order('deployed_at', { ascending: false })
+          .limit(WORKERS_DETAIL_DEPLOY_LIMIT);
+        if (deploymentError) return err('WORKERS_INVENTORY_FAILED', 'Worker detail could not be loaded.', { status: 503 });
+
+        const logs = (logRows || []).map((row: Record<string, unknown>) => mapAdminWorkerLog(row));
+        const deployments = (deploymentRows || []).map((row: Record<string, unknown>) =>
+          mapAdminWorkerDeployment(row),
+        );
+        const copy = staffWorkersDetailCopy(logs.length, deployments.length);
+        const mapped = mapAdminWorker(worker as Record<string, unknown>, probe, ownerEmail, {
+          sourceHash: sourceHashFor((worker as { script_code?: string }).script_code),
+          includePreview: true,
+        });
+        return ok({
+          worker: mapped,
+          logs,
+          deployments,
+          logsMeta: copy.logs,
+          deploymentsMeta: copy.deployments,
+          meters: copy.meters,
+          adapterTitle: backend.title,
+          adapterDetail: backend.detail,
+          runtime: backend,
+        });
+      }
+
+      const { data: workerRows, error: workersError } = await supabaseAdmin
+        .from('cloud_workers')
+        .select(WORKER_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(WORKERS_INVENTORY_LIMIT);
+      if (workersError) return err('WORKERS_INVENTORY_FAILED', 'Workers inventory could not be loaded.', { status: 503 });
+
+      const rows = workerRows || [];
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((row: { tenant_id?: string }) => ownerLookupId(row)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const workers = rows.map((row: Record<string, unknown>) =>
+        mapAdminWorker(row, probe, emails.get(ownerLookupId(row)) || '', {
+          sourceHash: sourceHashFor(row.script_code),
+        }),
+      );
+      return ok({
+        workers,
+        stats: summarizeWorkers(workers),
+        adapterTitle: backend.title,
+        adapterDetail: backend.detail,
+        runtime: backend,
+      });
+    }
+
     if (action === 'update-cloud-resource') {
       const resource = String(payload.resource || '');
       const table = CLOUD_RESOURCE_TABLES[resource];

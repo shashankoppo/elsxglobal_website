@@ -1,0 +1,423 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { adminFetch } from './admin-fetch';
+import {
+  formatInvoiceInr,
+  invoiceKind,
+  invoiceSegment,
+  invoicesToCsv,
+  summarizeInvoices,
+} from '@/lib/admin/invoiceDesk';
+import { RefreshCw } from 'lucide-react';
+
+type Invoice = Record<string, unknown>;
+
+const SEGMENTS = [
+  'all',
+  'invoices',
+  'credit-notes',
+  'paid',
+  'unpaid',
+  'draft',
+  'overdue',
+  'void',
+  'refunded',
+  'tax-missing',
+] as const;
+
+function statusClass(status: string) {
+  if (status === 'paid') return 'bg-emerald-500/10 text-emerald-400';
+  if (status === 'refunded') return 'bg-purple-500/10 text-purple-300';
+  if (status === 'void' || status === 'cancelled') return 'bg-muted text-muted-foreground';
+  if (status === 'overdue') return 'bg-red-500/10 text-red-400';
+  return 'bg-amber-500/10 text-amber-300';
+}
+
+function escapeHtml(value: unknown) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function InvoicesDesk({
+  invoices,
+  summary,
+  showToast,
+  onRefresh,
+}: {
+  invoices: Invoice[];
+  summary?: Record<string, number> | null;
+  showToast: (t: 'success' | 'error', m: string) => void;
+  onRefresh: () => void;
+}) {
+  const [rows, setRows] = useState<Invoice[]>(invoices);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [segment, setSegment] = useState<(typeof SEGMENTS)[number]>('all');
+  const [query, setQuery] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [open, setOpen] = useState<Invoice | null>(null);
+  const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
+
+  const loadInvoices = async () => {
+    setLoading(true);
+    const res = await adminFetch('get-invoices');
+    const json = await res.json().catch(() => ({}));
+    setLoading(false);
+    if (!res.ok) {
+      const message = (json as { error?: string }).error || 'Could not load invoices';
+      setLoadError(message);
+      showToast('error', message);
+      return;
+    }
+    setLoadError(null);
+    setRows(((json as { data?: Invoice[] }).data) || []);
+    onRefresh();
+  };
+
+  useEffect(() => {
+    if (invoices.length) setRows(invoices);
+  }, [invoices]);
+
+  useEffect(() => {
+    void loadInvoices();
+    // Load the full desk independently so a silent layout fetch cannot hide invoices.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const liveSummary = useMemo(() => summarizeInvoices(rows), [rows]);
+  const cardsSummary = rows.length ? liveSummary : summary || liveSummary;
+
+  const filtered = useMemo(() => {
+    return rows.filter((inv) => {
+      const status = invoiceSegment(inv.status);
+      const kind = invoiceKind(inv);
+      if (segment === 'invoices' && kind !== 'invoice') return false;
+      if (segment === 'credit-notes' && kind !== 'credit') return false;
+      if (segment === 'tax-missing' && !inv.tax_missing) return false;
+      if (segment === 'unpaid' && !['unpaid', 'draft', 'overdue'].includes(status)) return false;
+      if (
+        segment !== 'all' &&
+        segment !== 'invoices' &&
+        segment !== 'credit-notes' &&
+        segment !== 'tax-missing' &&
+        segment !== 'unpaid' &&
+        status !== segment
+      ) {
+        return false;
+      }
+      const hay = [inv.invoice_number, inv.order_id, inv.customer_email, inv.plan_name, inv.buyer_gstin, inv.user_id]
+        .map((v) => String(v || '').toLowerCase())
+        .join(' ');
+      if (query && !hay.includes(query.toLowerCase())) return false;
+      const created = inv.created_at ? new Date(String(inv.created_at)).getTime() : 0;
+      if (from && created < new Date(from).getTime()) return false;
+      if (to && created > new Date(`${to}T23:59:59`).getTime()) return false;
+      return true;
+    });
+  }, [rows, segment, query, from, to]);
+
+  const setInvoiceStatus = async (invoiceId: string, status: string) => {
+    setBusyId(invoiceId);
+    const res = await adminFetch('update-invoice-status', { invoiceId, status });
+    const err = await res.json().catch(() => ({}));
+    setBusyId(null);
+    if (!res.ok) {
+      showToast('error', (err as { error?: string }).error || 'Invoice update failed');
+      return;
+    }
+    showToast('success', `Invoice marked ${status}`);
+    await loadInvoices();
+  };
+
+  const openInvoice = async (inv: Invoice) => {
+    setOpen(inv);
+    setDetail(null);
+    const res = await adminFetch('invoice-detail', { invoiceId: inv.id });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const payload = json as { invoice?: Invoice; order?: Invoice; creditNotes?: Invoice[] };
+      setDetail(payload);
+      if (payload.invoice) setOpen(payload.invoice);
+    } else {
+      showToast('error', (json as { error?: string }).error || 'Could not open invoice');
+    }
+  };
+
+  const repairTax = async (invoiceId: string) => {
+    setBusyId(invoiceId);
+    const res = await adminFetch('repair-invoice-tax', { invoiceId });
+    const json = await res.json().catch(() => ({}));
+    setBusyId(null);
+    if (!res.ok) {
+      showToast('error', (json as { error?: string }).error || 'Tax repair failed');
+      return;
+    }
+    showToast('success', (json as { message?: string }).message || 'GST recorded on this invoice');
+    await loadInvoices();
+    if (open?.id === invoiceId) void openInvoice({ ...open, id: invoiceId });
+  };
+
+  const sendCopy = async (invoiceId: string) => {
+    setBusyId(invoiceId);
+    const res = await adminFetch('send-invoice-copy', { invoiceId });
+    const json = await res.json().catch(() => ({}));
+    setBusyId(null);
+    if (!res.ok) {
+      showToast('error', (json as { error?: string }).error || 'Invoice email failed');
+      return;
+    }
+    showToast('success', 'Invoice copy queued to the customer');
+  };
+
+  const exportCsv = () => {
+    const blob = new Blob([invoicesToCsv(filtered)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `invoices-${segment}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const printInvoice = (inv: Invoice) => {
+    const popup = window.open('', '_blank', 'noopener,noreferrer,width=800,height=900');
+    if (!popup) {
+      showToast('error', 'Allow pop-ups to print this invoice');
+      return;
+    }
+    popup.document.write(`<!doctype html><html><head><title>${escapeHtml(inv.invoice_number)}</title>
+      <style>body{font-family:sans-serif;padding:32px;color:#111} h1{font-size:20px} td{padding:6px 12px 6px 0}</style>
+      </head><body>
+      <h1>Invoice ${escapeHtml(inv.invoice_number)}</h1>
+      <table>
+        <tr><td>Customer</td><td>${escapeHtml(inv.customer_email || '—')}</td></tr>
+        <tr><td>Plan</td><td>${escapeHtml(inv.plan_name || '—')}</td></tr>
+        <tr><td>Order</td><td>${escapeHtml(inv.order_id || '—')}</td></tr>
+        <tr><td>GSTIN</td><td>${escapeHtml(inv.buyer_gstin || '—')}</td></tr>
+        <tr><td>Amount</td><td>${escapeHtml(formatInvoiceInr(inv.display_amount ?? inv.amount))}</td></tr>
+        <tr><td>Tax</td><td>${escapeHtml(formatInvoiceInr(inv.display_tax ?? inv.tax_amount))}</td></tr>
+        <tr><td>Total</td><td>${escapeHtml(formatInvoiceInr(inv.display_total ?? inv.total))}</td></tr>
+        <tr><td>Status</td><td>${escapeHtml(inv.status)}</td></tr>
+      </table>
+      </body></html>`);
+    popup.document.close();
+    popup.focus();
+    popup.print();
+  };
+
+  const cards = [
+    { label: 'Invoices', value: cardsSummary?.invoices ?? cardsSummary?.count ?? rows.length },
+    { label: 'Credit notes', value: cardsSummary?.credits ?? 0 },
+    { label: 'Paid', value: cardsSummary?.paid ?? 0 },
+    { label: 'Outstanding', value: cardsSummary?.unpaid ?? 0 },
+    { label: 'Tax missing', value: cardsSummary?.taxMissing ?? 0 },
+    { label: 'Paid total', value: formatInvoiceInr(cardsSummary?.paidTotal ?? 0) },
+  ];
+
+  const order = (detail?.order || null) as Invoice | null;
+  const creditNotes = (detail?.creditNotes || []) as Invoice[];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between pb-4 border-b border-border/50 gap-3 flex-wrap">
+        <div>
+          <h1 className="text-xl font-semibold text-foreground">Billing &amp; Invoices</h1>
+          <p className="text-[13px] text-muted-foreground mt-1">
+            Open any invoice or credit note, filter by customer or status, repair missing GST, and send a copy.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={exportCsv} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-border text-[13px] font-medium hover:bg-muted/50">
+            Export CSV
+          </button>
+          <a href="/admin/billing/?tab=tax" className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-border text-[13px] font-medium hover:bg-muted/50">
+            Export GST-R1
+          </a>
+          <button onClick={() => void loadInvoices()} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium">
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />Refresh
+          </button>
+        </div>
+      </div>
+
+      {loadError ? (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-300">{loadError}</div>
+      ) : null}
+
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
+        {cards.map((card) => (
+          <div key={card.label} className="rounded-lg border border-border bg-muted/10 px-3 py-2">
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{card.label}</p>
+            <p className="text-sm font-semibold mt-1">{card.value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {SEGMENTS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setSegment(key)}
+            className={`rounded-full border px-3 py-1 text-[11px] uppercase tracking-wider ${
+              segment === key ? 'bg-signal/15 border-signal/40' : 'border-border text-muted-foreground'
+            }`}
+          >
+            {key.replace('-', ' ')}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid md:grid-cols-3 gap-2">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search invoice, customer, plan, GSTIN, order"
+          className="rounded-md border border-border bg-background px-3 py-1.5 text-[13px]"
+        />
+        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
+        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
+      </div>
+
+      <p className="text-[12px] text-muted-foreground">{filtered.length} shown · {rows.length} loaded</p>
+
+      {filtered.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center">
+          <p className="text-[13px] text-muted-foreground">{loading ? 'Loading invoices…' : 'No invoices match this segment.'}</p>
+        </div>
+      ) : (
+        <div className="rounded-lg border border-border overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-border/50 bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <th className="px-3 py-2">Invoice</th>
+                  <th className="px-3 py-2">Customer</th>
+                  <th className="px-3 py-2">Plan</th>
+                  <th className="px-3 py-2 text-right">Amount</th>
+                  <th className="px-3 py-2 text-right">Tax</th>
+                  <th className="px-3 py-2 text-right">Total</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2">Date</th>
+                  <th className="px-3 py-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="text-[12px]">
+                {filtered.map((inv) => {
+                  const status = invoiceSegment(inv.status);
+                  return (
+                    <tr key={String(inv.id)} className="border-b border-border/30 hover:bg-muted/10">
+                      <td className="px-3 py-2">
+                        <button type="button" className="font-mono text-[11px] hover:underline" onClick={() => void openInvoice(inv)}>
+                          {String(inv.invoice_number || inv.id)}
+                        </button>
+                        <p className="text-[10px] text-muted-foreground uppercase">{invoiceKind(inv) === 'credit' ? 'Credit note' : 'Tax invoice'}</p>
+                      </td>
+                      <td className="px-3 py-2">{String(inv.customer_email || 'No email on order')}</td>
+                      <td className="px-3 py-2">{String(inv.plan_name || '—')}</td>
+                      <td className="px-3 py-2 text-right">{formatInvoiceInr(inv.display_amount ?? inv.amount)}</td>
+                      <td className="px-3 py-2 text-right">
+                        {formatInvoiceInr(inv.display_tax ?? inv.tax_amount)}
+                        {inv.tax_missing ? <span className="block text-[10px] text-amber-400">GST not recorded</span> : null}
+                      </td>
+                      <td className="px-3 py-2 text-right font-medium">{formatInvoiceInr(inv.display_total ?? inv.total)}</td>
+                      <td className="px-3 py-2">
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${statusClass(status)}`}>{status}</span>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">{inv.created_at ? new Date(String(inv.created_at)).toLocaleDateString('en-IN') : '—'}</td>
+                      <td className="px-3 py-2 text-right">
+                        <div className="inline-flex gap-1">
+                          <button type="button" className="px-2 py-1 rounded bg-muted text-[10px]" onClick={() => void openInvoice(inv)}>Open</button>
+                          {['unpaid', 'draft', 'overdue'].includes(status) && (
+                            <button type="button" disabled={busyId === inv.id} className="px-2 py-1 rounded bg-green-500/10 text-green-500 text-[10px]" onClick={() => void setInvoiceStatus(String(inv.id), 'paid')}>
+                              Mark paid
+                            </button>
+                          )}
+                          {status !== 'void' && status !== 'paid' && status !== 'refunded' && (
+                            <button type="button" disabled={busyId === inv.id} className="px-2 py-1 rounded bg-muted text-[10px]" onClick={() => void setInvoiceStatus(String(inv.id), 'void')}>
+                              Void
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={() => { setOpen(null); setDetail(null); }}>
+          <div className="w-full max-w-lg h-full overflow-y-auto bg-background border-l border-border p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs text-muted-foreground">{invoiceKind(open) === 'credit' ? 'Credit note' : 'Invoice'}</p>
+                <h2 className="text-lg font-semibold font-mono">{String(open.invoice_number)}</h2>
+              </div>
+              <button type="button" className="text-sm underline" onClick={() => { setOpen(null); setDetail(null); }}>Close</button>
+            </div>
+            <dl className="grid grid-cols-2 gap-2 text-[13px]">
+              <div><dt className="text-muted-foreground">Customer</dt><dd>{String(open.customer_email || '—')}</dd></div>
+              <div><dt className="text-muted-foreground">Plan</dt><dd>{String(open.plan_name || '—')}</dd></div>
+              <div><dt className="text-muted-foreground">Order</dt><dd className="font-mono text-[11px]">{String(open.order_id || '—')}</dd></div>
+              <div><dt className="text-muted-foreground">GSTIN</dt><dd>{String(open.buyer_gstin || '—')}</dd></div>
+              <div><dt className="text-muted-foreground">Amount</dt><dd>{formatInvoiceInr(open.display_amount ?? open.amount)}</dd></div>
+              <div><dt className="text-muted-foreground">Tax</dt><dd>{formatInvoiceInr(open.display_tax ?? open.tax_amount)}</dd></div>
+              <div><dt className="text-muted-foreground">Total</dt><dd>{formatInvoiceInr(open.display_total ?? open.total)}</dd></div>
+              <div><dt className="text-muted-foreground">Status</dt><dd className="uppercase">{String(open.status)}</dd></div>
+              <div><dt className="text-muted-foreground">Payment</dt><dd>{String(open.payment_status || order?.payment_status || '—')}</dd></div>
+              <div><dt className="text-muted-foreground">Country</dt><dd>{String(open.billing_country || '—')}</dd></div>
+            </dl>
+            {open.tax_missing ? (
+              <p className="text-[12px] text-amber-300">
+                GST is missing on this invoice. Repair copies tax from the order when present, otherwise reconstructs 18% GST and keeps the paid total unchanged.
+              </p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="rounded bg-muted px-3 py-1.5 text-[12px]" onClick={() => printInvoice(open)}>Print</button>
+              <button type="button" className="rounded bg-muted px-3 py-1.5 text-[12px]" disabled={busyId === open.id} onClick={() => void sendCopy(String(open.id))}>Email customer</button>
+              {open.gst_repairable ? (
+                <button type="button" className="rounded bg-signal text-black px-3 py-1.5 text-[12px] font-semibold" disabled={busyId === open.id} onClick={() => void repairTax(String(open.id))}>
+                  Repair GST
+                </button>
+              ) : null}
+              {['unpaid', 'draft'].includes(invoiceSegment(open.status)) ? (
+                <button type="button" className="rounded border border-border px-3 py-1.5 text-[12px]" onClick={() => void setInvoiceStatus(String(open.id), 'overdue')}>Mark overdue</button>
+              ) : null}
+              {open.order_id ? (
+                <a href={`/admin/orders/?q=${encodeURIComponent(String(open.order_id))}`} className="rounded border border-border px-3 py-1.5 text-[12px]">Open order</a>
+              ) : null}
+              <a href="/admin/credit-notes/" className="rounded border border-border px-3 py-1.5 text-[12px]">Credit notes</a>
+            </div>
+            {order ? (
+              <div className="rounded-lg border border-border p-3 text-[12px] space-y-1">
+                <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Linked order</p>
+                <p>Status: {String(order.status || '—')} · Payment: {String(order.payment_status || '—')}</p>
+                <p>Plan: {String(order.plan_name || order.plan_id || '—')}</p>
+                <p>Customer: {String(order.user_email || '—')}</p>
+                <p>Order total: {formatInvoiceInr(order.total)} · Tax: {formatInvoiceInr(order.tax_amount)}</p>
+              </div>
+            ) : null}
+            {creditNotes.length ? (
+              <div className="rounded-lg border border-border p-3 text-[12px] space-y-2">
+                <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Credit notes</p>
+                {creditNotes.map((note) => (
+                  <p key={String(note.id)}>
+                    {String(note.reason || 'Credit note')} · {formatInvoiceInr(note.amount)}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

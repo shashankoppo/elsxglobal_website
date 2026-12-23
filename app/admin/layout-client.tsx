@@ -216,12 +216,12 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   const fetchPlans = useCallback(async () => {
     const res = await adminFetch('list-plans', {});
+    const d = await res.json().catch(() => ({}));
     if (res.ok) {
-      const d = await res.json();
-      setPlans(d.data || []);
+      setPlans((d as { data?: Record<string, unknown>[] }).data || []);
       return;
     }
-    // Fallback if list-plans gated — never silently invent catalog
+    showToast('error', (d as { error?: string }).error || 'Could not load plans');
     setPlans([]);
   }, []);
 
@@ -242,7 +242,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   const fetchInvoices = useCallback(async () => {
     const res = await adminFetch('get-invoices');
-    if (res.ok) { const d = await res.json(); setInvoices(d.data || []); }
+    const d = await res.json().catch(() => ({}));
+    if (res.ok) { setInvoices((d as { data?: Record<string, unknown>[] }).data || []); return; }
+    showToast('error', (d as { error?: string }).error || 'Could not load invoices');
   }, []);
 
   const fetchLeads = useCallback(async () => {
@@ -391,8 +393,15 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const togglePlanActive = async (planId: string, current: boolean) => {
     setActionLoading(planId);
     const plan = plans.find((p) => String(p.id) === planId);
-    const res = await adminFetch('save-plan', { ...(plan || { id: planId, name: planId, tier: 'shared', price_monthly: 0 }), id: planId, is_active: !current });
-    if (!res.ok) showToast('error', 'Failed'); else { showToast('success', `Plan ${!current ? 'activated' : 'deactivated'}`); fetchPlans(); fetchStats(); }
+    const res = await adminFetch('save-plan', {
+      ...(plan || { id: planId, name: planId, tier: 'shared', price_monthly: 0 }),
+      id: planId,
+      is_active: !current,
+      price_monthly: Number(plan?.price_monthly) || 0,
+      price_annual: Number(plan?.price_annual) || 0,
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) showToast('error', (body as { error?: string }).error || 'Could not update plan'); else { showToast('success', `Plan ${!current ? 'activated' : 'deactivated'}`); fetchPlans(); fetchStats(); }
     setActionLoading(null);
   };
 
@@ -400,8 +409,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     if (!confirm('Delete this plan? This cannot be undone.')) return;
     setActionLoading(planId);
     const res = await adminFetch('delete-plan', { planId });
+    const body = await res.json().catch(() => ({}));
     if (res.ok) { showToast('success', 'Plan deleted'); fetchPlans(); fetchStats(); }
-    else showToast('error', 'Delete failed');
+    else showToast('error', (body as { error?: string }).error || 'Delete failed');
     setActionLoading(null);
   };
 

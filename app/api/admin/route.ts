@@ -29,6 +29,7 @@ import {
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { CORE_HOSTING_PLANS } from '@/lib/data/all-plans';
 import { CLOUD_PRICING } from '@/lib/data/cloud-pricing';
+import { PLAN_MAP } from '@/lib/platform/plan-registry';
 import { getAnnualPricing } from '@/lib/billing/pricingMath';
 import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
 import {
@@ -150,15 +151,15 @@ const planSchema = z.object({
   id: z.string().min(1).optional(),
   name: z.string().min(1),
   tier: z.string().min(1),
-  price_monthly: z.number().min(0),
-  price_annual: z.number().min(0).default(0),
+  price_monthly: z.coerce.number().min(0),
+  price_annual: z.coerce.number().min(0).default(0),
   cpu: z.string().optional().nullable(),
   ram: z.string().optional().nullable(),
   storage: z.string().optional().nullable(),
   bandwidth: z.string().optional().nullable(),
   short_description: z.string().optional().nullable(),
   features: z.array(z.string()).optional(),
-  sort_order: z.number().optional(),
+  sort_order: z.coerce.number().optional(),
   is_popular: z.boolean().optional(),
   is_active: z.boolean().optional(),
 }).passthrough();
@@ -535,8 +536,113 @@ export async function POST(request: Request) {
     }
 
     if (action === 'get-invoices') {
-      const data = await resilientList(supabaseAdmin, 'hosting_invoices', 'created_at', false, 50);
-      return NextResponse.json({ data });
+      const invoices = await resilientList(supabaseAdmin, 'hosting_invoices', 'created_at', false, 500);
+      const orderIds = [...new Set((invoices || []).map((row: { order_id?: string }) => row.order_id).filter(Boolean))];
+      let orders: Record<string, unknown>[] = [];
+      if (orderIds.length) {
+        const { data, error } = await supabaseAdmin.from('hosting_orders').select('*').in('id', orderIds);
+        if (!error) orders = data || [];
+      }
+      const orderMap = new Map(orders.map((o) => [String(o.id), o]));
+      const { enrichInvoice, summarizeInvoices } = await import('@/lib/admin/invoiceDesk');
+      const data = (invoices || []).map((inv: Record<string, unknown>) =>
+        enrichInvoice(inv, orderMap.get(String(inv.order_id || '')) || null)
+      );
+      return NextResponse.json({ data, summary: summarizeInvoices(data) });
+    }
+
+    if (action === 'invoice-detail') {
+      const invoiceId = String(payload.invoiceId || payload.invoice_id || '');
+      if (!invoiceId) return NextResponse.json({ error: 'invoiceId required' }, { status: 400 });
+      const { data: invoice, error } = await supabaseAdmin.from('hosting_invoices').select('*').eq('id', invoiceId).maybeSingle();
+      if (error || !invoice) return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
+      let order = null;
+      if (invoice.order_id) {
+        const { data } = await supabaseAdmin.from('hosting_orders').select('*').eq('id', invoice.order_id).maybeSingle();
+        order = data;
+      }
+      let creditNotes: Record<string, unknown>[] = [];
+      const { data: notesByInvoice, error: creditErr } = await supabaseAdmin
+        .from('credit_notes')
+        .select('*')
+        .eq('invoice_id', invoiceId)
+        .limit(20);
+      if (creditErr) {
+        console.warn('[admin] credit_notes lookup skipped', creditErr.message);
+      } else {
+        creditNotes = notesByInvoice || [];
+      }
+      if (invoice.order_id) {
+        const { data: notesByOrder } = await supabaseAdmin
+          .from('credit_notes')
+          .select('*')
+          .eq('order_id', invoice.order_id)
+          .limit(20);
+        const seen = new Set(creditNotes.map((note) => String(note.id)));
+        for (const note of notesByOrder || []) {
+          if (!seen.has(String(note.id))) creditNotes.push(note);
+        }
+      }
+      const { enrichInvoice } = await import('@/lib/admin/invoiceDesk');
+      return NextResponse.json({
+        invoice: enrichInvoice(invoice, order),
+        order,
+        creditNotes: creditNotes || [],
+      });
+    }
+
+    if (action === 'repair-invoice-tax') {
+      const invoiceId = String(payload.invoiceId || payload.invoice_id || '');
+      if (!invoiceId) return NextResponse.json({ error: 'invoiceId required' }, { status: 400 });
+      const { data: invoice } = await supabaseAdmin.from('hosting_invoices').select('*').eq('id', invoiceId).maybeSingle();
+      if (!invoice) return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
+      const { data: order } = invoice.order_id
+        ? await supabaseAdmin.from('hosting_orders').select('*').eq('id', invoice.order_id).maybeSingle()
+        : { data: null };
+      const { reconstructInvoiceGst } = await import('@/lib/admin/invoiceDesk');
+      const gst = reconstructInvoiceGst(invoice, order);
+      if (!gst) return NextResponse.json({ error: 'GST could not be reconstructed for this invoice' }, { status: 400 });
+      const { error } = await supabaseAdmin
+        .from('hosting_invoices')
+        .update({ amount: gst.amount, tax_amount: gst.tax, total: gst.total, updated_at: new Date().toISOString() })
+        .eq('id', invoiceId);
+      if (error) throw error;
+      await logActivity('invoice_tax_repair', `Repaired GST on ${invoice.invoice_number}`, { invoiceId, tax: gst.tax, source: gst.source });
+      return NextResponse.json({
+        ok: true,
+        message: `GST set to ₹${gst.tax.toLocaleString('en-IN')} from ${gst.source}`,
+      });
+    }
+
+    if (action === 'send-invoice-copy') {
+      const invoiceId = String(payload.invoiceId || payload.invoice_id || '');
+      if (!invoiceId) return NextResponse.json({ error: 'invoiceId required' }, { status: 400 });
+      const { data: invoice } = await supabaseAdmin.from('hosting_invoices').select('*').eq('id', invoiceId).maybeSingle();
+      if (!invoice) return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
+      let to = '';
+      let planName = 'VaultHost';
+      if (invoice.order_id) {
+        const { data: order } = await supabaseAdmin.from('hosting_orders').select('user_email, plan_name').eq('id', invoice.order_id).maybeSingle();
+        to = String(order?.user_email || '');
+        planName = String(order?.plan_name || planName);
+      }
+      if (!to && invoice.user_id) {
+        const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(String(invoice.user_id));
+        to = String(userRes.user?.email || '');
+      }
+      if (!to.includes('@')) return NextResponse.json({ error: 'No customer email on this invoice' }, { status: 400 });
+      const { emitMailEvent } = await import('@/lib/mail');
+      const result = await emitMailEvent('invoice_issued', {
+        to,
+        orderId: invoice.order_id || invoiceId,
+        invoiceId,
+        planName,
+      });
+      await logActivity('invoice_email', `Invoice copy ${invoice.invoice_number} to ${to}`, { invoiceId, sent: result.sent });
+      if (!result.sent) {
+        return NextResponse.json({ error: result.error || 'Invoice email was not sent', ...result }, { status: 400 });
+      }
+      return NextResponse.json({ ok: true, ...result });
     }
 
     if (action === 'update-invoice-status') {
@@ -2302,11 +2408,19 @@ export async function POST(request: Request) {
     // Plans & Addons
     if (action === 'list-plans') {
       const data = await resilientList(supabaseAdmin, 'hosting_plans', 'sort_order', true);
-      return NextResponse.json({ data });
+      const { mergeCatalogPlans } = await import('@/lib/admin/planDesk');
+      return NextResponse.json({ data: mergeCatalogPlans(data || []) });
     }
     
     if (action === 'save-plan') {
-      const planData = planSchema.parse(payload);
+      const { normalizePlanPayload } = await import('@/lib/admin/planDesk');
+      const normalized = normalizePlanPayload(payload);
+      if (!normalized.id) delete normalized.id;
+      const parsed = planSchema.safeParse(normalized);
+      if (!parsed.success) {
+        return NextResponse.json({ error: 'Plan fields are invalid. Check name, tier, and prices.' }, { status: 400 });
+      }
+      const planData = parsed.data;
       const { id, ...rest } = planData;
       const slug =
         id ||
@@ -2316,6 +2430,8 @@ export async function POST(request: Request) {
         slug,
         name: rest.name,
         tier: rest.tier,
+        category: (payload.category as string) || rest.tier,
+        provisioning_type: (payload.provisioning_type as string) || 'manual',
         price_monthly: rest.price_monthly,
         price_annual: rest.price_annual || getAnnualPricing(rest.price_monthly).annualTotal,
         cpu: rest.cpu ?? null,
@@ -2342,6 +2458,23 @@ export async function POST(request: Request) {
 
     if (action === 'delete-plan') {
       const { planId } = payload;
+      const { PLAN_MAP } = await import('@/lib/platform/plan-registry');
+      if (planId && PLAN_MAP[String(planId)]) {
+        return NextResponse.json(
+          { error: 'Catalog plans cannot be deleted. Disable the plan instead so order history stays intact.' },
+          { status: 409 }
+        );
+      }
+      const { count } = await supabaseAdmin
+        .from('hosting_orders')
+        .select('id', { count: 'exact', head: true })
+        .eq('plan_id', planId);
+      if ((count || 0) > 0) {
+        return NextResponse.json(
+          { error: 'This plan has orders. Disable it instead of deleting.' },
+          { status: 409 }
+        );
+      }
       const { error } = await supabaseAdmin.from('hosting_plans').delete().eq('id', planId);
       if (error) {
         if (isPostgrestUnavailable(error)) {
@@ -3641,12 +3774,15 @@ export async function POST(request: Request) {
       let sortIdx = 1;
 
       for (const p of Object.values(CORE_HOSTING_PLANS)) {
+        if (!PLAN_MAP[p.id]) continue;
+        const registry = PLAN_MAP[p.id];
         const feats = Array.isArray(p.features) ? p.features : [];
         records.push({
           id: p.id,
           slug: p.id,
           name: p.name,
           tier: p.tier,
+          category: registry.category,
           price_monthly: p.price_monthly,
           price_annual: getAnnualPricing(p.price_monthly, p.price_annual).annualTotal,
           cpu: feats.find((f) => /vcpu|core/i.test(f)) || null,
@@ -3655,36 +3791,39 @@ export async function POST(request: Request) {
           bandwidth: feats.find((f) => /bandwidth|unmetered|tb/i.test(f)) || null,
           short_description: p.short_description,
           features: feats,
-          is_popular: p.id === 'pro' || p.id === 'vps-pro' || p.id.endsWith('-pro') || p.id.endsWith('-business'),
-          is_active: true,
-          sort_order: sortIdx++,
+          is_popular: Boolean(registry.is_popular) || p.id === 'vps-pro' || p.id.endsWith('-pro') || p.id.endsWith('-business'),
+          is_active: registry.is_active !== false,
+          sort_order: registry.sort_order ?? sortIdx++,
         });
       }
 
       for (const prod of Object.values(CLOUD_PRICING)) {
         for (const t of prod.tiers) {
           const planId = t.ctaPlanId || t.id;
+          const registry = PLAN_MAP[planId];
           records.push({
             id: planId,
             slug: planId,
             name: `${prod.productName} ${t.name}`,
             tier: prod.productId,
+            category: registry?.category || prod.productId,
             price_monthly: t.monthlyPrice,
             price_annual: t.monthlyPrice === 0 ? 0 : getAnnualPricing(t.monthlyPrice, t.annualPrice * 12).annualTotal,
             short_description: t.description,
             features: t.features,
             is_popular: Boolean(t.highlighted),
-            is_active: true,
+            is_active: registry ? registry.is_active !== false : true,
             sort_order: sortIdx++,
           });
         }
       }
 
-      const { error } = await supabaseAdmin.from('hosting_plans').upsert(records, { onConflict: 'id' });
+      const uniqueRecords = [...new Map(records.map((row) => [String(row.id), row])).values()];
+      const { error } = await supabaseAdmin.from('hosting_plans').upsert(uniqueRecords, { onConflict: 'id' });
       if (error) {
         if (isPostgrestUnavailable(error)) {
           healPostgrestSchema().catch(() => {});
-          for (const rec of records) {
+          for (const rec of uniqueRecords) {
             await pgUpsertRow('hosting_plans', rec, 'id');
           }
         } else {
@@ -3694,8 +3833,8 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         ok: true,
-        syncedCount: records.length,
-        message: `Synchronized ${records.length} calibrated enterprise plans into hosting_plans.`,
+        syncedCount: uniqueRecords.length,
+        message: `Synchronized ${uniqueRecords.length} calibrated enterprise plans into hosting_plans.`,
       });
     }
 

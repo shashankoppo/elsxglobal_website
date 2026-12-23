@@ -846,7 +846,7 @@ export default function VaultHostHomeContent() {
               href="/vaulthost/compare"
               className="inline-flex items-center gap-2 text-sm text-signal hover:underline font-semibold"
             >
-              See detailed technical comparison matrix with feature-by-feature breakdown <ArrowRight className="h-4 w-4" />
+              Compare published plans, checkout cities, and inventory desks <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>

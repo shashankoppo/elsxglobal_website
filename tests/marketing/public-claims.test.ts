@@ -30,6 +30,8 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/addons/backups/page.tsx',
   'app/(vaulthost)/vaulthost/addons/dedicated-ip/page.tsx',
   'app/(vaulthost)/vaulthost/addons/website-builder/page.tsx',
+  'app/(vaulthost)/vaulthost/compare/page.tsx',
+  'app/(vaulthost)/vaulthost/compare/compare-client.tsx',
 ];
 
 const FORBIDDEN = [
@@ -110,5 +112,27 @@ describe('public VaultHost marketing claims', () => {
     expect(addonSlice).not.toMatch(/Cloudflare Enterprise/i);
     expect(addonSlice).not.toMatch(/Rs 2\/GB/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/There is no DDoS add-on SKU/i);
+  });
+
+  it('describes compare as catalog SKUs and shipped desks, not a competitor price sheet', () => {
+    const source = read('app/(vaulthost)/vaulthost/compare/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/inventory versus live runtime/i);
+    expect(source).toMatch(/INR plus GST/i);
+    expect(source).toMatch(/local engineering support/i);
+    expect(source).toMatch(/data sovereignty/i);
+    expect(source).not.toMatch(/Tier-4/i);
+    expect(source).not.toMatch(/sub-10ms/i);
+    expect(source).not.toMatch(/85%/);
+    expect(source).not.toMatch(/The Competition/i);
+    expect(source).not.toMatch(/AWS/i);
+    expect(source).not.toMatch(/Azure/i);
+    expect(source).not.toMatch(/GCP/i);
+    expect(source).not.toMatch(/Hostinger/i);
+    expect(source).not.toMatch(/GoDaddy/i);
+    expect(source).not.toMatch(/Unmetered Terabit/i);
+    expect(read('app/(vaulthost)/vaulthost/compare/compare-client.tsx')).toMatch(/plan registry/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/No competitor price table/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/compare maps published plan-registry SKUs/i);
   });
 });

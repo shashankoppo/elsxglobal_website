@@ -646,7 +646,20 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     'platform',
     { keywords: ['website migration India', 'migrate to VaultHost', 'cPanel migration', 'WordPress migration India'] }
   ),
-  seoExisting('/vaulthost/compare', 'Compare Plans', 'Side-by-side VaultHost plan comparison.', 'platform'),
+  seoExisting(
+    '/vaulthost/compare',
+    'Compare VaultHost plans',
+    'Compare published VaultHost SKUs from the plan registry. INR plus GST, India GA checkout ids, local engineering support, and inventory desks versus live runtime. No competitor price table.',
+    'platform',
+    {
+      keywords: [
+        'VaultHost compare plans',
+        'INR GST hosting India',
+        'VaultHost inventory desks',
+        'India-first cloud hosting',
+      ],
+    }
+  ),
   seoExisting(
     '/vaulthost/addons',
     'Add-ons — registry SKUs beside hosting',

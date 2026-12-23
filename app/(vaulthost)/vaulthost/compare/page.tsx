@@ -1,328 +1,576 @@
-'use client';
-
+import Link from 'next/link';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import Link from 'next/link';
 import {
-  Check,
-  X,
-  Trophy,
   ArrowRight,
-  Shield,
-  Zap,
-  DollarSign,
+  Building2,
+  Database,
   Headphones,
+  IndianRupee,
+  Lock,
   Server,
-  Sparkles,
+  Shield,
 } from 'lucide-react';
+import { CONTACT } from '@/lib/contact';
+import { getClaim, renderClaimValue } from '@/lib/claims';
+import { TAX_PROFILES } from '@/lib/billing/taxProfiles';
+import { DEPLOY_REGIONS } from '@/lib/international/deploy-regions';
+import { listOffices } from '@/lib/locations/registry';
+import {
+  getActivePlans,
+  getPlan,
+  paiseToRupees,
+  type PlanCategory,
+  type PlanDefinition,
+} from '@/lib/platform/plan-registry';
+import CompareClient, { type ComparePlanRow } from './compare-client';
 
-interface ComparisonRow {
-  criterion: string;
-  vaulthost: { text: string; boolean?: boolean };
-  aws: { text: string; boolean?: boolean };
-  azure: { text: string; boolean?: boolean };
-  gcp: { text: string; boolean?: boolean };
-  digitalocean: { text: string; boolean?: boolean };
-  hostinger: { text: string; boolean?: boolean };
-  godaddy: { text: string; boolean?: boolean };
+const HOSTING_CATEGORIES: PlanCategory[] = [
+  'shared_hosting',
+  'wordpress',
+  'vps',
+  'dedicated',
+  'email_hosting',
+];
+
+const FAMILY_LABEL: Record<string, string> = {
+  shared_hosting: 'Shared hosting',
+  wordpress: 'WordPress',
+  vps: 'VPS',
+  dedicated: 'Dedicated',
+  email_hosting: 'Email',
+};
+
+const GA_REGIONS = DEPLOY_REGIONS.filter((region) => region.status === 'ga');
+const OFFICES = listOffices();
+const UPTIME_CLAIM = getClaim('uptime_sla');
+const EDGE_CLAIM = getClaim('edge_locations');
+
+function publicFeatures(features: string[]): string[] {
+  return features.filter((feature) => !/ddos/i.test(feature));
 }
 
+function cheapestActive(category: PlanCategory): PlanDefinition | undefined {
+  const plans = getActivePlans(category);
+  if (plans.length === 0) return undefined;
+  return plans.reduce((lowest, plan) =>
+    plan.price_monthly_paise < lowest.price_monthly_paise ? plan : lowest
+  );
+}
+
+function hostingRows(): ComparePlanRow[] {
+  return HOSTING_CATEGORIES.flatMap((category) =>
+    getActivePlans(category)
+      .slice()
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+      .map((plan) => ({
+        id: plan.id,
+        name: plan.name,
+        family: FAMILY_LABEL[plan.category] ?? plan.category,
+        short_description: plan.short_description,
+        price_monthly_paise: plan.price_monthly_paise,
+        price_annual_paise: plan.price_annual_paise,
+        features: publicFeatures(plan.features),
+        is_popular: Boolean(plan.is_popular),
+      }))
+  );
+}
+
+const FAMILY_CARDS: Array<{
+  category: PlanCategory;
+  href: string;
+  title: string;
+  runtime: string;
+}> = [
+  {
+    category: 'shared_hosting',
+    href: '/vaulthost/shared/',
+    title: 'Shared hosting',
+    runtime: 'Paid website hosting. Credentials arrive after payment and fulfillment.',
+  },
+  {
+    category: 'wordpress',
+    href: '/vaulthost/wordpress/',
+    title: 'Managed WordPress',
+    runtime: 'WordPress SKU from the registry. Staging and backups follow the plan.',
+  },
+  {
+    category: 'vps',
+    href: '/vaulthost/vps/',
+    title: 'VPS compute',
+    runtime: 'KVM catalog plans. Static IPv4 is an add-on. Staff or adapter deliver access.',
+  },
+  {
+    category: 'dedicated',
+    href: '/vaulthost/dedicated/',
+    title: 'Dedicated metal',
+    runtime: 'Bare-metal catalog SKU with local engineering support on the plan.',
+  },
+  {
+    category: 'email_hosting',
+    href: '/vaulthost/email/',
+    title: 'Business email',
+    runtime: 'Mailbox SKUs billed in INR. DNS records stay with the domain owner.',
+  },
+];
+
+const DESK_ROWS: Array<{
+  name: string;
+  planId: string;
+  href: string;
+  ships: string;
+}> = [
+  {
+    name: 'Object storage',
+    planId: 'storage-starter',
+    href: '/vaulthost/storage/',
+    ships: 'Account file store on this deployment. Region names are inventory labels.',
+  },
+  {
+    name: 'Managed databases',
+    planId: 'db-starter',
+    href: '/vaulthost/managed-databases/',
+    ships: 'PostgreSQL 17 or MySQL 8 inventory. Connection fields appear after a host is recorded.',
+  },
+  {
+    name: 'Workers',
+    planId: 'workers-starter',
+    href: '/vaulthost/workers/',
+    ships: 'Worker inventory. Runtime is reported on the desk when an adapter answers.',
+  },
+  {
+    name: 'Pages',
+    planId: 'pages-starter',
+    href: '/vaulthost/pages/',
+    ships: 'Pages project inventory with a stored git remote. A global CDN deploy is unpublished.',
+  },
+  {
+    name: 'Queues',
+    planId: 'queues-starter',
+    href: '/vaulthost/queues/',
+    ships: 'Queue inventory. Broker status is shown on the desk. A live broker fleet is unpublished.',
+  },
+  {
+    name: 'KV',
+    planId: 'kv-starter',
+    href: '/vaulthost/kv/',
+    ships: 'Account key-value namespace for application config. This is not edge KV.',
+  },
+  {
+    name: 'Tunnels',
+    planId: 'tunnel-starter',
+    href: '/vaulthost/tunnel/',
+    ships: 'Named tunnel inventory and a hashed token. Traffic moves after the connector registers.',
+  },
+  {
+    name: 'CDN policy',
+    planId: 'cdn-starter',
+    href: '/vaulthost/cdn/',
+    ships: 'Cache policy console. Edge push stays manual until a live adapter is attached.',
+  },
+  {
+    name: 'WAF policy',
+    planId: 'waf-starter',
+    href: '/vaulthost/waf/',
+    ships: 'WAF policy inventory for the signed-in account. Blocking depends on a live adapter.',
+  },
+  {
+    name: 'DNS zones',
+    planId: 'dns-starter',
+    href: '/vaulthost/dns/',
+    ships: 'Zone and record inventory. Public resolution follows registrar delegation and the DNS backend.',
+  },
+  {
+    name: 'Containers',
+    planId: 'containers-starter',
+    href: '/vaulthost/containers/',
+    ships: 'Namespace inventory for the account. A counted cluster fleet is unpublished here.',
+  },
+  {
+    name: 'AI Gateway',
+    planId: 'ai-gateway-starter',
+    href: '/vaulthost/ai-gateway/',
+    ships: 'Paid keys and completions on this deployment after a successful gateway probe.',
+  },
+];
+
+const FAQS = [
+  {
+    question: 'How is VaultHost positioned against a foreign hyperscaler?',
+    answer:
+      'VaultHost is a premium India-first platform. The public case is data kept on this deployment, INR invoices with the correct GST profile, and local engineering support. This landing does not publish a competitor price sheet or a percentage undercut.',
+  },
+  {
+    question: 'Where do the rupee figures come from?',
+    answer:
+      'Every list price on this page is read from the plan registry in paise and converted for display. Checkout uses the same catalog. A number that is absent from the registry is not a VaultHost price.',
+  },
+  {
+    question: 'Which cities can I pick at hosting checkout?',
+    answer: `Self-serve hosting checkout accepts ${GA_REGIONS.map((region) => region.label).join(', ')}. The chosen id is stored as the order server location. Office cities in the locations registry are meeting corridors. Storage and database city names are inventory labels.`,
+  },
+  {
+    question: 'Does buying Workers, CDN, or KV put my site on a global edge fleet?',
+    answer:
+      'Those SKUs sell signed-in inventory desks. Runtime, cache hits, and adapter status appear on the desk when configured. A counted PoP fleet, live global CDN, edge KV, and isolate fabric are unpublished on this site.',
+  },
+  {
+    question: 'Are orders refundable?',
+    answer:
+      'VaultHost orders are non-refundable once placed. Ask sales before purchase if you need a custom scope. Exceptional staff adjustments are internal and are not a published customer entitlement.',
+  },
+];
+
 export default function ComparePage() {
-  const comparisonData: ComparisonRow[] = [
-    {
-      criterion: 'Entry Cloud Compute (1-2 vCPU)',
-      vaulthost: { text: '₹1,480 /mo (Flat INR + ₹0 egress)' },
-      aws: { text: '₹1,550 /mo (t3.small)' },
-      azure: { text: '₹1,520 /mo (B1ms)' },
-      gcp: { text: '₹1,540 /mo (e2-small)' },
-      digitalocean: { text: '₹1,100 /mo' },
-      hostinger: { text: '₹750 /mo' },
-      godaddy: { text: '₹1,200 /mo' },
-    },
-    {
-      criterion: 'DDoS Protection Included',
-      vaulthost: { text: 'Included (Unmetered Terabit)', boolean: true },
-      aws: { text: 'Basic Only ($3,000/mo for Shield Adv)', boolean: false },
-      azure: { text: 'Basic Only ($2,944/mo for Network Prot)', boolean: false },
-      gcp: { text: 'Paid Add-on (Cloud Armor)', boolean: false },
-      digitalocean: { text: 'Basic Layer 4 Only', boolean: false },
-      hostinger: { text: 'Included', boolean: true },
-      godaddy: { text: 'Paid Add-on', boolean: false },
-    },
-    {
-      criterion: 'Free SSL Certificates',
-      vaulthost: { text: 'Included (Wildcard Automated)', boolean: true },
-      aws: { text: 'Requires ALB/CloudFront', boolean: false },
-      azure: { text: 'App Service only (Not VMs)', boolean: false },
-      gcp: { text: 'Requires Load Balancer', boolean: false },
-      digitalocean: { text: 'Manual Setup Required', boolean: false },
-      hostinger: { text: 'Included', boolean: true },
-      godaddy: { text: 'Paid Add-on (₹2,999/yr+)', boolean: false },
-    },
-    {
-      criterion: 'India Datacenter Locations',
-      vaulthost: { text: 'Mumbai, Bengaluru, Delhi NCR', boolean: true },
-      aws: { text: 'Mumbai & Hyderabad', boolean: true },
-      azure: { text: 'Pune, Chennai, Mumbai', boolean: true },
-      gcp: { text: 'Mumbai & Delhi', boolean: true },
-      digitalocean: { text: 'Bengaluru (BLR1)', boolean: true },
-      hostinger: { text: 'Mumbai', boolean: true },
-      godaddy: { text: 'Singapore / US Only (Entry)', boolean: false },
-    },
-    {
-      criterion: '24/7 Human Technical Support',
-      vaulthost: { text: 'Included (Phone, Chat, Ticket)', boolean: true },
-      aws: { text: 'Paid Support ($29-$100/mo min)', boolean: false },
-      azure: { text: 'Paid Support ($29-$100/mo min)', boolean: false },
-      gcp: { text: 'Paid Support ($29/mo min)', boolean: false },
-      digitalocean: { text: 'Ticket only (Paid for Slack/SLA)', boolean: false },
-      hostinger: { text: 'Slow Queue (Hours wait)', boolean: false },
-      godaddy: { text: 'Phone Support (Aggressive Upsells)', boolean: true },
-    },
-    {
-      criterion: 'Free White-Glove Migration',
-      vaulthost: { text: 'Included (Zero-Downtime)', boolean: true },
-      aws: { text: 'Self-Managed Only', boolean: false },
-      azure: { text: 'Self-Managed Only', boolean: false },
-      gcp: { text: 'Self-Managed Only', boolean: false },
-      digitalocean: { text: 'Self-Managed Only', boolean: false },
-      hostinger: { text: 'Automated Tool Only', boolean: true },
-      godaddy: { text: 'Paid Add-on (₹7,000+)', boolean: false },
-    },
-    {
-      criterion: 'Transparent Pricing Model',
-      vaulthost: { text: 'Predictable Flat INR (No Egress Fees)' },
-      aws: { text: 'Variable + Expensive Egress' },
-      azure: { text: 'Variable + Inter-region Egress' },
-      gcp: { text: 'Variable + Premium Egress' },
-      digitalocean: { text: 'USD Billing + Egress Caps' },
-      hostinger: { text: 'Teaser Price (3x Renewal Spike)' },
-      godaddy: { text: 'Lock-in (Heavy Renewal Spike)' },
-    },
-    {
-      criterion: 'Refund Policy',
-      vaulthost: { text: 'All Sales Final', boolean: true },
-      aws: { text: 'No Refunds', boolean: true },
-      azure: { text: 'No Refunds', boolean: true },
-      gcp: { text: 'No Refunds', boolean: true },
-      digitalocean: { text: 'No Refunds', boolean: true },
-      hostinger: { text: '30-Day Policy', boolean: false },
-      godaddy: { text: 'Conditional / Non-refundable', boolean: false },
-    },
-  ];
-
-  const winnerFeatures = [
-    {
-      title: 'Up to 85% Cost Reduction',
-      description: 'Predictable INR pricing with GST on checkout, local engineering support, and data kept on this platform.',
-      icon: <DollarSign className="h-5 w-5" />,
-    },
-    {
-      title: 'Ultra-Low Latency in India',
-      description: 'Servers deployed directly inside Tier-4 datacenters in Mumbai and Bengaluru, providing sub-10ms ping for Indian users.',
-      icon: <Zap className="h-5 w-5" />,
-    },
-    {
-      title: 'Real Human Support 24/7/365',
-      description: 'Never get stuck talking to an unhelpful bot or pay thousands of dollars for basic support tickets. Talk directly to experienced systems engineers.',
-      icon: <Headphones className="h-5 w-5" />,
-    },
-    {
-      title: 'Free Zero-Downtime Migration',
-      description: 'Our certified migration team moves your existing cPanel, WordPress, databases, and DNS from AWS, Hostinger, or GoDaddy for free.',
-      icon: <Shield className="h-5 w-5" />,
-    },
-  ];
-
-  const renderCell = (cell: { text: string; boolean?: boolean }, isVaultHost = false) => {
-    if (cell.boolean === true) {
-      return (
-        <div className="flex items-center gap-1.5">
-          <Check className="h-4 w-4 text-good shrink-0 font-bold" />
-          <span className={isVaultHost ? 'font-semibold text-text-primary-v4' : 'text-text-secondary-v4'}>
-            {cell.text}
-          </span>
-        </div>
-      );
-    }
-    if (cell.boolean === false) {
-      return (
-        <div className="flex items-center gap-1.5">
-          <X className="h-4 w-4 text-red-400 shrink-0 font-bold" />
-          <span className="text-text-muted-v4 text-xs">{cell.text}</span>
-        </div>
-      );
-    }
-    return (
-      <span className={isVaultHost ? 'font-bold text-signal' : 'text-text-secondary-v4 font-mono'}>
-        {cell.text}
-      </span>
-    );
-  };
+  const plans = hostingRows();
+  const aiStarter = getPlan('ai-gateway-starter') ?? cheapestActive('ai_services');
 
   return (
-    <div className="v4-page bg-ink min-h-screen">
+    <div className="v4-page bg-ink min-h-screen pb-24">
       <PageHeroV4
-        eyebrow="Compare Plans"
-        title={<>VaultHost vs <span className="text-signal">The Competition</span></>}
-        description="Transparent pricing vs AWS, Azure, GCP, DigitalOcean, Hostinger, and GoDaddy."
-      />
+        eyebrow="VaultHost compare"
+        eyebrowIcon="server"
+        title={
+          <>
+            Compare published plans.{' '}
+            <span className="text-signal">Match them to what ships.</span>
+          </>
+        }
+        description="VaultHost is premium India-first hosting and cloud desks. This landing compares catalog SKUs, INR plus GST billing, local engineering support, and the line between signed-in inventory and live runtime. It is a product map for buyers, not a competitor price table."
+      >
+        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
+          <Link
+            href="/vaulthost/pricing/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
+          >
+            Open the price catalog <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/vaulthost/checkout/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
+          >
+            Hosting checkout
+          </Link>
+        </div>
+      </PageHeroV4>
 
-      {/* Main Comparison Section */}
-      <div className="v4-section">
+      <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 text-center">
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">
+                {TAX_PROFILES.IN_B2C.label} at checkout
+              </div>
+            </div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
+                {GA_REGIONS.length} GA
+              </div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">India hosting checkout ids</div>
+            </div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
+                {EDGE_CLAIM ? renderClaimValue('edge_locations') : 'Unpublished'}
+              </div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">
+                {EDGE_CLAIM ? `${EDGE_CLAIM.label} · ${EDGE_CLAIM.status}` : 'Edge footprint'}
+              </div>
+            </div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
+                {UPTIME_CLAIM ? renderClaimValue('uptime_sla') : 'Unpublished'}
+              </div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">
+                {UPTIME_CLAIM
+                  ? `${UPTIME_CLAIM.label} · ${UPTIME_CLAIM.status}`
+                  : 'Availability claim'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
             <div className="text-center mb-12">
-              <span className="v4-readout text-[11px] font-semibold uppercase tracking-widest text-signal px-3 py-1 rounded-full border border-signal/30 bg-signal/5">
-                Head-to-Head Provider Breakdown
-              </span>
-              <h2 className="mt-4 text-3xl sm:text-4xl v4-display text-text-primary-v4">
-                Honest Cloud &amp; Hosting Comparison
+              <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-4">
+                Why teams evaluate VaultHost
               </h2>
-              <p className="mt-3 text-text-secondary-v4 max-w-2xl mx-auto text-base">
-                See exactly how VaultHost outperforms traditional hyperscalers and budget hosts in pricing, performance, and customer support.
+              <p className="text-text-secondary-v4 max-w-2xl mx-auto">
+                Lead with residency, rupee billing, and engineers who answer on India support
+                lines. The catalog is premium. Budget-host comparisons are out of scope.
               </p>
             </div>
           </ScrollReveal>
-
-          {/* Mobile Swipe Hint */}
-          <div className="sm:hidden flex items-center justify-between text-xs text-text-muted-v4 px-3 py-2 mb-3 bg-ink-surface rounded-lg border border-hairline">
-            <span>← Swipe table horizontally to compare all 7 providers →</span>
-          </div>
-
-          {/* Comparison Table */}
-          <div className="v4-panel rounded-2xl border border-hairline overflow-hidden bg-ink-surface/50 shadow-2xl">
-            <div className="overflow-x-auto terminal-scrollbar">
-              <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                  <tr className="border-b border-hairline bg-ink-surface-2">
-                    <th className="p-4 sm:p-5 font-semibold text-text-primary-v4 min-w-[170px] sticky left-0 bg-ink-surface-2 z-10 border-r border-hairline">Feature / Metric</th>
-                    <th className="p-4 sm:p-5 font-bold text-signal bg-signal/10 border-x border-signal/30 min-w-[190px]">
-                      <div className="flex items-center gap-1.5 text-signal text-sm">
-                        <Trophy className="h-4 w-4" /> VaultHost
-                      </div>
-                      <span className="text-[10px] text-text-secondary-v4 font-mono font-normal block mt-0.5">
-                        Recommended
-                      </span>
-                    </th>
-                    <th className="p-4 sm:p-5 font-medium text-text-secondary-v4 min-w-[150px]">AWS</th>
-                    <th className="p-4 sm:p-5 font-medium text-text-secondary-v4 min-w-[150px]">Azure</th>
-                    <th className="p-4 sm:p-5 font-medium text-text-secondary-v4 min-w-[150px]">GCP</th>
-                    <th className="p-4 sm:p-5 font-medium text-text-secondary-v4 min-w-[150px]">DigitalOcean</th>
-                    <th className="p-4 sm:p-5 font-medium text-text-secondary-v4 min-w-[150px]">Hostinger</th>
-                    <th className="p-4 sm:p-5 font-medium text-text-secondary-v4 min-w-[150px]">GoDaddy</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {comparisonData.map((row, idx) => (
-                    <tr
-                      key={row.criterion}
-                      className={idx % 2 === 0 ? 'bg-ink/40 hover:bg-ink-surface/30' : 'bg-ink-surface/20 hover:bg-ink-surface/40'}
-                    >
-                      <td className="p-4 sm:p-5 font-medium text-text-primary-v4 whitespace-nowrap sticky left-0 bg-ink-surface z-10 border-r border-hairline">
-                        {row.criterion}
-                      </td>
-                      <td className="p-4 sm:p-5 bg-signal/5 border-x border-signal/20">
-                        {renderCell(row.vaulthost, true)}
-                      </td>
-                      <td className="p-4 sm:p-5">{renderCell(row.aws)}</td>
-                      <td className="p-4 sm:p-5">{renderCell(row.azure)}</td>
-                      <td className="p-4 sm:p-5">{renderCell(row.gcp)}</td>
-                      <td className="p-4 sm:p-5">{renderCell(row.digitalocean)}</td>
-                      <td className="p-4 sm:p-5">{renderCell(row.hostinger)}</td>
-                      <td className="p-4 sm:p-5">{renderCell(row.godaddy)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <ScrollReveal>
+              <PanelCard className="v4-panel h-full p-6">
+                <Lock className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Data sovereignty</h3>
+                <p className="text-text-secondary-v4 text-sm leading-relaxed">
+                  Account records, hosting orders, and desk inventory live on this deployment.
+                  Export-of-services billing still settles in INR. A second merchant of record
+                  for foreign VAT is unpublished.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.05}>
+              <PanelCard className="v4-panel h-full p-6">
+                <IndianRupee className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">INR plus GST</h3>
+                <p className="text-text-secondary-v4 text-sm leading-relaxed">
+                  List prices are registry paise converted to rupees. India B2C and B2B use{' '}
+                  {TAX_PROFILES.IN_B2C.label}. Export services use {TAX_PROFILES.EXPORT_SERVICES.label}.
+                  PCI-DSS compliant payment processing is via Razorpay.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.1}>
+              <PanelCard className="v4-panel h-full p-6">
+                <Headphones className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Local engineering support</h3>
+                <p className="text-text-secondary-v4 text-sm leading-relaxed">
+                  Support is {CONTACT.email.support}, {CONTACT.phone.primary}, and{' '}
+                  {CONTACT.phone.secondary}. Portal tickets keep a service id. A paid foreign
+                  support plan is not how this platform is sold.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.15}>
+              <PanelCard className="v4-panel h-full p-6">
+                <Shield className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Honest runtime</h3>
+                <p className="text-text-secondary-v4 text-sm leading-relaxed">
+                  Hosting SKUs become a service after payment and fulfillment. Cloud desks keep
+                  tenant inventory and report adapter status. ISO 27001-aligned is the compliance
+                  phrase used here.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
           </div>
         </div>
       </div>
 
-      {/* Winner Callout Section */}
-      <div className="v4-section bg-ink-surface-2 border-y border-hairline">
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <div className="text-center mb-16">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-signal/10 border border-signal/30 text-signal text-xs font-semibold uppercase tracking-wider mb-3">
-                <Trophy className="h-4 w-4" /> The Clear Winner
-              </div>
-              <h2 className="text-3xl sm:text-4xl v4-display text-text-primary-v4">
-                Why Engineering Teams Pick VaultHost
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Hosting families you can order
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Starting prices are the lowest active monthly SKU in that family. GST is extra
+              on the India profiles. Default fulfillment is staff-managed until a node adapter
+              is live.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {FAMILY_CARDS.map((family) => {
+              const starter = cheapestActive(family.category);
+              return (
+                <PanelCard key={family.category} className="v4-panel p-6 h-full flex flex-col">
+                  <Server className="w-8 h-8 text-signal mb-4" />
+                  <h3 className="text-lg font-medium text-text-primary-v4">{family.title}</h3>
+                  <p className="text-sm text-text-secondary-v4 mt-2 flex-grow">{family.runtime}</p>
+                  {starter ? (
+                    <p className="text-sm text-text-primary-v4 mt-4">
+                      From {paiseToRupees(starter.price_monthly_paise)}/mo · {starter.name}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-text-muted-v4 mt-4">No active SKU in this family.</p>
+                  )}
+                  <Link href={family.href} className="text-sm text-signal inline-flex items-center gap-1 mt-3">
+                    Family landing <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </PanelCard>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <CompareClient plans={plans} />
+
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Cloud desks: inventory versus live runtime
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Paid starters below are registry SKUs. Buying one opens a signed-in desk.
+              Live runtime appears only when the configured adapter answers.
+            </p>
+          </ScrollReveal>
+          <div className="overflow-x-auto rounded-2xl border border-hairline">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-hairline bg-ink-surface-2 text-text-muted-v4 text-xs uppercase tracking-wider">
+                  <th className="p-4">Desk</th>
+                  <th className="p-4">Starter from registry</th>
+                  <th className="p-4">What ships today</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {DESK_ROWS.map((row) => {
+                  const plan =
+                    getPlan(row.planId) ?? (row.planId === 'ai-gateway-starter' ? aiStarter : undefined);
+                  return (
+                    <tr key={row.name} className="bg-ink/40">
+                      <td className="p-4 font-medium text-text-primary-v4">
+                        <Link href={row.href} className="hover:text-signal">
+                          {row.name}
+                        </Link>
+                      </td>
+                      <td className="p-4 text-text-secondary-v4">
+                        {plan && plan.is_active !== false
+                          ? `${plan.name} · ${paiseToRupees(plan.price_monthly_paise)}/mo`
+                          : 'See pricing catalog'}
+                      </td>
+                      <td className="p-4 text-text-secondary-v4">{row.ships}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Location, offices, and inventory labels
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Three registries stay separate. Mixing them invents a facility map.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <PanelCard className="v4-panel p-6">
+              <Server className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Hosting checkout</h3>
+              <p className="text-text-secondary-v4 text-sm">
+                Self-serve ids: {GA_REGIONS.map((region) => region.id).join(', ')}. Dubai is
+                advisory. Singapore, Eindhoven, and Chicago are quote-only roadmap ids.
+              </p>
+            </PanelCard>
+            <PanelCard className="v4-panel p-6">
+              <Building2 className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Office registry</h3>
+              <p className="text-text-secondary-v4 text-sm">
+                {OFFICES.map((office) => office.city).join(', ')}. Meetings are by appointment
+                on the canonical India support lines. Singapore is advisory coverage.
+              </p>
+            </PanelCard>
+            <PanelCard className="v4-panel p-6">
+              <Database className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Desk inventory labels</h3>
+              <p className="text-text-secondary-v4 text-sm">
+                Storage and managed-database desks store city names as labels on the account.
+                Those labels do not expand the hosting checkout set.
+              </p>
+            </PanelCard>
+          </div>
+          <div className="mt-8 text-center">
+            <Link href="/vaulthost/data-centers/" className="text-sm text-signal inline-flex items-center gap-1">
+              Location landing <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+            <div>
+              <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">
+                How to choose
               </h2>
-              <p className="mt-3 text-text-secondary-v4 max-w-2xl mx-auto text-base">
-                Hyperscale power without the hyperscale price tag, bloated dashboards, or opaque foreign billing.
+              <ol className="space-y-3 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
+                <li>Pick a hosting family if you need a website, mailbox, VPS, or dedicated host.</li>
+                <li>Pick a cloud desk SKU if you need account inventory for storage, DNS, workers, or keys.</li>
+                <li>Read the desk landing before you treat a SKU as live global runtime.</li>
+                <li>At checkout, choose Pune, Mumbai, or Delhi NCR. Billing country sets the GST profile.</li>
+                <li>After payment, keep the service id. Staff or the adapter deliver credentials.</li>
+                <li>Ask sales for Dubai, EU, US, reseller, or dedicated scope that is quote-only.</li>
+              </ol>
+              <p className="mt-6 text-sm text-text-muted-v4">
+                Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary}
               </p>
             </div>
-          </ScrollReveal>
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this landing</h3>
+              <ul className="space-y-3 text-sm text-text-secondary-v4">
+                <li>No competitor price table and no percentage undercut of a foreign catalog.</li>
+                <li>No published metro ping, looking glass, or facility tier rating.</li>
+                <li>No counted global PoP fleet, anycast map, or live edge location list.</li>
+                <li>No catalog DDoS SKU, scrubbing network, or published mitigation time.</li>
+                <li>No live global CDN, WAF blocking fleet, Workers isolates, Pages CDN, edge KV, or queue broker claimed as shipped runtime.</li>
+                <li>Website builder and reseller packs stay manually provisioned until those planes are GA.</li>
+                <li>
+                  {EDGE_CLAIM
+                    ? EDGE_CLAIM.description
+                    : 'A global PoP count is unpublished until a counted inventory exists.'}
+                </li>
+              </ul>
+            </PanelCard>
+          </div>
+        </div>
+      </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {winnerFeatures.map((feat, i) => (
-              <ScrollReveal key={feat.title} delay={i * 0.1}>
-                <PanelCard
-                  title={feat.title}
-                  description={feat.description}
-                  icon={feat.icon}
-                  className="h-full"
-                />
-              </ScrollReveal>
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-10">
+            Buyer questions
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {FAQS.map((faq) => (
+              <PanelCard key={faq.question} className="v4-panel p-6">
+                <h3 className="text-base font-semibold text-text-primary-v4 mb-2">{faq.question}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{faq.answer}</p>
+              </PanelCard>
             ))}
           </div>
+        </div>
+      </div>
 
-          <div className="mt-12 text-center">
+      <div className="py-12 sm:py-16 bg-ink-surface-2 border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <h2 className="v4-display text-3xl sm:text-4xl text-text-primary-v4 mb-4">
+            Order from the catalog
+          </h2>
+          <p className="text-text-secondary-v4 max-w-2xl mx-auto mb-8">
+            Prices stay on the plan registry. GST follows the tax profile. Orders are
+            non-refundable once placed. Migration scope is confirmed on the migration landing
+            and by sales.
+          </p>
+          <div className="flex flex-col sm:flex-row justify-center gap-4">
             <Link
-              href="/portal/signup"
+              href="/vaulthost/pricing/"
               className="v4-btn-primary inline-flex items-center justify-center rounded-btn px-8 py-3.5 text-base font-semibold"
             >
-              Switch to VaultHost Today <ArrowRight className="ml-2 h-4 w-4" />
+              View INR pricing <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Migration Banner */}
-      <div className="v4-section-sm bg-ink-surface border-b border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="v4-panel p-8 sm:p-10 rounded-2xl border border-signal/40 bg-gradient-to-r from-ink-surface to-ink-surface-2 flex flex-col lg:flex-row items-center justify-between gap-6">
-            <div>
-              <h3 className="v4-display text-2xl text-text-primary-v4 mb-2">
-                Trapped on AWS, Hostinger, or GoDaddy?
-              </h3>
-              <p className="text-text-secondary-v4 text-sm max-w-xl">
-                We will migrate all your databases, websites, and DNS records over to VaultHost completely free with zero downtime.
-              </p>
-            </div>
             <Link
-              href="/vaulthost/migration"
-              className="v4-btn-secondary inline-flex items-center justify-center px-6 py-3 rounded-btn text-sm font-semibold shrink-0"
+              href="/vaulthost/migration/"
+              className="v4-btn-secondary inline-flex items-center justify-center rounded-btn px-8 py-3.5 text-base font-semibold"
             >
-              Request Free Migration <ArrowRight className="ml-2 h-4 w-4" />
+              Assisted migration
+            </Link>
+            <Link
+              href="/contact/"
+              className="v4-btn-secondary inline-flex items-center justify-center rounded-btn px-8 py-3.5 text-base font-semibold"
+            >
+              Talk to sales
             </Link>
           </div>
-        </div>
-      </div>
-
-      {/* CTA Section */}
-      <div className="v4-section" style={{ background: 'linear-gradient(135deg, rgba(10,18,36,0.98), rgba(6,12,24,1))' }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center py-16">
-          <ScrollReveal>
-            <h2 className="v4-display text-white text-3xl sm:text-4xl mb-6">
-              Experience the VaultHost Advantage
-            </h2>
-            <p className="text-text-secondary-v4 max-w-2xl mx-auto mb-10 text-base sm:text-lg">
-              Get started with our high-speed cloud infrastructure in Mumbai. INR+GST billing, local support — all sales final once ordered.
-            </p>
-            <div className="flex flex-col sm:flex-row justify-center gap-4">
-              <Link href="/portal/signup" className="v4-btn-primary inline-flex items-center justify-center rounded-btn px-8 py-3.5 text-base font-semibold">
-                Create Free Account <ArrowRight className="ml-2 w-5 h-5" />
-              </Link>
-              <Link href="/pricing" className="v4-btn-secondary inline-flex items-center justify-center rounded-btn px-8 py-3.5 text-base font-semibold">
-                View All Pricing
-              </Link>
-            </div>
-          </ScrollReveal>
+          <p className="mt-6 text-sm text-text-muted-v4">
+            {CONTACT.email.support} · {CONTACT.phone.primary} · {CONTACT.phone.secondary}
+          </p>
         </div>
       </div>
     </div>

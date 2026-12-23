@@ -81,8 +81,8 @@ export function DNSPropagationChecker() {
             <Globe className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-text-primary-v4">Anycast DNS Propagation & Resolution Tester</h3>
-            <p className="text-xs text-text-muted-v4">Query global Anycast edge nodes in real time with DNSSEC validation</p>
+            <h3 className="text-sm font-semibold text-text-primary-v4">DNS publication notes</h3>
+            <p className="text-xs text-text-muted-v4">This widget is not a live anycast probe. Public answers need registrar delegation.</p>
           </div>
         </div>
 
@@ -180,7 +180,7 @@ export function DNSPropagationChecker() {
               10/10 PoPs Synchronized (100%)
             </span>
           </div>
-          <span className="text-xs text-text-muted-v4 font-mono">Avg Latency: &lt;11ms Anycast</span>
+          <span className="text-xs text-text-muted-v4 font-mono">Latency is not published</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">

@@ -128,7 +128,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Email Routing', href: '/vaulthost/email-routing', desc: '@yourdomain forwarding', icon: Mail },
         { label: 'Monitoring', href: '/vaulthost/monitoring', desc: 'Metrics, logs, traces', icon: Monitor },
         { label: 'CI/CD', href: '/vaulthost/ci-cd', desc: 'Build & deploy pipelines', icon: RefreshCw },
-        { label: 'Domains', href: '/vaulthost/domains', desc: 'Registration and transfer', icon: ShoppingCart },
+        { label: 'Domains', href: '/vaulthost/domains', desc: 'Catalog TLD checkout', icon: ShoppingCart },
       ],
     },
     {

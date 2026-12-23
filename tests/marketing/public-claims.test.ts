@@ -18,6 +18,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/queues/page.tsx',
   'app/(vaulthost)/vaulthost/containers/page.tsx',
   'app/(vaulthost)/vaulthost/dns/page.tsx',
+  'app/(vaulthost)/vaulthost/domains/page.tsx',
   'app/(vaulthost)/vaulthost/cdn/page.tsx',
   'app/(vaulthost)/vaulthost/waf/page.tsx',
 ];
@@ -52,5 +53,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('app/(vaulthost)/vaulthost/tunnel/page.tsx')).toMatch(/hashed token/i);
     expect(read('app/(vaulthost)/vaulthost/ai-gateway/page.tsx')).toMatch(/AI_PUBLIC_CHAT_PATH/);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/policy inventory/i);
+    expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).toMatch(/registrar nameserver delegation/i);
+    expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).not.toMatch(/lightning-fast globally distributed anycast/i);
   });
 });

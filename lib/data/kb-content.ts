@@ -61,7 +61,7 @@ Use these tools to verify global propagation:
 
 ### VaultHost DNS
 
-All VaultHost DNS zones use anycast routing with nodes in Pune, Delhi NCR, and Mumbai. Changes to DNS records within the VaultHost portal propagate to our edge nodes within 60 seconds.`,
+The portal DNS desk stores zones and records for the signed-in account. Changes stay inventory until VaultDNS is configured. Public answers follow only after the registrar delegates to the nameservers staff issue. This product is not an anycast DNS network, and a city list is not a live fleet.`,
   },
   {
     slug: 'ddos-mitigation-strategies',

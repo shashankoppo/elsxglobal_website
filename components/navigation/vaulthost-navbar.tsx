@@ -170,7 +170,7 @@ export function VaultHostNavbar() {
                 type="text"
                 value={domainQuery}
                 onChange={(e) => setDomainQuery(e.target.value)}
-                placeholder="Find your domain..."
+                placeholder="Catalog TLD checkout..."
                 className="w-full pl-10 pr-4 py-2 rounded-btn border border-hairline bg-ink-surface-2 text-sm text-text-primary-v4 placeholder:text-text-muted-v4 focus:border-signal focus:outline-none transition-colors"
               />
             </div>
@@ -229,7 +229,7 @@ export function VaultHostNavbar() {
                     type="text"
                     value={domainQuery}
                     onChange={(e) => setDomainQuery(e.target.value)}
-                    placeholder="Find your domain..."
+                    placeholder="Catalog TLD checkout..."
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm focus:outline-none transition-colors"
                     style={{
                       background: 'hsl(215,25%,13%)',

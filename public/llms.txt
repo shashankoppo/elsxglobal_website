@@ -24,6 +24,8 @@
 - Object storage is this deployment’s file store unless an adapter is configured. Do not claim zero egress or anycast reads.
 - AI Gateway keys are shown once. Completions require a configured gateway probe. Do not claim cache savings or a separate public AI hostname.
 - Managed databases are account inventory for PostgreSQL 17 or MySQL 8. Host and connection fields appear only after they are recorded. The query runner returns 501. Do not claim Redis, PITR, read replicas, or a live RDS/Cloud SQL fleet.
+- Domains are catalog TLD registration SKUs. This site does not run a live availability search. Fulfillment is staff or the registrar adapter. WHOIS privacy applies only when the registrar supports it. Transfer is a staff request.
+- VaultDNS stores zones and records for the signed-in account. Public resolution depends on registrar delegation and a configured DNS backend. Do not claim anycast, BGP DNS, millisecond propagation, or BGP DNS-01.
 
 ## Key routes
 - /vaulthost/services — every VaultHost service landing

@@ -395,7 +395,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/dns',
     'VaultDNS — authoritative DNS zones',
-    'Manage authoritative DNS zones and records on VaultHost from the portal or API.',
+    'Create DNS zones and records on this account. Public resolution depends on registrar nameserver delegation.',
     'network',
     { keywords: ['VaultDNS', 'authoritative DNS India', 'managed DNS zones'] }
   ),
@@ -432,7 +432,13 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     { keywords: ['VaultTunnel', 'private ingress tunnel', 'secure tunnel hosting India'] }
   ),
   seoExisting('/vaulthost/ssl', 'SSL Certificates', 'TLS certificates with INR checkout.', 'network'),
-  seoExisting('/vaulthost/domains', 'Domain Names', 'Domain registration and transfer on VaultHost.', 'network'),
+  seoExisting(
+    '/vaulthost/domains',
+    'Domain Names',
+    'Catalog TLD registration SKUs on VaultHost. Checkout does not search availability. DNS zones are a separate desk and need registrar delegation.',
+    'network',
+    { keywords: ['VaultHost domains', 'domain registration INR', 'TLD checkout India'] }
+  ),
   seoExisting('/vaulthost/ddos', 'DDoS Protection', 'DDoS protection posture for VaultHost services.', 'network'),
   seoExisting('/vaulthost/load-balancer', 'Load Balancer', 'Traffic distribution in front of VaultHost workloads.', 'network'),
   seoExisting('/vaulthost/bot-management', 'Bot Management', 'Bot controls on the security plane.', 'network'),

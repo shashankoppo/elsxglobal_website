@@ -11,9 +11,9 @@ export const FIRST_PARTY_LISTINGS: readonly FirstPartyListingSeed[] = [
   {
     slug: 'vaultdns-anycast',
     name: 'VaultDNS',
-    tagline: 'Managed DNS with portal zones',
+    tagline: 'Portal zones and records',
     description:
-      'First-party DNS product. Zones via /api/cloud/dns. Requires a paid DNS plan entitlement.',
+      'First-party DNS product. Zones via /api/cloud/dns. Requires a paid DNS plan entitlement. Public resolution depends on registrar delegation. Not an anycast DNS network.',
     category: 'integration',
     maturity: 'ga',
     pricing_model: 'paid_plan',

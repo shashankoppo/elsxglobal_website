@@ -212,10 +212,10 @@ const PRODUCT_CATEGORIES = [
       },
       {
         title: 'VaultDomains',
-        desc: 'Register and manage 400+ TLDs (.com, .in, .io) with free WHOIS privacy and automated DNSSEC.',
+        desc: 'Catalog TLD checkout in INR. Fulfillment is staff or the registrar adapter. DNS is a separate desk and still needs registrar delegation.',
         href: '/vaulthost/domains',
         icon: Globe,
-        badge: 'Free WHOIS',
+        badge: 'Catalog SKUs',
       },
       {
         title: 'SSL/TLS Automated Certs',

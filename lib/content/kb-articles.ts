@@ -240,7 +240,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '6 min',
     difficulty: 'Beginner',
     excerpt: 'Account records become live after VaultDNS is configured for the zone and your registrar delegates the domain.',
-    tags: ['DNS', 'Nameservers', 'Anycast', 'Domains'],
+    tags: ['DNS', 'Nameservers', 'Delegation', 'Domains'],
     date: 'Oct 20, 2026',
   },
   {

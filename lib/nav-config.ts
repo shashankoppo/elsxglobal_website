@@ -142,7 +142,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Knowledge Base', href: '/vaulthost/kb', desc: 'Guides', icon: BookOpen },
         { label: 'SOPs', href: '/sops', desc: 'Operating procedures', icon: FileText },
         { label: 'Manuals', href: '/manuals', desc: 'Product and API manuals', icon: BookOpen },
-        { label: 'Data Centers', href: '/vaulthost/data-centers', desc: 'Published location posture', icon: MapPin },
+        { label: 'Data Centers', href: '/vaulthost/data-centers', desc: 'India GA checkout and labels', icon: MapPin },
         { label: 'Status', href: '/vaulthost/status', desc: 'Live probes', icon: Zap },
         { label: 'Migration', href: '/vaulthost/migration', desc: 'Assisted cutover', icon: RefreshCw },
         { label: 'Security', href: '/vaulthost/security', desc: 'WAF & compliance', icon: ShieldCheck },

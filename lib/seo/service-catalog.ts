@@ -589,10 +589,10 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting('/vaulthost/addons', 'Add-ons', 'Optional VaultHost products.', 'platform'),
   seoExisting(
     '/vaulthost/data-centers',
-    'Data Centers — India-first location posture',
-    'Published VaultHost location posture with INR billing and local engineering support.',
+    'Data Centers — India GA checkout and inventory labels',
+    'Self-serve hosting checkout offers Pune, Mumbai, and Delhi NCR. Offices, cloud-desk city names, and advisory or roadmap cities are listed separately. A counted PoP fleet and metro ping are not published.',
     'platform',
-    { keywords: ['data centers India', 'India hosting region', 'VaultHost location'] }
+    { keywords: ['data centers India', 'India hosting region', 'VaultHost location', 'Pune Mumbai Delhi checkout'] }
   ),
   seoExisting(
     '/vaulthost/status',

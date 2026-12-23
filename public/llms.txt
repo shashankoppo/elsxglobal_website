@@ -28,6 +28,7 @@
 - VaultDNS stores zones and records for the signed-in account. Public resolution depends on registrar delegation and a configured DNS backend. Do not claim anycast, BGP DNS, millisecond propagation, or BGP DNS-01.
 - Certificates are requested against a paid hosting service that has a domain. Issuance uses the configured hosting panel or staff. Request rows are issued or failed. There is no catalog SSL SKU, no custom-cert upload desk, no edge 0-RTT product, and no BGP Anycast DNS-01. Do not name third-party CAs on public pages.
 - DDoS: there is no catalog DDoS SKU and no published scrubbing network, mitigation time, or attack-size ceiling. This website’s API gateway rate-limits auth/REST/storage. Customer incidents go to Portal Support with a service id. WAF/CDN desks are policy inventory until adapters are live. Do not claim FlowSpec BGP, anycast scrubbing, always-on L3/L4/L7, or ₹0 extra mitigation.
+- Locations: offices live in lib/locations/registry (Mumbai, Pune, Bengaluru, Gurugram, Dubai, Singapore advisory). Self-serve hosting checkout GA ids are pune, mumbai, and delhi. Dubai is advisory; Singapore, Eindhoven, and Chicago are roadmap quote-only. Storage and managed-database city names are inventory labels. Do not claim a counted global PoP fleet, metro ping SLA, facility tier ratings, or multi-AZ failover from /vaulthost/data-centers.
 
 ## Key routes
 - /vaulthost/services — every VaultHost service landing

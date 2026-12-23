@@ -22,6 +22,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/cdn/page.tsx',
   'app/(vaulthost)/vaulthost/waf/page.tsx',
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
+  'app/(vaulthost)/vaulthost/data-centers/page.tsx',
 ];
 
 const FORBIDDEN = [
@@ -64,5 +65,19 @@ describe('public VaultHost marketing claims', () => {
     expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/Portal Support/i);
     expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/does not sell a DDoS SKU/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/Incident posture for this platform/i);
+  });
+
+  it('describes data-centers as checkout labels and office registry, not a PoP fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/data-centers/page.tsx');
+    expect(source).toMatch(/India GA checkout labels/i);
+    expect(source).toMatch(/DEPLOY_REGIONS/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/inventory labels/i);
+    expect(source).not.toMatch(/<10ms/i);
+    expect(source).not.toMatch(/99\.99%/);
+    expect(source).not.toMatch(/Interactive Network Map/i);
+    expect(source).not.toMatch(/Tier-4/i);
+    expect(source).not.toMatch(/Global Infrastructure Network/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/India GA checkout and inventory labels/i);
   });
 });

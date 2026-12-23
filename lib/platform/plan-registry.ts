@@ -444,8 +444,8 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'managed_db',
     price_monthly_paise: 99900,
     price_annual_paise:  79900,
-    features: ['1 vCPU', '2 GB RAM', '20 GB NVMe SSD', 'Automated backups', 'Point-in-time recovery 7d', 'PostgreSQL 17 / MySQL 8'],
-    short_description: 'Fully managed PostgreSQL/MySQL for small projects.',
+    features: ['Catalog: 1 vCPU / 2 GB RAM labels', '20 GB storage label', 'PostgreSQL 17 or MySQL 8 request', 'Pending until a host is recorded', 'Connection fields after assignment', 'Email support'],
+    short_description: 'Account inventory for a PostgreSQL or MySQL instance request.',
     is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
   },
   {
@@ -455,8 +455,8 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'managed_db',
     price_monthly_paise: 299900,
     price_annual_paise:  239900,
-    features: ['2 vCPU', '8 GB RAM', '100 GB NVMe SSD', 'Automated backups', 'Point-in-time recovery 30d', 'Read replicas + failover'],
-    short_description: 'Production managed database with read replicas.',
+    features: ['Catalog: 2 vCPU / 8 GB RAM labels', '100 GB storage label', 'PostgreSQL 17 or MySQL 8 request', 'Host, port, and database name after assignment', 'Password is not returned by the desk', 'Priority support'],
+    short_description: 'Larger catalog size for a production database inventory record.',
     is_active: true, is_popular: true, sort_order: 20, maturity: 'ga',
   },
   {
@@ -466,8 +466,8 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'managed_db',
     price_monthly_paise: 799900,
     price_annual_paise:  639900,
-    features: ['8 vCPU', '32 GB RAM', '500 GB NVMe SSD', 'Multi-region HA', 'Point-in-time recovery 90d', 'Private peering + VPN'],
-    short_description: 'High-availability enterprise database with private peering.',
+    features: ['Catalog: 8 vCPU / 32 GB RAM labels', '500 GB storage label', 'PostgreSQL 17 or MySQL 8 request', 'Inventory region labels', 'Query runner is not attached', 'Priority support'],
+    short_description: 'Largest catalog size for a managed database inventory record.',
     is_active: true, is_popular: false, sort_order: 30, maturity: 'ga',
   },
 

@@ -407,8 +407,20 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     { keywords: ['S3 compatible storage India', 'VaultHost object storage', 'INR object storage'] }
   ),
   seoExisting('/vaulthost/kv', 'VaultKV', 'Account key-value namespaces for application config. Not a globally replicated edge KV.', 'data'),
-  seoExisting('/vaulthost/database', 'Edge SQL', 'Managed SQL surfaces on VaultHost.', 'data'),
-  seoExisting('/vaulthost/managed-databases', 'Managed Databases', 'Managed Postgres, MySQL, and Redis-style database instances.', 'data'),
+  seoExisting(
+    '/vaulthost/database',
+    'Database SQL',
+    'Connection fields appear after a host is recorded. The query runner is not attached. Replica counts and edge SQLite are not claimed.',
+    'data',
+    { keywords: ['VaultHost database SQL', 'managed database connection', 'PostgreSQL MySQL India'] }
+  ),
+  seoExisting(
+    '/vaulthost/managed-databases',
+    'Managed Databases',
+    'Request PostgreSQL 17 or MySQL 8 inventory on VaultHost. Host details appear after assignment. Redis, PITR, and replicas are not claimed.',
+    'data',
+    { keywords: ['managed PostgreSQL India', 'managed MySQL INR', 'VaultHost managed database'] }
+  ),
   seoExisting('/vaulthost/managed-supabase', 'VaultBase', 'Managed Postgres and auth via VaultBase.', 'data'),
   seoExisting('/vaulthost/vectorize', 'Vector Database', 'Embedding and vector storage for AI applications.', 'ai'),
   seoExisting('/vaulthost/queues', 'VaultQueues', 'Queue inventory on the cloud console. A live broker is not claimed.', 'data'),

@@ -147,11 +147,11 @@ const PRODUCT_CATEGORIES = [
         badge: 'Account KV',
       },
       {
-        title: 'Edge SQL',
-        desc: 'Serverless SQLite at the edge. Write once, query from every continent. Drizzle & Prisma native.',
+        title: 'Database SQL',
+        desc: 'Connection fields after a host is recorded. The query runner is not attached.',
         href: '/vaulthost/database',
         icon: Database,
-        badge: 'Edge SQLite',
+        badge: 'Query 501',
       },
       {
         title: 'VaultVectorize',
@@ -169,10 +169,10 @@ const PRODUCT_CATEGORIES = [
       },
       {
         title: 'Managed Databases',
-        desc: 'Automated clustering for PostgreSQL, MySQL, Redis, and MongoDB with point-in-time recovery.',
+        desc: 'PostgreSQL 17 or MySQL 8 inventory. Host details appear after assignment. Query runner is not attached.',
         href: '/vaulthost/managed-databases',
         icon: Server,
-        badge: 'When configured',
+        badge: 'Inventory',
       },
     ],
   },

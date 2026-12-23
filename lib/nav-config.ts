@@ -87,10 +87,10 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'VaultBase', href: '/vaulthost/managed-supabase', desc: 'Managed Postgres and auth', icon: Database },
         { label: 'Object Storage', href: '/vaulthost/storage', desc: 'S3-compatible namespaces', icon: HardDrive },
         { label: 'KV Store', href: '/vaulthost/kv', desc: 'Key-value for apps', icon: Database },
-        { label: 'Edge SQL', href: '/vaulthost/database', desc: 'SQL at the edge', icon: Database },
+        { label: 'Database SQL', href: '/vaulthost/database', desc: 'Connection fields and query status', icon: Database },
         { label: 'Vector DB', href: '/vaulthost/vectorize', desc: 'AI embeddings', icon: Brain },
         { label: 'Queues', href: '/vaulthost/queues', desc: 'Message queue', icon: Layers },
-        { label: 'Managed DB', href: '/vaulthost/managed-databases', desc: 'Postgres, MySQL, Redis', icon: Database },
+        { label: 'Managed DB', href: '/vaulthost/managed-databases', desc: 'Postgres and MySQL inventory', icon: Database },
       ],
     },
     {

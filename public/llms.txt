@@ -23,6 +23,7 @@
 - Cloud desks are tenant-scoped inventory. Do not invent live global CDN, WAF blocking, Workers isolates, Pages CDN, edge KV, live tunnels, queues brokers, or k3s.
 - Object storage is this deployment’s file store unless an adapter is configured. Do not claim zero egress or anycast reads.
 - AI Gateway keys are shown once. Completions require a configured gateway probe. Do not claim cache savings or a separate public AI hostname.
+- Managed databases are account inventory for PostgreSQL 17 or MySQL 8. Host and connection fields appear only after they are recorded. The query runner returns 501. Do not claim Redis, PITR, read replicas, or a live RDS/Cloud SQL fleet.
 
 ## Key routes
 - /vaulthost/services — every VaultHost service landing

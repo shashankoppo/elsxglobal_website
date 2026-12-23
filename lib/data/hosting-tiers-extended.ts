@@ -220,7 +220,7 @@ export const hostingSubTiers: Record<string, HostingSubTierData> = {
       { icon: Cpu, title: '16 GB RAM & 8 vCPU', desc: 'Substantial compute for memory-intensive apps, databases, and real-time workloads.' },
       { icon: HardDrive, title: '200 GB NVMe SSD', desc: 'High-IOPS storage with redundant replication and on-demand volume expansion.' },
       { icon: Globe, title: 'Multi-Region Deploy', desc: 'Deploy across 2+ regions with automatic failover and geo-routing.' },
-      { icon: Database, title: 'Managed Databases', desc: 'Managed PostgreSQL, MySQL, and Redis with automated backups and replication.' },
+      { icon: Database, title: 'Managed Databases', desc: 'PostgreSQL or MySQL inventory requests. Host details appear after assignment. Redis, backups, and replicas are not included on this SKU.' },
       { icon: ShieldCheck, title: 'WAF + DDoS Protection', desc: 'Cloudflare WAF with custom rules and 200 Gbps DDoS mitigation.' },
     ],
     specs: [
@@ -236,7 +236,7 @@ export const hostingSubTiers: Record<string, HostingSubTierData> = {
     faqs: [
       { question: 'What is load balancing on Cloud Professional?', answer: 'A managed load balancer distributes traffic across your containers using health checks. If a container fails, traffic is rerouted automatically within seconds.' },
       { question: 'Can I deploy in multiple regions?', answer: 'Yes. Cloud Professional supports multi-region deployment with automatic DNS-based failover and geo-routing.' },
-      { question: 'Are managed databases included?', answer: 'Yes. You get managed PostgreSQL, MySQL, and Redis instances with automated backups, point-in-time recovery, and read replicas.' },
+      { question: 'Are managed databases included?', answer: 'Cloud Professional does not bundle a live Postgres, MySQL, or Redis fleet. A managed database plan is a separate INR checkout. The portal desk stores the request until a host is recorded. Query, backups, and replicas are not published on that desk.' },
       { question: 'Is Cloudflare WAF included?', answer: 'Yes. Every Cloud Professional plan includes Cloudflare WAF with custom rules, bot management, and 200 Gbps DDoS mitigation.' },
     ],
     serviceSchemaName: 'Cloud Professional Hosting',

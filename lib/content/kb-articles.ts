@@ -296,8 +296,8 @@ export const KB_ARTICLES: KBArticle[] = [
     categoryLabel: 'Edge Compute',
     readTime: '9 min',
     difficulty: 'Advanced',
-    excerpt: 'A database row appears only after a provider records a project. This page does not run SQL.',
-    tags: ['Edge SQL', 'Database', 'SQL', 'Workers'],
+    excerpt: 'Request PostgreSQL or MySQL on the managed database desk. Connection fields appear after a host is recorded. This page does not run SQL.',
+    tags: ['Database', 'SQL', 'Managed DB'],
     date: 'Nov 02, 2026',
   },
   {

@@ -1,70 +1,293 @@
 export const dynamic = 'force-dynamic';
 
-import { NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
 import { assertAppEnabled } from '@/lib/apps';
 import { blockIfUnpaidCreate } from '@/lib/billing/entitlement';
-import { getConnector } from '@/lib/modules/connectors';
+import { ok, err } from '@/lib/core/api-response';
+import {
+  MAX_LIST_ROWS,
+  MAX_OPEN_MAPPINGS,
+  ONION_SELECT,
+  backendCopy,
+  catalogPlans,
+  honestyCopy,
+  isOpenMapping,
+  isUuid,
+  mapService,
+  meterCopy,
+  probeOnionAdapter,
+  sanitizeServiceName,
+  sanitizeTargetServiceId,
+} from '@/lib/onion/inventory';
 
-export async function GET() {
+async function sessionUser() {
   const supabase = createUserScopedClient();
-  const { data: auth, error } = await supabase.auth.getUser();
-  if (error || !auth.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  // W1.3: user-scoped for app gate + own onion_services rows
-  const blocked = await assertAppEnabled(supabase, 'onion');
-  if (blocked) return blocked;
-
-  const { data } = await supabase
-    .from('onion_services')
-    .select('*')
-    .eq('user_id', auth.user.id)
-    .order('created_at', { ascending: false })
-    .limit(50);
-  return NextResponse.json({ data: { services: data || [] }, error: null });
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  return { supabase, user: error ? null : user };
 }
 
-export async function POST(request: Request) {
-  const supabase = createUserScopedClient();
-  const { data: auth, error } = await supabase.auth.getUser();
-  if (error || !auth.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const blocked = await assertAppEnabled(supabase, 'onion');
-  if (blocked) return blocked;
-
-  const unpaid = await blockIfUnpaidCreate(auth.user, 'create', { category: 'privacy' });
-  if (unpaid) return unpaid;
-
-  const body = (await request.json().catch(() => ({}))) as {
-    name?: string;
-    target_service_id?: string;
-  };
-  if (!body.name?.trim()) {
-    return NextResponse.json({ error: 'name required' }, { status: 400 });
-  }
-
-  const connector = getConnector('tor-onion');
-  const health = connector ? await connector.healthcheck() : { ok: false };
-  const status = health.ok ? 'provisioning' : 'pending_manual';
-
-  const { data, error: insErr } = await supabase
+async function listRows(supabase: ReturnType<typeof createUserScopedClient>, userId: string) {
+  return supabase
     .from('onion_services')
-    .insert({
-      user_id: auth.user.id,
-      name: body.name.trim(),
-      target_service_id: body.target_service_id || null,
-      status,
-      provider: 'tor-onion',
-      metadata: {
-        honesty:
-          'Requires Tor daemon on an infrastructure node. Not a claim of operating the Tor network.',
-      },
-    })
-    .select('*')
-    .single();
+    .select(ONION_SELECT)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(MAX_LIST_ROWS);
+}
 
-  if (insErr || !data) {
-    return NextResponse.json({ error: 'Unable to create onion service' }, { status: 500 });
+async function deskPayload(
+  rows: Array<Record<string, unknown>>,
+) {
+  const services = rows.map((row) => mapService(row));
+  const adapter = await probeOnionAdapter();
+  return {
+    services,
+    stats: {
+      total: services.length,
+      open: services.filter((row) => isOpenMapping(row.inventoryStatus)).length,
+      pendingManual: services.filter((row) => row.inventoryStatus === 'pending_manual').length,
+      hostnameRecorded: services.filter((row) => row.hostnameRecorded).length,
+      liveReachable: null,
+    },
+    catalog: { plans: catalogPlans() },
+    backend: backendCopy(adapter),
+    adapter,
+    adapterTitle: adapter.title,
+    adapterDetail: adapter.detail,
+    meters: meterCopy(),
+    honesty: honestyCopy(),
+    fulfillment: {
+      mode: 'staff',
+      supportPath: '/portal/support',
+    },
+  };
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to read onion hosting requests.', { status: 401 });
+
+    const blocked = await assertAppEnabled(supabase, 'onion');
+    if (blocked) return blocked;
+
+    const { searchParams } = new URL(req.url);
+    const serviceId = searchParams.get('id') || searchParams.get('serviceId');
+
+    const { data, error } = await listRows(supabase, user.id);
+    if (error) {
+      return err('ONION_INVENTORY_FAILED', 'Onion hosting inventory could not be loaded.', { status: 503 });
+    }
+
+    const payload = await deskPayload((data || []) as Array<Record<string, unknown>>);
+
+    if (serviceId) {
+      if (!isUuid(serviceId)) return err('BAD_REQUEST', 'Onion request id is not valid.', { status: 400 });
+      const { data: match, error: matchError } = await supabase
+        .from('onion_services')
+        .select(ONION_SELECT)
+        .eq('user_id', user.id)
+        .eq('id', serviceId)
+        .maybeSingle();
+      if (matchError) {
+        return err('ONION_INVENTORY_FAILED', 'Onion hosting detail could not be loaded.', { status: 503 });
+      }
+      if (!match) return err('NOT_FOUND', 'Onion hosting request not found.', { status: 404 });
+      return ok({ ...payload, service: mapService(match as Record<string, unknown>) });
+    }
+
+    return ok(payload);
+  } catch {
+    return err('INTERNAL_ERROR', 'The request could not be completed.', { status: 500 });
   }
-  return NextResponse.json({ data: { service: data }, error: null });
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const parsed = await req.json().catch(() => null);
+    if (!parsed || typeof parsed !== 'object') {
+      return err('BAD_REQUEST', 'JSON body is required.', { status: 400 });
+    }
+    const body = parsed as Record<string, unknown>;
+    const action = String(body.action || (body.name ? 'create' : '')).toLowerCase();
+
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to change an onion hosting request.', { status: 401 });
+
+    const blocked = await assertAppEnabled(supabase, 'onion');
+    if (blocked) return blocked;
+
+    if (body.onion_hostname !== undefined || body.onionHostname !== undefined) {
+      return err(
+        'BAD_REQUEST',
+        'A .onion hostname is recorded by staff after fulfillment. This desk does not accept a customer-supplied hostname.',
+        { status: 400 },
+      );
+    }
+
+    if (action === 'create' || action === 'request') {
+      const unpaid = await blockIfUnpaidCreate(user, 'create', { category: 'privacy' });
+      if (unpaid) return unpaid;
+
+      const name = sanitizeServiceName(body.name);
+      if (!name) return err('BAD_REQUEST', 'Service label must be 2–80 characters.', { status: 400 });
+
+      const target = sanitizeTargetServiceId(body.target_service_id ?? body.targetServiceId);
+      if (target === null) {
+        return err('BAD_REQUEST', 'Target service id must be a UUID when provided.', { status: 400 });
+      }
+
+      const { data: existing, error: existingError } = await listRows(supabase, user.id);
+      if (existingError) {
+        return err('ONION_INVENTORY_FAILED', 'Onion hosting inventory could not be loaded.', { status: 503 });
+      }
+      const openCount = ((existing || []) as Array<Record<string, unknown>>)
+        .map((row) => mapService(row))
+        .filter((row) => isOpenMapping(row.inventoryStatus)).length;
+      if (openCount >= MAX_OPEN_MAPPINGS) {
+        return err(
+          'ONION_MAPPING_LIMIT',
+          'Onion Hosting Starter stores one open mapping on this account. Disable the current request or contact support before filing another.',
+          { status: 409 },
+        );
+      }
+
+      const { data, error: insErr } = await supabase
+        .from('onion_services')
+        .insert({
+          user_id: user.id,
+          name,
+          target_service_id: target || null,
+          status: 'pending_manual',
+          provider: 'tor-onion',
+          metadata: {
+            honesty:
+              'Staff fulfill eligible onion mappings. Not a claim of operating the Tor network.',
+          },
+        })
+        .select(ONION_SELECT)
+        .single();
+
+      if (insErr || !data) {
+        return err('ONION_CREATE_FAILED', 'Unable to store the onion hosting request.', { status: 500 });
+      }
+
+      return ok({
+        service: mapService(data as Record<string, unknown>),
+        message:
+          'The onion hosting request was stored as pending staff fulfillment. No .onion hostname was generated.',
+      });
+    }
+
+    if (action === 'update') {
+      const id = String(body.id || body.serviceId || '');
+      if (!isUuid(id)) return err('BAD_REQUEST', 'Onion request id is required for update.', { status: 400 });
+
+      const name = body.name === undefined ? undefined : sanitizeServiceName(body.name);
+      if (body.name !== undefined && !name) {
+        return err('BAD_REQUEST', 'Service label must be 2–80 characters.', { status: 400 });
+      }
+
+      const target = sanitizeTargetServiceId(
+        body.target_service_id !== undefined ? body.target_service_id : body.targetServiceId,
+      );
+      if (
+        (body.target_service_id !== undefined || body.targetServiceId !== undefined) &&
+        target === null
+      ) {
+        return err('BAD_REQUEST', 'Target service id must be a UUID when provided.', { status: 400 });
+      }
+
+      const { data: current, error: currentError } = await supabase
+        .from('onion_services')
+        .select(ONION_SELECT)
+        .eq('user_id', user.id)
+        .eq('id', id)
+        .maybeSingle();
+      if (currentError) {
+        return err('ONION_INVENTORY_FAILED', 'Onion hosting detail could not be loaded.', { status: 503 });
+      }
+      if (!current) return err('NOT_FOUND', 'Onion hosting request not found.', { status: 404 });
+
+      const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (name) updates.name = name;
+      if (body.target_service_id !== undefined || body.targetServiceId !== undefined) {
+        updates.target_service_id = target || null;
+      }
+      if (Object.keys(updates).length === 1) {
+        return err('BAD_REQUEST', 'Provide a service label or target service id to update.', { status: 400 });
+      }
+
+      const { data, error: updErr } = await supabase
+        .from('onion_services')
+        .update(updates)
+        .eq('user_id', user.id)
+        .eq('id', id)
+        .select(ONION_SELECT)
+        .maybeSingle();
+      if (updErr || !data) {
+        return err('ONION_UPDATE_FAILED', 'Unable to update the onion hosting request.', { status: 500 });
+      }
+
+      return ok({
+        service: mapService(data as Record<string, unknown>),
+        message: 'The onion hosting request was updated. Hostname and live status stay staff-controlled.',
+      });
+    }
+
+    if (action === 'disable') {
+      const id = String(body.id || body.serviceId || '');
+      if (!isUuid(id)) return err('BAD_REQUEST', 'Onion request id is required to disable.', { status: 400 });
+
+      const { data: current, error: currentError } = await supabase
+        .from('onion_services')
+        .select(ONION_SELECT)
+        .eq('user_id', user.id)
+        .eq('id', id)
+        .maybeSingle();
+      if (currentError) {
+        return err('ONION_INVENTORY_FAILED', 'Onion hosting detail could not be loaded.', { status: 503 });
+      }
+      if (!current) return err('NOT_FOUND', 'Onion hosting request not found.', { status: 404 });
+
+      const { data, error: updErr } = await supabase
+        .from('onion_services')
+        .update({ status: 'disabled', updated_at: new Date().toISOString() })
+        .eq('user_id', user.id)
+        .eq('id', id)
+        .select(ONION_SELECT)
+        .maybeSingle();
+      if (updErr || !data) {
+        return err('ONION_UPDATE_FAILED', 'Unable to disable the onion hosting request.', { status: 500 });
+      }
+
+      return ok({
+        service: mapService(data as Record<string, unknown>),
+        message:
+          'The onion hosting request was disabled on this account. This does not tear down a Tor hidden service.',
+      });
+    }
+
+    return err('BAD_REQUEST', `Unsupported action: ${action || 'none'}`, { status: 400 });
+  } catch {
+    return err('INTERNAL_ERROR', 'The request could not be completed.', { status: 500 });
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const fake = new NextRequest(req.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, action: 'update' }),
+    });
+    return POST(fake);
+  } catch {
+    return err('INTERNAL_ERROR', 'The onion hosting request could not be updated.', { status: 500 });
+  }
 }

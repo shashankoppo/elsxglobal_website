@@ -15,6 +15,7 @@ import { BROKER_ABSENT, MAX_MAX_LENGTH } from '@/lib/queues/inventory';
 import { MAX_OBJECT_BYTES } from '@/lib/storage/objectKeys';
 import { MAX_SCRIPT_BYTES } from '@/lib/workers/inventory';
 import { ADAPTER_ABSENT as WAF_ADAPTER_ABSENT, MAX_POLICY_ROWS as MAX_WAF_POLICIES } from '@/lib/waf/inventory';
+import { adapterFromProbe as onionAdapterFromProbe, MAX_OPEN_MAPPINGS } from '@/lib/onion/inventory';
 import { USAGE_PRODUCT_CATALOG } from '@/lib/usage/explorer';
 
 export const PORTAL_CLOUD_OVERVIEW_PATH = '/portal/cloud';
@@ -37,6 +38,7 @@ export type PortalCloudDeskId =
   | 'containers'
   | 'cdn'
   | 'waf'
+  | 'onion'
   | 'ai';
 
 export type PortalCloudDesk = {
@@ -229,6 +231,20 @@ export const PORTAL_CLOUD_DESKS: readonly PortalCloudDesk[] = [
     fallbackRuntimeDetail: WAF_ADAPTER_ABSENT.detail,
   },
   {
+    id: 'onion',
+    title: 'Onion hosting',
+    category: 'Privacy',
+    href: '/portal/cloud/onion',
+    api: '/api/cloud/onion',
+    listKey: 'services',
+    countNoun: 'requests',
+    inventory:
+      'Staff-fulfilled onion hosting requests for this account. A .onion hostname appears only after it is recorded.',
+    limits: `Up to ${MAX_OPEN_MAPPINGS} open mapping on Onion Hosting Starter. Live Tor reachability is not probed.`,
+    fallbackRuntimeTitle: onionAdapterFromProbe({ configured: false, reachable: false }).title,
+    fallbackRuntimeDetail: onionAdapterFromProbe({ configured: false, reachable: false }).detail,
+  },
+  {
     id: 'ai',
     title: 'AI Gateway',
     category: 'AI',
@@ -252,6 +268,8 @@ export const OVERVIEW_FORBIDDEN_CLAIMS: readonly RegExp[] = [
   /live global CDN/i,
   /Managed Kubernetes/i,
   /worldwide isolate/i,
+  /we operate the Tor network/i,
+  /anonymity SLA is live/i,
 ];
 
 export function unwrapOkPayload(json: unknown): Record<string, unknown> | null {
@@ -337,6 +355,15 @@ function extraFor(desk: PortalCloudDesk, payload: Record<string, unknown>, rows:
     const stats = asRecord(payload.stats);
     const pending = Number(stats?.pending);
     if (Number.isFinite(pending) && pending > 0) return `${pending} still provisioning`;
+  }
+  if (desk.id === 'onion') {
+    const stats = asRecord(payload.stats);
+    const recorded = Number(stats?.hostnameRecorded);
+    const pending = Number(stats?.pendingManual);
+    const bits: string[] = [];
+    if (Number.isFinite(recorded)) bits.push(`${recorded} hostnames recorded`);
+    if (Number.isFinite(pending) && pending > 0) bits.push(`${pending} waiting for staff`);
+    if (bits.length) return bits.join(' · ');
   }
   return rows.length === 0 ? 'Empty inventory' : null;
 }

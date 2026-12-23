@@ -18,8 +18,8 @@ function read(rel: string) {
 }
 
 describe('portal cloud overview honesty', () => {
-  it('lists the twelve shipped desks plus the usage explorer', () => {
-    expect(PORTAL_CLOUD_DESKS).toHaveLength(12);
+  it('lists the thirteen shipped desks plus the usage explorer', () => {
+    expect(PORTAL_CLOUD_DESKS).toHaveLength(13);
     expect(PORTAL_CLOUD_DESKS.map((desk) => desk.href)).toEqual([
       '/portal/cloud/storage',
       '/portal/cloud/database',
@@ -32,6 +32,7 @@ describe('portal cloud overview honesty', () => {
       '/portal/cloud/containers',
       '/portal/cloud/cdn',
       '/portal/cloud/waf',
+      '/portal/cloud/onion',
       '/portal/cloud/ai',
     ]);
     expect(PORTAL_USAGE_PATH).toBe('/portal/usage');
@@ -47,6 +48,8 @@ describe('portal cloud overview honesty', () => {
     expect(blob).toMatch(/not edge KV/i);
     expect(blob).toMatch(/hashed token/i);
     expect(blob).toMatch(/query runner stays unattached/i);
+    expect(blob).toMatch(/Staff-fulfilled onion hosting requests/i);
+    expect(blob).toMatch(/Live Tor reachability is not probed/i);
   });
 
   it('keeps the overview page aligned with shipped inventory desks', () => {

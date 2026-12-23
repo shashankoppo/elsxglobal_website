@@ -44,6 +44,7 @@ const DESK_ICONS: Record<PortalCloudDeskId, typeof Zap> = {
   containers: Server,
   cdn: Globe,
   waf: Shield,
+  onion: Lock,
   ai: Bot,
 };
 
@@ -122,7 +123,7 @@ export default function CloudOverviewPage() {
     <div className="space-y-4">
       <ConsolePageHeader
         title="Cloud overview"
-        description="Signed-in inventory desks for this account. Each card reads the matching desk API. Adapter or runtime status is copied from that desk. Empty inventory stays empty. A live global CDN, WAF fleet, isolate fabric, edge KV, tunnel map, queue broker, or container orchestrator is unpublished on this hub."
+        description="Signed-in inventory desks for this account. Each card reads the matching desk API. Adapter or runtime status is copied from that desk. Empty inventory stays empty. A live global CDN, WAF fleet, isolate fabric, edge KV, tunnel map, queue broker, container orchestrator, or Tor hidden-service fleet is unpublished on this hub."
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { label: 'Cloud' },
@@ -155,7 +156,7 @@ export default function CloudOverviewPage() {
           <p className="text-[12px] font-medium text-text-primary-v4">1. Open a desk</p>
           <p className="text-[11.5px] text-text-muted-v4 mt-1 leading-snug">
             Create buckets, zones, keys, workers, projects, queues, tunnels, namespaces, CDN or WAF
-            policies, and AI keys on the matching signed-in desk. Counts below are those stored rows.
+            policies, onion hosting requests, and AI keys on the matching signed-in desk. Counts below are those stored rows.
           </p>
         </div>
         <div className="rounded-md border border-hairline bg-ink-surface p-3">
@@ -292,6 +293,7 @@ export default function CloudOverviewPage() {
           <li>Live WAF blocking, hit counts, or a scrubbing network.</li>
           <li>A worldwide isolate deploy, Pages CDN preview, or edge KV replica map.</li>
           <li>A live queue broker, tunnel fleet map, or counted container orchestrator.</li>
+          <li>A live Tor network, generated .onion addresses, or an anonymity SLA.</li>
           <li>S3-compatible public storage unless the storage desk reports a configured object-store adapter.</li>
         </ul>
         <p className="text-[11.5px] text-text-muted-v4">

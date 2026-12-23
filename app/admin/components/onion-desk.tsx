@@ -9,6 +9,7 @@ import {
   type AdminOnionRequest,
 } from '@/lib/onion/fulfillment';
 import { ONION_STATUSES, type OnionInventoryStatus } from '@/lib/onion/inventory';
+import { staffOnionMailStatusLabel } from '@/lib/onion/notify';
 
 function adminApiError(payload: unknown, fallback: string) {
   if (!payload || typeof payload !== 'object') return fallback;
@@ -104,6 +105,27 @@ export function OnionDesk({ showToast }: { showToast: (t: 'success' | 'error', m
       await load();
     } catch {
       showToast('error', 'Onion request could not be updated.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resendMail = async () => {
+    if (!selected?.canResendMail) return;
+    setBusy(true);
+    try {
+      const res = await adminFetch('resend-onion-mail', { id: selected.id });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('error', adminApiError(json, 'Customer mail could not be resent.'));
+        return;
+      }
+      const data = (json as { data?: { message?: string; customerNotice?: { mail?: string } } }).data;
+      const mail = data?.customerNotice?.mail;
+      showToast(mail === 'sent' ? 'success' : 'error', data?.message || 'Customer mail was not sent.');
+      await load();
+    } catch {
+      showToast('error', 'Customer mail could not be resent.');
     } finally {
       setBusy(false);
     }
@@ -295,7 +317,32 @@ export function OnionDesk({ showToast }: { showToast: (t: 'success' | 'error', m
                     <dt className="text-text-muted-v4">Updated</dt>
                     <dd>{formatWhen(selected.updatedAt)}</dd>
                   </div>
+                  <div className="grid grid-cols-[7rem_1fr] gap-2">
+                    <dt className="text-text-muted-v4">Last notice</dt>
+                    <dd>{selected.lastNoticeTitle || 'No customer notice yet'}</dd>
+                  </div>
+                  <div className="grid grid-cols-[7rem_1fr] gap-2">
+                    <dt className="text-text-muted-v4">Last mail</dt>
+                    <dd>
+                      {staffOnionMailStatusLabel(selected.lastMailStatus)}
+                      {selected.lastMailDetail ? ` · ${selected.lastMailDetail}` : ''}
+                    </dd>
+                  </div>
+                  <div className="grid grid-cols-[7rem_1fr] gap-2">
+                    <dt className="text-text-muted-v4">Notice at</dt>
+                    <dd>{formatWhen(selected.lastNoticeAt || '')}</dd>
+                  </div>
                 </dl>
+                {selected.canResendMail ? (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={busy} className="console-btn" onClick={() => void resendMail()}>
+                      Resend mail
+                    </button>
+                    <p className="text-[11px] text-text-muted-v4 self-center">
+                      Retries the last customer mail only. If SMTP is unset, mail stays unavailable.
+                    </p>
+                  </div>
+                ) : null}
 
                 <form
                   className="border-t border-hairline pt-3 space-y-2"

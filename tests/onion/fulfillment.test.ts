@@ -147,8 +147,14 @@ describe('staff onion fulfillment', () => {
     expect(migration).toMatch(/onion hostname is recorded by staff/);
     expect(canPerformAdminAction('ops_admin', 'fulfill-onion-request')).toBe(true);
     expect(canPerformAdminAction('ops_admin', 'list-onion-requests')).toBe(true);
+    expect(canPerformAdminAction('ops_admin', 'resend-onion-mail')).toBe(true);
     expect(canPerformAdminAction('readonly_admin', 'list-onion-requests')).toBe(true);
     expect(canPerformAdminAction('readonly_admin', 'fulfill-onion-request')).toBe(false);
+    expect(canPerformAdminAction('readonly_admin', 'resend-onion-mail')).toBe(false);
     expect(canPerformAdminAction('support_admin', 'fulfill-onion-request')).toBe(false);
+    expect(canPerformAdminAction('support_admin', 'resend-onion-mail')).toBe(false);
+    expect(adminRoute).toMatch(/resend-onion-mail/);
+    expect(desk).toMatch(/Resend mail/);
+    expect(desk).toMatch(/Last mail/);
   });
 });

@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { planStaffOnionUpdate } from '@/lib/onion/fulfillment';
+import { applyOnionOutboxMailFallback, mapAdminOnionRequest, planStaffOnionUpdate } from '@/lib/onion/fulfillment';
 import {
   classifyMailAttempt,
   onionPortalHref,
   planOnionCustomerNotice,
+  resolveOnionNoticeForResend,
   staffOnionNoticeCopy,
+  staffOnionResendCopy,
 } from '@/lib/onion/notify';
 import { renderMail } from '@/lib/mail/templates';
 
@@ -165,5 +167,70 @@ describe('onion customer notify plan', () => {
     expect(read('lib/onion/notify.ts')).toMatch(/notifyUser/);
     expect(read('lib/onion/notify.ts')).toMatch(/emitMailEvent\('onion_request_update'/);
     expect(read('lib/onion/notify.ts')).not.toMatch(/createServiceClient\s*\(/);
+  });
+
+  it('keeps last mail status visible after reload and reconstructs a resend notice', () => {
+    const mapped = mapAdminOnionRequest({
+      id: '11111111-1111-4111-8111-111111111111',
+      user_id: '22222222-2222-4222-8222-222222222222',
+      name: 'Portal ingress',
+      onion_hostname: V3,
+      status: 'active',
+      last_customer_notice_kind: 'hostname_recorded',
+      last_customer_notice_title: 'Onion hostname recorded',
+      last_customer_notice_message: `Portal ingress: staff recorded ${V3} on this onion hosting request.`,
+      last_customer_notice_hostname: V3,
+      last_customer_mail_status: 'unavailable',
+      last_customer_mail_detail: 'Mail transport is not configured on the app service.',
+      last_customer_notice_at: '2026-12-24T00:00:00.000Z',
+    });
+    expect(mapped.lastMailStatus).toBe('unavailable');
+    expect(mapped.canResendMail).toBe(true);
+    expect(mapped.lastNoticeTitle).toBe('Onion hostname recorded');
+
+    const fallback = applyOnionOutboxMailFallback(
+      mapAdminOnionRequest({
+        id: '11111111-1111-4111-8111-111111111111',
+        user_id: '22222222-2222-4222-8222-222222222222',
+        name: 'Portal ingress',
+        onion_hostname: V3,
+        status: 'active',
+      }),
+      { status: 'skipped', last_error: 'Mail transport not configured', subject: 'Onion hostname recorded' },
+    );
+    expect(fallback.lastMailStatus).toBe('unavailable');
+    expect(fallback.lastMailStatus).not.toBe('sent');
+
+    const notice = resolveOnionNoticeForResend({
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Portal ingress',
+      onion_hostname: V3,
+      status: 'active',
+      last_customer_notice_kind: 'hostname_replaced',
+      last_customer_notice_title: 'Onion hostname updated',
+      last_customer_notice_message: `Portal ingress: staff replaced the recorded hostname with ${V3}.`,
+      last_customer_notice_hostname: V3,
+    });
+    expect(notice?.kind).toBe('hostname_replaced');
+    expect(notice?.hostname).toBe(V3);
+  });
+
+  it('does not report a fake sent state when resend transport is missing', () => {
+    expect(
+      staffOnionResendCopy({
+        mail: 'unavailable',
+        mailDetail: 'Mail transport is not configured on the app service.',
+      }),
+    ).toMatch(/unavailable/i);
+    expect(staffOnionResendCopy({ mail: 'unavailable', mailDetail: null })).not.toMatch(/resent/i);
+    expect(staffOnionResendCopy({ mail: 'sent', mailDetail: null })).toMatch(/resent/i);
+    const notifySrc = read('lib/onion/notify.ts');
+    expect(notifySrc).toMatch(/export async function resendOnionCustomerMail/);
+    const resendFn = notifySrc.slice(notifySrc.indexOf('export async function resendOnionCustomerMail'));
+    expect(resendFn).toMatch(/emitMailEvent\('onion_request_update'/);
+    expect(resendFn).not.toMatch(/notifyUser/);
+    expect(read('supabase/migrations/20261224180000_onion_customer_notice_mail.sql')).toMatch(
+      /last_customer_mail_status/,
+    );
   });
 });

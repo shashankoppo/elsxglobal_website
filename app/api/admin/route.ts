@@ -35,10 +35,21 @@ import { ok, err } from '@/lib/core/api-response';
 import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
 import {
   ONION_ADMIN_SELECT,
+  ONION_ADMIN_SELECT_CORE,
+  applyOnionOutboxMailFallback,
   mapAdminOnionRequest,
   planStaffOnionUpdate,
 } from '@/lib/onion/fulfillment';
-import { notifyAfterStaffOnionWrite, staffOnionNoticeCopy } from '@/lib/onion/notify';
+import {
+  notifyAfterStaffOnionWrite,
+  onionMailStatusPersistPatch,
+  onionNoticePersistPatch,
+  planOnionCustomerNotice,
+  resendOnionCustomerMail,
+  resolveOnionNoticeForResend,
+  staffOnionNoticeCopy,
+  staffOnionResendCopy,
+} from '@/lib/onion/notify';
 import { isUuid } from '@/lib/onion/inventory';
 import {
   isPostgrestUnavailable,
@@ -65,6 +76,12 @@ function isMissingRelationError(err: unknown): boolean {
     /Could not find the table|schema cache|relation .* does not exist|undefined_table/i.test(msg)
   );
 }
+
+function isMissingOnionNoticeColumn(err: unknown): boolean {
+  const msg = String((err as { message?: string })?.message || err || '');
+  return /last_customer_/i.test(msg) || /column .* does not exist/i.test(msg);
+}
+
 
 async function ensureSettingTable(table: string): Promise<void> {
   if (table === 'payment_settings') {
@@ -2684,11 +2701,20 @@ export async function POST(request: Request) {
     }
 
     if (action === 'list-onion-requests') {
-      const { data: rows, error } = await supabaseAdmin
+      let { data: rows, error } = await supabaseAdmin
         .from('onion_services')
         .select(ONION_ADMIN_SELECT)
         .order('created_at', { ascending: false })
         .limit(200);
+      if (error && isMissingOnionNoticeColumn(error)) {
+        const fallback = await supabaseAdmin
+          .from('onion_services')
+          .select(ONION_ADMIN_SELECT_CORE)
+          .order('created_at', { ascending: false })
+          .limit(200);
+        rows = fallback.data as typeof rows;
+        error = fallback.error;
+      }
       if (error) {
         return err('ONION_INVENTORY_FAILED', 'Onion hosting requests could not be loaded.', { status: 503 });
       }
@@ -2708,11 +2734,30 @@ export async function POST(request: Request) {
         }),
       );
 
-      return ok({
-        requests: (rows || []).map((row: Record<string, unknown>) =>
-          mapAdminOnionRequest(row, emails.get(String(row.user_id || '')) || ''),
-        ),
-      });
+      const requests = (rows || []).map((row: Record<string, unknown>) =>
+        mapAdminOnionRequest(row, emails.get(String(row.user_id || '')) || ''),
+      );
+      const missingMail = requests.filter((row) => !row.lastMailStatus).map((row) => row.id).filter(Boolean);
+      if (missingMail.length) {
+        const { data: outboxRows } = await supabaseAdmin
+          .from('mail_outbox')
+          .select('related_id, status, last_error, updated_at, subject')
+          .eq('related_type', 'onion')
+          .eq('template', 'onion_request_update')
+          .in('related_id', missingMail)
+          .order('updated_at', { ascending: false })
+          .limit(400);
+        const latest = new Map<string, Record<string, unknown>>();
+        for (const outbox of outboxRows || []) {
+          const relatedId = String((outbox as { related_id?: string }).related_id || '');
+          if (relatedId && !latest.has(relatedId)) latest.set(relatedId, outbox as Record<string, unknown>);
+        }
+        for (let i = 0; i < requests.length; i += 1) {
+          requests[i] = applyOnionOutboxMailFallback(requests[i], latest.get(requests[i].id) || null);
+        }
+      }
+
+      return ok({ requests });
     }
 
     if (action === 'list-storage-inventory') {
@@ -2813,11 +2858,20 @@ export async function POST(request: Request) {
       let onionBefore: Record<string, unknown> | null = null;
       let onionPlanned: ReturnType<typeof planStaffOnionUpdate> | null = null;
       if (resource === 'onion') {
-        const { data: current, error: currentError } = await supabaseAdmin
+        let { data: current, error: currentError } = await supabaseAdmin
           .from('onion_services')
           .select(ONION_ADMIN_SELECT)
           .eq('id', id)
           .maybeSingle();
+        if (currentError && isMissingOnionNoticeColumn(currentError)) {
+          const fallback = await supabaseAdmin
+            .from('onion_services')
+            .select(ONION_ADMIN_SELECT_CORE)
+            .eq('id', id)
+            .maybeSingle();
+          current = fallback.data as typeof current;
+          currentError = fallback.error;
+        }
         if (currentError) {
           return NextResponse.json({ error: 'Onion hosting request could not be loaded.' }, { status: 503 });
         }
@@ -2874,9 +2928,7 @@ export async function POST(request: Request) {
           } catch {
             /* email is optional for portal notice */
           }
-          await notifyAfterStaffOnionWrite({
-            userId: ownerId,
-            to,
+          const noticeInput = {
             requestId: String(id),
             requestName: String(onionRow?.name || onionBefore?.name || ''),
             previousHostname: onionBefore?.onion_hostname,
@@ -2885,7 +2937,19 @@ export async function POST(request: Request) {
             hostnameCleared: onionPlanned.hostnameCleared,
             statusChanged: onionPlanned.statusChanged,
             nextStatus: onionPlanned.status,
+          };
+          const notice = planOnionCustomerNotice(noticeInput);
+          const delivery = await notifyAfterStaffOnionWrite({
+            userId: ownerId,
+            to,
+            ...noticeInput,
           });
+          if (notice && delivery.planned) {
+            await supabaseAdmin
+              .from('onion_services')
+              .update(onionNoticePersistPatch(notice, delivery))
+              .eq('id', id);
+          }
         }
       }
       return NextResponse.json({ ok: true, data });
@@ -2896,11 +2960,20 @@ export async function POST(request: Request) {
       if (!isUuid(id)) {
         return err('BAD_REQUEST', 'Onion request id is required.', { status: 400 });
       }
-      const { data: current, error: currentError } = await supabaseAdmin
+      let { data: current, error: currentError } = await supabaseAdmin
         .from('onion_services')
         .select(ONION_ADMIN_SELECT)
         .eq('id', id)
         .maybeSingle();
+      if (currentError && isMissingOnionNoticeColumn(currentError)) {
+        const fallback = await supabaseAdmin
+          .from('onion_services')
+          .select(ONION_ADMIN_SELECT_CORE)
+          .eq('id', id)
+          .maybeSingle();
+        current = fallback.data as typeof current;
+        currentError = fallback.error;
+      }
       if (currentError) {
         return err('ONION_INVENTORY_FAILED', 'Onion hosting request could not be loaded.', { status: 503 });
       }
@@ -2917,7 +2990,7 @@ export async function POST(request: Request) {
         return err('BAD_REQUEST', planned.error, { status: 400 });
       }
 
-      const { data, error } = await supabaseAdmin
+      let { data, error } = await supabaseAdmin
         .from('onion_services')
         .update({
           status: planned.status,
@@ -2927,6 +3000,20 @@ export async function POST(request: Request) {
         .eq('id', id)
         .select(ONION_ADMIN_SELECT)
         .maybeSingle();
+      if ((error || !data) && error && isMissingOnionNoticeColumn(error)) {
+        const fallback = await supabaseAdmin
+          .from('onion_services')
+          .update({
+            status: planned.status,
+            onion_hostname: planned.onionHostname,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', id)
+          .select(ONION_ADMIN_SELECT_CORE)
+          .maybeSingle();
+        data = fallback.data as typeof data;
+        error = fallback.error;
+      }
       if (error || !data) {
         return err('ONION_UPDATE_FAILED', 'Onion hosting request could not be updated.', { status: 500 });
       }
@@ -2951,18 +3038,22 @@ export async function POST(request: Request) {
           /* email is optional for portal notice */
         }
       }
+      const noticeInput = {
+        requestId: id,
+        requestName: String((data as { name?: string }).name || (current as { name?: string }).name || ''),
+        previousHostname: (current as { onion_hostname?: unknown }).onion_hostname,
+        nextHostname: planned.onionHostname,
+        hostnameChanged: planned.hostnameChanged,
+        hostnameCleared: planned.hostnameCleared,
+        statusChanged: planned.statusChanged,
+        nextStatus: planned.status,
+      };
+      const plannedNotice = planOnionCustomerNotice(noticeInput);
       const customerNotice = ownerId
         ? await notifyAfterStaffOnionWrite({
             userId: ownerId,
             to,
-            requestId: id,
-            requestName: String((data as { name?: string }).name || (current as { name?: string }).name || ''),
-            previousHostname: (current as { onion_hostname?: unknown }).onion_hostname,
-            nextHostname: planned.onionHostname,
-            hostnameChanged: planned.hostnameChanged,
-            hostnameCleared: planned.hostnameCleared,
-            statusChanged: planned.statusChanged,
-            nextStatus: planned.status,
+            ...noticeInput,
           })
         : {
             planned: false,
@@ -2972,13 +3063,89 @@ export async function POST(request: Request) {
             mailDetail: null,
           };
 
+      let persisted: Record<string, unknown> = data as Record<string, unknown>;
+      if (plannedNotice && customerNotice.planned) {
+        const patch = onionNoticePersistPatch(plannedNotice, customerNotice);
+        const { error: persistError } = await supabaseAdmin.from('onion_services').update(patch).eq('id', id);
+        if (!persistError) persisted = { ...persisted, ...patch };
+      }
+
       return ok({
-        request: mapAdminOnionRequest(data as Record<string, unknown>),
+        request: mapAdminOnionRequest(persisted),
         message: customerNotice.planned
           ? staffOnionNoticeCopy(customerNotice)
           : planned.onionHostname
             ? 'Staff recorded the provisioned hostname and status for this onion request.'
             : 'Staff updated the onion request status. No hostname was generated.',
+        customerNotice,
+      });
+    }
+
+    if (action === 'resend-onion-mail') {
+      const id = String(payload.id || payload.serviceId || '');
+      if (!isUuid(id)) {
+        return err('BAD_REQUEST', 'Onion request id is required.', { status: 400 });
+      }
+      let { data: current, error: currentError } = await supabaseAdmin
+        .from('onion_services')
+        .select(ONION_ADMIN_SELECT)
+        .eq('id', id)
+        .maybeSingle();
+      if (currentError && isMissingOnionNoticeColumn(currentError)) {
+        const fallback = await supabaseAdmin
+          .from('onion_services')
+          .select(ONION_ADMIN_SELECT_CORE)
+          .eq('id', id)
+          .maybeSingle();
+        current = fallback.data as typeof current;
+        currentError = fallback.error;
+      }
+      if (currentError) {
+        return err('ONION_INVENTORY_FAILED', 'Onion hosting request could not be loaded.', { status: 503 });
+      }
+      if (!current) return err('NOT_FOUND', 'Onion hosting request not found.', { status: 404 });
+
+      const notice = resolveOnionNoticeForResend(current as Record<string, unknown>);
+      if (!notice) {
+        return err('BAD_REQUEST', 'No customer mail is waiting to be resent for this onion request.', { status: 400 });
+      }
+
+      const ownerId = String((current as { user_id?: string }).user_id || '');
+      let to = '';
+      if (ownerId) {
+        try {
+          const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+          to = owner?.user?.email || '';
+        } catch {
+          /* email lookup failure is reported as skipped mail */
+        }
+      }
+
+      const customerNotice = await resendOnionCustomerMail({
+        to,
+        requestId: id,
+        requestName: String((current as { name?: string }).name || ''),
+        notice,
+      });
+
+      const patch = {
+        ...onionNoticePersistPatch(notice, customerNotice),
+        ...onionMailStatusPersistPatch(customerNotice),
+      };
+      const { error: persistError } = await supabaseAdmin.from('onion_services').update(patch).eq('id', id);
+      const persisted = persistError
+        ? (current as Record<string, unknown>)
+        : { ...(current as Record<string, unknown>), ...patch };
+
+      await logActivity('onion_mail_resend', `Resent onion customer mail for ${id}`, {
+        id,
+        mail: customerNotice.mail,
+        mailed: customerNotice.mailed,
+      });
+
+      return ok({
+        request: mapAdminOnionRequest(persisted),
+        message: staffOnionResendCopy(customerNotice),
         customerNotice,
       });
     }

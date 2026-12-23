@@ -13,9 +13,20 @@ import {
   sanitizeRecordedHostname,
   type OnionInventoryStatus,
 } from '@/lib/onion/inventory';
+import {
+  classifyOutboxMailStatus,
+  isOnionMailStatus,
+  isOnionNoticeKind,
+  resolveOnionNoticeForResend,
+  type OnionMailStatus,
+  type OnionNoticeKind,
+} from '@/lib/onion/notify';
+
+export const ONION_ADMIN_SELECT_CORE =
+  'id, user_id, name, onion_hostname, target_service_id, status, provider, created_at, updated_at';
 
 export const ONION_ADMIN_SELECT =
-  'id, user_id, name, onion_hostname, target_service_id, status, provider, created_at, updated_at';
+  `${ONION_ADMIN_SELECT_CORE}, last_customer_notice_kind, last_customer_notice_title, last_customer_notice_message, last_customer_notice_hostname, last_customer_mail_status, last_customer_mail_detail, last_customer_notice_at`;
 
 export type AdminOnionRequest = {
   id: string;
@@ -30,6 +41,12 @@ export type AdminOnionRequest = {
   provider: string;
   createdAt: string;
   updatedAt: string;
+  lastNoticeKind: OnionNoticeKind | null;
+  lastNoticeTitle: string | null;
+  lastMailStatus: OnionMailStatus | null;
+  lastMailDetail: string | null;
+  lastNoticeAt: string | null;
+  canResendMail: boolean;
 };
 
 const CONSOLE_STATUS_ALIASES: Record<string, OnionInventoryStatus> = {
@@ -140,7 +157,14 @@ export function mapAdminOnionRequest(
   const hostnameValid = isOnionHostname(hostname);
   const target = row.target_service_id ? String(row.target_service_id) : '';
   const status = inventoryStatus(row.status);
-  return {
+  const lastNoticeKind = isOnionNoticeKind(row.last_customer_notice_kind)
+    ? row.last_customer_notice_kind
+    : null;
+  const lastMailStatus = isOnionMailStatus(row.last_customer_mail_status)
+    ? row.last_customer_mail_status
+    : null;
+  const lastNoticeTitle = String(row.last_customer_notice_title || '').trim() || null;
+  const mapped: AdminOnionRequest = {
     id: String(row.id || ''),
     userId: String(row.user_id || ''),
     ownerEmail: ownerEmail || '',
@@ -153,6 +177,30 @@ export function mapAdminOnionRequest(
     provider: String(row.provider || 'tor-onion'),
     createdAt: String(row.created_at || ''),
     updatedAt: String(row.updated_at || ''),
+    lastNoticeKind,
+    lastNoticeTitle,
+    lastMailStatus,
+    lastMailDetail: String(row.last_customer_mail_detail || '').trim() || null,
+    lastNoticeAt: String(row.last_customer_notice_at || '').trim() || null,
+    canResendMail: false,
+  };
+  mapped.canResendMail = Boolean(resolveOnionNoticeForResend(row));
+  return mapped;
+}
+
+export function applyOnionOutboxMailFallback(
+  request: AdminOnionRequest,
+  outbox: { status?: unknown; last_error?: unknown; updated_at?: unknown; subject?: unknown } | null,
+): AdminOnionRequest {
+  if (request.lastMailStatus || !outbox) return request;
+  const classified = classifyOutboxMailStatus(outbox.status, outbox.last_error);
+  return {
+    ...request,
+    lastMailStatus: classified.mail,
+    lastMailDetail: classified.mailDetail,
+    lastNoticeAt: request.lastNoticeAt || String(outbox.updated_at || '') || null,
+    lastNoticeTitle: request.lastNoticeTitle || String(outbox.subject || '').trim() || null,
+    canResendMail: request.canResendMail || classified.mail !== 'not_attempted',
   };
 }
 
@@ -169,6 +217,8 @@ export function onionRequestMatchesQuery(row: AdminOnionRequest, query: string):
     row.status,
     row.statusLabel,
     row.provider,
+    row.lastMailStatus,
+    row.lastNoticeTitle,
   ]
     .filter(Boolean)
     .join(' ')

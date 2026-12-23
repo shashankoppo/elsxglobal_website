@@ -50,6 +50,18 @@ describe('admin onion fulfillment auth', () => {
       }),
     );
     expect(fulfill.status).toBe(401);
+
+    const resend = await POST(
+      new Request('http://localhost/api/admin', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'resend-onion-mail',
+          id: '11111111-1111-4111-8111-111111111111',
+        }),
+      }),
+    );
+    expect(resend.status).toBe(401);
   });
 
   it('rejects a signed-in customer with 403', async () => {
@@ -78,5 +90,17 @@ describe('admin onion fulfillment auth', () => {
       }),
     );
     expect(res.status).toBe(403);
+
+    const resend = await POST(
+      new Request('http://localhost/api/admin', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'resend-onion-mail',
+          id: '11111111-1111-4111-8111-111111111111',
+        }),
+      }),
+    );
+    expect(resend.status).toBe(403);
   });
 });

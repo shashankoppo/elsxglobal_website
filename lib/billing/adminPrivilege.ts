@@ -223,6 +223,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'upsert-platform-subdomain': 'admin.cloud.write',
   'update-cloud-resource': 'admin.cloud.write',
   'fulfill-onion-request': 'admin.cloud.write',
+  'resend-onion-mail': 'admin.cloud.write',
   'delete-cloud-resource': 'admin.cloud.write',
   'update-service': 'admin.services.write',
   'get-payment-settings': 'admin.payment_settings',

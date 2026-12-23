@@ -27,7 +27,7 @@ export type Tab =
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
   | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'quotes' | 'marketplace' | 'opensource' | 'deal-rooms' | 'apps' | 'referrals' | 'retainers' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
   | 'hosting-power' | 'orchestration' | 'usage' | 'cdn' | 'waf' | 'onion'
-  | 'staff' | 'macros' | 'credit-notes' | 'brand';
+    | 'staff' | 'macros' | 'credit-notes' | 'brand' | 'sync';
 
 interface AdminInfo { email: string; name: string; }
 
@@ -48,6 +48,7 @@ export const statusColors: Record<string, string> = {
 const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   overview: LayoutDashboard,
   apps: Package,
+  sync: RefreshCw,
   referrals: Tag,
   backend: LayoutDashboard,
   orders: CreditCard,

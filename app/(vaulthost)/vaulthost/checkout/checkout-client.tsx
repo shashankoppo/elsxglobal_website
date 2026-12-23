@@ -21,6 +21,7 @@ import {
   type MonthlyTermMonths,
 } from '@/lib/billing/pricingMath';
 import { CONTACT } from '@/lib/contact';
+import { getPlan, isBetaPurchasablePlan } from '@/lib/platform/plan-registry';
 
 interface Plan {
   id: string;
@@ -90,6 +91,20 @@ export function CheckoutClient() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [purchasesPaused, setPurchasesPaused] = useState(false);
+  const [betaAcknowledged, setBetaAcknowledged] = useState(false);
+  const planIsBeta = Boolean(planId && isBetaPurchasablePlan(planId));
+  const registryPlan = planId && planId !== 'custom' ? getPlan(planId) : undefined;
+  const computeCategories = new Set([
+    'shared_hosting',
+    'vps',
+    'cloud_vps',
+    'wordpress',
+    'dedicated',
+    'reseller',
+    'email_hosting',
+  ]);
+  const needsServerConfig =
+    planId === 'custom' || !registryPlan || computeCategories.has(registryPlan.category);
   const [user, setUser] = useState<any>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [paidByRazorpay, setPaidByRazorpay] = useState(false);
@@ -296,6 +311,10 @@ export function CheckoutClient() {
       return null;
     }
     if (!plan) return null;
+    if (planIsBeta && !betaAcknowledged) {
+      setError('Confirm the beta control-plane scope before paying.');
+      return null;
+    }
     const supabase = createClient();
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
@@ -333,7 +352,18 @@ export function CheckoutClient() {
           renewal_service_id: searchParams.get('renewal') || null,
           custom_vcpu: plan.id === 'custom' ? Number(searchParams.get('vcpu') || 4) : undefined,
           custom_ram: plan.id === 'custom' ? Number(searchParams.get('ram') || 8) : undefined,
-          custom_storage: plan.id === 'custom' ? Number(searchParams.get('storage') || 100) : undefined
+          custom_storage: plan.id === 'custom' ? Number(searchParams.get('storage') || 100) : undefined,
+          betaAcknowledged: planIsBeta ? betaAcknowledged : false,
+          reseller_slug:
+            searchParams.get('reseller') ||
+            (typeof document !== 'undefined'
+              ? decodeURIComponent(
+                  document.cookie
+                    .split('; ')
+                    .find((c) => c.startsWith('vh_reseller_slug='))
+                    ?.split('=')[1] || ''
+                ) || null
+              : null),
         })
       });
 
@@ -554,6 +584,27 @@ export function CheckoutClient() {
         </div>
       )}
 
+      {planIsBeta && (
+        <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-text-secondary-v4">
+          <p className="font-medium text-text-primary-v4 mb-2">
+            Beta SKU{registryPlan?.name ? `: ${registryPlan.name}` : ''}
+          </p>
+          <p className="mb-3">
+            {registryPlan?.short_description ||
+              'This product is a paid control plane. Live global fleet push is not included until the adapter is online.'}
+          </p>
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={betaAcknowledged}
+              onChange={(e) => setBetaAcknowledged(e.target.checked)}
+            />
+            <span>I understand this is a beta control-plane purchase, not a live global CDN/WAF/AI fleet.</span>
+          </label>
+        </div>
+      )}
+
       <div className="grid lg:grid-cols-[1fr_380px] gap-8">
         {/* Left column: Auth + Payment */}
         <div className="space-y-6">
@@ -587,7 +638,7 @@ export function CheckoutClient() {
           <div className="liquid-glass-card rounded-2xl p-6">
             <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs">2</span>
-              Domain & Server Configuration
+              {needsServerConfig ? 'Domain & Server Configuration' : 'Origin / domain'}
             </h2>
             <div className="space-y-5">
               <div className={math.isFixedAnnualProduct ? '' : 'grid sm:grid-cols-2 gap-4'}>
@@ -604,7 +655,7 @@ export function CheckoutClient() {
                     />
                   </div>
                 </div>
-                {!math.isFixedAnnualProduct && (
+                {!math.isFixedAnnualProduct && needsServerConfig && (
                   <div>
                     <label className="text-sm font-medium mb-1.5 block">Server Hostname <span className="text-xs text-muted-foreground font-normal">(optional)</span></label>
                     <input
@@ -618,7 +669,7 @@ export function CheckoutClient() {
                 )}
               </div>
 
-              {!math.isFixedAnnualProduct && (
+              {!math.isFixedAnnualProduct && needsServerConfig && (
                 <>
                   <div>
                     <label className="text-sm font-medium mb-2 block">Operating System</label>
@@ -689,7 +740,11 @@ export function CheckoutClient() {
                       </Link>
                     </p>
                   </div>
+                </>
+              )}
 
+              {!math.isFixedAnnualProduct && (
+                <>
                   <div>
                     <label className="text-sm font-medium mb-2 block">Billing country</label>
                     <select
@@ -910,7 +965,7 @@ export function CheckoutClient() {
               <button
                 type="button"
                 onClick={handlePaymentSubmit}
-                disabled={submitting || purchasesPaused}
+                disabled={submitting || purchasesPaused || (planIsBeta && !betaAcknowledged)}
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-good text-black font-semibold disabled:opacity-50"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
@@ -925,6 +980,7 @@ export function CheckoutClient() {
                   methodsLoading ||
                   !paymentMethod ||
                   submitting ||
+                  (planIsBeta && !betaAcknowledged) ||
                   ((paymentMethod === 'upi_manual' || paymentMethod === 'bank_transfer') && !proofUrl)
                 }
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50"

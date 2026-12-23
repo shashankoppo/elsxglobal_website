@@ -14,6 +14,8 @@ export default function robots(): MetadataRoute.Robots {
     '/login',
     '/signup',
     '/checkout/',
+    '/reseller/',
+    '/r/',
   ]
 
   return {
@@ -25,22 +27,22 @@ export default function robots(): MetadataRoute.Robots {
       },
       {
         userAgent: 'GPTBot',
-        allow: ['/', '/llms.txt', '/vaulthost/', '/about', '/contact', '/docs'],
+        allow: ['/', '/llms.txt', '/vaulthost/', '/about', '/contact', '/docs', '/sops', '/manuals', '/services'],
         disallow: disallowPrivate,
       },
       {
         userAgent: 'Google-Extended',
-        allow: ['/', '/llms.txt', '/vaulthost/'],
+        allow: ['/', '/llms.txt', '/vaulthost/', '/docs', '/sops', '/manuals', '/services'],
         disallow: disallowPrivate,
       },
       {
         userAgent: 'ClaudeBot',
-        allow: ['/', '/llms.txt', '/vaulthost/', '/docs'],
+        allow: ['/', '/llms.txt', '/vaulthost/', '/docs', '/sops', '/manuals', '/services'],
         disallow: disallowPrivate,
       },
       {
         userAgent: 'PerplexityBot',
-        allow: ['/', '/llms.txt'],
+        allow: ['/', '/llms.txt', '/sops', '/manuals', '/docs', '/services', '/vaulthost/'],
         disallow: disallowPrivate,
       },
     ],

@@ -20,7 +20,7 @@ Stack: Coolify + Docker Compose on a single host (see `OPERATIONS.md`, `AGENTS.m
 | Surface | URL path |
 |---|---|
 | App health | `GET /api/health` |
-| Public status | `/status` · `GET /api/status` |
+| Public status | `/vaulthost/status` · `GET /api/status` (`/status` redirects) |
 | Admin overview | `/admin/overview/` |
 | Action Gateway approvals | `/admin/approval-queue/` |
 | Action Gateway audit | `/admin/actions/` |

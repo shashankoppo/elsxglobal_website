@@ -69,15 +69,18 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
   {
     id: 'reseller',
     name: 'Reseller',
-    description: 'Wholesale console, ledger, brand kit',
+    description: 'Reseller office, public storefront, ledger, brand kit',
     category: 'channel',
     maturity: 'ga',
     defaultEnabled: true,
-    portalNav: [{ href: '/portal/reseller', label: 'Reseller console', persona: 'reseller' }],
+    portalNav: [
+      { href: '/reseller', label: 'Reseller office', persona: 'reseller' },
+      { href: '/portal/reseller', label: 'Reseller console', persona: 'reseller' },
+    ],
     adminNav: [{ href: '/admin/partners/', label: 'Partners / Resellers' }],
     apiPrefixes: ['/api/reseller', '/api/v1/reseller'],
     planCategories: ['reseller'],
-    manageHref: '/portal/reseller',
+    manageHref: '/reseller',
   },
   {
     id: 'partners',
@@ -97,7 +100,7 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
   {
     id: 'marketplace',
     name: 'Modules',
-    description: 'Catalog entitlements (enable module — not package download)',
+    description: 'Catalog entitlements plus downloadable first-party module kits',
     category: 'commerce',
     maturity: 'ga',
     defaultEnabled: true,

@@ -41,11 +41,19 @@ export default function PortalManagePage() {
         <div>
           <h1 className="text-xl font-semibold">Management directory</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            API-first index of platform apps staff can toggle. For catalog entitlements use{' '}
+            Management directory for enabled apps. Download packs from{' '}
+            <Link href="/portal/downloads" className="text-signal underline">
+              Downloads
+            </Link>
+            , enable entitlements in{' '}
             <Link href="/portal/marketplace" className="text-signal underline">
               Modules
             </Link>
-            ; maturity badges match the App Store honesty rules.
+            , and open the{' '}
+            <Link href="/reseller/" className="text-signal underline">
+              reseller office
+            </Link>{' '}
+            for channel operations.
           </p>
         </div>
         {error && <p className="text-sm text-red-500">{error}</p>}

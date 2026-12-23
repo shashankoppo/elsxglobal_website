@@ -11,6 +11,7 @@ import { VaultHostLogo } from '@/components/ui/logo';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { NavAuthCta } from '@/components/navigation/nav-auth-cta';
 import { VAULTHOST_MENU } from '@/lib/nav-config';
+import { LiveStatusChip } from '@/components/navigation/live-status-chip';
 
 export function VaultHostNavbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -177,9 +178,8 @@ export function VaultHostNavbar() {
 
           {/* Right side */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-chip border border-good/20 bg-good/5">
-              <span className="v4-live-dot" />
-              <span className="v4-readout text-[10px] text-good uppercase tracking-widest">Operational</span>
+            <div className="hidden sm:block">
+              <LiveStatusChip compact />
             </div>
             <ThemeToggle />
             <NavAuthCta variant="desktop" />

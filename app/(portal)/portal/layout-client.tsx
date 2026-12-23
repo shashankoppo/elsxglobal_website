@@ -43,6 +43,8 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/portal/lifecycle': Shield,
   '/vaulthost/kb': Mail,
   '/portal/marketplace': Layers,
+  '/portal/downloads': Layers,
+  '/reseller': Handshake,
   '/portal/referrals': Handshake,
   '/portal/deal-room': Shield,
   '/portal/partners': Handshake,

@@ -89,7 +89,7 @@ export function EnterpriseFooterV4() {
     { label: 'Edge Workers', href: '/vaulthost/workers' },
     { label: 'Object Storage (R2)', href: '/vaulthost/storage' },
     { label: 'Edge SQL (D1)', href: '/vaulthost/database' },
-    { label: 'Fastest DNS', href: '/vaulthost/dns' },
+    { label: 'VaultDNS', href: '/vaulthost/dns' },
     { label: 'AI Gateway', href: '/vaulthost/ai-gateway' },
     { label: 'Zero Trust & WAF', href: '/vaulthost/zero-trust' },
     { label: 'All Cloud Products', href: '/vaulthost' },

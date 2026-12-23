@@ -32,16 +32,22 @@ export interface ResellerAccount {
   brand_primary_color?: string | null;
   brand_tagline?: string | null;
   brand_website_url?: string | null;
+  storefront_slug?: string | null;
 }
 
 const RESELLER_SELECT =
-  'id, user_id, company_name, margin_percent, credit_limit_paise, credit_used_paise, commission_payable_paise, balance_paise, status, jurisdiction, gst_number, tax_id, settlement_mode, allow_commission_offset, brand_logo_url, brand_support_email, brand_primary_color, brand_tagline, brand_website_url';
+  'id, user_id, company_name, margin_percent, credit_limit_paise, credit_used_paise, commission_payable_paise, balance_paise, status, jurisdiction, gst_number, tax_id, settlement_mode, allow_commission_offset, brand_logo_url, brand_support_email, brand_primary_color, brand_tagline, brand_website_url, storefront_slug';
 
 export async function getResellerByUserId(
   admin: SupabaseClient,
   userId: string
 ): Promise<ResellerAccount | null> {
-  const { data } = await admin.from('resellers').select(RESELLER_SELECT).eq('user_id', userId).maybeSingle();
+  const { data, error } = await admin.from('resellers').select(RESELLER_SELECT).eq('user_id', userId).maybeSingle();
+  if (error && /storefront_slug/i.test(error.message || '')) {
+    const fallback = RESELLER_SELECT.replace(', storefront_slug', '');
+    const retry = await admin.from('resellers').select(fallback).eq('user_id', userId).maybeSingle();
+    return (retry.data as ResellerAccount | null) ?? null;
+  }
   return (data as ResellerAccount | null) ?? null;
 }
 
@@ -49,7 +55,12 @@ export async function getResellerById(
   admin: SupabaseClient,
   resellerId: string
 ): Promise<ResellerAccount | null> {
-  const { data } = await admin.from('resellers').select(RESELLER_SELECT).eq('id', resellerId).maybeSingle();
+  const { data, error } = await admin.from('resellers').select(RESELLER_SELECT).eq('id', resellerId).maybeSingle();
+  if (error && /storefront_slug/i.test(error.message || '')) {
+    const fallback = RESELLER_SELECT.replace(', storefront_slug', '');
+    const retry = await admin.from('resellers').select(fallback).eq('id', resellerId).maybeSingle();
+    return (retry.data as ResellerAccount | null) ?? null;
+  }
   return (data as ResellerAccount | null) ?? null;
 }
 
@@ -129,6 +140,14 @@ export async function createInvite(
 }
 
 export async function getConsoleSnapshot(admin: SupabaseClient, reseller: ResellerAccount) {
+  const { ensureStorefrontSlug } = await import('./storefront');
+  let storefrontSlug = reseller.storefront_slug || null;
+  try {
+    storefrontSlug = await ensureStorefrontSlug(admin, reseller);
+    reseller = { ...reseller, storefront_slug: storefrontSlug };
+  } catch {
+    storefrontSlug = reseller.storefront_slug || null;
+  }
   const { data: links } = await admin
     .from('reseller_customers')
     .select('id, customer_user_id, organization_id, created_at')
@@ -235,6 +254,11 @@ export async function getConsoleSnapshot(admin: SupabaseClient, reseller: Resell
       brand_primary_color: reseller.brand_primary_color || null,
       brand_tagline: reseller.brand_tagline || null,
       brand_website_url: reseller.brand_website_url || null,
+    },
+    storefront: {
+      slug: storefrontSlug,
+      href: storefrontSlug ? `/r/${storefrontSlug}/` : null,
+      officeHref: '/reseller/',
     },
     webhooks: {
       endpoints: webhookEndpoints,

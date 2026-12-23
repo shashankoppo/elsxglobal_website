@@ -51,6 +51,38 @@ async function main() {
     if (body.auth?.status !== 'connected') throw new Error(`auth=${body.auth?.status}`);
   });
 
+  await check('GET /api/status is live and not a hairpin outage while health is up', async () => {
+    const health = await fetchNoRedirect('/api/health');
+    const res = await fetchNoRedirect('/api/status');
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+    const body = await res.json();
+    if (body.provenance !== 'live') throw new Error(`provenance=${body.provenance}`);
+    if (!Array.isArray(body.components) || body.components.length < 4) {
+      throw new Error('status components missing');
+    }
+    const app = body.components.find((c) => c.id === 'app-health');
+    if (health.status === 200 && app?.status === 'outage') {
+      throw new Error(`status app-health=${app.status} detail=${app.detail} while /api/health is 200`);
+    }
+    if (health.status === 200 && body.overall === 'outage') {
+      throw new Error(`overall=outage while /api/health is 200`);
+    }
+  });
+
+  await check('GET /vaulthost/status returns 200', async () => {
+    const res = await fetchNoRedirect('/vaulthost/status');
+    if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+  });
+
+  await check('GET /status redirects to /vaulthost/status', async () => {
+    const res = await fetchNoRedirect('/status');
+    const loc = res.headers.get('location') || '';
+    if (![301, 302, 307, 308].includes(res.status)) throw new Error(`HTTP ${res.status}`);
+    if (!/\/vaulthost\/status\/?/.test(loc) && !loc.endsWith('/vaulthost/status')) {
+      throw new Error(`location=${loc}`);
+    }
+  });
+
   await check('GET /api/health schema ready (critical tables + claim fn)', async () => {
     const res = await fetchNoRedirect('/api/health');
     if (res.status !== 200) throw new Error(`HTTP ${res.status}`);

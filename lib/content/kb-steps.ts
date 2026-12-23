@@ -13,6 +13,16 @@ const NOT_SELF_SERVE = (what: string): KbStepGuide['steps'] => [
 
 export const KB_STEP_GUIDES: KbStepGuide[] = [
   {
+    slug: 'create-vaulthost-account',
+    problem: 'Visitors need the live signup and checkout path, not a sales-only form.',
+    steps: [
+      'Open /portal/signup and create the account with email and password.',
+      'Sign in at /portal/login.',
+      'Open /vaulthost/pricing and choose a published plan. Checkout starts at /vaulthost/checkout?plan=<plan-id>.',
+      'Pay with Razorpay. Staff deliver the server after payment is recorded. Then open /portal/services.',
+    ],
+  },
+  {
     slug: 'vaultanalytics-first-party',
     problem: 'Customers need product analytics without sending data to Mixpanel (a competitor) or inventing dashboards.',
     steps: [
@@ -79,15 +89,15 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
   {
     slug: 'marketplace-enable-modules',
     problem:
-      'Customers confuse the App Store with a software download market, and confuse it with One-click panel stacks on a bought VPS.',
+      'Customers confuse module kits, account entitlements, and One-click panel stacks on a bought VPS.',
     steps: [
-      'Sign in at /portal and open Modules (App Store). The subtitle states entitlements — not package downloads.',
+      'Open /vaulthost/downloads or Portal → Downloads for the TypeScript SDK, OpenAPI, app packs, and module kits.',
+      'Sign in at /portal and open Modules (App Store). Enable grants the account entitlement after any required plan purchase.',
       'Read the maturity badge on each listing: GA (production-ready), Beta, Alpha, or Roadmap. Roadmap shows Coming soon and cannot be enabled.',
-      'Click Enable module. POST /api/marketplace/installs upserts marketplace_installs for your user. Paid listings require a matching plan entitlement first (402 + checkout hint).',
-      'Enabled modules list on the same page with Open / Disable. Disable sets status=uninstalled (entitlement removed; no package cleanup on a VPS).',
-      'Success means the module is enabled on the account. It does not place WordPress/n8n on a server — that path is Portal → Queue panel stack (SSH command on a service you already own).',
-      'Filter by category chips; open Details for description and install_kind. Staff sync seeds from Admin → Marketplace. Private offers stay quote-backed.',
-      'Guides: /vaulthost/kb/marketplace-enable-modules. Do not market planetary app marketplaces that are not in the catalog.',
+      'Click Download kit for the ZIP (module.json + INSTALL.md), then Enable module. POST /api/marketplace/installs upserts marketplace_installs for your user. Paid listings require a matching plan entitlement first (402 + checkout hint).',
+      'Enabled modules list on the same page with Open / Disable. Disable sets status=uninstalled (entitlement removed).',
+      'Queue panel stack remains the SSH path on a service you already own. Module kits do not place WordPress/n8n on a server.',
+      'Staff sync apps from Admin → Catalog sync or Admin → Platform apps. Reseller catalogs and public /r/[slug] storefronts read the same plan registry.',
     ],
   },
   {

@@ -1,14 +1,13 @@
 import type { Metadata } from 'next';
-import { createMetadata } from '@/lib/seo';
+import { ServiceSeo, metadataForServicePath } from '@/lib/seo/service-page';
 
-export const metadata: Metadata = createMetadata({
-  title: 'Platform Status — VaultHost',
-  description: 'Live VaultHost platform status from deployment probes — app health, auth, database, and API contract checks.',
-  keywords: ['VaultHost status', 'cloud status India', 'hosting uptime'],
-  canonical: 'https://elsxglobal.com/vaulthost/status/',
-  robots: { index: true, follow: true },
-});
+export const metadata: Metadata = metadataForServicePath('/vaulthost/status');
 
-export default function StatusLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <ServiceSeo path="/vaulthost/status" />
+      {children}
+    </>
+  );
 }

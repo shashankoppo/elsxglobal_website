@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
+import { ProductPricingSection } from '@/components/hosting/ProductPricingSection';
 import { ArrowRight, MapPin } from 'lucide-react';
 
 export default function VaultEdgePage() {
@@ -27,14 +28,21 @@ export default function VaultEdgePage() {
           <PanelCard className="p-8">
             <h2 className="text-xl font-semibold text-text-primary-v4">What you can buy</h2>
             <p className="text-text-secondary-v4 mt-3 text-sm leading-relaxed">
-              Published prices live in the plan catalog. A server region chosen at checkout is a label on the order, not a latency measurement.
+              VaultCDN Starter and Pro are beta control-plane SKUs. Checkout asks you to confirm that live Anycast push is manual until the adapter is online.
             </p>
-            <Link href="/vaulthost/pricing" className="inline-flex items-center gap-2 mt-5 text-sm text-signal">
-              Open pricing <ArrowRight className="h-4 w-4" />
+            <Link href="/vaulthost/checkout?plan=cdn-starter" className="inline-flex items-center gap-2 mt-5 text-sm text-signal">
+              Checkout CDN Starter <ArrowRight className="h-4 w-4" />
             </Link>
           </PanelCard>
         </div>
       </section>
+
+      <ProductPricingSection
+        productId="cdn"
+        title="VaultCDN beta pricing"
+        subtitle="INR billing from the plan registry. These SKUs sell the policy console, not a published PoP fleet."
+        hideComparison
+      />
     </div>
   );
 }

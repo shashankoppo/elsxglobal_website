@@ -132,6 +132,11 @@ export function ProductPricingSection({
                   }`}
                 >
                   {tier.name}
+                  {registryPlan?.maturity === 'beta' || registryPlan?.maturity === 'alpha' ? (
+                    <span className="ml-2 inline-flex rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] tracking-wider text-amber-400">
+                      {registryPlan.maturity}
+                    </span>
+                  ) : null}
                 </div>
 
                 <div className="text-4xl font-bold text-text-primary-v4 mb-1">

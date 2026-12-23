@@ -13,7 +13,7 @@ let cachedLive: { at: number; ids: string[] } | null = null;
 /** Longer cache — avoid /models on every cold turn. */
 const CACHE_MS = Math.max(60_000, Number(process.env.AGENT_MODEL_CACHE_MS || 300_000) || 300_000);
 /** Chat hot path only tries a few models so timeouts don't stack. */
-const MAX_CHAT_ATTEMPTS = Math.max(1, Math.min(4, Number(process.env.AGENT_MODEL_ATTEMPTS || 2) || 2));
+const MAX_CHAT_ATTEMPTS = Math.max(1, Math.min(6, Number(process.env.AGENT_MODEL_ATTEMPTS || 4) || 4));
 
 export function isLikelyChatModel(modelId: string): boolean {
   const id = String(modelId || '').trim();
@@ -64,28 +64,26 @@ export async function resolveLiveModelPool(preferred?: string): Promise<string[]
     live = cachedLive.ids;
   } else {
     const fromDb = await loadInventoryFromDb();
-    if (fromDb.length) {
-      live = fromDb.slice(0, 12);
-      cachedLive = { at: Date.now(), ids: live };
-    } else {
-      try {
-        const client = new LiteLLMClient();
-        const res = await client.listModels();
-        if (res.success && Array.isArray(res.data) && res.data.length) {
-          live = rankChatModels(
-            res.data
-              .map((m) => String(m.id || '').trim())
-              .filter(isLikelyChatModel)
-          ).slice(0, 12);
-          cachedLive = { at: Date.now(), ids: live };
-        }
-      } catch (e: unknown) {
-        console.warn(
-          '[agent.model-pool] live discovery failed',
-          e instanceof Error ? e.message.slice(0, 160) : e
+    let fromLive: string[] = [];
+    try {
+      const client = new LiteLLMClient();
+      const res = await client.listModels();
+      if (res.success && Array.isArray(res.data) && res.data.length) {
+        fromLive = rankChatModels(
+          res.data
+            .map((m) => String(m.id || '').trim())
+            .filter(isLikelyChatModel)
         );
       }
+    } catch (e: unknown) {
+      console.warn(
+        '[agent.model-pool] live discovery failed',
+        e instanceof Error ? e.message.slice(0, 160) : e
+      );
     }
+    // Prefer ids that exist on the live proxy. DB inventory is a hint, not a shadow.
+    live = rankChatModels([...new Set([...fromLive, ...fromDb])]).slice(0, 12);
+    if (live.length) cachedLive = { at: Date.now(), ids: live };
   }
 
   const fallback = [...AGENT_MODEL_POOL];

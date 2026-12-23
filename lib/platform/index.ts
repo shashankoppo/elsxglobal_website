@@ -46,6 +46,7 @@ export {
   getPlan,
   getActivePlans,
   validatePlanForOrder,
+  isBetaPurchasablePlan,
   paiseToRupees,
   rupeesToPaise,
   planToLegacyShape,

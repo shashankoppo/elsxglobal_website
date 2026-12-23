@@ -6,6 +6,7 @@ import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { buildMetadata } from '@/lib/metadata';
+import { OFFICE_REGISTRY } from '@/lib/locations/registry';
 import {
   services as seoServices,
   industries as seoIndustries,
@@ -318,11 +319,17 @@ export function generateMetadata({ params }: { params: { slug: string[] } }): Me
     notFound();
   }
 
+  const locationId = key.startsWith('locations/') ? key.slice('locations/'.length) : '';
+  const unpublishedLocation = Boolean(locationId) && !OFFICE_REGISTRY[locationId];
+
   return buildMetadata({
     title: entry.metaTitle,
-    description: entry.description,
+    description: unpublishedLocation
+      ? `${entry.description} This city is a service coverage note, not a published office.`
+      : entry.description,
     path: `/${key}`,
     keywords: entry.keywords,
+    noIndex: unpublishedLocation,
   });
 }
 

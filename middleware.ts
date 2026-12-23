@@ -230,6 +230,13 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  // ── 0. Reseller office (session required; public storefront is /r/*) ─
+  if (pathname.startsWith('/reseller') && !user) {
+    const redirectUrl = buildPublicRedirectUrl('/portal/login', request.headers, request.url, '/portal/login')
+    redirectUrl.searchParams.set('redirect', pathname)
+    return NextResponse.redirect(redirectUrl)
+  }
+
   // ── 1. Customer Portal ───────────────────────────────────────────
   const isPortalRoute = pathname.startsWith('/portal')
   const isPortalAuthRoute =
@@ -326,6 +333,8 @@ export const config = {
     '/storage/v1/:path*',
     '/realtime/v1/:path*',
     '/portal/:path*',
+    '/reseller',
+    '/reseller/:path*',
     '/admin/:path*',
     '/api/admin/:path*',
     '/api/cloud/:path*',

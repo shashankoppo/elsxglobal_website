@@ -1,7 +1,9 @@
 import { KB_ARTICLES } from '@/lib/content/kb-articles';
+import { KB_STEP_GUIDES } from '@/lib/content/kb-steps';
+import { searchProductRoutes, type ProductRoute } from './product-routes';
 
 export type KnowledgeHit = {
-  source: 'kb' | 'sop';
+  source: 'kb' | 'sop' | 'route' | 'steps';
   id: string;
   title: string;
   excerpt: string;
@@ -23,27 +25,46 @@ function scoreText(query: string, hay: string): number {
   return score;
 }
 
-/** Lexical KB retrieval — no vector DB required; honest grounding for agents. */
-export function searchKnowledgeBase(query: string, limit = 5): KnowledgeHit[] {
+function routeToHit(route: ProductRoute, score: number): KnowledgeHit {
+  return {
+    source: 'route',
+    id: route.id,
+    title: route.title,
+    excerpt: route.steps.join(' '),
+    href: route.href,
+    score,
+  };
+}
+
+/** Lexical retrieval over KB titles, step guides, and live product routes. */
+export function searchKnowledgeBase(
+  query: string,
+  limit = 5,
+  persona: 'marketing' | 'portal' | 'admin' = 'marketing'
+): KnowledgeHit[] {
   const q = String(query || '').trim();
   if (q.length < 2) return [];
 
-  const hits: KnowledgeHit[] = KB_ARTICLES.map((a) => {
-    const blob = `${a.title} ${a.excerpt} ${a.tags.join(' ')} ${a.categoryLabel}`;
+  const articleHits: KnowledgeHit[] = KB_ARTICLES.map((a) => {
+    const steps = KB_STEP_GUIDES.find((g) => g.slug === a.slug);
+    const blob = `${a.title} ${a.excerpt} ${a.tags.join(' ')} ${a.categoryLabel} ${steps?.problem || ''} ${(steps?.steps || []).join(' ')}`;
     return {
-      source: 'kb' as const,
+      source: (steps ? 'steps' : 'kb') as KnowledgeHit['source'],
       id: a.slug,
       title: a.title,
-      excerpt: a.excerpt,
+      excerpt: steps ? `${a.excerpt} Steps: ${steps.steps.slice(0, 3).join(' ')}` : a.excerpt,
       href: `/vaulthost/kb/${a.slug}`,
       score: scoreText(q, blob),
     };
-  })
-    .filter((h) => h.score > 0)
+  }).filter((h) => h.score >= 2);
+
+  const routeHits = searchProductRoutes(q, { persona, limit: 4 }).map((route, idx) =>
+    routeToHit(route, 6 - idx)
+  );
+
+  return [...routeHits, ...articleHits]
     .sort((a, b) => b.score - a.score)
     .slice(0, Math.min(8, Math.max(1, limit)));
-
-  return hits;
 }
 
 export function formatKnowledgeForPrompt(hits: KnowledgeHit[]): string {
@@ -53,6 +74,7 @@ export function formatKnowledgeForPrompt(hits: KnowledgeHit[]): string {
       `${i + 1}. [${h.source}] ${h.title} (${h.id})${h.href ? ` → ${h.href}` : ''}\n   ${h.excerpt}`
   );
   return (
-    `Grounding pack (use only if relevant; cite ids; do not invent beyond this):\n` + lines.join('\n')
+    `Grounding pack (cite ids and live paths; do not invent certifications, metrics, or unpublished procedures):\n` +
+    lines.join('\n')
   );
 }

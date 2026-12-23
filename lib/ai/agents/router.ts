@@ -46,7 +46,7 @@ export function routeAgentIntent(
       agentId: 'knowledge',
       test: /\b(how (do|to)|what is|docs|kb|knowledge|guide|sop|runbook|explain|documentation)\b/i,
       reason: 'Knowledge / how-to keywords',
-      plan: ['Search KB + SOPs', 'Cite sources', 'Offer next step'],
+      plan: ['Search KB + product routes + SOPs', 'Cite live paths', 'Offer next step'],
     },
   ];
 

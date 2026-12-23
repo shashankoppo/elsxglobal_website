@@ -13,6 +13,7 @@ import {
   Github,
 } from 'lucide-react';
 import { VaultHostLogo } from '@/components/ui/logo';
+import { LiveStatusChip } from '@/components/navigation/live-status-chip';
 import { VAULTHOST_MENU } from '@/lib/nav-config';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -166,10 +167,7 @@ export function VaultHostFooter() {
             &copy; {new Date().getFullYear()} VaultHost, an ELSxGlobal product. Powered by EvolucentSphere.
           </p>
           <div className="flex items-center gap-4 flex-wrap justify-center sm:justify-start">
-            <div className="flex items-center gap-1.5">
-              <span className="v4-live-dot" />
-              <span className="v4-readout text-[10px] text-good uppercase tracking-widest">All Systems Operational</span>
-            </div>
+            <LiveStatusChip />
             <Link href="/privacy" className="text-xs text-text-muted-v4 hover:text-signal transition-colors">Privacy</Link>
             <Link href="/terms" className="text-xs text-text-muted-v4 hover:text-signal transition-colors">Terms</Link>
             <Link href="/vaulthost/legal/sla" className="text-xs text-text-muted-v4 hover:text-signal transition-colors">SLA</Link>

@@ -57,9 +57,9 @@ export function buildToolPlane(input: {
   const mcpNames = new Set<string>();
   // MCP schemas are large — autonomy + admin gate.
   const wantsMcp =
-    autonomy.allowsMcp &&
     input.enableMcp &&
     Boolean(input.ctx.userId) &&
+    (autonomy.allowsMcp || (input.persona === 'admin' && autonomy.allowsReadTools)) &&
     (input.persona === 'admin' ||
       autonomy.mode === 'propose' ||
       autonomy.mode === 'execute_gated' ||

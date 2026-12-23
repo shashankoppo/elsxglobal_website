@@ -139,6 +139,10 @@ export default function PortalMarketplacePage() {
           <Link href="/portal/manage" className="text-signal underline">
             Manage apps directory
           </Link>
+          {' · '}
+          <Link href="/portal/downloads" className="text-signal underline">
+            Downloads
+          </Link>
         </p>
       </div>
 
@@ -285,6 +289,9 @@ export default function PortalMarketplacePage() {
                       Docs
                     </Link>
                   )}
+                  <a href={`/api/downloads/module-${l.slug}`} className="text-sm text-signal underline">
+                    {MARKETPLACE_CTA.download}
+                  </a>
                   {isEnabled ? (
                     <button
                       type="button"
@@ -314,8 +321,8 @@ export default function PortalMarketplacePage() {
                 <div className="text-sm text-muted-foreground border-t border-border pt-3 space-y-1">
                   <p>{l.description || l.tagline || 'No detailed description published.'}</p>
                   <p className="text-xs">
-                    Enabling grants an account entitlement only. It does not queue packages on a VPS — use Queue panel
-                    stack for SSH commands.
+                    Download kit ships the manifest and INSTALL.md. Enable grants the account entitlement. Queue panel
+                    stack is the SSH path on a VPS you already own.
                   </p>
                 </div>
               )}

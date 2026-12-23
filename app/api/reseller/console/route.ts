@@ -181,6 +181,15 @@ export async function POST(request: Request) {
       });
     }
 
+    if (body?.action === 'save_storefront') {
+      const { updateStorefrontSlug } = await import('@/lib/modules/reseller/storefront');
+      const slug = await updateStorefrontSlug(ctx.admin, {
+        resellerId: reseller.id,
+        slug: String(body.slug || ''),
+      });
+      return NextResponse.json({ ok: true, slug, href: `/r/${slug}/` });
+    }
+
     if (body?.action === 'save_brand') {
       const { updateResellerBrand } = await import('@/lib/modules/reseller/brand');
       const brand = await updateResellerBrand(ctx.admin, {

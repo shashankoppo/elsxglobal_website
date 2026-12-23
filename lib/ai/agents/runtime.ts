@@ -9,6 +9,8 @@ import {
   withAgentCapacity,
 } from './capacity';
 import { formatKnowledgeForPrompt, searchKnowledgeBase } from './knowledge';
+import { formatProductRoutesForPrompt, searchProductRoutes } from './product-routes';
+import { hydrateAutonomyModeFromDb } from './autonomy';
 import {
   appendAssistantMessages,
   ensureAssistantSession,
@@ -45,6 +47,26 @@ function offlineReply(isAdmin: boolean): string {
   const tip = publicOfflineAssistantReply({ isAdmin });
   // Contact is public; never append LiteLLM JSON / circuits / model ids.
   return `${tip} Support: ${CONTACT.email.support} · ${CONTACT.phone.primary}`;
+}
+
+function groundedFallbackReply(
+  hits: ReturnType<typeof searchKnowledgeBase>,
+  routes: ReturnType<typeof searchProductRoutes>,
+  isAdmin: boolean
+): string {
+  if (!hits.length && !routes.length) return offlineReply(isAdmin);
+  const lines = [
+    'The model is unavailable, so this answer is from live product routes and published guides:',
+  ];
+  for (const route of routes.slice(0, 3)) {
+    lines.push(`- ${route.title}: ${route.href}`);
+    route.steps.forEach((step, i) => lines.push(`  ${i + 1}. ${step}`));
+  }
+  for (const hit of hits.filter((h) => h.source !== 'route' && h.score >= 2).slice(0, 2)) {
+    lines.push(`- ${hit.title}${hit.href ? ` (${hit.href})` : ''}`);
+  }
+  lines.push(`Support: ${CONTACT.email.support} · ${CONTACT.phone.primary}`);
+  return lines.join('\n');
 }
 
 function extractAssistantMessage(data: Record<string, unknown>): {
@@ -87,14 +109,18 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
       if (onEvent) await onEvent(e);
     };
 
+    await hydrateAutonomyModeFromDb();
+
     const routed = routeAgentIntent(input.userMessage, persona);
     const specialist = specialistFor(routed.agentId);
     await emit({ type: 'route', agentId: routed.agentId, reason: routed.reason });
     await emit({ type: 'plan', steps: routed.plan });
 
-    const grounded = searchKnowledgeBase(input.userMessage, 4);
+    const grounded = searchKnowledgeBase(input.userMessage, 5, persona);
     const groundedSources = grounded.map((g) => `${g.source}:${g.id}`);
     const groundingPack = formatKnowledgeForPrompt(grounded);
+    const matchedRoutes = searchProductRoutes(input.userMessage, { persona, limit: 4 });
+    const routePack = formatProductRoutesForPrompt(matchedRoutes);
 
     const memoryFacts = await loadMemoryFacts({
       supabaseAdmin: ctx.supabaseAdmin,
@@ -109,7 +135,9 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
 
     const autonomy = getAutonomyPolicy();
     const enableMcp =
-      autonomy.allowsMcp && input.enableMcp !== false && Boolean(ctx.userId);
+      (autonomy.allowsMcp || (persona === 'admin' && autonomy.allowsReadTools)) &&
+      input.enableMcp !== false &&
+      Boolean(ctx.userId);
     const toolPlane = buildToolPlane({
       persona,
       preferredTools: specialist.preferredTools,
@@ -124,12 +152,14 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
       `Active agent: ${specialist.label} (${specialist.id}). Route reason: ${routed.reason}.`,
       `Autonomy mode: ${autonomy.mode} — ${autonomy.summary}`,
       `Plan:\n${routed.plan.map((s, i) => `${i + 1}. ${s}`).join('\n')}`,
+      'Do the work: call tools, then give numbered steps and live paths such as /portal/signup. Never say a public route is missing just because a KB slug missed.',
       enableMcp
-        ? 'MCP/Action-Gateway tools are available for cloud ops. If a tool returns pending_approval, tell the user an admin must approve — do not claim it succeeded.'
+        ? 'MCP/Action-Gateway tools are available for cloud ops. If a tool returns pending_approval or require_confirmation, tell the user an admin must approve at /admin/approval-queue/ — do not claim it succeeded.'
         : autonomy.mode === 'observe'
           ? 'Observe mode: answer from grounding; avoid inventing ops state.'
-          : 'MCP cloud tools are disabled for this turn; use local knowledge/contact/plan tools.',
+          : 'MCP cloud tools are disabled for this turn; use knowledge, routes, contact, plan, and account tools. Switch AI Gateway autonomy to Propose for cloud reads.',
       groundingPack,
+      routePack,
       memoryBlock,
     ]
       .filter(Boolean)
@@ -158,7 +188,7 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
     const roundsCap = maxToolRounds(persona);
 
     if (models.length === 0) {
-      reply = offlineReply(ctx.isAdmin || persona === 'admin');
+      reply = groundedFallbackReply(grounded, matchedRoutes, ctx.isAdmin || persona === 'admin');
     }
 
     for (let mi = 0; mi < models.length; mi++) {
@@ -175,8 +205,30 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
         });
 
         if (!res.success || !res.data) {
-          lastError = res.error || 'model failed';
-          console.warn('[agent.runtime] model failed', model, String(lastError).slice(0, 200));
+          const errText = String(res.error || 'model failed');
+          const toolsRejected =
+            Boolean(toolPlane.definitions.length) &&
+            /tool|function.?call|unsupported|schema|invalid.?request/i.test(errText);
+          if (toolsRejected) {
+            const retry = await litellm.chatRaw(model, messages, {
+              temperature: 0.3,
+              max_tokens: persona === 'marketing' ? 800 : 1200,
+              timeoutMs: failFastTimeoutMs(mi),
+            });
+            if (retry.success && retry.data) {
+              recordCircuitSuccess(`model:${model}`);
+              providerLive = true;
+              usedModel = model;
+              const extractedRetry = extractAssistantMessage(retry.data);
+              reply =
+                (extractedRetry.content || '').trim() ||
+                'I do not have a useful answer for that yet.';
+              await emit({ type: 'token', text: reply });
+              break;
+            }
+          }
+          lastError = errText;
+          console.warn('[agent.runtime] model failed', model, errText.slice(0, 200));
           recordCircuitFailure(`model:${model}`);
           break;
         }
@@ -232,7 +284,7 @@ export async function runAgentTurn(input: AgentRuntimeInput): Promise<AgentTurnR
     if (!providerLive && !reply) {
       // lastError stays server-side only — never echo LiteLLM payloads to the browser.
       void sanitizePublicInferenceError(lastError);
-      reply = offlineReply(ctx.isAdmin || persona === 'admin');
+      reply = groundedFallbackReply(grounded, matchedRoutes, ctx.isAdmin || persona === 'admin');
     }
 
     const result: AgentTurnResult = {

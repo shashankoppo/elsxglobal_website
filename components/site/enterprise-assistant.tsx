@@ -3,9 +3,9 @@
 import { ModularAssistant } from '@/components/site/modular-assistant';
 
 const SUGGESTED = [
-  'What is VaultHost?',
+  'How do I create an account?',
   'Show me hosting plans',
-  'How do renewals work?',
+  'Give me checkout steps',
   'Book a consultation',
 ];
 

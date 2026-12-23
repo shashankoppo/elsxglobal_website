@@ -4,13 +4,11 @@ Official **TypeScript** client for VaultHost APIs (DNS, compute, storage, Action
 
 Source of truth in the monorepo: `lib/sdk/index.ts`. Build with `node tools/build-sdk-package.mjs`.
 
-## Install (when published)
+## Install
 
-```bash
-npm install @vaulthost/sdk
-```
+Download the pack from `/vaulthost/downloads` or `GET /api/downloads/sdk-typescript`.
 
-Until npm publish, import from the app:
+This package is **not** published on npm. Until a registry publish exists, unzip the pack or import from the app:
 
 ```ts
 import { VaultHost } from '@/lib/sdk';

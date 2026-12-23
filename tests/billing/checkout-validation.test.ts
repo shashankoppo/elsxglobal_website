@@ -37,6 +37,7 @@ describe('Checkout Validation Schema', () => {
       expect(Array.isArray(result.data.addons)).toBe(true);
       expect(result.data.addons.length).toBe(0);
       expect(result.data.billingCycle).toBe('monthly');
+      expect(result.data.betaAcknowledged).toBe(false);
     }
   });
 

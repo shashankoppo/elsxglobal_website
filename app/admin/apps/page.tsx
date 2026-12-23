@@ -47,8 +47,27 @@ export default function AdminAppsPage() {
         <p className="text-sm text-muted-foreground mt-1">
           Odoo-style module toggles. Disabled apps hide portal nav and gate customer APIs — admin sidebar stays fully visible for ops.
         </p>
+        <div className="flex flex-wrap gap-3 text-sm mt-2">
+          <button
+            type="button"
+            className="rounded bg-signal px-3 py-1.5 font-semibold text-black"
+            onClick={async () => {
+              setMsg('');
+              await load();
+              setMsg('Registry synced');
+            }}
+          >
+            Sync registry
+          </button>
+          <a href="/admin/sync/" className="text-signal underline self-center">
+            Catalog sync
+          </a>
+          <a href="/vaulthost/downloads/" className="text-signal underline self-center">
+            Download packs
+          </a>
+        </div>
       </div>
-      {msg && <p className="text-sm text-red-500">{msg}</p>}
+      {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
       <ul className="space-y-2">
         {apps.map((a) => (
           <li
@@ -64,6 +83,9 @@ export default function AdminAppsPage() {
               </p>
               <p className="text-xs text-muted-foreground">{a.description}</p>
               <p className="font-mono text-[10px] mt-1">{a.id}</p>
+              <a href={`/api/downloads/app-${a.id}`} className="text-xs text-signal underline">
+                Download pack
+              </a>
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input

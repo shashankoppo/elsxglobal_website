@@ -20,6 +20,16 @@ const nextConfig = {
   },
   trailingSlash: true,
   skipTrailingSlashRedirect: true,
+  async redirects() {
+    return [
+      { source: '/status', destination: '/vaulthost/status/', permanent: false },
+      { source: '/status/', destination: '/vaulthost/status/', permanent: false },
+      { source: '/deal-room', destination: '/vaulthost/deal-room/', permanent: false },
+      { source: '/deal-room/', destination: '/vaulthost/deal-room/', permanent: false },
+      { source: '/vaulthost/vdr', destination: '/vaulthost/deal-room/', permanent: false },
+      { source: '/vaulthost/vdr/', destination: '/vaulthost/deal-room/', permanent: false },
+    ];
+  },
   async rewrites() {
     // Browser calls this site (/auth, /rest, /storage, /realtime). Always proxy
     // those to the Docker gateway. A public SUPABASE_URL baked at build time

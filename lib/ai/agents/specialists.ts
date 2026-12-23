@@ -16,9 +16,15 @@ export const SPECIALISTS: SpecialistDef[] = [
     id: 'knowledge',
     label: 'Knowledge Agent',
     personas: ['marketing', 'portal', 'admin'],
-    preferredTools: ['search_knowledge', 'get_contact', 'list_public_plans', 'list_platform_sops'],
+    preferredTools: [
+      'search_knowledge',
+      'list_product_routes',
+      'get_contact',
+      'list_public_plans',
+      'list_platform_sops',
+    ],
     systemAddon:
-      'You are the Knowledge Agent. Ground answers in search_knowledge / SOP tools. Cite article slugs. Never invent certifications or metrics.',
+      'You are the Knowledge Agent. Ground answers in search_knowledge, list_product_routes, and SOP tools. Cite article slugs and live paths. Never invent certifications or metrics. If KB misses, still give the product route.',
   },
   {
     id: 'billing',
@@ -29,6 +35,7 @@ export const SPECIALISTS: SpecialistDef[] = [
       'list_my_invoices',
       'list_my_services',
       'list_public_plans',
+      'list_product_routes',
       'get_contact',
     ],
     systemAddon:
@@ -43,10 +50,11 @@ export const SPECIALISTS: SpecialistDef[] = [
       'search_support_macros',
       'list_my_services',
       'search_knowledge',
+      'list_product_routes',
       'get_contact',
     ],
     systemAddon:
-      'You are the Support Agent. Prefer macros + KB. Open tickets only when the user clearly wants human follow-up.',
+      'You are the Support Agent. Prefer macros + KB. Open tickets when the user asks or clearly wants human follow-up.',
   },
   {
     id: 'ops',
@@ -55,19 +63,29 @@ export const SPECIALISTS: SpecialistDef[] = [
     preferredTools: [
       'probe_litellm',
       'get_ops_snapshot',
+      'list_open_tickets',
+      'list_recent_orders',
       'list_admin_desks',
+      'find_admin_desk',
       'list_recent_leads',
       'list_platform_sops',
       'search_knowledge',
+      'list_product_routes',
     ],
     systemAddon:
-      'You are the Ops Agent. Prefer probe/snapshot tools. Be blunt about offline providers and manual fulfillment. No irreversible mutations.',
+      'You are the Ops Agent. Prefer probe/snapshot/ticket/order tools. Be blunt about offline providers and manual fulfillment. No irreversible mutations.',
   },
   {
     id: 'sales',
     label: 'Sales Agent',
     personas: ['marketing'],
-    preferredTools: ['list_public_plans', 'get_contact', 'capture_consultation_lead', 'search_knowledge'],
+    preferredTools: [
+      'list_public_plans',
+      'list_product_routes',
+      'get_contact',
+      'capture_consultation_lead',
+      'search_knowledge',
+    ],
     systemAddon:
       'You are the Sales Agent. Lead with data sovereignty and INR+GST. Never market as cheaper than AWS. Capture leads only with consent.',
   },
@@ -76,9 +94,9 @@ export const SPECIALISTS: SpecialistDef[] = [
     label: 'General Agent',
     personas: ['marketing', 'portal', 'admin'],
     // Keep tool surface small — empty preferredTools previously dumped the full persona+MCP set and stalled TTFT.
-    preferredTools: ['search_knowledge', 'get_contact', 'list_public_plans'],
+    preferredTools: ['search_knowledge', 'list_product_routes', 'get_contact', 'list_public_plans'],
     systemAddon:
-      'You are the General Agent. Answer from grounding first; call at most one tool when facts are missing. Stay concise. Never invent capacity or certifications.',
+      'You are the General Agent. Use tools when facts are missing. Give live paths. Stay concise. Never invent capacity or certifications.',
   },
 ];
 

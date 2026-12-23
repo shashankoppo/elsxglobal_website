@@ -18,6 +18,20 @@ const AGENT_LOOP_MCP_ALLOW = new Set([
 /** Never re-enter the agent mesh from inside a tool loop. */
 const AGENT_LOOP_MCP_DENY = new Set(['vaulthost_agent_run', 'vaulthost_ai_chat']);
 
+function sanitizeMcpOutput(raw: unknown): unknown {
+  if (raw == null) return null;
+  try {
+    const text = JSON.stringify(raw);
+    if (/sk-[a-zA-Z0-9]|service_role|Bearer\s+[A-Za-z0-9._-]+/i.test(text)) {
+      return { note: 'Tool output omitted because it looked sensitive.' };
+    }
+    if (text.length > 4000) return { truncated: true, preview: text.slice(0, 4000) };
+    return raw;
+  } catch {
+    return { note: 'Tool output could not be serialized.' };
+  }
+}
+
 export function mcpToolsForAgentLoop(opts?: { includeTier2?: boolean }): McpToolDefinition[] {
   return listMcpTools().filter((t) => {
     if (AGENT_LOOP_MCP_DENY.has(t.name)) return false;
@@ -78,6 +92,7 @@ export async function executeMcpToolForAgent(
       status === 'enqueued_for_approval' ||
       status === 'require_confirmation' ||
       status === 'require_step_up_auth';
+    const rawOutput = result && 'executionOutput' in result ? result.executionOutput : undefined;
     return {
       ok: executed || needsHuman,
       data: {
@@ -89,6 +104,7 @@ export async function executeMcpToolForAgent(
               intentId: result.intentId,
               riskTier: result.riskTier,
               message: (result as { message?: string }).message,
+              output: sanitizeMcpOutput(rawOutput),
             }
           : null,
       },

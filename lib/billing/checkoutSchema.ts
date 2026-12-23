@@ -38,6 +38,10 @@ export const checkoutSchema = z.object({
   renewal_service_id: z.string().uuid().optional().nullable(),
   /** Customer referral code (VH-XXXXXXXX). */
   referral_code: z.string().max(32).optional().nullable().or(z.literal('')),
+  /** Required when the plan registry marks the SKU as beta or alpha. */
+  betaAcknowledged: z.boolean().optional().default(false),
+  /** Public storefront slug from /r/[slug] — server resolves reseller_id. */
+  reseller_slug: z.string().max(48).optional().nullable().or(z.literal('')),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;

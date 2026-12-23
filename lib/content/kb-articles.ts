@@ -12,6 +12,18 @@ export interface KBArticle {
 
 export const KB_ARTICLES: KBArticle[] = [
   {
+    slug: 'create-vaulthost-account',
+    title: 'Create a VaultHost account and start checkout',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '3 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Self-serve signup is /portal/signup. After login, pick a published plan at /vaulthost/pricing and pay through Razorpay checkout.',
+    tags: ['Signup', 'Account', 'Login', 'Checkout', 'Getting Started'],
+    date: 'Dec 23, 2026',
+  },
+  {
     slug: 'vaultanalytics-first-party',
     title: 'VaultAnalytics: first-party sites, write keys, and ingest',
     category: 'getting-started',
@@ -85,13 +97,13 @@ export const KB_ARTICLES: KBArticle[] = [
   },
   {
     slug: 'marketplace-enable-modules',
-    title: 'App Store: enable modules (entitlements, not downloads)',
+    title: 'App Store: download kits and enable module entitlements',
     category: 'getting-started',
     categoryLabel: 'Getting Started',
     readTime: '5 min',
     difficulty: 'Beginner',
     excerpt:
-      'Portal → Modules enables a listing for your account. That upserts an entitlement row — it does not download packages. Maturity badges (GA / Beta / Alpha / Roadmap) are honest; Roadmap cannot be enabled. Paid listings need a matching plan first.',
+      'Portal → Modules enables a listing for your account. Download kit ships the first-party manifest and INSTALL.md. Maturity badges (GA / Beta / Alpha / Roadmap) are honest; Roadmap cannot be enabled. Paid listings need a matching plan first.',
     tags: ['Marketplace', 'App Store', 'Entitlements', 'Portal'],
     date: 'Dec 20, 2026',
   },

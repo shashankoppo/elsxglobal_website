@@ -89,7 +89,7 @@ export function buildMetadata(opts: BuildMetadataOptions): Metadata {
   const tags = buildHashtagSet(opts.hashtagTopics || [])
   const keywordList = Array.from(
     new Set([...(opts.keywords || []), ...hashtagsAsKeywords(opts.hashtagTopics || [])])
-  ).slice(0, 12)
+  ).slice(0, 24)
   const socialDescription =
     opts.includeHashtagsInSocial && tags.length
       ? `${opts.description} ${tags.slice(0, 4).join(' ')}`
@@ -233,6 +233,45 @@ export function buildServiceJsonLd(input: {
     },
     areaServed: 'Worldwide',
     ...(input.category ? { category: input.category } : {}),
+  }
+}
+
+export function buildHowToJsonLd(input: {
+  name: string
+  description: string
+  steps: Array<{ name: string; text: string }>
+}): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: input.name,
+    description: input.description,
+    step: input.steps.map((step, index) => ({
+      '@type': 'HowToStep',
+      position: index + 1,
+      name: step.name,
+      text: step.text,
+    })),
+  }
+}
+
+export function buildItemListJsonLd(input: {
+  name: string
+  path: string
+  items: Array<{ name: string; path: string }>
+}): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: input.name,
+    url: absoluteUrl(input.path),
+    numberOfItems: input.items.length,
+    itemListElement: input.items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      url: absoluteUrl(item.path),
+    })),
   }
 }
 

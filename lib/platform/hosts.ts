@@ -71,7 +71,7 @@ export const PLATFORM_SURFACES: PlatformSurface[] = [
     id: 'status',
     label: 'Status page',
     subdomain: 'status',
-    path: '/status',
+    path: '/vaulthost/status',
     kind: 'both',
     purpose: 'Public platform status',
     dnsType: 'CNAME',

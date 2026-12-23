@@ -201,6 +201,13 @@ export function getActivePlans(category?: PlanCategory): PlanDefinition[] {
   );
 }
 
+/** Beta/alpha SKUs may be purchased only after the buyer acknowledges scope. */
+export function isBetaPurchasablePlan(planId: string): boolean {
+  const plan = getPlan(planId);
+  if (!plan || plan.is_active === false) return false;
+  return plan.maturity === 'beta' || plan.maturity === 'alpha';
+}
+
 /** Validate a plan ID and billing cycle before creating an order. */
 export function validatePlanForOrder(
   planId: string,

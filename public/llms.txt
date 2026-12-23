@@ -22,9 +22,18 @@
 - Payments: “PCI-DSS compliant payment processing via Razorpay”
 
 ## Key routes
+- /vaulthost/services — every VaultHost service landing
 - /vaulthost/pricing — hosting plans
+- /vaulthost/deal-room — deal rooms and VDR
+- /vaulthost/reseller — reseller office and storefront
+- /vaulthost/downloads — TypeScript SDK, OpenAPI, module kits
+- /sops — operating procedures
+- /manuals — manuals and product guides
+- /services — enterprise services hub
+- /services/custom-software/mobile-apps /services/ai-ml/generative-ai /services/cloud-devops/cybersecurity — division landings
 - /software /ai-solutions /cloud /elsxbpo /elsxkpo — service divisions
-- /locations/* — real offices (Mumbai, Pune, Bengaluru, Gurugram, Dubai)
+- /docs /docs/api /docs/developer /docs/partner /docs/customer — manuals
+- /locations/* — published offices (Mumbai, Pune, Bengaluru, Gurugram, Dubai, Singapore advisory)
 - /vaulthost/status — live status
 - /contact — sales & support
 

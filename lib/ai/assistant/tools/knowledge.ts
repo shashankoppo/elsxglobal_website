@@ -1,4 +1,5 @@
 import { searchKnowledgeBase } from '@/lib/ai/agents/knowledge';
+import { PRODUCT_ROUTES, searchProductRoutes } from '@/lib/ai/agents/product-routes';
 import type { AssistantTool } from '../types';
 
 type AnySb = {
@@ -6,6 +7,44 @@ type AnySb = {
 };
 
 export const knowledgeTools: AssistantTool[] = [
+  {
+    personas: ['marketing', 'portal', 'admin'],
+    definition: {
+      type: 'function',
+      function: {
+        name: 'list_product_routes',
+        description:
+          'Return live ELSxGlobal / VaultHost paths and click-steps for signup, login, pricing, KB, portal, and admin desks.',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' },
+            limit: { type: 'number' },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    execute: async (args, ctx) => {
+      const query = String(args.query || '').trim();
+      const limit = Number(args.limit) || 5;
+      const hits = query
+        ? searchProductRoutes(query, { persona: ctx.persona, limit })
+        : PRODUCT_ROUTES.filter((r) => r.audience === 'public' || r.audience === ctx.persona || ctx.persona === 'admin').slice(0, limit);
+      return {
+        ok: true,
+        data: {
+          count: hits.length,
+          routes: hits.map((r) => ({
+            id: r.id,
+            title: r.title,
+            href: r.href,
+            steps: r.steps,
+          })),
+        },
+      };
+    },
+  },
   {
     personas: ['marketing', 'portal', 'admin'],
     definition: {
@@ -25,10 +64,10 @@ export const knowledgeTools: AssistantTool[] = [
         },
       },
     },
-    execute: async (args) => {
+    execute: async (args, ctx) => {
       const query = String(args.query || '').trim();
       if (query.length < 2) return { ok: false, error: 'query required' };
-      const hits = searchKnowledgeBase(query, Number(args.limit) || 5);
+      const hits = searchKnowledgeBase(query, Number(args.limit) || 5, ctx.persona);
       return {
         ok: true,
         data: {

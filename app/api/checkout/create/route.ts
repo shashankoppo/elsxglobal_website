@@ -56,6 +56,8 @@ export async function POST(req: Request) {
       org_id: requestedOrgId,
       renewal_service_id: requestedRenewalServiceId,
       referral_code: requestedReferralCode,
+      betaAcknowledged,
+      reseller_slug: requestedResellerSlug,
     } = parseResult.data;
 
     const supabaseUrl =
@@ -168,13 +170,25 @@ export async function POST(req: Request) {
         String(billingCycle || '').toLowerCase() === 'yearly'
           ? 'annual'
           : 'monthly';
-      const { validatePlanForOrder, getPlan } = await import('@/lib/platform/plan-registry');
+      const { validatePlanForOrder, getPlan, isBetaPurchasablePlan } = await import(
+        '@/lib/platform/plan-registry'
+      );
       const planCheck = validatePlanForOrder(planId, cycleForValidation);
       if (!planCheck.valid) {
         return NextResponse.json(
           {
             error: planCheck.error || 'Plan is not purchasable',
             hint: 'Use IDs from the plan registry only (not marketing drift IDs like vps-1).',
+          },
+          { status: 400 }
+        );
+      }
+      if (isBetaPurchasablePlan(planId) && betaAcknowledged !== true) {
+        return NextResponse.json(
+          {
+            error:
+              'This SKU is beta. Confirm the published control-plane scope on checkout before paying.',
+            code: 'BETA_ACK_REQUIRED',
           },
           { status: 400 }
         );
@@ -323,6 +337,17 @@ export async function POST(req: Request) {
     const isZeroPayable = math.payableTotal === 0;
     const billingCountryNorm = String(billing_country || 'IN').toUpperCase();
 
+    let attributedResellerId: string | null = null;
+    const resellerSlug = String(requestedResellerSlug || '').trim().toLowerCase();
+    if (resellerSlug) {
+      const { attributeCheckoutToReseller } = await import('@/lib/modules/reseller/storefront');
+      const attributed = await attributeCheckoutToReseller({
+        resellerSlug,
+        buyerUserId: authUser.id,
+      });
+      attributedResellerId = attributed?.resellerId || null;
+    }
+
     const orderPayload = {
       plan_id: dbPlanExists ? planId : null,
       plan_name: planName,
@@ -366,12 +391,15 @@ export async function POST(req: Request) {
         billing_country: billingCountryNorm,
         settlement_currency: 'INR',
         referral_code: String(requestedReferralCode || '').trim() || null,
+        sold_by_reseller_id: attributedResellerId,
+        reseller_slug: resellerSlug || null,
       }),
       status: 'pending_payment',
       user_id: authUser.id,
       org_id: resolvedOrgId,
       renewal_service_id: requestedRenewalServiceId || null,
       referral_code: String(requestedReferralCode || '').trim().toUpperCase() || null,
+      reseller_id: attributedResellerId,
     };
 
     let data: any = null;
@@ -387,11 +415,12 @@ export async function POST(req: Request) {
       const msg = res.error?.message || 'Order insert failed';
       insertErrorMsg = msg;
       // Older DBs may lack term_months — retry without the column
-      if (/term_months|renewal_service_id|referral_code/i.test(msg)) {
+      if (/term_months|renewal_service_id|referral_code|reseller_id/i.test(msg)) {
         const rest = { ...payload };
         if (/term_months/i.test(msg)) delete rest.term_months;
         if (/renewal_service_id/i.test(msg)) delete rest.renewal_service_id;
         if (/referral_code/i.test(msg)) delete rest.referral_code;
+        if (/reseller_id/i.test(msg)) delete rest.reseller_id;
         const retry = await supabaseDb
           .from('hosting_orders')
           .insert(rest)

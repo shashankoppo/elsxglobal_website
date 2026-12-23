@@ -22,6 +22,8 @@ export const CORE_ROUTES: SeoRoute[] = [
   { path: '/compare', changeFrequency: 'weekly', priority: 0.6 },
   { path: '/docs', changeFrequency: 'weekly', priority: 0.7 },
   { path: '/services', changeFrequency: 'weekly', priority: 0.8 },
+  { path: '/sops', changeFrequency: 'weekly', priority: 0.75 },
+  { path: '/manuals', changeFrequency: 'weekly', priority: 0.75 },
   { path: '/privacy', changeFrequency: 'monthly', priority: 0.3 },
   { path: '/terms', changeFrequency: 'monthly', priority: 0.3 },
 ]
@@ -80,6 +82,15 @@ export const VAULTHOST_ROUTES: SeoRoute[] = [
   { path: '/vaulthost/database', changeFrequency: 'weekly', priority: 0.8 },
   { path: '/vaulthost/pages', changeFrequency: 'weekly', priority: 0.75 },
   { path: '/vaulthost/edge', changeFrequency: 'weekly', priority: 0.75 },
+  { path: '/vaulthost/downloads', changeFrequency: 'weekly', priority: 0.7 },
+  { path: '/vaulthost/services', changeFrequency: 'weekly', priority: 0.9 },
+  { path: '/vaulthost/deal-room', changeFrequency: 'weekly', priority: 0.85 },
+  { path: '/vaulthost/cdn', changeFrequency: 'weekly', priority: 0.75 },
+  { path: '/vaulthost/waf', changeFrequency: 'weekly', priority: 0.75 },
+  { path: '/vaulthost/onion', changeFrequency: 'weekly', priority: 0.65 },
+  { path: '/vaulthost/reseller', changeFrequency: 'weekly', priority: 0.8 },
+  { path: '/vaulthost/backup', changeFrequency: 'weekly', priority: 0.7 },
+  { path: '/vaulthost/retainers', changeFrequency: 'weekly', priority: 0.7 },
 ]
 
 export function allIndexableRoutes(): SeoRoute[] {

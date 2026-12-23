@@ -1,5 +1,5 @@
 /**
- * Marketplace honesty copy — entitlement enablement, not software download.
+ * Marketplace honesty copy — Enable grants entitlements; Download ships first-party kits.
  * Source of truth for portal App Store CTAs and maturity badges.
  */
 
@@ -14,6 +14,7 @@ export const MARKETPLACE_CTA = {
   disabling: 'Disabling…',
   disabled: (slug: string) => `Disabled ${slug}`,
   disableFailure: 'Disable failed',
+  download: 'Download kit',
 } as const;
 
 export const MARKETPLACE_CATEGORIES = [
@@ -32,7 +33,7 @@ export const MARKETPLACE_CATEGORIES = [
 export const MARKETPLACE_STOREFRONT = {
   title: 'Modules',
   subtitle:
-    'Enable first-party and partner modules for your account. This grants entitlements — it does not download software packages. Separate from Queue panel stack (SSH commands on a bought VPS).',
+    'Enable grants the account entitlement. Download kit ships the first-party manifest and INSTALL.md. Separate from Queue panel stack (SSH commands on a bought VPS).',
   searchPlaceholder: 'Search modules',
 } as const;
 

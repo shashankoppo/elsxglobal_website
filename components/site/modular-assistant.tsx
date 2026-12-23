@@ -24,6 +24,29 @@ export type ModularAssistantProps = {
   bottomClassName?: string;
 };
 
+function AssistantText({ text }: { text: string }) {
+  const parts = text.split(/((?:https?:\/\/[^\s]+)|(?:\/(?:admin|portal|vaulthost|contact)(?:\/[^\s]*)?))/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        const href = part.replace(/[),.;]+$/, '');
+        const trail = part.slice(href.length);
+        if (/^https?:\/\//.test(href) || /^\/(?:admin|portal|vaulthost|contact)/.test(href)) {
+          return (
+            <span key={i}>
+              <a href={href} className="underline text-sky-300 hover:text-white">
+                {href}
+              </a>
+              {trail}
+            </span>
+          );
+        }
+        return <span key={i}>{part}</span>;
+      })}
+    </>
+  );
+}
+
 type StreamDone = {
   reply: string;
   providerLive: boolean;
@@ -417,7 +440,7 @@ export function ModularAssistant({
                           }
                     }
                   >
-                    {m.text}
+                    {m.role === 'assistant' ? <AssistantText text={m.text} /> : m.text}
                     {m.role === 'assistant' && (m.agentId || (m.toolsUsed && m.toolsUsed.length > 0)) && (
                       <p className="mt-2 text-[10px] opacity-60">
                         {[m.agentId ? `agent:${m.agentId}` : null, m.toolsUsed?.length ? `tools:${m.toolsUsed.join(',')}` : null]

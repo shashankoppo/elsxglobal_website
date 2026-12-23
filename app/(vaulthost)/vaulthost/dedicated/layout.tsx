@@ -1,19 +1,13 @@
 import type { Metadata } from 'next';
-import { buildMetadata } from '@/lib/metadata';
+import { ServiceSeo, metadataForServicePath } from '@/lib/seo/service-page';
 
-export const metadata: Metadata = buildMetadata({
-  title: 'Dedicated Bare-Metal Servers — VaultHost Enterprise Hosting',
-  description:
-    'Single-tenant bare-metal dedicated servers with NVMe RAID storage, dual-redundant network uplinks, hardware DDoS mitigation, and 24/7 managed support.',
-  path: '/vaulthost/dedicated',
-  keywords: [
-    'dedicated servers India',
-    'bare metal hosting VaultHost',
-    'enterprise dedicated servers',
-    'NVMe bare metal cloud',
-  ],
-});
+export const metadata: Metadata = metadataForServicePath('/vaulthost/dedicated');
 
-export default function DedicatedLayout({ children }: { children: React.ReactNode }) {
-  return children;
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <ServiceSeo path="/vaulthost/dedicated" />
+      {children}
+    </>
+  );
 }

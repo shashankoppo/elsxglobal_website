@@ -214,7 +214,13 @@ registerIntentHandler('ai_gateway', 'agent_run', async (intent) => {
   };
 });
 
+async function ensureMcpReadHandlers(): Promise<void> {
+  const { registerMcpReadHandlers } = await import('@/lib/ai/agents/mcp-read-handlers');
+  registerMcpReadHandlers(registerIntentHandler);
+}
+
 export async function dispatchRegisteredHandler(intent: ActionIntent): Promise<unknown> {
+  await ensureMcpReadHandlers();
   const handler = handlers.get(keyFor(intent));
   if (handler) return handler(intent);
 

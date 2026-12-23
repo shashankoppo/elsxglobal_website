@@ -9,8 +9,11 @@ import { fileURLToPath } from 'url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(root, 'lib', 'sdk', 'index.ts');
 const outDir = path.join(root, 'packages', 'sdk', 'dist');
+const srcDir = path.join(root, 'packages', 'sdk', 'src');
 
 fs.mkdirSync(outDir, { recursive: true });
+fs.mkdirSync(srcDir, { recursive: true });
+fs.copyFileSync(src, path.join(srcDir, 'index.ts'));
 
 const banner = `/** Generated from lib/sdk/index.ts — edit source there. */\n`;
 const reexport = `${banner}export * from '../../../lib/sdk/index.ts';\nexport { default } from '../../../lib/sdk/index.ts';\n`;

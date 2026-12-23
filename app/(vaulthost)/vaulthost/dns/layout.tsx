@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
-import { createMetadata } from '@/lib/seo';
+import { ServiceSeo, metadataForServicePath } from '@/lib/seo/service-page';
 
-export const metadata: Metadata = createMetadata({
-  title: 'VaultDNS — Authoritative Anycast DNS | VaultHost',
-  description: 'Manage authoritative DNS zones and records on VaultHost with API-first controls and Action Gateway safety tiers.',
-  canonical: 'https://elsxglobal.com/vaulthost/dns/',
-});
+export const metadata: Metadata = metadataForServicePath('/vaulthost/dns');
 
-export default function DnsLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <ServiceSeo path="/vaulthost/dns" />
+      {children}
+    </>
+  );
 }

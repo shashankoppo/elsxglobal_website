@@ -34,21 +34,21 @@ const POLICIES: Record<AutonomyMode, Omit<AutonomyPolicy, 'mode'>> = {
   },
   assist: {
     label: 'Assist',
-    summary: 'KB / plans / contact / read inventory. No cloud mutations.',
+    summary: 'KB / plans / contact / inventory, plus ticket and lead writes. Cloud mutations stay off.',
     allowsReadTools: true,
-    allowsWriteTools: false,
+    allowsWriteTools: true,
     allowsMcp: false,
     mutationsRequireApproval: true,
-    maxToolRoundsHint: 2,
+    maxToolRoundsHint: 3,
   },
   propose: {
     label: 'Propose',
-    summary: 'MCP allowed; every mutation returns pending_approval for staff.',
+    summary: 'MCP reads allowed; cloud mutations return pending_approval for staff.',
     allowsReadTools: true,
-    allowsWriteTools: false,
+    allowsWriteTools: true,
     allowsMcp: true,
     mutationsRequireApproval: true,
-    maxToolRoundsHint: 3,
+    maxToolRoundsHint: 4,
   },
   execute_gated: {
     label: 'Execute (gated)',
@@ -138,9 +138,13 @@ export const AUTONOMY_READ_TOOLS = new Set([
   'list_my_services',
   'search_support_macros',
   'list_admin_desks',
+  'find_admin_desk',
+  'list_open_tickets',
+  'list_recent_orders',
   'get_ops_snapshot',
   'list_recent_leads',
   'probe_litellm',
+  'list_product_routes',
 ]);
 
 export const AUTONOMY_WRITE_TOOLS = new Set([

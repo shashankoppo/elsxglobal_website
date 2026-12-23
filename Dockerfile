@@ -46,7 +46,7 @@ RUN rm -f .env .env.local .env.production .env.development \
 
 # Build Next.js application in production mode
 ENV NODE_ENV=production
-RUN npm run build
+RUN node tools/build-sdk-package.mjs && npm run build
 
 # ── Stage 2: Serve ───────────────────────────────────────────────
 FROM node:20-slim AS runner
@@ -70,6 +70,7 @@ COPY --from=builder /app/node_modules   ./node_modules
 COPY --from=builder /app/package.json   ./package.json
 # Workspace packages — node_modules/@vaulthost/* are symlinks into packages/
 COPY --from=builder /app/packages       ./packages
+COPY --from=builder /app/lib            ./lib
 COPY --from=builder /app/supabase       ./supabase
 COPY --from=builder /app/scripts        ./scripts
 # Secrets hygiene in runner (builder already strips; belt-and-suspenders)

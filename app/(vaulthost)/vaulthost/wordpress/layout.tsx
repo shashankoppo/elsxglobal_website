@@ -1,19 +1,13 @@
 import type { Metadata } from 'next';
-import { buildMetadata } from '@/lib/metadata';
+import { ServiceSeo, metadataForServicePath } from '@/lib/seo/service-page';
 
-export const metadata: Metadata = buildMetadata({
-  title: 'Managed WordPress Hosting — LiteSpeed & NVMe from ₹199/mo',
-  description:
-    'High-speed managed WordPress hosting on LiteSpeed Web Server with LSCache, NVMe storage, automated daily offsite backups, free SSL, and WP-CLI access starting at ₹199/mo.',
-  path: '/vaulthost/wordpress',
-  keywords: [
-    'managed WordPress hosting India',
-    'LiteSpeed WordPress hosting',
-    'NVMe WordPress VaultHost',
-    'WooCommerce hosting India',
-  ],
-});
+export const metadata: Metadata = metadataForServicePath('/vaulthost/wordpress');
 
-export default function WordPressLayout({ children }: { children: React.ReactNode }) {
-  return children;
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <ServiceSeo path="/vaulthost/wordpress" />
+      {children}
+    </>
+  );
 }

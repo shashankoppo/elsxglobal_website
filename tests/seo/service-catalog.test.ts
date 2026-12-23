@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import {
+  getServiceLanding,
+  listAllPublicServices,
+  listCatalogPages,
+  listDocsLandings,
+  listEnterpriseLandings,
+  listServiceSeoRoutes,
+} from '@/lib/seo/service-catalog';
+import { allIndexableRoutes } from '@/lib/seo/routes';
+
+describe('service catalog SEO', () => {
+  it('gives deal room, reseller, and hubs dedicated landings', () => {
+    expect(getServiceLanding('/vaulthost/deal-room')?.title).toMatch(/Deal Room/i);
+    expect(getServiceLanding('/vaulthost/reseller')?.path).toBe('/vaulthost/reseller');
+    expect(getServiceLanding('/sops')?.slug).toBe('sops');
+    expect(getServiceLanding('/manuals')?.slug).toBe('manuals');
+    expect(listCatalogPages().length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('keeps titles unique across public service landings', () => {
+    const titles = listAllPublicServices().map((s) => s.title);
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it('indexes new landings in sitemap routes', () => {
+    const paths = new Set([
+      ...allIndexableRoutes().map((r) => r.path),
+      ...listServiceSeoRoutes().map((r) => r.path),
+    ]);
+    for (const path of [
+      '/vaulthost/services',
+      '/vaulthost/deal-room',
+      '/vaulthost/cdn',
+      '/vaulthost/waf',
+      '/sops',
+      '/manuals',
+      '/services/ai-ml/generative-ai',
+      '/docs/api',
+      '/vaulthost/vps',
+    ]) {
+      expect(paths.has(path)).toBe(true);
+    }
+    expect(paths.has('/docs/admin')).toBe(false);
+  });
+
+  it('gives enterprise and docs landings unique catalog records', () => {
+    expect(getServiceLanding('/services/custom-software/mobile-apps')?.title).toMatch(/Mobile App/i);
+    expect(getServiceLanding('/docs/admin')?.noIndex).toBe(true);
+    expect(listEnterpriseLandings().length).toBeGreaterThanOrEqual(12);
+    expect(listDocsLandings().every((d) => d.path !== '/docs/admin')).toBe(true);
+    const titles = [
+      ...listAllPublicServices(),
+      ...listEnterpriseLandings(),
+      ...listDocsLandings(),
+    ].map((s) => s.title);
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it('does not claim a live global CDN or certified ISO on new landings', () => {
+    const cdn = getServiceLanding('/vaulthost/cdn');
+    const deal = getServiceLanding('/vaulthost/deal-room');
+    expect(cdn?.honesty?.toLowerCase()).toContain('not published');
+    expect(deal?.faqs.some((f) => f.answer.includes('ISO 27001-aligned'))).toBe(true);
+    expect(JSON.stringify(cdn)).not.toMatch(/ISO 27001 Certified/i);
+  });
+});

@@ -7,4 +7,11 @@ export {
   listCdnPolicies,
   updateCdnPolicy,
 } from '@/lib/edge/cdn/policies';
-export { createWafPolicy, listWafPolicies } from '@/lib/edge/waf/policies';
+export {
+  WafPolicyError,
+  createWafPolicy,
+  deleteWafPolicy,
+  getWafPolicy,
+  listWafPolicies,
+  updateWafPolicy,
+} from '@/lib/edge/waf/policies';

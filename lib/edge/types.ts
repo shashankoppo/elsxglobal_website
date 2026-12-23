@@ -15,4 +15,5 @@ export interface WafPolicyInput {
   name: string;
   mode?: 'detect' | 'block';
   ruleset?: string;
+  targetDomain?: string | null;
 }

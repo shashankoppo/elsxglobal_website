@@ -35,6 +35,16 @@ function mockScopedClient(rows: Array<{ user_id: string; id: string }>) {
     const filtered = userEq ? rows.filter((r) => r.user_id === userEq.val) : rows;
     return { data: filtered, error: null };
   });
+  chain.maybeSingle = vi.fn(async () => {
+    const userEq = eqCalls.find((c) => c.col === 'user_id');
+    const idEq = eqCalls.find((c) => c.col === 'id');
+    const filtered = rows.filter((r) => {
+      if (userEq && r.user_id !== userEq.val) return false;
+      if (idEq && r.id !== idEq.val) return false;
+      return true;
+    });
+    return { data: filtered[0] || null, error: null };
+  });
   return {
     client: { from: vi.fn(() => chain) } as unknown as Parameters<typeof listCdnPolicies>[0],
     eqCalls,

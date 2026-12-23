@@ -116,6 +116,44 @@ export function getOpenApiSpec() {
           },
         },
       },
+      '/api/cloud/pages': {
+        get: {
+          summary: 'List account Pages inventory, project detail, or stored deployments',
+          tags: ['Pages'],
+          parameters: [
+            { name: 'id', in: 'query', schema: { type: 'string' } },
+            { name: 'action', in: 'query', schema: { type: 'string', enum: ['logs'] } },
+          ],
+          responses: {
+            '200': { description: 'Account-scoped Pages inventory. Deployments appear only when stored rows exist.' },
+          },
+        },
+        post: {
+          summary: 'Create, update, or delete Pages inventory',
+          tags: ['Pages'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['action'],
+                  properties: {
+                    action: { type: 'string', enum: ['create', 'update', 'delete'] },
+                    name: { type: 'string' },
+                    gitRepo: { type: 'string' },
+                    branch: { type: 'string' },
+                    domain: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Inventory saved. A builder deploy and preview URL are not claimed.' },
+          },
+        },
+      },
       '/api/cloud/storage': {
         get: {
           summary: 'List S3-compatible object storage buckets and egress metrics',

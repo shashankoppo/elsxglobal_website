@@ -1,797 +1,775 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import {
-  Layers, Plus, Play, Terminal, Settings2, Trash2, ExternalLink,
-  GitBranch, Github, Search, RefreshCw, CheckCircle2, AlertTriangle,
-  Clock, Activity, X, Copy, Check
-} from 'lucide-react';
-import { PanelCard } from '@/components/ui/panel-card';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Copy, ExternalLink, Loader2, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
+import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
+import { CONTACT } from '@/lib/contact';
+import {
+  sanitizeBranch,
+  sanitizeBuildCommand,
+  sanitizeDomain,
+  sanitizeGitRepo,
+  sanitizeOutputDir,
+  sanitizeProjectName,
+} from '@/lib/pages/inventory';
 
-interface ProjectItem {
+type DeploymentRow = {
+  id: string;
+  projectId: string;
+  commitHash: string | null;
+  status: string;
+  statusLabel: string;
+  createdAt: string;
+  completedAt: string | null;
+};
+
+type ProjectRow = {
   id: string;
   name: string;
   gitRepo: string;
   branch: string;
-  status: 'live' | 'building' | 'error' | 'idle';
-  domain: string;
-  lastDeployAt: string;
-  buildTime: string;
-  commitSha: string;
-  buildCommand?: string;
-  outputDir?: string;
+  buildCommand: string | null;
+  outputDir: string | null;
+  domain: string | null;
+  domainHref: string | null;
+  domainPublished: boolean;
+  status: string;
+  inventoryStatusLabel: string;
+  runtimeStatusLabel: string;
+  latestDeployment: DeploymentRow | null;
+  lastDeployAt: string | null;
+  createdAt: string;
+};
+
+type Backend = {
+  configured: boolean;
+  reachable: boolean;
+  loopback: boolean;
+  fleet: boolean;
+  title: string;
+  detail: string;
+};
+
+type PendingMutation =
+  | {
+      action: 'create';
+      name: string;
+      gitRepo: string;
+      branch: string;
+      buildCommand: string;
+      outputDir: string;
+      domain: string | null;
+      intentId: string;
+    }
+  | {
+      action: 'update';
+      projectId: string;
+      branch: string;
+      buildCommand: string;
+      outputDir: string;
+      domain: string | null;
+      intentId: string;
+    }
+  | { action: 'deploy'; projectId: string; intentId: string }
+  | { action: 'delete'; projectId: string; intentId: string };
+
+function apiError(payload: unknown, fallback: string) {
+  if (!payload || typeof payload !== 'object') return fallback;
+  const body = payload as { error?: string | { message?: string } };
+  if (typeof body.error === 'string') return body.error;
+  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
+  return fallback;
 }
 
-const INITIAL_PROJECTS: ProjectItem[] = [];
+function gatewayPayload(json: Record<string, unknown>): ActionExecutionResult | null {
+  const data = (json.data || json) as ActionExecutionResult & { gateway?: ActionExecutionResult };
+  if (data?.status && data.status !== 'executed') return data;
+  if (data?.gateway?.status && data.gateway.status !== 'executed') return data.gateway;
+  return null;
+}
+
+function formatWhen(value: string | null) {
+  if (!value) return '—';
+  return value.slice(0, 19).replace('T', ' ');
+}
 
 export default function PagesManagementPage() {
-  const [projects, setProjects] = useState<ProjectItem[]>(INITIAL_PROJECTS);
+  const [projects, setProjects] = useState<ProjectRow[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [deployments, setDeployments] = useState<DeploymentRow[]>([]);
+  const [deploymentsDetail, setDeploymentsDetail] = useState(
+    'No deployment rows are stored for this project. The desk does not invent builds or preview URLs.',
+  );
+  const [logs, setLogs] = useState<string[]>([]);
+  const [logsDetail, setLogsDetail] = useState('No build log is stored for this project.');
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  // Create Project Modal States
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [backend, setBackend] = useState<Backend>({
+    configured: false,
+    reachable: false,
+    loopback: false,
+    fleet: false,
+    title: 'Pages builder is not attached',
+    detail: '',
+  });
+  const [meterDetail, setMeterDetail] = useState(
+    'Deploy counts, build duration, bandwidth, and visitor analytics are not collected on this desk.',
+  );
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [formError, setFormError] = useState('');
   const [newName, setNewName] = useState('');
   const [newGitRepo, setNewGitRepo] = useState('');
   const [newBranch, setNewBranch] = useState('main');
   const [newBuildCommand, setNewBuildCommand] = useState('npm run build');
   const [newOutputDir, setNewOutputDir] = useState('.next');
   const [newDomain, setNewDomain] = useState('');
-
-  // Log Viewer Modal States
-  const [activeLogProject, setActiveLogProject] = useState<ProjectItem | null>(null);
-  const [logs, setLogs] = useState<string[]>([]);
-  const [loadingLogs, setLoadingLogs] = useState(false);
-
-  // Settings Modal States
-  const [settingsProject, setSettingsProject] = useState<ProjectItem | null>(null);
+  const [editBranch, setEditBranch] = useState('main');
+  const [editBuildCommand, setEditBuildCommand] = useState('npm run build');
+  const [editOutputDir, setEditOutputDir] = useState('.next');
   const [editDomain, setEditDomain] = useState('');
-  const [envVars, setEnvVars] = useState<{ key: string; value: string }[]>([
-    { key: '', value: '' },
-  ]);
-
-  // Action Gateway States
-  const [gatewayModalOpen, setGatewayModalOpen] = useState(false);
+  const [gatewayOpen, setGatewayOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
-  const [pendingAction, setPendingAction] = useState<{
-    type: 'deploy' | 'delete' | 'create';
-    item?: ProjectItem;
-    payload?: any;
-  } | null>(null);
+  const [pending, setPending] = useState<PendingMutation | null>(null);
 
-  // Toast notification
-  const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const selected = projects.find((row) => row.id === selectedId) || null;
 
-  const showToast = (type: 'success' | 'error', text: string) => {
-    setToastMsg({ type, text });
-    setTimeout(() => setToastMsg(null), 3500);
-  };
-
-  const loadProjects = async () => {
+  const loadDesk = useCallback(async (keepId?: string | null) => {
     setLoading(true);
+    setError('');
     try {
       const res = await fetch('/api/cloud/pages');
-      if (res.ok) {
-        const data = await res.json();
-        const payload = data.data || data;
-        const list = payload.projects || [];
-        if (Array.isArray(list)) {
-          const mapped: ProjectItem[] = list.map((p: { id: string; name: string; gitRepo?: string; branch?: string; status?: string; domain?: string; latestDeployment?: { createdAt?: string; commitHash?: string }; buildCommand?: string; outputDir?: string }) => ({
-            id: p.id,
-            name: p.name,
-            gitRepo: p.gitRepo || '',
-            branch: p.branch || 'main',
-            status: p.status === 'building' ? 'building' : p.status === 'failed' || p.status === 'error' ? 'error' : p.status === 'live' ? 'live' : 'idle',
-            domain: p.domain || '',
-            lastDeployAt: p.latestDeployment?.createdAt || 'No deployment',
-            buildTime: 'Not published',
-            commitSha: p.latestDeployment?.commitHash || '',
-            buildCommand: p.buildCommand || '',
-            outputDir: p.outputDir || '',
-          }));
-          setProjects(mapped);
-        }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setProjects([]);
+        setSelectedId(null);
+        setError(apiError(json, 'Pages projects could not be loaded.'));
+        return;
       }
+      const data = json.data || json;
+      const list = Array.isArray(data.projects) ? data.projects : [];
+      setProjects(list);
+      setBackend({
+        configured: Boolean(data.backend?.configured),
+        reachable: Boolean(data.backend?.reachable),
+        loopback: Boolean(data.backend?.loopback),
+        fleet: false,
+        title: data.backend?.title || 'Pages builder is not attached',
+        detail: data.backend?.detail || '',
+      });
+      setMeterDetail(
+        data.meters?.detail ||
+          'Deploy counts, build duration, bandwidth, and visitor analytics are not collected on this desk.',
+      );
+      setSelectedId((prev) => {
+        const wanted = keepId === undefined ? prev : keepId;
+        if (wanted && list.some((row: ProjectRow) => row.id === wanted)) return wanted;
+        return list[0]?.id || null;
+      });
     } catch {
-      // Keep in-memory fallback
+      setProjects([]);
+      setSelectedId(null);
+      setError('Pages projects could not be loaded.');
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    loadProjects();
   }, []);
 
-  const filteredProjects = projects.filter(p =>
-    p.name.toLowerCase().includes(search.toLowerCase()) ||
-    p.domain.toLowerCase().includes(search.toLowerCase()) ||
-    p.gitRepo.toLowerCase().includes(search.toLowerCase())
-  );
-
-  // 1. Create Project Handler
-  const handleCreateProject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newName.trim() || !newGitRepo.trim()) return;
-
-    let repoFormatted = newGitRepo.trim();
-    if (!repoFormatted.startsWith('http://') && !repoFormatted.startsWith('https://')) {
-      repoFormatted = `https://${repoFormatted}`;
-    }
-
-    const domainFormatted = newDomain.trim() || `${newName.toLowerCase().replace(/[^a-z0-9-]/g, '-')}.vaultpages.cloud`;
-
-    const newProject: ProjectItem = {
-      id: `prj-${Date.now().toString().slice(-4)}`,
-      name: newName.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
-      gitRepo: repoFormatted.replace(/^https?:\/\//, ''),
-      branch: newBranch.trim() || 'main',
-      status: 'building',
-      domain: domainFormatted,
-      lastDeployAt: 'Just now',
-      buildTime: 'Pending',
-      commitSha: 'c819fa2',
-      buildCommand: newBuildCommand,
-      outputDir: newOutputDir,
-    };
-
-    setPendingAction({ type: 'create', item: newProject });
-
+  const loadDetail = useCallback(async (id: string) => {
+    setDetailLoading(true);
     try {
-      const res = await fetch('/api/cloud/pages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'create',
-          name: newProject.name,
-          gitRepo: repoFormatted,
-          branch: newProject.branch,
-          buildCommand: newBuildCommand,
-          outputDir: newOutputDir,
-          domain: domainFormatted,
-        }),
-      });
-
-      const data = await res.json();
-      const payload = data.data || data;
-      const errText = typeof data.error === 'string' ? data.error : data.error?.message;
+      const res = await fetch(`/api/cloud/pages?id=${encodeURIComponent(id)}`);
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showToast('error', errText || 'The project was not created.');
+        setError(apiError(json, 'Project detail could not be loaded.'));
         return;
       }
-      if (payload.status === 'executed') {
-        await loadProjects();
-        setShowCreateModal(false);
-        resetCreateForm();
-        showToast('success', payload.message || `Recorded project ${newProject.name}. It is not live.`);
-      } else {
-        setGatewayResult(data);
-        setGatewayModalOpen(true);
+      const data = json.data || json;
+      if (data.project) {
+        setProjects((prev) => prev.map((row) => (row.id === data.project.id ? { ...row, ...data.project } : row)));
+        setEditBranch(data.project.branch || 'main');
+        setEditBuildCommand(data.project.buildCommand || 'npm run build');
+        setEditOutputDir(data.project.outputDir || '.next');
+        setEditDomain(data.project.domain || '');
+      }
+      setDeployments(Array.isArray(data.deployments) ? data.deployments : []);
+      setDeploymentsDetail(
+        data.deploymentsMeta?.detail ||
+          'No deployment rows are stored for this project. The desk does not invent builds or preview URLs.',
+      );
+      setLogs(Array.isArray(data.logs) ? data.logs : []);
+      setLogsDetail(data.logsMeta?.detail || 'No build log is stored for this project.');
+      if (data.backend) {
+        setBackend({
+          configured: Boolean(data.backend.configured),
+          reachable: Boolean(data.backend.reachable),
+          loopback: Boolean(data.backend.loopback),
+          fleet: false,
+          title: data.backend.title || 'Pages builder is not attached',
+          detail: data.backend.detail || '',
+        });
       }
     } catch {
-      setShowCreateModal(false);
-      showToast('error', 'Project was not created.');
+      setError('Project detail could not be loaded.');
+    } finally {
+      setDetailLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDesk();
+  }, [loadDesk]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setDeployments([]);
+      setLogs([]);
+      return;
+    }
+    void loadDetail(selectedId);
+  }, [selectedId, loadDetail]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return projects;
+    return projects.filter((row) =>
+      [row.name, row.gitRepo, row.domain || '', row.inventoryStatusLabel, row.runtimeStatusLabel].some((value) =>
+        String(value).toLowerCase().includes(q),
+      ),
+    );
+  }, [projects, search]);
+
+  const copyText = async (id: string, value: string) => {
+    await navigator.clipboard.writeText(value);
+    setCopied(id);
+    setTimeout(() => setCopied(null), 1500);
+  };
+
+  const mutate = async (
+    payload: Record<string, unknown>,
+    confirmationToken?: string,
+    stepUpAuthToken?: string,
+    intentId?: string,
+  ) => {
+    setBusy(true);
+    setError('');
+    try {
+      const method = payload.action === 'deploy' ? 'PUT' : 'POST';
+      const res = await fetch('/api/cloud/pages', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...payload,
+          options:
+            confirmationToken || stepUpAuthToken || intentId
+              ? { confirmationToken, stepUpAuthToken, intentId }
+              : undefined,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 402) {
+        setError(apiError(json, 'Purchase a VaultPages plan before creating or deploying a project.'));
+        return false;
+      }
+      const pendingGateway = gatewayPayload(json);
+      if (pendingGateway) {
+        setGatewayResult(pendingGateway);
+        setGatewayOpen(true);
+        return { pending: true as const, intentId: pendingGateway.intentId };
+      }
+      if (!res.ok || json.success === false) {
+        setError(apiError(json, 'The Pages change was not saved.'));
+        return false;
+      }
+      return json.data || json;
+    } catch {
+      setError('The Pages change was not saved.');
+      return false;
+    } finally {
+      setBusy(false);
     }
   };
 
-  const resetCreateForm = () => {
+  const createProject = async (confirmationToken?: string, stepUpAuthToken?: string, intentId?: string) => {
+    setFormError('');
+    const name = sanitizeProjectName(newName);
+    const gitRepo = sanitizeGitRepo(newGitRepo);
+    const branch = sanitizeBranch(newBranch);
+    const buildCommand = sanitizeBuildCommand(newBuildCommand);
+    const outputDir = sanitizeOutputDir(newOutputDir);
+    const domain = sanitizeDomain(newDomain);
+    if (!name) {
+      setFormError('Name must be 2–63 characters of letters, numbers, or hyphen.');
+      return;
+    }
+    if (!gitRepo) {
+      setFormError('Enter a HTTPS git URL with owner and repository name.');
+      return;
+    }
+    if (!branch) {
+      setFormError('Branch must be a plain git ref.');
+      return;
+    }
+    if (!buildCommand) {
+      setFormError('Build command must be a single line up to 200 characters.');
+      return;
+    }
+    if (!outputDir) {
+      setFormError('Output directory must be a relative path without parent segments.');
+      return;
+    }
+    if (domain === undefined) {
+      setFormError('Custom hostname must be a domain name without a path.');
+      return;
+    }
+    const result = await mutate(
+      { action: 'create', name, gitRepo, branch, buildCommand, outputDir, domain },
+      confirmationToken,
+      stepUpAuthToken,
+      intentId,
+    );
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({
+        action: 'create',
+        name,
+        gitRepo,
+        branch,
+        buildCommand,
+        outputDir,
+        domain,
+        intentId: String(result.intentId || ''),
+      });
+      return;
+    }
+    if (!result) {
+      setFormError('The project was not created. Check the name, repository, and plan on this account.');
+      return;
+    }
+    const data = result as { project?: ProjectRow; message?: string };
+    setShowCreate(false);
     setNewName('');
     setNewGitRepo('');
     setNewBranch('main');
     setNewBuildCommand('npm run build');
     setNewOutputDir('.next');
     setNewDomain('');
+    setNotice(data.message || `Project ${name} saved to inventory. It is not deployed.`);
+    await loadDesk(data.project?.id || selectedId);
   };
 
-  // 2. Trigger Deploy (Risk Tier 1)
-  const handleTriggerDeploy = async (project: ProjectItem) => {
-    setPendingAction({ type: 'deploy', item: project });
-
-    try {
-      const intentId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'b0000000-0000-4000-8000-000000000001';
-      const intent = {
-        intentId,
-        actor: { id: 'usr-client', type: 'user' as const, tenantId: 'tenant-default', roles: ['tenant_developer'] },
-        targetService: 'compute' as const,
-        actionVerb: 'deploy',
-        resourceUri: `compute://pages/projects/${project.id}/deployments`,
-        parameters: { projectId: project.id, branch: project.branch },
-        idempotencyKey: `pages_dep_${Date.now()}_${project.id}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const res = await fetch('/api/action-gateway/intent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(intent),
-      });
-
-      const data: ActionExecutionResult = await res.json();
-      if (data.status === 'executed') {
-        executeDeploy(project.id);
-      } else {
-        setGatewayResult(data);
-        setGatewayModalOpen(true);
-      }
-    } catch {
-      showToast('error', 'Deploy was not queued');
-    }
-  };
-
-  const executeDeploy = async (projectId: string) => {
-    try {
-      const res = await fetch('/api/cloud/pages', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'deploy', projectId }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast('error', data.error?.message || data.error || 'Deploy was not queued');
-        return;
-      }
-    } catch {
-      showToast('error', 'Deploy was not queued');
+  const saveProject = async (confirmationToken?: string, stepUpAuthToken?: string, intentId?: string) => {
+    if (!selected) return;
+    const branch = sanitizeBranch(editBranch);
+    const buildCommand = sanitizeBuildCommand(editBuildCommand);
+    const outputDir = sanitizeOutputDir(editOutputDir);
+    const domain = sanitizeDomain(editDomain);
+    if (!branch || !buildCommand || !outputDir || domain === undefined) {
+      setError('Check branch, build command, output directory, and hostname.');
       return;
     }
-
-    setProjects(prev => prev.map(p => p.id === projectId ? {
-      ...p,
-      status: 'building',
-      lastDeployAt: 'Just now',
-    } : p));
-
-    showToast('success', 'Deploy request saved. A build does not finish in the browser.');
-  };
-
-  // 3. Delete Project (Risk Tier 1)
-  const handleDeleteProject = async (project: ProjectItem) => {
-    setPendingAction({ type: 'delete', item: project });
-
-    try {
-      const intentId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'c0000000-0000-4000-8000-000000000001';
-      const intent = {
-        intentId,
-        actor: { id: 'usr-client', type: 'user' as const, tenantId: 'tenant-default', roles: ['tenant_admin'] },
-        targetService: 'compute' as const,
-        actionVerb: 'delete',
-        resourceUri: `compute://pages/projects/${project.id}`,
-        parameters: { projectId: project.id },
-        idempotencyKey: `pages_del_${Date.now()}_${project.id}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const res = await fetch('/api/action-gateway/intent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(intent),
+    const result = await mutate(
+      { action: 'update', projectId: selected.id, branch, buildCommand, outputDir, domain },
+      confirmationToken,
+      stepUpAuthToken,
+      intentId,
+    );
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({
+        action: 'update',
+        projectId: selected.id,
+        branch,
+        buildCommand,
+        outputDir,
+        domain,
+        intentId: String(result.intentId || ''),
       });
-
-      const data: ActionExecutionResult = await res.json();
-      if (data.status === 'executed') {
-        executeDeleteProject(project.id);
-      } else {
-        setGatewayResult(data);
-        setGatewayModalOpen(true);
-      }
-    } catch {
-      executeDeleteProject(project.id);
+      return;
     }
+    if (!result) return;
+    const data = result as { message?: string };
+    setNotice(data.message || 'Inventory settings saved. A stored hostname is not a published site.');
+    await loadDesk(selected.id);
   };
 
-  const executeDeleteProject = async (projectId: string) => {
-    try {
-      await fetch('/api/cloud/pages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'delete', projectId }),
-      });
-    } catch {}
-
-    setProjects(prev => prev.filter(p => p.id !== projectId));
-    showToast('success', 'Project deleted successfully');
-  };
-
-  // Action Gateway Confirmation Callbacks
-  const handleConfirmTier1 = async (confirmationToken: string) => {
-    if (!pendingAction) return;
-
-    if (pendingAction.type === 'deploy' && pendingAction.item) {
-      executeDeploy(pendingAction.item.id);
-    } else if (pendingAction.type === 'delete' && pendingAction.item) {
-      executeDeleteProject(pendingAction.item.id);
-    } else if (pendingAction.type === 'create') {
-      showToast('error', 'The project was not recorded.');
+  const requestDeploy = async (confirmationToken?: string, stepUpAuthToken?: string, intentId?: string) => {
+    if (!selected) return;
+    const result = await mutate(
+      { action: 'deploy', projectId: selected.id },
+      confirmationToken,
+      stepUpAuthToken,
+      intentId,
+    );
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({ action: 'deploy', projectId: selected.id, intentId: String(result.intentId || '') });
+      return;
     }
-    setPendingAction(null);
+    if (!result) return;
+    const data = result as { message?: string };
+    setNotice(data.message || 'Deploy request recorded. No preview URL was issued.');
+    await loadDesk(selected.id);
   };
 
-  const handleVerifyTier2 = async (stepUpToken: string) => {
-    if (!pendingAction) return;
-    if (pendingAction.type === 'delete' && pendingAction.item) {
-      executeDeleteProject(pendingAction.item.id);
+  const deleteProject = async (confirmationToken?: string, stepUpAuthToken?: string, intentId?: string) => {
+    if (!selected) return;
+    if (
+      !confirmationToken &&
+      !stepUpAuthToken &&
+      !window.confirm(`Delete Pages project ${selected.name} from this account inventory?`)
+    ) {
+      return;
     }
-    setPendingAction(null);
+    const result = await mutate(
+      { action: 'delete', projectId: selected.id },
+      confirmationToken,
+      stepUpAuthToken,
+      intentId,
+    );
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({ action: 'delete', projectId: selected.id, intentId: String(result.intentId || '') });
+      return;
+    }
+    if (!result) return;
+    setNotice(`Deleted ${selected.name} from inventory.`);
+    setSelectedId(null);
+    await loadDesk(null);
   };
 
-  // 4. Open Log Viewer
-  const openLogsViewer = async (project: ProjectItem) => {
-    setActiveLogProject(project);
-    setLoadingLogs(true);
-    setLogs([]);
-
-    try {
-      const res = await fetch(`/api/cloud/pages?action=logs&projectId=${project.id}`);
-      if (res.ok) {
-        const data = await res.json();
-        const payload = data.data || data;
-        if (Array.isArray(payload.logs)) {
-          setLogs(payload.logs);
-          setLoadingLogs(false);
-          return;
-        }
-      }
-    } catch {}
-
-    setLogs(['No build log is published. A builder is not attached.']);
-    setLoadingLogs(false);
+  const confirmPending = async (token: string, kind: 'tier1' | 'tier2') => {
+    if (!pending) return;
+    const intentId = pending.intentId || gatewayResult?.intentId;
+    const confirmationToken = kind === 'tier1' ? token : undefined;
+    const stepUpAuthToken = kind === 'tier2' ? token : undefined;
+    if (pending.action === 'create') {
+      setNewName(pending.name);
+      setNewGitRepo(pending.gitRepo);
+      setNewBranch(pending.branch);
+      setNewBuildCommand(pending.buildCommand);
+      setNewOutputDir(pending.outputDir);
+      setNewDomain(pending.domain || '');
+      await createProject(confirmationToken, stepUpAuthToken, intentId);
+    }
+    if (pending.action === 'update') await saveProject(confirmationToken, stepUpAuthToken, intentId);
+    if (pending.action === 'deploy') await requestDeploy(confirmationToken, stepUpAuthToken, intentId);
+    if (pending.action === 'delete') await deleteProject(confirmationToken, stepUpAuthToken, intentId);
+    setPending(null);
+    setGatewayOpen(false);
   };
 
-  // 5. Open Settings Modal
-  const openSettings = (project: ProjectItem) => {
-    setSettingsProject(project);
-    setEditDomain(project.domain);
-  };
-
-  const handleSaveSettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!settingsProject) return;
-
-    showToast('error', 'Domain changes are not saved from this form.');
-    setSettingsProject(null);
-  };
+  const recorded = projects.filter((row) => row.status !== 'error').length;
+  const withHostname = projects.filter((row) => row.domainPublished).length;
 
   return (
-    <div className="space-y-6">
-      {/* Toast Alert */}
-      {toastMsg && (
-        <div className={`fixed top-6 right-6 z-50 px-4 py-3 rounded-xl border text-xs font-semibold shadow-2xl flex items-center gap-2 ${
-          toastMsg.type === 'success' ? 'bg-green-500/10 border-green-500/30 text-green-400' : 'bg-red-500/10 border-red-500/30 text-red-400'
-        }`}>
-          {toastMsg.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-          {toastMsg.text}
-        </div>
-      )}
-
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-hairline">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-signal font-mono">VaultHost Cloud</span>
-            <span className="text-text-muted-v4 text-xs">/</span>
-            <span className="text-xs text-text-primary-v4 font-medium">VaultPages &amp; Coolify</span>
-          </div>
-          <h1 className="text-2xl font-bold text-text-primary-v4 mt-1 flex items-center gap-2.5">
-            <Layers className="h-6 w-6 text-signal" /> VaultPages
-          </h1>
-          <p className="text-xs text-text-secondary-v4 mt-0.5">
-            High-velocity Git-integrated fullstack web deployments with automated SSL, zero-cold-start edge delivery, and Coolify isolation.
-          </p>
-        </div>
-
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
-        >
-          <Plus className="h-4 w-4" /> New Project
-        </button>
-      </div>
-
-      {/* Stats Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <PanelCard className="p-4">
-          <span className="text-xs text-text-muted-v4">Total Projects</span>
-          <p className="text-2xl font-bold font-mono text-text-primary-v4 mt-1">{projects.length}</p>
-          <span className="text-[11px] text-text-secondary-v4 font-mono">
-            {projects.filter((p) => p.status === 'live').length} marked live
-          </span>
-        </PanelCard>
-        <PanelCard className="p-4">
-          <span className="text-xs text-text-muted-v4">Deployments Today</span>
-          <p className="text-2xl font-bold font-mono text-text-muted-v4 mt-1">—</p>
-          <span className="text-[11px] text-text-secondary-v4 font-mono">Not metered yet</span>
-        </PanelCard>
-        <PanelCard className="p-4">
-          <span className="text-xs text-text-muted-v4">Avg Build Time</span>
-          <p className="text-2xl font-bold font-mono text-text-muted-v4 mt-1">—</p>
-          <span className="text-[11px] text-text-secondary-v4 font-mono">Not metered yet</span>
-        </PanelCard>
-        <PanelCard className="p-4">
-          <span className="text-xs text-text-muted-v4">Bandwidth</span>
-          <p className="text-2xl font-bold font-mono text-text-muted-v4 mt-1">—</p>
-          <span className="text-[11px] text-text-secondary-v4 font-mono">Not metered yet</span>
-        </PanelCard>
-      </div>
-
-      {/* Search and Action Toolbar */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="h-3.5 w-3.5 text-text-muted-v4 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search projects by name, repo, or domain..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-ink-surface-2 border border-hairline rounded-xl pl-9 pr-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal"
-          />
-        </div>
-        <button
-          onClick={loadProjects}
-          className="p-2 rounded-xl bg-ink-surface border border-hairline text-text-muted-v4 hover:text-text-primary-v4 transition-colors"
-          title="Refresh projects"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-signal' : ''}`} />
-        </button>
-      </div>
-
-      {/* Projects List */}
-      <div className="space-y-4">
-        {filteredProjects.map((p) => {
-          return (
-            <div
-              key={p.id}
-              className="v4-panel p-5 rounded-2xl border border-hairline bg-ink-surface hover:border-signal/30 transition-all space-y-4"
+    <div className="space-y-5">
+      <ConsolePageHeader
+        title="Pages"
+        description="Store git-backed project inventory for this account. Builds, preview URLs, and CDN delivery are reported only when a builder and stored hostname exist."
+        breadcrumbs={[
+          { href: '/portal/cloud', label: 'Cloud' },
+          { label: 'Pages' },
+        ]}
+        actions={
+          <>
+            <ConsoleBtn onClick={() => void loadDesk(selectedId)} disabled={loading || busy}>
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </ConsoleBtn>
+            <ConsoleBtn
+              variant="primary"
+              onClick={() => {
+                setFormError('');
+                setShowCreate(true);
+              }}
             >
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                {/* Project Info */}
-                <div className="flex items-start gap-3.5">
-                  <div className="p-3 rounded-xl bg-ink-surface-2 border border-hairline text-signal mt-0.5">
-                    <Layers className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <h3 className="font-bold text-base text-text-primary-v4">{p.name}</h3>
-                      
-                      {/* Git Repo Link */}
-                      <a
-                        href={`https://${p.gitRepo}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-text-secondary-v4 hover:text-text-primary-v4 hover:underline font-mono"
-                      >
-                        <Github className="h-3 w-3" />
-                        {p.gitRepo}
-                        <ExternalLink className="h-2.5 w-2.5" />
-                      </a>
+              <Plus className="h-3.5 w-3.5" /> Create project
+            </ConsoleBtn>
+          </>
+        }
+      />
 
-                      {/* Branch Badge */}
-                      <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-mono bg-ink-surface-2 border border-hairline text-text-muted-v4">
-                        <GitBranch className="h-2.5 w-2.5" />
-                        {p.branch}
-                      </span>
+      <ConsoleStatStrip
+        items={[
+          { label: 'Projects', value: projects.length },
+          { label: 'Recorded', value: recorded },
+          { label: 'Stored hostnames', value: withHostname },
+          { label: 'Deployments today', value: 'Not metered' },
+        ]}
+      />
 
-                      {/* Status Badge */}
-                      <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-mono font-medium border flex items-center gap-1.5 ${
-                        p.status === 'live'
-                          ? 'bg-good/15 text-good border-good/20'
-                          : p.status === 'building'
-                          ? 'bg-amber-500/15 text-amber-400 border-amber-500/20'
-                          : 'bg-red-500/15 text-red-400 border-red-500/20'
-                      }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${
-                          p.status === 'live' ? 'bg-good' : p.status === 'building' ? 'bg-amber-400 animate-pulse' : 'bg-red-400'
-                        }`} />
-                        {p.status === 'live' ? 'Live' : p.status === 'building' ? 'Building...' : 'Failed'}
-                      </span>
-                    </div>
-
-                    {/* Domain & Deployment Details */}
-                    <div className="flex items-center gap-4 text-xs font-mono mt-2 flex-wrap">
-                      <a
-                        href={`https://${p.domain}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-signal hover:underline flex items-center gap-1 font-semibold"
-                      >
-                        https://{p.domain}
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-
-                      <span className="text-text-muted-v4">•</span>
-
-                      <span className="text-text-muted-v4 flex items-center gap-1">
-                        <Clock className="h-3 w-3" /> Deployed {p.lastDeployAt}
-                      </span>
-
-                      <span className="text-text-muted-v4">•</span>
-
-                      <span className="text-text-secondary-v4">
-                        Commit: <code className="text-text-primary-v4 bg-ink px-1.5 py-0.5 rounded border border-hairline">{p.commitSha}</code>
-                      </span>
-
-                      <span className="text-text-muted-v4">•</span>
-
-                      <span className="text-text-muted-v4">
-                        Build time: <span className="text-text-primary-v4 font-bold">{p.buildTime}</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Buttons Bar */}
-                <div className="flex items-center gap-2 self-start lg:self-auto flex-wrap">
-                  <button
-                    onClick={() => handleTriggerDeploy(p)}
-                    disabled={p.status === 'building'}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow disabled:opacity-50"
-                  >
-                    <Play className="h-3.5 w-3.5" /> Deploy
-                  </button>
-                  <button
-                    onClick={() => openLogsViewer(p)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn bg-ink-surface-2 border border-hairline hover:border-signal/40 text-xs font-semibold text-text-secondary-v4 hover:text-text-primary-v4 transition-colors"
-                  >
-                    <Terminal className="h-3.5 w-3.5" /> Logs
-                  </button>
-                  <button
-                    onClick={() => openSettings(p)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn bg-ink-surface-2 border border-hairline hover:border-signal/40 text-xs font-semibold text-text-secondary-v4 hover:text-text-primary-v4 transition-colors"
-                  >
-                    <Settings2 className="h-3.5 w-3.5" /> Settings
-                  </button>
-                  <button
-                    onClick={() => handleDeleteProject(p)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn bg-ink-surface-2 border border-hairline hover:border-red-500/40 text-xs font-semibold text-red-400 transition-colors"
-                    title="Delete Project (Risk Tier 1)"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-
-        {filteredProjects.length === 0 && (
-          projects.length === 0 ? (
-            <div className="v4-panel p-12 text-center rounded-2xl border border-hairline bg-ink-surface/50">
-              <div className="w-14 h-14 rounded-2xl bg-signal/10 border border-signal/20 flex items-center justify-center mx-auto mb-4 text-signal">
-                <Layers className="h-7 w-7" />
-              </div>
-              <h3 className="text-lg font-bold text-text-primary-v4 mb-2">No web applications deployed yet</h3>
-              <p className="text-sm text-text-secondary-v4 max-w-md mx-auto mb-6">
-                Connect a Git repository to register a VaultPages project. Edge PoP routing is not live on this control plane yet.
-              </p>
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-semibold shadow-glow"
-              >
-                <Plus className="h-4 w-4" /> Deploy Your First App
-              </button>
-            </div>
-          ) : (
-            <div className="v4-panel p-10 text-center rounded-2xl border border-hairline text-text-muted-v4">
-              No projects found matching &quot;{search}&quot;.
-            </div>
-          )
-        )}
+      <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-1">
+        <p className="text-xs font-semibold text-text-primary-v4">{backend.title}</p>
+        <p className="text-[11px] text-text-secondary-v4 leading-relaxed">{backend.detail}</p>
+        <p className="text-[11px] text-text-muted-v4">{meterDetail}</p>
+        <p className="text-[11px] text-text-muted-v4">
+          Help:{' '}
+          <a className="text-signal" href={`mailto:${CONTACT.email.support}`}>
+            {CONTACT.email.support}
+          </a>
+        </p>
       </div>
 
-      {/* Create Project Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="v4-panel max-w-lg w-full p-6 rounded-3xl border border-signal/40 bg-ink-surface shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-hairline">
-              <h3 className="text-lg font-bold text-text-primary-v4 flex items-center gap-2">
-                <Layers className="h-5 w-5 text-signal" /> New VaultPages Project
-              </h3>
-              <button onClick={() => setShowCreateModal(false)} className="text-text-muted-v4 hover:text-text-primary-v4">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-text-secondary-v4 mt-2 leading-relaxed">
-              Connect a GitHub repository to provision an automated CI/CD pipeline on VaultHost edge clusters.
-            </p>
+      {error ? (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">{error}</div>
+      ) : null}
+      {notice ? (
+        <div className="rounded-xl border border-signal/30 bg-signal/10 px-4 py-3 text-xs text-text-primary-v4">{notice}</div>
+      ) : null}
 
-            <form onSubmit={handleCreateProject} className="mt-5 space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Project Name</label>
-                <input
-                  type="text"
-                  placeholder="e.g. portal-web-frontend"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  required
-                  className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Git Repository URL</label>
-                <input
-                  type="text"
-                  placeholder="https://github.com/organization/repo"
-                  value={newGitRepo}
-                  onChange={(e) => setNewGitRepo(e.target.value)}
-                  required
-                  className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal font-mono"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Branch</label>
-                  <input
-                    type="text"
-                    value={newBranch}
-                    onChange={(e) => setNewBranch(e.target.value)}
-                    className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Output Directory</label>
-                  <input
-                    type="text"
-                    value={newOutputDir}
-                    onChange={(e) => setNewOutputDir(e.target.value)}
-                    className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Build Command</label>
-                <input
-                  type="text"
-                  value={newBuildCommand}
-                  onChange={(e) => setNewBuildCommand(e.target.value)}
-                  className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Custom Domain (Optional)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. app.mycompany.com"
-                  value={newDomain}
-                  onChange={(e) => setNewDomain(e.target.value)}
-                  className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal font-mono"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 rounded-btn text-xs text-text-muted-v4 hover:text-text-primary-v4"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
-                >
-                  Create &amp; Deploy
-                </button>
-              </div>
-            </form>
-          </div>
+      {loading ? (
+        <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-10 justify-center">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading Pages projects
         </div>
-      )}
-
-      {/* Log Viewer Modal */}
-      {activeLogProject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-          <div className="v4-panel max-w-3xl w-full p-6 rounded-3xl border border-hairline bg-ink-surface shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-hairline">
-              <div>
-                <h3 className="text-base font-bold text-text-primary-v4 flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-signal" /> Deployment Logs: {activeLogProject.name}
-                </h3>
-                <span className="text-[11px] font-mono text-text-muted-v4">
-                  Commit {activeLogProject.commitSha} • Branch {activeLogProject.branch}
-                </span>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-4 space-y-3">
+            <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search projects or hostnames" />
+            {filtered.length === 0 ? (
+              <ConsoleEmpty
+                title={projects.length === 0 ? 'No Pages projects on this account' : 'No matching projects'}
+                hint="Create a project to store a git remote and optional hostname. This does not publish a CDN site."
+              />
+            ) : (
+              <div className="space-y-2">
+                {filtered.map((row) => (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => setSelectedId(row.id)}
+                    className={`w-full text-left p-3 rounded-xl border ${
+                      selectedId === row.id ? 'border-signal bg-signal/5' : 'border-hairline bg-ink-surface'
+                    }`}
+                  >
+                    <p className="text-sm font-semibold font-mono truncate text-text-primary-v4">{row.name}</p>
+                    <p className="text-[11px] text-text-muted-v4 mt-0.5 truncate">{row.gitRepo || 'No git remote stored'}</p>
+                    <p className="text-[11px] text-text-secondary-v4 mt-1">{row.inventoryStatusLabel}</p>
+                    <p className="text-[11px] text-amber-300 mt-0.5">{row.runtimeStatusLabel}</p>
+                  </button>
+                ))}
               </div>
-              <button onClick={() => setActiveLogProject(null)} className="text-text-muted-v4 hover:text-text-primary-v4">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="bg-black p-4 rounded-xl border border-white/10 font-mono text-[11px] text-green-400 h-80 overflow-y-auto space-y-1 terminal-scrollbar">
-              {loadingLogs ? (
-                <div className="text-text-muted-v4 flex items-center gap-2">
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin text-signal" /> Fetching real-time logs from runner...
-                </div>
-              ) : (
-                logs.map((log, idx) => (
-                  <div key={idx} className="leading-relaxed">{log}</div>
-                ))
-              )}
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-hairline">
-              <span className="text-[11px] font-mono text-text-muted-v4">
-                Target: project inventory only — no PoP assignment yet
-              </span>
-              <button
-                onClick={() => setActiveLogProject(null)}
-                className="px-4 py-2 rounded-btn v4-btn-secondary text-xs"
-              >
-                Close Logs
-              </button>
-            </div>
+            )}
           </div>
-        </div>
-      )}
 
-      {/* Settings Modal */}
-      {settingsProject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="v4-panel max-w-lg w-full p-6 rounded-3xl border border-hairline bg-ink-surface shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-hairline">
-              <h3 className="text-base font-bold text-text-primary-v4 flex items-center gap-2">
-                <Settings2 className="w-4 h-4 text-signal" /> Project Settings: {settingsProject.name}
-              </h3>
-              <button onClick={() => setSettingsProject(null)} className="text-text-muted-v4 hover:text-text-primary-v4">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveSettings} className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Production Domain</label>
-                <input
-                  type="text"
-                  value={editDomain}
-                  onChange={(e) => setEditDomain(e.target.value)}
-                  required
-                  className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Environment Variables</label>
-                <div className="space-y-2 bg-ink p-3 rounded-xl border border-hairline text-xs font-mono">
-                  {envVars.map((env, i) => (
-                    <div key={i} className="flex items-center justify-between gap-2">
-                      <span className="text-text-primary-v4 font-bold">{env.key}</span>
-                      <span className="text-text-muted-v4 truncate max-w-[200px]">{env.value}</span>
+          <div className="lg:col-span-8 space-y-3">
+            {!selected ? (
+              <ConsoleEmpty
+                title="Select a project"
+                hint="Choose a project to inspect stored settings, deployment rows, and logs."
+              />
+            ) : (
+              <>
+                <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-semibold font-mono text-text-primary-v4">{selected.name}</h2>
+                      <p className="text-[11px] text-text-muted-v4 mt-1">
+                        {selected.inventoryStatusLabel} · {selected.runtimeStatusLabel}
+                        {selected.createdAt ? ` · recorded ${formatWhen(selected.createdAt)}` : ''}
+                      </p>
+                      <p className="text-[11px] text-text-secondary-v4 mt-1 break-all">
+                        Git: {selected.gitRepo || '—'} · branch {selected.branch}
+                      </p>
+                      {selected.domainPublished && selected.domainHref ? (
+                        <a
+                          href={selected.domainHref}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] text-signal mt-1"
+                        >
+                          Stored hostname {selected.domain}
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : (
+                        <p className="text-[11px] text-text-muted-v4 mt-1">No hostname is stored. This desk does not invent a preview URL.</p>
+                      )}
                     </div>
-                  ))}
-                </div>
-              </div>
+                    <div className="flex flex-wrap gap-2">
+                      <ConsoleBtn onClick={() => void copyText('name', selected.name)}>
+                        <Copy className="h-3.5 w-3.5" /> {copied === 'name' ? 'Copied name' : 'Copy name'}
+                      </ConsoleBtn>
+                      <ConsoleBtn onClick={() => void requestDeploy()} disabled={busy}>
+                        Record deploy request
+                      </ConsoleBtn>
+                      <ConsoleBtn variant="danger" onClick={() => void deleteProject()} disabled={busy}>
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
+                      </ConsoleBtn>
+                    </div>
+                  </div>
 
-              <div className="pt-3 border-t border-hairline flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSettingsProject(null)}
-                  className="px-4 py-2 rounded-btn text-xs text-text-muted-v4 hover:text-text-primary-v4"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
-                >
-                  Save Settings
-                </button>
-              </div>
-            </form>
+                  {detailLoading ? (
+                    <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-4">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Loading project
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <label className="block text-xs text-text-primary-v4">
+                        Branch
+                        <input
+                          value={editBranch}
+                          onChange={(e) => setEditBranch(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                        />
+                      </label>
+                      <label className="block text-xs text-text-primary-v4">
+                        Output directory
+                        <input
+                          value={editOutputDir}
+                          onChange={(e) => setEditOutputDir(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                        />
+                      </label>
+                      <label className="block text-xs text-text-primary-v4 md:col-span-2">
+                        Build command
+                        <input
+                          value={editBuildCommand}
+                          onChange={(e) => setEditBuildCommand(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                        />
+                      </label>
+                      <label className="block text-xs text-text-primary-v4 md:col-span-2">
+                        Stored hostname (optional)
+                        <input
+                          value={editDomain}
+                          onChange={(e) => setEditDomain(e.target.value)}
+                          placeholder="app.example.com"
+                          className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                        />
+                      </label>
+                      <div className="md:col-span-2">
+                        <ConsoleBtn variant="primary" onClick={() => void saveProject()} disabled={busy}>
+                          <Save className="h-3.5 w-3.5" /> Save inventory
+                        </ConsoleBtn>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-2">
+                  <p className="text-xs font-semibold text-text-primary-v4">Stored deployments</p>
+                  <p className="text-[11px] text-text-muted-v4">{deploymentsDetail}</p>
+                  {deployments.length === 0 ? (
+                    <ConsoleEmpty
+                      title="No deployment rows"
+                      hint="The list stays empty until this account has stored deployment records."
+                    />
+                  ) : (
+                    <div className="space-y-2">
+                      {deployments.map((row) => (
+                        <div key={row.id} className="rounded-lg border border-hairline px-3 py-2">
+                          <p className="text-[11px] font-mono text-text-primary-v4">{row.statusLabel}</p>
+                          <p className="text-[11px] text-text-muted-v4 mt-0.5">
+                            {formatWhen(row.createdAt)}
+                            {row.commitHash ? ` · ${row.commitHash}` : ' · no commit stored'}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-2">
+                  <p className="text-xs font-semibold text-text-primary-v4">Stored logs</p>
+                  <p className="text-[11px] text-text-muted-v4">{logsDetail}</p>
+                  {logs.length === 0 ? (
+                    <ConsoleEmpty title="No stored logs" hint="This desk does not invent build output." />
+                  ) : (
+                    <div className="space-y-1 font-mono text-[11px] text-text-secondary-v4">
+                      {logs.map((line, index) => (
+                        <p key={`${index}-${line.slice(0, 24)}`}>{line}</p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
 
-      {/* Action Gateway Confirmation Modal */}
+      {showCreate ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-hairline bg-ink-surface p-5 space-y-3">
+            <h3 className="text-sm font-semibold text-text-primary-v4">Create Pages inventory</h3>
+            <p className="text-[11px] text-text-secondary-v4">
+              Saves a name, git remote, and optional hostname for this account. It does not start a build or issue a preview URL.
+            </p>
+            <label className="block text-xs text-text-primary-v4">
+              Name
+              <input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                placeholder="storefront"
+              />
+            </label>
+            <label className="block text-xs text-text-primary-v4">
+              Git repository (HTTPS)
+              <input
+                value={newGitRepo}
+                onChange={(e) => setNewGitRepo(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                placeholder="https://github.com/organization/repo"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-xs text-text-primary-v4">
+                Branch
+                <input
+                  value={newBranch}
+                  onChange={(e) => setNewBranch(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                />
+              </label>
+              <label className="block text-xs text-text-primary-v4">
+                Output directory
+                <input
+                  value={newOutputDir}
+                  onChange={(e) => setNewOutputDir(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                />
+              </label>
+            </div>
+            <label className="block text-xs text-text-primary-v4">
+              Build command
+              <input
+                value={newBuildCommand}
+                onChange={(e) => setNewBuildCommand(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+              />
+            </label>
+            <label className="block text-xs text-text-primary-v4">
+              Custom hostname (optional)
+              <input
+                value={newDomain}
+                onChange={(e) => setNewDomain(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                placeholder="app.example.com"
+              />
+            </label>
+            {formError ? <p className="text-[11px] text-red-300">{formError}</p> : null}
+            <div className="flex justify-end gap-2">
+              <ConsoleBtn onClick={() => setShowCreate(false)}>Cancel</ConsoleBtn>
+              <ConsoleBtn variant="primary" onClick={() => void createProject()} disabled={busy}>
+                Save inventory
+              </ConsoleBtn>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <ActionConfirmationModal
-        isOpen={gatewayModalOpen}
-        onClose={() => setGatewayModalOpen(false)}
+        isOpen={gatewayOpen}
         result={gatewayResult}
-        onConfirmTier1={handleConfirmTier1}
-        onVerifyTier2={handleVerifyTier2}
+        onClose={() => {
+          setGatewayOpen(false);
+          setPending(null);
+        }}
+        onConfirmTier1={(token) => confirmPending(token, 'tier1')}
+        onVerifyTier2={(token) => confirmPending(token, 'tier2')}
       />
     </div>
   );

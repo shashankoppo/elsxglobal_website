@@ -6,44 +6,63 @@ import { createServerClient } from '@/lib/supabase/server';
 import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
+import {
+  BROKER_ABSENT,
+  MAX_MESSAGE_ROWS,
+  QUEUE_MESSAGE_TABLE,
+  backendCopy,
+  catalogPlans,
+  inventoryStatus,
+  inventoryStatusLabel,
+  isUuid,
+  messagePreview,
+  messagesCopy,
+  recordedBrokerName,
+  runtimeStatusLabel,
+  sanitizeDeadLetterName,
+  sanitizeDurable,
+  sanitizeMaxLength,
+  sanitizeQueueName,
+  type QueueMessageRow,
+} from '@/lib/queues/inventory';
 
 export interface CloudQueue {
   id: string;
   name: string;
+  durable: boolean;
+  maxLength: number | null;
+  deadLetterQueue: string | null;
+  inventoryStatus: string;
+  inventoryStatusLabel: string;
+  runtimeStatusLabel: string;
+  brokerName: string | null;
+  vhost: string | null;
+  createdAt: string;
   messagesAvailable: null;
   messagesInFlight: null;
-  messagesDelayed: null;
-  deliveryDelaySeconds: null;
-  maxRetries: null;
-  deadLetterQueue: string | null;
-  durable: boolean;
-  status: string;
-  broker: 'not_configured';
-  createdAt: string;
+  consumerLag: null;
+  throughput: null;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+type QueueRow = {
+  id: string;
+  name: string;
+  durable?: boolean | null;
+  max_length?: number | null;
+  dlx_name?: string | null;
+  status?: string | null;
+  rabbitmq_queue_name?: string | null;
+  vhost?: string | null;
+  created_at?: string | null;
+};
 
-function isUuid(value: string) {
-  return UUID_RE.test(value);
-}
+type GatewayOptions = {
+  confirmationToken?: string;
+  stepUpAuthToken?: string;
+  intentId?: string;
+};
 
-function mapQueue(row: Record<string, unknown>): CloudQueue {
-  return {
-    id: String(row.id),
-    name: String(row.name || ''),
-    messagesAvailable: null,
-    messagesInFlight: null,
-    messagesDelayed: null,
-    deliveryDelaySeconds: null,
-    maxRetries: null,
-    deadLetterQueue: row.dlx_name ? String(row.dlx_name) : null,
-    durable: row.durable !== false,
-    status: String(row.status || 'active'),
-    broker: 'not_configured',
-    createdAt: String(row.created_at || ''),
-  };
-}
+const QUEUE_SELECT = 'id, name, durable, max_length, dlx_name, status, rabbitmq_queue_name, vhost, created_at';
 
 async function sessionUser() {
   const supabase = createServerClient();
@@ -51,36 +70,158 @@ async function sessionUser() {
   return { supabase, user };
 }
 
+function persistMessage(code?: string) {
+  if (code === '23505') return 'That queue name is already recorded.';
+  return 'The queue record was not saved.';
+}
+
+function mapQueue(row: QueueRow): CloudQueue {
+  const status = inventoryStatus(row.status);
+  const brokerName = recordedBrokerName(row.rabbitmq_queue_name);
+  const maxLength = Number(row.max_length);
+  return {
+    id: String(row.id),
+    name: String(row.name || ''),
+    durable: row.durable !== false,
+    maxLength: Number.isFinite(maxLength) && maxLength > 0 ? maxLength : null,
+    deadLetterQueue: row.dlx_name ? String(row.dlx_name) : null,
+    inventoryStatus: status,
+    inventoryStatusLabel: inventoryStatusLabel(status, brokerName),
+    runtimeStatusLabel: runtimeStatusLabel(),
+    brokerName,
+    vhost: row.vhost ? String(row.vhost) : null,
+    createdAt: String(row.created_at || ''),
+    messagesAvailable: null,
+    messagesInFlight: null,
+    consumerLag: null,
+    throughput: null,
+  };
+}
+
+async function ownedQueue(
+  supabase: ReturnType<typeof createServerClient>,
+  userId: string,
+  key: string,
+) {
+  let query = supabase.from('cloud_queues').select(QUEUE_SELECT).eq('user_id', userId);
+  query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
+  const { data, error } = await query.maybeSingle();
+  return { data: (data as QueueRow | null) || null, error };
+}
+
+async function loadMessages(
+  supabase: ReturnType<typeof createServerClient>,
+  userId: string,
+  queueId: string,
+): Promise<{ tableAvailable: boolean; rows: QueueMessageRow[] }> {
+  const { data, error } = await supabase
+    .from(QUEUE_MESSAGE_TABLE)
+    .select('id, body, payload, created_at')
+    .eq('user_id', userId)
+    .eq('queue_id', queueId)
+    .order('created_at', { ascending: false })
+    .limit(MAX_MESSAGE_ROWS);
+  if (error) return { tableAvailable: false, rows: [] };
+  const rows = (data || []).map((row) => ({
+    id: String(row.id),
+    preview: messagePreview(row.body ?? row.payload ?? ''),
+    createdAt: String(row.created_at || ''),
+  }));
+  return { tableAvailable: true, rows };
+}
+
+function intentFor(
+  userId: string,
+  verb: string,
+  resourceUri: string,
+  parameters: Record<string, unknown>,
+  intentId?: string,
+): ActionIntent {
+  const safeId =
+    intentId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(intentId)
+      ? intentId
+      : crypto.randomUUID();
+  return {
+    intentId: safeId,
+    actor: { id: userId, type: 'user', tenantId: userId, roles: ['tenant_developer'] },
+    targetService: 'compute',
+    actionVerb: verb,
+    resourceUri,
+    parameters,
+    idempotencyKey: `${verb}_${safeId}`,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+async function gatewayOrContinue(
+  userId: string,
+  verb: string,
+  resourceUri: string,
+  parameters: Record<string, unknown>,
+  options?: GatewayOptions,
+) {
+  const result = await processActionIntent(intentFor(userId, verb, resourceUri, parameters, options?.intentId), {
+    confirmationToken: options?.confirmationToken,
+    stepUpAuthToken: options?.stepUpAuthToken,
+  });
+  if (result.status !== 'executed') {
+    return { pending: ok(result, { status: result.status === 'require_step_up_auth' ? 401 : 202 }) };
+  }
+  return { result };
+}
+
+function listPayload(rows: QueueRow[]) {
+  const queues = rows.map(mapQueue);
+  return {
+    queues,
+    stats: {
+      totalQueues: queues.length,
+      broker: 'not_configured',
+      totalMessagesAvailable: null,
+      totalMessagesInFlight: null,
+      consumerLag: null,
+      throughput: null,
+    },
+    catalog: { plans: catalogPlans() },
+    backend: backendCopy(),
+    broker: BROKER_ABSENT,
+    honesty:
+      'This desk is account inventory. It does not provide SQS or Cloudflare Queues parity, live throughput, or consumer lag.',
+  };
+}
+
 export async function GET(req: NextRequest) {
   try {
-    const queueId = new URL(req.url).searchParams.get('id') || new URL(req.url).searchParams.get('queueId') || new URL(req.url).searchParams.get('name');
     const { supabase, user } = await sessionUser();
     if (!user) return err('UNAUTHORIZED', 'Sign in to read queues.', { status: 401 });
 
+    const { searchParams } = new URL(req.url);
+    const queueKey =
+      searchParams.get('id') || searchParams.get('queueId') || searchParams.get('name') || searchParams.get('queue');
+
     const { data, error } = await supabase
       .from('cloud_queues')
-      .select('id, name, dlx_name, durable, status, created_at')
+      .select(QUEUE_SELECT)
       .eq('user_id', user.id)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Queues could not be read.', { status: 503 });
-    const queues = (data || []).map((row) => mapQueue(row as Record<string, unknown>));
 
-    if (queueId) {
-      const queue = queues.find((item) => item.id === queueId || item.name === queueId);
-      if (!queue) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
-      return ok({ queue, user: { id: user.id, email: user.email } });
+    const rows = (data || []) as QueueRow[];
+    const payload = listPayload(rows);
+
+    if (queueKey) {
+      const match = rows.find((row) => row.id === queueKey || row.name === queueKey);
+      if (!match) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
+      const messages = await loadMessages(supabase, user.id, match.id);
+      return ok({
+        ...payload,
+        queue: mapQueue(match),
+        messages: messages.rows,
+        messagesStatus: messagesCopy(messages.tableAvailable, messages.rows.length),
+      });
     }
 
-    return ok({
-      queues,
-      stats: {
-        totalQueues: queues.length,
-        broker: 'not_configured',
-        totalMessagesInFlight: null,
-        totalMessagesAvailable: null,
-      },
-      user: { id: user.id, email: user.email },
-    });
+    return ok(payload);
   } catch {
     return err('INTERNAL_ERROR', 'The request could not be completed.', { status: 500 });
   }
@@ -88,73 +229,121 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { action = 'create_queue', name, queueName, queueId, options = {}, intent } = body;
+    const parsed = await req.json().catch(() => null);
+    if (!parsed || typeof parsed !== 'object') return err('BAD_REQUEST', 'JSON body is required.', { status: 400 });
+    const body = parsed as Record<string, unknown>;
+    const action = String(body.action || (body.name || body.queueName ? 'create_queue' : '')).toLowerCase();
+    const options = (body.options || {}) as GatewayOptions;
+
     const { supabase, user } = await sessionUser();
     if (!user) return err('UNAUTHORIZED', 'Sign in to change queues.', { status: 401 });
 
-    const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
-    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action, {
-      category: 'queues',
-    });
-    if (blocked) return blocked;
-    if (intent) return ok(await processActionIntent(intent as ActionIntent, options));
-
-    const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
-
-    if (action === 'publish' || action === 'publish_message' || action === 'purge') {
-      return err('BROKER_NOT_CONFIGURED', 'A queue broker is not configured. Nothing was delivered or purged.', { status: 503 });
+    if (
+      action === 'publish' ||
+      action === 'publish_message' ||
+      action === 'purge' ||
+      action === 'consume' ||
+      action === 'ack'
+    ) {
+      return err(
+        'BROKER_NOT_CONFIGURED',
+        'A queue broker is not configured. Nothing was delivered, consumed, or purged.',
+        { status: 503 },
+      );
     }
 
     if (action === 'create_queue' || action === 'create') {
-      const finalName = String(name || queueName || '').trim();
-      if (!finalName) return err('BAD_REQUEST', 'Queue name is required.', { status: 400 });
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: { id: user.id, type: 'user', tenantId, roles: ['tenant_developer'] },
-        targetService: 'compute',
-        actionVerb: 'create',
-        resourceUri: `compute://queues/${finalName}`,
-        parameters: { name: finalName },
-        idempotencyKey: `queue_create_${Date.now()}_${finalName}`,
-        createdAt: new Date().toISOString(),
-      };
-      const gatewayResult = await processActionIntent(actionIntent, {
-        ...options,
-        tenantPolicyOverrides: [...(options.tenantPolicyOverrides || []), { tenantId, enforceTier: 1 as const }],
-      });
-      if (gatewayResult.status !== 'executed') return ok(gatewayResult, { status: 202 });
+      const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
+      const blocked = await blockIfUnpaidCreate(user, 'create_queue', { category: 'queues' });
+      if (blocked) return blocked;
 
-      const maxLength = body.maxLength ?? body.max_length;
-      const dlx = body.dlxName || body.deadLetterQueue || body.dlx_name || null;
+      const name = sanitizeQueueName(body.name || body.queueName);
+      if (!name) {
+        return err('BAD_REQUEST', 'Queue name must be 2–63 characters of letters, numbers, or hyphens.', { status: 400 });
+      }
+      const dlx = sanitizeDeadLetterName(body.dlxName || body.deadLetterQueue || body.dlx_name);
+      if (dlx === null) {
+        return err('BAD_REQUEST', 'Dead-letter name must be 2–63 characters of letters, numbers, or hyphens.', {
+          status: 400,
+        });
+      }
+      const maxLength = sanitizeMaxLength(body.maxLength ?? body.max_length);
+      if (maxLength === null) {
+        return err('BAD_REQUEST', 'Max length must be a whole number between 1 and 1,000,000.', { status: 400 });
+      }
+      const durable = sanitizeDurable(body.durable);
+
+      const { data: existing } = await supabase
+        .from('cloud_queues')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('name', name)
+        .maybeSingle();
+      if (existing) return err('CONFLICT', 'That queue name is already on this account.', { status: 409 });
+
+      const gateway = await gatewayOrContinue(
+        user.id,
+        'create',
+        `compute://queues/${name}`,
+        { name, durable, maxLength: maxLength ?? null, dlxName: dlx ?? null },
+        options,
+      );
+      if ('pending' in gateway && gateway.pending) return gateway.pending;
+
       const { data: inserted, error: insertError } = await supabase
         .from('cloud_queues')
         .insert({
           user_id: user.id,
-          tenant_id: tenantId,
-          name: finalName,
-          durable: body.durable !== false,
-          max_length: Number.isFinite(Number(maxLength)) ? Number(maxLength) : null,
-          dlx_name: dlx ? String(dlx) : null,
+          tenant_id: user.id,
+          name,
+          durable,
+          max_length: maxLength ?? null,
+          dlx_name: dlx ?? null,
           status: 'active',
         })
-        .select('id, name, dlx_name, durable, status, created_at')
+        .select(QUEUE_SELECT)
         .single();
       if (insertError || !inserted) {
-        return err('PERSIST_FAILED', insertError?.code === '23505' ? 'That name is already recorded.' : 'The queue was not saved.', { status: 503 });
+        return err(insertError?.code === '23505' ? 'CONFLICT' : 'PERSIST_FAILED', persistMessage(insertError?.code), {
+          status: insertError?.code === '23505' ? 409 : 503,
+        });
       }
+
       return ok({
         status: 'executed',
-        queue: mapQueue(inserted as Record<string, unknown>),
+        queue: mapQueue(inserted as QueueRow),
         message: 'The queue name was recorded. No broker is attached, so messages are not delivered.',
-        gateway: gatewayResult,
+        gateway: gateway.result,
+        broker: BROKER_ABSENT,
       });
     }
 
-    if (queueId && !name) {
-      return err('BAD_REQUEST', `Unsupported action: ${action}`, { status: 400 });
+    if (action === 'delete_queue' || action === 'delete') {
+      const id = String(body.id || body.queueId || body.name || '');
+      if (!id) return err('BAD_REQUEST', 'Queue ID is required for deletion.', { status: 400 });
+      const { data: existing, error: readError } = await ownedQueue(supabase, user.id, id);
+      if (readError) return err('PERSIST_FAILED', 'The queue could not be read.', { status: 503 });
+      if (!existing) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
+
+      const gateway = await gatewayOrContinue(
+        user.id,
+        'delete',
+        `compute://queues/${existing.id}`,
+        { queueId: existing.id },
+        options,
+      );
+      if ('pending' in gateway && gateway.pending) return gateway.pending;
+
+      const { error } = await supabase.from('cloud_queues').delete().eq('id', existing.id).eq('user_id', user.id);
+      if (error) return err('PERSIST_FAILED', 'The queue record was not deleted.', { status: 503 });
+      return ok({
+        status: 'executed',
+        message: 'Queue record deleted. No broker was attached.',
+        gateway: gateway.result,
+      });
     }
-    return err('BAD_REQUEST', `Unsupported action: ${action}`, { status: 400 });
+
+    return err('BAD_REQUEST', `Unsupported action: ${action || 'none'}`, { status: 400 });
   } catch {
     return err('INTERNAL_ERROR', 'The request could not be completed.', { status: 500 });
   }
@@ -165,35 +354,15 @@ export async function DELETE(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const body = await req.json().catch(() => ({}));
     const id = String(searchParams.get('id') || searchParams.get('queueId') || searchParams.get('name') || body.id || body.queueId || '');
-    const options = body.options || {};
     if (!id) return err('BAD_REQUEST', 'Queue ID is required for deletion.', { status: 400 });
 
-    const { supabase, user } = await sessionUser();
-    if (!user) return err('UNAUTHORIZED', 'Sign in to delete a queue.', { status: 401 });
-    const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
-    const actionIntent: ActionIntent = {
-      intentId: crypto.randomUUID(),
-      actor: { id: user.id, type: 'user', tenantId, roles: ['tenant_admin'] },
-      targetService: 'compute',
-      actionVerb: 'delete',
-      resourceUri: `compute://queues/${id}`,
-      parameters: { queueId: id },
-      idempotencyKey: `queue_del_${Date.now()}_${id}`,
-      createdAt: new Date().toISOString(),
-    };
-    const gatewayResult = await processActionIntent(actionIntent, {
-      ...options,
-      tenantPolicyOverrides: [...(options.tenantPolicyOverrides || []), { tenantId, enforceTier: 1 as const }],
+    const fake = new NextRequest(req.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_queue', id, options: body.options }),
     });
-    if (gatewayResult.status !== 'executed') return ok(gatewayResult, { status: 202 });
-
-    let query = supabase.from('cloud_queues').delete().eq('user_id', user.id);
-    query = isUuid(id) ? query.eq('id', id) : query.eq('name', id);
-    const { data, error } = await query.select('id');
-    if (error) return err('PERSIST_FAILED', 'The queue was not deleted.', { status: 503 });
-    if (!data || data.length === 0) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
-    return ok({ message: 'Queue record deleted. No broker was attached.', gateway: gatewayResult });
+    return POST(fake);
   } catch {
-    return err('INTERNAL_ERROR', 'The request could not be completed.', { status: 500 });
+    return err('INTERNAL_ERROR', 'The queue could not be deleted.', { status: 500 });
   }
 }

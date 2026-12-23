@@ -6,72 +6,208 @@ import { createServerClient } from '@/lib/supabase/server';
 import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
-import { managedSupabase, ManagedProject } from '@/lib/saas/managed-supabase';
+import {
+  QUERY_RUNNER_ABSENT,
+  backendCopy,
+  catalogPlans,
+  connectionFields,
+  defaultEngineVersion,
+  engineLabel,
+  isUuid,
+  observedStatus,
+  planTier,
+  recordedHost,
+  regionLabel,
+  resolveManagedDbPlan,
+  sanitizeDatabaseName,
+  sanitizeEngine,
+  statusLabel,
+  storageGbFromPlan,
+  normalizeRegion,
+} from '@/lib/managed-db/inventory';
 
-function planId(raw: unknown): 'starter' | 'pro' | 'enterprise' {
-  const value = String(raw || 'starter').toLowerCase();
-  if (value === 'enterprise') return 'enterprise';
-  if (value === 'pro' || value === 'team') return 'pro';
-  return 'starter';
+export interface ManagedDatabase {
+  id: string;
+  name: string;
+  engine: string;
+  engineLabel: string;
+  version: string;
+  plan: string;
+  planId: string;
+  storageGb: number;
+  status: string;
+  statusLabel: string;
+  region: string;
+  regionLabel: string;
+  createdAt: string;
+  updatedAt: string;
+  connection: ReturnType<typeof connectionFields>;
 }
 
-function providerPlan(raw: unknown): ManagedProject['plan'] {
-  const value = String(raw || 'pro').toLowerCase();
-  if (value === 'enterprise') return 'enterprise';
-  if (value === 'team') return 'team';
-  if (value === 'free' || value === 'starter') return 'free';
-  return 'pro';
+type DatabaseRow = {
+  id: string;
+  name: string;
+  engine?: string | null;
+  version?: string | null;
+  plan?: string | null;
+  status?: string | null;
+  host?: string | null;
+  port?: number | null;
+  database_name?: string | null;
+  username?: string | null;
+  storage_gb?: number | null;
+  region?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+type GatewayOptions = {
+  confirmationToken?: string;
+  stepUpAuthToken?: string;
+  intentId?: string;
+};
+
+const DB_SELECT =
+  'id, name, engine, version, plan, status, host, port, database_name, username, storage_gb, region, created_at, updated_at';
+
+async function sessionUser() {
+  const supabase = createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  return { supabase, user };
 }
 
-function mapStatus(status: string): ManagedProject['status'] {
-  if (status === 'active') return 'active_healthy';
-  if (status === 'stopped') return 'paused';
-  if (status === 'deleted') return 'removed';
-  return 'coming_up';
+function persistMessage(code?: string) {
+  if (code === '23505') return 'That database name is already recorded.';
+  return 'The database record was not saved.';
 }
 
-function mapRow(row: Record<string, unknown>, userId: string): ManagedProject & { externalRef: string | null; metrics: 'not_published' } {
+function mapDatabase(row: DatabaseRow): ManagedDatabase {
+  const engine = sanitizeEngine(row.engine) || 'postgres';
+  const version = String(row.version || defaultEngineVersion(engine));
+  const host = recordedHost(row.host);
+  const status = observedStatus(row.status, host);
+  const plan = resolveManagedDbPlan(row.plan) || resolveManagedDbPlan('db-starter')!;
   return {
-    id: String(row.id),
-    userId,
-    name: String(row.name || ''),
-    region: String(row.region || ''),
-    status: mapStatus(String(row.status || 'provisioning')),
-    dbHost: row.host ? String(row.host) : '',
-    dbPort: Number(row.port) || 5432,
-    dbName: row.database_name ? String(row.database_name) : '',
-    apiUrl: row.api_url ? String(row.api_url) : '',
-    anonKey: '',
-    plan: providerPlan(row.plan),
-    createdAt: String(row.created_at || ''),
-    externalRef: row.external_ref ? String(row.external_ref) : null,
-    metrics: 'not_published',
+    id: row.id,
+    name: row.name,
+    engine,
+    engineLabel: engineLabel(engine, version),
+    version,
+    plan: planTier(plan),
+    planId: plan.id,
+    storageGb: Number(row.storage_gb || storageGbFromPlan(plan)),
+    status,
+    statusLabel: statusLabel(status, host),
+    region: normalizeRegion(row.region),
+    regionLabel: regionLabel(row.region),
+    createdAt: row.created_at || '',
+    updatedAt: row.updated_at || '',
+    connection: connectionFields({ ...row, engine }),
   };
 }
 
-export async function GET() {
+async function ownedDatabase(
+  supabase: ReturnType<typeof createServerClient>,
+  userId: string,
+  key: string,
+) {
+  let query = supabase.from('cloud_databases').select(DB_SELECT).eq('user_id', userId);
+  query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
+  const { data, error } = await query.maybeSingle();
+  return { data: (data as DatabaseRow | null) || null, error };
+}
+
+function intentFor(
+  userId: string,
+  verb: string,
+  resourceUri: string,
+  parameters: Record<string, unknown>,
+  intentId?: string,
+): ActionIntent {
+  const safeId =
+    intentId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(intentId)
+      ? intentId
+      : crypto.randomUUID();
+  return {
+    intentId: safeId,
+    actor: { id: userId, type: 'user', tenantId: userId, roles: ['tenant_developer'] },
+    targetService: 'database',
+    actionVerb: verb,
+    resourceUri,
+    parameters,
+    idempotencyKey: `${verb}_${safeId}`,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+async function gatewayOrContinue(
+  userId: string,
+  verb: string,
+  resourceUri: string,
+  parameters: Record<string, unknown>,
+  options?: GatewayOptions,
+) {
+  const result = await processActionIntent(intentFor(userId, verb, resourceUri, parameters, options?.intentId), {
+    confirmationToken: options?.confirmationToken,
+    stepUpAuthToken: options?.stepUpAuthToken,
+  });
+  if (result.status !== 'executed') {
+    return { pending: ok(result, { status: result.status === 'require_step_up_auth' ? 401 : 202 }) };
+  }
+  return { result };
+}
+
+function listPayload(rows: DatabaseRow[]) {
+  const databases = rows.map(mapDatabase);
+  return {
+    databases,
+    projects: databases,
+    stats: {
+      total: databases.length,
+      pending: databases.filter((row) => row.status === 'provisioning').length,
+      withHost: databases.filter((row) => row.connection.published).length,
+      regions: Array.from(new Set(databases.map((row) => row.regionLabel))),
+    },
+    catalog: {
+      plans: catalogPlans(),
+      engines: [
+        { id: 'postgres', label: 'PostgreSQL 17' },
+        { id: 'mysql', label: 'MySQL 8' },
+      ],
+    },
+    backend: backendCopy(),
+    queryRunner: QUERY_RUNNER_ABSENT,
+  };
+}
+
+export async function GET(req: NextRequest) {
   try {
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return err('UNAUTHORIZED', 'Sign in to read databases.', { status: 401 });
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to view managed databases.', { status: 401 });
+
+    const { searchParams } = new URL(req.url);
+    const key = searchParams.get('id') || searchParams.get('name') || searchParams.get('database');
 
     const { data, error } = await supabase
       .from('cloud_databases')
-      .select('id, name, region, status, host, port, database_name, api_url, plan, external_ref, created_at')
+      .select(DB_SELECT)
       .eq('user_id', user.id)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Databases could not be read.', { status: 503 });
 
-    const projects = (data || []).map((row) => mapRow(row as Record<string, unknown>, user.id));
-    return ok({
-      projects,
-      stats: {
-        total: projects.length,
-        active: projects.filter((project) => project.status === 'active_healthy').length,
-        regions: Array.from(new Set(projects.map((project) => project.region).filter(Boolean))),
-      },
-      user: { id: user.id, email: user.email },
-    });
+    const rows = (data || []) as DatabaseRow[];
+    const payload = listPayload(rows);
+
+    if (key) {
+      const match = rows.find((row) => row.id === key || row.name === key);
+      if (!match) return err('NOT_FOUND', 'Database not found.', { status: 404 });
+      return ok({
+        ...payload,
+        database: mapDatabase(match),
+      });
+    }
+
+    return ok(payload);
   } catch {
     return err('INTERNAL_ERROR', 'The request could not be completed.', { status: 500 });
   }
@@ -79,75 +215,110 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { name, region = 'ap-south-1', plan = 'pro', dbPassword, options = {}, intent } = body;
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return err('UNAUTHORIZED', 'Sign in to create a database.', { status: 401 });
+    const parsed = await req.json().catch(() => null);
+    if (!parsed || typeof parsed !== 'object') return err('BAD_REQUEST', 'JSON body is required.', { status: 400 });
+    const body = parsed as Record<string, unknown>;
+    const action = String(body.action || (body.name ? 'create_database' : '')).toLowerCase();
+    const options = (body.options || {}) as GatewayOptions;
 
-    const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
-    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || 'create_managed_database', {
-      category: 'managed_db',
-    });
-    if (blocked) return blocked;
-    if (intent) return ok(await processActionIntent(intent as ActionIntent, options));
-    if (!name) return err('BAD_REQUEST', 'Project name is required.', { status: 400 });
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to manage databases.', { status: 401 });
 
-    const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
-    const actionIntent: ActionIntent = {
-      intentId: crypto.randomUUID(),
-      actor: { id: user.id, type: 'user', tenantId, roles: ['tenant_admin'] },
-      targetService: 'database',
-      actionVerb: 'create_managed_database',
-      resourceUri: `database://projects/${encodeURIComponent(String(name))}`,
-      parameters: { name, region, plan: planId(plan) },
-      idempotencyKey: `db_create_${Date.now()}_${name}`,
-      createdAt: new Date().toISOString(),
-    };
-    const gatewayResult = await processActionIntent(actionIntent, {
-      ...options,
-      tenantPolicyOverrides: [...(options.tenantPolicyOverrides || []), { tenantId, enforceTier: 2 as const }],
-    });
-    if (gatewayResult.status !== 'executed') return ok(gatewayResult, { status: 202 });
-
-    let createdProject: ManagedProject;
-    try {
-      createdProject = await managedSupabase.createProject(user.id, String(name), String(region), dbPassword, providerPlan(plan));
-    } catch {
-      return err('UPSTREAM_UNAVAILABLE', 'The database provider did not create a project.', { status: 503 });
+    if (action === 'query' || action === 'run_query' || action === 'execute_sql') {
+      return err(
+        'QUERY_RUNNER_ABSENT',
+        'Query runner is not attached. SQL from this desk is not executed.',
+        { status: 501 },
+      );
     }
 
-    const { data: inserted, error: insertError } = await supabase
-      .from('cloud_databases')
-      .insert({
-        user_id: user.id,
-        tenant_id: tenantId,
-        name: createdProject.name,
-        engine: 'postgres',
-        plan: planId(plan),
-        status: createdProject.status === 'active_healthy' ? 'active' : 'provisioning',
-        host: createdProject.dbHost || null,
-        port: createdProject.dbPort || null,
-        database_name: createdProject.dbName || null,
-        api_url: createdProject.apiUrl || null,
-        external_ref: createdProject.id,
-        region: createdProject.region || String(region),
-      })
-      .select('id, name, region, status, host, port, database_name, api_url, plan, external_ref, created_at')
-      .single();
-    if (insertError || !inserted) {
-      return err('PERSIST_FAILED', 'The provider project was not recorded.', { status: 503 });
+    if (action === 'create_database' || action === 'create') {
+      const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
+      const blocked = await blockIfUnpaidCreate(user, 'create_managed_database', { category: 'managed_db' });
+      if (blocked) return blocked;
+
+      const name = sanitizeDatabaseName(body.name);
+      if (!name) {
+        return err('BAD_REQUEST', 'Database name must be 2–63 characters of letters, numbers, or hyphens.', { status: 400 });
+      }
+      const engine = sanitizeEngine(body.engine);
+      if (!engine) return err('BAD_REQUEST', 'Engine must be postgres or mysql.', { status: 400 });
+      const plan = resolveManagedDbPlan(body.planId || body.plan);
+      if (!plan) return err('BAD_REQUEST', 'Choose a managed database plan from the catalog.', { status: 400 });
+      const region = normalizeRegion(body.region);
+
+      const { data: existing } = await supabase
+        .from('cloud_databases')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('name', name)
+        .maybeSingle();
+      if (existing) return err('CONFLICT', 'That database name is already on this account.', { status: 409 });
+
+      const gateway = await gatewayOrContinue(
+        user.id,
+        'create_managed_database',
+        `database://projects/${name}`,
+        { name, engine, plan: plan.id, region },
+        options,
+      );
+      if ('pending' in gateway && gateway.pending) return gateway.pending;
+
+      const { data: inserted, error: insertError } = await supabase
+        .from('cloud_databases')
+        .insert({
+          user_id: user.id,
+          tenant_id: user.id,
+          name,
+          engine,
+          version: defaultEngineVersion(engine),
+          plan: planTier(plan),
+          status: 'provisioning',
+          host: null,
+          port: null,
+          database_name: null,
+          username: null,
+          storage_gb: storageGbFromPlan(plan),
+          region,
+        })
+        .select(DB_SELECT)
+        .single();
+      if (insertError || !inserted) {
+        return err(insertError?.code === '23505' ? 'CONFLICT' : 'PERSIST_FAILED', persistMessage(insertError?.code), {
+          status: insertError?.code === '23505' ? 409 : 503,
+        });
+      }
+
+      return ok({
+        status: 'executed',
+        database: mapDatabase(inserted as DatabaseRow),
+        gateway: gateway.result,
+        queryRunner: QUERY_RUNNER_ABSENT,
+      });
     }
 
-    const project = mapRow(inserted as Record<string, unknown>, user.id);
-    return ok({
-      status: 'executed',
-      project: {
-        ...project,
-        anonKey: createdProject.anonKey || null,
-      },
-      gateway: gatewayResult,
-    });
+    if (action === 'delete_database' || action === 'delete') {
+      const id = String(body.id || body.databaseId || '');
+      if (!id) return err('BAD_REQUEST', 'Database ID is required.', { status: 400 });
+      const { data: existing, error: readError } = await ownedDatabase(supabase, user.id, id);
+      if (readError) return err('PERSIST_FAILED', 'The database could not be read.', { status: 503 });
+      if (!existing) return err('NOT_FOUND', 'Database not found.', { status: 404 });
+
+      const gateway = await gatewayOrContinue(
+        user.id,
+        'delete',
+        `database://projects/${existing.id}`,
+        { databaseId: existing.id },
+        options,
+      );
+      if ('pending' in gateway && gateway.pending) return gateway.pending;
+
+      const { error } = await supabase.from('cloud_databases').delete().eq('id', existing.id).eq('user_id', user.id);
+      if (error) return err('PERSIST_FAILED', 'The database record was not deleted.', { status: 503 });
+      return ok({ status: 'executed', message: 'Database record deleted.', gateway: gateway.result });
+    }
+
+    return err('BAD_REQUEST', `Unsupported action: ${action || 'none'}`, { status: 400 });
   } catch {
     return err('INTERNAL_ERROR', 'The request could not be completed.', { status: 500 });
   }
@@ -158,51 +329,15 @@ export async function DELETE(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const body = await req.json().catch(() => ({}));
     const id = String(searchParams.get('id') || searchParams.get('projectRef') || body.id || body.projectRef || '');
-    const options = body.options || {};
-    if (!id) return err('BAD_REQUEST', 'Project ID is required.', { status: 400 });
+    if (!id) return err('BAD_REQUEST', 'Database ID is required.', { status: 400 });
 
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return err('UNAUTHORIZED', 'Sign in to delete a database.', { status: 401 });
-    const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
-
-    const { data: existing, error: readError } = await supabase
-      .from('cloud_databases')
-      .select('id, external_ref')
-      .eq('user_id', user.id)
-      .eq('id', id)
-      .maybeSingle();
-    if (readError) return err('PERSIST_FAILED', 'The database could not be read.', { status: 503 });
-    if (!existing) return err('NOT_FOUND', 'Database not found.', { status: 404 });
-
-    const actionIntent: ActionIntent = {
-      intentId: crypto.randomUUID(),
-      actor: { id: user.id, type: 'user', tenantId, roles: ['tenant_admin'] },
-      targetService: 'database',
-      actionVerb: 'delete',
-      resourceUri: `database://projects/${id}`,
-      parameters: { projectId: id },
-      idempotencyKey: `db_del_${Date.now()}_${id}`,
-      createdAt: new Date().toISOString(),
-    };
-    const gatewayResult = await processActionIntent(actionIntent, {
-      ...options,
-      tenantPolicyOverrides: [...(options.tenantPolicyOverrides || []), { tenantId, enforceTier: 3 as const }],
+    const fake = new NextRequest(req.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_database', id, options: body.options }),
     });
-    if (gatewayResult.status !== 'executed') return ok(gatewayResult, { status: 202 });
-
-    if (existing.external_ref) {
-      try {
-        await managedSupabase.deleteProject(String(existing.external_ref));
-      } catch {
-        return err('UPSTREAM_UNAVAILABLE', 'The database provider did not delete the project. The account record was kept.', { status: 503 });
-      }
-    }
-
-    const { error } = await supabase.from('cloud_databases').delete().eq('id', existing.id).eq('user_id', user.id);
-    if (error) return err('PERSIST_FAILED', 'The database record was not deleted.', { status: 503 });
-    return ok({ message: 'Database record deleted.', gateway: gatewayResult });
+    return POST(fake);
   } catch {
-    return err('INTERNAL_ERROR', 'The request could not be completed.', { status: 500 });
+    return err('INTERNAL_ERROR', 'The database could not be deleted.', { status: 500 });
   }
 }

@@ -1,128 +1,552 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Database, Plus, Search, X } from 'lucide-react';
+import { Copy, Database, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
+import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
+import { ActionExecutionResult } from '@/lib/action-gateway/types';
+import { CONTACT } from '@/lib/contact';
+import { DATABASE_ENGINES, DATABASE_REGIONS, catalogPlans } from '@/lib/managed-db/inventory';
 
-interface DatabaseRow {
+type CatalogPlan = {
   id: string;
   name: string;
+  tier: string;
+  storageGb: number;
+  monthlyPaise: number;
+};
+
+type Connection = {
+  published: boolean;
+  host: string | null;
+  port: number | null;
+  databaseName: string | null;
+  username: string | null;
+  passwordPublished: false;
+  passwordHint: string;
+  connectionString: string | null;
+};
+
+type ManagedDatabase = {
+  id: string;
+  name: string;
+  engine: string;
+  engineLabel: string;
+  version: string;
+  plan: string;
+  planId: string;
+  storageGb: number;
   status: string;
-  host: string;
+  statusLabel: string;
   region: string;
+  regionLabel: string;
+  createdAt: string;
+  connection: Connection;
+};
+
+type PendingMutation =
+  | { action: 'create_database'; name: string; engine: string; planId: string; region: string; intentId: string }
+  | { action: 'delete_database'; id: string; intentId: string };
+
+function apiError(payload: unknown, fallback: string) {
+  if (!payload || typeof payload !== 'object') return fallback;
+  const body = payload as { error?: string | { message?: string }; checkout?: string };
+  if (typeof body.error === 'string') return body.error;
+  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
+  return fallback;
+}
+
+function gatewayPayload(json: Record<string, unknown>): ActionExecutionResult | null {
+  const data = (json.data || json) as ActionExecutionResult & { gateway?: ActionExecutionResult };
+  if (data?.status && data.status !== 'executed') return data;
+  if (data?.gateway?.status && data.gateway.status !== 'executed') return data.gateway;
+  return null;
+}
+
+function formatInr(paise: number) {
+  const rupees = Math.trunc(paise / 100);
+  const remainder = paise % 100;
+  const whole = rupees.toLocaleString('en-IN');
+  return remainder ? `₹${whole}.${String(remainder).padStart(2, '0')}` : `₹${whole}`;
 }
 
 export default function DatabaseManagementPage() {
-  const [databases, setDatabases] = useState<DatabaseRow[]>([]);
-  const [selectedDb, setSelectedDb] = useState<DatabaseRow | null>(null);
+  const [databases, setDatabases] = useState<ManagedDatabase[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newDbName, setNewDbName] = useState('');
-  const [notice, setNotice] = useState('No query runner is attached. Results are not published.');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [backendTitle, setBackendTitle] = useState('Managed database inventory');
+  const [backendDetail, setBackendDetail] = useState('');
+  const [queryTitle, setQueryTitle] = useState('Query runner is not attached');
+  const [queryDetail, setQueryDetail] = useState('');
+  const [plans, setPlans] = useState<CatalogPlan[]>(() => catalogPlans());
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newEngine, setNewEngine] = useState<(typeof DATABASE_ENGINES)[number]>('postgres');
+  const [newPlanId, setNewPlanId] = useState('db-starter');
+  const [newRegion, setNewRegion] = useState('ap-south-1');
+  const [formError, setFormError] = useState('');
+  const [gatewayOpen, setGatewayOpen] = useState(false);
+  const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
+  const [pending, setPending] = useState<PendingMutation | null>(null);
 
-  const load = async () => {
-    const res = await fetch('/api/cloud/managed-db');
-    const body = await res.json().catch(() => ({}));
-    const payload = body.data || body;
-    const list = Array.isArray(payload.projects) ? payload.projects : [];
-    setDatabases(list.map((row: { id: string; name: string; status: string; dbHost?: string; region?: string }) => ({
-      id: row.id,
-      name: row.name,
-      status: row.status,
-      host: row.dbHost || 'Host not returned',
-      region: row.region || 'Not published',
-    })));
-  };
+  const selected = databases.find((row) => row.id === selectedId) || null;
 
-  useEffect(() => {
-    load().catch(() => setDatabases([]));
+  const loadDesk = useCallback(async (keepId?: string | null) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/cloud/managed-db');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDatabases([]);
+        setSelectedId(null);
+        setError(apiError(json, 'Databases could not be loaded.'));
+        return;
+      }
+      const data = json.data || json;
+      const list = Array.isArray(data.databases) ? data.databases : Array.isArray(data.projects) ? data.projects : [];
+      setDatabases(list);
+      setBackendTitle(data.backend?.title || 'Managed database inventory');
+      setBackendDetail(data.backend?.detail || '');
+      setQueryTitle(data.queryRunner?.title || 'Query runner is not attached');
+      setQueryDetail(data.queryRunner?.detail || '');
+      const catalogPlans = Array.isArray(data.catalog?.plans) ? data.catalog.plans : [];
+      setPlans(catalogPlans);
+      if (catalogPlans[0]?.id) {
+        setNewPlanId((prev) => (catalogPlans.some((plan: CatalogPlan) => plan.id === prev) ? prev : catalogPlans[0].id));
+      }
+      setSelectedId((prev) => {
+        const wanted = keepId === undefined ? prev : keepId;
+        if (wanted && list.some((row: ManagedDatabase) => row.id === wanted)) return wanted;
+        return list[0]?.id || null;
+      });
+    } catch {
+      setDatabases([]);
+      setSelectedId(null);
+      setError('Databases could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const handleCreate = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!newDbName.trim()) return;
+  const loadDetail = useCallback(async (id: string) => {
+    try {
+      const res = await fetch(`/api/cloud/managed-db?id=${encodeURIComponent(id)}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(apiError(json, 'Database detail could not be loaded.'));
+        return;
+      }
+      const data = json.data || json;
+      if (data.database) {
+        setDatabases((prev) => prev.map((row) => (row.id === data.database.id ? data.database : row)));
+      }
+    } catch {
+      setError('Database detail could not be loaded.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDesk();
+  }, [loadDesk]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    void loadDetail(selectedId);
+  }, [selectedId, loadDetail]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return databases;
+    return databases.filter((row) =>
+      [row.name, row.engineLabel, row.planId, row.statusLabel, row.regionLabel].some((value) =>
+        String(value).toLowerCase().includes(q),
+      ),
+    );
+  }, [databases, search]);
+
+  const copyText = async (id: string, value: string) => {
+    await navigator.clipboard.writeText(value);
+    setCopied(id);
+    setTimeout(() => setCopied(null), 1500);
+  };
+
+  const mutate = async (payload: Record<string, unknown>, confirmationToken?: string, intentId?: string) => {
     setBusy(true);
+    setError('');
     try {
       const res = await fetch('/api/cloud/managed-db', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newDbName.trim(), region: 'ap-south-1', plan: 'pro' }),
+        body: JSON.stringify({
+          ...payload,
+          options: confirmationToken || intentId ? { confirmationToken, intentId } : undefined,
+        }),
       });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const message = typeof body.error === 'string' ? body.error : body.error?.message;
-        setNotice(message || 'The database was not created.');
-        return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 402) {
+        setError(apiError(json, 'Purchase a managed database plan before requesting an instance.'));
+        return false;
       }
-      setShowCreateModal(false);
-      setNewDbName('');
-      setNotice('If the provider accepted the request, the record is listed. Metrics are not published.');
-      await load();
+      const pendingGateway = gatewayPayload(json);
+      if (pendingGateway) {
+        setGatewayResult(pendingGateway);
+        setGatewayOpen(true);
+        return { pending: true as const, intentId: pendingGateway.intentId };
+      }
+      if (!res.ok || json.success === false) {
+        setError(apiError(json, 'The database request was not completed.'));
+        return false;
+      }
+      return json.data || json;
+    } catch {
+      setError('The database request was not completed.');
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  const filtered = databases.filter((db) => db.name.toLowerCase().includes(search.toLowerCase()));
+  const createDatabase = async (payload: { name: string; engine: string; planId: string; region: string }, confirmationToken?: string, intentId?: string) => {
+    const result = await mutate({ action: 'create_database', ...payload }, confirmationToken, intentId);
+    if (result && typeof result === 'object' && 'pending' in result && result.pending) {
+      setPending({ action: 'create_database', ...payload, intentId: String(result.intentId || '') });
+      return;
+    }
+    if (!result) return;
+    setShowCreate(false);
+    setNewName('');
+    setFormError('');
+    setNotice(`Request recorded for ${payload.name}. Host details appear only after they are assigned.`);
+    await loadDesk((result as { database?: ManagedDatabase }).database?.id);
+  };
+
+  const deleteDatabase = async (id: string, confirmationToken?: string, intentId?: string) => {
+    const result = await mutate({ action: 'delete_database', id }, confirmationToken, intentId);
+    if (result && typeof result === 'object' && 'pending' in result && result.pending) {
+      setPending({ action: 'delete_database', id, intentId: String(result.intentId || '') });
+      return;
+    }
+    if (!result) return;
+    setNotice('Database record deleted.');
+    await loadDesk(null);
+  };
+
+  const runQueryNotice = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/cloud/managed-db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'query', id: selected?.id, sql: 'SELECT 1' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      setNotice(apiError(json, 'Query runner is not attached. SQL from this desk is not executed.'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-hairline">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary-v4 flex items-center gap-2.5">
-            <Database className="h-6 w-6 text-signal" /> Managed databases
-          </h1>
-          <p className="text-xs text-text-secondary-v4 mt-1">
-            A row appears after the provider records it. Replica counts and query timings are not published.
-          </p>
-        </div>
-        <button onClick={() => setShowCreateModal(true)} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-btn v4-btn-primary text-xs font-semibold">
-          <Plus className="h-4 w-4" /> Request database
-        </button>
+    <div className="space-y-5">
+      <ConsolePageHeader
+        title="Managed databases"
+        description="Request an instance from the plan catalog. Host and connection fields appear only after they are recorded."
+        breadcrumbs={[
+          { href: '/portal/cloud', label: 'Cloud' },
+          { label: 'Managed databases' },
+        ]}
+        actions={
+          <>
+            <ConsoleBtn onClick={() => void loadDesk()} disabled={loading || busy}>
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </ConsoleBtn>
+            <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
+              <Plus className="h-3.5 w-3.5" /> Request database
+            </ConsoleBtn>
+          </>
+        }
+      />
+
+      <ConsoleStatStrip
+        items={[
+          { label: 'Instances', value: databases.length },
+          { label: 'Pending host', value: databases.filter((row) => !row.connection.published).length, tone: 'warn' },
+          { label: 'Host recorded', value: databases.filter((row) => row.connection.published).length, tone: 'signal' },
+          { label: 'Query runner', value: 'Absent' },
+        ]}
+      />
+
+      <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
+        <p className="text-xs font-semibold text-text-primary-v4">{backendTitle}</p>
+        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
+          {backendDetail || 'Loading inventory status…'}
+        </p>
       </div>
 
-      <div className="relative max-w-sm">
-        <Search className="h-3.5 w-3.5 text-text-muted-v4 absolute left-3 top-1/2 -translate-y-1/2" />
-        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search databases" className="w-full bg-ink-surface-2 border border-hairline rounded-xl pl-9 pr-3 py-2 text-xs" />
-      </div>
+      {error ? (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div>
+      ) : null}
+      {notice ? (
+        <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-xs text-green-300">{notice}</div>
+      ) : null}
 
-      {filtered.length === 0 ? (
-        <p className="text-sm text-text-muted-v4">No databases are recorded for this account.</p>
-      ) : (
-        <ul className="space-y-2">
-          {filtered.map((db) => (
-            <li key={db.id}>
-              <button type="button" onClick={() => setSelectedDb(db)} className="w-full text-left p-4 rounded-2xl border border-hairline bg-ink-surface">
-                <span className="font-mono text-sm text-text-primary-v4">{db.name}</span>
-                <span className="block text-xs text-text-muted-v4 mt-1">{db.status} · {db.host} · {db.region}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="rounded-2xl border border-hairline p-4 text-sm text-text-secondary-v4">
-        {selectedDb ? `${selectedDb.name}: ${notice}` : notice}
-        <p className="mt-2 text-xs">SQL from this screen is not executed.</p>
-      </div>
-
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <form onSubmit={handleCreate} className="max-w-md w-full rounded-3xl border border-hairline bg-ink-surface p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-text-primary-v4">Request a database</h2>
-              <button type="button" onClick={() => setShowCreateModal(false)} aria-label="Close"><X className="h-4 w-4" /></button>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-4 space-y-3">
+          <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter databases" />
+          {loading ? (
+            <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-8 justify-center">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading databases
             </div>
-            <p className="text-xs text-text-muted-v4">The provider must accept the project. A failed request is not added to the list.</p>
-            <input required value={newDbName} onChange={(event) => setNewDbName(event.target.value)} placeholder="Database name" className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" />
+          ) : filtered.length === 0 ? (
+            <ConsoleEmpty
+              title={databases.length === 0 ? 'No databases on this account' : 'No databases match this filter'}
+              hint="Request an instance after a managed database plan is on the account. A host is listed only after assignment."
+              action={
+                databases.length === 0 ? (
+                  <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
+                    Request database
+                  </ConsoleBtn>
+                ) : null
+              }
+            />
+          ) : (
+            <div className="space-y-2">
+              {filtered.map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  onClick={() => setSelectedId(row.id)}
+                  className={`w-full text-left p-3 rounded-xl border ${
+                    selectedId === row.id ? 'border-signal bg-signal/5' : 'border-hairline bg-ink-surface'
+                  }`}
+                >
+                  <p className="text-sm font-semibold font-mono truncate text-text-primary-v4">{row.name}</p>
+                  <p className="text-[11px] text-text-muted-v4 mt-0.5">
+                    {row.engineLabel} · {row.planId} · {row.statusLabel}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-8 space-y-3">
+          {!selected ? (
+            <ConsoleEmpty title="Select a database" hint="Choose an instance to review status, region, and connection fields." />
+          ) : (
+            <>
+              <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Database className="h-4 w-4 text-signal" />
+                      <h2 className="text-sm font-semibold font-mono text-text-primary-v4">{selected.name}</h2>
+                    </div>
+                    <p className="text-[11px] text-text-muted-v4 mt-1">
+                      {selected.engineLabel} · {selected.planId} · {selected.storageGb} GB catalog size · {selected.regionLabel}
+                    </p>
+                    <p className="text-[11px] text-text-secondary-v4 mt-1">{selected.statusLabel}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <ConsoleBtn onClick={() => void copyText('id', selected.id)}>
+                      <Copy className="h-3.5 w-3.5" /> {copied === 'id' ? 'Copied ID' : 'Copy ID'}
+                    </ConsoleBtn>
+                    <ConsoleBtn
+                      variant="danger"
+                      disabled={busy}
+                      onClick={() => {
+                        if (window.confirm(`Delete inventory record ${selected.name}?`)) {
+                          void deleteDatabase(selected.id);
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Delete record
+                    </ConsoleBtn>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-2">
+                <h3 className="text-xs font-semibold text-text-primary-v4">Connection</h3>
+                {selected.connection.published ? (
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <dt className="text-text-muted-v4">Host</dt>
+                      <dd className="font-mono text-text-primary-v4">{selected.connection.host}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-text-muted-v4">Port</dt>
+                      <dd className="font-mono text-text-primary-v4">{selected.connection.port}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-text-muted-v4">Database</dt>
+                      <dd className="font-mono text-text-primary-v4">{selected.connection.databaseName || 'Not recorded'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-text-muted-v4">Username</dt>
+                      <dd className="font-mono text-text-primary-v4">{selected.connection.username || 'Not recorded'}</dd>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <dt className="text-text-muted-v4">Password</dt>
+                      <dd className="text-text-secondary-v4">{selected.connection.passwordHint}</dd>
+                    </div>
+                    {selected.connection.connectionString ? (
+                      <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+                        <code className="text-[11px] break-all text-text-primary-v4">{selected.connection.connectionString}</code>
+                        <ConsoleBtn onClick={() => void copyText('conn', selected.connection.connectionString || '')}>
+                          <Copy className="h-3.5 w-3.5" /> {copied === 'conn' ? 'Copied' : 'Copy URI'}
+                        </ConsoleBtn>
+                      </div>
+                    ) : null}
+                  </dl>
+                ) : (
+                  <p className="text-xs text-text-secondary-v4">
+                    Host, port, and login are not recorded yet. Credentials are delivered after provisioning, not generated on this screen.
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
+                <h3 className="text-xs font-semibold text-text-primary-v4">{queryTitle}</h3>
+                <p className="text-[11px] text-text-secondary-v4 leading-relaxed">
+                  {queryDetail || 'SQL from this desk is not executed. Backups, replicas, and query timings are not published.'}
+                </p>
+                <textarea
+                  readOnly
+                  value=""
+                  placeholder="SQL console is unavailable"
+                  className="w-full min-h-[88px] rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-muted-v4"
+                />
+                <ConsoleBtn onClick={() => void runQueryNotice()} disabled={busy}>
+                  Query runner absent
+                </ConsoleBtn>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {showCreate ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <form
+            className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!newName.trim()) {
+                setFormError('Enter a database name.');
+                return;
+              }
+              void createDatabase({
+                name: newName.trim(),
+                engine: newEngine,
+                planId: newPlanId,
+                region: newRegion,
+              });
+            }}
+          >
+            <h3 className="text-sm font-semibold text-text-primary-v4">Request a database</h3>
+            <p className="text-[11px] text-text-muted-v4">
+              This records a provisioning request. It does not start a live managed fleet. Plan size comes from the catalog.
+            </p>
+            {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
+            <label className="block text-xs text-text-secondary-v4">
+              Name
+              <input
+                value={newName}
+                onChange={(event) => setNewName(event.target.value)}
+                required
+                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+                placeholder="orders-db"
+              />
+            </label>
+            <label className="block text-xs text-text-secondary-v4">
+              Engine
+              <select
+                value={newEngine}
+                onChange={(event) => setNewEngine(event.target.value as (typeof DATABASE_ENGINES)[number])}
+                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+              >
+                {DATABASE_ENGINES.map((engine) => (
+                  <option key={engine} value={engine}>
+                    {engine === 'mysql' ? 'MySQL 8' : 'PostgreSQL 17'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-xs text-text-secondary-v4">
+              Plan
+              <select
+                value={newPlanId}
+                onChange={(event) => setNewPlanId(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+              >
+                {plans.map(
+                  (plan) => (
+                    <option key={plan.id} value={plan.id}>
+                      {plan.name} · {plan.storageGb} GB · {formatInr(plan.monthlyPaise)}/mo
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label className="block text-xs text-text-secondary-v4">
+              Inventory region
+              <select
+                value={newRegion}
+                onChange={(event) => setNewRegion(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+              >
+                {DATABASE_REGIONS.map((region) => (
+                  <option key={region.id} value={region.id}>
+                    {region.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-[11px] text-text-muted-v4">
+              Need a plan first?{' '}
+              <Link href="/vaulthost/pricing?category=managed_db" className="text-signal">
+                View managed database plans
+              </Link>
+              . Support: {CONTACT.email.support}.
+            </p>
             <div className="flex justify-end gap-2">
-              <Link href="/vaulthost/pricing" className="px-3 py-2 text-xs text-signal">View plans</Link>
-              <button disabled={busy} className="rounded-btn v4-btn-primary px-3 py-2 text-xs font-semibold" type="submit">{busy ? 'Requesting…' : 'Request'}</button>
+              <ConsoleBtn type="button" onClick={() => setShowCreate(false)}>
+                Cancel
+              </ConsoleBtn>
+              <ConsoleBtn variant="primary" type="submit" disabled={busy}>
+                {busy ? 'Requesting…' : 'Request'}
+              </ConsoleBtn>
             </div>
           </form>
         </div>
-      )}
+      ) : null}
+
+      {gatewayOpen && gatewayResult ? (
+        <ActionConfirmationModal
+          isOpen={gatewayOpen}
+          result={gatewayResult}
+          onClose={() => setGatewayOpen(false)}
+          onConfirmTier1={async (token) => {
+            if (pending?.action === 'create_database') {
+              await createDatabase(pending, token, pending.intentId);
+            }
+            if (pending?.action === 'delete_database') {
+              await deleteDatabase(pending.id, token, pending.intentId);
+            }
+            setGatewayOpen(false);
+          }}
+          onVerifyTier2={async () => undefined}
+        />
+      ) : null}
     </div>
   );
 }

@@ -15,7 +15,7 @@ const CLOUD_SERVICES = [
   { id: 'dns', title: 'Managed DNS', desc: 'Authoritative DNS zones and records.', icon: Globe, href: '/portal/cloud/dns', api: '/api/cloud/dns', listKey: 'records', badge: 'Network' },
   { id: 'ai', title: 'VaultAI Gateway', desc: 'Unified AI provider routing.', icon: Bot, href: '/portal/cloud/ai', api: '/api/cloud/ai-gateway', listKey: 'providers', badge: 'AI' },
   { id: 'tunnels', title: 'VaultTunnels', desc: 'Zero-trust ingress without public IPs.', icon: Lock, href: '/portal/cloud/tunnels', api: '/api/cloud/tunnel', listKey: 'tunnels', badge: 'Security' },
-  { id: 'containers', title: 'VaultContainers', desc: 'Managed k3s namespaces.', icon: Server, href: '/portal/cloud/containers', api: '/api/cloud/containers', listKey: 'namespaces', badge: 'Compute' },
+  { id: 'containers', title: 'VaultContainers', desc: 'Namespace inventory. Orchestrator runtime is reported separately.', icon: Server, href: '/portal/cloud/containers', api: '/api/cloud/containers', listKey: 'namespaces', badge: 'Compute' },
   { id: 'queues', title: 'VaultQueues', desc: 'Async job queues.', icon: Box, href: '/portal/cloud/queues', api: '/api/cloud/queues', listKey: 'queues', badge: 'Compute' },
 ] as const;
 

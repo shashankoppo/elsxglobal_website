@@ -154,6 +154,45 @@ export function getOpenApiSpec() {
           },
         },
       },
+      '/api/cloud/containers': {
+        get: {
+          summary: 'List account container namespace inventory, namespace detail, or stored workloads',
+          tags: ['Containers'],
+          parameters: [
+            { name: 'id', in: 'query', schema: { type: 'string' } },
+            { name: 'action', in: 'query', schema: { type: 'string', enum: ['logs'] } },
+          ],
+          responses: {
+            '200': { description: 'Account-scoped namespace inventory. Replica counts and logs are not published without an orchestrator.' },
+          },
+        },
+        post: {
+          summary: 'Create or delete namespace and workload inventory',
+          tags: ['Containers'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['action'],
+                  properties: {
+                    action: { type: 'string', enum: ['create_namespace', 'delete_namespace', 'create_workload', 'delete_workload', 'scale', 'logs'] },
+                    displayName: { type: 'string' },
+                    namespace: { type: 'string' },
+                    name: { type: 'string' },
+                    image: { type: 'string' },
+                    plan: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Inventory saved. A live cluster, replica count, and log stream are not claimed.' },
+          },
+        },
+      },
       '/api/cloud/storage': {
         get: {
           summary: 'List S3-compatible object storage buckets and egress metrics',

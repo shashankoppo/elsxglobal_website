@@ -154,7 +154,7 @@ export const API_CAPABILITIES: readonly ApiCapability[] = [
     path: '/api/cloud/containers',
     methods: ['GET', 'POST'],
     service: 'compute',
-    description: 'Container / K3s namespace management',
+    description: 'Container namespace inventory with honest orchestrator status',
     mcpTool: 'vaulthost_container_manage',
   },
   {

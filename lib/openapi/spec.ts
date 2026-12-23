@@ -193,6 +193,42 @@ export function getOpenApiSpec() {
           },
         },
       },
+      '/api/cloud/cdn': {
+        get: {
+          summary: 'List account CDN policy inventory or one policy detail',
+          tags: ['CDN'],
+          parameters: [{ name: 'id', in: 'query', schema: { type: 'string' } }],
+          responses: {
+            '200': { description: 'Account-scoped policy inventory. Cache hit rates, PoP maps, and a live CDN fleet are not published.' },
+          },
+        },
+        post: {
+          summary: 'Create, update, or delete CDN policy inventory',
+          tags: ['CDN'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['action'],
+                  properties: {
+                    action: { type: 'string', enum: ['create', 'update', 'delete', 'purge', 'analytics'] },
+                    name: { type: 'string' },
+                    domain: { type: 'string' },
+                    origin_url: { type: 'string' },
+                    cache_ttl_seconds: { type: 'integer' },
+                    id: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Policy inventory saved. A live CDN adapter, cache hit rate, and PoP map are not claimed.' },
+          },
+        },
+      },
       '/api/cloud/storage': {
         get: {
           summary: 'List S3-compatible object storage buckets and egress metrics',

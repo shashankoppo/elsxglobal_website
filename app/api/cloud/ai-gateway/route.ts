@@ -9,144 +9,318 @@ import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import { LiteLLMClient } from '@/lib/ai/litellm';
 import { modelChain } from '@/lib/ai/router';
+import {
+  AI_KEY_SCOPE,
+  AI_USAGE_PRODUCT,
+  MAX_AI_KEYS,
+  fulfillmentHint,
+  isUuid,
+  mapPublicKey,
+  mintApiKey,
+  playgroundCopy,
+  publicChatNote,
+  rollupUsage,
+  runtimeCopy,
+  sanitizeKeyName,
+  supportLine,
+  type UsageRow,
+} from '@/lib/ai/gatewayDesk';
 
-export interface AIProviderStatus {
-  id: string;
-  name: string;
-  status: 'operational' | 'degraded' | 'unavailable';
-  availableModels: string[];
-  note: string;
+type GatewayOptions = {
+  confirmationToken?: string;
+  stepUpAuthToken?: string;
+  intentId?: string;
+};
+
+const KEY_SELECT = 'id, name, key_prefix, scopes, is_active, last_used_at, created_at';
+
+async function sessionUser() {
+  const supabase = createServerClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  return { supabase, user: error ? null : user };
+}
+
+function intentFor(
+  userId: string,
+  verb: string,
+  resourceUri: string,
+  parameters: Record<string, unknown>,
+  intentId?: string,
+): ActionIntent {
+  const safeId =
+    intentId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(intentId)
+      ? intentId
+      : crypto.randomUUID();
+  return {
+    intentId: safeId,
+    actor: { id: userId, type: 'user', tenantId: userId, roles: ['tenant_developer'] },
+    targetService: 'ai_gateway',
+    actionVerb: verb,
+    resourceUri,
+    parameters,
+    idempotencyKey: `${verb}_${safeId}`,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+async function gatewayOrContinue(
+  userId: string,
+  verb: string,
+  resourceUri: string,
+  parameters: Record<string, unknown>,
+  options?: GatewayOptions,
+) {
+  const result = await processActionIntent(intentFor(userId, verb, resourceUri, parameters, options?.intentId), {
+    confirmationToken: options?.confirmationToken,
+    stepUpAuthToken: options?.stepUpAuthToken,
+  });
+  if (result.status !== 'executed') {
+    return { pending: ok(result, { status: result.status === 'require_step_up_auth' ? 401 : 202 }) };
+  }
+  return { result };
+}
+
+function hasAiScope(scopes: unknown): boolean {
+  return Array.isArray(scopes) && scopes.map(String).includes(AI_KEY_SCOPE);
+}
+
+async function loadRuntime() {
+  const litellm = new LiteLLMClient();
+  const probe = await litellm.probeRuntime();
+  const runtime = runtimeCopy(probe);
+  let models: string[] = [];
+  if (runtime.operational) {
+    const listed = await litellm.listModels();
+    if (listed.success && Array.isArray(listed.data)) {
+      models = listed.data.map((row) => String(row.id || '').trim()).filter(Boolean).slice(0, 40);
+    } else if (Array.isArray(probe.modelsSample)) {
+      models = probe.modelsSample.slice(0, 40);
+    }
+  }
+  return { probe, runtime, models, playground: playgroundCopy(runtime.operational && models.length > 0) };
+}
+
+async function loadUsage(
+  supabase: ReturnType<typeof createServerClient>,
+  userId: string,
+  sinceIso: string,
+) {
+  const { data, error } = await supabase
+    .from('usage_records')
+    .select('quantity, unit_price_paise, amount_paise, created_at')
+    .eq('user_id', userId)
+    .eq('product_type', AI_USAGE_PRODUCT)
+    .gte('created_at', sinceIso)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) return { rollup: rollupUsage(null, false), records: [] as UsageRow[] };
+  const rows = (data || []) as UsageRow[];
+  return {
+    rollup: rollupUsage(rows, true),
+    records: rows.slice(0, 20).map((row) => ({
+      quantity: Number(row.quantity || 0),
+      unit_price_paise: Number(row.unit_price_paise || 0),
+      amount_paise:
+        row.amount_paise == null ? Number(row.quantity || 0) * Number(row.unit_price_paise || 0) : Number(row.amount_paise),
+      created_at: row.created_at || null,
+    })),
+  };
+}
+
+async function loadKeys(supabase: ReturnType<typeof createServerClient>, userId: string) {
+  const { data, error } = await supabase
+    .from('api_keys')
+    .select(KEY_SELECT)
+    .eq('user_id', userId)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) return { keys: [], error: true };
+  const keys = (data || []).filter((row) => hasAiScope(row.scopes)).map(mapPublicKey);
+  return { keys, error: false };
+}
+
+async function loadFulfillmentHints(supabase: ReturnType<typeof createServerClient>, userId: string) {
+  const { data, error } = await supabase
+    .from('hosting_services')
+    .select('id, plan_id, status, specs_json')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(40);
+  if (error) return [];
+  return (data || [])
+    .map((row) => {
+      const hint = fulfillmentHint(row.specs_json);
+      if (!hint) return null;
+      return {
+        serviceId: row.id,
+        planId: row.plan_id || null,
+        status: row.status || null,
+        hint,
+      };
+    })
+    .filter(Boolean);
 }
 
 export async function GET() {
   try {
-    const supabase = createServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to open the AI gateway desk.', { status: 401 });
 
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required to access AI Gateway', { status: 401 });
-    }
+    const { runtime, models, playground } = await loadRuntime();
+    const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const monthStart = new Date();
+    monthStart.setUTCDate(1);
+    monthStart.setUTCHours(0, 0, 0, 0);
 
-    let providersLive = false;
-    let models: string[] = [];
-    let proxyNote = 'VaultAI Gateway is not reachable yet. Completions stay closed until the gateway is configured.';
+    const [usage24h, usageMonth, keyState, fulfillment] = await Promise.all([
+      loadUsage(supabase, user.id, since24h),
+      loadUsage(supabase, user.id, monthStart.toISOString()),
+      loadKeys(supabase, user.id),
+      loadFulfillmentHints(supabase, user.id),
+    ]);
 
-    try {
-      const litellm = new LiteLLMClient();
-      const modelsRes = await litellm.listModels();
-      if (modelsRes.success && Array.isArray(modelsRes.data) && modelsRes.data.length > 0) {
-        providersLive = true;
-        models = modelsRes.data.map((m: { id: string }) => m.id).slice(0, 40);
-        proxyNote = 'VaultAI Gateway is reachable. Completions use configured models only.';
-      } else if (modelsRes.error) {
-        proxyNote = 'VaultAI Gateway responded without models.';
-      }
-    } catch (e: unknown) {
-      console.warn('[AI Gateway] LiteLLM list failed:', e instanceof Error ? e.message : e);
-    }
-
-    const providers: AIProviderStatus[] = [
-      {
-        id: 'vaultai-gateway',
-        name: 'VaultAI Gateway',
-        status: providersLive ? 'operational' : 'unavailable',
-        availableModels: models,
-        note: proxyNote,
-      },
-    ];
-
-    let tokens24h: number | null = null;
-    let spend24hPaise: number | null = null;
-    try {
-      const admin = getServiceRoleClient();
-      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const { data: rows } = await admin
-        .from('usage_records')
-        .select('quantity, unit_price_paise, created_at')
-        .eq('user_id', user.id)
-        .eq('product_type', 'ai_tokens')
-        .gte('created_at', since);
-      if (Array.isArray(rows) && rows.length > 0) {
-        tokens24h = rows.reduce((s, r) => s + Number((r as { quantity?: number }).quantity || 0), 0);
-        spend24hPaise = rows.reduce((s, r) => {
-          const q = Number((r as { quantity?: number }).quantity || 0);
-          const p = Number((r as { unit_price_paise?: number }).unit_price_paise || 0);
-          return s + q * p;
-        }, 0);
-      } else {
-        tokens24h = 0;
-        spend24hPaise = 0;
-      }
-    } catch {
-      tokens24h = null;
-      spend24hPaise = null;
-    }
-
-    const publicOpenAiBase =
-      (process.env.NEXT_PUBLIC_AI_OPENAI_BASE_URL || process.env.AI_OPENAI_PUBLIC_BASE_URL || '')
-        .trim()
-        .replace(/\/+$/, '') || null;
-
+    const chat = publicChatNote();
     return ok({
-      stats: {
-        providersLive,
-        modelCount: models.length,
-        tokens24h,
-        spend24h: spend24hPaise != null ? spend24hPaise / 100 : null,
-        spend24hPaise,
-        cacheHitRate: null,
-        note:
-          tokens24h === null
-            ? 'Usage rollup unavailable; meters still write on successful chat.'
-            : '24h ai_tokens rollup from usage_records.',
-      },
-      providers,
+      runtime,
+      playground,
       models,
-      sessionApi: '/api/cloud/ai-gateway',
-      publicOpenAiBase,
-      publicOpenAiBaseNote: publicOpenAiBase
-        ? 'OpenAI-compatible base is configured. Authenticate with a platform API key.'
-        : 'No public OpenAI-compatible host is mounted yet. Use the portal playground.',
-      user: { id: user.id, email: user.email },
+      keys: keyState.keys,
+      keysError: keyState.error ? 'Gateway keys could not be read.' : null,
+      fulfillmentHints: fulfillment,
+      spend: {
+        last24h: {
+          tokens: usage24h.rollup.tokens,
+          spendPaise: usage24h.rollup.spendPaise,
+          spendInr: usage24h.rollup.spendPaise == null ? null : usage24h.rollup.spendPaise / 100,
+          recordCount: usage24h.rollup.recordCount,
+          available: usage24h.rollup.available,
+          detail: usage24h.rollup.detail,
+        },
+        monthToDate: {
+          tokens: usageMonth.rollup.tokens,
+          spendPaise: usageMonth.rollup.spendPaise,
+          spendInr: usageMonth.rollup.spendPaise == null ? null : usageMonth.rollup.spendPaise / 100,
+          recordCount: usageMonth.rollup.recordCount,
+          available: usageMonth.rollup.available,
+          detail: usageMonth.rollup.detail,
+        },
+        recent: usageMonth.records,
+      },
+      stats: {
+        keyCount: keyState.keys.length,
+        modelCount: models.length,
+        tokens24h: usage24h.rollup.tokens,
+        spend24hPaise: usage24h.rollup.spendPaise,
+      },
+      sessionApi: chat.sessionApi,
+      publicChatPath: chat.publicChatPath,
+      publicChatNote: chat.detail,
+      honesty:
+        'LiteLLM is optional and is not in the default 9-service stack. This desk does not publish cache hit rates, fake provider health, or simulated completions.',
     });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', 'Unable to load AI gateway status', {
-      status: 500,
-      details: { message: errorMsg.slice(0, 200) },
-    });
+  } catch {
+    return err('INTERNAL_ERROR', `AI gateway status could not be loaded. ${supportLine()}`, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = createServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const parsed = await req.json().catch(() => null);
+    if (!parsed || typeof parsed !== 'object') {
+      return err('BAD_REQUEST', 'JSON body is required.', { status: 400 });
+    }
+    const body = parsed as Record<string, unknown>;
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to use the AI gateway desk.', { status: 401 });
 
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required for AI Gateway operations', { status: 401 });
+    if (body.intent) {
+      return err(
+        'BAD_REQUEST',
+        'Submit AI gateway actions on this endpoint. Actor identity is taken from the signed-in session.',
+        { status: 400 },
+      );
     }
 
-    const body = await req.json();
-    const {
-      action,
-      prompt,
-      model = 'gpt-4o',
-      provider = 'openai',
-      messages,
-      options,
-      intent,
-    } = body;
-    const actorId = user.id;
-    const tenantId = user.id;
+    const action = String(body.action || '');
+    const options = (body.options || {}) as GatewayOptions;
 
-    if (intent) {
-      const result = await processActionIntent(intent as ActionIntent, options);
-      return ok(result);
+    if (action === 'create_key') {
+      const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
+      const blocked = await blockUnpaidCloudCreate(user, { category: 'ai_services' });
+      if (blocked) return blocked;
+
+      const name = sanitizeKeyName(body.name);
+      if (!name) {
+        return err('BAD_REQUEST', 'Key name must be 1–64 letters, numbers, spaces, dots, underscores, or hyphens.', {
+          status: 400,
+        });
+      }
+
+      const listed = await loadKeys(supabase, user.id);
+      if (listed.error) return err('PERSIST_FAILED', 'Gateway keys could not be read.', { status: 503 });
+      if (listed.keys.length >= MAX_AI_KEYS) {
+        return err('CONFLICT', `This account already has ${MAX_AI_KEYS} active gateway keys.`, { status: 409 });
+      }
+
+      const gate = await gatewayOrContinue(user.id, 'create_key', `ai_gateway://keys/${name}`, { name }, options);
+      if (gate.pending) return gate.pending;
+
+      const minted = mintApiKey();
+      const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
+      const { data: inserted, error: insertError } = await supabase
+        .from('api_keys')
+        .insert({
+          user_id: user.id,
+          tenant_id: tenantId,
+          name,
+          key_hash: minted.hash,
+          key_prefix: minted.prefix,
+          scopes: [AI_KEY_SCOPE],
+          is_active: true,
+        })
+        .select(KEY_SELECT)
+        .single();
+      if (insertError || !inserted) {
+        return err('PERSIST_FAILED', 'The gateway key was not saved.', { status: 503 });
+      }
+
+      return ok({
+        key: mapPublicKey(inserted),
+        secret: minted.secret,
+        shownOnce: true,
+        warning: 'Copy this secret now. It is stored as a hash and will not be shown again.',
+        gateway: gate.result,
+      });
+    }
+
+    if (action === 'revoke_key') {
+      const id = String(body.keyId || body.id || '');
+      if (!isUuid(id)) return err('BAD_REQUEST', 'Key ID is required.', { status: 400 });
+
+      const { data: owned, error: ownedError } = await supabase
+        .from('api_keys')
+        .select(KEY_SELECT)
+        .eq('id', id)
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (ownedError) return err('PERSIST_FAILED', 'Gateway keys could not be read.', { status: 503 });
+      if (!owned || !hasAiScope(owned.scopes)) return err('NOT_FOUND', 'Gateway key not found.', { status: 404 });
+
+      const gate = await gatewayOrContinue(user.id, 'revoke_key', `ai_gateway://keys/${id}`, { keyId: id }, options);
+      if (gate.pending) return gate.pending;
+
+      const { error: revokeError } = await supabase
+        .from('api_keys')
+        .update({ is_active: false })
+        .eq('id', id)
+        .eq('user_id', user.id);
+      if (revokeError) return err('PERSIST_FAILED', 'The gateway key was not revoked.', { status: 503 });
+
+      return ok({ revoked: true, keyId: id, gateway: gate.result });
     }
 
     if (action === 'test_prompt' || action === 'completion' || action === 'chat') {
@@ -154,46 +328,44 @@ export async function POST(req: NextRequest) {
       const blocked = await blockUnpaidCloudCreate(user, { category: 'ai_services' });
       if (blocked) return blocked;
 
+      const prompt = body.prompt;
+      const messages = body.messages;
       const queryPrompt =
-        prompt ||
-        (Array.isArray(messages)
-          ? messages[messages.length - 1]?.content
-          : typeof messages === 'string'
-            ? messages
-            : '');
-      if (!queryPrompt) {
+        (typeof prompt === 'string' && prompt) ||
+        (Array.isArray(messages) ? String((messages[messages.length - 1] as { content?: string })?.content || '') : '') ||
+        (typeof messages === 'string' ? messages : '');
+      if (!queryPrompt.trim()) {
         return err('BAD_REQUEST', 'Prompt or messages are required.', { status: 400 });
       }
 
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
-          tenantId,
-          roles: ['tenant_developer'],
-        },
-        targetService: 'ai_gateway',
-        actionVerb: action,
-        resourceUri: `ai_gateway://${provider}/${model}`,
-        parameters: { model, provider, prompt: String(queryPrompt).slice(0, 500) },
-        idempotencyKey: `ai_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const gatewayResult = await processActionIntent(actionIntent, options);
-      if (gatewayResult.status !== 'executed') {
-        return ok(gatewayResult, { status: 202 });
+      const { runtime, models, playground } = await loadRuntime();
+      if (!playground.available) {
+        return err('UPSTREAM_UNAVAILABLE', playground.detail, { status: 503 });
       }
 
-      const chain = modelChain(String(provider), String(model));
+      const requested = String(body.model || models[0] || '').trim();
+      if (!requested) {
+        return err('BAD_REQUEST', 'A model id from the live probe is required.', { status: 400 });
+      }
+
+      const gate = await gatewayOrContinue(
+        user.id,
+        action,
+        `ai_gateway://session/${requested}`,
+        { model: requested, prompt: queryPrompt.slice(0, 500) },
+        options,
+      );
+      if (gate.pending) return gate.pending;
+
+      const provider = String(body.provider || 'openai');
+      const chain = modelChain(provider, requested).filter((candidate) => models.includes(candidate) || candidate === requested);
       const litellm = new LiteLLMClient();
       const chatMessages =
         Array.isArray(messages) && messages.length
           ? messages
           : [{ role: 'user' as const, content: String(queryPrompt) }];
-      let lastError = 'No provider configured';
-      for (const candidate of chain) {
+
+      for (const candidate of chain.length ? chain : [requested]) {
         const start = Date.now();
         const llmRes = await litellm.chat(candidate, chatMessages);
         const latencyMs = Date.now() - start;
@@ -208,7 +380,7 @@ export async function POST(req: NextRequest) {
               // Real Supabase client is structurally wider than MeterSupabase (PostgREST thenables).
               await recordUsage(getServiceRoleClient() as never, {
                 userId: user.id,
-                productType: 'ai_tokens',
+                productType: AI_USAGE_PRODUCT,
                 quantity: tokens,
                 unit: 'tokens',
                 unitPricePaise: resolveMeterUnitPricePaise('ai_tokens'),
@@ -216,7 +388,7 @@ export async function POST(req: NextRequest) {
             } catch (meterErr) {
               console.warn(
                 '[AI Gateway] meter write failed:',
-                meterErr instanceof Error ? meterErr.message : meterErr
+                meterErr instanceof Error ? meterErr.message : meterErr,
               );
             }
           }
@@ -224,39 +396,33 @@ export async function POST(req: NextRequest) {
             cached: false,
             latencyMs,
             model: candidate,
-            requestedModel: model,
-            provider,
-            fellBack: candidate !== model,
+            requestedModel: requested,
+            fellBack: candidate !== requested,
             tokensUsed: usage?.total_tokens ?? null,
             response: text,
-            providersLive: true,
-            gateway: gatewayResult,
+            runtime,
+            gateway: gate.result,
           });
         }
-        lastError = llmRes.error || lastError;
       }
 
       return err(
         'UPSTREAM_UNAVAILABLE',
-        'No model returned a completion. Set LITELLM_BASE_URL and LITELLM_MASTER_KEY. A failed route does not invent an answer.',
-        { status: 503, details: { lastError: lastError.slice(0, 300) } }
+        'No model returned a completion. A failed route does not invent an answer.',
+        { status: 503 },
       );
     }
 
     if (action === 'purge_cache') {
       return err(
         'FORBIDDEN',
-        'Semantic cache purge is not a self-serve customer action. Cache is not a measured product surface yet.',
-        { status: 403 }
+        'Semantic cache purge is not a self-serve customer action. Cache is not a measured product surface on this desk.',
+        { status: 403 },
       );
     }
 
-    return err('BAD_REQUEST', `Unsupported action: ${action}`, { status: 400 });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', 'AI gateway request failed', {
-      status: 500,
-      details: { message: errorMsg.slice(0, 200) },
-    });
+    return err('BAD_REQUEST', `Unsupported action: ${action || '(missing)'}`, { status: 400 });
+  } catch {
+    return err('INTERNAL_ERROR', `AI gateway request failed. ${supportLine()}`, { status: 500 });
   }
 }

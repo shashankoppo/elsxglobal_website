@@ -172,17 +172,18 @@ export function getOpenApiSpec() {
       },
       '/api/cloud/ai-gateway': {
         get: {
-          summary: 'List connected AI model providers & semantic cache stats',
+          summary: 'AI gateway desk: keys, usage records, and live runtime probe',
           tags: ['VaultAI Gateway'],
           responses: {
-            '200': { description: 'Provider metrics and semantic cache hit rates' },
+            '200': { description: 'Account keys (prefix only), ai_tokens usage, and probe status. LiteLLM may be unconfigured.' },
           },
         },
         post: {
-          summary: 'Purge global semantic cache or execute real-time model test',
+          summary: 'Create/revoke gateway keys or run a session completion when the probe succeeds',
           tags: ['VaultAI Gateway'],
           responses: {
-            '200': { description: 'Cache invalidated or streaming response' },
+            '200': { description: 'Key mutation (secret shown once on create) or a live completion' },
+            '503': { description: 'Gateway unconfigured or probe failed; no simulated answer' },
           },
         },
       },

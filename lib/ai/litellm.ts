@@ -3,6 +3,8 @@ import {
   normalizeLiteLLMMasterKey,
   resolveLiteLLMConfig,
   looksLikeUnsubstitutedTemplate,
+  probeLiteLLM,
+  type LiteLLMProbeResult,
 } from '@/lib/ai/litellmConfig';
 import { getServiceRoleClient } from '@/lib/supabase/service-role';
 
@@ -79,7 +81,10 @@ export class LiteLLMClient {
   private async resolvedEndpoint(): Promise<{ baseUrl: string; masterKeys: string[] }> {
     await this.loadProvisioningConfig();
     const resolved = resolveLiteLLMConfig(this.config);
-    const baseUrl = resolved.baseUrl || 'http://localhost:4000';
+    if (!resolved.baseUrl) {
+      throw new Error(resolved.issues[0] || 'LiteLLM base URL is not set.');
+    }
+    const baseUrl = resolved.baseUrl;
     const masterKey = normalizeLiteLLMMasterKey(resolved.masterKey);
     if (!masterKey) {
       throw new Error(
@@ -247,6 +252,14 @@ export class LiteLLMClient {
   }
 
   /**
+   * Live reachability + /models probe. Does not invent provider health.
+   */
+  async probeRuntime(opts?: { timeoutMs?: number }): Promise<LiteLLMProbeResult> {
+    await this.loadProvisioningConfig();
+    return probeLiteLLM(this.config, opts);
+  }
+
+  /**
    * Lists available LLM models proxied through this LiteLLM instance.
    */
   async listModels(): Promise<LiteLLMResponse<Model[]>> {
@@ -382,7 +395,10 @@ export class LiteLLMClient {
     try {
       await this.loadProvisioningConfig();
       const resolved = resolveLiteLLMConfig(this.config);
-      const baseUrl = resolved.baseUrl || 'http://localhost:4000';
+      if (!resolved.baseUrl) {
+        return { success: false, error: resolved.issues[0] || 'LiteLLM base URL is not set.' };
+      }
+      const baseUrl = resolved.baseUrl;
 
       let pathname = '/v1/chat/completions';
       try {

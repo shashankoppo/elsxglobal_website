@@ -389,7 +389,13 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     'compute',
     { keywords: ['VaultWorkers', 'serverless functions India', 'paid edge workers'] }
   ),
-  seoExisting('/vaulthost/serverless', 'Serverless Functions', 'Serverless function hosting on VaultHost.', 'compute'),
+  seoExisting(
+    '/vaulthost/serverless',
+    'VaultHost serverless desks — Workers, Pages, Queues inventory',
+    'Umbrella landing for the three signed-in inventory desks. There is no isolate fleet, Pages CDN deploy, live queue broker, or separate serverless SKU.',
+    'compute',
+    { keywords: ['VaultHost serverless', 'Workers Pages Queues inventory', 'INR cloud desks India'] }
+  ),
   seoExisting('/vaulthost/containers', 'Containers', 'Namespace and workload inventory on the portal. A live cluster fleet is not claimed.', 'compute'),
   seoExisting('/vaulthost/pages', 'VaultPages', 'Pages project inventory on VaultHost. A global Pages CDN is not claimed.', 'compute'),
   seoExisting(

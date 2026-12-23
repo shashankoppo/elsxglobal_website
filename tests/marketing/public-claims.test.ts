@@ -16,6 +16,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/workers/page.tsx',
   'app/(vaulthost)/vaulthost/pages/page.tsx',
   'app/(vaulthost)/vaulthost/queues/page.tsx',
+  'app/(vaulthost)/vaulthost/serverless/page.tsx',
   'app/(vaulthost)/vaulthost/containers/page.tsx',
   'app/(vaulthost)/vaulthost/dns/page.tsx',
   'app/(vaulthost)/vaulthost/domains/page.tsx',
@@ -60,6 +61,13 @@ describe('public VaultHost marketing claims', () => {
     expect(read('app/(vaulthost)/vaulthost/tunnel/page.tsx')).toMatch(/hashed token/i);
     expect(read('app/(vaulthost)/vaulthost/ai-gateway/page.tsx')).toMatch(/AI_PUBLIC_CHAT_PATH/);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/policy inventory/i);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).toMatch(/three signed-in desks/i);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).toMatch(/no live queue broker/i);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).not.toMatch(/exactly-once delivery semantics/i);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).not.toMatch(/absolutely zero cold starts/i);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).not.toMatch(/The End of Cold Starts/i);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).not.toMatch(/V8 Isolate Architecture/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/three signed-in inventory desks/i);
     expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).toMatch(/registrar nameserver delegation/i);
     expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).not.toMatch(/lightning-fast globally distributed anycast/i);
     expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/Portal Support/i);

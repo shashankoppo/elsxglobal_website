@@ -72,7 +72,7 @@ export const VAULTHOST_MENU: NavMenu = {
       heading: 'Compute',
       items: [
         { label: 'Workers (Edge)', href: '/vaulthost/workers', desc: 'Run code on a paid plan', icon: Zap },
-        { label: 'Serverless', href: '/vaulthost/serverless', desc: 'Auto-scaling functions', icon: Cloud },
+        { label: 'Serverless', href: '/vaulthost/serverless', desc: 'Workers, Pages, and Queues desks', icon: Cloud },
         { label: 'Containers (K8s)', href: '/vaulthost/containers', desc: 'Managed Kubernetes', icon: Boxes },
         { label: 'VPS Hosting', href: '/vaulthost/vps', desc: 'Virtual machines', icon: Cpu },
         { label: 'Pages (Jamstack)', href: '/vaulthost/pages', desc: 'Git-deploy in seconds', icon: Layout },

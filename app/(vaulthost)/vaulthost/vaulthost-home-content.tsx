@@ -90,11 +90,11 @@ const PRODUCT_CATEGORIES = [
         badge: 'Inventory',
       },
       {
-        title: 'Serverless Functions',
-        desc: 'Event-driven compute with automated micro-scaling, zero idle costs, and 15-minute execution limits.',
+        title: 'Serverless desks',
+        desc: 'Umbrella for Workers, Pages, and Queues inventory. Runtime, builder, and broker status stay on the signed-in desks.',
         href: '/vaulthost/serverless',
         icon: Cloud,
-        badge: 'Zero-Ops',
+        badge: 'Inventory',
       },
       {
         title: 'VaultContainers',
@@ -119,10 +119,10 @@ const PRODUCT_CATEGORIES = [
       },
       {
         title: 'VaultCron',
-        desc: 'Declarative cron triggers that execute Workers on precision schedules without dedicated cron servers.',
+        desc: 'There is no scheduled-isolate SKU. Worker inventory lives on the Workers desk.',
         href: '/vaulthost/workers',
         icon: Clock,
-        badge: 'Scheduled',
+        badge: 'Not a SKU',
       },
     ],
   },

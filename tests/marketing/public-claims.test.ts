@@ -24,6 +24,12 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/waf/page.tsx',
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
   'app/(vaulthost)/vaulthost/data-centers/page.tsx',
+  'app/(vaulthost)/vaulthost/addons/page.tsx',
+  'app/(vaulthost)/vaulthost/addons/object-storage/page.tsx',
+  'app/(vaulthost)/vaulthost/addons/cdn/page.tsx',
+  'app/(vaulthost)/vaulthost/addons/backups/page.tsx',
+  'app/(vaulthost)/vaulthost/addons/dedicated-ip/page.tsx',
+  'app/(vaulthost)/vaulthost/addons/website-builder/page.tsx',
 ];
 
 const FORBIDDEN = [
@@ -87,5 +93,22 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/Tier-4/i);
     expect(source).not.toMatch(/Global Infrastructure Network/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/India GA checkout and inventory labels/i);
+  });
+
+  it('describes add-ons as registry SKUs and inventory desks', () => {
+    const hub = read('app/(vaulthost)/vaulthost/addons/page.tsx');
+    expect(hub).toMatch(/no catalog DDoS add-on/i);
+    expect(hub).toMatch(/plan registry/i);
+    expect(hub).not.toMatch(/DDoS protection add-on/i);
+    expect(read('app/(vaulthost)/vaulthost/addons/object-storage/page.tsx')).toMatch(/this deployment/i);
+    expect(read('app/(vaulthost)/vaulthost/addons/object-storage/page.tsx')).not.toMatch(/Rs 2\/GB/i);
+    expect(read('app/(vaulthost)/vaulthost/addons/object-storage/page.tsx')).not.toMatch(/Egress to VaultHost servers is free/i);
+    expect(read('app/(vaulthost)/vaulthost/addons/cdn/page.tsx')).toMatch(/policy inventory/i);
+    expect(read('app/(vaulthost)/vaulthost/addons/cdn/page.tsx')).not.toMatch(/200\+ [Ee]dge/i);
+    expect(read('app/(vaulthost)/vaulthost/addons/cdn/page.tsx')).not.toMatch(/Cloudflare/i);
+    const addonSlice = read('lib/data/hosting-tiers-extended.ts').split('export const addonData')[1] || '';
+    expect(addonSlice).not.toMatch(/Cloudflare Enterprise/i);
+    expect(addonSlice).not.toMatch(/Rs 2\/GB/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/There is no DDoS add-on SKU/i);
   });
 });

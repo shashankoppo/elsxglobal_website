@@ -647,7 +647,45 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     { keywords: ['website migration India', 'migrate to VaultHost', 'cPanel migration', 'WordPress migration India'] }
   ),
   seoExisting('/vaulthost/compare', 'Compare Plans', 'Side-by-side VaultHost plan comparison.', 'platform'),
-  seoExisting('/vaulthost/addons', 'Add-ons', 'Optional VaultHost products.', 'platform'),
+  seoExisting(
+    '/vaulthost/addons',
+    'Add-ons — registry SKUs beside hosting',
+    'VaultHost add-ons plane: storage, CDN policy, backup retainer, website builder, and static IPv4 honesty. Checkout extras are a separate catalog. There is no DDoS add-on SKU.',
+    'platform',
+    { keywords: ['VaultHost add-ons', 'object storage India', 'CDN policy console', 'daily backup retainer'] }
+  ),
+  seoExisting(
+    '/vaulthost/addons/object-storage',
+    'Object storage add-on — account file store',
+    'Paid storage plans for this deployment’s file store. 10 MB max object. Region names are inventory labels. No zero-egress tariff.',
+    'data',
+    { keywords: ['VaultHost object storage', 'account file store India'] }
+  ),
+  seoExisting(
+    '/vaulthost/addons/cdn',
+    'CDN add-on — cache policy inventory',
+    'VaultCDN Starter and Pro store cache policy. A live global CDN, PoP map, and cache hit rates are not published.',
+    'network',
+    { keywords: ['VaultCDN', 'CDN policy India'] }
+  ),
+  seoExisting(
+    '/vaulthost/addons/backups',
+    'Backup add-on — Daily Backup Retainer',
+    'backup-daily from the plan registry. Scope confirmed with support. INR plus GST.',
+    'platform'
+  ),
+  seoExisting(
+    '/vaulthost/addons/dedicated-ip',
+    'Static IPv4 add-on — no catalog SKU',
+    'VPS plans list static IPv4 as an add-on. There is no dedicated-ip SKU and no published rupee price.',
+    'network'
+  ),
+  seoExisting(
+    '/vaulthost/addons/website-builder',
+    'Website builder add-on — Builder Starter',
+    'website-builder-starter from the plan registry. Manual provision until the builder plane is GA.',
+    'platform'
+  ),
   seoExisting(
     '/vaulthost/data-centers',
     'Data Centers — India GA checkout and inventory labels',

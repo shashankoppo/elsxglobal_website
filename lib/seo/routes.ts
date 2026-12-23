@@ -91,6 +91,12 @@ export const VAULTHOST_ROUTES: SeoRoute[] = [
   { path: '/vaulthost/reseller', changeFrequency: 'weekly', priority: 0.8 },
   { path: '/vaulthost/backup', changeFrequency: 'weekly', priority: 0.7 },
   { path: '/vaulthost/retainers', changeFrequency: 'weekly', priority: 0.7 },
+  { path: '/vaulthost/addons', changeFrequency: 'weekly', priority: 0.7 },
+  { path: '/vaulthost/addons/object-storage', changeFrequency: 'weekly', priority: 0.65 },
+  { path: '/vaulthost/addons/cdn', changeFrequency: 'weekly', priority: 0.65 },
+  { path: '/vaulthost/addons/backups', changeFrequency: 'weekly', priority: 0.6 },
+  { path: '/vaulthost/addons/dedicated-ip', changeFrequency: 'weekly', priority: 0.6 },
+  { path: '/vaulthost/addons/website-builder', changeFrequency: 'weekly', priority: 0.6 },
 ]
 
 export function allIndexableRoutes(): SeoRoute[] {

@@ -224,7 +224,7 @@ export const TIER_DESCRIPTIONS: Record<HostingTier, string> = {
   dedicated: 'Maximum performance with dedicated enterprise-grade hardware.',
   email: 'Professional email on your custom domain with webmail, IMAP, and ActiveSync.',
   'website-builder': 'AI-powered drag-and-drop builder with 100+ templates and ecommerce.',
-  ssl: 'SSL certificates with domain, wildcard, and extended validation options.',
+  ssl: 'Domain certificates requested on a paid hosting service. Wildcard and organization validation are staff requests.',
 };
 
 export const TIER_PATHS: Record<HostingTier, string> = {

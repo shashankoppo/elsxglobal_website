@@ -431,7 +431,61 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     'network',
     { keywords: ['VaultTunnel', 'private ingress tunnel', 'secure tunnel hosting India'] }
   ),
-  seoExisting('/vaulthost/ssl', 'SSL Certificates', 'TLS certificates with INR checkout.', 'network'),
+  landing({
+    slug: 'vaulthost-ssl',
+    path: '/vaulthost/ssl',
+    group: 'network',
+    title: 'SSL Certificates',
+    description:
+      'Request a domain certificate on a paid hosting service. Issuance uses the configured panel or staff. There is no catalog SSL SKU and no DNS-01 anycast plane.',
+    keywords: ['VaultHost certificates', 'HTTPS on hosting India', 'domain certificate request'],
+    eyebrow: 'VaultHost certificates',
+    headline: 'Certificates on a paid service, issued when the panel accepts the domain',
+    intro:
+      'A certificate request needs a hosting service with a domain. The configured hosting panel or staff complete issuance. Request rows are stored as issued or failed.',
+    maturity: 'ga',
+    honesty:
+      'There is no catalog SSL SKU, custom-certificate upload desk, edge TLS product, or BGP Anycast DNS-01 flow.',
+    features: [
+      {
+        title: 'Tied to a paid service',
+        body: 'The service row must already have a domain or hostname. Buying a hosting plan does not mint a certificate by itself.',
+      },
+      {
+        title: 'Panel or staff issuance',
+        body: 'When the hosting panel is configured, issuance is requested for that domain. Otherwise staff install the certificate and record the outcome.',
+      },
+      {
+        title: 'Issued or failed',
+        body: 'Each attempt is stored as issued or failed. An empty history means nothing was issued.',
+      },
+    ],
+    steps: [
+      { name: 'Open the paid service', text: 'Sign in and confirm the service is active and has a domain.' },
+      { name: 'Point DNS', text: 'The hostname must resolve to the service. VaultDNS records still need registrar delegation.' },
+      { name: 'Request issuance', text: 'Ask staff from Portal Support with the service id. The service console does not show a certificate button.' },
+    ],
+    faqs: [
+      {
+        question: 'Can I buy an SSL certificate SKU on this page?',
+        answer:
+          'No. The plan registry has no SSL category. Certificates are requested against a paid hosting service.',
+      },
+      {
+        question: 'Does VaultDNS issue certificates?',
+        answer:
+          'No. The DNS desk stores zones and records. Issuance is a hosting-panel or staff step after the name points at the service.',
+      },
+      {
+        question: 'Are wildcard or organization-validated certificates self-serve?',
+        answer:
+          'No. Those are staff requests. See the wildcard and organization-validation notes under the SSL landing.',
+      },
+    ],
+    primaryCta: { href: '/portal/service/', label: 'Open your services' },
+    secondaryCta: { href: '/portal/support/', label: 'Ask staff to issue' },
+    related: ['/vaulthost/dns', '/vaulthost/domains', '/vaulthost/kb'],
+  }),
   seoExisting(
     '/vaulthost/domains',
     'Domain Names',

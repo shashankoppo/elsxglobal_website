@@ -104,7 +104,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Tunnel', href: '/vaulthost/tunnel', desc: 'Secure ingress, no ports', icon: Lock },
         { label: 'Bot Management', href: '/vaulthost/bot-management', desc: 'Bot controls on the security plane', icon: Bot },
         { label: 'Zero Trust', href: '/vaulthost/zero-trust', desc: 'Access patterns for customers', icon: ShieldCheck },
-        { label: 'SSL Certificates', href: '/vaulthost/ssl', desc: 'From ₹99/mo', icon: KeyRound },
+        { label: 'SSL Certificates', href: '/vaulthost/ssl', desc: 'Request on a paid service', icon: KeyRound },
       ],
     },
     {

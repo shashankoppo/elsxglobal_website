@@ -245,13 +245,14 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
   },
   {
     slug: 'custom-domain-ssl-setup',
-    problem: 'A certificate exists only after a panel that can talk to Let\'s Encrypt accepts the domain.',
+    problem: 'A certificate exists only after the configured hosting panel, or staff, accept the domain on a paid service.',
     steps: [
       'The domain must already point at a paid service, and that service must be active.',
-      'Open the service in the portal and use the certificate request on that page.',
-      'Issuance goes through Hestia when that panel is configured for the node. If it is not configured, the request fails and no certificate is invented.',
-      'There is no DNS-01 flow on an anycast edge in this product.',
-      'Read the certificate row after it is stored. An empty list means nothing was issued.',
+      'The current service console does not show a certificate button. Open Portal Support with the service id and ask for issuance.',
+      'Issuance goes through the hosting panel when that panel is configured for the node. If it is not configured, the request fails and no certificate is invented. Staff can install a certificate on the same service.',
+      'VaultDNS can store records. It does not run a DNS-01 challenge, and there is no anycast certificate plane.',
+      'A request row is stored as issued or failed. An empty history means nothing was issued.',
+      'Wildcard coverage and organization-validated certificates are staff requests. They are not catalog SKUs.',
     ],
   },
   {

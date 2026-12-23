@@ -261,7 +261,7 @@ export const KB_ARTICLES: KBArticle[] = [
     categoryLabel: 'Getting Started',
     readTime: '4 min',
     difficulty: 'Beginner',
-    excerpt: 'Request a certificate on a paid service. An empty certificate list means nothing has been issued yet.',
+    excerpt: 'A certificate is requested against a paid service that already has a domain. Issuance uses the configured hosting panel or staff. An empty history means nothing has been issued yet.',
     tags: ['SSL', 'DNS', 'Custom Domain', 'HTTPS'],
     date: 'Oct 25, 2026',
   },

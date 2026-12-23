@@ -1,499 +1,334 @@
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
-import {
-  Shield,
-  ShieldCheck,
-  Lock,
-  Key,
-  Cpu,
-  Zap,
-  Check,
-  CheckCircle2,
-  ArrowRight,
-  RefreshCw,
-  FileCode,
-  Sliders,
-  Globe,
-  Sparkles,
-  AlertCircle,
-  Terminal,
-  Server,
-  Layers,
-  Fingerprint,
-} from 'lucide-react';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import {
+  ArrowRight,
+  Globe,
+  KeyRound,
+  ListChecks,
+  Lock,
+  Server,
+  Shield,
+} from 'lucide-react';
+import { CONTACT } from '@/lib/contact';
+
+const REQUEST_STATUSES = [
+  {
+    label: 'No row yet',
+    detail:
+      'An empty certificate history means nothing has been requested for that service. Sample certificates and expiry dates are not invented on this page.',
+  },
+  {
+    label: 'Issued',
+    detail:
+      'The hosting panel accepted the domain on that service and the request row is stored as issued. HTTPS still depends on DNS pointing at the service and on the panel serving the certificate.',
+  },
+  {
+    label: 'Failed',
+    detail:
+      'The panel rejected the request or was not configured. The row stores a public error. The previous certificate state on the server is unchanged until a later request succeeds.',
+  },
+  {
+    label: 'Staff follow-up',
+    detail:
+      'Default fulfillment stays manual until a hosting panel is configured for the node. Staff issue or install the certificate, then record the outcome. A ticket does not invent a live certificate.',
+  },
+];
+
+const PLANES = [
+  {
+    title: 'This website',
+    detail:
+      'TLS for elsxglobal.com is terminated at the reverse proxy in front of this deployment. That operator certificate is separate from a certificate on a customer hostname.',
+  },
+  {
+    title: 'Paid hosting service',
+    detail:
+      'A customer certificate is tied to a hosting service that already has a domain or hostname. Shared hosting uses the configured panel adapter when that panel is live for the node.',
+  },
+  {
+    title: 'DNS desk',
+    detail:
+      'VaultDNS stores zones and records for the signed-in account. Saving a TXT or A record does not issue a certificate and does not run a DNS-01 challenge.',
+  },
+];
 
 export default function SslPage() {
-  // Interactive TLS Configurator State
-  const [minTlsVersion, setMinTlsVersion] = useState<'1.2' | '1.3'>('1.3');
-  const [enablePqc, setEnablePqc] = useState(true);
-  const [enableHsts, setEnableHsts] = useState(true);
-  const [enableZeroRtt, setEnableZeroRtt] = useState(true);
-  const [enableOcsp, setEnableOcsp] = useState(true);
-
   return (
-    <div className="v4-page pb-32">
-      {/* Hero Section */}
+    <div className="v4-page bg-ink min-h-screen pb-24">
       <PageHeroV4
-        eyebrow="Edge Encryption"
+        eyebrow="VaultHost certificates"
         eyebrowIcon="shield"
         title={
           <>
-            Automated SSL/TLS. <span className="text-signal">Post-Quantum Ready.</span>
+            Certificates on a paid service.{' '}
+            <span className="text-signal">Issued when the panel accepts the domain.</span>
           </>
         }
-        description="Zero-configuration SSL certificates automatically provisioned, renewed, and served from our regional edge locations. Featuring hybrid post-quantum key exchange (ML-KEM-768) and 0-RTT session resumption."
+        description="Request a domain certificate against a hosting service that already has a hostname. Issuance goes through the configured hosting panel. The request is stored as issued or failed. There is no catalog SSL SKU in the plan registry, no edge certificate manager, and no DNS-01 challenge on an anycast network."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
-            href="/portal"
+            href="/portal/service/"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
           >
-            Deploy Free SSL at Edge <ArrowRight className="h-4 w-4" />
+            Open your services <ArrowRight className="h-4 w-4" />
           </Link>
-          <a
-            href="#specs"
+          <Link
+            href="/portal/support/"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
           >
-            View Cipher &amp; PQC Specs
-          </a>
+            Ask staff to issue
+          </Link>
         </div>
       </PageHeroV4>
 
-      {/* Metrics Strip */}
-      <section className="v4-section-sm border-t border-hairline bg-ink-surface/40">
+      <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface-2/60">
-              <div className="text-3xl font-bold v4-display text-signal">&lt; 0.8ms</div>
-              <div className="text-xs uppercase tracking-wider text-text-muted-v4 mt-1 font-mono">0-RTT TLS Handshake</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Service</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Needs a domain on the row</div>
             </div>
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface-2/60">
-              <div className="text-3xl font-bold v4-display text-text-primary-v4">ML-KEM-768</div>
-              <div className="text-xs uppercase tracking-wider text-text-muted-v4 mt-1 font-mono">NIST FIPS 203 PQC</div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Panel</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Configured hosting adapter</div>
             </div>
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface-2/60">
-              <div className="text-3xl font-bold v4-display text-emerald-400">100% Auto</div>
-              <div className="text-xs uppercase tracking-wider text-text-muted-v4 mt-1 font-mono">90-Day Zero Touch Renew</div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Issued</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Or failed, stored on the account</div>
             </div>
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface-2/60">
-              <div className="text-3xl font-bold v4-display text-text-primary-v4">A+ Rating</div>
-              <div className="text-xs uppercase tracking-wider text-text-muted-v4 mt-1 font-mono">Qualys SSL Labs Score</div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Hosting plans, GST at checkout</div>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* 4 Feature Cards */}
-      <section className="v4-section">
+      <div className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-14">
-            <span className="v4-readout text-xs px-2.5 py-1 rounded-chip border border-hairline bg-ink-surface-2 text-signal">
-              Cryptographic Architecture
-            </span>
-            <h2 className="text-3xl font-bold v4-display mt-3 text-text-primary-v4">
-              Enterprise-Grade Transport Layer Security
-            </h2>
-            <p className="text-sm text-text-secondary-v4 mt-3">
-              Automated provisioning meets quantum-resistant key negotiation to future-proof your digital assets against evolving threats.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-6">
-            <PanelCard className="p-6">
-              <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
-                <RefreshCw className="h-5 w-5" />
-              </div>
-              <h3 className="text-lg font-semibold text-text-primary-v4 mb-2">Automated Let's Encrypt Wildcard SSL</h3>
-              <p className="text-sm text-text-secondary-v4 leading-relaxed">
-                One-click issuance for apex domains and multi-level wildcards (<code className="text-signal font-mono text-xs">*.domain.com</code>). Handled automatically via BGP Anycast DNS-01 challenges without injecting web server tokens or requiring maintenance downtime.
-              </p>
-              <div className="mt-4 pt-4 border-t border-hairline/60 flex items-center justify-between text-xs font-mono text-text-muted-v4">
-                <span>Renewal: Every 60 Days</span>
-                <span className="text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Automated DNS-01
-                </span>
-              </div>
-            </PanelCard>
-
-            <PanelCard className="p-6">
-              <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
-                <Cpu className="h-5 w-5" />
-              </div>
-              <h3 className="text-lg font-semibold text-text-primary-v4 mb-2">Hybrid Post-Quantum Cryptography</h3>
-              <p className="text-sm text-text-secondary-v4 leading-relaxed">
-                VaultHost implements the newly finalized NIST FIPS 203 standard: hybrid ML-KEM-768 combined with classical X25519 elliptic curve key exchange. Protects today's traffic against future 'Harvest Now, Decrypt Later' quantum attacks.
-              </p>
-              <div className="mt-4 pt-4 border-t border-hairline/60 flex items-center justify-between text-xs font-mono text-text-muted-v4">
-                <span>Algorithm: X25519 + Kyber/ML-KEM</span>
-                <span className="text-signal flex items-center gap-1">
-                  <Sparkles className="h-3.5 w-3.5" /> FIPS 203 Validated
-                </span>
-              </div>
-            </PanelCard>
-
-            <PanelCard className="p-6">
-              <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
-                <Key className="h-5 w-5" />
-              </div>
-              <h3 className="text-lg font-semibold text-text-primary-v4 mb-2">Custom Certificate Upload &amp; HSM</h3>
-              <p className="text-sm text-text-secondary-v4 leading-relaxed">
-                Bring your own Extended Validation (EV) or Organization Validation (OV) certificates from DigiCert, Sectigo, or your corporate internal Certificate Authority. Keys are encrypted at rest inside FIPS 140-3 Level 3 Hardware Security Modules.
-              </p>
-              <div className="mt-4 pt-4 border-t border-hairline/60 flex items-center justify-between text-xs font-mono text-text-muted-v4">
-                <span>Storage: FIPS 140-3 HSM</span>
-                <span className="text-text-primary-v4 flex items-center gap-1">
-                  <Lock className="h-3.5 w-3.5 text-signal" /> Zero Plaintext Storage
-                </span>
-              </div>
-            </PanelCard>
-
-            <PanelCard className="p-6">
-              <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
-                <Zap className="h-5 w-5" />
-              </div>
-              <h3 className="text-lg font-semibold text-text-primary-v4 mb-2">Edge TLS Termination &amp; 0-RTT</h3>
-              <p className="text-sm text-text-secondary-v4 leading-relaxed">
-                Handshakes terminate at the nearest of our regional PoPs, dramatically cutting latency for visitors thousands of miles from your origin server. TLS 1.3 0-RTT session resumption eliminates round-trip handshakes for returning users.
-              </p>
-              <div className="mt-4 pt-4 border-t border-hairline/60 flex items-center justify-between text-xs font-mono text-text-muted-v4">
-                <span>Session Tickets: Key rotation 1h</span>
-                <span className="text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Sub-ms TTFB
-                </span>
-              </div>
-            </PanelCard>
-          </div>
-        </div>
-      </section>
-
-      {/* Interactive TLS Security Configurator */}
-      <section id="specs" className="v4-section-sm bg-ink-surface/30 border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-5">
-              <span className="v4-readout text-xs px-2.5 py-1 rounded-chip border border-hairline bg-ink-surface-2 text-signal">
-                Interactive Studio
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold v4-display mt-3 text-text-primary-v4">
-                Edge TLS Policy Configurator
+          <ScrollReveal>
+            <div className="text-center mb-12 sm:mb-16">
+              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">
+                What ships for certificates today
               </h2>
-              <p className="text-sm text-text-secondary-v4 mt-2">
-                Simulate how edge security policies generate production-ready edge headers and strict cipher enforcement.
+              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">
+                VaultHost can ask a configured hosting panel to issue a domain certificate for a
+                service you already own. Checkout, DNS inventory, and TLS are three different
+                planes. Operator HTTPS on this website is a fourth plane.
               </p>
-
-              {/* Toggles */}
-              <div className="mt-6 space-y-4">
-                <div className="flex items-center justify-between p-3 rounded-lg border border-hairline bg-ink-surface">
-                  <div>
-                    <div className="text-xs font-semibold text-text-primary-v4">Minimum TLS Version</div>
-                    <div className="text-[11px] text-text-muted-v4">Disallow outdated SSL/TLS handshakes</div>
-                  </div>
-                  <div className="flex bg-ink-surface-2 p-0.5 rounded border border-hairline">
-                    <button
-                      onClick={() => setMinTlsVersion('1.2')}
-                      className={`px-2.5 py-1 text-xs font-mono rounded ${
-                        minTlsVersion === '1.2' ? 'bg-signal text-black font-semibold' : 'text-text-muted-v4'
-                      }`}
-                    >
-                      1.2
-                    </button>
-                    <button
-                      onClick={() => setMinTlsVersion('1.3')}
-                      className={`px-2.5 py-1 text-xs font-mono rounded ${
-                        minTlsVersion === '1.3' ? 'bg-signal text-black font-semibold' : 'text-text-muted-v4'
-                      }`}
-                    >
-                      1.3 Only
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between p-3 rounded-lg border border-hairline bg-ink-surface">
-                  <div>
-                    <div className="text-xs font-semibold text-text-primary-v4">Post-Quantum Key Exchange</div>
-                    <div className="text-[11px] text-text-muted-v4">ML-KEM-768 hybrid quantum resistance</div>
-                  </div>
-                  <button
-                    onClick={() => setEnablePqc(!enablePqc)}
-                    className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors ${
-                      enablePqc ? 'bg-signal' : 'bg-ink-surface-2 border border-hairline'
-                    }`}
-                  >
-                    <div
-                      className={`bg-black w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                        enablePqc ? 'translate-x-5' : 'translate-x-0'
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between p-3 rounded-lg border border-hairline bg-ink-surface">
-                  <div>
-                    <div className="text-xs font-semibold text-text-primary-v4">HSTS Preload Enforcement</div>
-                    <div className="text-[11px] text-text-muted-v4">Strict-Transport-Security: max-age=63072000</div>
-                  </div>
-                  <button
-                    onClick={() => setEnableHsts(!enableHsts)}
-                    className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors ${
-                      enableHsts ? 'bg-signal' : 'bg-ink-surface-2 border border-hairline'
-                    }`}
-                  >
-                    <div
-                      className={`bg-black w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                        enableHsts ? 'translate-x-5' : 'translate-x-0'
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between p-3 rounded-lg border border-hairline bg-ink-surface">
-                  <div>
-                    <div className="text-xs font-semibold text-text-primary-v4">0-RTT Early Data Resumption</div>
-                    <div className="text-[11px] text-text-muted-v4">Sub-millisecond repeat connection speeds</div>
-                  </div>
-                  <button
-                    onClick={() => setEnableZeroRtt(!enableZeroRtt)}
-                    className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors ${
-                      enableZeroRtt ? 'bg-signal' : 'bg-ink-surface-2 border border-hairline'
-                    }`}
-                  >
-                    <div
-                      className={`bg-black w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                        enableZeroRtt ? 'translate-x-5' : 'translate-x-0'
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between p-3 rounded-lg border border-hairline bg-ink-surface">
-                  <div>
-                    <div className="text-xs font-semibold text-text-primary-v4">OCSP Stapling (Must-Staple)</div>
-                    <div className="text-[11px] text-text-muted-v4">Bypass client CA verification round-trips</div>
-                  </div>
-                  <button
-                    onClick={() => setEnableOcsp(!enableOcsp)}
-                    className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors ${
-                      enableOcsp ? 'bg-signal' : 'bg-ink-surface-2 border border-hairline'
-                    }`}
-                  >
-                    <div
-                      className={`bg-black w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                        enableOcsp ? 'translate-x-5' : 'translate-x-0'
-                      }`}
-                    />
-                  </button>
-                </div>
-              </div>
             </div>
+          </ScrollReveal>
 
-            {/* Generated Config Preview */}
-            <div className="lg:col-span-7">
-              <div className="rounded-xl border border-hairline bg-ink p-5 font-mono text-xs shadow-2xl">
-                <div className="flex items-center justify-between pb-3 border-b border-hairline/60 text-text-muted-v4">
-                  <div className="flex items-center gap-2">
-                    <FileCode className="h-4 w-4 text-signal" />
-                    <span>vaulthost-edge-tls.conf</span>
-                  </div>
-                  <span className="text-[11px] text-emerald-400 font-mono">SYNTAX VALID</span>
-                </div>
-                <pre className="mt-4 overflow-x-auto text-text-secondary-v4 space-y-1">
-                  <span className="text-text-muted-v4"># VaultHost Edge TLS 1.3 Termination Policy</span>
-                  {'\n'}
-                  <span className="text-signal">ssl_protocols</span>{' '}
-                  <span className="text-text-primary-v4">{minTlsVersion === '1.3' ? 'TLSv1.3' : 'TLSv1.2 TLSv1.3'};</span>
-                  {'\n'}
-                  <span className="text-signal">ssl_ciphers</span>{' '}
-                  <span className="text-text-primary-v4">
-                    {minTlsVersion === '1.3'
-                      ? "'TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256'"
-                      : "'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:TLS_AES_128_GCM_SHA256'"}
-                    ;
-                  </span>
-                  {'\n'}
-                  <span className="text-signal">ssl_ecdh_curve</span>{' '}
-                  <span className="text-text-primary-v4">
-                    {enablePqc ? "'X25519MLKEM768:X25519:secp384r1'" : "'X25519:secp384r1'"}
-                    ;
-                  </span>
-                  {'\n'}
-                  <span className="text-signal">ssl_early_data</span>{' '}
-                  <span className="text-text-primary-v4">{enableZeroRtt ? 'on' : 'off'};</span>
-                  {'\n'}
-                  <span className="text-signal">ssl_stapling</span>{' '}
-                  <span className="text-text-primary-v4">{enableOcsp ? 'on' : 'off'};</span>
-                  {'\n'}
-                  <span className="text-signal">ssl_stapling_verify</span>{' '}
-                  <span className="text-text-primary-v4">{enableOcsp ? 'on' : 'off'};</span>
-                  {'\n\n'}
-                  <span className="text-text-muted-v4"># HTTP Security Headers Injected at Edge</span>
-                  {'\n'}
-                  {enableHsts && (
-                    <>
-                      <span className="text-purple-400">add_header</span> Strict-Transport-Security
-                      &quot;max-age=63072000; includeSubDomains; preload&quot; always;
-                      {'\n'}
-                    </>
-                  )}
-                  <span className="text-purple-400">add_header</span> X-Content-Type-Options &quot;nosniff&quot; always;
-                  {'\n'}
-                  <span className="text-purple-400">add_header</span> X-Frame-Options &quot;SAMEORIGIN&quot; always;
-                  {'\n'}
-                  <span className="text-purple-400">add_header</span> X-Edge-PQC &quot;{enablePqc ? 'ML-KEM-768-enabled' : 'disabled'}&quot;;
-                </pre>
-              </div>
-
-              {/* Supported Cipher Suites Table */}
-              <div className="mt-6 rounded-xl border border-hairline bg-ink-surface p-4">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-text-muted-v4 mb-3 font-mono">
-                  Active Edge Cipher Suites
-                </h4>
-                <div className="space-y-2 text-xs font-mono">
-                  <div className="flex justify-between py-1 border-b border-hairline/50">
-                    <span className="text-text-primary-v4">X25519MLKEM768</span>
-                    <span className="text-signal">Hybrid Post-Quantum Key Exchange</span>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-hairline/50">
-                    <span className="text-text-primary-v4">TLS_AES_256_GCM_SHA384</span>
-                    <span className="text-emerald-400">256-Bit AEAD Encryption (TLS 1.3)</span>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-hairline/50">
-                    <span className="text-text-primary-v4">TLS_CHACHA20_POLY1305_SHA256</span>
-                    <span className="text-emerald-400">ARM / Mobile Optimized Stream Cipher</span>
-                  </div>
-                  <div className="flex justify-between py-1">
-                    <span className="text-text-primary-v4">TLS_AES_128_GCM_SHA256</span>
-                    <span className="text-emerald-400">Standard 128-Bit AEAD Encryption</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <ScrollReveal>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Server className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Tied to a paid service</h3>
+                <p className="text-text-secondary-v4">
+                  A request needs a hosting service on the signed-in account and a domain or
+                  hostname on that row. Checkout for shared, VPS, or other catalog plans is INR
+                  plus GST from the plan registry. Buying a plan does not mint a certificate by
+                  itself. PCI-DSS compliant payment processing is via Razorpay.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.1}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <KeyRound className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Panel issuance</h3>
+                <p className="text-text-secondary-v4">
+                  When the hosting panel is configured, the signed-in action asks that panel to
+                  issue a certificate for the service domain. The adapter uses the panel user on
+                  the service, or the configured panel account. If the panel URL, user, or secret
+                  is missing, the request fails and no certificate is invented.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.2}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <ListChecks className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Issued or failed</h3>
+                <p className="text-text-secondary-v4">
+                  Each attempt writes a request row with the domain and a status of issued or
+                  failed. Failed rows keep a public error string. The portal service list does
+                  not currently show those rows. An empty history still means nothing was issued
+                  for that service.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.3}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Globe className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">DNS must already point</h3>
+                <p className="text-text-secondary-v4">
+                  The domain has to resolve to the service before the panel can complete domain
+                  validation. VaultDNS can store the records after a DNS plan is on the account.
+                  Public answers still wait on registrar nameserver delegation. This landing does
+                  not run a live DNS lookup.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.4}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Shield className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Staff when the panel is absent</h3>
+                <p className="text-text-secondary-v4">
+                  Default order fulfillment is staff-managed until a live node adapter is
+                  assigned. VPS and dedicated rows often stay on that path. Staff can install a
+                  certificate on the server and confirm HTTPS. Open a support ticket with the
+                  service id.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.5}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Lock className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Account isolation</h3>
+                <p className="text-text-secondary-v4">
+                  The issuance action reads the signed-in session and the service owned by that
+                  user. Another tenant cannot request a certificate on your service id. Request
+                  rows are readable by the owning account.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* SSL Tier Comparison Table */}
-      <section className="v4-section">
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-14">
-            <span className="v4-readout text-xs px-2.5 py-1 rounded-chip border border-hairline bg-ink-surface-2 text-signal">
-              Plans &amp; Capabilities
-            </span>
-            <h2 className="text-3xl font-bold v4-display mt-3 text-text-primary-v4">
-              Compare VaultSSL Editions
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              How a certificate is requested
             </h2>
-            <p className="text-sm text-text-secondary-v4 mt-3">
-              From free automated encryption for personal projects to dedicated hardware security modules for Fortune 500 banks.
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              There is no public certificate shop on this page. Use a paid service, point DNS,
+              then request issuance or ask staff.
             </p>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse">
-              <thead>
-                <tr className="border-b border-hairline">
-                  <th className="py-4 px-4 font-medium text-text-secondary-v4">Feature / Specification</th>
-                  <th className="py-4 px-4 font-semibold text-text-primary-v4">
-                    Free Tier
-                    <div className="text-xs text-text-muted-v4 font-normal mt-0.5">₹0 / month</div>
-                  </th>
-                  <th className="py-4 px-4 font-semibold text-signal">
-                    Pro VaultSSL
-                    <div className="text-xs text-text-muted-v4 font-normal mt-0.5">₹499 / month</div>
-                  </th>
-                  <th className="py-4 px-4 font-semibold text-purple-400">
-                    Enterprise HSM
-                    <div className="text-xs text-text-muted-v4 font-normal mt-0.5">Custom Contract</div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline text-xs">
-                <tr>
-                  <td className="py-3 px-4 font-medium text-text-primary-v4">Certificate Type</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">Automated Let's Encrypt DV</td>
-                  <td className="py-3 px-4 text-signal font-medium">DV + Multi-SAN Wildcards</td>
-                  <td className="py-3 px-4 text-purple-300 font-medium">EV, OV, Custom Internal CA</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium text-text-primary-v4">Automated 90-Day Renewal</td>
-                  <td className="py-3 px-4 text-emerald-400 flex items-center gap-1.5"><Check className="h-3.5 w-3.5" /> Included</td>
-                  <td className="py-3 px-4 text-emerald-400"><Check className="h-3.5 w-3.5 inline mr-1" /> Included</td>
-                  <td className="py-3 px-4 text-emerald-400"><Check className="h-3.5 w-3.5 inline mr-1" /> Automated + Webhook Alerts</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium text-text-primary-v4">Hybrid Post-Quantum (ML-KEM-768)</td>
-                  <td className="py-3 px-4 text-emerald-400 flex items-center gap-1.5"><Check className="h-3.5 w-3.5" /> Included</td>
-                  <td className="py-3 px-4 text-emerald-400"><Check className="h-3.5 w-3.5 inline mr-1" /> Included</td>
-                  <td className="py-3 px-4 text-purple-300">Dedicated Quantum HSM</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium text-text-primary-v4">Custom Certificate Upload</td>
-                  <td className="py-3 px-4 text-text-muted-v4">—</td>
-                  <td className="py-3 px-4 text-text-primary-v4">Up to 5 Custom Certs</td>
-                  <td className="py-3 px-4 text-purple-300">Unlimited BYO-Certificates</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium text-text-primary-v4">Dedicated Anycast IP</td>
-                  <td className="py-3 px-4 text-text-muted-v4">Shared Edge Pool</td>
-                  <td className="py-3 px-4 text-text-muted-v4">Shared Edge Pool</td>
-                  <td className="py-3 px-4 text-purple-300">Static IPv4 add-on</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium text-text-primary-v4">HSTS Preloading &amp; Custom Ciphers</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">Standard Best Practices</td>
-                  <td className="py-3 px-4 text-signal font-medium">Granular UI Controls</td>
-                  <td className="py-3 px-4 text-purple-300">Full Terraform / API Policy Control</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium text-text-primary-v4">SLA &amp; CA Warranty</td>
-                  <td className="py-3 px-4 text-text-muted-v4">Standard Community</td>
-                  <td className="py-3 px-4 text-text-primary-v4">99.99% Uptime SLA</td>
-                  <td className="py-3 px-4 text-purple-300">CA warranty terms vary by certificate SKU (vendor)</td>
-                </tr>
-              </tbody>
-            </table>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
+              <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
+                <li>Sign in on elsxglobal.com and open the paid service that should serve HTTPS.</li>
+                <li>Confirm the service row has a domain or hostname. A request without a domain is rejected.</li>
+                <li>Point that name at the service. If you host DNS here, create the zone, save records, then delegate nameservers at the registrar.</li>
+                <li>Wait until the service is active and credentials have been delivered. Pending provisioning is not a live web root.</li>
+                <li>
+                  Ask for issuance on that service. The current service console lists access and
+                  power, and it does not show a certificate button. Open Portal Support with the
+                  service id if you need staff to run the panel request.
+                </li>
+                <li>Confirm HTTPS in a browser after the request is issued. A stored issued row is the record that the panel accepted the domain.</li>
+              </ol>
+            </PanelCard>
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">What the platform actually does</h3>
+              <ul className="space-y-3 text-sm text-text-secondary-v4">
+                <li>The action loads the service for the signed-in user, then reads the domain or hostname.</li>
+                <li>It calls the configured hosting panel to issue a domain certificate for that name.</li>
+                <li>Success stores status issued. Failure stores status failed and returns a public error.</li>
+                <li>Renewal is whatever the hosting panel already does for certificates it issued. This repository has no certificate-renewal cron and no 60-day or 90-day automation claim.</li>
+                <li>Wildcard names, extra SAN names, and organization-validated certificates are staff requests. They are not catalog SKUs.</li>
+                <li>Custom certificate upload, hardware key stores, and a TLS policy editor are not on this product.</li>
+              </ul>
+            </PanelCard>
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* Premium CTA */}
-      <section className="v4-section">
+      <div className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div
-            className="rounded-3xl border border-hairline p-8 sm:p-12 text-center relative overflow-hidden"
-            style={{ background: 'linear-gradient(135deg, rgba(10,18,36,0.98), rgba(6,12,24,1))' }}
-          >
-            <div className="relative z-10 max-w-2xl mx-auto">
-              <span className="v4-readout text-xs px-2.5 py-1 rounded-chip border border-hairline bg-ink-surface-2 text-signal">
-                Zero Configuration
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-bold v4-display text-text-primary-v4 mt-4 mb-4">
-                Secure Your Domains with Zero Configuration
-              </h2>
-              <p className="text-sm sm:text-base text-text-secondary-v4 mb-8 leading-relaxed">
-                Add your domain to VaultHost and get instant, post-quantum protected SSL across regional edge locations. No manual renewals. Ever.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link
-                  href="/portal"
-                  className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-btn v4-btn-primary text-sm font-medium"
-                >
-                  Enable Free SSL at Edge <ArrowRight className="h-4 w-4" />
-                </Link>
-                <Link
-                  href="/contact"
-                  className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-btn v4-btn-secondary text-sm font-medium"
-                >
-                  Enterprise Custom CA Inquiries
-                </Link>
-              </div>
-            </div>
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Statuses you will see
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Request rows use issued or failed. Hosting services use their own provisioning
+              labels. Neither set is a published uptime SLA or a lab grade.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+            {REQUEST_STATUSES.map((status) => (
+              <PanelCard key={status.label} className="v4-panel p-6">
+                <h4 className="text-lg font-medium text-text-primary-v4 mb-2">{status.label}</h4>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{status.detail}</p>
+              </PanelCard>
+            ))}
+          </div>
+          <h3 className="text-lg font-medium text-text-primary-v4 mb-4">Three TLS planes</h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {PLANES.map((plane) => (
+              <PanelCard key={plane.title} className="v4-panel p-6">
+                <h4 className="text-lg font-medium text-text-primary-v4 mb-2">{plane.title}</h4>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{plane.detail}</p>
+              </PanelCard>
+            ))}
           </div>
         </div>
-      </section>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface-2 border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+            <ScrollReveal>
+              <div>
+                <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">
+                  Next steps
+                </h2>
+                <ol className="space-y-4 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
+                  <li>Buy a hosting plan from the plan registry if the account has no service yet.</li>
+                  <li>Wait for staff or the adapter to deliver the service. Keep the service id.</li>
+                  <li>Attach the domain and finish DNS, including registrar delegation if VaultDNS holds the zone.</li>
+                  <li>Open a support ticket for issuance, wildcard coverage, or an organization-validated certificate.</li>
+                  <li>Read the knowledge-base note on requesting a certificate on a paid service.</li>
+                </ol>
+                <p className="mt-6 text-sm text-text-muted-v4">
+                  Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary}
+                </p>
+                <div className="flex flex-wrap gap-4 mt-6">
+                  <Link href="/vaulthost/pricing/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Hosting plans <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/dns/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    VaultDNS landing <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/ssl/wildcard/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Wildcard notes <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/ssl/comodo/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Organization-validated notes <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/vaulthost/kb/custom-domain-ssl-setup/"
+                    className="inline-flex items-center gap-2 text-sm text-signal"
+                  >
+                    Certificate request guide <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+            </ScrollReveal>
+            <ScrollReveal delay={0.2}>
+              <PanelCard className="v4-panel p-6">
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this product</h3>
+                <ul className="space-y-3 text-sm text-text-secondary-v4">
+                  <li>No catalog SSL SKU, monthly certificate price, or INR checkout on this landing. Plan registry has no SSL category.</li>
+                  <li>No automatic wildcard issuance, multi-level wildcard shop, or free re-issue counter.</li>
+                  <li>No DNS-01 challenge on an anycast or BGP network. VaultDNS does not complete certificate validation.</li>
+                  <li>No edge TLS terminator, regional handshake PoP list, 0-RTT product, or published handshake timing.</li>
+                  <li>No post-quantum TLS policy editor, cipher studio, HSTS preload switch, or OCSP stapling console.</li>
+                  <li>No custom certificate upload, EV browser-bar guarantee, CA warranty table, or hardware security module claim.</li>
+                  <li>No self-serve renewal dashboard. Ask staff before a panel-issued certificate expires if HTTPS fails.</li>
+                  <li>Hosting-plan feature lists that mention SSL still depend on a domain, a live service, and panel or staff issuance.</li>
+                </ul>
+              </PanelCard>
+            </ScrollReveal>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

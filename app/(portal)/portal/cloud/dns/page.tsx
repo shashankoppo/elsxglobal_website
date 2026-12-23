@@ -1,388 +1,642 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import {
-  Globe, Plus, ShieldCheck, RefreshCw, Trash2, Edit2, Check,
-  Search, Shield, ArrowUpRight, CheckCircle2, Lock
-} from 'lucide-react';
-import { PanelCard } from '@/components/ui/panel-card';
+import { Copy, Globe, Loader2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
+import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
+import { CONTACT } from '@/lib/contact';
+import { DNS_RECORD_TYPES } from '@/lib/dns/records';
+
+type Zone = {
+  id: string;
+  domain: string;
+  status: string;
+  dnssec: string;
+  nameservers: string[];
+  recordCount: number;
+};
+
+type DnsRecord = {
+  id: string;
+  zoneId: string;
+  type: string;
+  name: string;
+  fqdn: string;
+  content: string;
+  ttl: number;
+  priority?: number;
+  status: string;
+};
+
+type RecordForm = {
+  id?: string;
+  type: string;
+  name: string;
+  content: string;
+  ttl: string;
+  priority: string;
+};
+
+type PendingMutation =
+  | { action: 'create_zone'; domain: string; intentId: string }
+  | { action: 'create_record' | 'update_record'; record: RecordForm & { zoneId: string }; intentId: string }
+  | { action: 'delete_record'; id: string; intentId: string }
+  | { action: 'delete_zone'; zoneId: string; intentId: string };
+
+const EMPTY_FORM: RecordForm = { type: 'A', name: '', content: '', ttl: '300', priority: '10' };
+
+function apiError(payload: unknown, fallback: string) {
+  if (!payload || typeof payload !== 'object') return fallback;
+  const body = payload as { error?: string | { message?: string }; checkout?: string };
+  if (typeof body.error === 'string') return body.error;
+  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
+  return fallback;
+}
+
+function gatewayPayload(json: Record<string, unknown>): ActionExecutionResult | null {
+  const data = (json.data || json) as ActionExecutionResult & { gateway?: ActionExecutionResult };
+  if (data?.status && data.status !== 'executed') return data;
+  if (data?.gateway?.status && data.gateway.status !== 'executed') return data.gateway;
+  return null;
+}
 
 export default function DNSManagementPage() {
-  const [selectedDomain, setSelectedDomain] = useState('');
-  const [records, setRecords] = useState<any[]>([]);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newType, setNewType] = useState('A');
-  const [newName, setNewName] = useState('');
-  const [newContent, setNewContent] = useState('');
-  const [gatewayModalOpen, setGatewayModalOpen] = useState(false);
-  const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
-  const [pendingRecord, setPendingRecord] = useState<any>(null);
+  const [zones, setZones] = useState<Zone[]>([]);
+  const [records, setRecords] = useState<DnsRecord[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [zoneSearch, setZoneSearch] = useState('');
+  const [recordSearch, setRecordSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [backendTitle, setBackendTitle] = useState('VaultDNS');
+  const [backendDetail, setBackendDetail] = useState('');
+  const [backendConfigured, setBackendConfigured] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [showCreateZone, setShowCreateZone] = useState(false);
+  const [newDomain, setNewDomain] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
+  const [form, setForm] = useState<RecordForm>(EMPTY_FORM);
   const [formError, setFormError] = useState('');
+  const [gatewayOpen, setGatewayOpen] = useState(false);
+  const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
+  const [pending, setPending] = useState<PendingMutation | null>(null);
 
-  // Sync records from real API
-  useEffect(() => {
-    fetch('/api/cloud/dns')
-      .then(res => res.json())
-      .then(data => {
-        const list = data.records || data.data?.records || data.data || [];
-        if (Array.isArray(list)) {
-          const mapped = list.map((r: any) => ({
-            id: r.id,
-            type: r.type,
-            name: r.name,
-            content: r.content,
-            ttl: r.ttl ? `${r.ttl}s` : 'Auto',
-            proxied: Boolean(r.proxied),
-          }));
-          setRecords(mapped);
-          if (mapped[0]?.name) setSelectedDomain(String(mapped[0].name));
-        }
-      })
-      .catch(() => {});
+  const selected = zones.find((z) => z.id === selectedId) || null;
+
+  const loadDesk = useCallback(async (zoneId?: string | null) => {
+    setLoading(true);
+    setError('');
+    try {
+      const params = zoneId ? `?zone=${encodeURIComponent(zoneId)}` : '';
+      const res = await fetch(`/api/cloud/dns${params}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setZones([]);
+        setRecords([]);
+        setError(apiError(json, 'DNS could not be loaded.'));
+        return;
+      }
+      const data = json.data || json;
+      const nextZones = Array.isArray(data.zones) ? data.zones : [];
+      setZones(nextZones);
+      setRecords(Array.isArray(data.records) ? data.records : []);
+      setBackendTitle(data.backend?.title || 'VaultDNS');
+      setBackendDetail(data.backend?.detail || '');
+      setBackendConfigured(Boolean(data.backend?.configured));
+      setSelectedId((prev) => {
+        const wanted = zoneId || prev;
+        if (wanted && nextZones.some((z: Zone) => z.id === wanted)) return wanted;
+        return data.activeZoneId || nextZones[0]?.id || null;
+      });
+    } catch {
+      setZones([]);
+      setRecords([]);
+      setError('DNS could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const reloadRecords = async () => {
-    const res = await fetch('/api/cloud/dns');
-    const data = await res.json().catch(() => ({}));
-    const list = data.records || data.data?.records || data.data || [];
-    if (!Array.isArray(list)) return;
-    const mapped = list.map((r: any) => ({
-      id: r.id,
-      type: r.type,
-      name: r.name,
-      content: r.content,
-      ttl: r.ttl ? `${r.ttl}s` : 'Auto',
-      proxied: Boolean(r.proxied),
-    }));
-    setRecords(mapped);
+  useEffect(() => {
+    void loadDesk(selectedId);
+  }, [loadDesk, selectedId]);
+
+  const filteredZones = useMemo(() => {
+    const q = zoneSearch.trim().toLowerCase();
+    if (!q) return zones;
+    return zones.filter((z) => z.domain.includes(q) || z.id.includes(q));
+  }, [zones, zoneSearch]);
+
+  const totalRecords = useMemo(() => zones.reduce((sum, zone) => sum + (zone.recordCount || 0), 0), [zones]);
+
+  const filteredRecords = useMemo(() => {
+    const q = recordSearch.trim().toLowerCase();
+    return records.filter((r) => {
+      if (typeFilter !== 'all' && r.type !== typeFilter) return false;
+      if (!q) return true;
+      return [r.type, r.name, r.fqdn, r.content, String(r.ttl)].some((v) => v.toLowerCase().includes(q));
+    });
+  }, [records, recordSearch, typeFilter]);
+
+  const copyText = async (id: string, value: string) => {
+    await navigator.clipboard.writeText(value);
+    setCopied(id);
+    setTimeout(() => setCopied(null), 1500);
   };
 
-  const handleAddRecord = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newName.trim() || !newContent.trim()) return;
-
+  const mutate = async (payload: Record<string, unknown>, confirmationToken?: string, intentId?: string) => {
+    setBusy(true);
+    setError('');
     try {
       const res = await fetch('/api/cloud/dns', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'create_record',
-          record: {
-            type: newType,
-            name: newName,
-            content: newContent,
-            proxied: false,
-          },
+          ...payload,
+          options: confirmationToken || intentId ? { confirmationToken, intentId } : undefined,
         }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) {
-        const msg =
-          (typeof data.error === 'object' && data.error?.message) ||
-          (typeof data.error === 'string' ? data.error : null) ||
-          'Create failed';
-        setFormError(String(msg));
-        return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 402) {
+        setError(apiError(json, 'Purchase a DNS plan before creating a zone or record.'));
+        return false;
       }
-      if (data.data?.gateway && data.data.gateway.status !== 'executed') {
-        setGatewayResult(data.data.gateway as ActionExecutionResult);
-        setGatewayModalOpen(true);
-        return;
+      const pendingGateway = gatewayPayload(json);
+      if (pendingGateway) {
+        setGatewayResult(pendingGateway);
+        setGatewayOpen(true);
+        return { pending: true as const, intentId: pendingGateway.intentId };
       }
-      setFormError('');
-      setShowAddModal(false);
-      setNewName('');
-      setNewContent('');
-      await reloadRecords();
+      if (!res.ok || json.success === false) {
+        setError(apiError(json, 'The DNS change was not saved.'));
+        return false;
+      }
+      return json.data || json;
     } catch {
-      setFormError('Create failed');
+      setError('The DNS change was not saved.');
+      return false;
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleConfirmTier1 = async (confirmationToken: string) => {
-    if (!pendingRecord) return;
-    try {
-      const intentId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'a0000000-0000-4000-8000-000000000002';
-      const res = await fetch('/api/action-gateway/intent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          intent: {
-            intentId,
-            actor: { id: 'usr-client', type: 'user', tenantId: 'tenant-default', roles: ['tenant_admin'] },
-            targetService: 'dns',
-            actionVerb: 'create',
-            resourceUri: `vaulthost://tenants/tenant-default/dns/${selectedDomain}/${pendingRecord.type}/${pendingRecord.name}`,
-            parameters: pendingRecord,
-            idempotencyKey: `idem-c-${Date.now()}-${Math.random().toString(36).substring(2)}`,
-            createdAt: new Date().toISOString(),
-          },
-          options: { confirmationToken },
-        }),
-      });
-      const data = await res.json();
-      if (data.status === 'executed') {
-        setRecords([pendingRecord, ...records]);
-        setShowAddModal(false);
-        setNewName('');
-        setNewContent('');
-        setPendingRecord(null);
-      }
-    } catch {
-      setShowAddModal(false);
+  const createZone = async (domain: string, confirmationToken?: string, intentId?: string) => {
+    const result = await mutate({ action: 'create_zone', zone: { domain } }, confirmationToken, intentId);
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({ action: 'create_zone', domain, intentId: result.intentId });
+      return;
     }
+    if (!result) return;
+    setShowCreateZone(false);
+    setNewDomain('');
+    setNotice(`Zone ${domain} saved as inventory.`);
+    const createdId = (result as { zone?: Zone }).zone?.id;
+    await loadDesk(createdId || selectedId);
   };
 
-  const handleVerifyTier2 = async (stepUpToken: string) => {
-    if (!pendingRecord) return;
-    try {
-      const intentId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'a0000000-0000-4000-8000-000000000003';
-      const res = await fetch('/api/action-gateway/intent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          intent: {
-            intentId,
-            actor: { id: 'usr-client', type: 'user', tenantId: 'tenant-default', roles: ['tenant_admin'] },
-            targetService: 'dns',
-            actionVerb: 'create',
-            resourceUri: `vaulthost://tenants/tenant-default/dns/${selectedDomain}/${pendingRecord.type}/${pendingRecord.name}`,
-            parameters: pendingRecord,
-            idempotencyKey: `idem-v-${Date.now()}-${Math.random().toString(36).substring(2)}`,
-            createdAt: new Date().toISOString(),
-          },
-          options: { stepUpAuthToken: stepUpToken },
-        }),
+  const saveRecord = async (confirmationToken?: string, intentId?: string) => {
+    if (!selected) return;
+    setFormError('');
+    const payload = {
+      action: form.id ? 'update_record' : 'create_record',
+      record: {
+        id: form.id,
+        zoneId: selected.id,
+        type: form.type,
+        name: form.name,
+        content: form.content,
+        ttl: Number(form.ttl),
+        priority: form.type === 'MX' || form.type === 'SRV' ? Number(form.priority) : undefined,
+      },
+    };
+    const result = await mutate(payload, confirmationToken, intentId);
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({
+        action: form.id ? 'update_record' : 'create_record',
+        record: { ...form, zoneId: selected.id },
+        intentId: result.intentId,
       });
-      const data = await res.json();
-      if (data.status === 'executed') {
-        setRecords([pendingRecord, ...records]);
-        setShowAddModal(false);
-        setNewName('');
-        setNewContent('');
-        setPendingRecord(null);
-      }
-    } catch {
-      setShowAddModal(false);
+      return;
     }
+    if (!result) {
+      setFormError('The record was not saved. Check type, name, content, and TTL.');
+      return;
+    }
+    setFormOpen(false);
+    setForm(EMPTY_FORM);
+    setNotice(form.id ? 'Record updated.' : 'Record saved.');
+    await loadDesk(selected.id);
   };
 
-  const handleDeleteRecord = async (id: string) => {
-    try {
-      const res = await fetch('/api/cloud/dns', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'delete_record',
-          record: { id },
-        }),
-      });
-      if (!res.ok) return;
-      await reloadRecords();
-    } catch {
-      /* keep list until reload succeeds */
+  const deleteRecord = async (id: string, confirmationToken?: string, intentId?: string) => {
+    if (!selected) return;
+    if (!confirmationToken && !window.confirm('Delete this DNS record from inventory?')) return;
+    const result = await mutate({ action: 'delete_record', record: { id } }, confirmationToken, intentId);
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({ action: 'delete_record', id, intentId: result.intentId });
+      return;
     }
+    if (!result) return;
+    setNotice('Record deleted.');
+    await loadDesk(selected.id);
+  };
+
+  const deleteZone = async (confirmationToken?: string, intentId?: string) => {
+    if (!selected) return;
+    if (!confirmationToken && !window.confirm(`Delete zone ${selected.domain} and its records from inventory?`)) return;
+    const result = await mutate({ action: 'delete_zone', zone: { id: selected.id } }, confirmationToken, intentId);
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({ action: 'delete_zone', zoneId: selected.id, intentId: result.intentId });
+      return;
+    }
+    if (!result) return;
+    setNotice(`Deleted zone ${selected.domain}.`);
+    setSelectedId(null);
+    await loadDesk();
+  };
+
+  const confirmPending = async (token: string) => {
+    if (!pending) return;
+    const intentId = pending.intentId || gatewayResult?.intentId;
+    if (pending.action === 'create_zone') await createZone(pending.domain, token, intentId);
+    if (pending.action === 'create_record' || pending.action === 'update_record') {
+      setForm(pending.record);
+      await saveRecord(token, intentId);
+    }
+    if (pending.action === 'delete_record') await deleteRecord(pending.id, token, intentId);
+    if (pending.action === 'delete_zone') await deleteZone(token, intentId);
+    setPending(null);
+    setGatewayOpen(false);
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-hairline">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-signal font-mono">VaultHost Cloud</span>
-            <span className="text-text-muted-v4 text-xs">/</span>
-            <span className="text-xs text-text-primary-v4 font-medium">Managed DNS</span>
-          </div>
-          <h1 className="text-2xl font-bold text-text-primary-v4 mt-1 flex items-center gap-2.5">
-            <Globe className="h-6 w-6 text-signal" /> DNS records
-          </h1>
-          <p className="text-xs text-text-secondary-v4 mt-0.5">
-            The only public site is elsxglobal.com. This page does not run a separate DNS network, and it does not sign DNSSEC until a real zone is delegated.
-          </p>
-        </div>
-      </div>
-
-      {/* Domain Bar & DNSSEC Status */}
-      <div className="p-4 rounded-2xl bg-ink-surface border border-hairline flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-signal/10 text-signal border border-signal/20">
-            <Globe className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-text-primary-v4 font-mono">{selectedDomain || 'elsxglobal.com'}</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-ink-surface-2 text-text-muted-v4 border border-hairline font-mono">
-                No delegated zone
-              </span>
-            </div>
-            <p className="text-xs text-text-muted-v4 mt-0.5">
-              Nameservers are not ns1.vaulthost.net. Use the DNS host that actually serves elsxglobal.com.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 bg-ink-surface-2 px-3 py-1.5 rounded-xl border border-hairline text-xs">
-            <ShieldCheck className="h-4 w-4 text-text-muted-v4" />
-            <span className="text-text-secondary-v4">DNSSEC:</span>
-            <span className="font-semibold font-mono text-text-muted-v4">Not configured</span>
-          </div>
-        </div>
-      </div>
-
-      {/* DNS Records Table */}
-      <div className="v4-panel rounded-2xl border border-hairline bg-ink-surface overflow-hidden">
-        <div className="p-4 border-b border-hairline flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <span className="text-xs font-bold text-text-primary-v4 block">DNS Management Records ({records.length})</span>
-            <span className="text-[11px] text-text-muted-v4 font-mono mt-0.5 block">Records from your account DB — proxy edge not enabled yet</span>
-          </div>
-          
-          <button
-            onClick={() => {
-              setFormError('');
-              setShowAddModal(!showAddModal);
-            }}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
-          >
-            {showAddModal ? 'Cancel' : <><Plus className="h-3.5 w-3.5" /> Add Record</>}
-          </button>
-        </div>
-
-        {/* Inline Add Record Form */}
-        {showAddModal && (
-          <div className="p-5 border-b border-hairline bg-ink-surface-2/50">
-            <h3 className="text-sm font-bold text-text-primary-v4 flex items-center gap-2 mb-3">
-              <Plus className="h-4 w-4 text-signal" /> Add New DNS Record
-            </h3>
-            
-            <form onSubmit={handleAddRecord} className="space-y-4">
-              {formError ? (
-                <p className="text-sm text-red-400" role="alert">{formError}</p>
-              ) : null}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div>
-                  <label className="text-[11px] font-semibold text-text-secondary-v4 block mb-1 uppercase tracking-wider">Type</label>
-                  <select
-                    value={newType}
-                    onChange={(e) => setNewType(e.target.value)}
-                    className="w-full bg-ink-surface border border-hairline rounded-xl px-2.5 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal"
-                  >
-                    <option value="A">A</option>
-                    <option value="AAAA">AAAA</option>
-                    <option value="CNAME">CNAME</option>
-                    <option value="MX">MX</option>
-                    <option value="TXT">TXT</option>
-                  </select>
-                </div>
-                <div className="md:col-span-3">
-                  <label className="text-[11px] font-semibold text-text-secondary-v4 block mb-1 uppercase tracking-wider">Name</label>
-                  <input
-                    type="text"
-                    placeholder="@ or subdomain"
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    required
-                    className="w-full bg-ink-surface border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-[11px] font-semibold text-text-secondary-v4 block mb-1 uppercase tracking-wider">Target / Content</label>
-                <input
-                  type="text"
-                  placeholder="e.g. 103.21.244.10"
-                  value={newContent}
-                  onChange={(e) => setNewContent(e.target.value)}
-                  required
-                  className="w-full bg-ink-surface border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 rounded-btn text-xs text-text-muted-v4 hover:text-text-primary-v4"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
-                >
-                  Save Record
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        <div className="overflow-x-auto terminal-scrollbar">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-hairline bg-ink-surface-2 text-text-muted-v4 font-mono text-[11px]">
-                <th className="py-3 px-4">Type</th>
-                <th className="py-3 px-4">Name</th>
-                <th className="py-3 px-4">Content / Target</th>
-                <th className="py-3 px-4">TTL</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline">
-              {records.map((r) => (
-                <tr key={r.id} className="hover:bg-ink-surface-2/60 transition-colors font-mono">
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-0.5 rounded font-bold text-signal bg-signal/10 border border-signal/20 text-[10px]">
-                      {r.type}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 font-semibold text-text-primary-v4">{r.name}</td>
-                  <td className="py-3 px-4 text-text-secondary-v4 max-w-xs truncate">{r.content}</td>
-                  <td className="py-3 px-4 text-text-muted-v4">{r.ttl}</td>
-                  <td className="py-3 px-4 text-right">
-                    <button
-                      onClick={() => handleDeleteRecord(r.id)}
-                      className="p-1.5 rounded hover:text-red-400 text-text-muted-v4 transition-colors"
-                      title="Delete record"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="md:col-span-2 v4-panel p-5 border border-hairline rounded-2xl bg-ink-surface">
-          <h3 className="text-sm font-bold text-text-primary-v4 mb-2">Query analytics</h3>
-          <p className="text-sm text-text-secondary-v4">
-            No query log is collected. Figures such as 892.4K queries or elsxglobal.cloud are not this platform. The public name is elsxglobal.com.
-          </p>
-          <Link href="/vaulthost/kb/access-your-vps" className="inline-block mt-3 text-xs text-signal">How access works after you buy a server</Link>
-        </div>
-        <div className="v4-panel p-5 border border-hairline rounded-2xl bg-ink-surface">
-          <h3 className="text-sm font-bold text-text-primary-v4 mb-2">DNSSEC</h3>
-          <p className="text-sm text-text-secondary-v4">Not signed. A key tag is shown only after a real zone is delegated and signed.</p>
-          <Link href="/vaulthost/kb" className="inline-block mt-3 text-xs text-signal">Knowledge base</Link>
-        </div>
-      </div>
-
-      <ActionConfirmationModal
-        isOpen={gatewayModalOpen}
-        onClose={() => setGatewayModalOpen(false)}
-        result={gatewayResult}
-        onConfirmTier1={handleConfirmTier1}
-        onVerifyTier2={handleVerifyTier2}
+    <div className="space-y-5">
+      <ConsolePageHeader
+        title="Managed DNS"
+        description="Create zones and records for this account. Publication happens only when VaultDNS is configured and the registrar delegates."
+        breadcrumbs={[
+          { href: '/portal/cloud', label: 'Cloud' },
+          { label: 'DNS' },
+        ]}
+        actions={
+          <>
+            <ConsoleBtn onClick={() => void loadDesk(selectedId)} disabled={loading || busy}>
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </ConsoleBtn>
+            <ConsoleBtn variant="primary" onClick={() => setShowCreateZone(true)}>
+              <Plus className="h-3.5 w-3.5" /> Add zone
+            </ConsoleBtn>
+          </>
+        }
       />
+
+      <ConsoleStatStrip
+        items={[
+          { label: 'Zones', value: zones.length },
+          { label: 'Records', value: totalRecords },
+          { label: 'Backend', value: backendConfigured ? 'Configured' : 'Inventory only', tone: backendConfigured ? 'good' : 'warn' },
+          { label: 'DNSSEC', value: selected?.dnssec === 'active' ? 'Active' : 'Not signed' },
+        ]}
+      />
+
+      <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
+        <p className="text-xs font-semibold text-text-primary-v4">{backendTitle}</p>
+        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">{backendDetail || 'Loading DNS backend status…'}</p>
+      </div>
+
+      {error ? <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div> : null}
+      {notice ? <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-xs text-green-300">{notice}</div> : null}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-4 space-y-3">
+          <ConsoleToolbar search={zoneSearch} onSearchChange={setZoneSearch} searchPlaceholder="Filter zones" />
+          {loading ? (
+            <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-8 justify-center">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading zones
+            </div>
+          ) : filteredZones.length === 0 ? (
+            <ConsoleEmpty
+              title={zones.length === 0 ? 'No zones yet' : 'No zones match this filter'}
+              hint="Add a domain after a DNS plan is on the account."
+              action={
+                zones.length === 0 ? (
+                  <ConsoleBtn variant="primary" onClick={() => setShowCreateZone(true)}>
+                    Add zone
+                  </ConsoleBtn>
+                ) : null
+              }
+            />
+          ) : (
+            <div className="space-y-2">
+              {filteredZones.map((zone) => (
+                <button
+                  key={zone.id}
+                  type="button"
+                  onClick={() => setSelectedId(zone.id)}
+                  className={`w-full text-left p-3 rounded-xl border ${
+                    selectedId === zone.id ? 'border-signal bg-signal/5' : 'border-hairline bg-ink-surface'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold font-mono truncate text-text-primary-v4">{zone.domain}</p>
+                      <p className="text-[11px] text-text-muted-v4 mt-0.5">{zone.status.replace(/_/g, ' ')}</p>
+                    </div>
+                    <p className="text-[11px] text-text-muted-v4 shrink-0">{zone.recordCount} records</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-8 space-y-3">
+          {!selected ? (
+            <ConsoleEmpty title="Select a zone" hint="Choose a zone to edit records, copy names, and review nameserver next steps." />
+          ) : (
+            <>
+              <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Globe className="h-4 w-4 text-signal" />
+                      <h2 className="text-sm font-semibold font-mono text-text-primary-v4">{selected.domain}</h2>
+                    </div>
+                    <p className="text-[11px] text-text-muted-v4 mt-1">
+                      {selected.status.replace(/_/g, ' ')} · DNSSEC {selected.dnssec}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <ConsoleBtn onClick={() => void copyText('zone', selected.domain)}>
+                      <Copy className="h-3.5 w-3.5" /> {copied === 'zone' ? 'Copied zone' : 'Copy zone'}
+                    </ConsoleBtn>
+                    <ConsoleBtn
+                      variant="primary"
+                      onClick={() => {
+                        setForm(EMPTY_FORM);
+                        setFormError('');
+                        setFormOpen(true);
+                      }}
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add record
+                    </ConsoleBtn>
+                    <ConsoleBtn variant="danger" onClick={() => void deleteZone()} disabled={busy}>
+                      <Trash2 className="h-3.5 w-3.5" /> Delete zone
+                    </ConsoleBtn>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-hairline bg-ink px-3 py-2">
+                  <p className="text-[11px] font-semibold text-text-primary-v4">Nameserver next step</p>
+                  {selected.nameservers.length > 0 ? (
+                    <ul className="mt-1 space-y-1">
+                      {selected.nameservers.map((ns) => (
+                        <li key={ns} className="flex items-center justify-between gap-2 text-[11px] font-mono text-text-secondary-v4">
+                          <span>{ns}</span>
+                          <button type="button" className="text-signal" onClick={() => void copyText(ns, ns)}>
+                            {copied === ns ? 'Copied' : 'Copy'}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-[11px] text-text-secondary-v4 mt-1">
+                      No nameservers are issued on this zone yet. Staff will provide delegation targets after VaultDNS is configured.
+                    </p>
+                  )}
+                  <p className="text-[11px] text-text-muted-v4 mt-2">
+                    Listed names are inventory values until the registrar delegates and VaultDNS is serving the zone. Help:{' '}
+                    <a className="text-signal" href={`mailto:${CONTACT.email.support}`}>
+                      {CONTACT.email.support}
+                    </a>
+                    {' · '}
+                    <Link href="/vaulthost/kb/transfer-dns-godaddy" className="text-signal">
+                      DNS transfer notes
+                    </Link>
+                  </p>
+                </div>
+              </div>
+
+              <ConsoleToolbar search={recordSearch} onSearchChange={setRecordSearch} searchPlaceholder="Filter records">
+                <select
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value)}
+                  className="rounded-lg border border-hairline bg-ink-surface px-2 py-1.5 text-xs text-text-primary-v4"
+                  aria-label="Filter by type"
+                >
+                  <option value="all">All types</option>
+                  {DNS_RECORD_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              </ConsoleToolbar>
+
+              {loading ? (
+                <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-8 justify-center">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading records
+                </div>
+              ) : filteredRecords.length === 0 ? (
+                <ConsoleEmpty
+                  title={records.length === 0 ? 'This zone has no records' : 'No records match this filter'}
+                  hint="Add an A, CNAME, MX, or TXT record. Status stays inventory until VaultDNS is configured."
+                />
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-hairline">
+                  <table className="w-full text-xs">
+                    <thead className="bg-ink-surface text-text-muted-v4">
+                      <tr>
+                        <th className="text-left font-medium px-3 py-2">Type</th>
+                        <th className="text-left font-medium px-3 py-2">Name</th>
+                        <th className="text-left font-medium px-3 py-2">Content</th>
+                        <th className="text-left font-medium px-3 py-2">TTL</th>
+                        <th className="text-left font-medium px-3 py-2">Status</th>
+                        <th className="text-right font-medium px-3 py-2">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredRecords.map((rec) => (
+                        <tr key={rec.id} className="border-t border-hairline">
+                          <td className="px-3 py-2 font-mono text-signal">{rec.type}</td>
+                          <td className="px-3 py-2 font-mono text-text-primary-v4">
+                            <button type="button" className="hover:underline" onClick={() => void copyText(`n-${rec.id}`, rec.fqdn)}>
+                              {rec.name}
+                            </button>
+                            {copied === `n-${rec.id}` ? <span className="ml-1 text-text-muted-v4">copied</span> : null}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-text-secondary-v4 max-w-xs truncate">
+                            <button type="button" className="hover:underline" onClick={() => void copyText(`c-${rec.id}`, rec.content)}>
+                              {rec.priority != null && rec.type === 'MX' ? `${rec.priority} ` : ''}
+                              {rec.content}
+                            </button>
+                          </td>
+                          <td className="px-3 py-2 text-text-muted-v4">{rec.ttl}s</td>
+                          <td className="px-3 py-2 text-text-muted-v4">{rec.status}</td>
+                          <td className="px-3 py-2">
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                className="text-signal"
+                                onClick={() => {
+                                  setForm({
+                                    id: rec.id,
+                                    type: rec.type,
+                                    name: rec.name,
+                                    content: rec.content,
+                                    ttl: String(rec.ttl),
+                                    priority: String(rec.priority ?? 10),
+                                  });
+                                  setFormError('');
+                                  setFormOpen(true);
+                                }}
+                              >
+                                <Pencil className="h-3.5 w-3.5 inline" /> Edit
+                              </button>
+                              <button type="button" className="text-red-400" onClick={() => void deleteRecord(rec.id)}>
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {showCreateZone ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <form
+            className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void createZone(newDomain);
+            }}
+          >
+            <h3 className="text-sm font-semibold text-text-primary-v4">Add zone</h3>
+            <label className="block text-xs text-text-secondary-v4">
+              Domain
+              <input
+                value={newDomain}
+                onChange={(e) => setNewDomain(e.target.value)}
+                required
+                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+                placeholder="example.com"
+              />
+            </label>
+            <p className="text-[11px] text-text-muted-v4">The zone is stored for this account. It is not live DNS until delegation is complete.</p>
+            <div className="flex justify-end gap-2">
+              <ConsoleBtn type="button" onClick={() => setShowCreateZone(false)}>
+                Cancel
+              </ConsoleBtn>
+              <ConsoleBtn variant="primary" type="submit" disabled={busy}>
+                Save zone
+              </ConsoleBtn>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {formOpen && selected ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <form
+            className="w-full max-w-lg rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveRecord();
+            }}
+          >
+            <h3 className="text-sm font-semibold text-text-primary-v4">{form.id ? 'Edit record' : 'Add record'}</h3>
+            {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-xs text-text-secondary-v4">
+                Type
+                <select
+                  value={form.type}
+                  onChange={(e) => setForm((prev) => ({ ...prev, type: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+                >
+                  {DNS_RECORD_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-xs text-text-secondary-v4">
+                TTL (seconds)
+                <input
+                  value={form.ttl}
+                  onChange={(e) => setForm((prev) => ({ ...prev, ttl: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+                />
+              </label>
+            </div>
+            <label className="block text-xs text-text-secondary-v4">
+              Name
+              <input
+                value={form.name}
+                onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+                required
+                placeholder="@ or www"
+                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+              />
+            </label>
+            <label className="block text-xs text-text-secondary-v4">
+              Content
+              <input
+                value={form.content}
+                onChange={(e) => setForm((prev) => ({ ...prev, content: e.target.value }))}
+                required
+                placeholder={form.type === 'A' ? '203.0.113.10' : 'target.example.com'}
+                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+              />
+            </label>
+            {form.type === 'MX' || form.type === 'SRV' ? (
+              <label className="block text-xs text-text-secondary-v4">
+                Priority
+                <input
+                  value={form.priority}
+                  onChange={(e) => setForm((prev) => ({ ...prev, priority: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+                />
+              </label>
+            ) : null}
+            <div className="flex justify-end gap-2">
+              <ConsoleBtn type="button" onClick={() => setFormOpen(false)}>
+                Cancel
+              </ConsoleBtn>
+              <ConsoleBtn variant="primary" type="submit" disabled={busy}>
+                Save record
+              </ConsoleBtn>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {gatewayOpen && gatewayResult ? (
+        <ActionConfirmationModal
+          isOpen={gatewayOpen}
+          result={gatewayResult}
+          onClose={() => {
+            setGatewayOpen(false);
+            setPending(null);
+          }}
+          onConfirmTier1={confirmPending}
+          onVerifyTier2={async () => undefined}
+        />
+      ) : null}
     </div>
   );
 }

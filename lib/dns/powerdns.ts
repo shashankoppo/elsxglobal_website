@@ -116,19 +116,30 @@ export class PowerDNSClient {
     return trimmed.endsWith('.') ? trimmed : `${trimmed}.`;
   }
 
+  /** True when PowerDNS URL and API key are present. Does not imply public delegation. */
+  async isConfigured(): Promise<boolean> {
+    const rawUrl = await this.getConfigValue('powerdns_url', 'POWERDNS_URL');
+    const apiKey = await this.getConfigValue('powerdns_api_key', 'POWERDNS_API_KEY');
+    return Boolean(rawUrl && apiKey);
+  }
+
   /**
    * Creates a new DNS zone in PowerDNS.
    * @param domain FQDN of the domain to host (e.g. 'example.com')
    * @returns Response containing the created Zone metadata or error message.
    */
-  async createZone(domain: string): Promise<PowerDNSResponse<Zone>> {
+  async createZone(domain: string, nameservers?: string[]): Promise<PowerDNSResponse<Zone>> {
     try {
       const canonicalName = this.canonicalZoneId(domain);
-      const payload = {
+      const ns = (nameservers || [])
+        .map((value) => value.trim())
+        .filter(Boolean)
+        .map((value) => (value.endsWith('.') ? value : `${value}.`));
+      const payload: { name: string; kind: 'Native'; nameservers?: string[] } = {
         name: canonicalName,
         kind: 'Native',
-        nameservers: ['ns1.elsxglobal.com.', 'ns2.elsxglobal.com.'],
       };
+      if (ns.length > 0) payload.nameservers = ns;
 
       const res = await this.fetchAPI('/api/v1/servers/localhost/zones', 'POST', payload);
       if (!res.ok) {

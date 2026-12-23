@@ -7,16 +7,29 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import { PowerDNSClient } from '@/lib/dns/powerdns';
+import {
+  fqdnForRecord,
+  inventoryNameservers,
+  sanitizePriority,
+  sanitizeRecordName,
+  sanitizeRecordType,
+  sanitizeTtl,
+  sanitizeZoneDomain,
+  validateRecordContent,
+  type DnsRecordType,
+} from '@/lib/dns/records';
 
 export interface DnsRecord {
   id: string;
   zoneId: string;
   type: string;
   name: string;
+  fqdn: string;
   content: string;
   ttl: number;
   proxied: boolean;
   priority?: number;
+  status: string;
 }
 
 export interface DnsZone {
@@ -24,301 +37,493 @@ export interface DnsZone {
   domain: string;
   status: string;
   dnssec: string;
-  queries24h: number;
+  nameservers: string[];
+  recordCount: number;
+}
+
+type ZoneRow = {
+  id: string;
+  domain: string;
+  status?: string | null;
+  dnssec_status?: string | null;
+  nameservers?: string[] | null;
+};
+
+type RecordRow = {
+  id: string;
+  zone_id: string;
+  type: string;
+  name: string;
+  content: string;
+  ttl?: number | null;
+  proxied?: boolean | null;
+  priority?: number | null;
+};
+
+type GatewayOptions = {
+  confirmationToken?: string;
+  stepUpAuthToken?: string;
+  intentId?: string;
+};
+
+async function sessionUser() {
+  const supabase = createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  return { supabase, user };
+}
+
+function backendCopy(configured: boolean) {
+  if (configured) {
+    return {
+      configured: true,
+      title: 'VaultDNS adapter is configured',
+      detail:
+        'Zone and record changes are stored for this account and sent to the configured PowerDNS backend. Public resolution still depends on registrar nameserver delegation. This is not a global anycast DNS network.',
+    };
+  }
+  return {
+    configured: false,
+    title: 'VaultDNS is not configured',
+    detail:
+      'Records stay in this account inventory. They are not published to an authoritative nameserver until PowerDNS is configured. Cache purge and live query graphs are unavailable.',
+  };
+}
+
+function mapZone(row: ZoneRow, recordCount: number): DnsZone {
+  return {
+    id: row.id,
+    domain: row.domain,
+    status: row.status || 'pending_delegation',
+    dnssec: row.dnssec_status || 'disabled',
+    nameservers: inventoryNameservers(row.nameservers),
+    recordCount,
+  };
+}
+
+function mapRecord(row: RecordRow, zoneDomain: string, published: boolean): DnsRecord {
+  return {
+    id: row.id,
+    zoneId: row.zone_id,
+    type: row.type,
+    name: row.name,
+    fqdn: fqdnForRecord(row.name, zoneDomain),
+    content: row.content,
+    ttl: Number(row.ttl || 300),
+    proxied: false,
+    priority: row.priority ?? undefined,
+    status: published ? 'stored' : 'inventory',
+  };
+}
+
+function intentFor(
+  userId: string,
+  verb: string,
+  resourceUri: string,
+  parameters: Record<string, unknown>,
+  intentId?: string
+): ActionIntent {
+  const safeId =
+    intentId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(intentId)
+      ? intentId
+      : crypto.randomUUID();
+  return {
+    intentId: safeId,
+    actor: { id: userId, type: 'user', tenantId: userId, roles: ['tenant_admin'] },
+    targetService: 'dns',
+    actionVerb: verb,
+    resourceUri,
+    parameters,
+    idempotencyKey: `${verb}_${safeId}`,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+async function gatewayOrContinue(
+  userId: string,
+  verb: string,
+  resourceUri: string,
+  parameters: Record<string, unknown>,
+  options?: GatewayOptions
+) {
+  const result = await processActionIntent(
+    intentFor(userId, verb, resourceUri, parameters, options?.intentId),
+    {
+      confirmationToken: options?.confirmationToken,
+      stepUpAuthToken: options?.stepUpAuthToken,
+    }
+  );
+  if (result.status !== 'executed') return { pending: ok(result, { status: result.status === 'require_step_up_auth' ? 401 : 202 }) };
+  return { result };
+}
+
+async function ownedZone(
+  supabase: ReturnType<typeof createServerClient>,
+  tenantId: string,
+  zoneKey: string
+) {
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(zoneKey)) {
+    const byId = await supabase
+      .from('cloud_dns_zones')
+      .select('*')
+      .eq('tenant_id', tenantId)
+      .eq('id', zoneKey)
+      .maybeSingle();
+    if (byId.data) return byId.data as ZoneRow;
+  }
+  const domain = sanitizeZoneDomain(zoneKey);
+  if (!domain) return null;
+  const byDomain = await supabase
+    .from('cloud_dns_zones')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .eq('domain', domain)
+    .maybeSingle();
+  return (byDomain.data as ZoneRow | null) || null;
+}
+
+async function publishRecord(zone: ZoneRow, record: { type: DnsRecordType; name: string; content: string; ttl: number; priority?: number | null }) {
+  const pdns = new PowerDNSClient();
+  if (!(await pdns.isConfigured())) return false;
+  const name = record.name === '@' ? zone.domain : fqdnForRecord(record.name, zone.domain);
+  const result = await pdns.addRecord(zone.domain, {
+    zoneId: zone.domain,
+    type: record.type,
+    name,
+    content: record.content,
+    ttl: record.ttl,
+    prio: record.priority ?? undefined,
+  });
+  return result.success;
 }
 
 export async function GET(req: NextRequest) {
   try {
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required to access DNS records', { status: 401 });
-    }
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to view DNS zones.', { status: 401 });
 
     const { searchParams } = new URL(req.url);
-    const domain = searchParams.get('domain') || searchParams.get('zone');
+    const zoneKey = searchParams.get('zone') || searchParams.get('domain') || searchParams.get('zoneId');
+    const pdns = new PowerDNSClient();
+    const configured = await pdns.isConfigured();
+    const backend = backendCopy(configured);
 
-    // Fetch user zones
-    let zones: DnsZone[] = [];
-    const { data: dbZones } = await supabase
+    const { data: dbZones, error: zoneError } = await supabase
       .from('cloud_dns_zones')
       .select('*')
-      .eq('tenant_id', user.id);
+      .eq('tenant_id', user.id)
+      .order('created_at', { ascending: true });
+    if (zoneError) return err('PERSIST_FAILED', 'DNS zones could not be loaded.', { status: 503 });
 
-    if (dbZones && dbZones.length > 0) {
-      zones = dbZones.map((z: any) => ({
-        id: z.id,
-        domain: z.domain,
-        status: z.status || 'active',
-        dnssec: z.dnssec_status || 'disabled',
-        queries24h: Number(z.query_count_24h) || 0,
-      }));
-    }
-
-    // Fetch records
-    let query = supabase
+    const zoneRows = (dbZones || []) as ZoneRow[];
+    const { data: dbRecords, error: recordError } = await supabase
       .from('cloud_dns_records')
       .select('*')
       .eq('tenant_id', user.id)
       .order('created_at', { ascending: true });
+    if (recordError) return err('PERSIST_FAILED', 'DNS records could not be loaded.', { status: 503 });
 
-    if (domain) {
-      // Find zone id if matching
-      const matchingZone = zones.find(z => z.domain.toLowerCase() === domain.toLowerCase());
-      if (matchingZone) {
-        query = query.eq('zone_id', matchingZone.id);
-      }
-    }
+    const recordRows = (dbRecords || []) as RecordRow[];
+    const counts = new Map<string, number>();
+    for (const rec of recordRows) counts.set(rec.zone_id, (counts.get(rec.zone_id) || 0) + 1);
 
-    const { data: dbRecords, error } = await query;
-    if (error) {
-      console.warn('[DNS Route] Database query error:', error.message);
-    }
+    const zones = zoneRows.map((z) => mapZone(z, counts.get(z.id) || 0));
+    const selected = zoneKey ? await ownedZone(supabase, user.id, zoneKey) : zoneRows[0] || null;
+    if (zoneKey && !selected) return err('NOT_FOUND', 'DNS zone not found.', { status: 404 });
 
-    const records: DnsRecord[] = (dbRecords || []).map((r: any) => ({
-      id: r.id,
-      zoneId: r.zone_id,
-      type: r.type,
-      name: r.name,
-      content: r.content,
-      ttl: r.ttl || 300,
-      proxied: Boolean(r.proxied),
-      priority: r.priority || undefined,
-    }));
+    const selectedDomain = selected?.domain || '';
+    const records = recordRows
+      .filter((r) => !selected || r.zone_id === selected.id)
+      .map((r) => {
+        const zone = zoneRows.find((z) => z.id === r.zone_id);
+        return mapRecord(r, zone?.domain || selectedDomain, configured);
+      });
 
     return ok({
       source: 'database',
+      backend,
       zones,
-      activeZone: domain || zones[0]?.domain || '',
+      activeZone: selectedDomain,
+      activeZoneId: selected?.id || '',
       records,
-      user: { id: user.id, email: user.email },
     });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+  } catch {
+    return err('INTERNAL_ERROR', 'DNS could not be loaded.', { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to manage DNS.', { status: 401 });
 
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required for DNS operations', { status: 401 });
-    }
-
-    const body = await req.json();
-    const { action, record, options, intent } = body;
-    const actorId = user.id;
-    const tenantId = user.id;
-
-    // Check if an explicit Action Gateway intent is passed
-    const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
-    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action, {
-      category: 'dns',
-    });
-    if (blocked) return blocked;
+    const body = await req.json().catch(() => ({}));
+    const { action, record, zone, options, intent } = body as {
+      action?: string;
+      record?: Record<string, unknown>;
+      zone?: Record<string, unknown> | string;
+      options?: GatewayOptions;
+      intent?: unknown;
+    };
 
     if (intent) {
-      const result = await processActionIntent(intent as ActionIntent, options);
-      return ok(result);
+      return err(
+        'BAD_REQUEST',
+        'Submit DNS actions on this endpoint. Actor identity is taken from the signed-in session.',
+        { status: 400 }
+      );
     }
 
-    if (action === 'create_record') {
-      const { type, name, content, ttl = 300, proxied = true, priority, zoneId } = record || {};
+    const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
+    const blocked = await blockIfUnpaidCreate(user, action, { category: 'dns' });
+    if (blocked) return blocked;
 
-      if (!type || !name || !content) {
-        return err('BAD_REQUEST', 'Type, Name, and Content are required.', { status: 400 });
+    const tenantId = user.id;
+    const pdns = new PowerDNSClient();
+    const configured = await pdns.isConfigured();
+
+    if (action === 'create_zone') {
+      const domain = sanitizeZoneDomain(String((typeof zone === 'object' && zone?.domain) || body.domain || ''));
+      if (!domain) return err('BAD_REQUEST', 'Enter a domain such as example.com.', { status: 400 });
+
+      const gate = await gatewayOrContinue(user.id, 'create_zone', `dns://zone/${domain}`, { domain }, options);
+      if (gate.pending) return gate.pending;
+
+      const nameservers = inventoryNameservers(null);
+      const zoneId = crypto.randomUUID();
+      const { error: insertError } = await supabase.from('cloud_dns_zones').insert({
+        id: zoneId,
+        tenant_id: tenantId,
+        domain,
+        status: 'pending_delegation',
+        nameservers,
+        dnssec_status: 'disabled',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+      if (insertError) {
+        const duplicate = (insertError as { code?: string }).code === '23505';
+        return err(
+          duplicate ? 'CONFLICT' : 'PERSIST_FAILED',
+          duplicate ? 'That domain is already registered as a zone.' : 'The zone was not saved.',
+          { status: duplicate ? 409 : 503 }
+        );
       }
 
-      // Generate Action Gateway intent for mutation verification
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
-          tenantId,
-          roles: ['tenant_admin'],
-        },
-        targetService: 'dns',
-        actionVerb: 'create_record',
-        resourceUri: `dns://${name}.${type}`,
-        parameters: { type, name, content, ttl, proxied, priority, zoneId },
-        idempotencyKey: `dns_create_${Date.now()}_${name}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const gatewayResult = await processActionIntent(actionIntent, options);
-
-      // If execution was approved or executed directly
-      if (gatewayResult.status === 'executed') {
-        const newRecordId = crypto.randomUUID();
-        const targetZoneId = zoneId || '00000000-0000-0000-0000-000000000001';
-
-        // 1. Dispatch to PowerDNS adapter (authoritative backend)
+      if (configured) {
         try {
-          const powerdns = new PowerDNSClient();
-          await powerdns.addRecord(targetZoneId, {
-            zoneId: targetZoneId,
-            type: type as any,
+          await pdns.createZone(domain, nameservers);
+        } catch {
+          /* inventory row remains; backend publish is best-effort */
+        }
+      }
+
+      return ok({
+        status: 'executed',
+        zone: mapZone({ id: zoneId, domain, status: 'pending_delegation', dnssec_status: 'disabled', nameservers }, 0),
+        backend: backendCopy(configured),
+        gateway: gate.result,
+      });
+    }
+
+    if (action === 'create_record' || action === 'update_record') {
+      const type = sanitizeRecordType(String(record?.type || ''));
+      const zoneKey = String(record?.zoneId || record?.zone || (typeof zone === 'string' ? zone : zone?.id) || '');
+      if (!type) return err('BAD_REQUEST', 'Choose a supported record type.', { status: 400 });
+      if (!zoneKey) return err('BAD_REQUEST', 'Select a zone before saving a record.', { status: 400 });
+
+      const owned = await ownedZone(supabase, tenantId, zoneKey);
+      if (!owned) return err('NOT_FOUND', 'DNS zone not found.', { status: 404 });
+
+      const name = sanitizeRecordName(String(record?.name || ''), owned.domain);
+      if (!name) return err('BAD_REQUEST', 'Record name must be @, a label, or a hostname in this zone.', { status: 400 });
+      const ttl = sanitizeTtl(record?.ttl, 300);
+      if (ttl === null) return err('BAD_REQUEST', 'TTL must be between 60 and 86400 seconds.', { status: 400 });
+      const priority = sanitizePriority(record?.priority);
+      const checked = validateRecordContent(type, String(record?.content || ''), priority);
+      if ('error' in checked) return err('BAD_REQUEST', checked.error, { status: 400 });
+
+      const verb = action === 'update_record' ? 'update_record' : 'create_record';
+      const gate = await gatewayOrContinue(
+        user.id,
+        verb,
+        `dns://zone/${owned.id}/${type}/${name}`,
+        { type, name, content: checked.content, ttl, priority: checked.priority, zoneId: owned.id },
+        options
+      );
+      if (gate.pending) return gate.pending;
+
+      if (action === 'update_record') {
+        const recordId = String(record?.id || '');
+        if (!recordId) return err('BAD_REQUEST', 'Record ID is required to edit.', { status: 400 });
+        const { data: existing } = await supabase
+          .from('cloud_dns_records')
+          .select('*')
+          .eq('id', recordId)
+          .eq('tenant_id', tenantId)
+          .eq('zone_id', owned.id)
+          .maybeSingle();
+        if (!existing) return err('NOT_FOUND', 'DNS record not found.', { status: 404 });
+
+        const { error: updateError } = await supabase
+          .from('cloud_dns_records')
+          .update({
+            type,
             name,
-            content,
-            ttl: Number(ttl),
-            prio: priority ? Number(priority) : undefined,
-          });
-        } catch (pdnsErr: any) {
-          console.warn('[DNS Route] PowerDNS backend notice:', pdnsErr.message);
-        }
+            content: checked.content,
+            ttl,
+            proxied: false,
+            priority: checked.priority,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', recordId)
+          .eq('tenant_id', tenantId);
+        if (updateError) return err('PERSIST_FAILED', 'The record was not updated.', { status: 503 });
 
-        // 2. Persist to Supabase cloud_dns_records
-        const { error: dbErr } = await supabase.from('cloud_dns_records').insert({
-          id: newRecordId,
-          tenant_id: tenantId,
-          zone_id: targetZoneId,
+        const published = await publishRecord(owned, {
           type,
           name,
-          content,
-          ttl: Number(ttl),
-          proxied: Boolean(proxied),
-          priority: priority ? Number(priority) : null,
-          created_at: new Date().toISOString(),
-        });
-
-        if (dbErr) {
-          console.error('[DNS Route] Database insert error:', dbErr.message);
-        }
-
-        const newRecord: DnsRecord = {
-          id: newRecordId,
-          zoneId: targetZoneId,
-          type,
-          name,
-          content,
-          ttl: Number(ttl),
-          proxied: Boolean(proxied),
-          priority: priority ? Number(priority) : undefined,
-        };
+          content: checked.content,
+          ttl,
+          priority: checked.priority,
+        }).catch(() => false);
 
         return ok({
           status: 'executed',
-          record: newRecord,
-          gateway: gatewayResult,
+          record: mapRecord(
+            { id: recordId, zone_id: owned.id, type, name, content: checked.content, ttl, proxied: false, priority: checked.priority },
+            owned.domain,
+            published
+          ),
+          gateway: gate.result,
         });
       }
 
-      // If Tier 1 requires confirmation
-      return ok(gatewayResult, { status: 202 });
+      const newRecordId = crypto.randomUUID();
+      const { error: insertError } = await supabase.from('cloud_dns_records').insert({
+        id: newRecordId,
+        tenant_id: tenantId,
+        zone_id: owned.id,
+        type,
+        name,
+        content: checked.content,
+        ttl,
+        proxied: false,
+        priority: checked.priority,
+        created_at: new Date().toISOString(),
+      });
+      if (insertError) return err('PERSIST_FAILED', 'The record was not saved.', { status: 503 });
+
+      const published = await publishRecord(owned, {
+        type,
+        name,
+        content: checked.content,
+        ttl,
+        priority: checked.priority,
+      }).catch(() => false);
+
+      return ok({
+        status: 'executed',
+        record: mapRecord(
+          { id: newRecordId, zone_id: owned.id, type, name, content: checked.content, ttl, proxied: false, priority: checked.priority },
+          owned.domain,
+          published
+        ),
+        gateway: gate.result,
+      });
     }
 
-    if (action === 'delete_record') {
-      const recordId = record?.id || body.record_id || body.id;
-      if (!recordId) {
-        return err('BAD_REQUEST', 'Record ID is required for deletion', { status: 400 });
-      }
+    if (action === 'delete_record' || action === 'remove_record') {
+      const recordId = String(record?.id || body.record_id || body.id || '');
+      if (!recordId) return err('BAD_REQUEST', 'Record ID is required for deletion.', { status: 400 });
 
-      // Verify ownership before deleting
       const { data: existingRecord } = await supabase
         .from('cloud_dns_records')
         .select('*')
         .eq('id', recordId)
         .eq('tenant_id', tenantId)
         .maybeSingle();
+      if (!existingRecord) return err('NOT_FOUND', 'DNS record not found.', { status: 404 });
 
-      if (!existingRecord) {
-        return err('NOT_FOUND', 'DNS record not found or permission denied', { status: 404 });
-      }
+      const gate = await gatewayOrContinue(
+        user.id,
+        'remove_record',
+        `dns://records/${recordId}`,
+        { recordId },
+        options
+      );
+      if (gate.pending) return gate.pending;
 
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
-          tenantId,
-          roles: ['tenant_admin'],
-        },
-        targetService: 'dns',
-        actionVerb: 'delete_record',
-        resourceUri: `dns://records/${recordId}`,
-        parameters: { recordId },
-        idempotencyKey: `dns_del_${Date.now()}_${recordId}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const gatewayResult = await processActionIntent(actionIntent, options);
-
-      if (gatewayResult.status === 'executed') {
-        // 1. Delete from PowerDNS backend
+      const zone = await ownedZone(supabase, tenantId, existingRecord.zone_id);
+      if (configured && zone) {
         try {
-          const powerdns = new PowerDNSClient();
-          await powerdns.deleteRecord(existingRecord.zone_id, {
+          await pdns.deleteRecord(zone.domain, {
             id: existingRecord.id,
-            zoneId: existingRecord.zone_id,
-            type: existingRecord.type as any,
-            name: existingRecord.name,
+            zoneId: zone.domain,
+            type: existingRecord.type,
+            name: existingRecord.name === '@' ? zone.domain : fqdnForRecord(existingRecord.name, zone.domain),
             content: existingRecord.content,
             ttl: existingRecord.ttl,
           });
-        } catch (pdnsErr: any) {
-          console.warn('[DNS Route] PowerDNS deletion notice:', pdnsErr.message);
+        } catch {
+          /* inventory delete still proceeds */
         }
-
-        // 2. Delete from Supabase
-        await supabase
-          .from('cloud_dns_records')
-          .delete()
-          .eq('id', recordId)
-          .eq('tenant_id', tenantId);
-
-        return ok({ message: `Record ${recordId} deleted.`, gateway: gatewayResult });
       }
 
-      return ok(gatewayResult, { status: 202 });
+      const { error: deleteError } = await supabase
+        .from('cloud_dns_records')
+        .delete()
+        .eq('id', recordId)
+        .eq('tenant_id', tenantId);
+      if (deleteError) return err('PERSIST_FAILED', 'The record was not deleted.', { status: 503 });
+
+      return ok({ status: 'executed', message: 'Record deleted.', gateway: gate.result });
+    }
+
+    if (action === 'delete_zone') {
+      const zoneKey = String((typeof zone === 'object' && (zone?.id || zone?.domain)) || body.zoneId || body.domain || '');
+      if (!zoneKey) return err('BAD_REQUEST', 'Zone ID is required.', { status: 400 });
+      const owned = await ownedZone(supabase, tenantId, zoneKey);
+      if (!owned) return err('NOT_FOUND', 'DNS zone not found.', { status: 404 });
+
+      const gate = await gatewayOrContinue(user.id, 'archive_zone', `dns://zone/${owned.id}`, { zoneId: owned.id }, options);
+      if (gate.pending) return gate.pending;
+
+      if (configured) {
+        try {
+          await pdns.deleteZone(owned.domain);
+        } catch {
+          /* inventory delete still proceeds */
+        }
+      }
+
+      const { error: deleteError } = await supabase
+        .from('cloud_dns_zones')
+        .delete()
+        .eq('id', owned.id)
+        .eq('tenant_id', tenantId);
+      if (deleteError) return err('PERSIST_FAILED', 'The zone was not deleted.', { status: 503 });
+      return ok({ status: 'executed', message: 'Zone deleted.', gateway: gate.result });
     }
 
     if (action === 'purge_cache') {
-      const { zone = 'all', type = 'Everything', target = 'all' } = body;
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
-          tenantId,
-          roles: ['tenant_admin'],
-        },
-        targetService: 'dns',
-        actionVerb: 'purge_cache',
-        resourceUri: `dns://${zone}/cache`,
-        parameters: { zone, type, target },
-        idempotencyKey: `dns_purge_${Date.now()}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const gatewayResult = await processActionIntent(actionIntent, options);
-      if (gatewayResult.status === 'executed') {
-        const powerdns = new PowerDNSClient();
-        const purged = await powerdns.purgeCache(zone);
-        if (!purged.success) {
-          return err('NOT_CONFIGURED', 'VaultDNS is not configured, so the cache was not purged.', { status: 503 });
-        }
-
-        return ok({
-          status: gatewayResult.status,
-          zone,
-          type,
-          target,
-          latencyMs: null,
-          gateway: gatewayResult,
-        });
+      if (!configured) {
+        return err('NOT_CONFIGURED', 'VaultDNS is not configured, so the cache was not purged.', { status: 503 });
       }
-      return ok(gatewayResult, { status: 202 });
+      const zoneKey = String(body.zone || '');
+      const owned = zoneKey ? await ownedZone(supabase, tenantId, zoneKey) : null;
+      if (!owned) return err('NOT_FOUND', 'DNS zone not found.', { status: 404 });
+      const gate = await gatewayOrContinue(user.id, 'rectify_zone', `dns://zone/${owned.id}/cache`, { zone: owned.domain }, options);
+      if (gate.pending) return gate.pending;
+      const purged = await pdns.purgeCache(owned.domain);
+      if (!purged.success) {
+        return err('NOT_CONFIGURED', 'VaultDNS did not purge the cache.', { status: 503 });
+      }
+      return ok({ status: 'executed', zone: owned.domain, gateway: gate.result });
     }
 
-    return err('BAD_REQUEST', `Unsupported action: ${action}`, { status: 400 });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+    return err('BAD_REQUEST', 'Unsupported DNS action.', { status: 400 });
+  } catch {
+    return err('INTERNAL_ERROR', 'The DNS change could not be completed.', { status: 500 });
   }
 }
 
@@ -326,16 +531,10 @@ export async function DELETE(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const recordId = searchParams.get('id') || searchParams.get('recordId');
-    if (!recordId) {
-      return err('BAD_REQUEST', 'Record ID is required', { status: 400 });
-    }
+    if (!recordId) return err('BAD_REQUEST', 'Record ID is required.', { status: 400 });
 
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required', { status: 401 });
-    }
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to manage DNS.', { status: 401 });
 
     const { data: existingRecord } = await supabase
       .from('cloud_dns_records')
@@ -343,48 +542,36 @@ export async function DELETE(req: NextRequest) {
       .eq('id', recordId)
       .eq('tenant_id', user.id)
       .maybeSingle();
+    if (!existingRecord) return err('NOT_FOUND', 'DNS record not found.', { status: 404 });
 
-    if (!existingRecord) {
-      return err('NOT_FOUND', 'DNS record not found or permission denied', { status: 404 });
-    }
+    const gate = await gatewayOrContinue(user.id, 'remove_record', `dns://records/${recordId}`, { recordId });
+    if (gate.pending) return gate.pending;
 
-    const actionIntent: ActionIntent = {
-      intentId: crypto.randomUUID(),
-      actor: {
-        id: user.id,
-        type: 'user',
-        tenantId: user.id,
-        roles: ['tenant_admin'],
-      },
-      targetService: 'dns',
-      actionVerb: 'delete_record',
-      resourceUri: `dns://records/${recordId}`,
-      parameters: { recordId },
-      idempotencyKey: `dns_del_${Date.now()}_${recordId}`,
-      createdAt: new Date().toISOString(),
-    };
-
-    const gatewayResult = await processActionIntent(actionIntent);
-    if (gatewayResult.status === 'executed') {
+    const zone = await ownedZone(supabase, user.id, existingRecord.zone_id);
+    const pdns = new PowerDNSClient();
+    if ((await pdns.isConfigured()) && zone) {
       try {
-        const powerdns = new PowerDNSClient();
-        await powerdns.deleteRecord(existingRecord.zone_id, {
+        await pdns.deleteRecord(zone.domain, {
           id: existingRecord.id,
-          zoneId: existingRecord.zone_id,
-          type: existingRecord.type as any,
-          name: existingRecord.name,
+          zoneId: zone.domain,
+          type: existingRecord.type,
+          name: existingRecord.name === '@' ? zone.domain : fqdnForRecord(existingRecord.name, zone.domain),
           content: existingRecord.content,
           ttl: existingRecord.ttl,
         });
-      } catch {}
-
-      await supabase.from('cloud_dns_records').delete().eq('id', recordId).eq('tenant_id', user.id);
-      return ok({ message: `Record ${recordId} deleted.`, gateway: gatewayResult });
+      } catch {
+        /* inventory delete still proceeds */
+      }
     }
 
-    return ok(gatewayResult, { status: 202 });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+    const { error: deleteError } = await supabase
+      .from('cloud_dns_records')
+      .delete()
+      .eq('id', recordId)
+      .eq('tenant_id', user.id);
+    if (deleteError) return err('PERSIST_FAILED', 'The record was not deleted.', { status: 503 });
+    return ok({ status: 'executed', message: 'Record deleted.', gateway: gate.result });
+  } catch {
+    return err('INTERNAL_ERROR', 'The DNS record could not be deleted.', { status: 500 });
   }
 }

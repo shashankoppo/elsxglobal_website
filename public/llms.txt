@@ -24,9 +24,8 @@
 ## Key routes
 - /vaulthost/services — every VaultHost service landing
 - /vaulthost/pricing — hosting plans
-- /vaulthost/deal-room — deal rooms and VDR
+- /vaulthost/deal-room — deal rooms and VaultVDR
 - /vaulthost/reseller — reseller office and storefront
-- /vaulthost/downloads — TypeScript SDK, OpenAPI, module kits
 - /sops — operating procedures
 - /manuals — manuals and product guides
 - /services — enterprise services hub

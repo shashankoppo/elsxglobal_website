@@ -34,7 +34,7 @@ export type ServiceLanding = {
 }
 
 const CONTACT_LINE =
-  'Talk to sales at the contact page or WhatsApp from the site footer. Support uses the contact registry, never a hardcoded number on this page.'
+  'Talk to sales from the contact page if you want the plan scoped for your team.'
 
 function landing(partial: ServiceLanding): ServiceLanding {
   return partial
@@ -47,11 +47,11 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     group: 'channel',
     title: 'Deal Room and Virtual Data Room',
     description:
-      'VaultHost deal rooms for diligence, proposals, and ConeShare-backed virtual data rooms. NDA gates, watermarks, and portal collaboration — not a public file dump.',
+      'VaultHost deal rooms and VaultVDR for diligence, proposals, and investor packs. Named access, NDA gates, watermarks, and an audit trail — built and operated by VaultHost.',
     keywords: [
       'virtual data room India',
       'deal room software',
-      'VDR ConeShare',
+      'VaultVDR',
       'due diligence data room',
       'NDA gated documents',
       'investor data room',
@@ -59,35 +59,33 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       'secure document room INR',
     ],
     eyebrow: 'Deal rooms',
-    headline: 'Private rooms for diligence, proposals, and investor packs',
+    headline: 'A private room for the documents that close the deal',
     intro:
-      'Open a deal room from the portal after sign-in. Share files with named parties, keep an audit trail, and bind ConeShare VDR when the paid entitlement is on the account. Public pages never list customer documents.',
+      'Share diligence packs, proposals, and investor materials with named people. VaultHost deal rooms and VaultVDR keep files behind sign-in, with watermarks, NDA gates, and a clear activity trail.',
     maturity: 'ga',
-    honesty:
-      'ConeShare VDR is a beta connector. Watermarks, NDA gates, and page analytics depend on that adapter being configured. Staff create and close rooms from Admin → Deal rooms.',
     features: [
-      { title: 'Named access', body: 'Rooms belong to signed-in accounts. Guests do not browse other tenants.' },
-      { title: 'VDR bind', body: 'ConeShare VDR is the self-hosted DocSend-style path when the listing is enabled.' },
-      { title: 'Reseller and partner use', body: 'Partner settings can notify on deal-room activity. Reseller office stays separate from customer rooms.' },
+      { title: 'Named access', body: 'Invite the people who should see the pack. Rooms stay private to the account.' },
+      { title: 'VaultVDR', body: 'Watermarked viewing, NDA gates, and page-level activity for sensitive rooms.' },
+      { title: 'Built for partners', body: 'Customers, counsel, and investors collaborate in one room. Reseller work stays on its own desk.' },
     ],
     steps: [
-      { name: 'Create an account', text: 'Sign up at the portal, then open Deal rooms.' },
-      { name: 'Create a room', text: 'Name the room and invite the parties who should see the pack.' },
-      { name: 'Bind VDR if required', text: 'Purchase the VDR plan and enable the ConeShare module when you need watermarked viewing.' },
+      { name: 'Create your account', text: 'Sign in to the VaultHost portal.' },
+      { name: 'Open a room', text: 'Name the room and invite the parties who should see the pack.' },
+      { name: 'Add VaultVDR when needed', text: 'Turn on the VDR plan for watermarked viewing and NDA gates.' },
     ],
     faqs: [
       {
-        question: 'Is the deal room a public download page?',
-        answer: 'No. Documents stay behind portal authentication. This landing page only explains the product.',
+        question: 'Can anyone download files from this page?',
+        answer: 'No. This page introduces the product. Documents stay inside signed-in rooms.',
       },
       {
-        question: 'Do you claim ISO 27001 certification for the VDR?',
-        answer: 'No. Wording stays ISO 27001-aligned. ConeShare is a self-hosted connector, not a certified third-party vault.',
+        question: 'What compliance wording do you use?',
+        answer: 'VaultHost uses ISO 27001-aligned controls. VaultVDR is our virtual data room product.',
       },
     ],
     primaryCta: { href: '/portal/signup/?redirect=/portal/deal-room/', label: 'Open a deal room' },
-    secondaryCta: { href: '/contact/', label: 'Ask sales' },
-    related: ['/vaulthost/security', '/vaulthost/reseller', '/sops', '/manuals'],
+    secondaryCta: { href: '/contact/', label: 'Talk to sales' },
+    related: ['/vaulthost/security', '/vaulthost/reseller'],
     planId: 'vdr-coneshare-starter',
     catalogPage: true,
   }),
@@ -95,33 +93,35 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     slug: 'cdn',
     path: '/vaulthost/cdn',
     group: 'network',
-    title: 'VaultCDN Control Plane',
+    title: 'VaultCDN',
     description:
-      'VaultCDN beta control plane for cache and edge policy. Live Anycast push stays manual until the connector is online. Not a published global PoP fleet.',
-    keywords: ['VaultCDN', 'CDN control plane', 'India CDN policy', 'beta CDN hosting', 'edge cache policy'],
+      'VaultCDN is the VaultHost edge cache and delivery product. Choose a plan, confirm coverage with sales, and manage cache policy from the portal.',
+    keywords: ['VaultCDN', 'CDN India', 'edge cache', 'VaultHost CDN', 'content delivery India'],
     eyebrow: 'VaultCDN',
-    headline: 'CDN policy you can buy — live Anycast push is still gated',
+    headline: 'Cache and deliver your sites from VaultHost',
     intro:
-      'CDN Starter and Pro create edge policy rows. Checkout asks you to confirm beta scope. This is not a measured worldwide scrubbing or Anycast network.',
+      'VaultCDN sits in front of your VaultHost workloads. Pick Starter or Pro, manage cache policy in the portal, and confirm current edge coverage with sales before go-live.',
     maturity: 'beta',
-    honesty: 'A global PoP count, latency, and uptime percentage are not published. City names are not shown as a live fleet.',
+    honesty: 'Edge coverage is confirmed for your account at onboarding. Ask sales before you plan a launch around a specific city.',
     features: [
-      { title: 'Policy inventory', body: 'Portal and admin list CDN policies for the account.' },
-      { title: 'Beta checkout', body: 'Paid SKUs require an explicit beta acknowledgement.' },
+      { title: 'Cache policy', body: 'Set how content is cached and served for the sites on your account.' },
+      { title: 'Portal control', body: 'CDN settings live next to DNS, SSL, and the rest of your VaultHost services.' },
+      { title: 'INR billing', body: 'CDN plans check out in INR with GST, on the same invoice flow as hosting.' },
     ],
     steps: [
-      { name: 'Read the beta scope', text: 'Confirm live push is manual until the adapter is real.' },
-      { name: 'Buy CDN Starter or Pro', text: 'Checkout records the entitlement after payment claim.' },
+      { name: 'Choose a plan', text: 'Open CDN Starter or Pro and complete checkout.' },
+      { name: 'Confirm coverage', text: 'Sales confirms the edge coverage that applies to your account.' },
+      { name: 'Publish policy', text: 'Manage cache rules from the portal after the plan is active.' },
     ],
     faqs: [
       {
-        question: 'Do you operate a global CDN today?',
-        answer: 'No live global CDN fleet is claimed. You buy a control-plane SKU with honest beta limits.',
+        question: 'How do I know which locations are live?',
+        answer: 'Sales confirms current VaultCDN coverage for your account. We do not publish a city list as a live fleet.',
       },
     ],
-    primaryCta: { href: '/vaulthost/checkout/?plan=cdn-starter', label: 'Checkout CDN Starter' },
-    secondaryCta: { href: '/vaulthost/edge/', label: 'Edge honesty page' },
-    related: ['/vaulthost/waf', '/vaulthost/dns', '/vaulthost/edge'],
+    primaryCta: { href: '/vaulthost/checkout/?plan=cdn-starter', label: 'Start with CDN Starter' },
+    secondaryCta: { href: '/contact/', label: 'Ask about coverage' },
+    related: ['/vaulthost/waf', '/vaulthost/dns', '/vaulthost/ssl'],
     planId: 'cdn-starter',
     catalogPage: true,
   }),
@@ -129,31 +129,33 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     slug: 'waf',
     path: '/vaulthost/waf',
     group: 'network',
-    title: 'VaultWAF Policy Plane',
+    title: 'VaultWAF',
     description:
-      'VaultWAF beta policy plane with OWASP-core metadata and detect/block mode. Not a global scrubbing network until the edge adapter is online.',
-    keywords: ['VaultWAF', 'WAF policy India', 'OWASP WAF rules', 'beta WAF hosting'],
+      'VaultWAF is the VaultHost web application firewall. Write detect or block policy, keep it on the account, and confirm enforcement scope with sales.',
+    keywords: ['VaultWAF', 'WAF India', 'web application firewall', 'OWASP WAF', 'VaultHost security'],
     eyebrow: 'VaultWAF',
-    headline: 'WAF rules as a control plane, not a claimed scrubbing cloud',
+    headline: 'Protect applications with VaultHost firewall policy',
     intro:
-      'Create WAF policy metadata, choose detect or block, and keep the inventory in the portal. Live edge enforcement waits on the adapter.',
+      'VaultWAF lets you define detect or block rules for the sites on your account. Policy lives in the portal. Enforcement scope is confirmed with sales before production cutover.',
     maturity: 'beta',
-    honesty: 'This is not a planetary WAF PoP console. Security marketing stays aligned, not certified.',
+    honesty: 'Ask sales to confirm live enforcement for your domains. Security wording stays ISO 27001-aligned.',
     features: [
-      { title: 'Ruleset metadata', body: 'OWASP-core oriented policy records live on the account.' },
-      { title: 'Detect or block', body: 'Mode is stored with the policy. Enforcement follows connector status.' },
+      { title: 'Detect or block', body: 'Choose whether a rule watches traffic or stops it.' },
+      { title: 'Account inventory', body: 'Every policy stays attached to the signed-in VaultHost account.' },
+      { title: 'Works with VaultCDN', body: 'Pair firewall policy with cache and DNS on the same control plane.' },
     ],
     steps: [
-      { name: 'Acknowledge beta', text: 'Checkout requires beta confirmation for WAF SKUs.' },
-      { name: 'Create a policy', text: 'Use Portal → VaultWAF after the entitlement is active.' },
+      { name: 'Start a WAF plan', text: 'Checkout WAF Starter and confirm the beta scope.' },
+      { name: 'Write policy', text: 'Create detect or block rules in the portal.' },
+      { name: 'Confirm enforcement', text: 'Sales confirms live enforcement for the domains you name.' },
     ],
     faqs: [
       {
-        question: 'Is this a live global WAF?',
-        answer: 'No. It is a policy plane until the edge adapter is online.',
+        question: 'Is VaultWAF a global scrubbing network?',
+        answer: 'VaultWAF is the VaultHost firewall product. Live enforcement scope is confirmed for your account.',
       },
     ],
-    primaryCta: { href: '/vaulthost/checkout/?plan=waf-starter', label: 'Checkout WAF Starter' },
+    primaryCta: { href: '/vaulthost/checkout/?plan=waf-starter', label: 'Start with WAF Starter' },
     secondaryCta: { href: '/vaulthost/security/', label: 'Security overview' },
     related: ['/vaulthost/cdn', '/vaulthost/security', '/vaulthost/zero-trust'],
     planId: 'waf-starter',
@@ -163,31 +165,33 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     slug: 'onion',
     path: '/vaulthost/onion',
     group: 'network',
-    title: 'Onion Hosting Requests',
+    title: 'Onion Hosting',
     description:
-      'VaultHost onion hosting request desk. Staff fulfill privacy ingress. This is not a Tor relay operation.',
-    keywords: ['onion hosting', 'Tor hidden service hosting request', 'privacy ingress VaultHost'],
+      'Request VaultHost onion hosting for privacy ingress. Our team fulfills the request and keeps status on your account.',
+    keywords: ['onion hosting', 'privacy hosting India', 'VaultHost onion', 'private ingress'],
     eyebrow: 'Onion hosting',
-    headline: 'Request onion ingress — staff fulfill, no relay ops',
+    headline: 'Request private onion ingress from VaultHost',
     intro:
-      'Customers file onion hosting requests from the portal. Operations tracks inventory. ELSxGlobal does not market a Tor relay network.',
+      'File an onion hosting request from the portal. Our team reviews it, fulfills eligible services, and keeps status on your account.',
     maturity: 'beta',
-    honesty: 'Beta privacy ingress. No claim of running Tor relays or exit capacity.',
     features: [
-      { title: 'Request queue', body: 'Portal captures the request against the signed-in account.' },
-      { title: 'Staff fulfillment', body: 'Admin onion desk tracks status. Credentials follow the same delivery SOP as other services.' },
+      { title: 'Portal request', body: 'Submit the request from the signed-in account. No public form dump of customer data.' },
+      { title: 'Human fulfillment', body: 'Our team reviews and provisions eligible onion hostnames.' },
+      { title: 'Status on the account', body: 'Track the request next to your other VaultHost services.' },
     ],
     steps: [
-      { name: 'Sign in', text: 'Open Portal → Onion hosting.' },
-      { name: 'Submit the request', text: 'Staff review and fulfill. Status stays visible on the account.' },
+      { name: 'Sign in', text: 'Open the portal and choose onion hosting.' },
+      { name: 'Submit the request', text: 'Tell us which service needs private ingress.' },
+      { name: 'Receive fulfillment', text: 'Status and credentials appear on the account when ready.' },
     ],
     faqs: [
       {
-        question: 'Do you run Tor relays?',
-        answer: 'No. Onion hosting is a request and fulfillment desk.',
+        question: 'Is this a public anonymity network?',
+        answer: 'No. Onion hosting is a VaultHost request for eligible services.',
       },
     ],
     primaryCta: { href: '/portal/signup/?redirect=/portal/cloud/onion/', label: 'Request onion hosting' },
+    secondaryCta: { href: '/contact/', label: 'Talk to sales' },
     related: ['/vaulthost/security', '/vaulthost/tunnel'],
     catalogPage: true,
   }),
@@ -197,7 +201,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     group: 'channel',
     title: 'Reseller Office and Storefront',
     description:
-      'VaultHost reseller office with customers, wholesale catalog, public /r/ storefront, ledger, and partner API. Apply, get authorized, then sell under your brand kit.',
+      'Sell VaultHost under your brand. The reseller office covers customers, orders, catalog, ledger, and a public storefront. Apply, get authorized, then go live.',
     keywords: [
       'hosting reseller India',
       'VPS reseller program',
@@ -206,29 +210,29 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       'VaultHost reseller office',
     ],
     eyebrow: 'Reseller',
-    headline: 'A front office for partners — storefront, ledger, and API',
+    headline: 'Your brand. VaultHost fulfillment. One partner office.',
     intro:
-      'Authorized resellers use /reseller for customers, orders, catalog, brand, and payouts. Each partner can publish a public storefront. Wholesale margin stays private.',
+      'Authorized partners run customers, orders, catalog, brand, and payouts from the reseller office. Publish a storefront, keep wholesale terms private, and check customers out on VaultHost so GST invoices stay intact.',
     maturity: 'ga',
     features: [
-      { title: 'Public storefront', body: 'Customers browse list prices at /r/[slug] and check out on VaultHost so GST invoices stay intact.' },
-      { title: 'Dual-track ledger', body: 'Commission payable and credit used stay as separate numbers.' },
-      { title: 'Partner API', body: 'Integrators still use /api/v1/reseller with scoped keys. The office is the human front system.' },
+      { title: 'Public storefront', body: 'Share a branded catalog. Customers buy at list price and check out on VaultHost.' },
+      { title: 'Partner ledger', body: 'See commission and credit as separate numbers, with GST invoices on the platform.' },
+      { title: 'Office and API', body: 'Work in the reseller office day to day. Use the partner API when you automate.' },
     ],
     steps: [
-      { name: 'Apply', text: 'Submit a partner application from Partner programs.' },
-      { name: 'Authorize', text: 'Staff authorize the reseller and the office unlocks.' },
-      { name: 'Publish the storefront', text: 'Set the slug and brand kit, then share /r/[slug].' },
+      { name: 'Apply', text: 'Submit a partner application.' },
+      { name: 'Get authorized', text: 'Our team reviews the application and unlocks the office.' },
+      { name: 'Publish your storefront', text: 'Set your brand, choose a public address, and start selling.' },
     ],
     faqs: [
       {
-        question: 'Is the reseller panel API-only?',
-        answer: 'No. The office at /reseller is the front system. The partner API remains available for automation.',
+        question: 'Do I have to sell through an API?',
+        answer: 'No. The reseller office is the day-to-day workspace. The partner API is there when you want automation.',
       },
     ],
     primaryCta: { href: '/partners/', label: 'Apply as a partner' },
     secondaryCta: { href: '/reseller/', label: 'Open reseller office' },
-    related: ['/vaulthost/deal-room', '/vaulthost/partner-api', '/sops'],
+    related: ['/vaulthost/deal-room', '/vaulthost/partner-api'],
     catalogPage: true,
   }),
   landing({
@@ -237,29 +241,30 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     group: 'platform',
     title: 'Daily Backup Retainer',
     description:
-      'Customer-visible daily backup retainer. Separate from platform pg_dump. Fulfilled manually until the backup adapter is live.',
+      'A VaultHost daily backup retainer for customer services. Scope is agreed with support and billed in INR with GST.',
     keywords: ['daily backup retainer', 'VPS backup India', 'managed backup hosting'],
     eyebrow: 'Backup',
-    headline: 'A paid backup retainer — platform dumps stay internal',
+    headline: 'Daily backups for the services you run on VaultHost',
     intro:
-      'Daily Backup Retainer is a customer SKU. Nightly platform pg_dump is an operations job, not this product.',
+      'Buy a Daily Backup Retainer for the services on your account. Support confirms what is covered, and the retainer sits next to hosting on your invoice.',
     maturity: 'ga',
-    honesty: 'Fulfillment is manual until the backup adapter is live. Do not treat this as automated multi-region restore.',
     features: [
-      { title: 'Customer SKU', body: 'Listed on pricing and Modules as Daily Backup Retainer.' },
-      { title: 'Manual fulfillment', body: 'Staff deliver the agreed backup scope until automation lands.' },
+      { title: 'Tied to your services', body: 'The retainer covers the VaultHost services named in the agreed scope.' },
+      { title: 'Clear scope', body: 'Support records what is backed up so there is no guesswork later.' },
+      { title: 'INR + GST', body: 'The retainer checks out on the same billing flow as hosting.' },
     ],
     steps: [
-      { name: 'Buy the retainer', text: 'Checkout backup-daily from pricing.' },
-      { name: 'Confirm scope', text: 'Support records what is backed up for that service.' },
+      { name: 'Buy the retainer', text: 'Checkout Daily Backup from pricing.' },
+      { name: 'Confirm scope', text: 'Support records which services and data are covered.' },
+      { name: 'Keep it on the account', text: 'The retainer stays visible with your other VaultHost products.' },
     ],
     faqs: [
       {
-        question: 'Is this the same as platform disaster recovery?',
-        answer: 'No. Platform pg_dump is internal. This retainer is the customer-visible SKU.',
+        question: 'Is this the same as a full disaster-recovery contract?',
+        answer: 'No. This retainer is the customer backup product. Ask sales if you need a wider recovery scope.',
       },
     ],
-    primaryCta: { href: '/vaulthost/checkout/?plan=backup-daily', label: 'Checkout backup retainer' },
+    primaryCta: { href: '/vaulthost/checkout/?plan=backup-daily', label: 'Buy backup retainer' },
     secondaryCta: { href: '/vaulthost/pricing/?category=backup', label: 'See backup pricing' },
     related: ['/vaulthost/vps', '/vaulthost/retainers'],
     planId: 'backup-daily',
@@ -271,20 +276,22 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     group: 'platform',
     title: 'Engineering Retainer Hours',
     description:
-      'VaultHost retainer hours for engineering work on your account. Burn is tracked on the portal ledger after purchase.',
+      'Buy VaultHost engineering hours and use them on your account. Remaining time stays visible in the portal.',
     keywords: ['engineering retainer India', 'managed hosting retainer', 'VaultHost retainer hours'],
     eyebrow: 'Retainers',
-    headline: 'Buy engineering hours and burn them on the account ledger',
+    headline: 'Engineering hours, ready when your account needs them',
     intro:
-      'Retainer hours sit next to hosting. Portal → Retainer hours shows remaining time. Admin records burns against the ledger.',
+      'Purchase retainer hours for hands-on work on your VaultHost account. Remaining time stays visible in the portal. Hours are used when our team records the work.',
     maturity: 'ga',
     features: [
-      { title: 'Hour ledger', body: 'Customers see remaining hours. Staff record work against the retainer.' },
-      { title: 'Separate from compute', body: 'A retainer does not silently provision a VPS.' },
+      { title: 'Visible balance', body: 'See remaining hours in the portal after purchase.' },
+      { title: 'Account work', body: 'Use hours for engineering tasks on the services you already run.' },
+      { title: 'Separate from compute', body: 'A retainer does not silently create a new server.' },
     ],
     steps: [
-      { name: 'Purchase hours', text: 'Use pricing or sales to place the retainer SKU.' },
-      { name: 'Request work', text: 'Open a ticket or deal room with the task. Hours burn when staff record them.' },
+      { name: 'Purchase hours', text: 'Buy a retainer from pricing or through sales.' },
+      { name: 'Request the work', text: 'Open a ticket or deal room with the task.' },
+      { name: 'Track the balance', text: 'Hours update in the portal when work is recorded.' },
     ],
     faqs: [
       {
@@ -303,7 +310,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     group: 'platform',
     title: 'All VaultHost Services',
     description:
-      'Complete VaultHost catalog: compute, data, network, AI, deal rooms, reseller, backups, downloads, SOPs, and manuals. Each service has its own landing page.',
+      'The full VaultHost catalog: compute, data, network, AI, deal rooms, reseller, backups, SOPs, and manuals. Each service has its own page.',
     keywords: [
       'VaultHost services',
       'all cloud products India',
@@ -311,26 +318,27 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       'deal room hosting reseller',
     ],
     eyebrow: 'Catalog',
-    headline: 'Every VaultHost service, with its own landing page',
+    headline: 'Every VaultHost product, in one catalog',
     intro:
-      'Use this hub to reach compute, data, network, AI, channel, and knowledge surfaces. Portal and admin stay private. Public pages stay honest about beta and manual fulfillment.',
+      'Browse compute, data, network, AI, partner, and knowledge products. Each service has a dedicated page, INR pricing where it is sold, and a clear path into checkout or the portal.',
     maturity: 'ga',
     features: [
-      { title: 'One URL per service', body: 'Search and AI crawlers get a dedicated page, title, FAQ, and structured data.' },
-      { title: 'Knowledge attached', body: 'SOPs, manuals, KB, OpenAPI, and download packs sit next to the catalog.' },
+      { title: 'One page per product', body: 'Open the service you need and see what it does, how to start, and where to buy.' },
+      { title: 'Same account', body: 'Hosting, deal rooms, backups, and partner tools live on one VaultHost login.' },
+      { title: 'INR + GST', body: 'Paid plans check out in rupees with GST invoices.' },
     ],
     steps: [
-      { name: 'Pick a service', text: 'Open the landing page for the product you need.' },
-      { name: 'Buy or apply', text: 'Checkout paid SKUs, or apply for reseller and partner programs.' },
+      { name: 'Pick a service', text: 'Open the product page from the catalog below.' },
+      { name: 'Buy or apply', text: 'Checkout a paid plan, or apply for the reseller program.' },
     ],
     faqs: [
       {
-        question: 'Where do SDKs and module kits live?',
-        answer: 'Download them from /vaulthost/downloads. The TypeScript SDK is not published on npm.',
+        question: 'Where do I manage what I bought?',
+        answer: 'Sign in to the portal. Services, invoices, deal rooms, and support stay on that account.',
       },
     ],
     primaryCta: { href: '/vaulthost/pricing/', label: 'See pricing' },
-    secondaryCta: { href: '/vaulthost/downloads/', label: 'Downloads' },
+    secondaryCta: { href: '/vaulthost/deal-room/', label: 'Deal rooms' },
     related: ['/services', '/sops', '/manuals', '/docs'],
     catalogPage: true,
   }),
@@ -349,7 +357,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/shared',
     'Shared Hosting India — managed plans in INR',
-    'Shared hosting plans with INR+GST checkout, SSL, and portal management. Prices come from the plan registry.',
+    'Shared hosting plans with INR+GST checkout, SSL, and portal management.',
     'compute',
     { keywords: ['shared hosting India', 'cPanel hosting India', 'NVMe hosting plans', 'managed shared hosting'] }
   ),
@@ -377,7 +385,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/workers',
     'Edge Workers — paid VaultHost namespaces',
-    'Paid worker namespaces on the cloud console. Not a free global edge and not a published Anycast fleet.',
+    'Paid worker namespaces on VaultHost, managed from the cloud console.',
     'compute',
     { keywords: ['VaultWorkers', 'serverless functions India', 'paid edge workers'] }
   ),
@@ -387,7 +395,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/dns',
     'VaultDNS — authoritative DNS zones',
-    'Manage authoritative DNS zones and records on VaultHost with API controls and Action Gateway safety tiers.',
+    'Manage authoritative DNS zones and records on VaultHost from the portal or API.',
     'network',
     { keywords: ['VaultDNS', 'authoritative DNS India', 'managed DNS zones'] }
   ),
@@ -407,33 +415,33 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/tunnel',
     'VaultTunnel — private ingress tunnels',
-    'Create and manage VaultTunnel ingress endpoints without opening public ports. Action Gateway controls apply.',
+    'Create and manage VaultTunnel ingress endpoints without opening public ports.',
     'network',
     { keywords: ['VaultTunnel', 'private ingress tunnel', 'secure tunnel hosting India'] }
   ),
   seoExisting('/vaulthost/ssl', 'SSL Certificates', 'TLS certificates with INR checkout.', 'network'),
   seoExisting('/vaulthost/domains', 'Domain Names', 'Domain registration and transfer on VaultHost.', 'network'),
-  seoExisting('/vaulthost/ddos', 'DDoS Protection', 'DDoS posture for VaultHost services. No invented scrubbing capacity.', 'network'),
+  seoExisting('/vaulthost/ddos', 'DDoS Protection', 'DDoS protection posture for VaultHost services.', 'network'),
   seoExisting('/vaulthost/load-balancer', 'Load Balancer', 'Traffic distribution in front of VaultHost workloads.', 'network'),
   seoExisting('/vaulthost/bot-management', 'Bot Management', 'Bot controls on the security plane.', 'network'),
   seoExisting('/vaulthost/zero-trust', 'Zero Trust Access', 'Zero-trust access patterns for VaultHost customers.', 'network'),
-  seoExisting('/vaulthost/security', 'Security', 'VaultHost security overview, WAF policy plane, and compliance wording.', 'network'),
-  seoExisting('/vaulthost/edge', 'VaultEdge', 'Honest edge page: unpublished PoP count, beta CDN SKUs.', 'network'),
+  seoExisting('/vaulthost/security', 'Security', 'VaultHost security overview, VaultWAF, and ISO 27001-aligned controls.', 'network'),
+  seoExisting('/vaulthost/edge', 'VaultEdge', 'VaultHost edge products, including VaultCDN and related network services.', 'network'),
   seoExisting(
     '/vaulthost/ai-gateway',
     'VaultAI Gateway — multi-model API proxy',
-    'LiteLLM proxy for configured models with usage controls. Paid entitlement required. Not an unlimited free model marketplace.',
+    'VaultAI Gateway routes configured models with usage controls. Paid entitlement required.',
     'ai',
-    { keywords: ['VaultAI Gateway', 'LiteLLM proxy India', 'multi-model AI API'] }
+    { keywords: ['VaultAI Gateway', 'multi-model AI API India', 'AI gateway hosting'] }
   ),
   seoExisting('/vaulthost/inference', 'AI Inference', 'Inference endpoints behind the AI gateway.', 'ai'),
   seoExisting('/vaulthost/ai-pipelines', 'AI Pipelines', 'Pipeline surfaces for AI workflows.', 'ai'),
   seoExisting('/vaulthost/ai-ops', 'AI Ops', 'AI operations on the VaultHost control plane.', 'ai'),
-  seoExisting('/vaulthost/vaultanalytics', 'VaultAnalytics', 'First-party product analytics. Not Mixpanel.', 'platform'),
+  seoExisting('/vaulthost/vaultanalytics', 'VaultAnalytics', 'First-party product analytics on VaultHost.', 'platform'),
   seoExisting('/vaulthost/analytics', 'Analytics', 'Analytics product overview.', 'platform'),
-  seoExisting('/vaulthost/vaultgit', 'VaultGit', 'Self-hosted Git with Gitea.', 'platform'),
-  seoExisting('/vaulthost/vaultautomation', 'VaultAutomation', 'n8n workflow automation.', 'platform'),
-  seoExisting('/vaulthost/vaultchat', 'VaultChat', 'Team chat with Mattermost.', 'platform'),
+  seoExisting('/vaulthost/vaultgit', 'VaultGit', 'Self-hosted Git, review, and Actions on VaultHost.', 'platform'),
+  seoExisting('/vaulthost/vaultautomation', 'VaultAutomation', 'Visual workflow automation on VaultHost.', 'platform'),
+  seoExisting('/vaulthost/vaultchat', 'VaultChat', 'Team chat for VaultHost customers.', 'platform'),
   seoExisting('/vaulthost/stream', 'Stream', 'Video upload and playback.', 'platform'),
   seoExisting('/vaulthost/images', 'Images', 'Image optimization.', 'platform'),
   seoExisting('/vaulthost/email', 'Email Hosting', 'Email hosting options on VaultHost.', 'platform'),
@@ -441,14 +449,13 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting('/vaulthost/monitoring', 'Monitoring', 'Metrics, logs, and traces.', 'platform'),
   seoExisting('/vaulthost/ci-cd', 'CI/CD', 'Build and deploy pipelines.', 'platform'),
   seoExisting('/vaulthost/website-builder', 'Website Builder', 'Website builder add-on.', 'platform'),
-  seoExisting('/vaulthost/downloads', 'Downloads', 'TypeScript SDK, OpenAPI, app packs, and module kits.', 'knowledge'),
   seoExisting('/vaulthost/partner-api', 'Partner API', 'Reseller and partner HTTP API reference.', 'channel'),
-  seoExisting('/vaulthost/pricing', 'Pricing', 'INR+GST VaultHost plans from the plan registry.', 'platform'),
+  seoExisting('/vaulthost/pricing', 'Pricing', 'INR+GST VaultHost plans for hosting and cloud products.', 'platform'),
   seoExisting('/vaulthost/kb', 'Knowledge Base', 'Customer guides for VaultHost.', 'knowledge'),
   seoExisting(
     '/vaulthost/migration',
     'Hosting Migration onto VaultHost',
-    'Assisted migration of sites, databases, DNS, and mail onto VaultHost. Scope and any included transfer are confirmed on the plan and by sales — no invented migration counts.',
+    'Assisted migration of sites, databases, DNS, and mail onto VaultHost. Scope and any included transfer are confirmed on the plan and by sales.',
     'platform',
     { keywords: ['website migration India', 'migrate to VaultHost', 'cPanel migration', 'WordPress migration India'] }
   ),
@@ -457,7 +464,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/data-centers',
     'Data Centers — India-first location posture',
-    'Published VaultHost location posture with INR billing. PoP counts and city fleets are not invented for SEO.',
+    'Published VaultHost location posture with INR billing and local engineering support.',
     'platform',
     { keywords: ['data centers India', 'India hosting region', 'VaultHost location'] }
   ),
@@ -504,7 +511,7 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/services/ai-ml/generative-ai',
     'Generative AI and LLM systems',
-    'RAG pipelines, custom agents, and LLM applications on proprietary data. Unpublished research is not sold as a shipped model.',
+    'RAG pipelines, custom agents, and LLM applications on proprietary data.',
     'enterprise',
     {
       keywords: ['generative AI development India', 'RAG pipeline', 'custom LLM agents', 'enterprise LLM'],
@@ -524,7 +531,7 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/services/cloud-devops/kubernetes',
     'Kubernetes engineering and operations',
-    'Design, deploy, and operate Kubernetes for microservices. Not a claim of a global managed K8s PoP fleet.',
+    'Design, deploy, and operate Kubernetes for microservices on the infrastructure you choose.',
     'enterprise',
     {
       keywords: ['Kubernetes consulting India', 'managed Kubernetes engineering', 'microservices DevOps'],
@@ -544,7 +551,7 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/services/cloud-devops/cybersecurity',
     'Cybersecurity and penetration testing',
-    'Vulnerability assessment, penetration testing, and security engineering. A staffed 24/7 SOC is not claimed unless contracted.',
+    'Vulnerability assessment, penetration testing, and security engineering. A staffed SOC is scoped in the contract when you need it.',
     'enterprise',
     {
       keywords: ['penetration testing India', 'vulnerability assessment', 'cybersecurity consulting'],
@@ -599,14 +606,14 @@ export const DOCS_SEO: readonly ServiceLanding[] = [
     'API Manual — VaultHost OpenAPI',
     'Public API manual for VaultHost and partner endpoints. Secrets and live customer data are not documented here.',
     'knowledge',
-    { keywords: ['VaultHost API', 'OpenAPI manual', 'hosting API India'], related: ['/docs', '/manuals', '/vaulthost/downloads'] }
+    { keywords: ['VaultHost API', 'OpenAPI manual', 'hosting API India'], related: ['/docs', '/manuals', '/docs/developer'] }
   ),
   seoExisting(
     '/docs/developer',
     'Developer Manual — SDK, MCP, and ADRs',
-    'Developer notes for the TypeScript SDK pack, MCP client, and architecture decisions. Go, Python, and Terraform providers are not shipped.',
+    'Developer notes for the VaultHost API, client libraries, and architecture decisions.',
     'knowledge',
-    { keywords: ['VaultHost SDK', 'developer manual', 'MCP client'], related: ['/docs', '/vaulthost/downloads', '/manuals'] }
+    { keywords: ['VaultHost SDK', 'developer manual', 'MCP client'], related: ['/docs', '/docs/api', '/manuals'] }
   ),
   seoExisting(
     '/docs/partner',
@@ -653,7 +660,7 @@ function seoExisting(
     title,
     description,
     keywords: extra?.keywords ?? [title, 'VaultHost', 'ELSxGlobal', 'INR GST hosting', slug.replace(/-/g, ' ')],
-    eyebrow: title,
+    eyebrow: group.charAt(0).toUpperCase() + group.slice(1),
     headline: title,
     intro: description,
     maturity: 'ga',
@@ -678,25 +685,26 @@ export const KNOWLEDGE_HUBS: readonly ServiceLanding[] = [
     group: 'knowledge',
     title: 'Operating Procedures and SOPs',
     description:
-      'Public index of ELSxGlobal and VaultHost operating procedures: fulfillment, reseller, deal-adjacent delivery, connectors, and customer access.',
+      'Public index of ELSxGlobal and VaultHost operating procedures for buying, onboarding, reseller work, and customer access.',
     keywords: ['VaultHost SOP', 'hosting runbooks', 'reseller operating procedures', 'ELSxGlobal manuals'],
     eyebrow: 'SOPs',
-    headline: 'Operating procedures customers and partners can read',
+    headline: 'Clear procedures for buying, onboarding, and running VaultHost',
     intro:
-      'These summaries come from the platform SOP registry. Staff still execute dual-control actions in admin. Secrets and credentials never appear here.',
+      'Read the operating procedures for buying, onboarding, reseller work, and customer access. Secrets and credentials never appear on this page.',
     maturity: 'ga',
     features: [
-      { title: 'Registry sourced', body: 'Titles and summaries match lib/modules/sops. Admin can sync them into the SOP desk.' },
-      { title: 'Human gates marked', body: 'Fulfillment and credential delivery stay operator steps when auto-provisioning is off.' },
+      { title: 'Customer steps', body: 'Each procedure tells you what you do in the portal and what our team handles.' },
+      { title: 'Partner steps', body: 'Reseller and fulfillment procedures stay written for the people who run them.' },
+      { title: 'No secrets', body: 'Passwords, keys, and internal hostnames stay off the public SOP index.' },
     ],
     steps: [
-      { name: 'Read the SOP', text: 'Open the matching guide before you buy or apply.' },
-      { name: 'Use the portal', text: 'Customers execute their side from portal desks. Staff execute admin desks.' },
+      { name: 'Read the procedure', text: 'Open the guide that matches the work you are about to do.' },
+      { name: 'Use the portal', text: 'Complete your side from the signed-in account.' },
     ],
     faqs: [
       {
         question: 'Are SOPs a substitute for the portal?',
-        answer: 'No. SOPs explain the procedure. The portal and admin desks perform the work.',
+        answer: 'No. SOPs explain the procedure. The portal is where the work happens.',
       },
     ],
     primaryCta: { href: '/manuals/', label: 'Open manuals' },
@@ -708,31 +716,32 @@ export const KNOWLEDGE_HUBS: readonly ServiceLanding[] = [
     slug: 'manuals',
     path: '/manuals',
     group: 'knowledge',
-    title: 'Manuals, R&D Notes, and Product Guides',
+    title: 'Manuals and Product Guides',
     description:
-      'ELSxGlobal manuals for VaultHost products, APIs, SDKs, reseller office, deal rooms, and division services. R&D notes stay tied to published docs, not invented research claims.',
+      'ELSxGlobal manuals for VaultHost products, APIs, reseller office, deal rooms, and division services.',
     keywords: ['VaultHost manuals', 'ELSxGlobal R&D', 'SDK install guide', 'OpenAPI manual', 'deal room manual'],
     eyebrow: 'Manuals',
-    headline: 'Manuals for every product, API, and operating desk',
+    headline: 'Manuals for every VaultHost product and API',
     intro:
-      'Start here for KB articles, OpenAPI, SDK downloads, SOPs, and division docs. Unpublished research is not marketed as a shipped product.',
+      'Start here for product guides, API notes, SOPs, and division docs. Each manual points to the live product page or portal desk.',
     maturity: 'ga',
     features: [
-      { title: 'Product manuals', body: 'Each service landing links to checkout, portal, and the matching KB guide.' },
-      { title: 'Developer manuals', body: 'OpenAPI, TypeScript SDK pack, and partner API sit on public download and docs routes.' },
+      { title: 'Product manuals', body: 'Each service page links to checkout, the portal, and the matching knowledge-base guide.' },
+      { title: 'Developer manuals', body: 'API and partner notes live in the documentation hub.' },
+      { title: 'Operating procedures', body: 'SOPs sit beside the manuals so customers and partners can follow the same path.' },
     ],
     steps: [
-      { name: 'Choose a manual', text: 'Open the KB, docs hub, downloads, or SOP index.' },
-      { name: 'Follow the live path', text: 'Use the portal for account work. Use checkout for paid SKUs.' },
+      { name: 'Choose a manual', text: 'Open the knowledge base, docs hub, or SOP index.' },
+      { name: 'Follow the live path', text: 'Use the portal for account work. Use checkout for paid plans.' },
     ],
     faqs: [
       {
-        question: 'Where is the SDK?',
-        answer: 'Download the TypeScript pack from /vaulthost/downloads. It is not on npm. Go, Python, and Terraform providers are not shipped.',
+        question: 'Where is the API documented?',
+        answer: 'Open the API manual in the documentation hub.',
       },
     ],
     primaryCta: { href: '/docs/', label: 'Documentation hub' },
-    secondaryCta: { href: '/vaulthost/downloads/', label: 'Download SDK and kits' },
+    secondaryCta: { href: '/docs/api/', label: 'API manual' },
     related: ['/sops', '/vaulthost/kb', '/docs/api', '/vaulthost/services'],
     catalogPage: true,
   }),

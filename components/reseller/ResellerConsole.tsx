@@ -1107,8 +1107,8 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               </Link>
             </li>
             <li>
-              <Link className="text-signal" href="/vaulthost/downloads/">
-                SDK and module downloads
+              <Link className="text-signal" href="/portal/downloads/">
+                Account downloads
               </Link>
             </li>
             <li>

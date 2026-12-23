@@ -463,7 +463,7 @@ export async function POST(request: Request) {
           ok: true,
           record: dnsRow,
           syncedPowerDns,
-          message: syncedPowerDns ? 'DNS record saved and synced to PowerDNS.' : 'DNS record saved.',
+          message: syncedPowerDns ? 'DNS record saved and synced to VaultDNS.' : 'DNS record saved.',
         });
       }
 

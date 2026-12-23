@@ -91,13 +91,11 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem:
       'Customers confuse module kits, account entitlements, and One-click panel stacks on a bought VPS.',
     steps: [
-      'Open /vaulthost/downloads or Portal → Downloads for the TypeScript SDK, OpenAPI, app packs, and module kits.',
-      'Sign in at /portal and open Modules (App Store). Enable grants the account entitlement after any required plan purchase.',
-      'Read the maturity badge on each listing: GA (production-ready), Beta, Alpha, or Roadmap. Roadmap shows Coming soon and cannot be enabled.',
-      'Click Download kit for the ZIP (module.json + INSTALL.md), then Enable module. POST /api/marketplace/installs upserts marketplace_installs for your user. Paid listings require a matching plan entitlement first (402 + checkout hint).',
-      'Enabled modules list on the same page with Open / Disable. Disable sets status=uninstalled (entitlement removed).',
-      'Queue panel stack remains the SSH path on a service you already own. Module kits do not place WordPress/n8n on a server.',
-      'Staff sync apps from Admin → Catalog sync or Admin → Platform apps. Reseller catalogs and public /r/[slug] storefronts read the same plan registry.',
+      'Sign in at /portal and open Modules.',
+      'Read the maturity badge on each listing. Roadmap shows Coming soon and cannot be enabled.',
+      'Buy the matching plan if the listing is paid, then enable the module on the account.',
+      'Enabled modules list on the same page. Disable removes the entitlement.',
+      'If you need software installed on a VPS you already own, use Queue panel stack. Enabling a module does not install WordPress or automation tools onto a server.',
     ],
   },
   {
@@ -156,9 +154,9 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     steps: [
       'Sign in at /portal with the same email that paid.',
       'Open Services. Razorpay payments show as paid. UPI or bank proof stays pending verification until staff accept it.',
-      'Staff open Admin → Orders, choose Approve & Manual Setup, then enter the IP, user, password, and Guacamole connection id. The console link is https://lab.elsxglobal.com/guacamole.',
+      'Wait until staff save the hostname, IP, login, and browser console on the order.',
       'Open the service. The page lists hostname, IP, SSH user, port, and the console button when those were saved.',
-      'Use the console link in the portal. Do not use a different host or a misspelled /guacamoloe path.',
+      'Use the browser console from the portal service page.',
       'From your computer you may also run ssh user@host -p port when an address was issued.',
     ],
   },
@@ -201,7 +199,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'Applications that already speak the S3 API need a bucket and a key on this platform, billed in INR.',
     steps: [
       'Purchase a storage or hosting plan on this login.',
-      'Open Portal → VaultR2 Storage and create a bucket. Unpaid accounts receive a payment error instead of a bucket.',
+      'Open Portal → Object Storage and create a bucket. Unpaid accounts receive a payment error instead of a bucket.',
       'Create an access key from the same page after the bucket exists.',
       'Point your S3 client at the endpoint shown in the portal, with that key. Use path-style requests if your client requires them.',
       'Do not expect a bucket that only appeared after a network error. Reload the list from the server.',
@@ -222,7 +220,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     slug: 'migrate-s3-to-vaultr2',
     problem: 'There is no migration job that copies a foreign bucket for you.',
     steps: [
-      'Create a paid bucket and an access key in Portal → VaultR2 Storage.',
+      'Create a paid bucket and an access key in Portal → Object Storage.',
       'Use your own S3 client, with the endpoint shown in the portal, to copy objects from the source bucket.',
       'This product does not pause the source bucket, and it does not promise zero downtime.',
       'Reload the portal list. Objects that the copy tool did not upload are not in the bucket.',
@@ -235,8 +233,8 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     steps: [
       'Export the current records from the registrar and keep that file.',
       'Open Portal → DNS. Records you save are stored for the account.',
-      'They become authoritative only when PowerDNS is configured and the registrar delegates to the nameservers staff give you.',
-      'If PowerDNS is not configured, a cache purge returns an error and nothing was purged.',
+      'They become authoritative when VaultDNS is configured for the zone and the registrar delegates to the nameservers staff give you.',
+      'If VaultDNS is not configured, a cache purge returns an error and nothing was purged.',
       'There is no published uptime figure for DNS. Confirm the zone with a lookup against the nameserver you were given.',
     ],
   },
@@ -390,7 +388,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     slug: 'aws-sdk-vaultr2-s3-client',
     problem: 'The S3 client must use the endpoint and key the portal shows after a bucket exists.',
     steps: [
-      'Create the paid bucket and access key in Portal → VaultR2 Storage.',
+      'Create the paid bucket and access key in Portal → Object Storage.',
       'In the AWS SDK, set the endpoint to the value on that page and the credentials to the key you just created.',
       'Do not point the client at an AWS region hostname and expect this account’s objects.',
       'If the portal has no endpoint yet, the bucket is not ready. Do not invent a hostname.',
@@ -398,7 +396,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
   },
   {
     slug: 'drizzle-orm-vaultd1-migrations',
-    problem: 'There is no VaultD1 database for Drizzle to migrate.',
+    problem: 'There is no edge SQLite product for Drizzle to migrate.',
     steps: NOT_SELF_SERVE('Drizzle on edge SQLite'),
   },
   {
@@ -419,7 +417,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     slug: 'presigned-urls-client-uploads',
     problem: 'The portal does not mint a presigned upload URL.',
     steps: [
-      'Uploads use the access key from Portal → VaultR2 Storage and the endpoint shown there.',
+      'Uploads use the access key from Portal → Object Storage and the endpoint shown there.',
       'A presigned URL has to be produced by your own application with that key. This site does not generate one for you.',
       'If the key was not saved, the upload will fail. Create the key again and use the new secret once.',
     ],
@@ -456,7 +454,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'Choose a published plan and start checkout while signed in.',
       'Pay with Razorpay. When the popup succeeds, the page says Paid. The webhook is only a backup if the browser closed early.',
       'UPI or bank transfer with an uploaded proof says Pending verification. That path is not the webhook. Staff approve it in Admin → Orders.',
-      'After approval, staff deliver the server and the Guacamole connection. Then Portal → Services shows the machine.',
+      'After approval, staff deliver the server and the browser console. Then Portal → Services shows the machine.',
       'If payment is declined, the order stays unpaid and no server is created.',
     ],
   },

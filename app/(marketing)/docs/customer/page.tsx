@@ -56,7 +56,7 @@ export default function CustomerDocsPage() {
               </div>
               <h3 className="text-base font-bold text-text-primary-v4">Zero-Egress Fee Guarantee</h3>
               <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                Storage stored in VaultR2 incurs zero outbound data transfer fees within the VaultHost network. Never pay surprise bandwidth penalties.
+                Object storage on VaultHost is billed for capacity. Transfer inside the VaultHost network does not add a surprise egress invoice.
               </p>
             </PanelCard>
           </div>

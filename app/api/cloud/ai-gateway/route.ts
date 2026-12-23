@@ -31,7 +31,7 @@ export async function GET() {
 
     let providersLive = false;
     let models: string[] = [];
-    let proxyNote = 'LiteLLM proxy not reached. Set LITELLM_BASE_URL and LITELLM_MASTER_KEY in Admin → Provisioning.';
+    let proxyNote = 'VaultAI Gateway is not reachable yet. Completions stay closed until the gateway is configured.';
 
     try {
       const litellm = new LiteLLMClient();
@@ -39,9 +39,9 @@ export async function GET() {
       if (modelsRes.success && Array.isArray(modelsRes.data) && modelsRes.data.length > 0) {
         providersLive = true;
         models = modelsRes.data.map((m: { id: string }) => m.id).slice(0, 40);
-        proxyNote = 'LiteLLM proxy reachable. Completions use configured upstream models only.';
+        proxyNote = 'VaultAI Gateway is reachable. Completions use configured models only.';
       } else if (modelsRes.error) {
-        proxyNote = `LiteLLM responded without models: ${String(modelsRes.error).slice(0, 160)}`;
+        proxyNote = 'VaultAI Gateway responded without models.';
       }
     } catch (e: unknown) {
       console.warn('[AI Gateway] LiteLLM list failed:', e instanceof Error ? e.message : e);
@@ -49,8 +49,8 @@ export async function GET() {
 
     const providers: AIProviderStatus[] = [
       {
-        id: 'litellm',
-        name: 'LiteLLM proxy',
+        id: 'vaultai-gateway',
+        name: 'VaultAI Gateway',
         status: providersLive ? 'operational' : 'unavailable',
         availableModels: models,
         note: proxyNote,
@@ -107,8 +107,8 @@ export async function GET() {
       sessionApi: '/api/cloud/ai-gateway',
       publicOpenAiBase,
       publicOpenAiBaseNote: publicOpenAiBase
-        ? 'OpenAI-compatible base is configured. Authenticate with a platform or LiteLLM virtual key.'
-        : 'No public OpenAI-compatible host is mounted yet. Set NEXT_PUBLIC_AI_OPENAI_BASE_URL or use the portal playground.',
+        ? 'OpenAI-compatible base is configured. Authenticate with a platform API key.'
+        : 'No public OpenAI-compatible host is mounted yet. Use the portal playground.',
       user: { id: user.id, email: user.email },
     });
   } catch (caughtErr: unknown) {

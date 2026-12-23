@@ -63,8 +63,8 @@ export default function AdminSyncPage() {
       )}
       <p className="text-xs text-muted-foreground">
         Last snapshot {snap?.generatedAt || '—'}. Downloads live at{' '}
-        <Link href="/vaulthost/downloads/" className="text-signal underline">
-          /vaulthost/downloads
+        <Link href="/portal/downloads/" className="text-signal underline">
+          /portal/downloads
         </Link>
         .
       </p>

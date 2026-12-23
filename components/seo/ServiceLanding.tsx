@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { CONTACT } from '@/lib/contact'
 import { getPlan } from '@/lib/platform/plan-registry'
 import type { ServiceLanding as ServiceLandingModel } from '@/lib/seo/service-catalog'
@@ -28,62 +29,96 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
     })
     .slice(0, 8)
 
+  const priceLabel = plan
+    ? `From ₹${(plan.price_monthly_paise / 100).toLocaleString('en-IN')}/mo`
+    : null
+
   return (
     <div className="v4-page bg-ink min-h-screen text-text-primary-v4">
-      <section className="v4-section border-b border-hairline">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-5">
-          <p className="text-xs uppercase tracking-[0.2em] text-signal">{service.eyebrow}</p>
-          <h1 className="text-3xl sm:text-5xl font-semibold leading-tight">{service.headline}</h1>
-          <p className="text-text-secondary-v4 text-base sm:text-lg max-w-3xl">{service.intro}</p>
-          <p className="text-xs uppercase tracking-wide text-text-muted-v4">
-            Maturity: {service.maturity}
-            {plan ? ` · from ₹${(plan.price_monthly_paise / 100).toLocaleString('en-IN')}/mo` : ''}
-          </p>
-          {service.honesty && (
-            <p className="text-sm text-amber-300/90 border border-amber-500/30 rounded-lg p-3 max-w-3xl">
-              {service.honesty}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Link
-              href={service.primaryCta.href}
-              className="rounded bg-signal px-4 py-2 text-sm font-semibold text-black"
-            >
-              {service.primaryCta.label}
-            </Link>
-            {service.secondaryCta && (
-              <Link href={service.secondaryCta.href} className="rounded border border-hairline px-4 py-2 text-sm">
-                {service.secondaryCta.label}
-              </Link>
+      <section className="relative overflow-hidden border-b border-hairline">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(56,189,248,0.14),_transparent_55%)]" />
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+          <div className="max-w-3xl space-y-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center rounded-full border border-signal/30 bg-signal/10 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-signal">
+                {service.eyebrow}
+              </span>
+              {service.maturity === 'beta' && (
+                <span className="inline-flex items-center rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-amber-200">
+                  Beta
+                </span>
+              )}
+              {priceLabel && (
+                <span className="inline-flex items-center rounded-full border border-hairline px-3 py-1 text-[11px] uppercase tracking-[0.14em] text-text-secondary-v4">
+                  {priceLabel}
+                </span>
+              )}
+            </div>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.08] tracking-tight">
+              {service.headline}
+            </h1>
+            <p className="text-text-secondary-v4 text-lg sm:text-xl leading-relaxed max-w-2xl">{service.intro}</p>
+            {service.honesty && (
+              <p className="text-sm text-text-secondary-v4 border border-hairline rounded-xl bg-ink-surface/60 p-4 max-w-2xl">
+                {service.honesty}
+              </p>
             )}
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Link
+                href={service.primaryCta.href}
+                className="inline-flex items-center gap-2 rounded-lg bg-signal px-5 py-3 text-sm font-semibold text-black"
+              >
+                {service.primaryCta.label}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              {service.secondaryCta && (
+                <Link
+                  href={service.secondaryCta.href}
+                  className="inline-flex items-center rounded-lg border border-hairline px-5 py-3 text-sm font-medium"
+                >
+                  {service.secondaryCta.label}
+                </Link>
+              )}
+            </div>
           </div>
         </div>
       </section>
 
       {service.features.length > 0 && (
-        <section className="v4-section">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid gap-4 md:grid-cols-3">
-            {service.features.map((feature) => (
-              <article key={feature.title} className="rounded-xl border border-hairline p-5">
-                <h2 className="font-semibold">{feature.title}</h2>
-                <p className="text-sm text-text-secondary-v4 mt-2">{feature.body}</p>
-              </article>
-            ))}
+        <section className="border-b border-hairline">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
+            <div className="max-w-2xl space-y-2">
+              <p className="text-xs uppercase tracking-[0.18em] text-signal">What you get</p>
+              <h2 className="text-2xl sm:text-3xl font-semibold">Built as a VaultHost product</h2>
+            </div>
+            <div className="grid gap-4 md:grid-cols-3">
+              {service.features.map((feature) => (
+                <article key={feature.title} className="rounded-2xl border border-hairline bg-ink-surface/40 p-6 space-y-3">
+                  <CheckCircle2 className="h-5 w-5 text-signal" />
+                  <h3 className="font-semibold text-lg">{feature.title}</h3>
+                  <p className="text-sm text-text-secondary-v4 leading-relaxed">{feature.body}</p>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
       )}
 
       {service.steps.length > 0 && (
-        <section className="v4-section border-y border-hairline">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-4">
-            <h2 className="text-2xl font-semibold">How it works</h2>
-            <ol className="space-y-3">
+        <section className="border-b border-hairline">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
+            <div className="max-w-2xl space-y-2">
+              <p className="text-xs uppercase tracking-[0.18em] text-signal">How it works</p>
+              <h2 className="text-2xl sm:text-3xl font-semibold">Three steps to start</h2>
+            </div>
+            <ol className="grid gap-4 md:grid-cols-3">
               {service.steps.map((step, index) => (
-                <li key={step.name} className="rounded-lg border border-hairline p-4">
-                  <p className="text-sm font-semibold">
-                    {index + 1}. {step.name}
-                  </p>
-                  <p className="text-sm text-text-secondary-v4 mt-1">{step.text}</p>
+                <li key={step.name} className="rounded-2xl border border-hairline p-6 space-y-3">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-signal/15 text-sm font-semibold text-signal">
+                    {index + 1}
+                  </span>
+                  <p className="font-semibold">{step.name}</p>
+                  <p className="text-sm text-text-secondary-v4 leading-relaxed">{step.text}</p>
                 </li>
               ))}
             </ol>
@@ -92,42 +127,84 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
       )}
 
       {service.faqs.length > 0 && (
-        <section className="v4-section">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-4">
-            <h2 className="text-2xl font-semibold">FAQ</h2>
-            {service.faqs.map((faq) => (
-              <article key={faq.question} className="rounded-lg border border-hairline p-4">
-                <h3 className="font-medium">{faq.question}</h3>
-                <p className="text-sm text-text-secondary-v4 mt-2">{faq.answer}</p>
-              </article>
-            ))}
+        <section className="border-b border-hairline">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
+            <div className="max-w-2xl space-y-2">
+              <p className="text-xs uppercase tracking-[0.18em] text-signal">FAQ</p>
+              <h2 className="text-2xl sm:text-3xl font-semibold">Questions, answered plainly</h2>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {service.faqs.map((faq) => (
+                <article key={faq.question} className="rounded-2xl border border-hairline p-6">
+                  <h3 className="font-medium">{faq.question}</h3>
+                  <p className="text-sm text-text-secondary-v4 mt-2 leading-relaxed">{faq.answer}</p>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
       )}
 
-      <section className="v4-section border-t border-hairline">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-4">
-          <h2 className="text-xl font-semibold">Related services and manuals</h2>
-          <ul className="flex flex-wrap gap-3 text-sm">
+      <section className="border-b border-hairline">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+          <div className="rounded-3xl border border-signal/20 bg-signal/5 p-8 sm:p-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-2 max-w-xl">
+              <h2 className="text-2xl font-semibold">Ready when you are</h2>
+              <p className="text-sm text-text-secondary-v4">
+                Start from the portal, or talk to sales if you want the plan scoped for your team.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href={service.primaryCta.href}
+                className="inline-flex items-center gap-2 rounded-lg bg-signal px-5 py-3 text-sm font-semibold text-black"
+              >
+                {service.primaryCta.label}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link href="/contact/" className="inline-flex items-center rounded-lg border border-hairline px-5 py-3 text-sm">
+                Contact sales
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-4">
+          <h2 className="text-lg font-semibold">Related</h2>
+          <ul className="flex flex-wrap gap-2 text-sm">
             {related.map((item) => (
               <li key={item.path}>
-                <Link href={`${item.path}/`} className="text-signal underline">
+                <Link
+                  href={`${item.path}/`}
+                  className="inline-flex rounded-full border border-hairline px-3 py-1.5 text-text-secondary-v4 hover:text-signal hover:border-signal/40"
+                >
                   {item.title}
                 </Link>
               </li>
             ))}
             <li>
-              <Link href="/vaulthost/services/" className="text-signal underline">
+              <Link
+                href="/vaulthost/services/"
+                className="inline-flex rounded-full border border-hairline px-3 py-1.5 text-text-secondary-v4 hover:text-signal hover:border-signal/40"
+              >
                 All VaultHost services
               </Link>
             </li>
             <li>
-              <Link href="/sops/" className="text-signal underline">
+              <Link
+                href="/sops/"
+                className="inline-flex rounded-full border border-hairline px-3 py-1.5 text-text-secondary-v4 hover:text-signal hover:border-signal/40"
+              >
                 SOPs
               </Link>
             </li>
             <li>
-              <Link href="/manuals/" className="text-signal underline">
+              <Link
+                href="/manuals/"
+                className="inline-flex rounded-full border border-hairline px-3 py-1.5 text-text-secondary-v4 hover:text-signal hover:border-signal/40"
+              >
                 Manuals
               </Link>
             </li>

@@ -300,7 +300,7 @@ export async function POST(req: NextRequest) {
         const powerdns = new PowerDNSClient();
         const purged = await powerdns.purgeCache(zone);
         if (!purged.success) {
-          return err('NOT_CONFIGURED', 'PowerDNS is not configured, so the cache was not purged.', { status: 503 });
+          return err('NOT_CONFIGURED', 'VaultDNS is not configured, so the cache was not purged.', { status: 503 });
         }
 
         return ok({

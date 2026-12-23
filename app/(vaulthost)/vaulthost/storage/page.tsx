@@ -13,7 +13,7 @@ export default function VaultR2Page() {
   return (
     <div className="v4-page bg-ink min-h-screen">
       <PageHeroV4 
-        eyebrow="VaultR2 Object Storage"
+        eyebrow="Object Storage"
         title={<>S3-Compatible Storage. <span className="text-signal">Zero Egress Fees.</span></>}
         description="Store unlimited objects with S3-compatible APIs. No surprise bandwidth bills. Free egress within the VaultHost network — pay only for storage."
       />
@@ -139,7 +139,7 @@ export default function VaultR2Page() {
               </thead>
               <tbody>
                 <tr className="border-b border-hairline bg-ink-surface/50">
-                  <td className="p-4 text-text-primary-v4 font-medium flex items-center"><Cloud className="w-5 h-5 mr-2 text-signal shrink-0" /> VaultR2</td>
+                  <td className="p-4 text-text-primary-v4 font-medium flex items-center"><Cloud className="w-5 h-5 mr-2 text-signal shrink-0" /> Object Storage</td>
                   <td className="p-4 text-text-secondary-v4">₹1,500</td>
                   <td className="p-4 text-signal font-bold">₹0</td>
                   <td className="p-4 text-signal font-bold text-lg sm:text-xl">₹1,500</td>

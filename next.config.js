@@ -28,6 +28,8 @@ const nextConfig = {
       { source: '/deal-room/', destination: '/vaulthost/deal-room/', permanent: false },
       { source: '/vaulthost/vdr', destination: '/vaulthost/deal-room/', permanent: false },
       { source: '/vaulthost/vdr/', destination: '/vaulthost/deal-room/', permanent: false },
+      { source: '/vaulthost/downloads', destination: '/docs/developer/', permanent: false },
+      { source: '/vaulthost/downloads/', destination: '/docs/developer/', permanent: false },
     ];
   },
   async rewrites() {

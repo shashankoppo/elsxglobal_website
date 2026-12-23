@@ -41,11 +41,7 @@ export default function PortalManagePage() {
         <div>
           <h1 className="text-xl font-semibold">Management directory</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Management directory for enabled apps. Download packs from{' '}
-            <Link href="/portal/downloads" className="text-signal underline">
-              Downloads
-            </Link>
-            , enable entitlements in{' '}
+            Management directory for enabled apps. Enable entitlements in{' '}
             <Link href="/portal/marketplace" className="text-signal underline">
               Modules
             </Link>

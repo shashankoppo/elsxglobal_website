@@ -41,7 +41,7 @@ function AccountSetup({
     { label: 'Hostname', value: host && host !== 'Awaiting activation' ? host : 'Assigned after approval' },
     { label: 'Static IPv4', value: ip || 'Not included — optional add-on' },
     { label: 'Operating system', value: os || 'Chosen when the server is saved' },
-    { label: 'Guacamole', value: consoleUrl ? 'Ready at lab.elsxglobal.com' : 'Opens from the server page' },
+    { label: 'Browser console', value: consoleUrl ? 'Ready on the server page' : 'Opens from the server page' },
     { label: 'Latest invoice', value: invoice ? String(invoice.status || 'recorded') : 'None yet' },
     { label: 'Open tickets', value: String(openTickets) },
   ];
@@ -54,7 +54,7 @@ function AccountSetup({
           <p className="text-sm text-text-secondary-v4 mt-1">
             {ip
               ? 'These are the details saved for your server. Open the service to copy SSH or the console link.'
-              : 'A static IPv4 is optional. Open Guacamole from the server page with the login and password saved on the order.'}
+              : 'A static IPv4 is optional. Open the browser console from the server page with the login and password saved on the order.'}
           </p>
         </div>
         {primary && (

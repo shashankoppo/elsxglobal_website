@@ -87,8 +87,8 @@ export function EnterpriseFooterV4() {
     .map((i) => ({ label: i.label, href: i.href }));
   const vaultHostLinks = [
     { label: 'Edge Workers', href: '/vaulthost/workers' },
-    { label: 'Object Storage (R2)', href: '/vaulthost/storage' },
-    { label: 'Edge SQL (D1)', href: '/vaulthost/database' },
+    { label: 'Object Storage', href: '/vaulthost/storage' },
+    { label: 'Edge SQL', href: '/vaulthost/database' },
     { label: 'VaultDNS', href: '/vaulthost/dns' },
     { label: 'AI Gateway', href: '/vaulthost/ai-gateway' },
     { label: 'Zero Trust & WAF', href: '/vaulthost/zero-trust' },

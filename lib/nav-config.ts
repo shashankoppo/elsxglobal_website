@@ -84,10 +84,10 @@ export const VAULTHOST_MENU: NavMenu = {
     {
       heading: 'Storage & Data',
       items: [
-        { label: 'VaultBase (Supabase)', href: '/vaulthost/managed-supabase', desc: 'Managed Postgres & Auth', icon: Database },
-        { label: 'Object Storage (R2)', href: '/vaulthost/storage', desc: 'S3-compatible namespaces', icon: HardDrive },
-        { label: 'KV Store', href: '/vaulthost/kv', desc: 'Global key-value', icon: Database },
-        { label: 'Edge SQL (D1)', href: '/vaulthost/database', desc: 'SQLite at edge', icon: Database },
+        { label: 'VaultBase', href: '/vaulthost/managed-supabase', desc: 'Managed Postgres and auth', icon: Database },
+        { label: 'Object Storage', href: '/vaulthost/storage', desc: 'S3-compatible namespaces', icon: HardDrive },
+        { label: 'KV Store', href: '/vaulthost/kv', desc: 'Key-value for apps', icon: Database },
+        { label: 'Edge SQL', href: '/vaulthost/database', desc: 'SQL at the edge', icon: Database },
         { label: 'Vector DB', href: '/vaulthost/vectorize', desc: 'AI embeddings', icon: Brain },
         { label: 'Queues', href: '/vaulthost/queues', desc: 'Message queue', icon: Layers },
         { label: 'Managed DB', href: '/vaulthost/managed-databases', desc: 'Postgres, MySQL, Redis', icon: Database },
@@ -96,8 +96,8 @@ export const VAULTHOST_MENU: NavMenu = {
     {
       heading: 'Network & Security',
       items: [
-        { label: 'CDN (Edge)', href: '/vaulthost/cdn', desc: 'CDN policy plane (beta)', icon: Globe },
-        { label: 'VaultWAF', href: '/vaulthost/waf', desc: 'WAF policy plane (beta)', icon: ShieldCheck },
+        { label: 'VaultCDN', href: '/vaulthost/cdn', desc: 'Cache and edge delivery', icon: Globe },
+        { label: 'VaultWAF', href: '/vaulthost/waf', desc: 'Application firewall', icon: ShieldCheck },
         { label: 'DNS', href: '/vaulthost/dns', desc: 'Authoritative DNS zones', icon: Network },
         { label: 'DDoS Protection', href: '/vaulthost/ddos', desc: 'Posture, no invented capacity', icon: ShieldCheck },
         { label: 'Load Balancer', href: '/vaulthost/load-balancer', desc: 'Traffic in front of workloads', icon: Network },
@@ -110,7 +110,7 @@ export const VAULTHOST_MENU: NavMenu = {
     {
       heading: 'AI Platform',
       items: [
-        { label: 'AI Gateway', href: '/vaulthost/ai-gateway', desc: 'LiteLLM proxy, paid entitlement', icon: Brain },
+        { label: 'AI Gateway', href: '/vaulthost/ai-gateway', desc: 'Multi-model API gateway', icon: Brain },
         { label: 'AI Inference', href: '/vaulthost/inference', desc: 'Endpoints behind the gateway', icon: Cpu },
         { label: 'AI Pipelines', href: '/vaulthost/ai-pipelines', desc: 'Visual workflow builder', icon: Bot },
         { label: 'AI Ops', href: '/vaulthost/ai-ops', desc: 'Auto-scaling infra', icon: Zap },
@@ -119,10 +119,10 @@ export const VAULTHOST_MENU: NavMenu = {
     {
       heading: 'Developer & SaaS Tools',
       items: [
-        { label: 'VaultGit (Gitea)', href: '/vaulthost/vaultgit', desc: 'Self-hosted Git & Actions', icon: GitBranch },
-        { label: 'VaultAutomation (n8n)', href: '/vaulthost/vaultautomation', desc: 'Visual workflow canvas', icon: Zap },
-        { label: 'VaultAnalytics', href: '/vaulthost/vaultanalytics', desc: 'Metabase + Plausible', icon: BarChart3 },
-        { label: 'VaultChat (Mattermost)', href: '/vaulthost/vaultchat', desc: 'Enterprise team chat', icon: MessageSquare },
+        { label: 'VaultGit', href: '/vaulthost/vaultgit', desc: 'Self-hosted Git and Actions', icon: GitBranch },
+        { label: 'VaultAutomation', href: '/vaulthost/vaultautomation', desc: 'Visual workflow canvas', icon: Zap },
+        { label: 'VaultAnalytics', href: '/vaulthost/vaultanalytics', desc: 'Product analytics', icon: BarChart3 },
+        { label: 'VaultChat', href: '/vaulthost/vaultchat', desc: 'Team chat', icon: MessageSquare },
         { label: 'Stream (Video)', href: '/vaulthost/stream', desc: 'Upload, transcode, play', icon: Monitor },
         { label: 'Images', href: '/vaulthost/images', desc: 'WebP/AVIF optimization', icon: Eye },
         { label: 'Email Routing', href: '/vaulthost/email-routing', desc: '@yourdomain forwarding', icon: Mail },
@@ -142,7 +142,6 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Knowledge Base', href: '/vaulthost/kb', desc: 'Guides', icon: BookOpen },
         { label: 'SOPs', href: '/sops', desc: 'Operating procedures', icon: FileText },
         { label: 'Manuals', href: '/manuals', desc: 'Product and API manuals', icon: BookOpen },
-        { label: 'Downloads', href: '/vaulthost/downloads', desc: 'SDK and module kits', icon: FileText },
         { label: 'Data Centers', href: '/vaulthost/data-centers', desc: 'Published location posture', icon: MapPin },
         { label: 'Status', href: '/vaulthost/status', desc: 'Live probes', icon: Zap },
         { label: 'Migration', href: '/vaulthost/migration', desc: 'Assisted cutover', icon: RefreshCw },

@@ -13,6 +13,32 @@ type Entry = {
   integratesWith: string[];
 };
 
+function displayName(provider: string, fallback: string): string {
+  const names: Record<string, string> = {
+    coneshare: 'VaultVDR',
+    nextcloud: 'VaultFiles',
+    minio: 'VaultObject',
+    onlyoffice: 'VaultDocs',
+    matrix: 'VaultChat bridge',
+    n8n: 'VaultAutomation',
+    outline: 'VaultWiki',
+  };
+  return names[provider] || fallback;
+}
+
+function displayRole(provider: string, fallback: string): string {
+  const roles: Record<string, string> = {
+    coneshare: 'Virtual data room for deal rooms.',
+    nextcloud: 'Team files for the account.',
+    minio: 'Object storage for collaboration.',
+    onlyoffice: 'Document editing.',
+    matrix: 'Team messaging bridge.',
+    n8n: 'Workflow automation.',
+    outline: 'Internal knowledge.',
+  };
+  return roles[provider] || fallback;
+}
+
 export default function OpensourceStackPage() {
   const [catalog, setCatalog] = useState<Entry[]>([]);
   const [connectors, setConnectors] = useState<
@@ -34,15 +60,12 @@ export default function OpensourceStackPage() {
       <div>
         <h1 className="text-xl font-semibold">Open-source stack</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Self-hosted OSS weaponized for VaultHost: ConeShare VDR, Nextcloud, MinIO, OnlyOffice,
-          Matrix, n8n. Wired into deal rooms and connectors — not marketing fluff.
+          VaultHost collaboration tools for deal rooms, files, and connected services.
         </p>
         <p className="text-xs mt-2">
           <Link href="/portal/deal-room" className="text-signal underline">
             Deal rooms
           </Link>
-          {' · '}
-          Deploy overlay: <code className="text-[10px]">docker-compose.oss.yml</code>
         </p>
       </div>
 
@@ -50,19 +73,10 @@ export default function OpensourceStackPage() {
         {catalog.map((e) => (
           <li key={e.provider} className="rounded-xl border border-border p-4">
             <div className="flex justify-between gap-2">
-              <h2 className="font-medium">{e.name}</h2>
+              <h2 className="font-medium">{displayName(e.provider, e.name)}</h2>
               <span className="text-[10px] uppercase text-muted-foreground">{e.status}</span>
             </div>
-            <p className="text-sm text-muted-foreground mt-1">{e.role}</p>
-            <p className="text-xs mt-2">
-              {e.license} ·{' '}
-              <a href={e.upstream} className="text-signal underline" target="_blank" rel="noreferrer">
-                upstream
-              </a>
-            </p>
-            <p className="text-[10px] text-muted-foreground mt-1">
-              Integrates: {e.integratesWith.join(', ')}
-            </p>
+            <p className="text-sm text-muted-foreground mt-1">{displayRole(e.provider, e.role)}</p>
           </li>
         ))}
       </ul>

@@ -13,7 +13,7 @@ const MODELS = [
 
 const PRESETS = [
   'Generate an edge middleware auth rule in TypeScript',
-  'Summarize the differences between AWS S3 and VaultR2 egress pricing',
+  'Summarize VaultHost object storage pricing',
   'Write a Python function to compute cosine similarity for vector embeddings',
 ];
 
@@ -75,7 +75,7 @@ export function AIGatewayTester() {
           <div>
             <h3 className="text-sm font-semibold text-text-primary-v4">VaultAI Gateway Simulator</h3>
             <p className="text-xs text-text-muted-v4">
-              Client-side demo only — does not call LiteLLM or bill tokens. Use the portal playground for real completions.
+              Client-side demo only — does not call the live gateway or bill tokens. Use the portal playground for real completions.
             </p>
           </div>
         </div>

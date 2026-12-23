@@ -18,7 +18,7 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal/cloud/cdn', label: 'VaultCDN', group: 'cloud', appId: 'cdn' },
   { href: '/portal/cloud/waf', label: 'VaultWAF', group: 'cloud', appId: 'waf' },
   { href: '/portal/cloud/onion', label: 'Onion hosting', group: 'cloud', appId: 'onion' },
-  { href: '/portal/cloud/storage', label: 'VaultR2 Storage', group: 'cloud', appId: 'cloud' },
+  { href: '/portal/cloud/storage', label: 'Object Storage', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/database', label: 'Managed DB', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/dns', label: 'Managed DNS', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/ai', label: 'VaultAI Gateway', group: 'cloud', appId: 'ai' },

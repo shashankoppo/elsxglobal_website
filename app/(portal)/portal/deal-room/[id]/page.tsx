@@ -123,10 +123,9 @@ export default function DealRoomDetailPage() {
           </div>
 
           <section className="space-y-2 rounded-xl border border-border p-4">
-            <h2 className="font-medium">ConeShare / OSS VDR</h2>
+            <h2 className="font-medium">VaultVDR</h2>
             <p className="text-xs text-muted-foreground">
-              Binds this room to self-hosted ConeShare (watermarks, NDA gates, page analytics).
-              Requires CONESHARE_BASE_URL or an admin oss_integrations row.
+              Turn on watermarked viewing, NDA gates, and page analytics for this room.
             </p>
             {ossBindings.map((b) => (
               <div key={String(b.id)} className="text-sm space-y-1">
@@ -147,7 +146,7 @@ export default function DealRoomDetailPage() {
                     rel="noreferrer"
                     className="text-signal underline text-xs"
                   >
-                    Open ConeShare
+                    Open VaultVDR
                   </a>
                 ) : null}
               </div>
@@ -157,7 +156,7 @@ export default function DealRoomDetailPage() {
               onClick={() => void post('bind_oss', { provider: 'coneshare' })}
               className="rounded bg-signal text-black px-3 py-1.5 text-sm font-semibold"
             >
-              Bind ConeShare dataroom
+              Enable VaultVDR
             </button>
           </section>
 

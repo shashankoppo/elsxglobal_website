@@ -163,8 +163,7 @@ export default function AIGatewayPortalPage() {
             <Bot className="h-6 w-6 text-signal" /> AI gateway
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5 max-w-2xl">
-            Paid beta control plane in front of LiteLLM. Completions only when the proxy is configured.
-            No fabricated cache hit rates or spend charts.
+            Paid beta control plane for VaultAI Gateway. Completions run when the gateway is configured.
           </p>
         </div>
         <div className="flex gap-2">
@@ -208,7 +207,7 @@ export default function AIGatewayPortalPage() {
             <PanelCard className="p-4">
               <span className="text-xs text-text-muted-v4">Proxy</span>
               <p className="text-2xl font-bold font-mono mt-1">{live ? 'Up' : 'Down'}</p>
-              <span className="text-[11px] text-text-muted-v4">From live LiteLLM /models</span>
+              <span className="text-[11px] text-text-muted-v4">Live gateway status</span>
             </PanelCard>
             <PanelCard className="p-4">
               <span className="text-xs text-text-muted-v4">Models listed</span>
@@ -265,7 +264,7 @@ export default function AIGatewayPortalPage() {
               <Link href="/portal/profile" className="text-signal underline">
                 Profile API keys
               </Link>{' '}
-              (platform API keys; LiteLLM virtual keys provisioned on AI plan fulfillment when proxy is configured)
+              (platform API keys; gateway keys are issued when an AI plan is fulfilled)
             </p>
           </div>
           {statusError && <p className="text-sm text-red-400">{statusError}</p>}

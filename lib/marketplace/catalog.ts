@@ -27,7 +27,7 @@ export const FIRST_PARTY_LISTINGS: readonly FirstPartyListingSeed[] = [
     slug: 'vaultanalytics',
     name: 'VaultAnalytics',
     tagline: 'First-party product analytics',
-    description: 'Site analytics with write keys. Not Mixpanel. Portal → Analytics.',
+    description: 'First-party site analytics with write keys. Manage sites from Portal → Analytics.',
     category: 'analytics',
     maturity: 'ga',
     pricing_model: 'paid_plan',
@@ -39,8 +39,8 @@ export const FIRST_PARTY_LISTINGS: readonly FirstPartyListingSeed[] = [
   {
     slug: 'vaultai-gateway',
     name: 'VaultAI Gateway',
-    tagline: 'LiteLLM proxy with paid entitlement',
-    description: 'Routes to configured models only. No synthetic completions.',
+    tagline: 'Multi-model API with paid entitlement',
+    description: 'VaultAI Gateway routes the models configured on your account.',
     category: 'ai',
     maturity: 'ga',
     pricing_model: 'paid_plan',
@@ -52,8 +52,8 @@ export const FIRST_PARTY_LISTINGS: readonly FirstPartyListingSeed[] = [
   {
     slug: 'daily-backup-retainer',
     name: 'Daily Backup Retainer',
-    tagline: 'Customer-visible backup SKU',
-    description: 'Separate from platform pg_dump. Fulfilled manually until backup adapter is live.',
+    tagline: 'Daily backup for your VaultHost services',
+    description: 'A daily backup retainer for the services named on your account. Scope is confirmed with support.',
     category: 'backup',
     maturity: 'ga',
     pricing_model: 'paid_plan',
@@ -67,7 +67,7 @@ export const FIRST_PARTY_LISTINGS: readonly FirstPartyListingSeed[] = [
     name: 'VaultCDN Control',
     tagline: 'CDN policy plane (beta)',
     description:
-      'Creates edge_cdn_policies. Push to a live CDN adapter is manual/partner until connector status=real.',
+      'Manage VaultCDN cache policy from the portal. Coverage is confirmed for your account at onboarding.',
     category: 'edge',
     maturity: 'beta',
     pricing_model: 'paid_plan',
@@ -81,7 +81,7 @@ export const FIRST_PARTY_LISTINGS: readonly FirstPartyListingSeed[] = [
     name: 'VaultWAF Control',
     tagline: 'WAF policy plane (beta)',
     description:
-      'OWASP-core ruleset metadata + detect/block mode. Not a global scrubbing network until edge adapter is online.',
+      'Write detect or block policy for VaultWAF. Live enforcement is confirmed for the domains you name.',
     category: 'security',
     maturity: 'beta',
     pricing_model: 'paid_plan',
@@ -117,10 +117,10 @@ export const FIRST_PARTY_LISTINGS: readonly FirstPartyListingSeed[] = [
   },
   {
     slug: 'coneshare-vdr',
-    name: 'ConeShare VDR',
-    tagline: 'Self-hosted virtual data room',
+    name: 'VaultVDR',
+    tagline: 'Virtual data room',
     description:
-      'MIT DocSend alternative. Bind from /portal/deal-room. Watermarks, NDA gates, page analytics via webhook.',
+      'Watermarked viewing, NDA gates, and page analytics for VaultHost deal rooms.',
     category: 'security',
     maturity: 'beta',
     pricing_model: 'paid_plan',

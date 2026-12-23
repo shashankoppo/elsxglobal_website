@@ -10,7 +10,7 @@ import { ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
 
 const CLOUD_SERVICES = [
   { id: 'workers', title: 'Edge Workers', desc: 'Serverless V8 isolates at the edge.', icon: Zap, href: '/portal/cloud/workers', api: '/api/cloud/workers', listKey: 'workers', badge: 'Compute' },
-  { id: 'storage', title: 'VaultR2 Storage', desc: 'S3-compatible object storage.', icon: HardDrive, href: '/portal/cloud/storage', api: '/api/cloud/storage', listKey: 'buckets', badge: 'Storage' },
+  { id: 'storage', title: 'Object Storage', desc: 'S3-compatible object storage.', icon: HardDrive, href: '/portal/cloud/storage', api: '/api/cloud/storage', listKey: 'buckets', badge: 'Storage' },
   { id: 'database', title: 'Managed / Edge SQL', desc: 'Managed databases for your workloads.', icon: Database, href: '/portal/cloud/database', api: '/api/cloud/managed-db', listKey: 'databases', badge: 'Database' },
   { id: 'dns', title: 'Managed DNS', desc: 'Authoritative DNS zones and records.', icon: Globe, href: '/portal/cloud/dns', api: '/api/cloud/dns', listKey: 'records', badge: 'Network' },
   { id: 'ai', title: 'VaultAI Gateway', desc: 'Unified AI provider routing.', icon: Bot, href: '/portal/cloud/ai', api: '/api/cloud/ai-gateway', listKey: 'providers', badge: 'AI' },

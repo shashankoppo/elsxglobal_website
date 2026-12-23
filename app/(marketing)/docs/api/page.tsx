@@ -194,7 +194,7 @@ records = requests.get("https://api.elsxglobal.com/v1/api/cloud/dns?zone=vaultho
     path: '/api/cloud/workers',
     tag: 'Edge Compute',
     title: 'Deploy Edge Worker (V8 Isolate)',
-    description: 'Deploys a serverless function across regional global PoPs in <30 seconds. Zero cold starts, multi-language WASM support, and native VaultKV / VaultR2 bindings.',
+    description: 'Creates a VaultWorkers namespace on the account. Bind VaultKV and object storage from the portal after the plan is active.',
     riskTier: 2,
     headers: {
       'Authorization': 'Bearer vh_live_9f83a8b27c1094ea',

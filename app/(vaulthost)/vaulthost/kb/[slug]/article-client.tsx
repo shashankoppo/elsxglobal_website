@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import { KB_ARTICLES } from '../kb-data';
+import { isStaffKbArticle, listPublicKbArticles } from '../kb-data';
 import { stepsForSlug } from '@/lib/content/kb-steps';
 import {
   Clock,
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 
 export function ArticleClient({ slug }: { slug: string }) {
-  const article = KB_ARTICLES.find((a) => a.slug === slug);
+  const article = isStaffKbArticle(slug) ? undefined : listPublicKbArticles().find((a) => a.slug === slug);
 
   if (!article) {
     return (
@@ -50,11 +50,12 @@ export function ArticleClient({ slug }: { slug: string }) {
   }
 
   // Related articles (3 from same category, excluding current)
-  const related = KB_ARTICLES
+  const publicArticles = listPublicKbArticles();
+  const related = publicArticles
     .filter((a) => a.category === article.category && a.slug !== article.slug)
     .slice(0, 3);
   if (related.length < 3) {
-    const extra = KB_ARTICLES.filter((a) => a.slug !== article.slug && !related.includes(a)).slice(0, 3 - related.length);
+    const extra = publicArticles.filter((a) => a.slug !== article.slug && !related.includes(a)).slice(0, 3 - related.length);
     related.push(...extra);
   }
 

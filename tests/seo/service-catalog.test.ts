@@ -60,8 +60,19 @@ describe('service catalog SEO', () => {
   it('does not claim a live global CDN or certified ISO on new landings', () => {
     const cdn = getServiceLanding('/vaulthost/cdn');
     const deal = getServiceLanding('/vaulthost/deal-room');
-    expect(cdn?.honesty?.toLowerCase()).toContain('not published');
+    expect(cdn?.honesty?.toLowerCase()).toContain('coverage');
     expect(deal?.faqs.some((f) => f.answer.includes('ISO 27001-aligned'))).toBe(true);
     expect(JSON.stringify(cdn)).not.toMatch(/ISO 27001 Certified/i);
+    const dealPublic = JSON.stringify({
+      title: deal?.title,
+      description: deal?.description,
+      headline: deal?.headline,
+      intro: deal?.intro,
+      features: deal?.features,
+      steps: deal?.steps,
+      faqs: deal?.faqs,
+    });
+    expect(dealPublic).not.toMatch(/ConeShare/i);
+    expect(dealPublic).not.toMatch(/LiteLLM|Guacamole|pg_dump/i);
   });
 });

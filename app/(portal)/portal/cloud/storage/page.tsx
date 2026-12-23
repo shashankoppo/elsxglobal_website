@@ -243,10 +243,10 @@ export default function StorageManagementPage() {
           <div className="flex items-center gap-2">
             <span className="text-xs text-signal font-mono">VaultHost Cloud</span>
             <span className="text-text-muted-v4 text-xs">/</span>
-            <span className="text-xs text-text-primary-v4 font-medium">VaultR2 Object Storage</span>
+            <span className="text-xs text-text-primary-v4 font-medium">Object Storage</span>
           </div>
           <h1 className="text-2xl font-bold text-text-primary-v4 mt-1 flex items-center gap-2.5">
-            <HardDrive className="h-6 w-6 text-signal" /> VaultR2 Object Storage
+            <HardDrive className="h-6 w-6 text-signal" /> Object Storage
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5">
             S3-compatible object storage namespaces for your account. Endpoint appears when configured.
@@ -500,7 +500,7 @@ export default function StorageManagementPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="v4-panel max-w-md w-full p-6 rounded-3xl border border-signal/40 bg-ink-surface shadow-2xl">
             <h3 className="text-lg font-bold text-text-primary-v4 flex items-center gap-2">
-              <HardDrive className="h-5 w-5 text-signal" /> Create VaultR2 Storage Bucket
+              <HardDrive className="h-5 w-5 text-signal" /> Create storage bucket
             </h3>
             <p className="text-xs text-text-secondary-v4 mt-1 leading-relaxed">
               Create an S3-compatible namespace row in your account. Replication and egress claims stay off until the adapter is live.

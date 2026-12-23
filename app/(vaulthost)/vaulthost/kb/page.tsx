@@ -30,21 +30,21 @@ import {
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import { KB_ARTICLES } from './kb-data';
+import { listPublicKbArticles } from './kb-data';
 
 const CATEGORIES = [
   { id: 'all', label: 'All Guides', icon: FolderKanban, desc: 'Complete knowledge catalog' },
-  { id: 'getting-started', label: 'Getting Started & Migration', icon: BookOpen, desc: 'Quickstarts, DNS cutover, Next.js, and Terraform' },
-  { id: 'edge-compute', label: 'Edge Compute & Workers', icon: Cpu, desc: 'V8 isolates, VaultKV, D1 SQLite, and streaming APIs' },
-  { id: 'ai-gateway', label: 'AI Gateway & LLMs', icon: BrainCircuit, desc: 'OpenAI proxy, semantic caching, and model failovers' },
-  { id: 'security', label: 'Security & Zero Trust', icon: ShieldCheck, desc: 'WireGuard tunnels, WAF rules, and Post-Quantum TLS' },
-  { id: 'storage', label: 'Storage & Databases', icon: Database, desc: 'VaultR2 S3 API, D1 SQLite, and Vectorize indexes' },
+  { id: 'getting-started', label: 'Getting Started & Migration', icon: BookOpen, desc: 'Account, checkout, DNS, and first services' },
+  { id: 'edge-compute', label: 'Edge Compute & Workers', icon: Cpu, desc: 'Workers, VaultKV, Edge SQL, and queues' },
+  { id: 'ai-gateway', label: 'AI Gateway & LLMs', icon: BrainCircuit, desc: 'VaultAI Gateway, keys, and model routing' },
+  { id: 'security', label: 'Security & Zero Trust', icon: ShieldCheck, desc: 'VaultTunnel, VaultWAF, and access controls' },
+  { id: 'storage', label: 'Storage & Databases', icon: Database, desc: 'Object storage, managed databases, and vectors' },
   { id: 'billing', label: 'Billing & Account', icon: Receipt, desc: 'GST invoices, budget alerts, and team RBAC permissions' },
 ];
 
-const POPULAR_TAGS = ['Workers', 'DNS', 'S3 API', 'Tunnel', 'Post-Quantum', 'Billing', 'Next.js', 'D1 SQLite'];
+const POPULAR_TAGS = ['Workers', 'DNS', 'S3 API', 'Tunnel', 'Billing', 'Next.js', 'Edge SQL'];
 
-const GUIDES = KB_ARTICLES;
+const GUIDES = listPublicKbArticles();
 
 export default function KnowledgeBasePage() {
   const [activeCategory, setActiveCategory] = useState<string>('all');

@@ -73,9 +73,9 @@ export default function ServiceConsolePage() {
   if (error || !payload?.url) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 space-y-4">
-        <h1 className="text-2xl font-semibold">Guacamole</h1>
+        <h1 className="text-2xl font-semibold">Browser console</h1>
         <p className="text-sm text-muted-foreground">
-          {error || payload?.reason || 'This server does not have a Guacamole session yet.'}
+          {error || payload?.reason || 'This server does not have a browser console session yet.'}
         </p>
         <Link href={`/portal/service/${serviceId}`} className="text-sm text-signal hover:underline">
           Back to service
@@ -96,8 +96,8 @@ export default function ServiceConsolePage() {
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
           <Monitor className="h-4 w-4 text-sky-300" />
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-white truncate">Guacamole · {payload.serviceName || 'Server console'}</p>
-            <p className="text-[11px] text-slate-400 truncate">lab.elsxglobal.com/guacamole{payload.osTemplate ? ` · ${payload.osTemplate}` : ''}</p>
+            <p className="text-sm font-semibold text-white truncate">Console · {payload.serviceName || 'Server console'}</p>
+            <p className="text-[11px] text-slate-400 truncate">Browser console{payload.osTemplate ? ` · ${payload.osTemplate}` : ''}</p>
           </div>
         </div>
         <a
@@ -112,9 +112,9 @@ export default function ServiceConsolePage() {
 
       <div className="grid lg:grid-cols-[280px_1fr] flex-1 min-h-0">
         <aside className="border-b lg:border-b-0 lg:border-r border-white/10 p-4 space-y-3 text-xs text-slate-300">
-          <Field label="Guacamole login" value={payload.login || 'Not saved'} onCopy={payload.login ? () => copy(payload.login || '', 'login') : undefined} copied={copied === 'login'} />
+          <Field label="Console login" value={payload.login || 'Not saved'} onCopy={payload.login ? () => copy(payload.login || '', 'login') : undefined} copied={copied === 'login'} />
           <div className="rounded-lg border border-white/10 bg-black/30 p-3">
-            <p className="text-[10px] uppercase tracking-wider text-slate-500">Guacamole password</p>
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">Console password</p>
             <div className="mt-1 flex items-center justify-between gap-2">
               <p className="font-mono text-sm text-white break-all">{payload.password ? (showPassword ? payload.password : '••••••••') : 'Not saved'}</p>
               {payload.password && (
@@ -145,7 +145,7 @@ export default function ServiceConsolePage() {
           </Link>
         </aside>
         <iframe
-          title="Guacamole console"
+          title="Browser console"
           src={payload.url}
           className="w-full min-h-[70vh] lg:min-h-full bg-black border-0"
           allow="clipboard-read; clipboard-write; fullscreen"

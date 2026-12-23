@@ -431,7 +431,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
 
   database: {
     productId: 'database',
-    productName: 'VaultD1 Database',
+    productName: 'Edge SQL Database',
     tagline: 'Serverless distributed SQL database replicated at the edge with zero cold starts.',
     billingNote: 'Storage and read/write bandwidth bundled together',
     vsCompetitors: [

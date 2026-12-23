@@ -53,7 +53,7 @@ export function R2BucketExplorer() {
             <HardDrive className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-text-primary-v4">VaultR2 Interactive Storage Explorer</h3>
+            <h3 className="text-sm font-semibold text-text-primary-v4">Object Storage explorer</h3>
             <p className="text-xs text-text-muted-v4">S3 API Compatible • Distributed Worldwide • Absolutely 0 Egress Fees</p>
           </div>
         </div>
@@ -148,7 +148,7 @@ export function R2BucketExplorer() {
               Zero-Egress Cost Calculator
             </h4>
             <p className="text-xs text-text-secondary-v4 leading-relaxed">
-              AWS S3 charges $0.09 per GB to download or stream your data. On VaultR2, egress bandwidth is 100% FREE.
+              VaultHost object storage is billed for capacity. Transfer inside the VaultHost network does not add a surprise egress invoice.
             </p>
 
             <div className="mt-4 p-4 rounded-2xl bg-ink border border-hairline space-y-3">
@@ -171,7 +171,7 @@ export function R2BucketExplorer() {
                   <span className="text-base font-bold text-red-400 font-mono">${Number(awsCost).toLocaleString()}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-signal/10 border border-signal/30">
-                  <span className="text-[10px] text-signal font-semibold block">VaultR2 Egress</span>
+                  <span className="text-[10px] text-signal font-semibold block">VaultHost egress</span>
                   <span className="text-base font-bold text-good font-mono">$0.00 / FREE</span>
                 </div>
               </div>
@@ -179,7 +179,7 @@ export function R2BucketExplorer() {
 
             <div className="mt-3 p-3 rounded-xl bg-good/10 border border-good/20 text-center">
               <p className="text-xs font-semibold text-good">
-                You save ${Number(awsCost).toLocaleString()} / month with VaultR2
+                You save ${Number(awsCost).toLocaleString()} / month with VaultHost storage
               </p>
             </div>
           </div>

@@ -182,7 +182,7 @@ export async function buildDownloadArtifact(
           '## Ready path',
           `1. Staff enable the app in Admin → Platform apps (registry id \`${app.id}\`).`,
           app.manageHref ? `2. Open ${app.manageHref} in the portal.` : '2. Open Portal → Manage apps.',
-          '3. Download this pack any time from /portal/downloads or /vaulthost/downloads.',
+          '3. Download this pack any time from /portal/downloads.',
           '',
           'This pack is a first-party module kit (manifest + install notes). Enabling an app grants product access on this platform. It does not SSH-install software onto a customer VPS — that path is Portal → Queue panel stack.',
           '',

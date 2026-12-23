@@ -25,7 +25,7 @@ import {
 
 export default function VaultAutomationPage() {
   const integrations = [
-    'Gmail', 'Slack', 'WhatsApp Business', 'Razorpay', 'Supabase', 'MySQL',
+    'Gmail', 'Slack', 'WhatsApp Business', 'Razorpay', 'VaultBase', 'MySQL',
     'PostgreSQL', 'HTTP Requests', 'Telegram', 'Google Sheets', 'Notion',
     'Jira', 'GitHub', 'Stripe', 'Salesforce'
   ];
@@ -39,7 +39,7 @@ export default function VaultAutomationPage() {
             Automate Everything. <span className="text-signal">No Code Required.</span>
           </>
         }
-        description="Managed n8n — connect 400+ apps, build workflows visually, and automate your business processes. Zapier-like power, self-hosted for compliance."
+        description="VaultAutomation connects your apps, builds workflows visually, and runs them on VaultHost."
       />
 
       {/* 1. Stats Bar */}
@@ -129,7 +129,7 @@ export default function VaultAutomationPage() {
                 <Mail className="w-8 h-8 text-signal mb-4" />
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Form → Database + Email</h3>
                 <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Save customer responses directly into PostgreSQL/Supabase and dispatch rich branded confirmation emails.
+                  Save customer responses directly into VaultBase and dispatch rich branded confirmation emails.
                 </p>
               </PanelCard>
             </ScrollReveal>
@@ -174,7 +174,7 @@ export default function VaultAutomationPage() {
             <div className="text-center mb-12">
               <h2 className="v4-display text-text-primary-v4 mb-4">Why Pay 4x More for Zapier or Make?</h2>
               <p className="text-text-secondary-v4 max-w-2xl mx-auto">
-                No task quotas that cut off your business in the middle of a sale. Full sovereignty with self-hosted n8n.
+                No task quotas that cut off your business in the middle of a sale. Workflows stay on VaultHost.
               </p>
             </div>
           </ScrollReveal>
@@ -192,7 +192,7 @@ export default function VaultAutomationPage() {
                 </thead>
                 <tbody className="divide-y divide-hairline">
                   <tr className="bg-signal/5">
-                    <td className="py-4 px-6 font-bold text-signal">VaultAutomation (Managed n8n)</td>
+                    <td className="py-4 px-6 font-bold text-signal">VaultAutomation</td>
                     <td className="py-4 px-6 font-semibold text-text-primary-v4">₹999 /mo</td>
                     <td className="py-4 px-6 text-signal font-medium">100,000 Executions / mo</td>
                     <td className="py-4 px-6 text-text-primary-v4">100% India (DPDP Compliant)</td>
@@ -245,7 +245,7 @@ export default function VaultAutomationPage() {
                     <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 1,000 workflow executions / mo
                   </li>
                   <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 400+ native n8n community nodes
+                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 400+ native workflow nodes
                   </li>
                   <li className="flex items-center text-text-secondary-v4">
                     <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Webhook triggers &amp; test debugger
@@ -319,7 +319,7 @@ export default function VaultAutomationPage() {
                     <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Dedicated IP &amp; custom domain SSL
                   </li>
                   <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 99.99% SLA with engineer consultation
+                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 99.9% SLA with engineer consultation
                   </li>
                 </ul>
               </div>

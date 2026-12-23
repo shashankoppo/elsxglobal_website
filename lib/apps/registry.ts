@@ -113,7 +113,7 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
   {
     id: 'ai',
     name: 'VaultAI Gateway',
-    description: 'LiteLLM proxy control plane (beta)',
+    description: 'VaultAI Gateway control plane (beta)',
     category: 'cloud',
     maturity: 'beta',
     defaultEnabled: true,
@@ -156,7 +156,7 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
   {
     id: 'opensource',
     name: 'OSS stack',
-    description: 'ConeShare, Nextcloud, MinIO integrations',
+    description: 'VaultHost collaboration connectors',
     category: 'collaboration',
     maturity: 'beta',
     defaultEnabled: true,
@@ -196,7 +196,7 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
   {
     id: 'vdr',
     name: 'VaultVDR',
-    description: 'ConeShare-backed virtual data room entitlement',
+    description: 'VaultVDR virtual data room entitlement',
     category: 'security',
     maturity: 'beta',
     defaultEnabled: true,

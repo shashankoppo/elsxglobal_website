@@ -96,7 +96,7 @@ export const SOP_REGISTRY: readonly SopDefinition[] = [
     riskTier: 1,
     status: 'published',
     summary:
-      'Save brand kit; link customer; customer portal chrome resolves via /api/portal/brand. Not MoR / custom domain.',
+      'Save your brand kit, link the customer, and they see your logo and colors in the portal. Custom domain checkout is a separate agreement.',
     kbSlug: 'reseller-brand-portal-chrome',
     targetService: 'reseller',
     sortOrder: 22,
@@ -134,7 +134,7 @@ export const SOP_REGISTRY: readonly SopDefinition[] = [
     riskTier: 1,
     status: 'published',
     summary:
-      'Portal Modules → Enable module upserts marketplace_installs. Not a package download; not One-click SSH stacks.',
+      'Open Portal → Modules and enable the listing on your account. Paid modules need the matching plan first.',
     kbSlug: 'marketplace-enable-modules',
     targetService: 'marketplace',
     sortOrder: 35,
@@ -265,13 +265,13 @@ export const SOP_REGISTRY: readonly SopDefinition[] = [
     audience: 'customer',
     riskTier: 0,
     status: 'published',
-    summary: 'Open paid service credentials and Guacamole console.',
+    summary: 'Open paid service credentials and the browser console.',
     kbSlug: 'access-your-vps',
     sortOrder: 70,
     steps: [
       { order: 1, title: 'Sign in', body: 'Use the same email that paid at /portal.' },
       { order: 2, title: 'Open service', body: 'Portal → Services. Wait until staff saved IP/user/console if manual mode.' },
-      { order: 3, title: 'Console', body: 'Use lab.elsxglobal.com/guacamole link from the service page.' },
+      { order: 3, title: 'Console', body: 'Open the browser console from the service page.' },
     ],
   },
   {
@@ -359,7 +359,7 @@ export const SOP_REGISTRY: readonly SopDefinition[] = [
     audience: 'reseller',
     riskTier: 1,
     status: 'published',
-    summary: 'Mint scoped keys; always send Idempotency-Key on mutations.',
+    summary: 'Create scoped reseller API keys and set spend caps before automating orders.',
     kbSlug: 'reseller-api-keys',
     targetService: 'reseller',
     sortOrder: 80,

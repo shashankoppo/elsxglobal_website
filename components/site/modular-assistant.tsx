@@ -192,7 +192,7 @@ async function streamAssistantChat(input: {
 export function ModularAssistant({
   persona,
   title,
-  subtitle = 'Multi-agent · LiteLLM · tools',
+  subtitle = 'Multi-agent · tools',
   greeting,
   suggested = [],
   hideOnPrefixes = [],

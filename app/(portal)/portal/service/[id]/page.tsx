@@ -557,7 +557,7 @@ runcmd:
               href={`/portal/service/${serviceId}/console`}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
             >
-              Open Guacamole <Terminal className="h-4 w-4" />
+              Open browser console <Terminal className="h-4 w-4" />
             </Link>
             {service.web_console_url && (
               <a
@@ -615,7 +615,7 @@ runcmd:
           </div>
 
           <div>
-            <p className="text-[11px] text-text-muted-v4 uppercase tracking-wider font-semibold mb-1">Guacamole login</p>
+            <p className="text-[11px] text-text-muted-v4 uppercase tracking-wider font-semibold mb-1">Console login</p>
             <div className="flex items-center gap-2">
               <p className="font-mono text-sm text-text-primary-v4 break-all">{access.login || 'Not saved'}</p>
               {access.login && (
@@ -633,7 +633,7 @@ runcmd:
           </div>
 
           <div>
-            <p className="text-[11px] text-text-muted-v4 uppercase tracking-wider font-semibold mb-1">Guacamole password</p>
+            <p className="text-[11px] text-text-muted-v4 uppercase tracking-wider font-semibold mb-1">Console password</p>
             <div className="flex items-center gap-2">
               <p className="font-mono text-sm text-text-primary-v4">
                 {consolePassword ? (showPassword ? consolePassword : '••••••••') : 'Not saved'}

@@ -58,7 +58,7 @@ export async function provisionAiCustomerKey(opts: {
       void notifyBillingEvent({
         userId: opts.userId,
         title: 'AI gateway key ready',
-        message: `LiteLLM virtual key provisioned (${hint}). Retrieve from your LiteLLM admin if delivery mail is enabled.`,
+        message: `VaultAI Gateway key provisioned (${hint}). Retrieve it from the portal if delivery mail is enabled.`,
         href: '/portal/cloud/ai',
         relatedId: opts.serviceId,
         severity: 'success',

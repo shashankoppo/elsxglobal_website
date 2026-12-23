@@ -62,7 +62,7 @@ export default function AdminAppsPage() {
           <a href="/admin/sync/" className="text-signal underline self-center">
             Catalog sync
           </a>
-          <a href="/vaulthost/downloads/" className="text-signal underline self-center">
+          <a href="/portal/downloads/" className="text-signal underline self-center">
             Download packs
           </a>
         </div>

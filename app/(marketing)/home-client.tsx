@@ -464,10 +464,10 @@ function AISection() {
 ═══════════════════════════════════════════════ */
 const VAULT = [
   { icon: Zap,          title: 'VaultWorkers',   desc: `Edge compute in <5ms · ${C_EDGE} PoPs`,          href: '/vaulthost/workers',    accent: '#60a5fa' },
-  { icon: Database,     title: 'VaultR2',        desc: 'Zero-egress S3 · 11-nines durability',      href: '/vaulthost/storage',    accent: '#34d399' },
+  { icon: Database,     title: 'Object Storage', desc: 'S3-compatible storage on VaultHost',      href: '/vaulthost/storage',    accent: '#34d399' },
   { icon: BrainCircuit, title: 'VaultAI',        desc: '15+ AI providers · 60% cost reduction',     href: '/vaulthost/ai-gateway', accent: '#a78bfa' },
   { icon: Network,      title: 'VaultDNS',       desc: '<11ms anycast · DNSSEC · 100% SLA',         href: '/vaulthost/dns',        accent: '#fbbf24' },
-  { icon: Server,       title: 'VaultD1',        desc: 'Serverless SQLite at the global edge',      href: '/vaulthost/database',   accent: '#4ade80' },
+  { icon: Server,       title: 'Edge SQL',       desc: 'Managed SQL for VaultHost applications',      href: '/vaulthost/database',   accent: '#4ade80' },
   { icon: Lock,         title: 'Zero Trust',     desc: 'Identity-aware access · replace VPN',       href: '/vaulthost/zero-trust', accent: '#f87171' },
 ];
 

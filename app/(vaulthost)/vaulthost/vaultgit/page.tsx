@@ -31,7 +31,7 @@ export default function VaultGitPage() {
             Self-Hosted <span className="text-signal">Git</span> — GitHub on Your Terms
           </>
         }
-        description="Managed Gitea instance. Your code stays in India. Git hosting with CI/CD, issue tracking, code review, container registry — all self-hosted, fully managed."
+        description="VaultGit is managed Git hosting on VaultHost. Your code stays in India, with CI/CD, issues, review, and a container registry."
       />
 
       {/* 1. Stats Bar */}
@@ -51,8 +51,8 @@ export default function VaultGitPage() {
               <div className="text-sm text-text-muted-v4">Full Code Review &amp; CI Checks</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-signal mb-1">99.99%</div>
-              <div className="text-sm text-text-muted-v4">Uptime SLA Guaranteed</div>
+              <div className="text-3xl font-bold text-signal mb-1">99.9%</div>
+              <div className="text-sm text-text-muted-v4">Uptime SLA</div>
             </div>
           </div>
         </div>
@@ -176,7 +176,7 @@ export default function VaultGitPage() {
                 <Webhook className="w-8 h-8 text-signal mb-4" />
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Extensible Webhooks</h3>
                 <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Broadcast repository events to Slack, Mattermost, Discord, VaultAutomation (n8n), or custom serverless webhooks.
+                  Broadcast repository events to Slack, Discord, VaultChat, VaultAutomation, or custom serverless webhooks.
                 </p>
               </PanelCard>
             </ScrollReveal>
@@ -238,7 +238,7 @@ export default function VaultGitPage() {
                     <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Unlimited public &amp; private repos
                   </li>
                   <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Built-in Gitea Actions CI/CD
+                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Built-in VaultGit Actions CI/CD
                   </li>
                   <li className="flex items-center text-text-secondary-v4">
                     <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Nightly automated snapshots
@@ -275,7 +275,7 @@ export default function VaultGitPage() {
                     <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Custom domain &amp; SSL included
                   </li>
                   <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Priority support &amp; 99.99% uptime
+                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Priority support &amp; 99.9% uptime
                   </li>
                 </ul>
               </div>

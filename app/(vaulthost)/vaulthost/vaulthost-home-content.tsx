@@ -68,7 +68,7 @@ const PLATFORM_STATS = [
   { value: 'Portal', label: 'After payment', sub: 'The order stays on this login' },
   { value: 'Staff', label: 'Server delivery', sub: 'Hostname, IP, and console are saved' },
   { value: 'SSH', label: 'Once assigned', sub: 'Root login appears on the service page' },
-  { value: 'Console', label: 'Web access', sub: 'Guacamole at lab.elsxglobal.com' },
+  { value: 'Console', label: 'Web access', sub: 'Browser console on the service page' },
   { value: 'Support', label: 'People', sub: CONTACT.email.support },
 ];
 
@@ -133,7 +133,7 @@ const PRODUCT_CATEGORIES = [
     tagline: 'Distributed SQLite, S3-compatible storage, key-value, and vector DB',
     products: [
       {
-        title: 'VaultR2 Object Storage',
+        title: 'Object Storage',
         desc: 'S3-compatible object storage with ZERO egress fees. Store petabytes without surprise bandwidth invoices.',
         href: '/vaulthost/storage',
         icon: HardDrive,
@@ -147,7 +147,7 @@ const PRODUCT_CATEGORIES = [
         badge: 'Account KV',
       },
       {
-        title: 'VaultD1 Edge SQL',
+        title: 'Edge SQL',
         desc: 'Serverless SQLite at the edge. Write once, query from every continent. Drizzle & Prisma native.',
         href: '/vaulthost/database',
         icon: Database,
@@ -184,7 +184,7 @@ const PRODUCT_CATEGORIES = [
     products: [
       {
         title: 'VaultDNS',
-        desc: 'DNS records can be stored for the account. Resolution time and an uptime percentage are not published. PowerDNS is used only when it is configured.',
+        desc: 'Authoritative DNS for domains on your VaultHost account. Coverage is confirmed when the zone is delegated.',
         href: '/vaulthost/dns',
         icon: Network,
         badge: 'Not measured',
@@ -383,25 +383,25 @@ const PRODUCT_CATEGORIES = [
     tagline: 'Enterprise-grade managed open-source alternatives for Indian data sovereignty',
     products: [
       {
-        title: 'VaultBase (Managed Supabase)',
-        desc: 'Postgres 16, Auth, Realtime, Storage, and Edge Functions on Indian Tier-IV data centers.',
+        title: 'VaultBase',
+        desc: 'Managed Postgres, auth, realtime, storage, and functions on VaultHost.',
         href: '/vaulthost/managed-supabase',
         icon: Database,
-        badge: 'Supabase PaaS',
+        badge: 'VaultBase',
       },
       {
         title: 'VaultGit',
         desc: 'Self-hosted Git with CI/CD Actions, code review, issues, and container registry. Code stays in India.',
         href: '/vaulthost/vaultgit',
         icon: GitBranch,
-        badge: 'Gitea Git',
+        badge: 'VaultGit',
       },
       {
         title: 'VaultAutomation',
-        desc: 'Managed n8n workflow canvas. Connect 400+ apps visually without code or Zapier price penalties.',
+        desc: 'Visual workflow canvas. Connect the apps you already use without writing glue code.',
         href: '/vaulthost/vaultautomation',
         icon: Workflow,
-        badge: 'Managed n8n',
+        badge: 'VaultAutomation',
       },
       {
         title: 'VaultAnalytics',
@@ -412,10 +412,10 @@ const PRODUCT_CATEGORIES = [
       },
       {
         title: 'VaultChat',
-        desc: 'Enterprise messaging built on Mattermost. Slack-compatible channels and threads with Indian data residency.',
+        desc: 'Team channels and threads with Indian data residency.',
         href: '/vaulthost/vaultchat',
         icon: MessageSquare,
-        badge: 'Mattermost Chat',
+        badge: 'VaultChat',
       },
     ],
   },
@@ -578,7 +578,7 @@ export default function VaultHostHomeContent() {
                 {[
                   ['1. Pay a published plan', 'Checkout is in INR and adds 18% GST. The order is tied to the email you sign in with.'],
                   ['2. Open the portal', 'Dashboard and Services list that order immediately. An address is not invented at payment time.'],
-                  ['3. Staff save the server', 'Hostname, IPv4, SSH user, OS, and the Guacamole link are written on the service.'],
+                  ['3. Staff save the server', 'Hostname, IPv4, SSH user, OS, and the browser console are written on the service.'],
                   ['4. You connect', 'Copy the SSH command from the service page, or open the web console once that URL is saved.'],
                 ].map(([title, body]) => (
                   <li key={title} className="rounded-xl border border-hairline bg-ink p-3">

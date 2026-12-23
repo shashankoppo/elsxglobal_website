@@ -1,14 +1,16 @@
 import type { Metadata } from 'next';
-import { KB_ARTICLES } from '../kb-data';
+import { isStaffKbArticle, KB_ARTICLES, listPublicKbArticles } from '../kb-data';
 import { ArticleClient } from './article-client';
 import { createMetadata } from '@/lib/seo';
 
 export function generateStaticParams() {
-  return KB_ARTICLES.map((article) => ({ slug: article.slug }));
+  return listPublicKbArticles().map((article) => ({ slug: article.slug }));
 }
 
 export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
-  const article = KB_ARTICLES.find((a) => a.slug === params.slug);
+  const article = isStaffKbArticle(params.slug)
+    ? undefined
+    : KB_ARTICLES.find((a) => a.slug === params.slug);
   if (!article) {
     return createMetadata({
       title: 'Article Not Found | VaultHost KB',

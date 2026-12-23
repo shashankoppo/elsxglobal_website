@@ -31,7 +31,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '6 min',
     difficulty: 'Beginner',
     excerpt:
-      'Create an analytics site, store the write key once, POST events to /api/v1/analytics/ingest, and query summaries. Mixpanel is not used — we compete with product analytics vendors.',
+      'Create an analytics site, store the write key once, send events to the ingest API, and query summaries from the portal.',
     tags: ['Analytics', 'API', 'Privacy', 'VaultAnalytics'],
     date: 'Dec 16, 2026',
   },
@@ -43,7 +43,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '5 min',
     difficulty: 'Beginner',
     excerpt:
-      'Use the in-repo TypeScript SDK and OpenAPI. Go/Python/Terraform are not published — do not expect npm packages for those yet.',
+      'Use the VaultHost TypeScript SDK and the public OpenAPI manual. Other language kits are not published yet.',
     tags: ['SDK', 'OpenAPI', 'TypeScript'],
     date: 'Dec 16, 2026',
   },
@@ -97,13 +97,13 @@ export const KB_ARTICLES: KBArticle[] = [
   },
   {
     slug: 'marketplace-enable-modules',
-    title: 'App Store: download kits and enable module entitlements',
+    title: 'Enable VaultHost modules on your account',
     category: 'getting-started',
     categoryLabel: 'Getting Started',
     readTime: '5 min',
     difficulty: 'Beginner',
     excerpt:
-      'Portal → Modules enables a listing for your account. Download kit ships the first-party manifest and INSTALL.md. Maturity badges (GA / Beta / Alpha / Roadmap) are honest; Roadmap cannot be enabled. Paid listings need a matching plan first.',
+      'Open Portal → Modules, buy the matching plan if the listing is paid, then enable it on the account. Roadmap listings stay closed until they ship.',
     tags: ['Marketplace', 'App Store', 'Entitlements', 'Portal'],
     date: 'Dec 20, 2026',
   },
@@ -162,7 +162,7 @@ export const KB_ARTICLES: KBArticle[] = [
     categoryLabel: 'Getting Started',
     readTime: '6 min',
     difficulty: 'Beginner',
-    excerpt: 'After Razorpay says Paid, or after staff accept a proof upload, open the service and use the console at lab.elsxglobal.com/guacamole.',
+    excerpt: 'After Razorpay says Paid, or after staff accept a proof upload, open the service and use the browser console on that page.',
     tags: ['VPS', 'SSH', 'Portal', 'Access'],
     date: 'Dec 11, 2026',
   },
@@ -201,13 +201,13 @@ export const KB_ARTICLES: KBArticle[] = [
   },
   {
     slug: 'vaultr2-s3-compatible-storage',
-    title: 'VaultR2: object storage with an S3-compatible API',
+    title: 'Object storage with an S3-compatible API',
     category: 'storage',
     categoryLabel: 'Storage & Databases',
     readTime: '7 min',
     difficulty: 'Beginner',
     excerpt: 'Purchase storage, create a bucket in the portal, then use the access key with any S3-compatible client against your elsxglobal.com endpoint.',
-    tags: ['VaultR2', 'S3 API', 'Storage'],
+    tags: ['Object Storage', 'S3 API', 'Storage'],
     date: 'Dec 8, 2026',
   },
   {
@@ -234,12 +234,12 @@ export const KB_ARTICLES: KBArticle[] = [
   },
   {
     slug: 'transfer-dns-godaddy',
-    title: 'Save DNS records, then delegate only if PowerDNS is configured',
+    title: 'Save DNS records, then point the domain at VaultDNS',
     category: 'getting-started',
     categoryLabel: 'DNS & Domains',
     readTime: '6 min',
     difficulty: 'Beginner',
-    excerpt: 'Account records are not authoritative until a configured PowerDNS server and your registrar say so.',
+    excerpt: 'Account records become live after VaultDNS is configured for the zone and your registrar delegates the domain.',
     tags: ['DNS', 'Nameservers', 'Anycast', 'Domains'],
     date: 'Oct 20, 2026',
   },
@@ -261,7 +261,7 @@ export const KB_ARTICLES: KBArticle[] = [
     categoryLabel: 'Getting Started',
     readTime: '4 min',
     difficulty: 'Beginner',
-    excerpt: 'Issuance uses Hestia when that panel is configured. An empty certificate list means nothing was issued.',
+    excerpt: 'Request a certificate on a paid service. An empty certificate list means nothing has been issued yet.',
     tags: ['SSL', 'DNS', 'Custom Domain', 'HTTPS'],
     date: 'Oct 25, 2026',
   },
@@ -297,7 +297,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '9 min',
     difficulty: 'Advanced',
     excerpt: 'A database row appears only after a provider records a project. This page does not run SQL.',
-    tags: ['D1 SQLite', 'Database', 'SQL', 'Workers'],
+    tags: ['Edge SQL', 'Database', 'SQL', 'Workers'],
     date: 'Nov 02, 2026',
   },
   {
@@ -446,7 +446,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '5 min',
     difficulty: 'Beginner',
     excerpt: 'Use the key created after the bucket exists. Do not invent a hostname.',
-    tags: ['S3 API', 'VaultR2', 'Storage', 'AWS'],
+    tags: ['S3 API', 'Object Storage', 'Storage', 'AWS'],
     date: 'Nov 09, 2026',
   },
   {
@@ -456,8 +456,8 @@ export const KB_ARTICLES: KBArticle[] = [
     categoryLabel: 'SQL Databases',
     readTime: '8 min',
     difficulty: 'Intermediate',
-    excerpt: 'There is no VaultD1 database to migrate.',
-    tags: ['D1 SQLite', 'Drizzle ORM', 'SQL', 'TypeScript'],
+    excerpt: 'There is no edge SQLite product to migrate.',
+    tags: ['Edge SQL', 'Drizzle ORM', 'SQL', 'TypeScript'],
     date: 'Nov 09, 2026',
   },
   {
@@ -479,7 +479,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '6 min',
     difficulty: 'Beginner',
     excerpt: 'There is no lifecycle screen that expires or archives objects for you.',
-    tags: ['VaultR2', 'Storage', 'Lifecycle', 'S3 API'],
+    tags: ['Object Storage', 'Storage', 'Lifecycle', 'S3 API'],
     date: 'Nov 09, 2026',
   },
   {
@@ -551,3 +551,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Nov 10, 2026',
   },
 ];
+
+const STAFF_KB_SLUGS = new Set([
+  'admin-service-power-ops',
+  'adapter-proxmox-hestia-ptero-cyber',
+  'platform-sops-operating-book',
+  'manual-server-and-console',
+]);
+
+export function isStaffKbArticle(slug: string): boolean {
+  return STAFF_KB_SLUGS.has(slug);
+}
+
+export function listPublicKbArticles(): KBArticle[] {
+  return KB_ARTICLES.filter((article) => !STAFF_KB_SLUGS.has(article.slug));
+}

@@ -12,7 +12,7 @@ export default function VaultD1Page() {
   return (
     <div className="v4-page bg-ink min-h-screen">
       <PageHeroV4 
-        eyebrow="VaultD1"
+        eyebrow="Edge SQL"
         title={<>SQLite at the <span className="text-signal">Global Edge</span></>}
         description="A managed database is created only when a provider records it. This page does not run queries or publish replica counts."
       />
@@ -135,7 +135,7 @@ export default function VaultD1Page() {
               </thead>
               <tbody>
                 <tr className="border-b border-hairline bg-signal/5">
-                  <td className="p-4 text-text-primary-v4 font-semibold flex items-center"><Zap className="w-4 h-4 mr-2 text-signal" /> VaultD1</td>
+                  <td className="p-4 text-text-primary-v4 font-semibold flex items-center"><Zap className="w-4 h-4 mr-2 text-signal" /> Edge SQL</td>
                   <td className="p-4 text-signal font-semibold">Yes (Global)</td>
                   <td className="p-4 text-text-secondary-v4">SQLite</td>
                   <td className="p-4 text-text-secondary-v4">Usage (Reads/Writes)</td>

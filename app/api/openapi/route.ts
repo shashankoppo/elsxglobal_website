@@ -119,7 +119,7 @@ export async function GET() {
       },
       '/api/cloud/storage': {
         get: {
-          summary: 'List S3-compatible VaultR2 buckets and egress metrics',
+          summary: 'List S3-compatible object storage buckets and egress metrics',
           tags: ['Object Storage'],
           responses: {
             '200': { description: 'Buckets with zero-egress cost telemetry' },

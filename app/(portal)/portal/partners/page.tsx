@@ -40,7 +40,7 @@ export default function PortalPartnersPage() {
           </a>
           <span>·</span>
           <a href="/portal/deal-room" className="text-signal underline">
-            Deal rooms (ConeShare VDR)
+            Deal rooms and VaultVDR
           </a>
           <span>·</span>
           <a href="/portal/reseller" className="text-signal underline">

@@ -35,7 +35,7 @@ export default function VaultChatPage() {
             Team Chat. <span className="text-signal">Your Data.</span>
           </>
         }
-        description="Enterprise messaging built on Mattermost — Slack-compatible features with Indian data residency. End-to-end encrypted, self-hosted, fully managed."
+        description="VaultChat is team messaging on VaultHost, with channels, threads, and Indian data residency."
       />
 
       {/* 1. Stats Bar */}
@@ -156,7 +156,7 @@ export default function VaultChatPage() {
                 <thead className="bg-ink-surface-2 text-text-secondary-v4 border-b border-hairline">
                   <tr>
                     <th className="py-4 px-6 font-medium">Feature / Metric</th>
-                    <th className="py-4 px-6 font-bold text-signal">VaultChat (Managed Mattermost)</th>
+                    <th className="py-4 px-6 font-bold text-signal">VaultChat</th>
                     <th className="py-4 px-6 font-medium text-text-muted-v4">Slack Pro / Business+</th>
                   </tr>
                 </thead>
@@ -289,7 +289,7 @@ export default function VaultChatPage() {
                     <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 50GB storage per user + zero file limits
                   </li>
                   <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 24/7 priority support &amp; 99.99% SLA
+                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Priority support &amp; 99.9% SLA
                   </li>
                 </ul>
               </div>

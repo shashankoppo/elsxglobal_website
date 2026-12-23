@@ -54,7 +54,7 @@ const nodes = [
   },
   {
     category: "Storage",
-    items: ["Write Object (R2)", "Set KV", "D1 SQL Query", "VaultVectorize Upsert"]
+    items: ["Write Object", "Set KV", "Edge SQL Query", "VaultVectorize Upsert"]
   },
   {
     category: "Transformers",

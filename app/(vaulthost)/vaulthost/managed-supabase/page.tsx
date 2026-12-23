@@ -28,10 +28,10 @@ export default function ManagedSupabasePage() {
         eyebrow="VaultBase"
         title={
           <>
-            Managed <span className="text-signal">Supabase</span> — Postgres + Auth + Realtime
+            Vault<span className="text-signal">Base</span> — Postgres + Auth + Realtime
           </>
         }
-        description="Full Supabase stack — Postgres database, Auth, Realtime subscriptions, Storage, Edge Functions — fully managed by VaultHost on Indian data centers."
+        description="VaultBase is the VaultHost backend: Postgres, auth, realtime, storage, and functions, operated for you with INR billing."
       />
 
       {/* 1. Stats Bar */}
@@ -63,7 +63,7 @@ export default function ManagedSupabasePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
             <div className="text-center mb-16">
-              <h2 className="v4-display text-text-primary-v4 mb-4">Complete Supabase Stack, Zero DevOps</h2>
+              <h2 className="v4-display text-text-primary-v4 mb-4">Complete VaultBase stack, zero DevOps</h2>
               <p className="text-text-secondary-v4 max-w-2xl mx-auto text-lg">
                 Every component is configured, secured, and scaled automatically on dedicated Indian infrastructure.
               </p>
@@ -134,12 +134,12 @@ export default function ManagedSupabasePage() {
         </div>
       </section>
 
-      {/* 3. Why not Supabase.com? Comparison Table */}
+      {/* 3. Why VaultBase */}
       <section className="v4-section bg-ink-surface/40 border-y border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
             <div className="text-center mb-12">
-              <h2 className="v4-display text-text-primary-v4 mb-4">Why Choose VaultBase over Supabase.com?</h2>
+              <h2 className="v4-display text-text-primary-v4 mb-4">Why teams run VaultBase on VaultHost</h2>
               <p className="text-text-secondary-v4 max-w-2xl mx-auto">
                 Built specifically for Indian businesses and enterprises demanding strict data residency and transparent pricing.
               </p>
@@ -153,7 +153,7 @@ export default function ManagedSupabasePage() {
                   <tr>
                     <th className="py-4 px-6 font-medium">Dimension</th>
                     <th className="py-4 px-6 font-bold text-signal">VaultBase (VaultHost)</th>
-                    <th className="py-4 px-6 font-medium text-text-muted-v4">Supabase.com</th>
+                    <th className="py-4 px-6 font-medium text-text-muted-v4">Typical overseas PaaS</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
@@ -329,7 +329,7 @@ export default function ManagedSupabasePage() {
                     <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 30-day continuous PITR restore
                   </li>
                   <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 99.99% SLA with designated engineer
+                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 99.9% SLA with designated engineer
                   </li>
                 </ul>
               </div>

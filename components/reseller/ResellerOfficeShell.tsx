@@ -41,7 +41,7 @@ export function ResellerOfficeShell({ children }: { children: React.ReactNode })
           <Link href="/portal/" className="text-signal">
             Portal
           </Link>
-          <Link href="/vaulthost/downloads/" className="text-signal">
+          <Link href="/portal/downloads/" className="text-signal">
             Downloads
           </Link>
         </div>

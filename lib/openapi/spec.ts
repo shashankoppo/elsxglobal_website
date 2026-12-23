@@ -80,18 +80,19 @@ export function getOpenApiSpec() {
       },
       '/api/cloud/workers': {
         get: {
-          summary: 'List active edge workers or query tail logs',
+          summary: 'List account worker inventory or stored logs',
           tags: ['Edge Compute'],
           parameters: [
             { name: 'logs', in: 'query', schema: { type: 'boolean' } },
             { name: 'worker', in: 'query', schema: { type: 'string' } },
+            { name: 'id', in: 'query', schema: { type: 'string' } },
           ],
           responses: {
-            '200': { description: 'Worker fleet status or streaming logs' },
+            '200': { description: 'Account-scoped worker inventory and honest runtime status' },
           },
         },
         post: {
-          summary: 'Deploy, rollback, suspend, or resume edge worker isolates',
+          summary: 'Create, update, suspend, or resume worker inventory',
           tags: ['Edge Compute'],
           requestBody: {
             required: true,
@@ -101,7 +102,7 @@ export function getOpenApiSpec() {
                   type: 'object',
                   required: ['action'],
                   properties: {
-                    action: { type: 'string', enum: ['deploy_worker', 'suspend_worker', 'resume_worker'] },
+                    action: { type: 'string', enum: ['deploy_worker', 'create_worker', 'update_worker', 'suspend_worker', 'resume_worker', 'delete_worker'] },
                     name: { type: 'string' },
                     script: { type: 'string' },
                     routes: { type: 'string' },
@@ -111,7 +112,7 @@ export function getOpenApiSpec() {
             },
           },
           responses: {
-            '200': { description: 'V8 isolate deployed globally in <30s' },
+            '200': { description: 'Inventory saved. Isolate runtime is reported separately and is not a global fleet claim.' },
           },
         },
       },

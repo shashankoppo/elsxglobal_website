@@ -6,7 +6,23 @@ import { createServerClient } from '@/lib/supabase/server';
 import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
-import { WorkerdClient } from '@/lib/workers/workerd';
+import {
+  MAX_LOG_LINES,
+  backendCopy,
+  inventoryStatus,
+  inventoryStatusLabel,
+  isUuid,
+  logsCopy,
+  meterCopy,
+  probeWorkerd,
+  runtimeStatusLabel,
+  sanitizeRoutePattern,
+  sanitizeScript,
+  sanitizeWorkerName,
+  utf8Bytes,
+  type InventoryStatus,
+  type RuntimeProbe,
+} from '@/lib/workers/inventory';
 
 export interface WorkerBinding {
   type: string;
@@ -18,375 +34,445 @@ export interface Worker {
   id: string;
   name: string;
   route: string;
-  status: 'running' | 'throttled' | 'suspended';
-  code: string;
-  runtime: string;
+  inventoryStatus: InventoryStatus;
+  inventoryStatusLabel: string;
+  runtimeStatusLabel: string;
+  script: string;
+  scriptBytes: number;
+  runtimeStored: string;
   memoryLimitMb: number;
   cpuLimitMs: number;
-  deployedAt: string;
-  envVars: Record<string, string>;
-  bindings: WorkerBinding[];
+  createdAt: string;
+  updatedAt: string;
+  requests24h: null;
+  latencyMs: null;
+  errorRate: null;
 }
 
-export interface WorkerLog {
+type WorkerRow = {
   id: string;
-  time: string;
-  method: string;
-  path: string;
-  status: number;
-  colo: string;
-  duration: string;
+  name: string;
+  route_pattern?: string | null;
+  script_code?: string | null;
+  runtime?: string | null;
+  memory_limit_mb?: number | null;
+  cpu_limit_ms?: number | null;
+  status?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+type GatewayOptions = {
+  confirmationToken?: string;
+  stepUpAuthToken?: string;
+  intentId?: string;
+};
+
+const WORKER_SELECT =
+  'id, name, route_pattern, script_code, runtime, memory_limit_mb, cpu_limit_ms, status, created_at, updated_at';
+
+async function sessionUser() {
+  const supabase = createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  return { supabase, user };
+}
+
+function persistMessage(code?: string) {
+  if (code === '23505') return 'That worker name is already recorded.';
+  return 'The worker record was not saved.';
+}
+
+function mapWorker(row: WorkerRow, probe: RuntimeProbe, includeScript: boolean): Worker {
+  const status = inventoryStatus(row.status);
+  const script = String(row.script_code || '');
+  return {
+    id: row.id,
+    name: row.name,
+    route: String(row.route_pattern || ''),
+    inventoryStatus: status,
+    inventoryStatusLabel: inventoryStatusLabel(status),
+    runtimeStatusLabel: runtimeStatusLabel(probe, status),
+    script: includeScript ? script : '',
+    scriptBytes: utf8Bytes(script),
+    runtimeStored: String(row.runtime || 'v8_isolate'),
+    memoryLimitMb: Number(row.memory_limit_mb || 128),
+    cpuLimitMs: Number(row.cpu_limit_ms || 50),
+    createdAt: row.created_at || '',
+    updatedAt: row.updated_at || '',
+    requests24h: null,
+    latencyMs: null,
+    errorRate: null,
+  };
+}
+
+async function ownedWorker(
+  supabase: ReturnType<typeof createServerClient>,
+  userId: string,
+  key: string,
+) {
+  let query = supabase.from('cloud_workers').select(WORKER_SELECT).eq('tenant_id', userId);
+  query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
+  const { data, error } = await query.maybeSingle();
+  return { data: (data as WorkerRow | null) || null, error };
+}
+
+function intentFor(
+  userId: string,
+  verb: string,
+  resourceUri: string,
+  parameters: Record<string, unknown>,
+  intentId?: string,
+): ActionIntent {
+  const safeId =
+    intentId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(intentId)
+      ? intentId
+      : crypto.randomUUID();
+  return {
+    intentId: safeId,
+    actor: { id: userId, type: 'user', tenantId: userId, roles: ['tenant_developer'] },
+    targetService: 'compute',
+    actionVerb: verb,
+    resourceUri,
+    parameters,
+    idempotencyKey: `${verb}_${safeId}`,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+async function gatewayOrContinue(
+  userId: string,
+  verb: string,
+  resourceUri: string,
+  parameters: Record<string, unknown>,
+  options?: GatewayOptions,
+) {
+  const result = await processActionIntent(intentFor(userId, verb, resourceUri, parameters, options?.intentId), {
+    confirmationToken: options?.confirmationToken,
+    stepUpAuthToken: options?.stepUpAuthToken,
+  });
+  if (result.status !== 'executed') {
+    return { pending: ok(result, { status: result.status === 'require_step_up_auth' ? 401 : 202 }) };
+  }
+  return { result };
+}
+
+async function ownedLogs(
+  supabase: ReturnType<typeof createServerClient>,
+  workerIds: string[],
+) {
+  if (workerIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from('cloud_worker_logs')
+    .select('id, worker_id, timestamp, level, method, path, status_code, duration_ms, message')
+    .in('worker_id', workerIds)
+    .order('timestamp', { ascending: false })
+    .limit(MAX_LOG_LINES);
+  if (error) return [];
+  return (data || []).map((row) => ({
+    id: row.id,
+    workerId: row.worker_id,
+    timestamp: row.timestamp || '',
+    level: row.level || 'info',
+    method: row.method || '',
+    path: row.path || '',
+    statusCode: row.status_code ?? null,
+    durationMs: row.duration_ms ?? null,
+    message: row.message || '',
+  }));
 }
 
 export async function GET(req: NextRequest) {
   try {
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required to access workers', { status: 401 });
-    }
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to view workers.', { status: 401 });
 
     const { searchParams } = new URL(req.url);
-    const workerId = searchParams.get('workerId') || searchParams.get('name') || searchParams.get('id');
+    const workerKey = searchParams.get('id') || searchParams.get('worker') || searchParams.get('name') || searchParams.get('workerId');
     const logsOnly = searchParams.get('logs');
+    const probe = await probeWorkerd();
+    const backend = backendCopy(probe);
 
     if (logsOnly) {
-      const { data: dbLogs } = await supabase
-        .from('cloud_worker_logs')
-        .select('*')
-        .order('timestamp', { ascending: false })
-        .limit(50);
-
-      const logs: WorkerLog[] = (dbLogs || []).map((l: any) => ({
-        id: l.id,
-        time: l.timestamp ? new Date(l.timestamp).toLocaleTimeString() : 'Just now',
-        method: l.method || 'GET',
-        path: l.path || '/',
-        status: l.status_code || 200,
-        colo: l.colo || 'BOM',
-        duration: l.duration_ms ? `${l.duration_ms}ms` : '1.2ms',
-      }));
-
-      return ok({ logs });
+      let workerIds: string[] = [];
+      if (workerKey) {
+        const { data, error } = await ownedWorker(supabase, user.id, workerKey);
+        if (error) return err('PERSIST_FAILED', 'Worker logs could not be read.', { status: 503 });
+        if (!data) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
+        workerIds = [data.id];
+      } else {
+        const { data, error } = await supabase.from('cloud_workers').select('id').eq('tenant_id', user.id);
+        if (error) return err('PERSIST_FAILED', 'Worker logs could not be read.', { status: 503 });
+        workerIds = (data || []).map((row) => row.id);
+      }
+      const logs = await ownedLogs(supabase, workerIds);
+      return ok({
+        logs,
+        logsMeta: logsCopy(logs.length > 0),
+        backend,
+        meters: meterCopy(),
+      });
     }
 
-    let workers: Worker[] = [];
-    const { data: dbWorkers, error } = await supabase
+    if (workerKey) {
+      const { data, error } = await ownedWorker(supabase, user.id, workerKey);
+      if (error) return err('PERSIST_FAILED', 'The worker could not be read.', { status: 503 });
+      if (!data) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
+      const logs = await ownedLogs(supabase, [data.id]);
+      return ok({
+        worker: mapWorker(data, probe, true),
+        logs,
+        logsMeta: logsCopy(logs.length > 0),
+        backend,
+        meters: meterCopy(),
+      });
+    }
+
+    const { data, error } = await supabase
       .from('cloud_workers')
-      .select('*')
+      .select(WORKER_SELECT)
       .eq('tenant_id', user.id)
       .order('created_at', { ascending: false });
+    if (error) return err('PERSIST_FAILED', 'Workers could not be loaded.', { status: 503 });
 
-    if (!error && dbWorkers && dbWorkers.length > 0) {
-      workers = dbWorkers.map((w: any) => ({
-        id: w.id,
-        name: w.name,
-        route: w.route_pattern || w.route,
-        status: w.status || 'running',
-        runtime: w.runtime || 'v8_isolate',
-        memoryLimitMb: w.memory_limit_mb || 128,
-        cpuLimitMs: w.cpu_limit_ms || 50,
-        deployedAt: w.updated_at ? new Date(w.updated_at).toLocaleTimeString() : 'Recently',
-        envVars: w.env_vars || {},
-        bindings: w.bindings || [],
-        code: w.script_code || '',
-      }));
-    }
-
-    if (workerId) {
-      const worker = workers.find(w => w.id === workerId || w.name === workerId);
-      if (!worker) return err('NOT_FOUND', 'Worker not found or permission denied', { status: 404 });
-      return ok({ worker, user: { id: user.id, email: user.email } });
-    }
-
+    const workers = ((data || []) as WorkerRow[]).map((row) => mapWorker(row, probe, false));
     return ok({
       workers,
+      stats: {
+        total: workers.length,
+        recorded: workers.filter((row) => row.inventoryStatus !== 'suspended').length,
+        suspended: workers.filter((row) => row.inventoryStatus === 'suspended').length,
+      },
+      backend,
+      meters: meterCopy(),
       user: { id: user.id, email: user.email },
     });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+  } catch {
+    return err('INTERNAL_ERROR', 'Workers could not be loaded.', { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const parsedBody = await req.json().catch(() => null);
+    if (!parsedBody || typeof parsedBody !== 'object') {
+      return err('BAD_REQUEST', 'JSON body is required.', { status: 400 });
+    }
+    const body = parsedBody as Record<string, unknown>;
+    const action = String(body.action || 'deploy_worker');
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to manage workers.', { status: 401 });
 
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required for worker operations', { status: 401 });
+    if (body.intent) {
+      return err(
+        'BAD_REQUEST',
+        'Submit worker actions on this endpoint. Actor identity is taken from the signed-in session.',
+        { status: 400 },
+      );
     }
 
-    const body = await req.json();
-    const { action, worker, code, envVars, options, intent } = body;
-    const actorId = user.id;
-    const tenantId = user.id;
+    const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
+    const blocked = await blockIfUnpaidCreate(user, action, { category: 'edge_compute' });
+    if (blocked) return blocked;
 
-    if (intent) {
-      const result = await processActionIntent(intent as ActionIntent, options);
-      return ok(result);
-    }
+    const options = (body.options || {}) as GatewayOptions;
+    const probe = await probeWorkerd();
+    const backend = backendCopy(probe);
+    const nested = body.worker && typeof body.worker === 'object' ? (body.worker as Record<string, unknown>) : {};
 
-    if (action === 'deploy_worker') {
-      const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
-      const blocked = await blockUnpaidCloudCreate(user, { category: 'edge_compute' });
-      if (blocked) return blocked;
-      const name = worker?.name || body.name;
-      const route = worker?.route || body.route || body.routes || 'api.elsxglobal.com/*';
-      const scriptCode = worker?.scriptCode || worker?.script || code || body.script || '// VaultHost edge worker';
-
-      if (!name || !route) {
-        return err('BAD_REQUEST', 'Worker name and route pattern are required.', { status: 400 });
+    if (action === 'deploy_worker' || action === 'create_worker' || action === 'update_worker') {
+      const name = sanitizeWorkerName(String(nested.name || body.name || ''));
+      if (!name) {
+        return err('BAD_REQUEST', 'Worker name must be 2–63 characters of letters, numbers, or hyphen.', { status: 400 });
+      }
+      const route = sanitizeRoutePattern(nested.route || nested.routes || body.route || body.routes, name);
+      if (!route) {
+        return err('BAD_REQUEST', 'Route must be 240 characters or fewer and cannot contain spaces.', { status: 400 });
+      }
+      const script = sanitizeScript(nested.scriptCode || nested.script || nested.code || body.script || body.code);
+      if (script === null) {
+        return err('BAD_REQUEST', 'Script must be text up to 256 KB.', { status: 400 });
       }
 
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
-          tenantId,
-          roles: ['tenant_developer'],
-        },
-        targetService: 'compute',
-        actionVerb: 'deploy_worker',
-        resourceUri: `compute://workers/${name}`,
-        parameters: { name, route, runtime: 'v8_isolate', memoryLimitMb: 128 },
-        idempotencyKey: `worker_deploy_${Date.now()}_${name}`,
-        createdAt: new Date().toISOString(),
-      };
+      const { data: existing } = await supabase
+        .from('cloud_workers')
+        .select(WORKER_SELECT)
+        .eq('tenant_id', user.id)
+        .eq('name', name)
+        .maybeSingle();
 
-      const gatewayResult = await processActionIntent(actionIntent, options);
+      if (action === 'create_worker' && existing) {
+        return err('CONFLICT', 'That worker name is already on this account.', { status: 409 });
+      }
+      if (action === 'update_worker' && !existing) {
+        return err('NOT_FOUND', 'Worker not found.', { status: 404 });
+      }
 
-      if (gatewayResult.status === 'executed') {
-        const workerId = crypto.randomUUID();
+      const gate = await gatewayOrContinue(
+        user.id,
+        'deploy_worker',
+        `compute://workers/${name}`,
+        { name, route, scriptBytes: utf8Bytes(script) },
+        options,
+      );
+      if (gate.pending) return gate.pending;
 
-        // 1. Dispatch to workerd runtime
-        try {
-          const workerd = new WorkerdClient();
-          await workerd.deployWorker(
-            user.id,
-            name,
-            scriptCode,
-            [route],
-            envVars || { ENVIRONMENT: 'production' }
-          );
-        } catch (workerdErr: any) {
-          console.warn('[Workers Route] workerd backend notice:', workerdErr.message);
-        }
-
-        // 2. Persist to Supabase
-        await supabase.from('cloud_workers').upsert({
-          id: workerId,
-          tenant_id: tenantId,
-          name,
-          route_pattern: route,
-          script_code: scriptCode,
-          status: 'running',
-          updated_at: new Date().toISOString(),
-        });
-
-        // Honesty: a deploy is not request-volume metering. Do not record fake invocations.
-        // Real request meters belong on the workerd runtime / edge collector when wired.
-
-
-        const deployedWorker: Worker = {
-          id: workerId,
-          name,
-          route,
-          status: 'running',
-          runtime: 'v8_isolate',
-          memoryLimitMb: 128,
-          cpuLimitMs: 50,
-          deployedAt: 'Just now',
-          envVars: envVars || { ENVIRONMENT: 'production' },
-          bindings: [],
-          code: scriptCode,
-        };
-
+      const now = new Date().toISOString();
+      if (existing) {
+        const { data: updated, error: updateError } = await supabase
+          .from('cloud_workers')
+          .update({
+            route_pattern: route,
+            script_code: script,
+            updated_at: now,
+          })
+          .eq('id', existing.id)
+          .eq('tenant_id', user.id)
+          .select(WORKER_SELECT)
+          .single();
+        if (updateError || !updated) return err('PERSIST_FAILED', persistMessage(updateError?.code), { status: 503 });
         return ok({
           status: 'executed',
-          worker: deployedWorker,
-          gateway: gatewayResult,
+          worker: mapWorker(updated as WorkerRow, probe, true),
+          backend,
+          meters: meterCopy(),
+          notice: 'Source saved to inventory. This is not a finished global rollout.',
+          gateway: gate.result,
         });
       }
 
-      return ok(gatewayResult, { status: 202 });
+      const { data: inserted, error: insertError } = await supabase
+        .from('cloud_workers')
+        .insert({
+          tenant_id: user.id,
+          name,
+          route_pattern: route,
+          script_code: script,
+          runtime: 'v8_isolate',
+          status: 'running',
+          updated_at: now,
+        })
+        .select(WORKER_SELECT)
+        .single();
+      if (insertError || !inserted) {
+        return err(insertError?.code === '23505' ? 'CONFLICT' : 'PERSIST_FAILED', persistMessage(insertError?.code), {
+          status: insertError?.code === '23505' ? 409 : 503,
+        });
+      }
+      return ok({
+        status: 'executed',
+        worker: mapWorker(inserted as WorkerRow, probe, true),
+        backend,
+        meters: meterCopy(),
+        notice: 'Worker inventory saved. Runtime execution is not confirmed.',
+        gateway: gate.result,
+      });
     }
 
     if (action === 'suspend_worker' || action === 'resume_worker') {
-      const id = worker?.id || body.id || worker?.name || body.name;
-      if (!id) {
-        return err('BAD_REQUEST', 'Worker id or name is required', { status: 400 });
-      }
+      const key = String(nested.id || nested.name || body.id || body.name || '');
+      if (!key) return err('BAD_REQUEST', 'Worker id or name is required.', { status: 400 });
+      const { data: existing, error: readError } = await ownedWorker(supabase, user.id, key);
+      if (readError) return err('PERSIST_FAILED', 'The worker could not be read.', { status: 503 });
+      if (!existing) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
 
-      // Verify ownership
-      const { data: existingWorker } = await supabase
+      const verb = action === 'resume_worker' ? 'resume_worker' : 'suspend_worker';
+      const gate = await gatewayOrContinue(
+        user.id,
+        verb,
+        `compute://workers/${existing.name}`,
+        { id: existing.id, action: verb },
+        options,
+      );
+      if (gate.pending) return gate.pending;
+
+      const nextStatus = action === 'resume_worker' ? 'running' : 'suspended';
+      const { data: updated, error: updateError } = await supabase
         .from('cloud_workers')
-        .select('*')
-        .eq('tenant_id', tenantId)
-        .or(`id.eq.${id},name.eq.${id}`)
-        .maybeSingle();
-
-      if (!existingWorker) {
-        return err('NOT_FOUND', 'Worker not found or permission denied', { status: 404 });
-      }
-
-      const actionVerb = action === 'resume_worker' ? 'resume_worker' : 'suspend_worker';
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
-          tenantId,
-          roles: ['tenant_developer'],
-        },
-        targetService: 'compute',
-        actionVerb,
-        resourceUri: `compute://workers/${id}`,
-        parameters: { id, action: actionVerb },
-        idempotencyKey: `worker_toggle_${Date.now()}_${id}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const gatewayResult = await processActionIntent(actionIntent, options);
-      if (gatewayResult.status === 'executed') {
-        const newStatus = action === 'resume_worker' ? 'running' : 'suspended';
-
-        try {
-          const workerd = new WorkerdClient();
-          await workerd.setWorkerStatus(existingWorker.id, newStatus === 'running' ? 'running' : 'stopped');
-        } catch {}
-
-        await supabase
-          .from('cloud_workers')
-          .update({ status: newStatus, updated_at: new Date().toISOString() })
-          .eq('id', existingWorker.id)
-          .eq('tenant_id', tenantId);
-
-        return ok({ status: newStatus, gateway: gatewayResult });
-      }
-
-      return ok(gatewayResult, { status: 202 });
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
+        .eq('id', existing.id)
+        .eq('tenant_id', user.id)
+        .select(WORKER_SELECT)
+        .single();
+      if (updateError || !updated) return err('PERSIST_FAILED', 'The worker status was not saved.', { status: 503 });
+      return ok({
+        status: 'executed',
+        worker: mapWorker(updated as WorkerRow, probe, true),
+        backend,
+        notice:
+          action === 'resume_worker'
+            ? 'Inventory marked recorded. Isolate runtime is still not confirmed.'
+            : 'Inventory marked suspended. Runtime stop is pending until an isolate process is attached.',
+        gateway: gate.result,
+      });
     }
 
     if (action === 'delete_worker') {
-      const id = worker?.id || body.id || worker?.name || body.name;
-      if (!id) {
-        return err('BAD_REQUEST', 'Worker id or name is required', { status: 400 });
-      }
+      const key = String(nested.id || nested.name || body.id || body.name || '');
+      if (!key) return err('BAD_REQUEST', 'Worker id or name is required.', { status: 400 });
+      const { data: existing, error: readError } = await ownedWorker(supabase, user.id, key);
+      if (readError) return err('PERSIST_FAILED', 'The worker could not be read.', { status: 503 });
+      if (!existing) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
 
-      // Verify ownership
-      const { data: existingWorker } = await supabase
+      const gate = await gatewayOrContinue(
+        user.id,
+        'delete_worker',
+        `compute://workers/${existing.name}`,
+        { id: existing.id },
+        options,
+      );
+      if (gate.pending) return gate.pending;
+
+      const { error: deleteError } = await supabase
         .from('cloud_workers')
-        .select('*')
-        .eq('tenant_id', tenantId)
-        .or(`id.eq.${id},name.eq.${id}`)
-        .maybeSingle();
-
-      if (!existingWorker) {
-        return err('NOT_FOUND', 'Worker not found or permission denied', { status: 404 });
-      }
-
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
-          tenantId,
-          roles: ['tenant_developer'],
-        },
-        targetService: 'compute',
-        actionVerb: 'delete_worker',
-        resourceUri: `compute://workers/${id}`,
-        parameters: { id },
-        idempotencyKey: `worker_del_${Date.now()}_${id}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const gatewayResult = await processActionIntent(actionIntent, options);
-      if (gatewayResult.status === 'executed') {
-        try {
-          const workerd = new WorkerdClient();
-          await workerd.deleteWorker(existingWorker.id);
-        } catch {}
-
-        await supabase
-          .from('cloud_workers')
-          .delete()
-          .eq('id', existingWorker.id)
-          .eq('tenant_id', tenantId);
-
-        return ok({ message: `Worker ${id} deleted.`, gateway: gatewayResult });
-      }
-
-      return ok(gatewayResult, { status: 202 });
+        .delete()
+        .eq('id', existing.id)
+        .eq('tenant_id', user.id);
+      if (deleteError) return err('PERSIST_FAILED', 'The worker record was not deleted.', { status: 503 });
+      return ok({
+        status: 'executed',
+        message: 'Worker inventory deleted.',
+        gateway: gate.result,
+      });
     }
 
     return err('BAD_REQUEST', `Unsupported action: ${action}`, { status: 400 });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+  } catch {
+    return err('INTERNAL_ERROR', 'The worker request could not be completed.', { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const id = searchParams.get('id') || searchParams.get('name');
-    if (!id) {
-      return err('BAD_REQUEST', 'Worker id or name is required', { status: 400 });
-    }
+    const body = await req.json().catch(() => ({}));
+    const key = String(searchParams.get('id') || searchParams.get('name') || body.id || body.name || '');
+    if (!key) return err('BAD_REQUEST', 'Worker id or name is required.', { status: 400 });
 
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to delete a worker.', { status: 401 });
 
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required', { status: 401 });
-    }
+    const { data: existing, error: readError } = await ownedWorker(supabase, user.id, key);
+    if (readError) return err('PERSIST_FAILED', 'The worker could not be read.', { status: 503 });
+    if (!existing) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
 
-    const { data: existingWorker } = await supabase
+    const options = (body.options || {}) as GatewayOptions;
+    const gate = await gatewayOrContinue(
+      user.id,
+      'delete_worker',
+      `compute://workers/${existing.name}`,
+      { id: existing.id },
+      options,
+    );
+    if (gate.pending) return gate.pending;
+
+    const { error: deleteError } = await supabase
       .from('cloud_workers')
-      .select('*')
-      .eq('tenant_id', user.id)
-      .or(`id.eq.${id},name.eq.${id}`)
-      .maybeSingle();
-
-    if (!existingWorker) {
-      return err('NOT_FOUND', 'Worker not found or permission denied', { status: 404 });
-    }
-
-    const actionIntent: ActionIntent = {
-      intentId: crypto.randomUUID(),
-      actor: {
-        id: user.id,
-        type: 'user',
-        tenantId: user.id,
-        roles: ['tenant_developer'],
-      },
-      targetService: 'compute',
-      actionVerb: 'delete_worker',
-      resourceUri: `compute://workers/${id}`,
-      parameters: { id },
-      idempotencyKey: `worker_del_${Date.now()}_${id}`,
-      createdAt: new Date().toISOString(),
-    };
-
-    const gatewayResult = await processActionIntent(actionIntent);
-    if (gatewayResult.status === 'executed') {
-      try {
-        const workerd = new WorkerdClient();
-        await workerd.deleteWorker(existingWorker.id);
-      } catch {}
-
-      await supabase.from('cloud_workers').delete().eq('id', existingWorker.id).eq('tenant_id', user.id);
-      return ok({ message: `Worker ${id} deleted.`, gateway: gatewayResult });
-    }
-
-    return ok(gatewayResult, { status: 202 });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+      .delete()
+      .eq('id', existing.id)
+      .eq('tenant_id', user.id);
+    if (deleteError) return err('PERSIST_FAILED', 'The worker record was not deleted.', { status: 503 });
+    return ok({ status: 'executed', message: 'Worker inventory deleted.', gateway: gate.result });
+  } catch {
+    return err('INTERNAL_ERROR', 'The worker could not be deleted.', { status: 500 });
   }
 }

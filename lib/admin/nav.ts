@@ -75,7 +75,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         id: 'onion',
         href: '/admin/onion/',
         label: 'Onion hosting',
-        manages: 'Onion request inventory — staff fulfill; no Tor relay ops',
+        manages: 'Staff record provisioned .onion hostnames and legal statuses',
       },
     ],
   },

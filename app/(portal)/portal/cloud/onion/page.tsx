@@ -335,7 +335,7 @@ export default function OnionHostingPage() {
                 >
                   <p className="text-sm font-semibold truncate text-text-primary-v4">{row.name}</p>
                   <p className="text-[11px] font-mono text-text-muted-v4 mt-0.5">
-                    {row.onionHostname || 'Hostname not recorded'}
+                    {row.hostnameRecorded ? row.onionHostname : 'Hostname not recorded'}
                   </p>
                   <p className="text-[11px] text-text-muted-v4 mt-0.5">
                     {row.inventoryStatusLabel} · {row.runtimeStatusLabel}
@@ -358,7 +358,7 @@ export default function OnionHostingPage() {
                 <div>
                   <h2 className="text-sm font-semibold text-text-primary-v4">{selected.name}</h2>
                   <p className="text-[11px] font-mono text-text-muted-v4 mt-1">
-                    {selected.onionHostname || 'Hostname not recorded'}
+                    {selected.hostnameRecorded ? selected.onionHostname : 'Hostname not recorded'}
                   </p>
                   <p className="text-[11px] text-text-secondary-v4 mt-1">
                     {selected.inventoryStatusLabel} · {selected.runtimeStatusLabel}
@@ -368,7 +368,7 @@ export default function OnionHostingPage() {
                   <ConsoleBtn onClick={() => void copyText('id', selected.id)}>
                     <Copy className="h-3.5 w-3.5" /> {copied === 'id' ? 'Copied ID' : 'Copy ID'}
                   </ConsoleBtn>
-                  {selected.onionHostname ? (
+                  {selected.hostnameRecorded && selected.onionHostname ? (
                     <ConsoleBtn onClick={() => void copyText('host', selected.onionHostname || '')}>
                       <Copy className="h-3.5 w-3.5" /> {copied === 'host' ? 'Copied hostname' : 'Copy hostname'}
                     </ConsoleBtn>
@@ -398,10 +398,7 @@ export default function OnionHostingPage() {
                 <div>
                   <dt className="text-text-muted-v4">Recorded hostname</dt>
                   <dd className="font-mono text-text-primary-v4">
-                    {selected.onionHostname || 'Not recorded yet'}
-                    {selected.hostnameRecorded && !selected.hostnameValid
-                      ? ' · stored value is not a v2 or v3 .onion label'
-                      : ''}
+                    {selected.hostnameRecorded ? selected.onionHostname : 'Not recorded yet'}
                   </dd>
                 </div>
                 <div>

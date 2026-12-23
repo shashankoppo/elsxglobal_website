@@ -113,5 +113,7 @@ describe('onion hosting inventory', () => {
     expect(route).not.toMatch(/select\('\*'\)/);
     expect(route).toMatch(/onion_hostname/);
     expect(route).toMatch(/does not accept a customer-supplied hostname/);
+    expect(route).toMatch(/Onion request status is staff-controlled/);
+    expect(page).toMatch(/hostnameRecorded \? row\.onionHostname/);
   });
 });

@@ -1,0 +1,320 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Loader2, RefreshCw, Search } from 'lucide-react';
+import { adminFetch } from './admin-fetch';
+import {
+  onionRequestMatchesQuery,
+  summarizeAdminOnionRequests,
+  type AdminOnionRequest,
+} from '@/lib/onion/fulfillment';
+import { ONION_STATUSES, type OnionInventoryStatus } from '@/lib/onion/inventory';
+
+function adminApiError(payload: unknown, fallback: string) {
+  if (!payload || typeof payload !== 'object') return fallback;
+  const body = payload as { error?: string | { message?: string } };
+  if (typeof body.error === 'string' && body.error.trim()) return body.error;
+  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
+  return fallback;
+}
+
+function formatWhen(value: string) {
+  if (!value) return 'Not recorded';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('en-IN');
+}
+
+export function OnionDesk({ showToast }: { showToast: (t: 'success' | 'error', m: string) => void }) {
+  const [rows, setRows] = useState<AdminOnionRequest[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [hostnameDraft, setHostnameDraft] = useState('');
+  const [statusDraft, setStatusDraft] = useState<OnionInventoryStatus>('pending_manual');
+
+  const selected = rows.find((row) => row.id === selectedId) || null;
+  const stats = useMemo(() => summarizeAdminOnionRequests(rows), [rows]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await adminFetch('list-onion-requests', {});
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRows([]);
+        setError(adminApiError(json, 'Onion hosting requests could not be loaded.'));
+        return;
+      }
+      const data = (json as { data?: { requests?: AdminOnionRequest[] } }).data;
+      const list = Array.isArray(data?.requests) ? data.requests : [];
+      setRows(list);
+      setSelectedId((prev) => (prev && list.some((row) => row.id === prev) ? prev : list[0]?.id || null));
+    } catch {
+      setRows([]);
+      setError('Onion hosting requests could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!selected) {
+      setHostnameDraft('');
+      setStatusDraft('pending_manual');
+      return;
+    }
+    setHostnameDraft(selected.onionHostname || '');
+    setStatusDraft(selected.status);
+  }, [selected]);
+
+  const filtered = useMemo(() => {
+    return rows.filter((row) => {
+      if (statusFilter !== 'all' && row.status !== statusFilter) return false;
+      return onionRequestMatchesQuery(row, query);
+    });
+  }, [rows, query, statusFilter]);
+
+  const fulfill = async () => {
+    if (!selected) return;
+    const hostname = hostnameDraft.trim();
+    const payload: Record<string, unknown> = { id: selected.id, status: statusDraft };
+    if (hostname) payload.onionHostname = hostname;
+    if (!hostname && statusDraft === 'active') {
+      showToast('error', 'Record a valid .onion hostname before marking this request active.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await adminFetch('fulfill-onion-request', payload);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('error', adminApiError(json, 'Onion request could not be updated.'));
+        return;
+      }
+      showToast('success', 'Onion request updated. No hostname was generated.');
+      await load();
+    } catch {
+      showToast('error', 'Onion request could not be updated.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 console-page">
+      <div className="console-header">
+        <div>
+          <h1>Onion hosting fulfillment</h1>
+          <p>
+            Staff record the .onion hostname they actually provisioned. This desk does not generate addresses or operate
+            Tor.
+          </p>
+        </div>
+        <button type="button" onClick={() => void load()} className="console-btn">
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </button>
+      </div>
+
+      <div className="console-stat-strip">
+        {[
+          { label: 'Total', value: stats.total },
+          { label: 'Pending staff', value: stats.pendingManual },
+          { label: 'Hostname recorded', value: stats.hostnameRecorded },
+          { label: 'Active', value: stats.active },
+        ].map((stat) => (
+          <div key={stat.label} className="stat">
+            <span className="label">{stat.label}</span>
+            <span className="value">{stat.value}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="console-toolbar flex flex-wrap gap-2">
+        <label className="console-search flex-1">
+          <Search aria-hidden />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name, owner, hostname, target, or id…"
+            aria-label="Search onion hosting requests"
+          />
+        </label>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px]"
+          aria-label="Filter onion requests by status"
+        >
+          <option value="all">All statuses</option>
+          {ONION_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {status}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {error ? (
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400">{error}</div>
+      ) : null}
+
+      {loading ? (
+        <div className="flex justify-center py-16">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="console-empty">
+          <AlertTriangle className="h-5 w-5 text-text-muted-v4 mb-1" />
+          <p className="title">
+            {error
+              ? 'Inventory unavailable'
+              : rows.length === 0
+                ? 'No onion hosting requests'
+                : 'No requests match this filter'}
+          </p>
+          <p className="hint">
+            {error
+              ? 'Retry after the database is reachable.'
+              : rows.length === 0
+                ? 'Empty is correct — customers file pending requests from the portal. Nothing is simulated.'
+                : 'Clear search or status filter to see stored requests.'}
+          </p>
+        </div>
+      ) : (
+        <div className="console-split">
+          <div className="console-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Request</th>
+                  <th>Owner</th>
+                  <th>Hostname</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((row) => (
+                  <tr
+                    key={row.id}
+                    data-selected={selectedId === row.id || undefined}
+                    className="cursor-pointer"
+                    onClick={() => setSelectedId(row.id)}
+                  >
+                    <td>
+                      <p className="font-medium">{row.name}</p>
+                      <p className="console-mono text-text-muted-v4">{row.targetServiceId || 'No target service'}</p>
+                    </td>
+                    <td className="text-[12px]">
+                      <p>{row.ownerEmail || 'Email unavailable'}</p>
+                      <p className="console-mono text-text-muted-v4">{row.userId.slice(0, 8)}</p>
+                    </td>
+                    <td className="console-mono text-[12px]">{row.onionHostname || 'Not recorded'}</td>
+                    <td>
+                      <span className="console-chip">{row.status}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="console-panel p-3 min-h-[280px]">
+            {!selected ? (
+              <p className="text-[12px] text-text-muted-v4 py-8 text-center">
+                Select a request to record the provisioned hostname and legal status.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <h2 className="text-[13px] font-semibold">{selected.name}</h2>
+                  <p className="console-mono text-text-muted-v4 break-all">{selected.id}</p>
+                </div>
+                <dl className="space-y-1.5 text-[12px]">
+                  <div className="grid grid-cols-[7rem_1fr] gap-2">
+                    <dt className="text-text-muted-v4">Owner</dt>
+                    <dd>{selected.ownerEmail || 'Email unavailable'}</dd>
+                  </div>
+                  <div className="grid grid-cols-[7rem_1fr] gap-2">
+                    <dt className="text-text-muted-v4">User id</dt>
+                    <dd className="console-mono break-all">{selected.userId || '—'}</dd>
+                  </div>
+                  <div className="grid grid-cols-[7rem_1fr] gap-2">
+                    <dt className="text-text-muted-v4">Target</dt>
+                    <dd className="console-mono break-all">{selected.targetServiceId || 'Not recorded'}</dd>
+                  </div>
+                  <div className="grid grid-cols-[7rem_1fr] gap-2">
+                    <dt className="text-text-muted-v4">Hostname</dt>
+                    <dd className="console-mono break-all">{selected.onionHostname || 'Not recorded yet'}</dd>
+                  </div>
+                  <div className="grid grid-cols-[7rem_1fr] gap-2">
+                    <dt className="text-text-muted-v4">Status</dt>
+                    <dd>
+                      {selected.status} · {selected.statusLabel}
+                    </dd>
+                  </div>
+                  <div className="grid grid-cols-[7rem_1fr] gap-2">
+                    <dt className="text-text-muted-v4">Created</dt>
+                    <dd>{formatWhen(selected.createdAt)}</dd>
+                  </div>
+                  <div className="grid grid-cols-[7rem_1fr] gap-2">
+                    <dt className="text-text-muted-v4">Updated</dt>
+                    <dd>{formatWhen(selected.updatedAt)}</dd>
+                  </div>
+                </dl>
+
+                <form
+                  className="border-t border-hairline pt-3 space-y-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void fulfill();
+                  }}
+                >
+                  <label className="block text-[12px] space-y-1">
+                    <span className="text-text-muted-v4">Recorded .onion hostname</span>
+                    <input
+                      value={hostnameDraft}
+                      onChange={(e) => setHostnameDraft(e.target.value)}
+                      placeholder="Paste the hostname you provisioned"
+                      className="w-full px-2 py-1.5 rounded-md bg-background border border-border console-mono text-[12px]"
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label className="block text-[12px] space-y-1">
+                    <span className="text-text-muted-v4">Status</span>
+                    <select
+                      value={statusDraft}
+                      onChange={(e) => setStatusDraft(e.target.value as OnionInventoryStatus)}
+                      className="w-full px-2 py-1.5 rounded-md bg-background border border-border text-[12px]"
+                    >
+                      {ONION_STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {status}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="text-[11px] text-text-muted-v4">
+                    Enter the hostname from the customer mapping you already created. Active requires a valid v2 or v3
+                    .onion label. Statuses are pending_manual, provisioning, active, failed, and disabled.
+                  </p>
+                  <button type="submit" disabled={busy} className="console-btn">
+                    {busy ? 'Saving…' : 'Save fulfillment'}
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

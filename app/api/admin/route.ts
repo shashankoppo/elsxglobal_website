@@ -34,6 +34,12 @@ import { getAnnualPricing } from '@/lib/billing/pricingMath';
 import { ok, err } from '@/lib/core/api-response';
 import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
 import {
+  ONION_ADMIN_SELECT,
+  mapAdminOnionRequest,
+  planStaffOnionUpdate,
+} from '@/lib/onion/fulfillment';
+import { isUuid } from '@/lib/onion/inventory';
+import {
   isPostgrestUnavailable,
   healPostgrestSchema,
   ensurePaymentSettingsTable,
@@ -2676,6 +2682,38 @@ export async function POST(request: Request) {
       }
     }
 
+    if (action === 'list-onion-requests') {
+      const { data: rows, error } = await supabaseAdmin
+        .from('onion_services')
+        .select(ONION_ADMIN_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) {
+        return err('ONION_INVENTORY_FAILED', 'Onion hosting requests could not be loaded.', { status: 503 });
+      }
+
+      const emails = new Map<string, string>();
+      const userIds = [
+        ...new Set((rows || []).map((row: { user_id?: string }) => String(row.user_id || '')).filter(Boolean)),
+      ].slice(0, 80);
+      await Promise.all(
+        userIds.map(async (userId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(userId);
+            if (owner?.user?.email) emails.set(userId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      return ok({
+        requests: (rows || []).map((row: Record<string, unknown>) =>
+          mapAdminOnionRequest(row, emails.get(String(row.user_id || '')) || ''),
+        ),
+      });
+    }
+
     if (action === 'list-storage-inventory') {
       const { adapterCopy, resolveStorageAdapter } = await import('@/lib/storage/objectStore');
       const {
@@ -2771,7 +2809,30 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'resource, id, and updates required' }, { status: 400 });
       }
       const safe: Record<string, unknown> = {};
-      if (typeof (updates as { status?: unknown }).status === 'string') {
+      if (resource === 'onion') {
+        const { data: current, error: currentError } = await supabaseAdmin
+          .from('onion_services')
+          .select(ONION_ADMIN_SELECT)
+          .eq('id', id)
+          .maybeSingle();
+        if (currentError) {
+          return NextResponse.json({ error: 'Onion hosting request could not be loaded.' }, { status: 503 });
+        }
+        if (!current) return NextResponse.json({ error: 'Onion hosting request not found.' }, { status: 404 });
+        const planned = planStaffOnionUpdate({
+          currentStatus: (current as { status?: unknown }).status,
+          currentHostname: (current as { onion_hostname?: unknown }).onion_hostname,
+          nextStatus: (updates as { status?: unknown }).status,
+          nextHostname:
+            (updates as { onion_hostname?: unknown; onionHostname?: unknown }).onion_hostname ??
+            (updates as { onionHostname?: unknown }).onionHostname,
+        });
+        if (!planned.ok) {
+          return NextResponse.json({ error: planned.error }, { status: 400 });
+        }
+        safe.status = planned.status;
+        safe.onion_hostname = planned.onionHostname;
+      } else if (typeof (updates as { status?: unknown }).status === 'string') {
         let nextStatus = String((updates as { status: string }).status).trim().toLowerCase();
         // Map console verbs onto cloud_ai_providers CHECK vocabulary.
         if (resource === 'ai_providers') {
@@ -2791,7 +2852,71 @@ export async function POST(request: Request) {
       if (error) {
         return NextResponse.json({ error: publicDbErrorMessage(error) }, { status: 500 });
       }
+      if (resource === 'onion') {
+        await logActivity('onion_fulfill', `Updated onion request ${id}`, {
+          id,
+          status: safe.status,
+          hostnameRecorded: Boolean(safe.onion_hostname),
+        });
+      }
       return NextResponse.json({ ok: true, data });
+    }
+
+    if (action === 'fulfill-onion-request') {
+      const id = String(payload.id || payload.serviceId || '');
+      if (!isUuid(id)) {
+        return err('BAD_REQUEST', 'Onion request id is required.', { status: 400 });
+      }
+      const { data: current, error: currentError } = await supabaseAdmin
+        .from('onion_services')
+        .select(ONION_ADMIN_SELECT)
+        .eq('id', id)
+        .maybeSingle();
+      if (currentError) {
+        return err('ONION_INVENTORY_FAILED', 'Onion hosting request could not be loaded.', { status: 503 });
+      }
+      if (!current) return err('NOT_FOUND', 'Onion hosting request not found.', { status: 404 });
+
+      const planned = planStaffOnionUpdate({
+        currentStatus: (current as { status?: unknown }).status,
+        currentHostname: (current as { onion_hostname?: unknown }).onion_hostname,
+        nextStatus: payload.status,
+        nextHostname: payload.onionHostname !== undefined ? payload.onionHostname : payload.onion_hostname,
+      });
+      if (!planned.ok) {
+        return err('BAD_REQUEST', planned.error, { status: 400 });
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from('onion_services')
+        .update({
+          status: planned.status,
+          onion_hostname: planned.onionHostname,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', id)
+        .select(ONION_ADMIN_SELECT)
+        .maybeSingle();
+      if (error || !data) {
+        return err('ONION_UPDATE_FAILED', 'Onion hosting request could not be updated.', { status: 500 });
+      }
+
+      await logActivity(
+        'onion_fulfill',
+        `Fulfilled onion request ${id} as ${planned.status}`,
+        {
+          id,
+          status: planned.status,
+          hostnameRecorded: Boolean(planned.onionHostname),
+        },
+      );
+
+      return ok({
+        request: mapAdminOnionRequest(data as Record<string, unknown>),
+        message: planned.onionHostname
+          ? 'Staff recorded the provisioned hostname and status for this onion request.'
+          : 'Staff updated the onion request status. No hostname was generated.',
+      });
     }
 
     if (action === 'delete-cloud-resource') {

@@ -36,6 +36,7 @@ const STATUS_VERBS: Partial<
   queues: { activate: 'active', suspend: 'suspended' },
   dns_zones: { activate: 'active', suspend: 'suspended' },
   hosting_services: { activate: 'active', suspend: 'suspended' },
+  onion: { activate: 'active', suspend: 'disabled' },
 };
 
 const DETAIL_FIELDS: Partial<Record<CloudResourceKind, string[]>> = {

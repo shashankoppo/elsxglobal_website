@@ -80,6 +80,8 @@ describe('A-01 multi-role admin RBAC', () => {
     expect(canPerformAdminAction('ops_admin', 'save-node')).toBe(true);
     expect(canPerformAdminAction('ops_admin', 'save-payment-settings')).toBe(false);
     expect(canPerformAdminAction('ops_admin', 'refund-order')).toBe(false);
+    expect(canPerformAdminAction('ops_admin', 'fulfill-onion-request')).toBe(true);
+    expect(canPerformAdminAction('readonly_admin', 'fulfill-onion-request')).toBe(false);
   });
 
   it('readonly_admin can read/export but not mutate', () => {

@@ -129,6 +129,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (body.status !== undefined && action !== 'disable') {
+      return err(
+        'BAD_REQUEST',
+        'Onion request status is staff-controlled. Customers may disable a request from this desk.',
+        { status: 400 },
+      );
+    }
+
     if (action === 'create' || action === 'request') {
       const unpaid = await blockIfUnpaidCreate(user, 'create', { category: 'privacy' });
       if (unpaid) return unpaid;

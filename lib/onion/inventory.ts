@@ -222,8 +222,8 @@ export function mapService(row: {
   return {
     id: String(row.id || ''),
     name: String(row.name || ''),
-    onionHostname: hostname,
-    hostnameRecorded: Boolean(hostname),
+    onionHostname: hostnameValid ? hostname : null,
+    hostnameRecorded: hostnameValid,
     hostnameValid,
     targetServiceId: target && isUuid(target) ? target : null,
     inventoryStatus: status,

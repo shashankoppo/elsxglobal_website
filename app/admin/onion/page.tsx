@@ -1,10 +1,10 @@
 'use client';
 
 import { useAdmin } from '../layout-client';
-import { CloudResourceConsole } from '../components/cloud-resource-console';
+import { OnionDesk } from '../components/onion-desk';
 
 export default function AdminOnionPage() {
   const context = useAdmin();
   if (!context) return null;
-  return <CloudResourceConsole kind="onion" showToast={context.showToast} />;
+  return <OnionDesk showToast={context.showToast} />;
 }

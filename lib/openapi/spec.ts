@@ -21,7 +21,7 @@ export function getOpenApiSpec() {
     servers: [
       {
         url: 'https://api.elsxglobal.com/v1',
-        description: 'Global Anycast Edge Gateway (regional PoPs)',
+        description: 'VaultHost API gateway for this deployment',
       },
       {
         url: 'http://localhost:3001',

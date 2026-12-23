@@ -1,0 +1,56 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = process.cwd();
+
+function read(rel: string) {
+  return readFileSync(path.join(ROOT, rel), 'utf8');
+}
+
+const LANDINGS = [
+  'app/(vaulthost)/vaulthost/kv/page.tsx',
+  'app/(vaulthost)/vaulthost/tunnel/page.tsx',
+  'app/(vaulthost)/vaulthost/ai-gateway/page.tsx',
+  'app/(vaulthost)/vaulthost/storage/page.tsx',
+  'app/(vaulthost)/vaulthost/workers/page.tsx',
+  'app/(vaulthost)/vaulthost/pages/page.tsx',
+  'app/(vaulthost)/vaulthost/queues/page.tsx',
+  'app/(vaulthost)/vaulthost/containers/page.tsx',
+  'app/(vaulthost)/vaulthost/dns/page.tsx',
+  'app/(vaulthost)/vaulthost/cdn/page.tsx',
+  'app/(vaulthost)/vaulthost/waf/page.tsx',
+];
+
+const FORBIDDEN = [
+  /Read Anywhere in <10ms/i,
+  /Compatible with cloudflared/i,
+  /ai\.elsxglobal\.com\/v1/i,
+  /Save 40-60%/i,
+  /Zero Egress Fees/i,
+  /Zero data egress/i,
+  /Live Anycast Propagation/i,
+  /World'?s Fastest DNS/i,
+  /Managed Kubernetes/i,
+  /Deploy Instantly/i,
+  /Built for Edge/i,
+];
+
+describe('public VaultHost marketing claims', () => {
+  it('does not overstate live hyperscaler-style products on rewritten landings', () => {
+    for (const file of LANDINGS) {
+      const source = read(file);
+      for (const pattern of FORBIDDEN) {
+        expect(source, `${file} still matches ${pattern}`).not.toMatch(pattern);
+      }
+    }
+  });
+
+  it('describes inventory desks instead of a live global fleet', () => {
+    expect(read('app/(vaulthost)/vaulthost/kv/page.tsx')).toMatch(/not edge KV/i);
+    expect(read('app/(vaulthost)/vaulthost/storage/page.tsx')).toMatch(/this deployment/i);
+    expect(read('app/(vaulthost)/vaulthost/tunnel/page.tsx')).toMatch(/hashed token/i);
+    expect(read('app/(vaulthost)/vaulthost/ai-gateway/page.tsx')).toMatch(/AI_PUBLIC_CHAT_PATH/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/policy inventory/i);
+  });
+});

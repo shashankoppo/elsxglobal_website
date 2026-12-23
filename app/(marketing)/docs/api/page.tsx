@@ -166,7 +166,7 @@ payload := []byte(\`{"jsonrpc":"2.0","id":"1","method":"tools/list"}\`)`,
     path: '/api/cloud/dns',
     tag: 'DNS & Network',
     title: 'List Zone DNS Records',
-    description: 'Retrieve all authoritative DNS records with DNSSEC attestation, TTL, Anycast proxy status, and GeoDNS routing parameters.',
+    description: 'Retrieve DNS records stored for the signed-in account. Public resolution still depends on registrar delegation.',
     headers: {
       'Authorization': 'Bearer vh_live_9f83a8b27c1094ea',
     },
@@ -284,7 +284,7 @@ export default function ApiDocsPage() {
       <PageHeroV4
         eyebrow="API-First Reference Specification"
         title={<>Multi-Modular <span className="text-signal">API Protocol</span> &amp; SDK</>}
-        description="Comprehensive REST, OpenAPI 3.1, and Model Context Protocol (MCP) documentation. Explore canonical ActionIntents, Anycast DNS endpoints, Edge Workers, and S3-compatible storage."
+        description="REST, OpenAPI 3.1, and Model Context Protocol documentation. Explore ActionIntents, DNS inventory, worker records, and account storage."
       />
 
       {/* Protocol Architecture Banner */}

@@ -106,7 +106,7 @@ export default function ManagedSupabasePage() {
                 <HardDrive className="w-8 h-8 text-signal mb-4" />
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Storage (S3-Compatible)</h3>
                 <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Store and serve large media files with zero egress fees. Built-in image transformations and access control policies.
+                  Store media on the account file store for this deployment. Image transforms and a public CDN are not claimed here.
                 </p>
               </PanelCard>
             </ScrollReveal>

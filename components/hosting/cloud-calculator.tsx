@@ -49,7 +49,7 @@ export function CloudCalculator() {
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-signal/10 border border-signal/20 mb-3">
           <Zap className="h-3.5 w-3.5 text-signal" />
           <span className="text-xs font-semibold text-signal uppercase tracking-wider">
-            India-First Enterprise Compute · Zero Egress Fees
+            India-First Enterprise Compute · INR billing
           </span>
         </div>
         <h2 className="text-2xl font-bold mb-2 flex items-center justify-center gap-2">
@@ -57,7 +57,7 @@ export function CloudCalculator() {
           Interactive Cloud Compute Calculator
         </h2>
         <p className="text-muted-foreground text-sm max-w-xl mx-auto">
-          Configure vCPU, RAM, and NVMe storage. Enjoy predictable INR pricing with zero egress fees and flexible billing cycles.
+          Configure vCPU, RAM, and NVMe storage. Predictable INR pricing with flexible billing cycles.
         </p>
 
         {/* 4-Way Billing Cycle Switcher */}
@@ -161,7 +161,7 @@ export function CloudCalculator() {
 
           <div className="text-xs text-text-muted-v4 flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-signal" />
-            Includes 10Gbps redundant uplink, 1 dedicated IPv4, /64 IPv6, automated DDoS shield, and zero egress transfer charges.
+            Bandwidth and IP assignment follow the plan you checkout. A dedicated IPv4 is an add-on on some SKUs.
           </div>
         </div>
 

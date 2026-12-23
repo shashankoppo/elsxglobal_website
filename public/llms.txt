@@ -20,6 +20,9 @@
 - Claims live in lib/claims; retired claims must not be repeated
 - Compliance wording: “ISO 27001-aligned”, not “ISO 27001 Certified”
 - Payments: “PCI-DSS compliant payment processing via Razorpay”
+- Cloud desks are tenant-scoped inventory. Do not invent live global CDN, WAF blocking, Workers isolates, Pages CDN, edge KV, live tunnels, queues brokers, or k3s.
+- Object storage is this deployment’s file store unless an adapter is configured. Do not claim zero egress or anycast reads.
+- AI Gateway keys are shown once. Completions require a configured gateway probe. Do not claim cache savings or a separate public AI hostname.
 
 ## Key routes
 - /vaulthost/services — every VaultHost service landing

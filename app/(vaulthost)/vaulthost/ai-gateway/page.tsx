@@ -4,224 +4,111 @@ import Link from 'next/link';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import { 
-  Zap, Activity, LayoutGrid, Clock, ShieldCheck, 
-  BarChart4, FileJson, GitBranch, TerminalSquare, 
-  CheckCircle, ArrowRight, Check
-} from 'lucide-react';
-import { AIGatewayTester } from '@/components/vaulthost/interactive/AIGatewayTester';
+import { Key, Activity, ShieldCheck, ArrowRight } from 'lucide-react';
 import { ProductPricingSection } from '@/components/hosting/ProductPricingSection';
-
-const providers = [
-  "OpenAI", "Anthropic Claude", "Google Gemini", "Mistral", "Groq", 
-  "Cohere", "AWS Bedrock", "Hugging Face", "Replicate", "Perplexity", 
-  "Together AI", "Fireworks AI", "DeepSeek", "Ollama (self-hosted)", "xAI Grok"
-];
-
-const features = [
-  {
-    title: "Semantic Caching",
-    description: "Cache AI responses by meaning, not exact match. Save 40-60% on API costs and reduce latency to <10ms for repeated semantic queries.",
-    icon: <Zap className="w-5 h-5 text-signal" />
-  },
-  {
-    title: "Universal Rate Limiting",
-    description: "Enforce per-user, per-route, or global rate limits across all providers. Prevent abuse and keep your API bills predictable.",
-    icon: <Clock className="w-5 h-5 text-signal" />
-  },
-  {
-    title: "Automatic Failover",
-    description: "If OpenAI goes down, route traffic to Anthropic Claude or Google Gemini automatically. Maintain 99.99% uptime for your AI features.",
-    icon: <GitBranch className="w-5 h-5 text-signal" />
-  },
-  {
-    title: "Cost Analytics",
-    description: "Get granular per-provider, per-model, and per-user cost breakdowns in real-time. Know exactly where your AI budget is going.",
-    icon: <BarChart4 className="w-5 h-5 text-signal" />
-  },
-  {
-    title: "Request Logging",
-    description: "Full request/response payload logs with token counts, latency, and cost per request. Perfect for debugging and compliance.",
-    icon: <FileJson className="w-5 h-5 text-signal" />
-  },
-  {
-    title: "Provider Fallback",
-    description: "Define priority chains for models. Example: Try GPT-4 first, fallback to Claude 3 Opus, then fallback to local Llama 3.",
-    icon: <ShieldCheck className="w-5 h-5 text-signal" />
-  }
-];
+import { CONTACT } from '@/lib/contact';
+import { AI_KEY_PREFIX, AI_PORTAL_PATH, AI_PUBLIC_CHAT_PATH, MAX_AI_KEYS } from '@/lib/ai/gatewayDesk';
 
 export default function AIGatewayPage() {
   return (
     <div className="v4-page">
       <PageHeroV4
         eyebrow="VaultAI Gateway"
-        title={<>One API. Every <span className="text-signal">AI Provider.</span></>}
-        description="Proxy, cache, rate-limit, and monitor all your AI API calls through a single unified gateway. Cut AI costs by up to 60% with semantic caching. Never hit a rate limit again."
+        title={<>Account keys and a probed runtime. <span className="text-signal">Not a cache story.</span></>}
+        description="Issue VaultAI keys on this account, review usage records, and send completions only when the configured gateway answers. LiteLLM is optional and is not in the default stack. Cache savings and a separate public AI hostname are not published."
       />
 
-      {/* Stats Bar */}
       <section className="py-8 sm:py-12 border-b border-hairline bg-ink-surface-2">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
             <div>
-              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">60%</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Avg Cost Reduction</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">{MAX_AI_KEYS}</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Keys per account</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">&lt;2ms</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Proxy Overhead</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Once</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Secret shown at create</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">15+</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">AI Providers</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Probe</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Runtime status is live or closed</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Real-time</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Cost Tracking</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Meters</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">ai_tokens usage records</div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Supported Providers Grid */}
       <section className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
             <div className="text-center mb-12">
-              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">Supported Providers</h2>
-              <p className="text-text-secondary-v4 text-base sm:text-lg">Connect to the world's best models with a single unified format.</p>
-            </div>
-          </ScrollReveal>
-          <div className="overflow-x-auto pb-2">
-            <div className="flex flex-wrap justify-center gap-2 sm:gap-3">
-              {providers.map((provider, i) => (
-                <ScrollReveal key={provider} delay={i * 0.05}>
-                  <div className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-hairline bg-ink-surface text-text-secondary-v4 text-xs sm:text-sm font-medium hover:text-signal hover:border-signal transition-colors cursor-default whitespace-nowrap">
-                    {provider}
-                  </div>
-                </ScrollReveal>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Live Interactive Gateway Sandbox */}
-      <section className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-10">
-              <span className="v4-readout text-[11px] font-semibold uppercase tracking-widest text-signal px-3 py-1 rounded-full border border-signal/30 bg-signal/5">
-                Live Simulator
-              </span>
-              <h2 className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-bold v4-display text-text-primary-v4">Test Multi-Model Routing &amp; Semantic Caching</h2>
-              <p className="mt-2 text-text-secondary-v4 max-w-xl mx-auto text-sm sm:text-base">
-                Route requests to OpenAI, Claude, Gemini, or Groq. Toggle semantic caching to watch latency collapse to sub-2ms.
+              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">What ships on the AI desk</h2>
+              <p className="text-text-secondary-v4 text-base sm:text-lg max-w-2xl mx-auto">
+                Completions stay closed until an operator configures the gateway URL and key and the health probe succeeds. This landing does not simulate model answers.
               </p>
             </div>
           </ScrollReveal>
-          <AIGatewayTester />
-        </div>
-      </section>
-
-      {/* Features Grid */}
-      <section className="py-12 sm:py-16 lg:py-24 bg-ink-surface-2">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 text-center mb-12 sm:mb-16">Everything you need to scale AI</h2>
-          </ScrollReveal>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {features.map((feature, i) => (
-              <ScrollReveal key={feature.title} delay={i * 0.1}>
-                <PanelCard className="h-full bg-ink">
-                  <div className="p-6">
-                    <div className="w-10 h-10 rounded-lg bg-ink-surface-2 border border-hairline flex items-center justify-center mb-4">
-                      {feature.icon}
-                    </div>
-                    <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">{feature.title}</h3>
-                    <p className="text-text-secondary-v4 leading-relaxed">{feature.description}</p>
-                  </div>
-                </PanelCard>
-              </ScrollReveal>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <PanelCard className="h-full bg-ink p-6">
+              <Key className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">Account keys</h3>
+              <p className="text-text-secondary-v4 text-sm leading-relaxed">
+                Keys use the {AI_KEY_PREFIX} prefix. The full secret is shown once. Later lists show only a prefix. You may keep up to {MAX_AI_KEYS} keys.
+              </p>
+            </PanelCard>
+            <PanelCard className="h-full bg-ink p-6">
+              <Activity className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">Honest runtime</h3>
+              <p className="text-text-secondary-v4 text-sm leading-relaxed">
+                The desk reports unconfigured, unreachable, rejected, or operational from a live probe. Empty model lists stay empty. Fake provider health is not drawn.
+              </p>
+            </PanelCard>
+            <PanelCard className="h-full bg-ink p-6">
+              <ShieldCheck className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">Usage, not savings</h3>
+              <p className="text-text-secondary-v4 text-sm leading-relaxed">
+                Spend is summed from this account’s usage records when they exist. A cache-hit rate or cost-reduction percentage is not published.
+              </p>
+            </PanelCard>
           </div>
         </div>
       </section>
 
-      {/* How it works */}
-      <section className="py-12 sm:py-16 lg:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 text-center mb-12 sm:mb-16">How it works</h2>
-          </ScrollReveal>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <ScrollReveal delay={0.1}>
-              <div className="text-center relative">
-                <div className="w-12 h-12 mx-auto bg-ink-surface-2 border border-signal text-signal rounded-full flex items-center justify-center font-bold text-lg mb-6 z-10 relative">1</div>
-                <h4 className="text-lg font-medium text-text-primary-v4 mb-2">Change your Base URL</h4>
-                <p className="text-text-muted-v4 text-sm">Point your app to <code className="text-signal bg-ink-surface px-1 rounded break-all">https://ai.elsxglobal.com/v1</code> instead of the provider's URL.</p>
-              </div>
-            </ScrollReveal>
-            <ScrollReveal delay={0.2}>
-              <div className="text-center relative">
-                <div className="w-12 h-12 mx-auto bg-ink-surface-2 border border-signal text-signal rounded-full flex items-center justify-center font-bold text-lg mb-6 z-10 relative">2</div>
-                <h4 className="text-lg font-medium text-text-primary-v4 mb-2">Add API Keys</h4>
-                <p className="text-text-muted-v4 text-sm">Input your provider API keys securely into the VaultHost dashboard.</p>
-              </div>
-            </ScrollReveal>
-            <ScrollReveal delay={0.3}>
-              <div className="text-center relative">
-                <div className="w-12 h-12 mx-auto bg-ink-surface-2 border border-signal text-signal rounded-full flex items-center justify-center font-bold text-lg mb-6 z-10 relative">3</div>
-                <h4 className="text-lg font-medium text-text-primary-v4 mb-2">Instant Superpowers</h4>
-                <p className="text-text-muted-v4 text-sm">All requests are now instantly cached, logged, and rate-limited automatically.</p>
-              </div>
-            </ScrollReveal>
+      <section className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-10">
+          <div>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">Setup</h2>
+            <ol className="space-y-4 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
+              <li>Checkout an AI Gateway plan in INR after you confirm beta scope.</li>
+              <li>Open the portal AI desk and mint a key. Store the secret immediately.</li>
+              <li>Call <code className="text-signal bg-ink-surface-2 px-1 rounded">{AI_PUBLIC_CHAT_PATH}</code> on this deployment with that key. Completions still need a successful gateway probe.</li>
+              <li>Use the session playground only when the probe is operational. Failed routes do not invent answers.</li>
+            </ol>
+            <p className="mt-6 text-sm text-text-muted-v4">Questions: {CONTACT.email.support}</p>
+            <Link href={`${AI_PORTAL_PATH}/`} className="inline-flex items-center gap-2 mt-6 text-sm text-signal">
+              Open the AI desk <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
+          <PanelCard className="p-6">
+            <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">Limits</h3>
+            <ul className="space-y-3 text-sm text-text-secondary-v4">
+              <li>No published semantic cache, proxy-overhead figure, or 15-provider catalog on this page.</li>
+              <li>No automatic failover SLA and no published AI uptime percentage.</li>
+              <li>LiteLLM is optional. An unset gateway URL keeps completions closed.</li>
+              <li>The public chat path is this app, not a separate global edge hostname.</li>
+            </ul>
+          </PanelCard>
         </div>
       </section>
 
-      {/* Code Sample */}
-      <section className="py-12 sm:py-16 lg:py-24 bg-ink-surface-2 border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
-              <div>
-                <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4 sm:mb-6">Drop-in Replacement</h2>
-                <p className="text-text-secondary-v4 text-base sm:text-lg mb-6">
-                  VaultAI Gateway uses the standard OpenAI API format. You don't need to learn a new SDK or rewrite your application logic. Just change two lines of code.
-                </p>
-                <ul className="space-y-4 text-text-secondary-v4">
-                  <li className="flex items-start gap-3">
-                    <CheckCircle className="w-5 h-5 text-signal flex-shrink-0 mt-0.5" />
-                    <span>Works with OpenAI SDKs (Node, Python, Go)</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle className="w-5 h-5 text-signal flex-shrink-0 mt-0.5" />
-                    <span>Compatible with LangChain &amp; LlamaIndex</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <CheckCircle className="w-5 h-5 text-signal flex-shrink-0 mt-0.5" />
-                    <span>Supports Streaming Responses natively</span>
-                  </li>
-                </ul>
-              </div>
-              <div className="bg-[#0D1117] border border-hairline rounded-xl p-4 sm:p-6 overflow-x-auto shadow-2xl">
-                <div className="flex gap-2 mb-4">
-                  <div className="w-3 h-3 rounded-full bg-red-500/20 border border-red-500/50"></div>
-                  <div className="w-3 h-3 rounded-full bg-yellow-500/20 border border-yellow-500/50"></div>
-                  <div className="w-3 h-3 rounded-full bg-green-500/20 border border-green-500/50"></div>
-                </div>
-                <pre className="text-xs sm:text-sm font-mono text-gray-300 overflow-x-auto leading-relaxed">
-                  <code dangerouslySetInnerHTML={{ __html: `import OpenAI from "openai";\n\nconst openai = new OpenAI({\n  <span class="text-green-400">baseURL: "https://ai.elsxglobal.com/v1/openai",</span>\n  <span class="text-green-400">apiKey: "vh_gw_your_vault_key",</span>\n});\n\nconst completion = await openai.chat.completions.create({\n  model: "gpt-4-turbo",\n  messages: [{ role: "user", content: "Hello Gateway!" }],\n});` }} />
-                </pre>
-              </div>
-            </div>
-          </ScrollReveal>
-        </div>
-      </section>
-
-      <ProductPricingSection productId="ai-gateway" />
+      <ProductPricingSection
+        productId="ai-gateway"
+        hideComparison
+        subtitle="INR from the plan registry. These SKUs sell the account AI desk. Completions require a configured gateway."
+      />
     </div>
   );
 }

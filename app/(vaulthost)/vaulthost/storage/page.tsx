@@ -4,183 +4,121 @@ import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import Link from 'next/link';
-import { Database, ShieldCheck, Globe, Clock, Link as LinkIcon, Lock, ArrowRight, HardDrive, Cpu, Cloud, Check } from 'lucide-react';
-import { R2BucketExplorer } from '@/components/vaulthost/interactive/R2BucketExplorer';
-import { S3CodePlayground } from '@/components/vaulthost/interactive/S3CodePlayground';
+import { Database, HardDrive, Lock, MapPin, ArrowRight } from 'lucide-react';
 import { ProductPricingSection } from '@/components/hosting/ProductPricingSection';
+import { CONTACT } from '@/lib/contact';
+import { MAX_OBJECT_BYTES } from '@/lib/storage/objectKeys';
 
-export default function VaultR2Page() {
+const MAX_MB = Math.round(MAX_OBJECT_BYTES / (1024 * 1024));
+
+export default function VaultStoragePage() {
   return (
     <div className="v4-page bg-ink min-h-screen">
-      <PageHeroV4 
+      <PageHeroV4
         eyebrow="Object Storage"
-        title={<>S3-Compatible Storage. <span className="text-signal">Zero Egress Fees.</span></>}
-        description="Store unlimited objects with S3-compatible APIs. No surprise bandwidth bills. Free egress within the VaultHost network — pay only for storage."
+        title={<>This deployment’s file store. <span className="text-signal">Account scoped.</span></>}
+        description="Create buckets, upload objects, and download them from the signed-in portal. Bytes sit on this deployment’s platform file store unless an object-store adapter is configured. A global CDN, published egress schedule, and anycast replica map are not claimed."
       />
 
-      {/* Stats Bar */}
       <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
             <div>
-              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">₹1.5</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">per GB/mo</div>
+              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">Portal</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Upload and download</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">11 9s</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Durability SLA</div>
+              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">{MAX_MB} MB</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Max object size</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">Zero</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Internal Egress</div>
+              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">Labels</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Region names are inventory</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">100%</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">S3-Compatible</div>
+              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">Owner</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Signed-in account only</div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Features Grid */}
       <div className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
             <div className="text-center mb-16">
-              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">Object Storage, without the lock-in</h2>
-              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">Designed for developers who want simplicity, speed, and transparent pricing.</p>
+              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">How storage works today</h2>
+              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">
+                The storage desk lists buckets and objects for this account. Adapter status is reported on the desk: platform file store by default, or a configured S3-compatible adapter when the operator set one.
+              </p>
             </div>
           </ScrollReveal>
-          
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             <ScrollReveal>
               <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Database className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">S3 Compatible</h3>
-                <p className="text-text-secondary-v4">Works seamlessly with existing AWS S3 SDKs and tools. Just change the endpoint URL.</p>
+                <HardDrive className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Platform file store</h3>
+                <p className="text-text-secondary-v4">Default uploads write to this deployment and are served only to the signed-in owner. A public S3 endpoint is not published in that mode.</p>
               </PanelCard>
             </ScrollReveal>
             <ScrollReveal delay={0.1}>
               <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <ShieldCheck className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Zero Egress Fees</h3>
-                <p className="text-text-secondary-v4">Never pay for transferring data out to your VaultWorkers or pages again.</p>
+                <Database className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Optional object-store adapter</h3>
+                <p className="text-text-secondary-v4">When the operator configures a non-loopback object-store endpoint, portal upload writes there. That is still not a global CDN.</p>
               </PanelCard>
             </ScrollReveal>
             <ScrollReveal delay={0.2}>
               <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Globe className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Global Replication</h3>
-                <p className="text-text-secondary-v4">Your data is automatically distributed closer to your users for lower latency reads.</p>
+                <MapPin className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Region labels</h3>
+                <p className="text-text-secondary-v4">Mumbai, Frankfurt, and Virginia names on a bucket are inventory labels. They are not proof of a replica in that city.</p>
               </PanelCard>
             </ScrollReveal>
             <ScrollReveal delay={0.3}>
               <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Clock className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Lifecycle Rules</h3>
-                <p className="text-text-secondary-v4">Automatically delete or archive objects based on age to save costs effortlessly.</p>
+                <Lock className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Owner access</h3>
+                <p className="text-text-secondary-v4">List, upload, download, and delete stay on the signed-in account. Empty buckets stay empty. The desk does not invent sample files.</p>
               </PanelCard>
             </ScrollReveal>
             <ScrollReveal delay={0.4}>
               <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <LinkIcon className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Presigned URLs</h3>
-                <p className="text-text-secondary-v4">Generate secure, time-limited URLs for direct browser uploads or temporary downloads.</p>
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Setup</h3>
+                <ol className="text-text-secondary-v4 text-sm space-y-2 list-decimal list-inside">
+                  <li>Checkout a storage plan in INR.</li>
+                  <li>Open the portal storage desk and create a bucket.</li>
+                  <li>Upload objects up to {MAX_MB} MB from the console.</li>
+                </ol>
               </PanelCard>
             </ScrollReveal>
             <ScrollReveal delay={0.5}>
               <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Lock className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">CORS & Access Control</h3>
-                <p className="text-text-secondary-v4">Granular bucket policies and cross-origin resource sharing configured instantly.</p>
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Limits</h3>
+                <ul className="text-text-secondary-v4 text-sm space-y-2">
+                  <li>No published zero-egress tariff or anycast stream.</li>
+                  <li>No 11-nines durability SLA on this page.</li>
+                  <li>Lifecycle rules, public CORS editors, and multi-region replication are not claimed here.</li>
+                </ul>
               </PanelCard>
             </ScrollReveal>
           </div>
-        </div>
-      </div>
 
-      {/* Interactive S3 Bucket Explorer & Egress Calculator */}
-      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-10">
-              <span className="v4-readout text-[11px] font-semibold uppercase tracking-widest text-signal px-3 py-1 rounded-full border border-signal/30 bg-signal/5">
-                Interactive S3 Console
-              </span>
-              <h2 className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-bold v4-display text-text-primary-v4">Explore S3 Buckets &amp; Calculate Egress Savings</h2>
-              <p className="mt-2 text-text-secondary-v4 max-w-xl mx-auto text-sm sm:text-base">
-                Interact with the S3-compatible bucket explorer, generate temporary presigned download links, and calculate your savings vs AWS.
-              </p>
-            </div>
-          </ScrollReveal>
-          <R2BucketExplorer />
-        </div>
-      </div>
-
-      {/* Comparison Table */}
-      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface-2 border-b border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-16">
-              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">Stop overpaying for egress</h2>
-              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">Compare a typical scenario: 1TB storage with 10TB of egress bandwidth.</p>
-            </div>
-          </ScrollReveal>
-          
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left border-collapse">
-              <thead>
-                <tr className="border-b border-hairline">
-                  <th className="p-4 text-text-muted-v4 font-medium">Provider</th>
-                  <th className="p-4 text-text-muted-v4 font-medium">Storage (1TB)</th>
-                  <th className="p-4 text-text-muted-v4 font-medium">Egress (10TB)</th>
-                  <th className="p-4 text-text-primary-v4 font-bold text-lg sm:text-xl">Total / Month</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-b border-hairline bg-ink-surface/50">
-                  <td className="p-4 text-text-primary-v4 font-medium flex items-center"><Cloud className="w-5 h-5 mr-2 text-signal shrink-0" /> Object Storage</td>
-                  <td className="p-4 text-text-secondary-v4">₹1,500</td>
-                  <td className="p-4 text-signal font-bold">₹0</td>
-                  <td className="p-4 text-signal font-bold text-lg sm:text-xl">₹1,500</td>
-                </tr>
-                <tr className="border-b border-hairline">
-                  <td className="p-4 text-text-primary-v4">AWS S3</td>
-                  <td className="p-4 text-text-secondary-v4">~₹1,900</td>
-                  <td className="p-4 text-text-secondary-v4">~₹73,100</td>
-                  <td className="p-4 text-text-primary-v4 font-medium text-lg sm:text-xl">₹75,000+</td>
-                </tr>
-                <tr>
-                  <td className="p-4 text-text-primary-v4">Google Cloud Storage</td>
-                  <td className="p-4 text-text-secondary-v4">~₹1,500</td>
-                  <td className="p-4 text-text-secondary-v4">~₹58,500</td>
-                  <td className="p-4 text-text-primary-v4 font-medium text-lg sm:text-xl">₹60,000+</td>
-                </tr>
-              </tbody>
-            </table>
+          <p className="mt-10 text-sm text-text-muted-v4 text-center">Questions: {CONTACT.email.support}</p>
+          <div className="mt-4 text-center">
+            <Link href="/portal/cloud/storage/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Open the storage desk <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </div>
       </div>
 
-      {/* Multi-Language Code Playground Block */}
-      <div className="py-12 sm:py-16 lg:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="mb-10 text-center">
-              <span className="v4-readout text-[11px] font-semibold uppercase tracking-widest text-signal px-3 py-1 rounded-full border border-signal/30 bg-signal/5">
-                Drop-in S3 SDK Compatibility
-              </span>
-              <h2 className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-bold v4-display text-text-primary-v4">Code in Node.js, cURL, Python &amp; Go</h2>
-              <p className="mt-2 text-text-secondary-v4 max-w-xl mx-auto text-sm sm:text-base">
-                Switch endpoint URLs, run operations without code changes, and stream assets globally with zero egress fees.
-              </p>
-            </div>
-          </ScrollReveal>
-          <S3CodePlayground />
-        </div>
-      </div>
-
-      <ProductPricingSection productId="storage" />
+      <ProductPricingSection
+        productId="storage"
+        hideComparison
+        subtitle="INR from the plan registry. These SKUs sell the account storage desk for this deployment."
+      />
     </div>
   );
 }

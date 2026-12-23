@@ -76,7 +76,7 @@ export function resolvePlan(planId: string, searchParams?: { get: (name: string)
       tier: 'cloud',
       price_monthly: customPrice,
       price_annual: Math.round(customPrice * 12 * 0.833), // 16.7% discount (2 mo free)
-      features: [`${vcpu} vCPUs (AMD EPYC)`, `${ram} GB DDR5 RAM`, `${storage} GB NVMe PCIe 4.0 Storage`, 'Automated Cloud-Init Bootstrapping', 'Anycast Edge Routing', 'Zero Egress Fees'],
+      features: [`${vcpu} vCPUs (AMD EPYC)`, `${ram} GB DDR5 RAM`, `${storage} GB NVMe PCIe 4.0 Storage`, 'Automated Cloud-Init Bootstrapping', 'INR billing', 'Portal credential delivery'],
       short_description: 'Custom configured cloud virtual server instance.',
     };
   }

@@ -95,28 +95,28 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     group: 'network',
     title: 'VaultCDN',
     description:
-      'VaultCDN is the VaultHost edge cache and delivery product. Choose a plan, confirm coverage with sales, and manage cache policy from the portal.',
-    keywords: ['VaultCDN', 'CDN India', 'edge cache', 'VaultHost CDN', 'content delivery India'],
+      'VaultCDN stores cache policy for sites on your VaultHost account. A live global CDN, cache hit rates, and a PoP map are not published.',
+    keywords: ['VaultCDN', 'CDN policy India', 'cache policy console', 'VaultHost CDN', 'INR CDN plan'],
     eyebrow: 'VaultCDN',
-    headline: 'Cache and deliver your sites from VaultHost',
+    headline: 'Cache policy inventory for your VaultHost account',
     intro:
-      'VaultCDN sits in front of your VaultHost workloads. Pick Starter or Pro, manage cache policy in the portal, and confirm current edge coverage with sales before go-live.',
+      'Pick Starter or Pro, then store origin, domain, and cache TTL on the portal desk. Policy inventory is not a live CDN push.',
     maturity: 'beta',
-    honesty: 'Edge coverage is confirmed for your account at onboarding. Ask sales before you plan a launch around a specific city.',
+    honesty: 'The CDN desk is account policy inventory. Coverage, a live CDN adapter, cache hit rates, and a PoP map are not published. Ask sales before you plan a launch around a city.',
     features: [
-      { title: 'Cache policy', body: 'Set how content is cached and served for the sites on your account.' },
-      { title: 'Portal control', body: 'CDN settings live next to DNS, SSL, and the rest of your VaultHost services.' },
+      { title: 'Cache policy', body: 'Store how you intend content to be cached for domains on your account.' },
+      { title: 'Portal control', body: 'CDN policy lives next to DNS and the rest of your VaultHost services.' },
       { title: 'INR billing', body: 'CDN plans check out in INR with GST, on the same invoice flow as hosting.' },
     ],
     steps: [
       { name: 'Choose a plan', text: 'Open CDN Starter or Pro and complete checkout.' },
-      { name: 'Confirm coverage', text: 'Sales confirms the edge coverage that applies to your account.' },
-      { name: 'Publish policy', text: 'Manage cache rules from the portal after the plan is active.' },
+      { name: 'Store policy', text: 'Save origin, domain, and TTL on the portal desk.' },
+      { name: 'Read adapter status', text: 'The desk reports when no live CDN adapter is attached.' },
     ],
     faqs: [
       {
         question: 'How do I know which locations are live?',
-        answer: 'Sales confirms current VaultCDN coverage for your account. We do not publish a city list as a live fleet.',
+        answer: 'A city list is not published as a live fleet. The desk stores policy inventory only.',
       },
     ],
     primaryCta: { href: '/vaulthost/checkout/?plan=cdn-starter', label: 'Start with CDN Starter' },
@@ -131,28 +131,28 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     group: 'network',
     title: 'VaultWAF',
     description:
-      'VaultWAF is the VaultHost web application firewall. Write detect or block policy, keep it on the account, and confirm enforcement scope with sales.',
-    keywords: ['VaultWAF', 'WAF India', 'web application firewall', 'OWASP WAF', 'VaultHost security'],
+      'VaultWAF stores detect or block policy on your VaultHost account. Live blocking, rule hits, and a managed WAF fleet are not published.',
+    keywords: ['VaultWAF', 'WAF policy India', 'firewall policy console', 'VaultHost security'],
     eyebrow: 'VaultWAF',
-    headline: 'Protect applications with VaultHost firewall policy',
+    headline: 'Firewall policy inventory for your VaultHost account',
     intro:
-      'VaultWAF lets you define detect or block rules for the sites on your account. Policy lives in the portal. Enforcement scope is confirmed with sales before production cutover.',
+      'Define detect or block intent for domains on your account. Policy lives in the portal. Stored rules are not live enforcement.',
     maturity: 'beta',
-    honesty: 'Ask sales to confirm live enforcement for your domains. Security wording stays ISO 27001-aligned.',
+    honesty: 'The WAF desk is account policy inventory. Live rule hits and blocked-attack counts are not published. Security wording stays ISO 27001-aligned.',
     features: [
-      { title: 'Detect or block', body: 'Choose whether a rule watches traffic or stops it.' },
+      { title: 'Detect or block intent', body: 'Record whether a rule should watch or stop traffic. Saving a rule does not attach a live WAF.' },
       { title: 'Account inventory', body: 'Every policy stays attached to the signed-in VaultHost account.' },
-      { title: 'Works with VaultCDN', body: 'Pair firewall policy with cache and DNS on the same control plane.' },
+      { title: 'Same control plane', body: 'Keep WAF policy next to CDN policy and DNS on the account.' },
     ],
     steps: [
       { name: 'Start a WAF plan', text: 'Checkout WAF Starter and confirm the beta scope.' },
       { name: 'Write policy', text: 'Create detect or block rules in the portal.' },
-      { name: 'Confirm enforcement', text: 'Sales confirms live enforcement for the domains you name.' },
+      { name: 'Read adapter status', text: 'The desk reports when no live WAF adapter is attached.' },
     ],
     faqs: [
       {
         question: 'Is VaultWAF a global scrubbing network?',
-        answer: 'VaultWAF is the VaultHost firewall product. Live enforcement scope is confirmed for your account.',
+        answer: 'No. VaultWAF on this site is policy inventory. Live enforcement is not published.',
       },
     ],
     primaryCta: { href: '/vaulthost/checkout/?plan=waf-starter', label: 'Start with WAF Starter' },
@@ -384,14 +384,14 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/workers',
-    'Edge Workers — paid VaultHost namespaces',
-    'Paid worker namespaces on VaultHost, managed from the cloud console.',
+    'VaultWorkers — paid account inventory',
+    'Paid worker inventory on VaultHost. Runtime status is reported on the cloud console.',
     'compute',
     { keywords: ['VaultWorkers', 'serverless functions India', 'paid edge workers'] }
   ),
   seoExisting('/vaulthost/serverless', 'Serverless Functions', 'Serverless function hosting on VaultHost.', 'compute'),
-  seoExisting('/vaulthost/containers', 'Containers', 'Container workloads managed from the portal.', 'compute'),
-  seoExisting('/vaulthost/pages', 'VaultPages', 'Static and Jamstack sites on VaultHost.', 'compute'),
+  seoExisting('/vaulthost/containers', 'Containers', 'Namespace and workload inventory on the portal. A live cluster fleet is not claimed.', 'compute'),
+  seoExisting('/vaulthost/pages', 'VaultPages', 'Pages project inventory on VaultHost. A global Pages CDN is not claimed.', 'compute'),
   seoExisting(
     '/vaulthost/dns',
     'VaultDNS — authoritative DNS zones',
@@ -402,20 +402,20 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/storage',
     'Object Storage — S3-compatible namespaces',
-    'S3-compatible object storage namespaces with INR pricing and portal or API management.',
+    'Account object storage on this deployment, with INR pricing and portal management.',
     'data',
     { keywords: ['S3 compatible storage India', 'VaultHost object storage', 'INR object storage'] }
   ),
-  seoExisting('/vaulthost/kv', 'VaultKV', 'Key-value namespaces for application config and session data.', 'data'),
+  seoExisting('/vaulthost/kv', 'VaultKV', 'Account key-value namespaces for application config. Not a globally replicated edge KV.', 'data'),
   seoExisting('/vaulthost/database', 'Edge SQL', 'Managed SQL surfaces on VaultHost.', 'data'),
   seoExisting('/vaulthost/managed-databases', 'Managed Databases', 'Managed Postgres, MySQL, and Redis-style database instances.', 'data'),
   seoExisting('/vaulthost/managed-supabase', 'VaultBase', 'Managed Postgres and auth via VaultBase.', 'data'),
   seoExisting('/vaulthost/vectorize', 'Vector Database', 'Embedding and vector storage for AI applications.', 'ai'),
-  seoExisting('/vaulthost/queues', 'VaultQueues', 'Message queue namespaces on the cloud console.', 'data'),
+  seoExisting('/vaulthost/queues', 'VaultQueues', 'Queue inventory on the cloud console. A live broker is not claimed.', 'data'),
   seoExisting(
     '/vaulthost/tunnel',
     'VaultTunnel — private ingress tunnels',
-    'Create and manage VaultTunnel ingress endpoints without opening public ports.',
+    'Create VaultTunnel inventory and hashed tokens. Traffic needs a registered connector when ingress is configured.',
     'network',
     { keywords: ['VaultTunnel', 'private ingress tunnel', 'secure tunnel hosting India'] }
   ),
@@ -430,7 +430,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/ai-gateway',
     'VaultAI Gateway — multi-model API proxy',
-    'VaultAI Gateway routes configured models with usage controls. Paid entitlement required.',
+    'VaultAI Gateway issues account keys. Completions require a successful gateway probe. Paid entitlement required.',
     'ai',
     { keywords: ['VaultAI Gateway', 'multi-model AI API India', 'AI gateway hosting'] }
   ),

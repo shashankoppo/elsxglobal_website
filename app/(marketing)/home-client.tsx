@@ -26,8 +26,6 @@ const C_ENTERPRISE = getClaim('enterprise_clients')?.value ?? '340+';
 const C_UPTIME = getClaim('uptime_sla')?.value ?? '99.9%';
 const C_PRODUCTS = getClaim('products_count')?.value ?? '30+';
 const C_CLIENTS = getClaim('clients')?.value ?? '~150+';
-const C_EDGE = getClaim('edge_locations')?.value ?? 'Regional';
-
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
   show:   { opacity: 1, y: 0, transition: { duration: 0.65, ease: EASE } },
@@ -463,10 +461,10 @@ function AISection() {
    VAULTHOST
 ═══════════════════════════════════════════════ */
 const VAULT = [
-  { icon: Zap,          title: 'VaultWorkers',   desc: `Edge compute in <5ms · ${C_EDGE} PoPs`,          href: '/vaulthost/workers',    accent: '#60a5fa' },
-  { icon: Database,     title: 'Object Storage', desc: 'S3-compatible storage on VaultHost',      href: '/vaulthost/storage',    accent: '#34d399' },
-  { icon: BrainCircuit, title: 'VaultAI',        desc: '15+ AI providers · 60% cost reduction',     href: '/vaulthost/ai-gateway', accent: '#a78bfa' },
-  { icon: Network,      title: 'VaultDNS',       desc: '<11ms anycast · DNSSEC · 100% SLA',         href: '/vaulthost/dns',        accent: '#fbbf24' },
+  { icon: Zap,          title: 'VaultWorkers',   desc: 'Worker inventory · runtime reported on the desk', href: '/vaulthost/workers',    accent: '#60a5fa' },
+  { icon: Database,     title: 'Object Storage', desc: 'Account file store on this deployment',      href: '/vaulthost/storage',    accent: '#34d399' },
+  { icon: BrainCircuit, title: 'VaultAI',        desc: 'Account keys · completions after a live probe',     href: '/vaulthost/ai-gateway', accent: '#a78bfa' },
+  { icon: Network,      title: 'VaultDNS',       desc: 'Zone inventory · registrar delegation required',         href: '/vaulthost/dns',        accent: '#fbbf24' },
   { icon: Server,       title: 'Edge SQL',       desc: 'Managed SQL for VaultHost applications',      href: '/vaulthost/database',   accent: '#4ade80' },
   { icon: Lock,         title: 'Zero Trust',     desc: 'Identity-aware access · replace VPN',       href: '/vaulthost/zero-trust', accent: '#f87171' },
 ];
@@ -498,7 +496,7 @@ function VaultHostSection() {
               Explore 30+ Products <ArrowRight className="w-4 h-4" />
             </Link>
             <Link href="/vaulthost/compare" className="inline-flex items-center justify-center text-center gap-2 px-5 py-2.5 rounded-btn text-sm font-semibold v4-btn-secondary w-full sm:w-auto">
-              Compare vs Cloudflare & AWS
+              Compare published plans
             </Link>
           </motion.div>
         </motion.div>

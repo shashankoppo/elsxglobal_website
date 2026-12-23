@@ -72,7 +72,7 @@ export default function AIPipelinesPage() {
       <PageHeroV4
         eyebrow="VaultAI Pipelines"
         title={<>Build AI Workflows. <span className="text-signal">No Code Required.</span></>}
-        description="Visually connect data sources, AI models, storage, and APIs into powerful automation pipelines. Process documents, generate content, classify data, and trigger actions — all on autopilot."
+        description="Plan pipeline steps for documents, models, and APIs. Unsupervised autopilot is not claimed. Runtime availability is confirmed with sales."
       />
 
       {/* Stats */}

@@ -4,146 +4,103 @@ import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import Link from 'next/link';
-import { Github, Globe, GitBranch, ShieldCheck, Zap, Activity, LayoutTemplate, Rocket, Check } from 'lucide-react';
+import { GitBranch, Globe, Shield, ArrowRight } from 'lucide-react';
 import { ProductPricingSection } from '@/components/hosting/ProductPricingSection';
+import { CONTACT } from '@/lib/contact';
+import { PAGES_PORTAL_PATH } from '@/lib/pages/inventory';
 
 export default function VaultPagesPage() {
   return (
     <div className="v4-page bg-ink min-h-screen">
-      <PageHeroV4 
+      <PageHeroV4
         eyebrow="VaultPages"
-        title={<>Deploy <span className="text-signal">Instantly.</span> Scale Infinitely.</>}
-        description="Connect your Git repository and deploy to the global edge in seconds. Every push creates a preview URL. Every merge deploys globally. Built-in CI/CD, analytics, and Edge middleware."
+        title={<>Project inventory for git-backed sites. <span className="text-signal">Not a Pages CDN.</span></>}
+        description="Store a project name, git remote, branch, and optional hostname for this account. Creating a project does not publish a preview URL or a global CDN deploy. Builder status is reported on the desk."
       />
 
-      {/* Stats Bar */}
       <div className="v4-section-sm border-y border-hairline bg-ink-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
             <div>
-              <div className="text-3xl font-medium text-text-primary-v4 mb-1">&lt;30s</div>
-              <div className="text-sm text-text-muted-v4">Deploys</div>
+              <div className="text-3xl font-medium text-text-primary-v4 mb-1">Inventory</div>
+              <div className="text-sm text-text-muted-v4">Name, remote, hostname</div>
             </div>
             <div>
-              <div className="text-3xl font-medium text-text-primary-v4 mb-1">Unlimited</div>
+              <div className="text-3xl font-medium text-text-primary-v4 mb-1">No invented</div>
               <div className="text-sm text-text-muted-v4">Preview URLs</div>
             </div>
             <div>
-              <div className="text-3xl font-medium text-text-primary-v4 mb-1">100GB</div>
-              <div className="text-sm text-text-muted-v4">Free BW/mo</div>
+              <div className="text-3xl font-medium text-text-primary-v4 mb-1">Builder</div>
+              <div className="text-sm text-text-muted-v4">Status from a probe</div>
             </div>
             <div>
-              <div className="text-3xl font-medium text-text-primary-v4 mb-1">regional</div>
-              <div className="text-sm text-text-muted-v4">Edge PoPs</div>
+              <div className="text-3xl font-medium text-text-primary-v4 mb-1">Paid</div>
+              <div className="text-sm text-text-muted-v4">Creates need a plan</div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Frameworks Grid */}
-      <div className="v4-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <p className="text-center text-text-muted-v4 text-sm font-medium uppercase tracking-wider mb-8">Out-of-the-box support for</p>
-          </ScrollReveal>
-          <div className="flex flex-wrap justify-center gap-4">
-            {['Next.js', 'Nuxt', 'SvelteKit', 'Astro', 'Remix', 'Gatsby', 'React', 'Vue'].map((fw, i) => (
-              <ScrollReveal key={i} delay={i * 0.05}>
-                <div className="px-6 py-3 bg-ink-surface border border-hairline rounded-full flex items-center shadow-sm">
-                  <LayoutTemplate className="w-4 h-4 mr-2 text-text-secondary-v4" />
-                  <span className="text-text-primary-v4 font-medium">{fw}</span>
-                </div>
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Deploy Flow */}
-      <div className="v4-section bg-ink-surface-2 border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <h2 className="v4-display text-text-primary-v4 text-center mb-16">From repo to global edge in seconds</h2>
-          </ScrollReveal>
-          
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {[
-              { num: '1', title: 'Connect Repo', desc: 'Link your GitHub, GitLab, or Bitbucket account securely.' },
-              { num: '2', title: 'Configure Build', desc: 'We automatically detect your framework and settings.' },
-              { num: '3', title: 'Push Code', desc: 'Every git push triggers a fast, cached build process.' },
-              { num: '4', title: 'Live Globally', desc: 'Your site is instantly distributed across regional locations.' }
-            ].map((step, i) => (
-              <ScrollReveal key={i} delay={i * 0.1}>
-                <div className="p-6 relative">
-                  <div className="w-12 h-12 bg-signal/10 rounded-full flex items-center justify-center text-signal font-bold text-xl mb-4">
-                    {step.num}
-                  </div>
-                  <h3 className="text-xl font-medium text-text-primary-v4 mb-2">{step.title}</h3>
-                  <p className="text-text-secondary-v4">{step.desc}</p>
-                </div>
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Features Grid */}
       <div className="v4-section">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
             <div className="text-center mb-16">
-              <h2 className="v4-display text-text-primary-v4 mb-4">Powerful hosting features</h2>
+              <h2 className="v4-display text-text-primary-v4 mb-4">What VaultPages stores</h2>
+              <p className="text-text-secondary-v4 max-w-2xl mx-auto">
+                Framework names are planning notes. The desk does not auto-detect a build or push a site to a global edge.
+              </p>
             </div>
           </ScrollReveal>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <ScrollReveal>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Github className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Git-Connected CI/CD</h3>
-                <p className="text-text-secondary-v4">Seamless integration with GitHub, GitLab, and Bitbucket for automated deployments on push.</p>
-              </PanelCard>
-            </ScrollReveal>
-            <ScrollReveal delay={0.1}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <GitBranch className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Preview Deployments</h3>
-                <p className="text-text-secondary-v4">Every PR gets a unique preview URL instantly. Perfect for team reviews and testing.</p>
-              </PanelCard>
-            </ScrollReveal>
-            <ScrollReveal delay={0.2}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Zap className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Edge Middleware</h3>
-                <p className="text-text-secondary-v4">Run logic before a request finishes. Ideal for geofencing, A/B testing, and authentication.</p>
-              </PanelCard>
-            </ScrollReveal>
-            <ScrollReveal delay={0.3}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <ShieldCheck className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Custom Domains + SSL</h3>
-                <p className="text-text-secondary-v4">Bring your own domain and get free, auto-renewing SSL certificates instantly provisioned.</p>
-              </PanelCard>
-            </ScrollReveal>
-            <ScrollReveal delay={0.4}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Activity className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Web Analytics</h3>
-                <p className="text-text-secondary-v4">Privacy-first, cookieless analytics built right into your dashboard to track performance.</p>
-              </PanelCard>
-            </ScrollReveal>
-            <ScrollReveal delay={0.5}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Rocket className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Build Caching</h3>
-                <p className="text-text-secondary-v4">Advanced caching strategies ensure subsequent builds take a fraction of the time.</p>
-              </PanelCard>
-            </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <PanelCard className="v4-panel h-full flex flex-col p-6">
+              <GitBranch className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Git inventory</h3>
+              <p className="text-text-secondary-v4">Save the repository URL, branch, build command, and output directory. That record is not a finished deploy.</p>
+            </PanelCard>
+            <PanelCard className="v4-panel h-full flex flex-col p-6">
+              <Globe className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Hostnames you store</h3>
+              <p className="text-text-secondary-v4">A hostname appears only when you save one. The desk does not invent preview URLs when the field is empty.</p>
+            </PanelCard>
+            <PanelCard className="v4-panel h-full flex flex-col p-6">
+              <Shield className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Builder honesty</h3>
+              <p className="text-text-secondary-v4">If a builder URL is missing, loopback, or unreachable, the desk says so. A reachable builder is not a global Pages CDN.</p>
+            </PanelCard>
           </div>
         </div>
       </div>
 
-      <ProductPricingSection productId="pages" />
+      <div className="v4-section bg-ink-surface-2 border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-10">
+          <div>
+            <h2 className="v4-display text-text-primary-v4 mb-6">Setup</h2>
+            <ol className="space-y-3 text-text-secondary-v4 list-decimal list-inside">
+              <li>Checkout a VaultPages plan in INR.</li>
+              <li>Create a project on the portal Pages desk.</li>
+              <li>Read builder status and stored deployments before you share a URL.</li>
+            </ol>
+            <p className="mt-6 text-sm text-text-muted-v4">Questions: {CONTACT.email.support}</p>
+            <Link href={`${PAGES_PORTAL_PATH}/`} className="inline-flex items-center gap-2 mt-6 text-sm text-signal">
+              Open the Pages desk <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <PanelCard className="v4-panel p-6">
+            <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits</h3>
+            <ul className="space-y-2 text-sm text-text-secondary-v4">
+              <li>No published under-30-second deploy time or unlimited preview URLs.</li>
+              <li>No included edge bandwidth figure or regional PoP count.</li>
+              <li>Edge middleware, cookieless analytics, and automatic SSL issuance are not claimed on this landing.</li>
+            </ul>
+          </PanelCard>
+        </div>
+      </div>
+
+      <ProductPricingSection
+        productId="pages"
+        hideComparison
+        subtitle="INR from the plan registry. These SKUs sell Pages project inventory, not a published CDN fleet."
+      />
     </div>
   );
 }

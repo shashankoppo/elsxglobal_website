@@ -80,14 +80,14 @@ const PRODUCT_CATEGORIES = [
     id: 'compute',
     name: 'Compute & Serverless',
     icon: Cpu,
-    tagline: 'V8 isolates, serverless containers, Jamstack SSR, and distributed functions',
+    tagline: 'Account inventory for workers, containers, pages, and VPS',
     products: [
       {
         title: 'VaultWorkers',
-        desc: 'Execute JavaScript, TypeScript, Python & Rust at regional global edge locations. cold starts depend on the host.',
+        desc: 'Store worker names, routes, and source on the account. Runtime status is reported on the desk.',
         href: '/vaulthost/workers',
         icon: Zap,
-        badge: 'Edge V8',
+        badge: 'Inventory',
       },
       {
         title: 'Serverless Functions',
@@ -97,18 +97,18 @@ const PRODUCT_CATEGORIES = [
         badge: 'Zero-Ops',
       },
       {
-        title: 'VaultContainers (K8s)',
-        desc: 'Fully managed Kubernetes with GPU node pools, auto-scaling 0→1000 pods, and private container registry.',
+        title: 'VaultContainers',
+        desc: 'Namespace and workload inventory. An orchestrator fleet is not claimed on this site.',
         href: '/vaulthost/containers',
         icon: Boxes,
-        badge: 'Managed K8s',
+        badge: 'Inventory',
       },
       {
         title: 'VaultPages',
-        desc: 'Git-connected Jamstack & SSR deployments with preview URLs per pull request and global caching.',
+        desc: 'Git remotes and stored hostnames. Creating a project does not publish a CDN preview URL.',
         href: '/vaulthost/pages',
         icon: Layout,
-        badge: 'Next.js & SSR',
+        badge: 'Inventory',
       },
       {
         title: 'VPS & Cloud VMs',
@@ -134,10 +134,10 @@ const PRODUCT_CATEGORIES = [
     products: [
       {
         title: 'Object Storage',
-        desc: 'S3-compatible object storage with ZERO egress fees. Store petabytes without surprise bandwidth invoices.',
+        desc: 'Account buckets on this deployment’s file store. Region names are inventory labels.',
         href: '/vaulthost/storage',
         icon: HardDrive,
-        badge: 'Zero Egress',
+        badge: 'This deployment',
       },
       {
         title: 'VaultKV Store',
@@ -162,10 +162,10 @@ const PRODUCT_CATEGORIES = [
       },
       {
         title: 'VaultQueues',
-        desc: 'Durable message queuing with exactly-once delivery, dead-letter queues, and Workers consumption.',
+        desc: 'Queue names on the account. Publish and consume stay closed until a broker is attached.',
         href: '/vaulthost/queues',
         icon: Layers,
-        badge: 'Durable Queue',
+        badge: 'Inventory',
       },
       {
         title: 'Managed Databases',
@@ -180,7 +180,7 @@ const PRODUCT_CATEGORIES = [
     id: 'network',
     name: 'Network & Routing',
     icon: Network,
-    tagline: 'Global Anycast DNS, CDN, smart load balancing, and secure ingress',
+    tagline: 'DNS inventory, CDN and WAF policy consoles, and tunnel records',
     products: [
       {
         title: 'VaultDNS',
@@ -191,10 +191,10 @@ const PRODUCT_CATEGORIES = [
       },
       {
         title: 'Global Edge CDN',
-        desc: 'Content delivery across regional PoPs with HTTP/3, QUIC, tiered cache, and Brotli compression.',
-        href: '/vaulthost/edge',
+        desc: 'CDN policy inventory. A live global CDN and PoP map are not published.',
+        href: '/vaulthost/cdn',
         icon: Globe,
-        badge: 'HTTP/3 & QUIC',
+        badge: 'Policy console',
       },
       {
         title: 'VaultLoadBalancer',
@@ -205,10 +205,10 @@ const PRODUCT_CATEGORIES = [
       },
       {
         title: 'VaultTunnel (Zero-Port)',
-        desc: 'Expose private local services, databases, or k8s clusters to the edge without opening firewall ports.',
+        desc: 'Tunnel records and hashed tokens. Traffic needs a registered connector when ingress is configured.',
         href: '/vaulthost/tunnel',
         icon: Lock,
-        badge: 'cloudflared Compatible',
+        badge: 'Connector',
       },
       {
         title: 'VaultDomains',
@@ -241,10 +241,10 @@ const PRODUCT_CATEGORIES = [
       },
       {
         title: 'Cloud WAF',
-        desc: 'Managed rulesets for OWASP Top 10, zero-day CVE patches in <6 hours, and custom regex expressions.',
-        href: '/vaulthost/security',
+        desc: 'WAF policy inventory. Live blocking and rule hits are confirmed on the desk, not invented here.',
+        href: '/vaulthost/waf',
         icon: Shield,
-        badge: 'OWASP Top 10',
+        badge: 'Policy console',
       },
       {
         title: 'Bot Management',
@@ -433,15 +433,15 @@ const COMPARISONS = [
   {
     feature: 'Free edge requests',
     vaulthost: 'Not published',
-    cloudflare: 'See Cloudflare',
-    aws: 'See AWS',
+    cloudflare: 'See vendor',
+    aws: 'See vendor',
     highlight: false,
   },
   {
     feature: 'Uptime percentage',
     vaulthost: 'Not published',
-    cloudflare: 'See Cloudflare',
-    aws: 'See AWS',
+    cloudflare: 'See vendor',
+    aws: 'See vendor',
     highlight: false,
   },
   {
@@ -509,14 +509,14 @@ export default function VaultHostHomeContent() {
           {/* Main Headline */}
           <div className="text-center max-w-4xl mx-auto">
             <h1 className="text-4xl sm:text-6xl lg:text-7xl v4-display text-text-primary-v4 tracking-tight leading-[1.08]">
-              Cloudflare Speed. AWS Scale.{' '}
+              Data stays on this platform.{' '}
               <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-signal via-cyan-300 to-emerald-400">
-                Zero Egress Taxes.
+                INR billing. Local support.
               </span>
             </h1>
             <p className="mt-5 text-base sm:text-lg text-text-secondary-v4 max-w-2xl mx-auto leading-relaxed">
-              Planetary edge infrastructure engineered for high-performance applications.
-              Paid hosting with INR billing, a portal for the server you purchased, and support when a product is not self-serve.
+              Premium managed hosting with data sovereignty, INR and GST invoices, and a portal for the service you purchased.
+              Cloud desks store account inventory and report adapter status honestly.
             </p>
 
             {/* CTAs and Actions */}
@@ -537,7 +537,7 @@ export default function VaultHostHomeContent() {
                 href="/vaulthost/compare"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-btn border border-hairline bg-ink-surface text-sm text-text-secondary-v4 hover:text-signal transition-colors"
               >
-                Compare vs AWS &amp; Cloudflare
+                Compare published plans
               </Link>
             </div>
 
@@ -633,10 +633,10 @@ export default function VaultHostHomeContent() {
               Full Cloud Ecosystem
             </span>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl v4-display text-text-primary-v4">
-              Everything Cloudflare &amp; AWS Offer — <span className="text-signal">Unified.</span>
+              VaultHost products on one control plane — <span className="text-signal">honest status.</span>
             </h2>
             <p className="mt-4 text-base sm:text-lg text-text-secondary-v4 leading-relaxed">
-              Explore 32 production-grade cloud primitives engineered for low latency, zero egress taxes, and AI-native safety.
+              Browse hosting and cloud consoles. Runtime, CDN, WAF, and tunnel adapters are described as they ship, not as a global fleet.
             </p>
 
             {/* Product Quick-Search Bar */}
@@ -781,8 +781,8 @@ export default function VaultHostHomeContent() {
               </div>
               <h3 className="text-lg font-bold text-text-primary-v4 mb-2">Physical Edge Fleet</h3>
               <p className="text-xs text-text-secondary-v4 leading-relaxed mb-4">
-                Anycast edge nodes, V8 isolate runtimes, K8s GPU clusters, and NVMe storage execute strictly
-                authorized, verified, and audited changes with instant rollback capability.
+                Hosting fulfillment, storage on this deployment, and account inventory desks execute only
+                authorized, audited changes. A global edge fleet is not published.
               </p>
               <div className="p-3 rounded-xl bg-ink font-mono text-xs sm:text-sm text-text-muted-v4 border border-hairline overflow-x-auto">
                 <code>Status: Not published</code>
@@ -811,7 +811,7 @@ export default function VaultHostHomeContent() {
               Why Modern Teams Choose <span className="text-signal">VaultHost</span>
             </h2>
             <p className="mt-3 text-text-secondary-v4 text-sm sm:text-base">
-              Predictable pricing, zero egress fees, built-in AI gateway, and post-quantum encryption.
+              Predictable INR pricing, ISO 27001-aligned controls, and PCI-DSS compliant payment processing via Razorpay.
             </p>
           </div>
 
@@ -821,8 +821,8 @@ export default function VaultHostHomeContent() {
                 <tr className="border-b border-hairline bg-ink-surface-2 text-text-muted-v4 v4-readout text-[11px] uppercase tracking-wider">
                   <th className="py-4 px-6">Capability / Metric</th>
                   <th className="py-4 px-6 text-signal font-bold bg-signal/10">VaultHost Cloud</th>
-                  <th className="py-4 px-6">Cloudflare</th>
-                  <th className="py-4 px-6">AWS / Hyperscalers</th>
+                  <th className="py-4 px-6">Typical edge vendor</th>
+                  <th className="py-4 px-6">Typical hyperscaler</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">

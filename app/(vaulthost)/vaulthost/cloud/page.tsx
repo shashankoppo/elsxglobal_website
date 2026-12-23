@@ -6,6 +6,7 @@ import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { Server, Database, Globe, Cpu, Shield, Code, CheckCircle, ArrowRight, Activity, Cpu as CpuIcon } from 'lucide-react';
+import { renderClaimValue } from '@/lib/claims';
 
 export default function VaultCloudPage() {
   return (
@@ -17,7 +18,7 @@ export default function VaultCloudPage() {
             Your Entire Cloud Stack. <span className="text-signal">One Platform.</span>
           </>
         }
-        description="From edge compute to managed databases, object storage to AI inference — VaultHost provides every cloud primitive you need to build, scale, and operate globally."
+        description="Account consoles for compute, storage, DNS, tunnels, and AI keys. Runtime adapters are reported honestly. A global edge network is not published."
       />
 
       {/* Platform Categories Grid */}
@@ -38,9 +39,9 @@ export default function VaultCloudPage() {
                 <Server className="w-10 h-10 text-signal mb-6" />
                 <h3 className="text-xl font-bold text-text-primary-v4 mb-4">Compute</h3>
                 <ul className="space-y-3 text-text-secondary-v4 flex-grow">
-                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> Workers (Edge Functions)</li>
-                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> Pages (Serverless Hosting)</li>
-                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> Containers (Managed runtime)</li>
+                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> Workers (account inventory)</li>
+                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> Pages (project inventory)</li>
+                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> Containers (namespace inventory)</li>
                 </ul>
               </PanelCard>
             </ScrollReveal>
@@ -50,9 +51,9 @@ export default function VaultCloudPage() {
                 <Database className="w-10 h-10 text-signal mb-6" />
                 <h3 className="text-xl font-bold text-text-primary-v4 mb-4">Data</h3>
                 <ul className="space-y-3 text-text-secondary-v4 flex-grow">
-                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> R2 Storage (Zero-egress Object)</li>
-                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> D1 Database (Serverless SQL)</li>
-                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> KV & Vectorize</li>
+                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> Object storage on this deployment</li>
+                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> Managed database inventory</li>
+                  <li className="flex items-center"><CheckCircle className="w-4 h-4 mr-2 text-text-muted-v4" /> Account KV namespaces</li>
                 </ul>
               </PanelCard>
             </ScrollReveal>
@@ -114,21 +115,21 @@ export default function VaultCloudPage() {
           <ScrollReveal>
             <div className="flex flex-col lg:flex-row items-center gap-12">
               <div className="w-full lg:w-1/2">
-                <h2 className="v4-display text-text-primary-v4 mb-6">Global by Default</h2>
+                <h2 className="v4-display text-text-primary-v4 mb-6">India-first control plane</h2>
                 <p className="text-text-secondary-v4 text-lg mb-8">
-                  Deploy once, run everywhere. VaultCloud's underlying infrastructure is deeply integrated with our anycast edge network, bringing compute and data instantly closer to your users.
+                  Cloud desks keep tenant inventory on this deployment. A global anycast map, PoP count, and measured latency are not published.
                 </p>
                 <div className="grid grid-cols-2 gap-8">
                   <div>
-                    <div className="text-3xl font-bold text-signal mb-2">regional</div>
-                    <div className="text-text-muted-v4 text-sm uppercase tracking-wider">Edge PoPs</div>
+                    <div className="text-3xl font-bold text-signal mb-2">Inventory</div>
+                    <div className="text-text-muted-v4 text-sm uppercase tracking-wider">Account consoles</div>
                   </div>
                   <div>
                     <div className="text-3xl font-bold text-signal mb-2">IN</div>
                     <div className="text-text-muted-v4 text-sm uppercase tracking-wider">India-first locations</div>
                   </div>
                   <div>
-                    <div className="text-3xl font-bold text-signal mb-2">99.9%</div>
+                    <div className="text-3xl font-bold text-signal mb-2">{renderClaimValue('uptime_sla')}</div>
                     <div className="text-text-muted-v4 text-sm uppercase tracking-wider">SLA target (claims)</div>
                   </div>
                   <div>
@@ -156,11 +157,9 @@ export default function VaultCloudPage() {
                 <h3 className="text-2xl font-bold text-text-primary-v4 mb-4">Enterprise Compliance</h3>
                 <p className="text-text-secondary-v4 mb-6">Built to meet the strict security and privacy standards of enterprise organizations.</p>
                 <div className="flex flex-wrap gap-3">
-                  <span className="bg-ink px-4 py-2 rounded-full border border-hairline text-sm text-text-primary-v4">SOC 2 Type II</span>
-                  <span className="bg-ink px-4 py-2 rounded-full border border-hairline text-sm text-text-primary-v4">ISO 27001</span>
-                  <span className="bg-ink px-4 py-2 rounded-full border border-hairline text-sm text-text-primary-v4">HIPAA-ready</span>
-                  <span className="bg-ink px-4 py-2 rounded-full border border-hairline text-sm text-text-primary-v4">PCI-DSS Level 1</span>
-                  <span className="bg-ink px-4 py-2 rounded-full border border-hairline text-sm text-text-primary-v4">GDPR Compliant</span>
+                  <span className="bg-ink px-4 py-2 rounded-full border border-hairline text-sm text-text-primary-v4">ISO 27001-aligned</span>
+                  <span className="bg-ink px-4 py-2 rounded-full border border-hairline text-sm text-text-primary-v4">PCI-DSS compliant payment processing via Razorpay</span>
+                  <span className="bg-ink px-4 py-2 rounded-full border border-hairline text-sm text-text-primary-v4">Tenant-scoped desks</span>
                 </div>
               </div>
             </ScrollReveal>
@@ -175,7 +174,7 @@ export default function VaultCloudPage() {
                 </div>
                 <h3 className="text-2xl font-bold text-white mb-4">Pricing Philosophy</h3>
                 <p className="text-text-secondary-v4 text-lg italic leading-relaxed">
-                  "No egress fees within VaultHost. No surprise bills. Every product priced transparently — pay exactly what you use."
+                  INR invoices from the plan registry. Adapter status is reported on the desk instead of a global fleet claim.
                 </p>
               </div>
             </ScrollReveal>
@@ -193,7 +192,7 @@ export default function VaultCloudPage() {
                 Explore platform
               </Link>
               <Link href="/portal/signup" className="v4-btn-primary px-6 py-3 flex items-center">
-                Start free <ArrowRight className="ml-2 w-4 h-4" />
+                Create an account <ArrowRight className="ml-2 w-4 h-4" />
               </Link>
             </div>
           </ScrollReveal>

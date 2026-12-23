@@ -115,7 +115,7 @@ export default function ComparePage() {
   const winnerFeatures = [
     {
       title: 'Up to 85% Cost Reduction',
-      description: 'Zero egress bandwidth penalties, zero sudden hyper-scaler surprise billing, and predictable INR pricing inclusive of GST credits.',
+      description: 'Predictable INR pricing with GST on checkout, local engineering support, and data kept on this platform.',
       icon: <DollarSign className="h-5 w-5" />,
     },
     {

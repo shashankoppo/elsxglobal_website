@@ -100,7 +100,7 @@ export function PricingPageClient() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-signal/10 border border-signal/20 mb-4">
             <TrendingDown className="h-3.5 w-3.5 text-signal" />
             <span className="text-xs font-semibold text-signal uppercase tracking-wider">
-              India-First Enterprise Cloud · Transparent INR Billing &amp; Zero Egress Fees
+              India-First Enterprise Cloud · Transparent INR Billing
             </span>
           </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight mb-4">

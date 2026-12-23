@@ -24,7 +24,7 @@ export default function CustomerDocsPage() {
             Enterprise & Customer <span className="text-signal">Guarantees</span>
           </>
         }
-        description="Service level agreements, compliance certifications, multi-tenant security isolation, and zero-egress billing guarantees for enterprise customers."
+        description="Service level agreements, ISO 27001-aligned controls, multi-tenant security isolation, and INR billing for enterprise customers."
       />
 
       <section className="v4-section">
@@ -54,9 +54,9 @@ export default function CustomerDocsPage() {
               <div className="p-3 rounded-xl bg-green-500/10 border border-green-500/30 text-green-400 w-fit">
                 <Scale className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-text-primary-v4">Zero-Egress Fee Guarantee</h3>
+              <h3 className="text-base font-bold text-text-primary-v4">INR billing from the plan registry</h3>
               <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                Object storage on VaultHost is billed for capacity. Transfer inside the VaultHost network does not add a surprise egress invoice.
+                Checkout uses published plan prices in paise. A zero-egress tariff is not published. Storage bytes sit on this deployment unless an adapter is configured.
               </p>
             </PanelCard>
           </div>

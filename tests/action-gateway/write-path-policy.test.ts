@@ -6,12 +6,12 @@ import {
 } from '@/lib/action-gateway/write-path-policy';
 
 describe('AG write-path policy', () => {
-  it('documents ticket/lead/memory as Tier-1 hybrid writes with AG audit', () => {
+  it('documents ticket/lead/memory as Tier-1 Action Gateway writes', () => {
     expect(listDirectInsertWritePaths()).toEqual([]);
     for (const action of ['marketing.create_lead', 'memory.upsert_fact', 'support.create_ticket']) {
       const row = WRITE_PATH_INVENTORY.find((e) => e.action === action);
       expect(row?.tier).toBe(1);
-      expect(row?.currentPath).toBe('hybrid');
+      expect(row?.currentPath).toBe('action_gateway');
     }
   });
 

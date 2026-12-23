@@ -157,61 +157,12 @@ registerIntentHandler('ai_gateway', 'test_prompt', aiGatewayPassthrough);
 
 /** Multi-agent mesh via MCP `vaulthost_agent_run` — nested MCP tools disabled. */
 registerIntentHandler('ai_gateway', 'agent_run', async (intent) => {
-  const params = (intent.parameters || {}) as Record<string, unknown>;
-  const message = String(params.message || '').trim();
-  if (!message) {
-    throw new DomainError('validation', 'message is required for agent_run', 400);
+  const { getAgentRunHandler } = await import('@/lib/modules/intelligence/agentRunSlot');
+  const handler = getAgentRunHandler();
+  if (!handler) {
+    throw new DomainError('handler_unregistered', 'agent_run handler is not registered', 501);
   }
-
-  const rawPersona = String(params.persona || 'portal').toLowerCase();
-  const persona =
-    rawPersona === 'admin' || rawPersona === 'marketing' || rawPersona === 'portal'
-      ? rawPersona
-      : 'portal';
-
-  const { getServiceRoleClient } = await import('@/lib/supabase/service-role');
-  const { runAgentTurn } = await import('@/lib/ai/agents/runtime');
-  const crypto = await import('crypto');
-
-  let supabaseAdmin;
-  try {
-    supabaseAdmin = getServiceRoleClient();
-  } catch {
-    throw new DomainError('validation', 'Assistant backend is not configured', 503);
-  }
-
-  const turn = await runAgentTurn({
-    persona,
-    userMessage: message.slice(0, 4000),
-    history: [],
-    model: typeof params.model === 'string' ? params.model : undefined,
-    sessionId: typeof params.sessionId === 'string' ? params.sessionId : null,
-    enableMcp: false,
-    ctx: {
-      persona,
-      userId: intent.actor.tenantId || intent.actor.id || null,
-      email: null,
-      isAdmin: persona === 'admin',
-      supabaseAdmin,
-      supabaseUser: null,
-      requestId: crypto.randomUUID(),
-    },
-  });
-
-  return {
-    success: true,
-    action: 'ai_gateway.agent_run',
-    resourceUri: intent.resourceUri,
-    agentId: turn.agentId,
-    reply: turn.reply,
-    toolsUsed: turn.toolsUsed,
-    model: turn.model,
-    providerLive: turn.providerLive,
-    sessionId: turn.sessionId,
-    plan: turn.plan,
-    groundedSources: turn.groundedSources,
-    requestId: turn.requestId,
-  };
+  return handler(intent);
 });
 
 async function ensureMcpReadHandlers(): Promise<void> {
@@ -219,8 +170,14 @@ async function ensureMcpReadHandlers(): Promise<void> {
   registerMcpReadHandlers(registerIntentHandler);
 }
 
+async function ensureAssistantWriteHandlers(): Promise<void> {
+  const { registerAssistantWriteHandlers } = await import('@/lib/ai/assistant/ag-write-handlers');
+  registerAssistantWriteHandlers(registerIntentHandler);
+}
+
 export async function dispatchRegisteredHandler(intent: ActionIntent): Promise<unknown> {
   await ensureMcpReadHandlers();
+  await ensureAssistantWriteHandlers();
   const handler = handlers.get(keyFor(intent));
   if (handler) return handler(intent);
 

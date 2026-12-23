@@ -1,5 +1,4 @@
 import type { AssistantPersona } from '@/lib/ai/assistant/types';
-import { auditAssistantDirectWrite } from '@/lib/ai/assistant/audit-write';
 
 type AnySb = {
   from: (t: string) => any; /* PostgREST — TODO: generated types */
@@ -125,7 +124,6 @@ export async function maybePersistMemoryFacts(input: {
   userMessage: string;
 }): Promise<void> {
   if (!input.userId) return;
-  const sb = input.supabaseAdmin as AnySb;
   const msg = input.userMessage;
   const email = msg.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0];
   const facts: Array<{ key: string; value: string }> = [];
@@ -134,25 +132,12 @@ export async function maybePersistMemoryFacts(input: {
   if (name) facts.push({ key: 'preferred_name', value: name.trim().slice(0, 80) });
   if (!facts.length) return;
 
-  for (const f of facts) {
-    const { error } = await sb.from('assistant_memory_facts').upsert(
-      {
-        user_id: input.userId,
-        persona: input.persona,
-        session_id: input.sessionId,
-        fact_key: f.key,
-        fact_value: f.value,
-        source: 'inferred',
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id,persona,fact_key' }
-    );
-    if (error) console.warn('[assistant.memory] fact upsert failed', error.message);
-  }
-  await auditAssistantDirectWrite({
+  const { runAssistantGatewayWrite } = await import('@/lib/ai/assistant/ag-writes');
+  const written = await runAssistantGatewayWrite({
     userId: input.userId,
-    actionVerb: 'memory.upsert_fact',
-    resourceUri: `memory://facts/${input.userId}`,
-    after: { keys: facts.map((f) => f.key) },
+    actionVerb: 'upsert_memory',
+    resourceUri: `vaulthost://tenants/${input.userId}/memory/facts`,
+    parameters: { facts, persona: input.persona, sessionId: input.sessionId },
   });
+  if (!written.ok) console.warn('[assistant.memory] fact upsert failed', written.error);
 }

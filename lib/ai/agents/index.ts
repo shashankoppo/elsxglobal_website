@@ -1,5 +1,6 @@
 export type { AgentId, AgentEvent, AgentTurnResult, AgentRuntimeInput } from './types';
 export { runAgentTurn } from './runtime';
+import './agent-run-handler';
 export { routeAgentIntent } from './router';
 export { SPECIALISTS, specialistFor } from './specialists';
 export { searchKnowledgeBase } from './knowledge';

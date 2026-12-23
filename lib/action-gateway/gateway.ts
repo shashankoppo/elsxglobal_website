@@ -30,6 +30,7 @@ import {
 import { validateActionIntent } from './validator';
 import { classifyRisk, TenantPolicyOverride } from './risk-classifier';
 import { recordAuditLog } from './audit-logger';
+import { isTier1AutoExecute } from './tier1-auto';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -278,6 +279,30 @@ export async function processActionIntent(
 
   // TIER 1: Low-Mutation (Diff Preview & User Confirmation)
   if (tier === 1) {
+    if (isTier1AutoExecute(intent.targetService, intent.actionVerb)) {
+      const executionOutput = await dispatchServiceHandler(intent);
+      const auditLog = await recordAuditLog({
+        actor: intent.actor,
+        clientIp: intent.actor.clientIp,
+        intentId: intent.intentId,
+        targetService: intent.targetService,
+        actionVerb: intent.actionVerb,
+        resourceUri: intent.resourceUri,
+        riskTier: 1,
+        outcome: 'executed',
+      });
+
+      return {
+        status: 'executed',
+        intentId: intent.intentId,
+        riskTier: 1,
+        executionOutput,
+        auditLogId: auditLog.logId,
+        timestamp,
+        message: 'Tier 1 customer write auto-approved and audit-logged.',
+      };
+    }
+
     if (options.confirmationToken) {
       const tokenData = await consumeConfirmationToken(options.confirmationToken, intent.intentId);
       if (!tokenData) {

@@ -18,6 +18,9 @@ export default defineConfig({
         ? []
         : [
             'tests/invariants/order-claim.test.ts',
+            'tests/invariants/outbox-claim-db.test.ts',
+            'tests/invariants/ag-persist-db.test.ts',
+            'tests/invariants/tenant-rls-db.test.ts',
             'tests/billing/strict-order-claim-db.test.ts',
           ]),
     ],

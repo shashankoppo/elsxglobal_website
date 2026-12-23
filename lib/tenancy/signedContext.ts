@@ -51,3 +51,21 @@ export function stripUntrustedTenantContextHeader(headers: Headers): void {
     headers.delete(TENANT_CONTEXT_HEADER);
   }
 }
+
+/**
+ * If a signed tenant header is present, it must verify and match the session user.
+ * Privilege still comes from getUser()/app_metadata — the header is a binding check only.
+ */
+export function assertSignedTenantHeaderBound(
+  headers: Headers,
+  expectedUserId: string
+): { ok: true } | { ok: false; reason: string } {
+  const raw = headers.get(TENANT_CONTEXT_HEADER);
+  if (!raw) return { ok: true };
+  const verified = verifyTenantContextHeader(raw);
+  if (!verified) return { ok: false, reason: 'Untrusted tenant context header' };
+  if (verified.userId !== expectedUserId) {
+    return { ok: false, reason: 'Tenant context user mismatch' };
+  }
+  return { ok: true };
+}

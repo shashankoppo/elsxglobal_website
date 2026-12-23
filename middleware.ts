@@ -131,9 +131,9 @@ export async function middleware(request: NextRequest) {
   const inboundHeaders = new Headers(request.headers)
   inboundHeaders.delete('x-middleware-subrequest')
   inboundHeaders.delete('x-middleware-subrequest-id')
-  // PR-C: never trust inbound tenant context on the Edge runtime.
-  // Node crypto / ALS helpers must not be imported here (causes /portal + /admin 500s).
-  inboundHeaders.delete('x-vh-tenant-context')
+  // PR-C: Edge must not import Node crypto. Pass the header through; Node routes
+  // verify Ed25519 and bind it to getUser(). Privilege never comes from this header.
+  // (Importing signedContext here previously 500'd /portal and /admin.)
   // PR-E: mint/propagate correlation id (Edge-safe; Web Crypto only)
   const { resolveCorrelationId, getCorrelationHeaderName } = await import('@/lib/core/correlation-edge')
   const correlationId = resolveCorrelationId(inboundHeaders.get(getCorrelationHeaderName()))

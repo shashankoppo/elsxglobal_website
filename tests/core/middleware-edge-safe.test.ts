@@ -10,6 +10,7 @@ describe('middleware Edge safety', () => {
     expect(src).not.toMatch(/async_hooks/);
     expect(src).not.toMatch(/@\/lib\/core\/correlation['"]/);
     expect(src).not.toMatch(/@\/lib\/tenancy\/signedContext/);
+    expect(src).not.toMatch(/inboundHeaders\.delete\('x-vh-tenant-context'\)/);
     expect(src).toMatch(/@\/lib\/core\/correlation-edge/);
   });
 

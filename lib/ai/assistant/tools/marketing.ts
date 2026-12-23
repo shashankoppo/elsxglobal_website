@@ -1,7 +1,6 @@
 import { CONTACT } from '@/lib/contact';
 import { PLAN_REGISTRY } from '@/lib/platform/plan-registry';
 import type { AssistantTool } from '../types';
-import { auditAssistantDirectWrite } from '../audit-write';
 
 function paiseToInrLabel(paise: number): string {
   if (!Number.isFinite(paise) || paise < 0) return '—';
@@ -99,28 +98,19 @@ export const marketingTools: AssistantTool[] = [
       if (full_name.length < 2 || !work_email.includes('@')) {
         return { ok: false, error: 'Valid full_name and work_email are required.' };
       }
-      const admin = ctx.supabaseAdmin as {
-        from: (t: string) => {
-          insert: (row: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>;
-        };
-      };
-      const { error } = await admin.from('leads').insert({
-        full_name,
-        work_email,
-        intent: 'assistant',
-        source: 'assistant_marketing',
-        message: message || null,
-      });
-      if (error) {
-        return { ok: false, error: 'Could not save lead. Ask them to email support instead.' };
-      }
-      await auditAssistantDirectWrite({
+      const { runAssistantGatewayWrite } = await import('../ag-writes');
+      const written = await runAssistantGatewayWrite({
         userId: ctx.userId,
         email: work_email,
-        actionVerb: 'marketing.create_lead',
-        resourceUri: 'marketing://lead/assistant',
-        after: { source: 'assistant_marketing', saved: true },
+        actionVerb: 'create_lead',
+        resourceUri: ctx.userId
+          ? `vaulthost://tenants/${ctx.userId}/marketing/lead`
+          : 'marketing://lead/assistant',
+        parameters: { full_name, work_email, message },
       });
+      if (!written.ok) {
+        return { ok: false, error: 'Could not save lead. Ask them to email support instead.' };
+      }
       try {
         const { syncLeadToOdoo } = await import('@/lib/odoo');
         void syncLeadToOdoo({

@@ -53,7 +53,29 @@ export async function enqueueJob(
       .maybeSingle();
     return (existing as OrchestrationJob | null) ?? null;
   }
-  return (data as OrchestrationJob | null) ?? null;
+  const job = (data as OrchestrationJob | null) ?? null;
+  if (job) {
+    try {
+      const { createDomainEvent } = await import('@vaulthost/contracts');
+      const { getEventTransport } = await import('@/lib/events/bus');
+      const tenantId = String(
+        (opts.payload.tenantId as string | undefined) ||
+          (opts.payload.userId as string | undefined) ||
+          'system'
+      );
+      await getEventTransport().publish(
+        createDomainEvent({
+          type: `outbox.${opts.jobType}`,
+          tenantId,
+          payload: { jobId: job.id, jobType: opts.jobType, idempotencyKey: opts.idempotencyKey },
+          correlationId: opts.idempotencyKey,
+        })
+      );
+    } catch {
+      /* event fan-out must not fail enqueue */
+    }
+  }
+  return job;
 }
 
 export async function claimJobs(admin: SupabaseClient, limit = 5): Promise<OrchestrationJob[]> {

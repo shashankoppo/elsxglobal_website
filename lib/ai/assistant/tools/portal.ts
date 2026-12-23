@@ -1,5 +1,4 @@
 import type { AssistantTool } from '../types';
-import { auditAssistantDirectWrite } from '../audit-write';
 
 /** PostgREST client is untyped at the assistant boundary. */
 type AnySb = {
@@ -93,46 +92,16 @@ export const portalTools: AssistantTool[] = [
       if (title.length < 3 || message.length < 8) {
         return { ok: false, error: 'Title (≥3) and message (≥8 chars) required.' };
       }
-      const sb = ctx.supabaseAdmin as AnySb;
-      let { data, error } = await sb
-        .from('support_tickets')
-        .insert({
-          user_id: ctx.userId,
-          user_email: ctx.email,
-          title,
-          message,
-          priority,
-          status: 'open',
-        })
-        .select('id,title,status,created_at')
-        .single();
-
-      if (error) {
-        const retry = await sb
-          .from('support_tickets')
-          .insert({
-            user_id: ctx.userId,
-            user_email: ctx.email,
-            subject: title,
-            description: message,
-            priority,
-            status: 'open',
-          })
-          .select('id,subject,status,created_at')
-          .single();
-        data = retry.data;
-        error = retry.error;
-      }
-
-      if (error || !data) return { ok: false, error: 'Ticket create failed.' };
-      await auditAssistantDirectWrite({
+      const { runAssistantGatewayWrite } = await import('../ag-writes');
+      const written = await runAssistantGatewayWrite({
         userId: ctx.userId,
         email: ctx.email,
-        actionVerb: 'support.create_ticket',
-        resourceUri: `support://ticket/${(data as { id?: string }).id || 'unknown'}`,
-        after: { id: (data as { id?: string }).id, status: (data as { status?: string }).status },
+        actionVerb: 'create_ticket',
+        resourceUri: `vaulthost://tenants/${ctx.userId}/support/ticket`,
+        parameters: { title, message, priority },
       });
-      return { ok: true, data: { ticket: data, href: '/portal/support' } };
+      if (!written.ok) return { ok: false, error: written.error };
+      return { ok: true, data: written.output };
     },
   },
   {

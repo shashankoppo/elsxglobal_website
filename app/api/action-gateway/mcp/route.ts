@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { listMcpTools, handleMcpToolCall, McpCallContext } from '@/lib/mcp/server';
 import { encodeSessionId, MCP_SESSION_HEADER, newSessionId } from '@posthog/mcp';
 import { flushMcpAnalytics, mcpAnalytics } from '@/lib/mcp/analytics';
+import '@/lib/ai/agents/agent-run-handler';
 
 function timingSafeAdminSecret(req: NextRequest): boolean {
   const configured = process.env.ADMIN_SECRET;
@@ -34,6 +35,14 @@ async function resolveMcpContext(req: NextRequest): Promise<
     const tenantId = req.headers.get('x-vaulthost-tenant');
     if (!tenantId) {
       return { ok: false, status: 400, message: 'x-vaulthost-tenant required with x-admin-secret' };
+    }
+    const { verifyTenantContextHeader, TENANT_CONTEXT_HEADER } = await import('@/lib/tenancy/signedContext');
+    const rawTenantHeader = req.headers.get(TENANT_CONTEXT_HEADER);
+    if (rawTenantHeader) {
+      const verified = verifyTenantContextHeader(rawTenantHeader);
+      if (!verified || (verified.tenantId !== tenantId && verified.userId !== tenantId)) {
+        return { ok: false, status: 403, message: 'Untrusted tenant context header' };
+      }
     }
     return {
       ok: true,
@@ -71,6 +80,11 @@ async function resolveMcpContext(req: NextRequest): Promise<
   }
 
   const user = data.user;
+  const { assertSignedTenantHeaderBound } = await import('@/lib/tenancy/signedContext');
+  const boundHeader = assertSignedTenantHeaderBound(req.headers, user.id);
+  if (!boundHeader.ok) {
+    return { ok: false, status: 403, message: boundHeader.reason };
+  }
   const tenantId =
     (user.app_metadata?.tenant_id as string | undefined) || user.id;
 

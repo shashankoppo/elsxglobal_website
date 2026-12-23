@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionActor, ActionIntent } from '@/lib/action-gateway/types';
 import { hasValidAdminSecret, requireAuth } from '@/lib/supabase/auth-helpers';
+import '@/lib/ai/agents/agent-run-handler';
 
 /**
  * Map verified session privileges → Action Gateway roles.
@@ -56,6 +57,15 @@ async function resolveBoundActor(req: NextRequest): Promise<
 
   const auth = await requireAuth();
   if (!auth.ok) return { ok: false, response: auth.response };
+
+  const { assertSignedTenantHeaderBound } = await import('@/lib/tenancy/signedContext');
+  const boundHeader = assertSignedTenantHeaderBound(req.headers, auth.userId);
+  if (!boundHeader.ok) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: boundHeader.reason }, { status: 403 }),
+    };
+  }
 
   return {
     ok: true,

@@ -1,23 +1,51 @@
 export const dynamic = 'force-dynamic';
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createServerClient } from '@/lib/supabase/server';
 import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
-import { MinIOClient } from '@/lib/storage/minio';
+import {
+  MAX_OBJECT_BYTES,
+  formatBytes,
+  normalizeStorageRegion,
+  regionLabel,
+  sanitizeBucketName,
+  sanitizeObjectKey,
+} from '@/lib/storage/objectKeys';
+import {
+  adapterCopy,
+  ensureAdapterBucket,
+  getStoredObject,
+  putStoredObject,
+  removeAdapterBucket,
+  removeStoredObject,
+  resolveStorageAdapter,
+} from '@/lib/storage/objectStore';
 
 export interface Bucket {
   id: string;
   name: string;
   region: string;
+  regionLabel: string;
   objects: number;
+  sizeBytes: number;
   sizeGb: number;
+  sizeLabel: string;
   publicAccess: boolean;
-  corsEnabled: boolean;
   created: string;
-  egressCostSavedUsd: number;
+  status: string;
+}
+
+export interface StorageObjectRow {
+  id: string;
+  key: string;
+  sizeBytes: number;
+  sizeLabel: string;
+  contentType: string;
+  etag: string;
+  uploadedAt: string;
 }
 
 export interface StorageCredential {
@@ -28,89 +56,314 @@ export interface StorageCredential {
   lastUsed: string;
 }
 
+type BucketRow = {
+  id: string;
+  name: string;
+  region?: string | null;
+  object_count?: number | null;
+  size_bytes?: number | null;
+  public_access?: boolean | null;
+  status?: string | null;
+  created_at?: string | null;
+};
+
+async function sessionUser() {
+  const supabase = createServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  return { supabase, user };
+}
+
+function mapBucket(row: BucketRow, live?: { objects: number; sizeBytes: number }): Bucket {
+  const objects = live?.objects ?? Number(row.object_count || 0);
+  const sizeBytes = live?.sizeBytes ?? Number(row.size_bytes || 0);
+  return {
+    id: row.id,
+    name: row.name,
+    region: normalizeStorageRegion(row.region),
+    regionLabel: regionLabel(row.region),
+    objects,
+    sizeBytes,
+    sizeGb: Number((sizeBytes / (1024 * 1024 * 1024)).toFixed(4)),
+    sizeLabel: formatBytes(sizeBytes),
+    publicAccess: Boolean(row.public_access),
+    created: row.created_at ? new Date(row.created_at).toISOString() : '',
+    status: row.status || 'active',
+  };
+}
+
+async function ownedBucket(
+  supabase: ReturnType<typeof createServerClient>,
+  tenantId: string,
+  key: string
+) {
+  const byId = /^[0-9a-f-]{36}$/i.test(key);
+  let query = supabase.from('cloud_storage_buckets').select('*').eq('tenant_id', tenantId);
+  query = byId ? query.eq('id', key) : query.eq('name', key);
+  return query.maybeSingle();
+}
+
+async function liveCounts(
+  supabase: ReturnType<typeof createServerClient>,
+  bucketId: string
+): Promise<{ objects: number; sizeBytes: number }> {
+  const { data } = await supabase
+    .from('cloud_storage_objects')
+    .select('size_bytes')
+    .eq('bucket_id', bucketId);
+  const rows = data || [];
+  return {
+    objects: rows.length,
+    sizeBytes: rows.reduce((sum, row) => sum + Number(row.size_bytes || 0), 0),
+  };
+}
+
+async function refreshBucketTotals(
+  supabase: ReturnType<typeof createServerClient>,
+  bucketId: string,
+  tenantId: string
+) {
+  const counts = await liveCounts(supabase, bucketId);
+  await supabase
+    .from('cloud_storage_buckets')
+    .update({
+      object_count: counts.objects,
+      size_bytes: counts.sizeBytes,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', bucketId)
+    .eq('tenant_id', tenantId);
+  return counts;
+}
+
+function intentFor(
+  userId: string,
+  verb: string,
+  resourceUri: string,
+  parameters: Record<string, unknown>
+): ActionIntent {
+  return {
+    intentId: crypto.randomUUID(),
+    actor: { id: userId, type: 'user', tenantId: userId, roles: ['tenant_admin'] },
+    targetService: 'storage',
+    actionVerb: verb,
+    resourceUri,
+    parameters,
+    idempotencyKey: `${verb}_${Date.now()}_${resourceUri}`,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+async function handleUpload(
+  req: NextRequest,
+  supabase: ReturnType<typeof createServerClient>,
+  userId: string
+) {
+  const form = await req.formData();
+  const bucketKey = String(form.get('bucket') || form.get('bucketId') || '');
+  const file = form.get('file');
+  const requestedKey = String(form.get('key') || '');
+  if (!bucketKey) return err('BAD_REQUEST', 'Choose a bucket before uploading.', { status: 400 });
+  if (!(file instanceof File)) return err('BAD_REQUEST', 'Attach a file to upload.', { status: 400 });
+  if (file.size <= 0) return err('BAD_REQUEST', 'The selected file is empty.', { status: 400 });
+  if (file.size > MAX_OBJECT_BYTES) {
+    return err('BAD_REQUEST', `Objects in the portal browser are limited to ${formatBytes(MAX_OBJECT_BYTES)}.`, { status: 400 });
+  }
+
+  const objectKey = sanitizeObjectKey(requestedKey || file.name);
+  if (!objectKey) return err('BAD_REQUEST', 'Object key may use letters, numbers, and . _ - / only.', { status: 400 });
+
+  const { data: bucket, error: bucketError } = await ownedBucket(supabase, userId, bucketKey);
+  if (bucketError) return err('PERSIST_FAILED', 'The bucket could not be read.', { status: 503 });
+  if (!bucket) return err('NOT_FOUND', 'Bucket not found.', { status: 404 });
+  if (String(bucket.status || 'active') === 'suspended') {
+    return err('FORBIDDEN', 'This bucket is suspended.', { status: 403 });
+  }
+
+  const body = Buffer.from(await file.arrayBuffer());
+  const contentType = file.type || 'application/octet-stream';
+  const stored = await putStoredObject({
+    supabase,
+    tenantId: userId,
+    bucketName: bucket.name,
+    objectKey,
+    body,
+    contentType,
+  });
+  if (!stored.ok) return err('STORE_FAILED', stored.message, { status: 503 });
+
+  const etag = crypto.createHash('md5').update(body).digest('hex');
+  const { error: upsertError } = await supabase.from('cloud_storage_objects').upsert(
+    {
+      bucket_id: bucket.id,
+      tenant_id: userId,
+      object_key: objectKey,
+      size_bytes: body.length,
+      content_type: contentType,
+      etag,
+      storage_class: 'standard',
+      uploaded_at: new Date().toISOString(),
+    },
+    { onConflict: 'bucket_id,object_key' }
+  );
+  if (upsertError) {
+    await removeStoredObject({
+      supabase,
+      tenantId: userId,
+      bucketName: bucket.name,
+      objectKey,
+    });
+    return err('PERSIST_FAILED', 'The object metadata was not saved.', { status: 503 });
+  }
+
+  const counts = await refreshBucketTotals(supabase, bucket.id, userId);
+  return ok({
+    object: {
+      key: objectKey,
+      sizeBytes: body.length,
+      sizeLabel: formatBytes(body.length),
+      contentType,
+      etag,
+    },
+    bucket: mapBucket(bucket, counts),
+  });
+}
+
 export async function GET(req: NextRequest) {
   try {
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required to access storage buckets', { status: 401 });
-    }
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to view object storage.', { status: 401 });
 
     const { searchParams } = new URL(req.url);
-    const bucketName = searchParams.get('bucket') || searchParams.get('name');
+    const bucketKey = searchParams.get('bucket') || searchParams.get('name') || searchParams.get('id');
+    const downloadKey = searchParams.get('download') || searchParams.get('key');
+    const prefix = searchParams.get('prefix') || '';
+    const adapter = resolveStorageAdapter();
+    const copy = adapterCopy(adapter);
 
-    let buckets: Bucket[] = [];
+    if (bucketKey && downloadKey) {
+      const objectKey = sanitizeObjectKey(downloadKey);
+      if (!objectKey) return err('BAD_REQUEST', 'Invalid object key.', { status: 400 });
+      const { data: bucket, error } = await ownedBucket(supabase, user.id, bucketKey);
+      if (error) return err('PERSIST_FAILED', 'The bucket could not be read.', { status: 503 });
+      if (!bucket) return err('NOT_FOUND', 'Bucket not found.', { status: 404 });
+
+      const { data: meta } = await supabase
+        .from('cloud_storage_objects')
+        .select('object_key, content_type')
+        .eq('bucket_id', bucket.id)
+        .eq('tenant_id', user.id)
+        .eq('object_key', objectKey)
+        .maybeSingle();
+      if (!meta) return err('NOT_FOUND', 'Object not found.', { status: 404 });
+
+      const stored = await getStoredObject({
+        supabase,
+        tenantId: user.id,
+        bucketName: bucket.name,
+        objectKey,
+      });
+      if (!stored.ok) return err('STORE_FAILED', stored.message, { status: 503 });
+
+      return new NextResponse(new Uint8Array(stored.body), {
+        status: 200,
+        headers: {
+          'Content-Type': meta.content_type || stored.contentType,
+          'Content-Disposition': `attachment; filename="${objectKey.split('/').pop() || 'object'}"`,
+          'Cache-Control': 'private, no-store',
+        },
+      });
+    }
+
     const { data: dbBuckets, error } = await supabase
       .from('cloud_storage_buckets')
       .select('*')
       .eq('tenant_id', user.id)
       .order('created_at', { ascending: false });
+    if (error) return err('PERSIST_FAILED', 'Buckets could not be read.', { status: 503 });
 
-    if (!error && dbBuckets && dbBuckets.length > 0) {
-      buckets = dbBuckets.map((b: any) => ({
-        id: b.id,
-        name: b.name,
-        region: b.region || 'Auto (Anycast Edge)',
-        objects: Number(b.object_count || b.objects_count || 0),
-        sizeGb: b.size_bytes ? Number((b.size_bytes / (1024 * 1024 * 1024)).toFixed(2)) : 0,
-        publicAccess: Boolean(b.public_access),
-        corsEnabled: Boolean(b.cors_enabled),
-        created: b.created_at ? new Date(b.created_at).toISOString().split('T')[0] : '2026-01-01',
-        egressCostSavedUsd: Number(b.egress_saved_usd || 0),
+    const buckets: Bucket[] = [];
+    for (const row of dbBuckets || []) {
+      const counts = await liveCounts(supabase, row.id);
+      buckets.push(mapBucket(row, counts));
+    }
+
+    let objects: StorageObjectRow[] = [];
+    let activeBucket: Bucket | null = null;
+    if (bucketKey) {
+      const match = buckets.find((b) => b.id === bucketKey || b.name === bucketKey) || null;
+      if (!match) return err('NOT_FOUND', 'Bucket not found.', { status: 404 });
+      activeBucket = match;
+      let query = supabase
+        .from('cloud_storage_objects')
+        .select('id, object_key, size_bytes, content_type, etag, uploaded_at')
+        .eq('bucket_id', match.id)
+        .eq('tenant_id', user.id)
+        .order('uploaded_at', { ascending: false })
+        .limit(200);
+      if (prefix) query = query.ilike('object_key', `${prefix}%`);
+      const { data: objectRows, error: objectError } = await query;
+      if (objectError) return err('PERSIST_FAILED', 'Objects could not be read.', { status: 503 });
+      objects = (objectRows || []).map((row) => ({
+        id: row.id,
+        key: row.object_key,
+        sizeBytes: Number(row.size_bytes || 0),
+        sizeLabel: formatBytes(Number(row.size_bytes || 0)),
+        contentType: row.content_type || 'application/octet-stream',
+        etag: row.etag || '',
+        uploadedAt: row.uploaded_at,
       }));
     }
 
-    // Also fetch storage credentials for user
     const { data: dbKeys } = await supabase
       .from('api_keys')
-      .select('*')
+      .select('id, name, key_prefix, last_used_at')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false });
 
-    const credentials: StorageCredential[] = (dbKeys || []).map((k: any) => ({
+    const credentials: StorageCredential[] = (dbKeys || []).map((k) => ({
       id: k.id,
-      accessKey: k.key_prefix ? `${k.key_prefix}...` : k.id,
-      name: k.name || 'S3 API Key',
-      permissions: 'Read-Write',
+      accessKey: k.key_prefix ? `${k.key_prefix}…` : k.id,
+      name: k.name || 'Inventory key',
+      permissions: 'Inventory only',
       lastUsed: k.last_used_at ? new Date(k.last_used_at).toLocaleDateString() : 'Never',
     }));
 
-    const totalStorageGb = buckets.reduce((sum, b) => sum + b.sizeGb, 0);
+    const totalBytes = buckets.reduce((sum, b) => sum + b.sizeBytes, 0);
     const totalObjects = buckets.reduce((sum, b) => sum + b.objects, 0);
-    const totalEgressSaved = buckets.reduce((sum, b) => sum + b.egressCostSavedUsd, 0);
 
     return ok({
+      adapter,
+      adapterTitle: copy.title,
+      adapterDetail: copy.detail,
+      maxUploadBytes: MAX_OBJECT_BYTES,
       stats: {
         totalBuckets: buckets.length,
-        totalStorageGb: totalStorageGb.toFixed(1),
-        totalObjects: totalObjects.toLocaleString(),
-        totalEgressSavedUsd: totalEgressSaved.toFixed(2),
-        egressFee: '$0.00 (Zero Egress Network)',
+        totalObjects,
+        totalBytes,
+        totalSizeLabel: formatBytes(totalBytes),
       },
       buckets,
+      objects,
       credentials,
-      activeBucket: bucketName ? buckets.find(b => b.name === bucketName) || null : null,
-      user: { id: user.id, email: user.email },
+      activeBucket,
     });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+  } catch {
+    return err('INTERNAL_ERROR', 'Storage could not be loaded.', { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to manage object storage.', { status: 401 });
 
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required for storage operations', { status: 401 });
+    const contentType = req.headers.get('content-type') || '';
+    if (contentType.includes('multipart/form-data')) {
+      return handleUpload(req, supabase, user.id);
     }
 
     const body = await req.json();
     const { action, bucket, name: rawName, options, intent } = body;
-    const actorId = user.id;
     const tenantId = user.id;
 
     if (intent) {
@@ -118,230 +371,164 @@ export async function POST(req: NextRequest) {
       return ok(result);
     }
 
-    if (action === 'create_bucket' || action === 'create_credential') {
+    if (action === 'create_bucket') {
       const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
       const blocked = await blockUnpaidCloudCreate(user, { category: 'object_storage' });
       if (blocked) return blocked;
     }
 
     if (action === 'create_bucket') {
-      const name = (bucket?.name || rawName || '').toLowerCase().trim();
-      const region = bucket?.region || body.region || 'Auto (Anycast Edge)';
-      const publicAccess = bucket?.publicAccess ?? body.publicAccess ?? false;
-
-      if (!name || !/^[a-z0-9.-]{3,63}$/.test(name)) {
-        return err('BAD_REQUEST', 'Bucket name must be 3-63 lowercase alphanumeric characters, dashes, or dots.', { status: 400 });
+      const name = sanitizeBucketName(bucket?.name || rawName || '');
+      const region = normalizeStorageRegion(bucket?.region || body.region);
+      const publicAccess = Boolean(bucket?.publicAccess ?? body.publicAccess ?? false);
+      if (!name) {
+        return err('BAD_REQUEST', 'Bucket name must be 3–63 lowercase letters, numbers, dots, or hyphens.', { status: 400 });
       }
 
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
-          tenantId,
-          roles: ['tenant_admin'],
-        },
-        targetService: 'storage',
-        actionVerb: 'create_bucket',
-        resourceUri: `storage://r2/${name}`,
-        parameters: { name, region, publicAccess },
-        idempotencyKey: `bucket_create_${Date.now()}_${name}`,
-        createdAt: new Date().toISOString(),
-      };
+      const gatewayResult = await processActionIntent(
+        intentFor(user.id, 'create_bucket', `storage://bucket/${name}`, { name, region, publicAccess }),
+        options
+      );
+      if (gatewayResult.status !== 'executed') return ok(gatewayResult, { status: 202 });
 
-      const gatewayResult = await processActionIntent(actionIntent, options);
+      const bucketId = crypto.randomUUID();
+      try {
+        await ensureAdapterBucket(tenantId, name, region);
+      } catch {
+        /* inventory row still records the namespace */
+      }
 
-      if (gatewayResult.status === 'executed') {
-        const bucketId = crypto.randomUUID();
+      const { error: insertError } = await supabase.from('cloud_storage_buckets').insert({
+        id: bucketId,
+        tenant_id: tenantId,
+        name,
+        region,
+        public_access: publicAccess,
+        cors_enabled: false,
+        object_count: 0,
+        size_bytes: 0,
+        status: 'active',
+        created_at: new Date().toISOString(),
+      });
+      if (insertError) {
+        const duplicate = (insertError as { code?: string }).code === '23505';
+        return err(
+          duplicate ? 'CONFLICT' : 'PERSIST_FAILED',
+          duplicate ? 'A bucket with that name already exists on this account.' : 'The bucket was not saved.',
+          { status: duplicate ? 409 : 503 }
+        );
+      }
 
-        // 1. Dispatch to MinIO S3 backend
-        try {
-          const minio = new MinIOClient();
-          await minio.createBucket(name, region);
-          if (publicAccess) {
-            await minio.setBucketPolicy(name, 'public-read');
-          }
-        } catch (minioErr: any) {
-          console.warn('[Storage Route] MinIO backend notice:', minioErr.message);
-        }
-
-        // 2. Persist to Supabase cloud_storage_buckets
-        const newBucket: Bucket = {
+      return ok({
+        status: 'executed',
+        bucket: mapBucket({
           id: bucketId,
           name,
           region,
-          objects: 0,
-          sizeGb: 0,
-          publicAccess: Boolean(publicAccess),
-          corsEnabled: true,
-          created: new Date().toISOString().split('T')[0],
-          egressCostSavedUsd: 0,
-        };
-
-        await supabase.from('cloud_storage_buckets').insert({
-          id: bucketId,
-          tenant_id: tenantId,
-          name,
-          region,
-          public_access: Boolean(publicAccess),
-          cors_enabled: true,
+          public_access: publicAccess,
           created_at: new Date().toISOString(),
-        });
+          status: 'active',
+        }),
+        gateway: gatewayResult,
+      });
+    }
 
-        return ok({
-          status: 'executed',
-          bucket: newBucket,
-          gateway: gatewayResult,
-        });
+    if (action === 'delete_object') {
+      const bucketKey = String(bucket?.id || bucket?.name || body.bucketId || body.bucket || '');
+      const objectKey = sanitizeObjectKey(String(body.key || body.objectKey || ''));
+      if (!bucketKey || !objectKey) {
+        return err('BAD_REQUEST', 'Bucket and object key are required.', { status: 400 });
       }
+      const { data: existing, error } = await ownedBucket(supabase, tenantId, bucketKey);
+      if (error) return err('PERSIST_FAILED', 'The bucket could not be read.', { status: 503 });
+      if (!existing) return err('NOT_FOUND', 'Bucket not found.', { status: 404 });
 
-      return ok(gatewayResult, { status: 202 });
+      const removed = await removeStoredObject({
+        supabase,
+        tenantId,
+        bucketName: existing.name,
+        objectKey,
+      });
+      if (!removed.ok) return err('STORE_FAILED', removed.message, { status: 503 });
+
+      const { error: deleteError } = await supabase
+        .from('cloud_storage_objects')
+        .delete()
+        .eq('bucket_id', existing.id)
+        .eq('tenant_id', tenantId)
+        .eq('object_key', objectKey);
+      if (deleteError) return err('PERSIST_FAILED', 'The object record was not deleted.', { status: 503 });
+
+      const counts = await refreshBucketTotals(supabase, existing.id, tenantId);
+      return ok({ message: `Deleted ${objectKey}.`, bucket: mapBucket(existing, counts) });
     }
 
     if (action === 'delete_bucket') {
       const name = bucket?.name || rawName || body.name || body.id;
-      if (!name) {
-        return err('BAD_REQUEST', 'Bucket name is required for deletion', { status: 400 });
+      if (!name) return err('BAD_REQUEST', 'Bucket name is required for deletion.', { status: 400 });
+
+      const { data: existingBucket } = await ownedBucket(supabase, tenantId, String(name));
+      if (!existingBucket) return err('NOT_FOUND', 'Bucket not found.', { status: 404 });
+
+      const counts = await liveCounts(supabase, existingBucket.id);
+      if (counts.objects > 0 && !body.force) {
+        return err('CONFLICT', 'Empty the bucket before deleting it, or confirm a forced delete.', { status: 409 });
       }
 
-      // Check ownership
-      const { data: existingBucket } = await supabase
-        .from('cloud_storage_buckets')
-        .select('*')
-        .eq('tenant_id', tenantId)
-        .or(`name.eq.${name},id.eq.${name}`)
-        .maybeSingle();
+      const gatewayResult = await processActionIntent(
+        intentFor(user.id, 'delete_bucket', `storage://bucket/${existingBucket.name}`, { name: existingBucket.name }),
+        options
+      );
+      if (gatewayResult.status !== 'executed') return ok(gatewayResult, { status: 202 });
 
-      if (!existingBucket) {
-        return err('NOT_FOUND', 'Bucket not found or permission denied', { status: 404 });
-      }
-
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
+      const { data: objectRows } = await supabase
+        .from('cloud_storage_objects')
+        .select('object_key')
+        .eq('bucket_id', existingBucket.id)
+        .eq('tenant_id', tenantId);
+      for (const row of objectRows || []) {
+        await removeStoredObject({
+          supabase,
           tenantId,
-          roles: ['tenant_admin'],
-        },
-        targetService: 'storage',
-        actionVerb: 'delete_bucket',
-        resourceUri: `storage://r2/${name}`,
-        parameters: { name },
-        idempotencyKey: `bucket_del_${Date.now()}_${name}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const gatewayResult = await processActionIntent(actionIntent, options);
-      if (gatewayResult.status === 'executed') {
-        // 1. Delete from MinIO
-        try {
-          const minio = new MinIOClient();
-          await minio.deleteBucket(existingBucket.name);
-        } catch (minioErr: any) {
-          console.warn('[Storage Route] MinIO deletion notice:', minioErr.message);
-        }
-
-        // 2. Delete from Supabase
-        await supabase
-          .from('cloud_storage_buckets')
-          .delete()
-          .eq('id', existingBucket.id)
-          .eq('tenant_id', tenantId);
-
-        return ok({ message: `Bucket ${name} deleted.`, gateway: gatewayResult });
+          bucketName: existingBucket.name,
+          objectKey: row.object_key,
+        });
+      }
+      try {
+        await removeAdapterBucket(tenantId, existingBucket.name);
+      } catch {
+        /* inventory delete still proceeds */
       }
 
-      return ok(gatewayResult, { status: 202 });
+      await supabase.from('cloud_storage_objects').delete().eq('bucket_id', existingBucket.id).eq('tenant_id', tenantId);
+      const { error: deleteError } = await supabase
+        .from('cloud_storage_buckets')
+        .delete()
+        .eq('id', existingBucket.id)
+        .eq('tenant_id', tenantId);
+      if (deleteError) return err('PERSIST_FAILED', 'The bucket was not deleted.', { status: 503 });
+      return ok({ message: `Bucket ${existingBucket.name} deleted.`, gateway: gatewayResult });
     }
 
     if (action === 'create_credential') {
-      const credName = body.name || 'New S3 Access Key';
-      const permissions = body.permissions || 'Read-Write';
-
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
-          tenantId,
-          roles: ['tenant_admin'],
-        },
-        targetService: 'storage',
-        actionVerb: 'create_credential',
-        resourceUri: `storage://credentials/${encodeURIComponent(credName)}`,
-        parameters: { name: credName, permissions },
-        idempotencyKey: `storage_key_${Date.now()}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const gatewayResult = await processActionIntent(actionIntent, options);
-      if (gatewayResult.status === 'executed') {
-        const keyPrefix = `vh_r2_${crypto.randomUUID().replace(/-/g, '').slice(0, 8)}`;
-        const keyId = crypto.randomUUID();
-
-        await supabase.from('api_keys').insert({
-          id: keyId,
-          user_id: user.id,
-          name: credName,
-          key_prefix: keyPrefix,
-          created_at: new Date().toISOString(),
-        });
-
-        const newKey: StorageCredential = {
-          id: keyId,
-          accessKey: `${keyPrefix}...`,
-          name: credName,
-          permissions,
-          lastUsed: 'Never',
-        };
-
-        return ok({ key: newKey, gateway: gatewayResult });
-      }
-
-      return ok(gatewayResult, { status: 202 });
+      return err(
+        'NOT_IMPLEMENTED',
+        'Live S3 access keys are issued only after an S3 adapter is published. Use portal upload for objects on this account.',
+        { status: 501 }
+      );
     }
 
     if (action === 'revoke_credential') {
       const { id } = body;
-      if (!id) {
-        return err('BAD_REQUEST', 'Credential ID is required', { status: 400 });
-      }
-
-      const actionIntent: ActionIntent = {
-        intentId: crypto.randomUUID(),
-        actor: {
-          id: actorId,
-          type: 'user',
-          tenantId,
-          roles: ['tenant_admin'],
-        },
-        targetService: 'storage',
-        actionVerb: 'revoke_credential',
-        resourceUri: `storage://credentials/${id}`,
-        parameters: { id },
-        idempotencyKey: `storage_revoke_${Date.now()}_${id}`,
-        createdAt: new Date().toISOString(),
-      };
-
-      const gatewayResult = await processActionIntent(actionIntent, options);
-      if (gatewayResult.status === 'executed') {
-        await supabase
-          .from('api_keys')
-          .delete()
-          .eq('id', id)
-          .eq('user_id', user.id);
-
-        return ok({ message: `Key ${id} revoked.`, gateway: gatewayResult });
-      }
-
-      return ok(gatewayResult, { status: 202 });
+      if (!id) return err('BAD_REQUEST', 'Credential ID is required.', { status: 400 });
+      const { error } = await supabase.from('api_keys').delete().eq('id', id).eq('user_id', user.id);
+      if (error) return err('PERSIST_FAILED', 'The inventory key was not revoked.', { status: 503 });
+      return ok({ message: 'Inventory key revoked.' });
     }
 
     return err('BAD_REQUEST', `Unsupported action: ${action}`, { status: 400 });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+  } catch {
+    return err('INTERNAL_ERROR', 'The storage request could not be completed.', { status: 500 });
   }
 }
 
@@ -349,58 +536,18 @@ export async function DELETE(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const name = searchParams.get('name') || searchParams.get('bucket') || searchParams.get('id');
-    if (!name) {
-      return err('BAD_REQUEST', 'Bucket name or ID is required', { status: 400 });
-    }
+    if (!name) return err('BAD_REQUEST', 'Bucket name or ID is required.', { status: 400 });
 
-    const supabase = createServerClient();
-    const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+    const { supabase, user } = await sessionUser();
+    if (!user) return err('UNAUTHORIZED', 'Sign in to delete a bucket.', { status: 401 });
 
-    if (!user) {
-      return err('UNAUTHORIZED', 'Authentication required', { status: 401 });
-    }
-
-    const { data: existingBucket } = await supabase
-      .from('cloud_storage_buckets')
-      .select('*')
-      .eq('tenant_id', user.id)
-      .or(`name.eq.${name},id.eq.${name}`)
-      .maybeSingle();
-
-    if (!existingBucket) {
-      return err('NOT_FOUND', 'Bucket not found or permission denied', { status: 404 });
-    }
-
-    const actionIntent: ActionIntent = {
-      intentId: crypto.randomUUID(),
-      actor: {
-        id: user.id,
-        type: 'user',
-        tenantId: user.id,
-        roles: ['tenant_admin'],
-      },
-      targetService: 'storage',
-      actionVerb: 'delete_bucket',
-      resourceUri: `storage://r2/${name}`,
-      parameters: { name },
-      idempotencyKey: `bucket_del_${Date.now()}_${name}`,
-      createdAt: new Date().toISOString(),
-    };
-
-    const gatewayResult = await processActionIntent(actionIntent);
-    if (gatewayResult.status === 'executed') {
-      try {
-        const minio = new MinIOClient();
-        await minio.deleteBucket(existingBucket.name);
-      } catch {}
-
-      await supabase.from('cloud_storage_buckets').delete().eq('id', existingBucket.id).eq('tenant_id', user.id);
-      return ok({ message: `Bucket ${name} deleted.`, gateway: gatewayResult });
-    }
-
-    return ok(gatewayResult, { status: 202 });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+    const fake = new NextRequest(req.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete_bucket', name, force: searchParams.get('force') === '1' }),
+    });
+    return POST(fake);
+  } catch {
+    return err('INTERNAL_ERROR', 'The bucket could not be deleted.', { status: 500 });
   }
 }

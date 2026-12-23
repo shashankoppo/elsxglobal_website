@@ -374,6 +374,34 @@ export class MinIOClient {
   }
 
   /**
+   * Downloads an object from the specified bucket.
+   */
+  async getObject(
+    bucket: string,
+    key: string
+  ): Promise<MinIOResponse<{ body: Buffer; contentType: string }>> {
+    try {
+      const cleanKey = key.startsWith('/') ? key.slice(1) : key;
+      const path = `/${bucket}/${cleanKey}`;
+      const { url, headers } = await this.signRequest('GET', path);
+      const res = await fetch(url, { method: 'GET', headers });
+      if (!res.ok) {
+        return { success: false, error: 'Failed to read object' };
+      }
+      const body = Buffer.from(await res.arrayBuffer());
+      return {
+        success: true,
+        data: {
+          body,
+          contentType: res.headers.get('content-type') || 'application/octet-stream',
+        },
+      };
+    } catch {
+      return { success: false, error: 'Failed to read object' };
+    }
+  }
+
+  /**
    * Deletes an object from the specified bucket.
    * @param bucket Bucket name
    * @param key Storage object key

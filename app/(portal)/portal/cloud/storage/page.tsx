@@ -1,581 +1,528 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import {
-  HardDrive, Plus, Upload, Download, Key, Shield, Trash2,
-  Copy, Check, ExternalLink, Search, RefreshCw, Eye, ArrowUpRight,
-  CheckCircle2, AlertTriangle, X
-} from 'lucide-react';
-import { PanelCard } from '@/components/ui/panel-card';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Copy, Download, HardDrive, Loader2, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
+import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
+import { STORAGE_REGIONS, formatBytes } from '@/lib/storage/objectKeys';
 
-interface BucketItem {
+type Bucket = {
   id: string;
   name: string;
   region: string;
-  objects: number | string;
-  sizeGb?: number;
-  size?: string;
-  egressCost?: string;
-  egressCostSavedUsd?: number;
-  created: string;
+  regionLabel: string;
+  objects: number;
+  sizeBytes: number;
+  sizeLabel: string;
   publicAccess: boolean;
+  created: string;
+  status: string;
+};
+
+type StorageObject = {
+  id: string;
+  key: string;
+  sizeBytes: number;
+  sizeLabel: string;
+  contentType: string;
+  etag: string;
+  uploadedAt: string;
+};
+
+function apiError(payload: unknown, fallback: string) {
+  if (!payload || typeof payload !== 'object') return fallback;
+  const body = payload as { error?: string | { message?: string }; data?: { error?: string } };
+  if (typeof body.error === 'string') return body.error;
+  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
+  return fallback;
 }
 
 export default function StorageManagementPage() {
-  const [buckets, setBuckets] = useState<BucketItem[]>([]);
-  const [selectedBucket, setSelectedBucket] = useState<BucketItem | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [buckets, setBuckets] = useState<Bucket[]>([]);
+  const [objects, setObjects] = useState<StorageObject[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showKeysModal, setShowKeysModal] = useState(false);
-  const [newBucketName, setNewBucketName] = useState('');
-  const [newBucketRegion, setNewBucketRegion] = useState('ap-south-1');
-  const [newBucketPublic, setNewBucketPublic] = useState(false);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [credentials, setCredentials] = useState<any[]>([]);
-
-  // Action Gateway verification modal state
-  const [gatewayModalOpen, setGatewayModalOpen] = useState(false);
+  const [objectSearch, setObjectSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [objectsLoading, setObjectsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [adapterTitle, setAdapterTitle] = useState('Platform file store');
+  const [adapterDetail, setAdapterDetail] = useState('');
+  const [maxUploadBytes, setMaxUploadBytes] = useState(10 * 1024 * 1024);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newRegion, setNewRegion] = useState('ap_south_mumbai');
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [gatewayOpen, setGatewayOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
-  const [pendingBucket, setPendingBucket] = useState<any>(null);
+  const [pendingCreate, setPendingCreate] = useState<{ name: string; region: string } | null>(null);
 
-  const showToast = (type: 'success' | 'error', text: string) => {
-    setToastMsg({ type, text });
-    setTimeout(() => setToastMsg(null), 3500);
-  };
+  const selected = buckets.find((b) => b.id === selectedId) || null;
 
-  const loadData = async () => {
+  const loadBuckets = useCallback(async () => {
+    setLoading(true);
+    setError('');
     try {
       const res = await fetch('/api/cloud/storage');
-      if (res.ok) {
-        const json = await res.json();
-        const list = json.buckets || json.data?.buckets || json.data || [];
-        if (Array.isArray(list)) {
-          const mapped = list.map((b: any) => ({
-            ...b,
-            size: b.sizeGb != null ? `${b.sizeGb} GB` : (b.size || '—'),
-            objects: typeof b.objects === 'number' ? b.objects.toLocaleString() : (b.objects ?? '—'),
-            egressCost: '₹0.00 (Zero Egress)',
-          }));
-          setBuckets(mapped);
-          setSelectedBucket(mapped[0] || null);
-        } else {
-          setBuckets([]);
-          setSelectedBucket(null);
-        }
-        if (json.credentials) setCredentials(json.credentials);
-      } else {
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
         setBuckets([]);
-        setSelectedBucket(null);
-      }
-    } catch {
-      setBuckets([]);
-      setSelectedBucket(null);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newBucketName.trim()) return;
-
-    const candidate = {
-      name: newBucketName.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
-      region: newBucketRegion,
-      publicAccess: newBucketPublic,
-    };
-    setPendingBucket(candidate);
-
-    try {
-      const res = await fetch('/api/cloud/storage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'create_bucket', bucket: candidate }),
-      });
-      const data = await res.json();
-
-      if (res.status === 402 || data.error) {
-        showToast('error', data.error || 'Purchase a plan before creating storage.');
+        setError(apiError(json, 'Storage could not be loaded.'));
         return;
       }
-
-      if (data.status === 'executed') {
-        const createdB: BucketItem = {
-          id: data.bucket.id,
-          name: data.bucket.name,
-          region: data.bucket.region,
-          objects: '0',
-          size: '0 B',
-          egressCost: '₹0.00 (Zero Egress)',
-          created: 'Just now',
-          publicAccess: data.bucket.publicAccess,
-        };
-        setBuckets([createdB, ...buckets]);
-        setSelectedBucket(createdB);
-        setShowCreateModal(false);
-        setNewBucketName('');
-        showToast('success', `Bucket s3://${createdB.name} created at Edge`);
-      } else {
-        setGatewayResult(data);
-        setGatewayModalOpen(true);
-      }
+      const data = json.data || json;
+      const list = Array.isArray(data.buckets) ? data.buckets : [];
+      setBuckets(list);
+      setAdapterTitle(data.adapterTitle || 'Platform file store');
+      setAdapterDetail(data.adapterDetail || '');
+      if (data.maxUploadBytes) setMaxUploadBytes(Number(data.maxUploadBytes));
+      setSelectedId((prev) => (prev && list.some((b: Bucket) => b.id === prev) ? prev : list[0]?.id || null));
     } catch {
-      showToast('error', 'Bucket creation dispatch failed');
+      setBuckets([]);
+      setError('Storage could not be loaded.');
+    } finally {
+      setLoading(false);
     }
+  }, []);
+
+  const loadObjects = useCallback(async (bucketId: string, prefix: string) => {
+    setObjectsLoading(true);
+    try {
+      const params = new URLSearchParams({ bucket: bucketId });
+      if (prefix.trim()) params.set('prefix', prefix.trim());
+      const res = await fetch(`/api/cloud/storage?${params.toString()}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setObjects([]);
+        setError(apiError(json, 'Objects could not be loaded.'));
+        return;
+      }
+      const data = json.data || json;
+      setObjects(Array.isArray(data.objects) ? data.objects : []);
+    } catch {
+      setObjects([]);
+    } finally {
+      setObjectsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBuckets();
+  }, [loadBuckets]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setObjects([]);
+      return;
+    }
+    void loadObjects(selectedId, objectSearch);
+  }, [selectedId, objectSearch, loadObjects]);
+
+  const filteredBuckets = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return buckets;
+    return buckets.filter((b) => b.name.toLowerCase().includes(q) || b.id.toLowerCase().includes(q));
+  }, [buckets, search]);
+
+  const totals = useMemo(() => {
+    const bytes = buckets.reduce((sum, b) => sum + (b.sizeBytes || 0), 0);
+    const objectsCount = buckets.reduce((sum, b) => sum + (b.objects || 0), 0);
+    return { bytes, objectsCount };
+  }, [buckets]);
+
+  const copyText = async (id: string, value: string) => {
+    await navigator.clipboard.writeText(value);
+    setCopied(id);
+    setTimeout(() => setCopied(null), 1500);
   };
 
-  const handleConfirmTier1 = async (confirmationToken: string) => {
-    if (!pendingBucket) return;
+  const createBucket = async (payload: { name: string; region: string }, confirmationToken?: string) => {
+    setBusy(true);
+    setError('');
     try {
       const res = await fetch('/api/cloud/storage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'create_bucket',
-          bucket: pendingBucket,
-          options: { confirmationToken },
-          intent: {
-            intentId: crypto.randomUUID(),
-            actor: { id: 'usr-client', type: 'user', tenantId: 'ten_portal_default', roles: ['tenant_admin'] },
-            targetService: 'storage',
-            actionVerb: 'create_bucket',
-            resourceUri: `storage://r2/${pendingBucket.name}`,
-            parameters: pendingBucket,
-            idempotencyKey: `idem-bkt-${Date.now()}`,
-            createdAt: new Date().toISOString(),
-          }
+          bucket: payload,
+          options: confirmationToken ? { confirmationToken } : undefined,
         }),
       });
-      const data = await res.json();
-      if (data.status === 'executed') {
-        const createdB: BucketItem = {
-          id: data.bucket.id,
-          name: data.bucket.name,
-          region: data.bucket.region,
-          objects: '0',
-          size: '0 B',
-          egressCost: '₹0.00 (Zero Egress)',
-          created: 'Just now',
-          publicAccess: data.bucket.publicAccess,
-        };
-        setBuckets([createdB, ...buckets]);
-        setSelectedBucket(createdB);
-        setShowCreateModal(false);
-        setNewBucketName('');
-        showToast('success', `Verified: Created s3://${createdB.name}`);
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 402) {
+        setError(apiError(json, 'Purchase an object storage plan before creating a bucket.'));
+        return;
       }
+      const data = json.data || json;
+      if (data.status && data.status !== 'executed') {
+        setPendingCreate(payload);
+        setGatewayResult(data as ActionExecutionResult);
+        setGatewayOpen(true);
+        return;
+      }
+      if (!res.ok || json.success === false) {
+        setError(apiError(json, 'The bucket was not created.'));
+        return;
+      }
+      setShowCreate(false);
+      setNewName('');
+      setNotice(`Bucket ${payload.name} created.`);
+      await loadBuckets();
+      if (data.bucket?.id) setSelectedId(data.bucket.id);
     } catch {
-      showToast('error', 'Confirmation failed');
+      setError('The bucket was not created.');
     } finally {
-      setGatewayModalOpen(false);
-      setPendingBucket(null);
+      setBusy(false);
     }
   };
 
-  const handleGenerateKey = async () => {
+  const uploadFiles = async (files: FileList | null) => {
+    if (!selected || !files?.length) return;
+    setBusy(true);
+    setError('');
+    try {
+      for (const file of Array.from(files)) {
+        const form = new FormData();
+        form.set('bucket', selected.id);
+        form.set('key', file.name);
+        form.set('file', file);
+        const res = await fetch('/api/cloud/storage', { method: 'POST', body: form });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setError(apiError(json, `Upload failed for ${file.name}.`));
+          return;
+        }
+      }
+      setNotice(files.length === 1 ? `Uploaded ${files[0].name}.` : `Uploaded ${files.length} objects.`);
+      await loadBuckets();
+      await loadObjects(selected.id, objectSearch);
+    } catch {
+      setError('The upload did not complete.');
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const deleteObject = async (key: string) => {
+    if (!selected) return;
+    if (!window.confirm(`Delete object ${key}?`)) return;
+    setBusy(true);
     try {
       const res = await fetch('/api/cloud/storage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'create_credential', name: 'Portal Developer Key', permissions: 'Read-Write' }),
+        body: JSON.stringify({ action: 'delete_object', bucketId: selected.id, key }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setCredentials(prev => [...prev, data.key]);
-        showToast('success', 'New S3 Access Key generated');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(apiError(json, 'The object was not deleted.'));
+        return;
       }
-    } catch {
-      showToast('error', 'Key generation failed');
+      setNotice(`Deleted ${key}.`);
+      await loadBuckets();
+      await loadObjects(selected.id, objectSearch);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleRevokeKey = async (id: string) => {
+  const deleteBucket = async () => {
+    if (!selected) return;
+    const force = selected.objects > 0;
+    const prompt = force
+      ? `Bucket ${selected.name} still has ${selected.objects} object(s). Delete the bucket and its objects?`
+      : `Delete empty bucket ${selected.name}?`;
+    if (!window.confirm(prompt)) return;
+    setBusy(true);
     try {
-      await fetch('/api/cloud/storage', {
+      const res = await fetch('/api/cloud/storage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'revoke_credential', id }),
+        body: JSON.stringify({ action: 'delete_bucket', id: selected.id, force }),
       });
-      setCredentials(prev => prev.filter(k => k.id !== id));
-      showToast('success', 'Access key revoked');
-    } catch {
-      showToast('error', 'Key revocation failed');
+      const json = await res.json().catch(() => ({}));
+      const data = json.data || json;
+      if (data.status && data.status !== 'executed') {
+        setGatewayResult(data as ActionExecutionResult);
+        setGatewayOpen(true);
+        return;
+      }
+      if (!res.ok) {
+        setError(apiError(json, 'The bucket was not deleted.'));
+        return;
+      }
+      setNotice(`Deleted bucket ${selected.name}.`);
+      setSelectedId(null);
+      await loadBuckets();
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleCopy = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(id);
-    setTimeout(() => setCopiedKey(null), 2000);
-  };
-
-  const handleSimulatedUpload = () => {
-    if (!selectedBucket) return;
-    showToast('error', 'Browser upload is not a stored object. Use the S3 endpoint and access key from this page after the bucket exists.');
-  };
-
-  const filteredBuckets = buckets.filter(b =>
-    b.name.toLowerCase().includes(search.toLowerCase())
-  );
-
   return (
-    <div className="space-y-6">
-      {/* Toast Notification */}
-      {toastMsg && (
-        <div className={`fixed top-6 right-6 z-50 px-4 py-3 rounded-xl border text-xs font-semibold shadow-2xl flex items-center gap-2 ${
-          toastMsg.type === 'success' ? 'bg-green-500/10 border-green-500/30 text-green-400' : 'bg-red-500/10 border-red-500/30 text-red-400'
-        }`}>
-          {toastMsg.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-          {toastMsg.text}
-        </div>
-      )}
+    <div className="space-y-5">
+      <ConsolePageHeader
+        title="Object storage"
+        description="Create buckets, upload objects, and download them from this account. Region values are inventory labels."
+        breadcrumbs={[
+          { href: '/portal/cloud', label: 'Cloud' },
+          { label: 'Object storage' },
+        ]}
+        actions={
+          <>
+            <ConsoleBtn onClick={() => void loadBuckets()} disabled={loading || busy}>
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </ConsoleBtn>
+            <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
+              <Plus className="h-3.5 w-3.5" /> Create bucket
+            </ConsoleBtn>
+          </>
+        }
+      />
 
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-hairline">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-signal font-mono">VaultHost Cloud</span>
-            <span className="text-text-muted-v4 text-xs">/</span>
-            <span className="text-xs text-text-primary-v4 font-medium">Object Storage</span>
-          </div>
-          <h1 className="text-2xl font-bold text-text-primary-v4 mt-1 flex items-center gap-2.5">
-            <HardDrive className="h-6 w-6 text-signal" /> Object Storage
-          </h1>
-          <p className="text-xs text-text-secondary-v4 mt-0.5">
-            S3-compatible object storage namespaces for your account. Endpoint appears when configured.
-          </p>
-        </div>
+      <ConsoleStatStrip
+        items={[
+          { label: 'Buckets', value: buckets.length },
+          { label: 'Objects', value: totals.objectsCount },
+          { label: 'Stored', value: formatBytes(totals.bytes), tone: 'signal' },
+          { label: 'Upload limit', value: formatBytes(maxUploadBytes) },
+        ]}
+      />
 
-        <div className="flex gap-2">
-          <button
-            onClick={() => setShowKeysModal(true)}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-btn v4-btn-secondary text-xs font-medium"
-          >
-            <Key className="h-3.5 w-3.5 text-signal" /> S3 API Keys
-          </button>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
-          >
-            <Plus className="h-4 w-4" /> Create Bucket
-          </button>
-        </div>
+      <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
+        <p className="text-xs font-semibold text-text-primary-v4">{adapterTitle}</p>
+        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
+          {adapterDetail || 'Loading storage adapter status…'}
+        </p>
       </div>
 
-      {/* S3 Endpoint Connection Strip */}
-      <div className="p-4 rounded-2xl bg-ink-surface border border-hairline font-mono text-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Key className="h-4 w-4 text-signal shrink-0" />
-          <div>
-            <span className="text-text-muted-v4 text-[11px] block">S3 Compatible API Endpoint</span>
-            <span className="text-text-primary-v4 font-bold text-xs">Endpoint not published until storage adapter is live</span>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => handleCopy('endpoint', '')}
-            className="px-3 py-1.5 rounded-lg bg-ink-surface-2 border border-hairline text-text-secondary-v4 hover:text-text-primary-v4 transition-colors text-xs flex items-center gap-1.5"
-          >
-            {copiedKey === 'endpoint' ? <Check className="h-3.5 w-3.5 text-good" /> : <Copy className="h-3.5 w-3.5" />}
-            {copiedKey === 'endpoint' ? 'Copied' : 'Copy Endpoint'}
-          </button>
-        </div>
-      </div>
+      {error ? (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div>
+      ) : null}
+      {notice ? (
+        <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-xs text-green-300">{notice}</div>
+      ) : null}
 
-      {/* Main Grid: Buckets + Inspector */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Buckets List */}
-        <div className="lg:col-span-8 space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted-v4" />
-              <input
-                type="text"
-                placeholder="Search buckets by name..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-ink-surface border border-hairline text-xs text-text-primary-v4 outline-none focus:border-signal"
-              />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-4 space-y-3">
+          <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter buckets" />
+          {loading ? (
+            <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-8 justify-center">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading buckets
             </div>
-          </div>
-
-          <div className="space-y-3">
-            {filteredBuckets.map((bucket) => {
-              const isSelected = selectedBucket?.id === bucket.id;
-              return (
-                <div
+          ) : filteredBuckets.length === 0 ? (
+            <ConsoleEmpty
+              title={buckets.length === 0 ? 'No buckets yet' : 'No buckets match this filter'}
+              hint="Create a bucket after an object storage plan is on the account."
+              action={
+                buckets.length === 0 ? (
+                  <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
+                    Create bucket
+                  </ConsoleBtn>
+                ) : null
+              }
+            />
+          ) : (
+            <div className="space-y-2">
+              {filteredBuckets.map((bucket) => (
+                <button
                   key={bucket.id}
-                  onClick={() => setSelectedBucket(bucket)}
-                  className={`p-4 rounded-2xl border transition-all cursor-pointer ${
-                    isSelected
-                      ? 'border-signal bg-signal/5'
-                      : 'border-hairline bg-ink-surface hover:border-hairline-2'
+                  type="button"
+                  onClick={() => setSelectedId(bucket.id)}
+                  className={`w-full text-left p-3 rounded-xl border ${
+                    selectedId === bucket.id ? 'border-signal bg-signal/5' : 'border-hairline bg-ink-surface'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2.5 rounded-xl bg-ink-surface-2 border border-hairline text-signal">
-                        <HardDrive className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-semibold text-text-primary-v4 font-mono">{bucket.name}</h3>
-                          {bucket.publicAccess ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                              Public
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-green-500/10 text-green-400 border border-green-500/20">
-                              Private
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-text-muted-v4 mt-0.5">{bucket.region}</p>
-                      </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold font-mono truncate text-text-primary-v4">{bucket.name}</p>
+                      <p className="text-[11px] text-text-muted-v4 mt-0.5">{bucket.regionLabel}</p>
                     </div>
-
-                    <div className="text-right">
-                      <span className="text-xs font-mono font-bold text-text-primary-v4 block">
-                        {bucket.size || '0 B'}
-                      </span>
-                      <span className="text-[11px] text-text-muted-v4">
-                        {bucket.objects} objects
-                      </span>
+                    <div className="text-right shrink-0">
+                      <p className="text-xs font-mono text-text-primary-v4">{bucket.sizeLabel}</p>
+                      <p className="text-[11px] text-text-muted-v4">{bucket.objects} objects</p>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Selected Bucket Details */}
-        <div className="lg:col-span-4 space-y-4">
-          {selectedBucket ? (
-            <>
-              <div className="v4-panel p-5 rounded-2xl border border-hairline bg-ink-surface space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-hairline">
-                  <span className="text-xs font-bold text-text-primary-v4 font-mono">{selectedBucket.name}</span>
-                  <span className="text-[10px] text-text-muted-v4 font-mono">Created {selectedBucket.created}</span>
-                </div>
-
-                {/* Analytics Snapshot */}
-                <div className="grid grid-cols-2 gap-2 text-center py-2">
-                  <div className="bg-ink rounded-lg p-2 border border-hairline">
-                    <span className="block text-[10px] text-text-muted-v4">Total Size</span>
-                    <span className="text-signal font-bold text-sm">{selectedBucket.size || '0 B'}</span>
-                  </div>
-                  <div className="bg-ink rounded-lg p-2 border border-hairline">
-                    <span className="block text-[10px] text-text-muted-v4">Object Count</span>
-                    <span className="text-text-primary-v4 font-bold text-sm">{selectedBucket.objects}</span>
-                  </div>
-                  <div className="bg-ink rounded-lg p-2 border border-hairline">
-                    <span className="block text-[10px] text-text-muted-v4">Egress Fee</span>
-                    <span className="text-green-400 font-bold text-sm">₹0.00</span>
-                  </div>
-                  <div className="bg-ink rounded-lg p-2 border border-hairline">
-                    <span className="block text-[10px] text-text-muted-v4">Network Tax</span>
-                    <span className="text-green-400 font-bold text-sm">0% Free</span>
-                  </div>
-                </div>
-
-                {/* Upload Zone */}
-                <div
-                  onClick={handleSimulatedUpload}
-                  className="mt-4 border-2 border-dashed border-hairline rounded-xl p-6 flex flex-col items-center justify-center text-center hover:border-signal transition-colors bg-ink cursor-pointer group"
-                >
-                  <Upload className="w-6 h-6 text-text-muted-v4 group-hover:text-signal mb-2 transition-colors" />
-                  <span className="text-sm font-medium text-text-primary-v4">Uploads use the S3 endpoint, not this button</span>
-                  <span className="text-xs text-text-muted-v4 mt-1">Browser upload to object storage is not enabled in portal yet</span>
-                </div>
-
-                <div className="space-y-2 text-xs pt-4">
-                  <div className="flex justify-between py-1 border-b border-hairline/60">
-                    <span className="text-text-muted-v4">S3 URI</span>
-                    <span className="font-mono text-signal">s3://{selectedBucket.name}</span>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-hairline/60">
-                    <span className="text-text-muted-v4">Storage Class</span>
-                    <select className="bg-transparent text-text-primary-v4 outline-none font-medium border border-hairline rounded px-1">
-                      <option>Standard (₹1.50/GB/mo)</option>
-                      <option>Infrequent Access (₹0.90/GB/mo)</option>
-                      <option>Archive (₹0.30/GB/mo)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="pt-2 space-y-2">
-                  <button
-                    onClick={() => setShowKeysModal(true)}
-                    className="w-full py-2 rounded-btn v4-btn-secondary text-xs font-medium flex items-center justify-center gap-1.5"
-                  >
-                    <Key className="h-3.5 w-3.5 text-signal" /> Manage S3 Access Keys
-                  </button>
-                </div>
-              </div>
-
-              {/* Lifecycle Rules Panel */}
-              <div className="v4-panel p-5 rounded-2xl border border-hairline bg-ink-surface space-y-3">
-                <h4 className="text-sm font-bold text-text-primary-v4 flex items-center gap-2">
-                  <RefreshCw className="w-4 h-4 text-signal" /> Lifecycle Rules
-                </h4>
-                <div className="space-y-2">
-                  <div className="bg-ink border border-hairline p-3 rounded-lg text-xs">
-                    <span className="font-semibold text-text-primary-v4 block mb-1">Auto-Archive Old Objects</span>
-                    <span className="text-text-secondary-v4">Transition to Archive class after 90 days.</span>
-                  </div>
-                  <div className="bg-ink border border-hairline p-3 rounded-lg text-xs">
-                    <span className="font-semibold text-text-primary-v4 block mb-1">Delete Temp Files</span>
-                    <span className="text-text-secondary-v4">Delete prefix `temp/` after 30 days.</span>
-                  </div>
-                </div>
-              </div>
-            </>
+        <div className="lg:col-span-8 space-y-3">
+          {!selected ? (
+            <ConsoleEmpty title="Select a bucket" hint="Choose a bucket to browse objects, upload files, and copy identifiers." />
           ) : (
-            <div className="v4-panel p-8 rounded-2xl border border-hairline text-center text-text-muted-v4">
-              Select a bucket to inspect details.
-            </div>
+            <>
+              <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <HardDrive className="h-4 w-4 text-signal" />
+                      <h2 className="text-sm font-semibold font-mono text-text-primary-v4">{selected.name}</h2>
+                    </div>
+                    <p className="text-[11px] text-text-muted-v4 mt-1">
+                      {selected.regionLabel} · {selected.status} · created {selected.created ? selected.created.slice(0, 10) : '—'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <ConsoleBtn onClick={() => void copyText('id', selected.id)}>
+                      <Copy className="h-3.5 w-3.5" /> {copied === 'id' ? 'Copied ID' : 'Copy ID'}
+                    </ConsoleBtn>
+                    <ConsoleBtn onClick={() => void copyText('uri', `vault://${selected.name}`)}>
+                      <Copy className="h-3.5 w-3.5" /> {copied === 'uri' ? 'Copied URI' : 'Copy URI'}
+                    </ConsoleBtn>
+                    <ConsoleBtn variant="danger" onClick={() => void deleteBucket()} disabled={busy}>
+                      <Trash2 className="h-3.5 w-3.5" /> Delete bucket
+                    </ConsoleBtn>
+                  </div>
+                </div>
+                <p className="text-[11px] text-text-secondary-v4">
+                  Public-read is recorded as {selected.publicAccess ? 'requested' : 'off'}. Downloads stay authenticated to this account.
+                </p>
+              </div>
+
+              <div
+                className="rounded-xl border border-dashed border-hairline bg-ink px-4 py-6 text-center"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  void uploadFiles(e.dataTransfer.files);
+                }}
+              >
+                <Upload className="h-5 w-5 mx-auto text-text-muted-v4 mb-2" />
+                <p className="text-sm text-text-primary-v4">Drop files here or choose from disk</p>
+                <p className="text-[11px] text-text-muted-v4 mt-1">Portal uploads are stored. Maximum {formatBytes(maxUploadBytes)} per object.</p>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => void uploadFiles(e.target.files)}
+                />
+                <div className="mt-3">
+                  <ConsoleBtn variant="primary" onClick={() => fileRef.current?.click()} disabled={busy}>
+                    {busy ? 'Working…' : 'Upload objects'}
+                  </ConsoleBtn>
+                </div>
+              </div>
+
+              <ConsoleToolbar search={objectSearch} onSearchChange={setObjectSearch} searchPlaceholder="Filter object keys" />
+
+              {objectsLoading ? (
+                <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-8 justify-center">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading objects
+                </div>
+              ) : objects.length === 0 ? (
+                <ConsoleEmpty title="This bucket is empty" hint="Upload a file to create the first object record." />
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-hairline">
+                  <table className="w-full text-xs">
+                    <thead className="bg-ink-surface text-text-muted-v4">
+                      <tr>
+                        <th className="text-left font-medium px-3 py-2">Key</th>
+                        <th className="text-left font-medium px-3 py-2">Size</th>
+                        <th className="text-left font-medium px-3 py-2">Type</th>
+                        <th className="text-left font-medium px-3 py-2">Uploaded</th>
+                        <th className="text-right font-medium px-3 py-2">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {objects.map((obj) => (
+                        <tr key={obj.id} className="border-t border-hairline">
+                          <td className="px-3 py-2 font-mono text-text-primary-v4">{obj.key}</td>
+                          <td className="px-3 py-2">{obj.sizeLabel}</td>
+                          <td className="px-3 py-2 text-text-muted-v4">{obj.contentType}</td>
+                          <td className="px-3 py-2 text-text-muted-v4">{obj.uploadedAt ? obj.uploadedAt.slice(0, 19).replace('T', ' ') : '—'}</td>
+                          <td className="px-3 py-2">
+                            <div className="flex justify-end gap-2">
+                              <a
+                                className="inline-flex items-center gap-1 text-signal"
+                                href={`/api/cloud/storage?bucket=${encodeURIComponent(selected.id)}&download=${encodeURIComponent(obj.key)}`}
+                              >
+                                <Download className="h-3.5 w-3.5" /> Download
+                              </a>
+                              <button type="button" className="text-red-400" onClick={() => void deleteObject(obj.key)}>
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
 
-      {/* S3 Keys Modal */}
-      {showKeysModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-          <div className="v4-panel max-w-lg w-full p-6 rounded-3xl border border-hairline bg-ink-surface shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-hairline">
-              <h3 className="text-base font-bold text-text-primary-v4 flex items-center gap-2">
-                <Key className="w-4 h-4 text-signal" /> S3 API Credentials
-              </h3>
-              <button onClick={() => setShowKeysModal(false)} className="text-text-muted-v4 hover:text-text-primary-v4">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2 max-h-60 overflow-y-auto">
-              {credentials.map(k => (
-                <div key={k.id} className="p-3 bg-ink rounded-xl border border-hairline flex items-center justify-between">
-                  <div>
-                    <span className="text-xs font-bold text-text-primary-v4 block">{k.name}</span>
-                    <code className="text-[11px] text-text-muted-v4 font-mono">{k.accessKey}</code>
-                  </div>
-                  <button
-                    onClick={() => handleRevokeKey(k.id)}
-                    className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/10 text-xs"
-                    title="Revoke Key"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            <div className="pt-2 flex justify-between items-center border-t border-hairline">
-              <button
-                onClick={handleGenerateKey}
-                className="px-4 py-2 rounded-btn v4-btn-primary text-xs font-semibold flex items-center gap-1.5"
+      {showCreate ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <form
+            className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void createBucket({ name: newName, region: newRegion });
+            }}
+          >
+            <h3 className="text-sm font-semibold text-text-primary-v4">Create bucket</h3>
+            <label className="block text-xs text-text-secondary-v4">
+              Name
+              <input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                required
+                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+                placeholder="app-assets"
+              />
+            </label>
+            <label className="block text-xs text-text-secondary-v4">
+              Inventory region
+              <select
+                value={newRegion}
+                onChange={(e) => setNewRegion(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
               >
-                <Plus className="w-3.5 h-3.5" /> Generate New Key
-              </button>
-              <button
-                onClick={() => setShowKeysModal(false)}
-                className="px-4 py-2 rounded-btn v4-btn-secondary text-xs"
-              >
-                Close
-              </button>
+                {STORAGE_REGIONS.map((region) => (
+                  <option key={region.id} value={region.id}>
+                    {region.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex justify-end gap-2">
+              <ConsoleBtn type="button" onClick={() => setShowCreate(false)}>
+                Cancel
+              </ConsoleBtn>
+              <ConsoleBtn variant="primary" type="submit" disabled={busy}>
+                Create
+              </ConsoleBtn>
             </div>
-          </div>
+          </form>
         </div>
-      )}
+      ) : null}
 
-      {/* Create Bucket Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="v4-panel max-w-md w-full p-6 rounded-3xl border border-signal/40 bg-ink-surface shadow-2xl">
-            <h3 className="text-lg font-bold text-text-primary-v4 flex items-center gap-2">
-              <HardDrive className="h-5 w-5 text-signal" /> Create storage bucket
-            </h3>
-            <p className="text-xs text-text-secondary-v4 mt-1 leading-relaxed">
-              Create an S3-compatible namespace row in your account. Replication and egress claims stay off until the adapter is live.
-            </p>
-
-            <form onSubmit={handleCreate} className="mt-5 space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Bucket Name</label>
-                <input
-                  type="text"
-                  placeholder="e.g. app-assets-prod"
-                  value={newBucketName}
-                  onChange={(e) => setNewBucketName(e.target.value)}
-                  required
-                  className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Location Hint</label>
-                <select
-                  value={newBucketRegion}
-                  onChange={e => setNewBucketRegion(e.target.value)}
-                  className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal"
-                >
-                  <option value="ap-south-1">ap-south-1 (inventory region label)</option>
-                  <option value="Mumbai, India (ap-south)">Asia-Pacific (Mumbai, India)</option>
-                  <option value="Western Europe (Frankfurt)">Western Europe (Frankfurt)</option>
-                  <option value="Eastern US (Virginia)">Eastern North America (Virginia)</option>
-                </select>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="pubAccess"
-                  checked={newBucketPublic}
-                  onChange={e => setNewBucketPublic(e.target.checked)}
-                  className="rounded border-hairline bg-ink"
-                />
-                <label htmlFor="pubAccess" className="text-xs text-text-secondary-v4 cursor-pointer">
-                  Enable Public Read Access (CDN distribution)
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 rounded-btn text-xs text-text-muted-v4 hover:text-text-primary-v4"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
-                >
-                  Create Bucket
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Action Gateway Confirmation Modal */}
-      {gatewayModalOpen && gatewayResult && (
+      {gatewayOpen && gatewayResult ? (
         <ActionConfirmationModal
-          isOpen={gatewayModalOpen}
+          isOpen={gatewayOpen}
           result={gatewayResult}
-          onClose={() => setGatewayModalOpen(false)}
-          onConfirmTier1={handleConfirmTier1}
-          onVerifyTier2={async () => {}}
+          onClose={() => setGatewayOpen(false)}
+          onConfirmTier1={async (token) => {
+            if (pendingCreate) await createBucket(pendingCreate, token);
+            setGatewayOpen(false);
+          }}
+          onVerifyTier2={async () => undefined}
         />
-      )}
+      ) : null}
     </div>
   );
 }

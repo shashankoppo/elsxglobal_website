@@ -73,10 +73,10 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   const handleServicePower = async (serviceId: string, command: 'start' | 'stop' | 'restart' | 'snapshot' | 'suspend') => {
     setActionLoading(`${command}-${serviceId}`);
     const res = await adminFetch('admin-service-power', { serviceId, command });
-    if (res.ok) { showToast('success', `Command "${command}" executed`); fetchServices(); onRefresh(); }
+    const body = await res.json().catch(() => ({} as { error?: string; message?: string }));
+    if (res.ok) { showToast('success', body.message || `Command "${command}" executed`); fetchServices(); onRefresh(); }
     else {
-      const err = await res.json().catch(() => ({}));
-      showToast('error', err.error || `Failed to run ${command}`);
+      showToast('error', body.error || body.message || `Failed to run ${command}`);
     }
     setActionLoading(null);
   };
@@ -84,10 +84,10 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   const handleTriggerProvision = async (serviceId: string) => {
     setActionLoading(`prov-${serviceId}`);
     const res = await adminFetch('trigger-provision', { serviceId });
-    if (res.ok) { showToast('success', 'Auto-provisioning triggered'); fetchServices(); onRefresh(); }
+    const body = await res.json().catch(() => ({} as { error?: string; message?: string }));
+    if (res.ok) { showToast('success', body.message || 'Provisioning completed'); fetchServices(); onRefresh(); }
     else {
-      const err = await res.json().catch(() => ({}));
-      showToast('error', err.error || 'Auto-provisioning failed');
+      showToast('error', body.error || 'Auto-provisioning failed');
     }
     setActionLoading(null);
   };
@@ -210,7 +210,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border/50">
         <div>
           <h1 className="text-xl font-semibold text-foreground">Compute &amp; Dedicated Instances</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Search the stored record, open a server to review every field, then edit or deliver credentials. The row in the database is the store.</p>
+          <p className="text-[13px] text-muted-foreground mt-1">Power buttons talk to the host when an external id is bound. Manual instances update the record and say so. Pending rows need credentials delivered or provision triggered first.</p>
         </div>
         {!editingService && (
           <div className="flex items-center gap-2">

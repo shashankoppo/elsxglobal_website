@@ -1,14 +1,12 @@
-import { createClient } from '@supabase/supabase-js'
 import { CONTACT } from '@/lib/contact'
 import { MAIL_EVENTS, type MailEventId, type MailEventPayload } from '@/lib/mail/events'
 import { renderMail } from '@/lib/mail/templates'
-import { deliverMail, mailTransportConfigured } from '@/lib/mail/transport'
+import { deliverMail, resolveMailTransportReady } from '@/lib/mail/transport'
+import { attemptOutboxSend, enqueueMail, type OutboxRow } from '@/lib/mail/outbox'
+import { mailAdminClient } from '@/lib/mail/client'
 
 function adminClient() {
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !key || key.includes('placeholder')) return null
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  return mailAdminClient()
 }
 
 async function logEmail(row: {
@@ -23,7 +21,9 @@ async function logEmail(row: {
 }) {
   const supabase = adminClient()
   if (!supabase) return
-  const { error } = await supabase.from('email_log').insert(row)
+  const related =
+    row.related_id && /^[0-9a-f-]{36}$/i.test(row.related_id) ? row.related_id : null
+  const { error } = await supabase.from('email_log').insert({ ...row, related_id: related })
   if (error) console.error('[mail] email_log insert failed:', error.message)
 }
 
@@ -46,15 +46,23 @@ function relatedId(event: MailEventId, payload: MailEventPayload): string | null
   return payload.orderId || null
 }
 
+function idempotencyKey(event: MailEventId, payload: MailEventPayload, to: string): string {
+  const rel = relatedId(event, payload) || payload.subject || payload.planName || 'none'
+  const day = new Date().toISOString().slice(0, 13)
+  return `${event}:${to}:${rel}:${day}`.slice(0, 240)
+}
+
 export type EmitMailResult = {
   sent: boolean
   skipped?: boolean
   provider?: string
   error?: string
+  outboxId?: string | null
 }
 
 /**
- * Fire a catalogued transactional email. Never throws to callers — fulfillment must stay resilient.
+ * Queue a catalogued transactional email, then attempt delivery.
+ * Failures stay on the outbox for retry. Never throws to callers.
  */
 export async function emitMailEvent(
   event: MailEventId,
@@ -69,7 +77,52 @@ export async function emitMailEvent(
       return { sent: false, error: 'Recipient missing' }
     }
 
-    if (!mailTransportConfigured()) {
+    const rendered = renderMail(event, payload)
+    const queued = await enqueueMail({
+      idempotencyKey: idempotencyKey(event, payload, to),
+      to,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+      template: event,
+      relatedId: relatedId(event, payload),
+      relatedType: relatedType(event),
+      replyTo: event === 'contact_lead' ? payload.email || CONTACT.email.general : CONTACT.email.support,
+    })
+
+    if (queued.status === 'suppressed') {
+      await logEmail({
+        recipient: to,
+        subject: rendered.subject,
+        body: rendered.text,
+        template: event,
+        related_id: relatedId(event, payload),
+        related_type: relatedType(event),
+        status: 'suppressed',
+        error: 'Recipient is on the suppression list',
+      })
+      return { sent: false, skipped: true, error: 'Recipient suppressed', outboxId: queued.id }
+    }
+
+    const admin = adminClient()
+    if (queued.id && admin) {
+      const { data } = await admin.from('mail_outbox').select('*').eq('id', queued.id).maybeSingle()
+      if (data) {
+        if (data.status === 'sent') {
+          return { sent: true, outboxId: queued.id }
+        }
+        const result = await attemptOutboxSend(admin, data as OutboxRow)
+        return {
+          sent: result.sent,
+          skipped: result.status === 'skipped',
+          error: result.error,
+          outboxId: queued.id,
+        }
+      }
+    }
+
+    // Outbox table not migrated yet — fall back to direct send + email_log.
+    if (!(await resolveMailTransportReady())) {
       await logEmail({
         recipient: to,
         subject: `[not-sent] ${event}`,
@@ -83,7 +136,6 @@ export async function emitMailEvent(
       return { sent: false, skipped: true, error: 'Mail transport not configured' }
     }
 
-    const rendered = renderMail(event, payload)
     const result = await deliverMail({
       to,
       subject: rendered.subject,

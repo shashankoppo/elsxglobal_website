@@ -57,6 +57,17 @@ export async function POST(request: Request) {
 
   const result = await runRenewalReminderCollector(supabaseAdmin)
 
+  let mail = { scanned: 0, sent: 0, failed: 0, skipped: 0 }
+  try {
+    const { drainMailOutbox } = await import('@/lib/mail/outbox')
+    mail = await drainMailOutbox(50)
+  } catch (e) {
+    console.warn(
+      '[notifications/collect] mail drain skipped',
+      e instanceof Error ? e.message : e
+    )
+  }
+
   let budgets = { scanned: 0, alerted: 0, skipped: 0 }
   try {
     const { runOrgBudgetAlertCollector } = await import('@/lib/billing/orgBudgets')
@@ -71,6 +82,7 @@ export async function POST(request: Request) {
   return ok({
     ...result,
     budgets,
+    mail,
     message:
       result.sent === 0
         ? 'No renewal reminders due (honest empty)'

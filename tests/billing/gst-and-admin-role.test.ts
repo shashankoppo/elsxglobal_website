@@ -6,6 +6,7 @@ import {
 } from '@/lib/billing/gstExport';
 import {
   buildStaffAppMetadataPatch,
+  isUuid,
   parseAssignableStaffRole,
 } from '@/lib/billing/adminRoleSync';
 import { resolveAdminRoleFromAppMetadata } from '@/lib/billing/adminPrivilege';
@@ -76,6 +77,11 @@ describe('D-05 admin role app_metadata mirror', () => {
     expect(canPerformAdminAction('ops_admin', 'revoke-admin')).toBe(false);
     expect(canPerformAdminAction('billing_admin', 'export-gstr1')).toBe(true);
     expect(canPerformAdminAction('readonly_admin', 'deliver-credentials')).toBe(false);
+  });
+
+  it('rejects truncated staff UUIDs so assign can fall back to email', () => {
+    expect(isUuid('4d26b3bf')).toBe(false);
+    expect(isUuid('4d26b3bf-1a2b-4c3d-8e4f-1234567890ab')).toBe(true);
   });
 });
 

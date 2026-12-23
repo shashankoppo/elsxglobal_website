@@ -44,11 +44,10 @@ export function DownloadsCatalog({
         <h1 className="text-2xl font-semibold">{title}</h1>
         <p className="text-sm text-muted-foreground mt-1">
           {intro ||
-            'Download the TypeScript SDK, OpenAPI contract, app packs, and module kits. Enable entitlements separately in Portal → Modules.'}
+            'Download the TypeScript SDK, OpenAPI contract, app packs, and module kits. Each pack includes install steps and a working example. Enable entitlements in Portal → Modules.'}
         </p>
         <p className="text-xs text-muted-foreground mt-2">
-          TypeScript SDK is downloadable here and is not published on npm. Go, Python, and Terraform providers are not
-          shipped.
+          Create an API key in Portal → API keys before running the SDK quickstart.
         </p>
       </div>
       <div className="flex flex-wrap gap-2">

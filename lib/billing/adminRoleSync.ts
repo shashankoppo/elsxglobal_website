@@ -26,6 +26,13 @@ const ASSIGNABLE = new Set<string>([
   'readonly_admin',
 ]);
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: string | null | undefined): boolean {
+  return Boolean(value && UUID_RE.test(value.trim()));
+}
+
 export function parseAssignableStaffRole(raw: string | null | undefined): AssignableStaffRole | null {
   if (!raw) return null;
   const n = normalizeAdminUsersRole(raw);
@@ -112,6 +119,22 @@ export type GoTrueAdminClient = {
   };
 };
 
+async function findUserIdByEmail(
+  supabaseAdmin: GoTrueAdminClient,
+  email: string
+): Promise<{ userId: string } | { error: string }> {
+  const needle = email.toLowerCase().trim();
+  for (let page = 1; page <= 25; page += 1) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) return { error: 'Failed to look up user' };
+    const users = data?.users || [];
+    const found = users.find((u) => u.email?.toLowerCase() === needle);
+    if (found) return { userId: found.id };
+    if (users.length < 200) break;
+  }
+  return { error: 'User not found for email' };
+}
+
 /**
  * Promote / assign / demote a staff admin.
  * Always mirrors into app_metadata via GoTrue admin API.
@@ -125,63 +148,84 @@ export async function syncStaffAdminRole(
     actorEmail?: string | null;
   }
 ): Promise<{ ok: true; userId: string; role: AssignableStaffRole | 'none' } | { ok: false; error: string }> {
-  let userId = opts.userId || '';
-  let email = (opts.email || '').toLowerCase().trim();
+  try {
+    const rawUserId = String(opts.userId || '').trim();
+    let userId = isUuid(rawUserId) ? rawUserId : '';
+    let email = (opts.email || '').toLowerCase().trim();
 
-  if (!userId && email) {
-    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    if (error) return { ok: false, error: 'Failed to look up user' };
-    const found = (data.users || []).find((u) => u.email?.toLowerCase() === email);
-    if (!found) return { ok: false, error: 'User not found for email' };
-    userId = found.id;
-  }
+    if (!userId && rawUserId && !email) {
+      return { ok: false, error: 'User UUID must be a full UUID. Paste the email instead, or copy the full id from Users.' };
+    }
 
-  if (!userId) return { ok: false, error: 'userId or email required' };
+    if (!userId && email) {
+      const found = await findUserIdByEmail(supabaseAdmin, email);
+      if ('error' in found) return { ok: false, error: found.error };
+      userId = found.userId;
+    }
 
-  const { data: existingRes, error: getErr } = await supabaseAdmin.auth.admin.getUserById(userId);
-  if (getErr || !existingRes.user) {
-    return { ok: false, error: 'User not found' };
-  }
+    if (!userId) return { ok: false, error: 'Enter the account email, or a full user UUID' };
 
-  email = (existingRes.user.email || email || '').toLowerCase();
-  const nextMeta = buildStaffAppMetadataPatch(existingRes.user.app_metadata, opts.role);
+    const { data: existingRes, error: getErr } = await supabaseAdmin.auth.admin.getUserById(userId);
+    if (getErr || !existingRes.user) {
+      if (email) {
+        const found = await findUserIdByEmail(supabaseAdmin, email);
+        if ('error' in found) return { ok: false, error: 'User not found' };
+        userId = found.userId;
+        const retry = await supabaseAdmin.auth.admin.getUserById(userId);
+        if (retry.error || !retry.data.user) return { ok: false, error: 'User not found' };
+        existingRes.user = retry.data.user;
+      } else {
+        return { ok: false, error: 'User not found' };
+      }
+    }
 
-  const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
-    app_metadata: nextMeta,
-  });
-  if (updErr) {
-    console.warn('[adminRoleSync] GoTrue update failed:', updErr.message);
-    return { ok: false, error: 'Failed to update staff privileges' };
-  }
+    email = (existingRes.user.email || email || '').toLowerCase();
+    const nextMeta = buildStaffAppMetadataPatch(existingRes.user.app_metadata, opts.role);
 
-  if (opts.role === 'none') {
-    const { error: deactErr } = await supabaseAdmin
-      .from('admin_users')
-      .update({ is_active: false, updated_at: new Date().toISOString() })
-      .eq('user_id', userId);
-    if (deactErr) {
-      // Best-effort by email if user_id column mismatch
-      await supabaseAdmin
+    const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+      app_metadata: nextMeta,
+    });
+    if (updErr) {
+      console.warn('[adminRoleSync] GoTrue update failed:', updErr.message);
+      return { ok: false, error: 'Failed to update staff privileges' };
+    }
+
+    if (opts.role === 'none') {
+      const { error: deactErr } = await supabaseAdmin
         .from('admin_users')
         .update({ is_active: false, updated_at: new Date().toISOString() })
-        .eq('email', email);
+        .eq('user_id', userId);
+      if (deactErr && email) {
+        await supabaseAdmin
+          .from('admin_users')
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq('email', email);
+      }
+    } else if (email) {
+      const dbRole = staffRoleToAdminUsersDbRole(opts.role);
+      const { error: upsertErr } = await supabaseAdmin.from('admin_users').upsert(
+        {
+          user_id: userId,
+          email,
+          role: dbRole,
+          is_active: true,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'email' }
+      );
+      if (upsertErr) {
+        console.warn('[adminRoleSync] admin_users upsert warn:', upsertErr.message);
+        return {
+          ok: false,
+          error: 'Privileges were updated in auth, but the staff registry write failed. Retry assign.',
+        };
+      }
     }
-  } else if (email) {
-    const dbRole = staffRoleToAdminUsersDbRole(opts.role);
-    const { error: upsertErr } = await supabaseAdmin.from('admin_users').upsert(
-      {
-        user_id: userId,
-        email,
-        role: dbRole,
-        is_active: true,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'email' }
-    );
-    if (upsertErr) {
-      console.warn('[adminRoleSync] admin_users upsert warn:', upsertErr.message);
-    }
-  }
 
-  return { ok: true, userId, role: opts.role };
+    return { ok: true, userId, role: opts.role };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Staff role update failed';
+    console.warn('[adminRoleSync]', message);
+    return { ok: false, error: 'Staff role update failed. Check the email and retry.' };
+  }
 }

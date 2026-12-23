@@ -658,13 +658,18 @@ export function SiteSettingsTab({ showToast }: { showToast: (t: 'success' | 'err
 // ─── EMAIL LOG ───────────────────────────────────────────────
 export function EmailLogTab() {
   const [emails, setEmails] = useState<any[]>([]);
+  const [outbox, setOutbox] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [actionMsg, setActionMsg] = useState('');
+  const [busy, setBusy] = useState('');
   const [mailStatus, setMailStatus] = useState<{
     appTransportReady?: boolean;
     smtpHostSet?: boolean;
     resendSet?: boolean;
+    queued?: number;
+    dead?: number;
     authServiceNote?: string;
     configureHref?: string;
   } | null>(null);
@@ -679,11 +684,27 @@ export function EmailLogTab() {
     if (!res.ok) {
       setLoadError((body as { error?: string }).error || `Failed to load email log (${res.status})`);
       setEmails([]);
+      setOutbox([]);
     } else {
       setEmails((body as { data?: unknown[] }).data || []);
+      setOutbox((body as { outbox?: unknown[] }).outbox || []);
       setMailStatus((body as { mail?: typeof mailStatus }).mail || null);
     }
     setLoading(false);
+  };
+
+  const runMailAction = async (action: string, payload: Record<string, unknown> = {}) => {
+    setBusy(action);
+    setActionMsg('');
+    const res = await adminFetch(action, payload);
+    const body = await res.json().catch(() => ({}));
+    setBusy('');
+    if (!res.ok) {
+      setActionMsg((body as { error?: string }).error || `${action} failed`);
+      return;
+    }
+    setActionMsg((body as { message?: string }).message || 'Done');
+    await fetchEmails();
   };
 
   useEffect(() => {
@@ -702,10 +723,19 @@ export function EmailLogTab() {
           <h1 className="text-xl font-semibold text-foreground">Email Audit Log</h1>
           <p className="text-[13px] text-muted-foreground mt-1">Outbound email notification history (app service)</p>
         </div>
-        <button type="button" onClick={() => void fetchEmails()} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px] hover:bg-muted/40">
-          <RefreshCw className="h-3.5 w-3.5" /> Refresh
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={Boolean(busy)} onClick={() => void runMailAction('send-test-mail')} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px] hover:bg-muted/40">
+            Send test to me
+          </button>
+          <button type="button" disabled={Boolean(busy)} onClick={() => void runMailAction('drain-mail-outbox')} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px] hover:bg-muted/40">
+            Drain outbox
+          </button>
+          <button type="button" onClick={() => void fetchEmails()} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px] hover:bg-muted/40">
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          </button>
+        </div>
       </div>
+      {actionMsg && <p className="text-[13px] text-muted-foreground">{actionMsg}</p>}
 
       {mailStatus && (
         <div className={`rounded-md border px-3 py-2 text-[13px] ${mailStatus.appTransportReady ? 'border-green-500/30 bg-green-500/10 text-green-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-200'}`}>
@@ -713,7 +743,9 @@ export function EmailLogTab() {
             ? 'App mail transport is configured (SMTP and/or Resend).'
             : 'App mail transport is not configured — notifications will stay empty until SMTP_HOST or RESEND_API_KEY is set.'}
           {' '}
-          SMTP: {mailStatus.smtpHostSet ? 'yes' : 'no'} · Resend: {mailStatus.resendSet ? 'yes' : 'no'}.
+          SMTP: {mailStatus.smtpHostSet ? 'yes' : 'no'} · Resend: {mailStatus.resendSet ? 'yes' : 'no'}
+          {typeof mailStatus.queued === 'number' ? ` · queued/failed ${mailStatus.queued}` : ''}
+          {typeof mailStatus.dead === 'number' ? ` · dead ${mailStatus.dead}` : ''}.
           {' '}
           {mailStatus.authServiceNote}
           {' '}
@@ -729,6 +761,33 @@ export function EmailLogTab() {
         <div className="relative flex-1"><Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" /><input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filter by subject or recipient..." className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" /></div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-foreground w-[160px]"><option value="all">All Statuses</option><option value="sent">Sent</option><option value="logged">Logged</option><option value="failed">Failed</option></select>
       </div>
+      {outbox.length > 0 && (
+        <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">
+          <div className="px-4 py-2 border-b border-border/50 text-[12px] font-medium">Outbox</div>
+          <div className="overflow-x-auto"><table className="w-full text-left border-collapse">
+            <thead><tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
+              <th className="px-4 py-2 font-medium">Recipient</th><th className="px-4 py-2 font-medium">Subject</th><th className="px-4 py-2 font-medium">Status</th><th className="px-4 py-2 font-medium">Attempts</th><th className="px-4 py-2 font-medium text-right">Action</th>
+            </tr></thead>
+            <tbody className="text-[12px]">
+              {outbox.map((e) => (
+                <tr key={e.id} className="border-b border-border/30 last:border-0">
+                  <td className="px-4 py-2.5 truncate max-w-[180px] text-muted-foreground">{e.recipient}</td>
+                  <td className="px-4 py-2.5 font-medium truncate max-w-[260px]">{e.subject}</td>
+                  <td className="px-4 py-2.5">{e.status}{e.last_error ? ` · ${e.last_error}` : ''}</td>
+                  <td className="px-4 py-2.5">{e.attempts}</td>
+                  <td className="px-4 py-2.5 text-right">
+                    {e.status !== 'sent' && (
+                      <button type="button" className="underline text-xs" disabled={Boolean(busy)} onClick={() => void runMailAction('retry-mail-outbox', { outboxId: e.id })}>
+                        Retry
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        </div>
+      )}
       {filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5">
           <Send className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />

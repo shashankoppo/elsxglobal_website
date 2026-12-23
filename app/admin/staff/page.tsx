@@ -14,6 +14,7 @@ type AdminRow = {
 };
 
 const ROLES = ['admin', 'billing_admin', 'support_admin', 'ops_admin', 'readonly_admin'] as const;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function AdminStaffPage() {
   const context = useAdmin();
@@ -40,11 +41,21 @@ export default function AdminStaffPage() {
 
   async function assign(e: React.FormEvent) {
     e.preventDefault();
+    const email = form.email.trim();
+    const userId = form.userId.trim();
+    if (!email && !userId) {
+      setMsg('Enter the account email. UUID is optional.');
+      return;
+    }
+    if (userId && !UUID_RE.test(userId) && !email) {
+      setMsg('That UUID is incomplete. Paste the full id from Users, or use the email.');
+      return;
+    }
     setBusy('assign');
     setMsg('');
     const res = await adminFetch('set-admin-role', {
-      email: form.email || undefined,
-      userId: form.userId || undefined,
+      email: email || undefined,
+      userId: UUID_RE.test(userId) ? userId : undefined,
       role: form.role,
     });
     const json = await res.json().catch(() => ({}));
@@ -53,7 +64,7 @@ export default function AdminStaffPage() {
       setMsg((json as { error?: string }).error || 'Assign failed (master admin required)');
       return;
     }
-    setMsg(`Assigned ${form.role}`);
+    setMsg(`Assigned ${form.role} to ${email || userId}`);
     setForm({ email: '', userId: '', role: form.role });
     await load();
   }
@@ -79,7 +90,7 @@ export default function AdminStaffPage() {
       <div>
         <h1 className="text-xl font-semibold">Staff roster</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Assign / revoke staff roles via GoTrue <code>app_metadata</code> (D-05). Master admin only for mutations.
+          Assign or revoke staff roles. The account must already exist in Users. Master admin only.
           Roles: admin, billing_admin, support_admin, ops_admin, readonly_admin.
         </p>
       </div>
@@ -87,13 +98,13 @@ export default function AdminStaffPage() {
       <form onSubmit={assign} className="rounded-xl border border-border p-4 grid sm:grid-cols-2 gap-2">
         <input
           className="rounded border px-3 py-2 text-sm bg-background"
-          placeholder="Email"
+          placeholder="Account email"
           value={form.email}
           onChange={(e) => setForm({ ...form, email: e.target.value })}
         />
         <input
           className="rounded border px-3 py-2 text-sm bg-background font-mono"
-          placeholder="User UUID (optional if email resolves)"
+          placeholder="Full user UUID (optional if email is set)"
           value={form.userId}
           onChange={(e) => setForm({ ...form, userId: e.target.value })}
         />
@@ -113,7 +124,7 @@ export default function AdminStaffPage() {
           disabled={Boolean(busy)}
           className="rounded bg-signal text-black px-3 py-2 text-sm font-semibold disabled:opacity-50"
         >
-          {busy === 'assign' ? '…' : 'Assign role'}
+          {busy === 'assign' ? 'Assigning…' : 'Assign role'}
         </button>
       </form>
 
@@ -136,7 +147,9 @@ export default function AdminStaffPage() {
                 <td className="px-3 py-2">{r.email}</td>
                 <td className="px-3 py-2 font-mono">{r.role}</td>
                 <td className="px-3 py-2">{r.is_active ? 'yes' : 'no'}</td>
-                <td className="px-3 py-2 font-mono">{r.user_id?.slice(0, 8)}…</td>
+                <td className="px-3 py-2 font-mono" title={r.user_id}>
+                  {r.user_id || '—'}
+                </td>
                 <td className="px-3 py-2">
                   <button
                     type="button"
@@ -152,7 +165,7 @@ export default function AdminStaffPage() {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-3 py-6 text-muted-foreground">
-                  No staff rows yet.
+                  No staff rows yet. Assign a role to an existing account above.
                 </td>
               </tr>
             )}

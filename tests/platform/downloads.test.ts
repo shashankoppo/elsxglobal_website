@@ -18,6 +18,8 @@ describe('download packs', () => {
     const sdk = await buildDownloadArtifact('sdk-typescript');
     expect(sdk?.filename).toBe('vaulthost-sdk-typescript.zip');
     expect(sdk?.body.subarray(0, 2).toString()).toBe('PK');
+    expect(sdk?.body.includes(Buffer.from('examples/quickstart.mjs'))).toBe(true);
+    expect(sdk?.body.includes(Buffer.from('INSTALL.md'))).toBe(true);
     const missing = await buildDownloadArtifact('nope');
     expect(missing).toBeNull();
   });

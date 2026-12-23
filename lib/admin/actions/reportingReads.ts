@@ -67,13 +67,21 @@ export const listDealRooms: AdminActionHandler = async ({ supabaseAdmin, payload
 };
 
 export const listReferralRewards: AdminActionHandler = async ({ supabaseAdmin, payload }) => {
-  const { data, error } = await supabaseAdmin
-    .from('referral_rewards')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(Number(payload.limit || 100));
-  if (error) return NextResponse.json({ error: 'Unable to list referral rewards' }, { status: 500 });
-  return NextResponse.json({ ok: true, rewards: data || [] });
+  const limit = Number(payload.limit || 100);
+  const [rewardsRes, codesRes, attrRes] = await Promise.all([
+    supabaseAdmin.from('referral_rewards').select('*').order('created_at', { ascending: false }).limit(limit),
+    supabaseAdmin.from('referral_codes').select('*').order('created_at', { ascending: false }).limit(limit),
+    supabaseAdmin.from('referral_attributions').select('*').order('created_at', { ascending: false }).limit(limit),
+  ]);
+  if (rewardsRes.error && codesRes.error) {
+    return NextResponse.json({ error: 'Unable to list referral rewards' }, { status: 500 });
+  }
+  return NextResponse.json({
+    ok: true,
+    rewards: rewardsRes.data || [],
+    codes: codesRes.data || [],
+    attributions: attrRes.data || [],
+  });
 };
 
 export const getActivityLog: AdminActionHandler = async ({
@@ -105,18 +113,28 @@ export const getEmailLog: AdminActionHandler = async ({ supabaseAdmin }) => {
     .select('*')
     .order('created_at', { ascending: false })
     .limit(200);
-  const { mailTransportConfigured } = await import('@/lib/mail/transport');
+  const { data: outbox } = await supabaseAdmin
+    .from('mail_outbox')
+    .select('id, recipient, subject, template, status, attempts, last_error, next_attempt_at, created_at, sent_at')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  const { resolveMailTransportReady } = await import('@/lib/mail/transport');
   const { loadPlatformControls } = await import('@/lib/platform/controls');
   const controls = await loadPlatformControls();
   const smtpEnv = Boolean((process.env.SMTP_HOST || '').trim());
   const resendEnv = Boolean((process.env.RESEND_API_KEY || '').trim());
   const smtpControls = Boolean((controls.smtp_host || '').trim());
+  const ready = await resolveMailTransportReady();
+  const rows = outbox || [];
   return NextResponse.json({
     data: data || [],
+    outbox: rows,
     mail: {
-      appTransportReady: mailTransportConfigured() || smtpControls,
+      appTransportReady: ready,
       smtpHostSet: smtpEnv || smtpControls,
       resendSet: resendEnv,
+      queued: rows.filter((r: { status?: string }) => r.status === 'queued' || r.status === 'failed').length,
+      dead: rows.filter((r: { status?: string }) => r.status === 'dead').length,
       authServiceNote:
         'Signup / magic-link / recovery mail requires the same SMTP_* on the Coolify auth service, not only the app.',
       configureHref: '/admin/settings-platform/',

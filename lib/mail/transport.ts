@@ -138,3 +138,14 @@ export async function deliverMail(mail: OutboundMail): Promise<TransportResult> 
 export function mailTransportConfigured(): boolean {
   return Boolean(process.env.SMTP_HOST?.trim() || process.env.RESEND_API_KEY?.trim())
 }
+
+/** True when env SMTP/Resend or saved platform SMTP controls can send. */
+export async function resolveMailTransportReady(): Promise<boolean> {
+  if (mailTransportConfigured()) return true;
+  try {
+    const settings = await smtpSettings();
+    return Boolean(settings.host);
+  } catch {
+    return false;
+  }
+}

@@ -53,6 +53,9 @@ CRON_CONTENT="# ================================================================
 # Daily renewal / offer notification collector at 06:15 UTC
 15 6 * * * NOTIFICATION_COLLECT_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/notification-collect.mjs >> $LOG_DIR/notification-collect.log 2>&1
 
+# Mail outbox drain every 5 minutes (retries failed transactional mail)
+*/5 * * * * MAIL_DRAIN_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/mail-drain.mjs >> $LOG_DIR/mail-drain.log 2>&1
+
 # Daily usage → supplemental invoice at 06:45 UTC (flip usage_records.invoiced)
 45 6 * * * USAGE_INVOICE_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/usage-invoice.mjs >> $LOG_DIR/usage-invoice.log 2>&1
 

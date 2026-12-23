@@ -699,20 +699,27 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      const result = await syncStaffAdminRole(supabaseAdmin as never, {
-        userId: payload.userId || payload.user_id,
-        email: payload.email,
-        role,
-        actorEmail: user.email,
-      });
-      if (!result.ok) {
-        return NextResponse.json({ error: result.error }, { status: 400 });
+      try {
+        const result = await syncStaffAdminRole(supabaseAdmin as never, {
+          userId: payload.userId || payload.user_id,
+          email: payload.email,
+          role,
+          actorEmail: user.email,
+        });
+        if (!result.ok) {
+          return NextResponse.json({ error: result.error }, { status: 400 });
+        }
+        await logActivity('admin_role_assign', `Assigned ${role} to ${result.userId}`, {
+          target_user_id: result.userId,
+          role,
+        });
+        return NextResponse.json({ ok: true, userId: result.userId, role: result.role });
+      } catch {
+        return NextResponse.json(
+          { error: 'Staff role update failed. Use the account email and retry.' },
+          { status: 400 }
+        );
       }
-      await logActivity('admin_role_assign', `Assigned ${role} to ${result.userId}`, {
-        target_user_id: result.userId,
-        role,
-      });
-      return NextResponse.json({ ok: true, userId: result.userId, role: result.role });
     }
 
     if (action === 'revoke-admin') {
@@ -1322,6 +1329,67 @@ export async function POST(request: Request) {
         })
         .eq('id', id);
       return NextResponse.json({ ok: true, health });
+    }
+
+    if (action === 'issue-referral-code') {
+      const { ensureReferralCode } = await import('@/lib/growth/referrals');
+      const targetUserId = String(payload.userId || payload.user_id || '');
+      if (!targetUserId) return NextResponse.json({ error: 'userId required' }, { status: 400 });
+      try {
+        const issued = await ensureReferralCode(supabaseAdmin, targetUserId);
+        await logActivity('referral_code_issued', `Issued ${issued.code}`, { userId: targetUserId });
+        return NextResponse.json({ ok: true, ...issued });
+      } catch {
+        return NextResponse.json({ error: 'Unable to issue referral code' }, { status: 400 });
+      }
+    }
+
+    if (action === 'retry-mail-outbox') {
+      const outboxId = String(payload.outboxId || payload.id || '');
+      if (!outboxId) return NextResponse.json({ error: 'outboxId required' }, { status: 400 });
+      const { retryOutboxMessage } = await import('@/lib/mail/outbox');
+      const result = await retryOutboxMessage(outboxId);
+      if (!result.ok) return NextResponse.json({ error: result.error || 'Retry failed', status: result.status }, { status: 400 });
+      await logActivity('mail_retry', `Retried outbox ${outboxId}`, { outboxId });
+      return NextResponse.json({ ok: true, status: result.status });
+    }
+
+    if (action === 'drain-mail-outbox') {
+      const { drainMailOutbox } = await import('@/lib/mail/outbox');
+      const result = await drainMailOutbox(50);
+      await logActivity('mail_drain', `Drained outbox scanned=${result.scanned}`, result);
+      return NextResponse.json({ ok: true, ...result });
+    }
+
+    if (action === 'send-test-mail') {
+      const to = String(payload.to || user.email || '').trim().toLowerCase();
+      if (!to.includes('@')) return NextResponse.json({ error: 'Recipient email required' }, { status: 400 });
+      const { emitMailEvent } = await import('@/lib/mail');
+      const result = await emitMailEvent('offer_notice', {
+        to,
+        subject: 'VaultHost mail delivery test',
+        message: 'This is a delivery test from the admin Email desk. If you received it, app mail is working.',
+      });
+      await logActivity('mail_test', `Test mail to ${to}`, { sent: result.sent });
+      if (!result.sent) {
+        return NextResponse.json(
+          { error: result.error || 'Test mail was not sent. Check SMTP and the outbox.', ...result },
+          { status: 400 }
+        );
+      }
+      return NextResponse.json({ ok: true, ...result });
+    }
+
+    if (action === 'suppress-mail-recipient') {
+      const email = String(payload.email || '').trim().toLowerCase();
+      if (!email.includes('@')) return NextResponse.json({ error: 'email required' }, { status: 400 });
+      const { error } = await supabaseAdmin.from('mail_suppressions').upsert({
+        email,
+        reason: String(payload.reason || 'manual'),
+      });
+      if (error) return NextResponse.json({ error: 'Could not suppress recipient' }, { status: 400 });
+      await logActivity('mail_suppress', `Suppressed ${email}`, { email });
+      return NextResponse.json({ ok: true });
     }
 
     if (action === 'credit-referral-reward') {
@@ -3170,13 +3238,26 @@ export async function POST(request: Request) {
     if (action === 'trigger-provision') {
       const { serviceId } = payload;
       if (!serviceId) return NextResponse.json({ error: 'serviceId is required' }, { status: 400 });
-      await ProvisioningEngine.provisionService(serviceId);
+      try {
+        await ProvisioningEngine.provisionService(serviceId);
+      } catch (provErr) {
+        const detail = provErr instanceof Error ? provErr.message : 'Provisioning failed';
+        return NextResponse.json(
+          {
+            error:
+              'Auto-provisioning did not complete. Deliver credentials manually, or connect a node and retry.',
+            detail,
+          },
+          { status: 409 }
+        );
+      }
       const { data: updated } = await supabaseAdmin
         .from('hosting_services')
         .select('*')
         .eq('id', serviceId)
         .single();
-      return NextResponse.json({ ok: true, service: updated });
+      await logActivity('trigger_provision', `Provision triggered for ${serviceId}`, { serviceId });
+      return NextResponse.json({ ok: true, service: updated, message: 'Provisioning completed.' });
     }
 
     // Admin power & snapshot control on any service
@@ -3185,44 +3266,21 @@ export async function POST(request: Request) {
       if (!serviceId || !command) {
         return NextResponse.json({ error: 'serviceId and command are required' }, { status: 400 });
       }
-
-      if (command === 'start' || command === 'restart') {
-        try {
-          await ProvisioningEngine.restartService(serviceId);
-        } catch {
-          await supabaseAdmin
-            .from('hosting_services')
-            .update({ status: 'active', updated_at: new Date().toISOString() })
-            .eq('id', serviceId);
-        }
-      } else if (command === 'stop' || command === 'suspend') {
-        try {
-          await ProvisioningEngine.suspendService(serviceId);
-        } catch {
-          await supabaseAdmin
-            .from('hosting_services')
-            .update({ status: 'stopped', updated_at: new Date().toISOString() })
-            .eq('id', serviceId);
-        }
-      } else if (command === 'snapshot') {
-        const snap = snapshotName || `admin_snap_${Date.now()}`;
-        try {
-          await ProvisioningEngine.snapshotService(serviceId, snap);
-        } catch {
-          // Record snapshot entry safely even for manual hosts
-        }
-      } else if (command === 'terminate') {
-        try {
-          await ProvisioningEngine.terminateService(serviceId);
-        } catch {
-          await supabaseAdmin
-            .from('hosting_services')
-            .update({ status: 'terminated', updated_at: new Date().toISOString() })
-            .eq('id', serviceId);
-        }
+      const { runAdminServiceCommand } = await import('@/lib/admin/serviceOps');
+      const result = await runAdminServiceCommand(supabaseAdmin, {
+        serviceId: String(serviceId),
+        command: String(command),
+        snapshotName: snapshotName ? String(snapshotName) : undefined,
+      });
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error || result.message, ...result }, { status: result.status });
       }
-
-      return NextResponse.json({ ok: true, command });
+      await logActivity('admin_service_power', `${command} ${serviceId} (${result.applied})`, {
+        serviceId,
+        command,
+        applied: result.applied,
+      });
+      return NextResponse.json(result);
     }
 
     // Live health & authentication probe across all backend platforms
@@ -3764,7 +3822,8 @@ export async function POST(request: Request) {
         } catch {}
       }
 
-      const { mailTransportConfigured } = await import('@/lib/mail/transport');
+      const { resolveMailTransportReady } = await import('@/lib/mail/transport');
+      const smtpReady = await resolveMailTransportReady();
       const { guacamoleConfigured, guacamoleEmbedEnabled } = await import('@/lib/console/guacamole');
       const { webPushConfigured } = await import('@/lib/notifications/push');
 
@@ -3785,7 +3844,7 @@ export async function POST(request: Request) {
           workerd: Boolean(cfg.workerd_api_url || process.env.WORKERD_API_URL),
           namecheap: Boolean(cfg.namecheap_api_user),
           odoo: Boolean(cfg.odoo_url),
-          smtp: mailTransportConfigured(),
+          smtp: smtpReady,
           guacamole: guacamoleConfigured(),
           guacamoleEmbed: guacamoleEmbedEnabled(),
           webPush: webPushConfigured(),

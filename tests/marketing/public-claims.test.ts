@@ -21,6 +21,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/domains/page.tsx',
   'app/(vaulthost)/vaulthost/cdn/page.tsx',
   'app/(vaulthost)/vaulthost/waf/page.tsx',
+  'app/(vaulthost)/vaulthost/ddos/page.tsx',
 ];
 
 const FORBIDDEN = [
@@ -35,6 +36,11 @@ const FORBIDDEN = [
   /Managed Kubernetes/i,
   /Deploy Instantly/i,
   /Built for Edge/i,
+  /Unmetered DDoS Protection/i,
+  /Average mitigation in under 3 seconds/i,
+  /Always-On Free/i,
+  /Sleep well during attacks/i,
+  /Activate DDoS protection/i,
 ];
 
 describe('public VaultHost marketing claims', () => {
@@ -55,5 +61,8 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/service-catalog.ts')).toMatch(/policy inventory/i);
     expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).toMatch(/registrar nameserver delegation/i);
     expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).not.toMatch(/lightning-fast globally distributed anycast/i);
+    expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/Portal Support/i);
+    expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/does not sell a DDoS SKU/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Incident posture for this platform/i);
   });
 });

@@ -427,14 +427,14 @@ export const KB_ARTICLES: KBArticle[] = [
   },
   {
     slug: 'mitigating-layer7-ddos',
-    title: 'DDoS capacity is not published',
+    title: 'Report a traffic or availability incident',
     category: 'security',
     categoryLabel: 'DDoS Defense',
-    readTime: '7 min',
-    difficulty: 'Intermediate',
-    excerpt: 'There is no scrubbing figure to configure. Contact support.',
-    tags: ['DDoS', 'Rate Limiting', 'WAF', 'Bots'],
-    date: 'Nov 08, 2026',
+    readTime: '4 min',
+    difficulty: 'Beginner',
+    excerpt: 'Open Portal Support with the service id, start time, and what you observed. There is no customer scrubbing console and no published attack-size figure.',
+    tags: ['DDoS', 'Incident', 'Support', 'WAF'],
+    date: 'Dec 24, 2026',
   },
 
   // Storage & Databases

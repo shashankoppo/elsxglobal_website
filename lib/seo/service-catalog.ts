@@ -493,7 +493,61 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     'network',
     { keywords: ['VaultHost domains', 'domain registration INR', 'TLD checkout India'] }
   ),
-  seoExisting('/vaulthost/ddos', 'DDoS Protection', 'DDoS protection posture for VaultHost services.', 'network'),
+  landing({
+    slug: 'vaulthost-ddos',
+    path: '/vaulthost/ddos',
+    group: 'network',
+    title: 'DDoS and availability posture',
+    description:
+      'VaultHost does not sell a DDoS SKU or publish scrubbing capacity. The operator gateway rate-limits this website. Customers report incidents from Portal Support with a service id.',
+    keywords: ['VaultHost availability', 'hosting incident India', 'report outage VaultHost'],
+    eyebrow: 'VaultHost availability',
+    headline: 'Incident posture for this platform. Capacity is not published.',
+    intro:
+      'There is no DDoS plan in the registry and no published scrubbing network. The API gateway rate-limits this deployment. Customer services use staff incident response.',
+    maturity: 'ga',
+    honesty:
+      'No FlowSpec BGP, anycast scrubbing, mitigation-time claim, attack-size ceiling, or extra DDoS line item is published.',
+    features: [
+      {
+        title: 'Operator rate limits',
+        body: 'Auth, REST, and storage on this website are rate-limited at the API gateway. Excess requests receive 429.',
+      },
+      {
+        title: 'Staff incident response',
+        body: 'Open Portal Support with the service id, start time, and what you observed. Staff work the paid service.',
+      },
+      {
+        title: 'Inventory desks',
+        body: 'WAF and CDN desks store policy. Live blocking and a PoP map stay unpublished until those adapters are attached.',
+      },
+    ],
+    steps: [
+      { name: 'Open the paid service', text: 'Sign in and copy the service id from Portal Services.' },
+      { name: 'Open a ticket', text: 'Use Portal Support. Include hostname, start time, and observed errors.' },
+      { name: 'Read operator status', text: 'The status page probes this website. It is not a customer attack dashboard.' },
+    ],
+    faqs: [
+      {
+        question: 'Can I buy DDoS protection as a catalog SKU?',
+        answer:
+          'No. The plan registry has no DDoS category. Hosting checkout is INR plus GST for a published plan. Incident follow-up is a support ticket.',
+      },
+      {
+        question: 'Does VaultHost publish a scrubbing capacity or mitigation time?',
+        answer:
+          'No. Attack-size, mitigation time, and false-positive figures are not in the claims registry and are not published on this landing.',
+      },
+      {
+        question: 'Does the WAF desk stop an attack today?',
+        answer:
+          'The WAF desk stores detect or block policy for the account. The edge adapter is still later, so live hits and blocking are unpublished.',
+      },
+    ],
+    primaryCta: { href: '/portal/support/', label: 'Open a support ticket' },
+    secondaryCta: { href: '/vaulthost/status/', label: 'Platform status' },
+    related: ['/vaulthost/waf', '/vaulthost/security', '/vaulthost/kb'],
+  }),
   seoExisting('/vaulthost/load-balancer', 'Load Balancer', 'Traffic distribution in front of VaultHost workloads.', 'network'),
   seoExisting('/vaulthost/bot-management', 'Bot Management', 'Bot controls on the security plane.', 'network'),
   seoExisting('/vaulthost/zero-trust', 'Zero Trust Access', 'Zero-trust access patterns for VaultHost customers.', 'network'),

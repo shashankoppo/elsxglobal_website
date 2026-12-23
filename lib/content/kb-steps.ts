@@ -382,8 +382,15 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
   },
   {
     slug: 'mitigating-layer7-ddos',
-    problem: 'Attack volume and scrubbing capacity are not published.',
-    steps: NOT_SELF_SERVE('DDoS mitigation'),
+    problem: 'A customer needs to report a slow or unreachable service. There is no self-serve mitigation console.',
+    steps: [
+      'Sign in and open Portal → Services. Copy the service id of the hostname that is failing.',
+      'Open Portal → Support and create a ticket. Use high or critical priority when the site is down.',
+      'Include the service id, hostname, start time, and what you observed. Attach application logs if you have them.',
+      'If you cannot sign in, use the support email or phone from the site footer and send the same facts.',
+      'Read /vaulthost/status for this website’s probes. A green operator probe does not prove a customer node is healthy.',
+      'WAF and CDN desks store policy inventory. Saving a rule does not attach live blocking or a published scrubbing capacity.',
+    ],
   },
   {
     slug: 'aws-sdk-vaultr2-s3-client',

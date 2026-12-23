@@ -230,14 +230,14 @@ const PRODUCT_CATEGORIES = [
     id: 'security',
     name: 'Security & Zero Trust',
     icon: Shield,
-    tagline: 'Unmetered DDoS mitigation, WAF, bot defense, and identity access proxy',
+    tagline: 'Incident tickets, WAF policy inventory, and staff response — capacity is unpublished',
     products: [
       {
         title: 'DDoS Protection',
-        desc: 'A capacity figure is not published. This is not a measured scrubbing network.',
+        desc: 'No DDoS SKU and no published scrubbing capacity. Report an outage from Portal Support with the service id.',
         href: '/vaulthost/ddos',
         icon: ShieldCheck,
-        badge: 'Always-On Free',
+        badge: 'Staff tickets',
       },
       {
         title: 'Cloud WAF',

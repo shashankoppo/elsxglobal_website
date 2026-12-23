@@ -249,6 +249,31 @@ export function renderMail(
       )
       return { subject, html, text }
     }
+    case 'onion_request_update': {
+      const desk = payload.href
+        ? `${siteUrl()}${payload.href.startsWith('/') ? payload.href : `/${payload.href}`}`
+        : `${siteUrl()}/portal/cloud/onion/`
+      const subject = payload.subject || 'Onion hosting update'
+      const hostname = payload.hostname || ''
+      const text = [
+        payload.message || subject,
+        hostname ? `Recorded hostname: ${hostname}` : '',
+        `Open ${desk}`,
+      ]
+        .filter(Boolean)
+        .join('\n')
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">${escapeHtml(subject)}</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">${escapeHtml(payload.message || 'Your onion hosting request was updated.')}</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">
+           ${row('Request', payload.planName || payload.serviceId)}
+           ${row('Recorded hostname', hostname || null)}
+         </table>
+         ${cta(desk, 'Open onion hosting')}`
+      )
+      return { subject, html, text }
+    }
     case 'ticket_csat': {
       const subject = `How did we do? — ${payload.subject || 'support ticket'}`
       const text = `Your ticket ${payload.ticketId || ''} is resolved. Rate the experience at ${support}/${payload.ticketId || ''}`

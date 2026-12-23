@@ -38,6 +38,7 @@ import {
   mapAdminOnionRequest,
   planStaffOnionUpdate,
 } from '@/lib/onion/fulfillment';
+import { notifyAfterStaffOnionWrite, staffOnionNoticeCopy } from '@/lib/onion/notify';
 import { isUuid } from '@/lib/onion/inventory';
 import {
   isPostgrestUnavailable,
@@ -2809,6 +2810,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'resource, id, and updates required' }, { status: 400 });
       }
       const safe: Record<string, unknown> = {};
+      let onionBefore: Record<string, unknown> | null = null;
+      let onionPlanned: ReturnType<typeof planStaffOnionUpdate> | null = null;
       if (resource === 'onion') {
         const { data: current, error: currentError } = await supabaseAdmin
           .from('onion_services')
@@ -2819,17 +2822,20 @@ export async function POST(request: Request) {
           return NextResponse.json({ error: 'Onion hosting request could not be loaded.' }, { status: 503 });
         }
         if (!current) return NextResponse.json({ error: 'Onion hosting request not found.' }, { status: 404 });
+        onionBefore = current as Record<string, unknown>;
         const planned = planStaffOnionUpdate({
-          currentStatus: (current as { status?: unknown }).status,
-          currentHostname: (current as { onion_hostname?: unknown }).onion_hostname,
+          currentStatus: onionBefore.status,
+          currentHostname: onionBefore.onion_hostname,
           nextStatus: (updates as { status?: unknown }).status,
           nextHostname:
             (updates as { onion_hostname?: unknown; onionHostname?: unknown }).onion_hostname ??
             (updates as { onionHostname?: unknown }).onionHostname,
+          clearHostname: (updates as { clearHostname?: unknown }).clearHostname,
         });
         if (!planned.ok) {
           return NextResponse.json({ error: planned.error }, { status: 400 });
         }
+        onionPlanned = planned;
         safe.status = planned.status;
         safe.onion_hostname = planned.onionHostname;
       } else if (typeof (updates as { status?: unknown }).status === 'string') {
@@ -2858,6 +2864,29 @@ export async function POST(request: Request) {
           status: safe.status,
           hostnameRecorded: Boolean(safe.onion_hostname),
         });
+        const onionRow = data as { user_id?: string; name?: string } | null;
+        const ownerId = String(onionRow?.user_id || onionBefore?.user_id || '');
+        if (ownerId && onionPlanned && onionPlanned.ok) {
+          let to = '';
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            to = owner?.user?.email || '';
+          } catch {
+            /* email is optional for portal notice */
+          }
+          await notifyAfterStaffOnionWrite({
+            userId: ownerId,
+            to,
+            requestId: String(id),
+            requestName: String(onionRow?.name || onionBefore?.name || ''),
+            previousHostname: onionBefore?.onion_hostname,
+            nextHostname: onionPlanned.onionHostname,
+            hostnameChanged: onionPlanned.hostnameChanged,
+            hostnameCleared: onionPlanned.hostnameCleared,
+            statusChanged: onionPlanned.statusChanged,
+            nextStatus: onionPlanned.status,
+          });
+        }
       }
       return NextResponse.json({ ok: true, data });
     }
@@ -2882,6 +2911,7 @@ export async function POST(request: Request) {
         currentHostname: (current as { onion_hostname?: unknown }).onion_hostname,
         nextStatus: payload.status,
         nextHostname: payload.onionHostname !== undefined ? payload.onionHostname : payload.onion_hostname,
+        clearHostname: payload.clearHostname,
       });
       if (!planned.ok) {
         return err('BAD_REQUEST', planned.error, { status: 400 });
@@ -2911,11 +2941,45 @@ export async function POST(request: Request) {
         },
       );
 
+      const ownerId = String((data as { user_id?: string }).user_id || (current as { user_id?: string }).user_id || '');
+      let to = '';
+      if (ownerId) {
+        try {
+          const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+          to = owner?.user?.email || '';
+        } catch {
+          /* email is optional for portal notice */
+        }
+      }
+      const customerNotice = ownerId
+        ? await notifyAfterStaffOnionWrite({
+            userId: ownerId,
+            to,
+            requestId: id,
+            requestName: String((data as { name?: string }).name || (current as { name?: string }).name || ''),
+            previousHostname: (current as { onion_hostname?: unknown }).onion_hostname,
+            nextHostname: planned.onionHostname,
+            hostnameChanged: planned.hostnameChanged,
+            hostnameCleared: planned.hostnameCleared,
+            statusChanged: planned.statusChanged,
+            nextStatus: planned.status,
+          })
+        : {
+            planned: false,
+            portalRecorded: false,
+            mailed: false,
+            mail: 'not_attempted' as const,
+            mailDetail: null,
+          };
+
       return ok({
         request: mapAdminOnionRequest(data as Record<string, unknown>),
-        message: planned.onionHostname
-          ? 'Staff recorded the provisioned hostname and status for this onion request.'
-          : 'Staff updated the onion request status. No hostname was generated.',
+        message: customerNotice.planned
+          ? staffOnionNoticeCopy(customerNotice)
+          : planned.onionHostname
+            ? 'Staff recorded the provisioned hostname and status for this onion request.'
+            : 'Staff updated the onion request status. No hostname was generated.',
+        customerNotice,
       });
     }
 

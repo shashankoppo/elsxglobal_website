@@ -13,6 +13,7 @@ describe('mail catalog', () => {
         'credentials_delivered',
         'ticket_created',
         'ticket_replied',
+        'onion_request_update',
         'contact_lead',
       ])
     )

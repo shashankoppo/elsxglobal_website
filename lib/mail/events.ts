@@ -89,6 +89,12 @@ export const MAIL_EVENTS = {
     audience: 'customer',
     required: ['to', 'ticketId', 'subject'] as const,
   },
+  onion_request_update: {
+    id: 'onion_request_update',
+    trigger: 'Staff records or replaces an onion hostname, or marks the request failed/disabled',
+    audience: 'customer',
+    required: ['to', 'serviceId', 'subject'] as const,
+  },
 } as const
 
 export type MailEventId = keyof typeof MAIL_EVENTS

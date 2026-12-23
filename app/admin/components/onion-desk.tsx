@@ -99,10 +99,36 @@ export function OnionDesk({ showToast }: { showToast: (t: 'success' | 'error', m
         showToast('error', adminApiError(json, 'Onion request could not be updated.'));
         return;
       }
-      showToast('success', 'Onion request updated. No hostname was generated.');
+      const data = (json as { data?: { message?: string } }).data;
+      showToast('success', data?.message || 'Onion request updated. No hostname was generated.');
       await load();
     } catch {
       showToast('error', 'Onion request could not be updated.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clearRecordedHostname = async () => {
+    if (!selected?.hostnameRecorded) return;
+    const nextStatus = statusDraft === 'active' ? 'pending_manual' : statusDraft;
+    setBusy(true);
+    try {
+      const res = await adminFetch('fulfill-onion-request', {
+        id: selected.id,
+        clearHostname: true,
+        status: nextStatus,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('error', adminApiError(json, 'Recorded hostname could not be cleared.'));
+        return;
+      }
+      const data = (json as { data?: { message?: string } }).data;
+      showToast('success', data?.message || 'Recorded hostname cleared. Status cannot stay active without a hostname.');
+      await load();
+    } catch {
+      showToast('error', 'Recorded hostname could not be cleared.');
     } finally {
       setBusy(false);
     }
@@ -304,11 +330,24 @@ export function OnionDesk({ showToast }: { showToast: (t: 'success' | 'error', m
                   </label>
                   <p className="text-[11px] text-text-muted-v4">
                     Enter the hostname from the customer mapping you already created. Active requires a valid v2 or v3
-                    .onion label. Statuses are pending_manual, provisioning, active, failed, and disabled.
+                    .onion label. Statuses are pending_manual, provisioning, active, failed, and disabled. Replacing a
+                    hostname notifies the customer again. Clearing a hostname cannot leave the request active.
                   </p>
-                  <button type="submit" disabled={busy} className="console-btn">
-                    {busy ? 'Saving…' : 'Save fulfillment'}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="submit" disabled={busy} className="console-btn">
+                      {busy ? 'Saving…' : 'Save fulfillment'}
+                    </button>
+                    {selected.hostnameRecorded ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="console-btn"
+                        onClick={() => void clearRecordedHostname()}
+                      >
+                        Clear hostname
+                      </button>
+                    ) : null}
+                  </div>
                 </form>
               </div>
             )}

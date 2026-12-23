@@ -58,7 +58,27 @@ describe('staff onion fulfillment', () => {
       nextStatus: 'active',
       nextHostname: V3,
     });
-    expect(recorded).toMatchObject({ ok: true, status: 'active', onionHostname: V3 });
+    expect(recorded).toMatchObject({ ok: true, status: 'active', onionHostname: V3, hostnameChanged: true });
+
+    const cleared = planStaffOnionUpdate({
+      currentStatus: 'active',
+      currentHostname: V3,
+      clearHostname: true,
+    });
+    expect(cleared).toMatchObject({
+      ok: true,
+      status: 'pending_manual',
+      onionHostname: null,
+      hostnameCleared: true,
+    });
+
+    const clearActive = planStaffOnionUpdate({
+      currentStatus: 'active',
+      currentHostname: V3,
+      clearHostname: true,
+      nextStatus: 'active',
+    });
+    expect(clearActive.ok).toBe(false);
 
     const illegal = planStaffOnionUpdate({
       currentStatus: 'pending_manual',
@@ -116,6 +136,7 @@ describe('staff onion fulfillment', () => {
     expect(adminRoute).toMatch(/fulfill-onion-request/);
     expect(adminRoute).toMatch(/planStaffOnionUpdate/);
     expect(adminRoute).toMatch(/onion_fulfill/);
+    expect(adminRoute).toMatch(/notifyAfterStaffOnionWrite/);
     expect(adminRoute).toMatch(/No hostname was generated/);
     expect(desk).toMatch(/Paste the hostname you provisioned/);
     expect(desk).not.toMatch(/generateOnion|randomBytes/);

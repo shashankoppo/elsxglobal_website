@@ -123,7 +123,8 @@ export default function OnionHostingPage() {
   }, []);
 
   useEffect(() => {
-    void loadDesk();
+    const requested = new URLSearchParams(window.location.search).get('id');
+    void loadDesk(requested);
   }, [loadDesk]);
 
   useEffect(() => {

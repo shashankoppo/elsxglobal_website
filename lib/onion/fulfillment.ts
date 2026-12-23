@@ -72,17 +72,28 @@ export function planStaffOnionUpdate(input: {
   currentHostname: unknown;
   nextStatus?: unknown;
   nextHostname?: unknown;
+  clearHostname?: unknown;
 }):
-  | { ok: true; status: OnionInventoryStatus; onionHostname: string | null; hostnameChanged: boolean; statusChanged: boolean }
+  | {
+      ok: true;
+      status: OnionInventoryStatus;
+      onionHostname: string | null;
+      hostnameChanged: boolean;
+      hostnameCleared: boolean;
+      statusChanged: boolean;
+    }
   | { ok: false; error: string } {
-  const hostnameProvided = input.nextHostname !== undefined;
+  const clearing = input.clearHostname === true || input.clearHostname === 'true';
+  const hostnameProvided = !clearing && input.nextHostname !== undefined;
   const statusProvided = input.nextStatus !== undefined && String(input.nextStatus || '').trim() !== '';
-  if (!hostnameProvided && !statusProvided) {
+  if (!hostnameProvided && !statusProvided && !clearing) {
     return { ok: false, error: 'Provide a recorded .onion hostname or a legal status.' };
   }
 
   let onionHostname = sanitizeRecordedHostname(input.currentHostname);
-  if (hostnameProvided) {
+  if (clearing) {
+    onionHostname = null;
+  } else if (hostnameProvided) {
     const parsed = parseStaffRecordedHostname(input.nextHostname);
     if ('error' in parsed) return { ok: false, error: parsed.error };
     onionHostname = parsed.hostname;
@@ -100,17 +111,23 @@ export function planStaffOnionUpdate(input: {
     status = next;
   }
 
+  if (clearing && status === 'active' && !statusProvided) {
+    status = 'pending_manual';
+  }
+
   if (status === 'active' && !isOnionHostname(onionHostname)) {
     return { ok: false, error: 'Record a valid .onion hostname before marking this request active.' };
   }
 
   const currentHostname = sanitizeRecordedHostname(input.currentHostname);
   const currentStatus = inventoryStatus(input.currentStatus);
+  const hostnameCleared = clearing && Boolean(currentHostname);
   return {
     ok: true,
     status,
     onionHostname,
-    hostnameChanged: hostnameProvided && onionHostname !== currentHostname,
+    hostnameChanged: (hostnameProvided || clearing) && onionHostname !== currentHostname,
+    hostnameCleared,
     statusChanged: status !== currentStatus,
   };
 }

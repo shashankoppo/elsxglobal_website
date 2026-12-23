@@ -31,6 +31,7 @@ function relatedType(event: MailEventId): string {
   if (event.startsWith('ticket_')) return 'ticket'
   if (event === 'contact_lead') return 'lead'
   if (event === 'credentials_delivered' || event === 'renewal_reminder') return 'service'
+  if (event === 'onion_request_update') return 'onion'
   if (event === 'invoice_issued') return 'invoice'
   if (event === 'offer_notice') return 'offer'
   if (event === 'deal_room_invite' || event === 'org_invite') return 'invite'
@@ -39,7 +40,7 @@ function relatedType(event: MailEventId): string {
 
 function relatedId(event: MailEventId, payload: MailEventPayload): string | null {
   if (event.startsWith('ticket_')) return payload.ticketId || null
-  if (event === 'credentials_delivered' || event === 'renewal_reminder') {
+  if (event === 'credentials_delivered' || event === 'renewal_reminder' || event === 'onion_request_update') {
     return payload.serviceId || null
   }
   if (event === 'invoice_issued') return payload.invoiceId || payload.orderId || null
@@ -50,6 +51,10 @@ function relatedId(event: MailEventId, payload: MailEventPayload): string | null
 function idempotencyKey(event: MailEventId, payload: MailEventPayload, to: string): string {
   const rel = relatedId(event, payload) || payload.subject || payload.planName || 'none'
   const day = new Date().toISOString().slice(0, 13)
+  if (event === 'onion_request_update') {
+    const stamp = payload.hostname || payload.subject || 'update'
+    return `${event}:${to}:${rel}:${stamp}:${day}`.slice(0, 240)
+  }
   return `${event}:${to}:${rel}:${day}`.slice(0, 240)
 }
 

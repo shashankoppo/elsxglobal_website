@@ -111,11 +111,11 @@ const PRODUCT_CATEGORIES = [
         badge: 'Inventory',
       },
       {
-        title: 'VPS & Cloud VMs',
-        desc: 'Dedicated vCPU and NVMe storage with full root access, snapshot backups, and custom ISOs in Mumbai & global.',
+        title: 'VPS compute',
+        desc: 'Registry VPS SKUs with INR+GST checkout. Staff deliver credentials until a node adapter is assigned. The portal desk shows what was recorded.',
         href: '/vaulthost/vps',
         icon: Monitor,
-        badge: 'KVM Slices',
+        badge: 'Catalog SKU',
       },
       {
         title: 'VaultCron',

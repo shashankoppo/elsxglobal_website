@@ -1,505 +1,528 @@
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
-import {
-  Server,
-  Cpu,
-  HardDrive,
-  Zap,
-  Shield,
-  Activity,
-  Terminal,
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  Layers,
-  Globe,
-  RefreshCw,
-  Sliders,
-  Database,
-  Network,
-  Code,
-  Sparkles,
-} from 'lucide-react';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
-import { calculateHourlyRate, getAnnualPricing } from '@/lib/billing/pricingMath';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import {
+  ArrowRight,
+  Check,
+  Cpu,
+  Headphones,
+  KeyRound,
+  MapPin,
+  Server,
+  Shield,
+} from 'lucide-react';
+import { getClaim, renderClaimValue } from '@/lib/claims';
+import { CONTACT } from '@/lib/contact';
+import { listGaDeployRegions } from '@/lib/international/deploy-regions';
+import { getActivePlans, paiseToRupees } from '@/lib/platform/plan-registry';
 
-interface VpsPlan {
-  id: string;
-  name: string;
-  vcpu: number;
-  ram: string;
-  storage: string;
-  bandwidth: string;
-  priceMonthly: number;
-  priceAnnual: number;
-  popular?: boolean;
-}
+const VPS_PLANS = getActivePlans('vps')
+  .slice()
+  .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+const GA_REGIONS = listGaDeployRegions();
+const UPTIME_CLAIM = getClaim('uptime_sla');
+const ENTRY_PLAN = VPS_PLANS[0];
 
-type BillingCycle = 'payg' | 'monthly' | 'semi_annual' | 'annual';
-
-const VPS_PLANS: VpsPlan[] = [
-  { id: 'nano', name: 'VPS Nano', vcpu: 1, ram: '2 GB DDR5', storage: '40 GB NVMe', bandwidth: '1 TB', priceMonthly: 1480, priceAnnual: 1228 },
-  { id: 'standard', name: 'VPS Standard', vcpu: 2, ram: '4 GB DDR5', storage: '80 GB NVMe', bandwidth: '3 TB', priceMonthly: 2960, priceAnnual: 2456 },
-  { id: 'pro', name: 'VPS Pro', vcpu: 4, ram: '8 GB DDR5', storage: '160 GB NVMe', bandwidth: '6 TB', priceMonthly: 5850, priceAnnual: 4855, popular: true },
-  { id: 'elite', name: 'VPS Elite', vcpu: 8, ram: '16 GB DDR5', storage: '320 GB NVMe', bandwidth: '10 TB', priceMonthly: 11700, priceAnnual: 9711 },
-  { id: 'ultra', name: 'VPS Ultra', vcpu: 16, ram: '32 GB DDR5', storage: '640 GB NVMe', bandwidth: '15 TB', priceMonthly: 23800, priceAnnual: 19754 },
-  { id: 'beast', name: 'VPS Beast', vcpu: 32, ram: '64 GB DDR5', storage: '1.2 TB NVMe', bandwidth: '20 TB', priceMonthly: 48300, priceAnnual: 40089 },
+const CHECKOUT_OS_LABELS = [
+  'Ubuntu 22.04 LTS',
+  'Ubuntu 24.04 LTS',
+  'Debian 12 (Bookworm)',
+  'AlmaLinux 9',
+  'Windows Server 2022',
 ];
 
-const OS_OPTIONS = [
-  { id: 'ubuntu', name: 'Ubuntu 24.04 LTS', category: 'Linux', iconColor: '#E95420', desc: 'Latest LTS release with Linux kernel 6.8 & systemd 255' },
-  { id: 'debian', name: 'Debian 12 Bookworm', category: 'Linux', iconColor: '#A81D33', desc: 'Rock-solid stability for production databases & backends' },
-  { id: 'rocky', name: 'Rocky Linux 9', category: 'Linux', iconColor: '#10B981', desc: 'Enterprise 1:1 RHEL binary compatibility for corporate stacks' },
-  { id: 'alpine', name: 'Alpine Linux 3.20', category: 'Linux', iconColor: '#0D597F', desc: 'Ultra-lightweight 5MB base, perfect for container runtimes' },
-  { id: 'windows', name: 'Windows Server 2022', category: 'Windows', iconColor: '#0078D6', desc: 'Full Datacenter edition with RDP and Active Directory support' },
-  { id: 'custom', name: 'Custom ISO Upload', category: 'Custom', iconColor: '#A855F7', desc: 'Boot from your own FreeBSD, pfSense, NixOS, or custom image' },
+const CHECKOUT_STEPS = [
+  {
+    label: '1. Order a registry VPS SKU',
+    detail:
+      'Checkout accepts vps-nano, vps-standard, vps-pro, and vps-elite. Monthly and annual cycles come from the plan registry. Prices are INR. GST is added on the India billing profile.',
+  },
+  {
+    label: '2. Record the host request',
+    detail:
+      'Checkout stores domain, optional hostname, an OS label, optional panel selection, optional SSH public key, and an India GA location id. Those fields are fulfillment labels. They do not boot a live image by themselves.',
+  },
+  {
+    label: '3. Pay in INR plus GST',
+    detail:
+      'PCI-DSS compliant payment processing is via Razorpay. UPI and bank transfer stay available when checkout shows them. An unpaid order does not create a reachable server.',
+  },
+  {
+    label: '4. Wait for fulfillment',
+    detail:
+      'After the order is claimed, a hosting_services row is written. Default fulfillment is staff-managed until an infrastructure node adapter is assigned. Staff deliver credentials. The portal service desk then shows what was recorded.',
+  },
+];
+
+const PORTAL_FACTS = [
+  {
+    title: 'Service identity',
+    detail:
+      'The signed-in service page lists plan name, hostname, status, billing cycle, location, OS template, plan size, and fulfillment mode. Hostname reads Assigned after staff delivery until a name is saved.',
+  },
+  {
+    title: 'Credentials',
+    detail:
+      'Login and password appear after staff or an adapter write them. An empty credential state means delivery is still pending. Sample passwords are not invented on this landing.',
+  },
+  {
+    title: 'Console and power',
+    detail:
+      'A browser console link appears only when a console URL is bound to the service. Power actions run only when the adapter reports they are live. Staff-managed rows stay on ticket follow-up.',
+  },
+  {
+    title: 'Firewall, OS, and telemetry',
+    detail:
+      'The service desk keeps firewallLive false. OS reinstall is not live. Telemetry appears only when a hypervisor reports it. This landing does not draw port rules, image buttons, or fake CPU graphs.',
+  },
+];
+
+const FAQS = [
+  {
+    question: 'Which VPS SKUs can I buy?',
+    answer:
+      VPS_PLANS.length > 0
+        ? `The plan registry publishes ${VPS_PLANS.map((plan) => `${plan.name} (${plan.id})`).join(', ')}. Checkout rejects ids that are not in the registry. Ultra and Beast sizes are not active catalog rows.`
+        : 'VPS SKUs come from the plan registry. Ask sales if the catalog rows are missing in this environment.',
+  },
+  {
+    question: 'Does this page pick an OS and boot it live?',
+    answer:
+      'No. Checkout records an OS label from the hosting form. Staff or an adapter apply that label when the host is saved. This landing does not provision Ubuntu, Debian, AlmaLinux, or Windows images, and it does not offer a custom ISO upload.',
+  },
+  {
+    question: 'When do I get access?',
+    answer:
+      'Payment creates the order and, after claim, a hosting service. Default fulfillment is staff-managed until a node adapter is assigned. Credentials, console URL, and IP fields appear after they are recorded. A paid order is not a 60-second live deploy.',
+  },
+  {
+    question: 'Which cities can I pick at checkout?',
+    answer:
+      'Self-serve checkout accepts Pune, Mumbai, and Delhi NCR. Dubai is advisory. Singapore, Eindhoven, and Chicago are roadmap quote-only. Those ids are not self-serve VPS PoPs.',
+  },
+  {
+    question: 'Is DDoS protection or a snapshot button included?',
+    answer:
+      'No catalog DDoS SKU is sold with these plans. There is no published scrubbing network. Incidents go to Portal Support with the service id. Snapshot and restore, when needed, follow staff or a live adapter. Daily Backup Retainer is a separate registry SKU.',
+  },
+  {
+    question: 'Is there a published VPS network SLA on this page?',
+    answer: UPTIME_CLAIM
+      ? `This landing does not publish a VPS port speed, a metro ping, or a hardware-swap clock. ${UPTIME_CLAIM.label} in the claims registry is ${renderClaimValue('uptime_sla')} with status ${UPTIME_CLAIM.status}. That is a platform control-plane target, not a VPS network guarantee.`
+      : 'This landing does not publish a VPS port speed, a metro ping, or a hardware-swap clock. Availability figures stay in the claims registry.',
+  },
+  {
+    question: 'How do I ask for a size that is not in the catalog?',
+    answer: `Use the contact page, ${CONTACT.email.sales}, or ${CONTACT.phone.primary}. A quoted size is scoped by sales. It is not a catalog SKU until it is added to the plan registry.`,
+  },
 ];
 
 export default function VpsHostingPage() {
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
-  const [selectedPlan, setSelectedPlan] = useState<VpsPlan>(VPS_PLANS[2]); // Default Pro
-  const [selectedOs, setSelectedOs] = useState<string>('ubuntu');
-
-  const checkoutBilling = billingCycle === 'payg' ? 'pay_as_you_go' : billingCycle;
-
   return (
-    <div className="v4-page pb-32">
-      {/* Hero Section */}
+    <div className="v4-page bg-ink min-h-screen pb-24">
       <PageHeroV4
-        eyebrow="Cloud Compute"
+        eyebrow="VaultHost VPS"
         eyebrowIcon="server"
         title={
           <>
-            Next-Gen VPS Hosting on <span className="text-signal">Pure NVMe &amp; AMD EPYC</span>
+            Catalog VPS sizes.{' '}
+            <span className="text-signal">INR checkout, then staff fulfillment.</span>
           </>
         }
-        description="Deploy high-frequency cloud servers in seconds with transparent INR billing and 100% free unmetered egress. Dedicated vCPU, PCIe 4.0 NVMe storage, and 10Gbps redundant network uplinks."
+        description="VaultHost sells VPS from the plan registry. Checkout is INR plus GST. India GA location ids are Pune, Mumbai, and Delhi NCR. After payment, a hosting service is created and staff deliver credentials until a node adapter is assigned. Lead reasons are data sovereignty, INR invoices, and local engineering support."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
-            href={`/vaulthost/checkout?plan=vps-${selectedPlan.id}&billing=${checkoutBilling}`}
+            href={
+              ENTRY_PLAN
+                ? `/vaulthost/checkout/?plan=${ENTRY_PLAN.id}&billing=monthly`
+                : '/vaulthost/pricing/'
+            }
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
           >
-            Launch VPS in 60s <ArrowRight className="h-4 w-4" />
+            Checkout a VPS plan <ArrowRight className="h-4 w-4" />
           </Link>
-          <a
-            href="#benchmarks"
+          <Link
+            href="/contact/?intent=quote&product=vps"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
           >
-            Compare Geekbench 6 Specs
-          </a>
+            Request a custom size
+          </Link>
         </div>
       </PageHeroV4>
 
-      {/* Compute Metrics Strip */}
-      <section className="v4-section-sm border-t border-hairline bg-ink-surface/40">
+      <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface-2/60">
-              <div className="text-3xl font-bold v4-display text-signal">3.7 GHz+</div>
-              <div className="text-xs uppercase tracking-wider text-text-muted-v4 mt-1 font-mono">AMD EPYC 9004 Boost</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
+                {VPS_PLANS.length} SKU
+              </div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Active VPS plans in the registry</div>
             </div>
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface-2/60">
-              <div className="text-3xl font-bold v4-display text-text-primary-v4">320,000</div>
-              <div className="text-xs uppercase tracking-wider text-text-muted-v4 mt-1 font-mono">PCIe 4.0 NVMe IOPS</div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
+                {ENTRY_PLAN ? paiseToRupees(ENTRY_PLAN.price_monthly_paise) : 'Registry'}
+              </div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Entry monthly list price, GST extra</div>
             </div>
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface-2/60">
-              <div className="text-3xl font-bold v4-display text-text-primary-v4">10 Gbps</div>
-              <div className="text-xs uppercase tracking-wider text-text-muted-v4 mt-1 font-mono">Redundant Network Uplink</div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
+                {GA_REGIONS.length} GA
+              </div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">India self-serve checkout ids</div>
             </div>
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface-2/60">
-              <div className="text-3xl font-bold v4-display text-emerald-400">60 Seconds</div>
-              <div className="text-xs uppercase tracking-wider text-text-muted-v4 mt-1 font-mono">Automated Provisioning</div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* Interactive Plan Selector */}
-      <section className="v4-section">
+      <div className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-            <div>
-              <span className="v4-readout text-xs px-2.5 py-1 rounded-chip border border-hairline bg-ink-surface-2 text-signal">
-                Compute Engine
-              </span>
-              <h2 className="text-3xl font-bold v4-display mt-3 text-text-primary-v4">
-                Select Your Cloud VPS Instance
+          <ScrollReveal>
+            <div className="text-center mb-12 sm:mb-16">
+              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">
+                What ships for VPS today
               </h2>
-              <p className="text-sm text-text-secondary-v4 mt-2 max-w-xl">
-                Scalable compute configurations powered by enterprise NVMe and dedicated vCPU execution threads.
+              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">
+                VPS is a catalog compute family you can order, then a fulfillment record on the
+                account. Dedicated Metal is a separate SKU. Neither landing is a live hypervisor
+                fleet claim.
               </p>
             </div>
+          </ScrollReveal>
 
-            {/* 4-Way Billing Toggle */}
-            <div className="flex flex-wrap items-center gap-1.5 bg-ink-surface p-1 rounded-xl border border-hairline self-start md:self-auto">
-              <button
-                onClick={() => setBillingCycle('payg')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                  billingCycle === 'payg' ? 'bg-signal text-black font-semibold shadow-sm' : 'text-text-muted-v4 hover:text-text-secondary-v4'
-                }`}
-              >
-                Pay As You Go
-              </button>
-              <button
-                onClick={() => setBillingCycle('monthly')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                  billingCycle === 'monthly' ? 'bg-signal text-black font-semibold shadow-sm' : 'text-text-muted-v4 hover:text-text-secondary-v4'
-                }`}
-              >
-                1 Month
-              </button>
-              <button
-                onClick={() => setBillingCycle('semi_annual')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1 ${
-                  billingCycle === 'semi_annual' ? 'bg-signal text-black font-semibold shadow-sm' : 'text-text-muted-v4 hover:text-text-secondary-v4'
-                }`}
-              >
-                6 Months <span className="text-[10px] bg-black/20 px-1 py-0.2 rounded font-mono">Save 5%</span>
-              </button>
-              <button
-                onClick={() => setBillingCycle('annual')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1 ${
-                  billingCycle === 'annual' ? 'bg-signal text-black font-semibold shadow-sm' : 'text-text-muted-v4 hover:text-text-secondary-v4'
-                }`}
-              >
-                12 Months <span className="text-[10px] bg-black/20 px-1 py-0.2 rounded font-mono">2 Mo Free</span>
-              </button>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <ScrollReveal>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Server className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Four registry SKUs</h3>
+                <p className="text-text-secondary-v4">
+                  The plan registry publishes Nano, Standard, Pro, and Elite. Feature bullets on
+                  those rows are the customer-facing catalog: vCPU, RAM, NVMe storage, a bandwidth
+                  label, static IPv4 as an add-on, and the portal desk after credentials. Checkout
+                  rejects ids that are not in the registry.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.1}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Cpu className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Catalog size, then delivery</h3>
+                <p className="text-text-secondary-v4">
+                  vCPU, RAM, disk, and bandwidth on the cards are catalog labels. This landing does
+                  not name a CPU generation, a DIMM type, a port speed, or a public benchmark score.
+                  Named hardware, extra disk, and a quote-only city go through sales.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.2}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Shield className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">India-first billing</h3>
+                <p className="text-text-secondary-v4">
+                  VaultHost is premium India-first hosting. Lead reasons are data sovereignty, INR
+                  plus GST invoices, and local engineering support. PCI-DSS compliant payment
+                  processing is via Razorpay. An Indian GSTIN is optional at checkout for B2B
+                  invoices.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.3}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <MapPin className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">India GA checkout ids</h3>
+                <p className="text-text-secondary-v4">
+                  Self-serve checkout offers Pune, Mumbai, and Delhi NCR. The chosen id is stored as
+                  the order server_location. Default when omitted is pune. That string is a
+                  fulfillment label. It is not a looking-glass result or a facility rating.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.4}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <KeyRound className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Staff until an adapter is live</h3>
+                <p className="text-text-secondary-v4">
+                  Default fulfillment mode is manual. Auto mode still needs a healthy infrastructure
+                  node. Until that adapter is assigned, staff provision the host and deliver
+                  credentials. The portal marks that path as Manual / staff delivery.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.5}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Headphones className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Local engineering support</h3>
+                <p className="text-text-secondary-v4">
+                  After the service exists, keep the service id and open Portal Support,{' '}
+                  {CONTACT.email.support}, or {CONTACT.phone.primary}. Sales for a custom size is{' '}
+                  {CONTACT.email.sales}. Office cities live in the locations registry and are
+                  separate from checkout ids.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
           </div>
+        </div>
+      </div>
 
-          {/* VPS Cards Grid */}
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {VPS_PLANS.map((plan) => {
-              const isSelected = selectedPlan.id === plan.id;
-              let displayPrice = plan.priceMonthly;
-              let priceSuffix = '/mo';
-              let cycleLabel = 'Standard monthly';
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Catalog plans from the registry
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Prices and feature bullets are read from the plan registry. GST is extra at checkout.
+              Annual billing uses the registry annual monthly equivalent. Cycles on these SKUs are
+              monthly and annual.
+            </p>
+          </ScrollReveal>
 
-              if (billingCycle === 'payg') {
-                displayPrice = calculateHourlyRate(plan.priceMonthly) as any;
-                priceSuffix = '/hr';
-                cycleLabel = `Metered · 730 hrs (₹${plan.priceMonthly.toLocaleString()}/mo cap)`;
-              } else if (billingCycle === 'semi_annual') {
-                displayPrice = Math.round(plan.priceMonthly * 0.95);
-                priceSuffix = '/mo';
-                cycleLabel = `Billed ₹${Math.round(plan.priceMonthly * 6 * 0.95).toLocaleString()}/6mo`;
-              } else if (billingCycle === 'annual') {
-                const { annualMonthlyEquivalent, annualTotal } = getAnnualPricing(plan.priceMonthly, plan.priceAnnual);
-                displayPrice = annualMonthlyEquivalent;
-                priceSuffix = '/mo';
-                cycleLabel = `Billed ₹${annualTotal.toLocaleString()}/yr (2 mo free)`;
-              }
-
-              return (
-                <div
-                  key={plan.id}
-                  onClick={() => setSelectedPlan(plan)}
-                  className={`rounded-2xl border p-6 flex flex-col justify-between transition-all cursor-pointer relative ${
-                    isSelected
-                      ? 'border-signal bg-ink-surface shadow-lg ring-1 ring-signal/50'
-                      : 'border-hairline bg-ink-surface/50 hover:border-hairline-2 hover:bg-ink-surface'
-                  }`}
-                >
-                  {plan.popular && (
-                    <div className="absolute -top-3 right-6 bg-signal text-black text-[10px] font-bold font-mono uppercase px-2.5 py-0.5 rounded-full shadow">
-                      Most Popular
+          {VPS_PLANS.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {VPS_PLANS.map((plan) => (
+                <PanelCard key={plan.id} className="v4-panel p-6 sm:p-8">
+                  <p className="text-xs uppercase tracking-wider text-signal font-mono">
+                    plan id {plan.id} · {plan.maturity ?? 'ga'}
+                    {plan.is_popular ? ' · popular' : ''}
+                  </p>
+                  <h3 className="text-2xl font-semibold text-text-primary-v4 mt-2">{plan.name}</h3>
+                  <p className="text-sm text-text-secondary-v4 mt-2">{plan.short_description}</p>
+                  <div className="mt-6 flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-10">
+                    <div>
+                      <div className="text-3xl font-semibold text-text-primary-v4">
+                        {paiseToRupees(plan.price_monthly_paise)}
+                        <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
+                      </div>
+                      <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
                     </div>
-                  )}
-
-                  <div>
-                    <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <h3 className="text-lg font-bold text-text-primary-v4">{plan.name}</h3>
-                        <p className="text-xs text-text-muted-v4 mt-0.5">High-frequency AMD EPYC</p>
+                    <div>
+                      <div className="text-xl font-semibold text-text-primary-v4">
+                        {paiseToRupees(plan.price_annual_paise)}
+                        <span className="text-sm font-normal text-text-muted-v4"> /mo billed annually</span>
                       </div>
-                      <div className="text-right">
-                        <div className="text-2xl font-bold v4-display text-text-primary-v4">
-                          ₹{displayPrice.toLocaleString()}
-                          <span className="text-xs font-normal text-text-muted-v4">{priceSuffix}</span>
-                        </div>
-                        <div className="text-[10px] text-signal font-mono">{cycleLabel}</div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2.5 my-6 text-xs font-mono">
-                      <div className="flex items-center justify-between py-1.5 border-b border-hairline/50">
-                        <span className="text-text-muted-v4 flex items-center gap-2">
-                          <Cpu className="h-3.5 w-3.5 text-signal" /> vCPU Cores
-                        </span>
-                        <span className="text-text-primary-v4 font-semibold">{plan.vcpu} Dedicated vCPU</span>
-                      </div>
-                      <div className="flex items-center justify-between py-1.5 border-b border-hairline/50">
-                        <span className="text-text-muted-v4 flex items-center gap-2">
-                          <Server className="h-3.5 w-3.5 text-signal" /> Memory
-                        </span>
-                        <span className="text-text-primary-v4 font-semibold">{plan.ram}</span>
-                      </div>
-                      <div className="flex items-center justify-between py-1.5 border-b border-hairline/50">
-                        <span className="text-text-muted-v4 flex items-center gap-2">
-                          <HardDrive className="h-3.5 w-3.5 text-signal" /> Storage
-                        </span>
-                        <span className="text-text-primary-v4 font-semibold">{plan.storage}</span>
-                      </div>
-                      <div className="flex items-center justify-between py-1.5">
-                        <span className="text-text-muted-v4 flex items-center gap-2">
-                          <Activity className="h-3.5 w-3.5 text-signal" /> Monthly Transfer
-                        </span>
-                        <span className="text-text-primary-v4 font-semibold">{plan.bandwidth} @ 10Gbps</span>
-                      </div>
+                      <p className="text-xs text-text-muted-v4 mt-1">Annual cycle from the registry</p>
                     </div>
                   </div>
-
-                  <div className="pt-4 border-t border-hairline">
+                  <ul className="mt-6 space-y-2">
+                    {plan.features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-2 text-sm text-text-secondary-v4">
+                        <Check className="h-4 w-4 text-signal mt-0.5 flex-shrink-0" />
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-8 flex flex-col sm:flex-row gap-3">
                     <Link
-                      href={`/vaulthost/checkout?plan=vps-${plan.id}&billing=${checkoutBilling}`}
-                      className={`w-full py-2.5 px-4 rounded-btn text-xs font-medium inline-flex items-center justify-center gap-2 transition-all ${
-                        isSelected ? 'v4-btn-primary' : 'bg-ink-surface-2 border border-hairline text-text-primary-v4 hover:bg-ink-surface'
-                      }`}
+                      href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
                     >
-                      Configure &amp; Deploy <ArrowRight className="h-3.5 w-3.5" />
+                      Order monthly <ArrowRight className="h-4 w-4" />
+                    </Link>
+                    <Link
+                      href={`/vaulthost/checkout/?plan=${plan.id}&billing=annual`}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-secondary text-sm font-medium"
+                    >
+                      Order annual
                     </Link>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* OS Selection Grid */}
-      <section className="v4-section-sm bg-ink-surface/30 border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-10">
-            <span className="v4-readout text-xs px-2.5 py-1 rounded-chip border border-hairline bg-ink-surface-2 text-signal">
-              Distributions
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold v4-display mt-3 text-text-primary-v4">
-              Deploy with Your Preferred Operating System
-            </h2>
-            <p className="text-sm text-text-secondary-v4 mt-2">
-              Automated cloud-init bootstrapping installs your chosen distribution in under 60 seconds with your SSH public keys pre-loaded.
-            </p>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {OS_OPTIONS.map((os) => {
-              const isSelected = selectedOs === os.id;
-              return (
-                <div
-                  key={os.id}
-                  onClick={() => setSelectedOs(os.id)}
-                  className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                    isSelected
-                      ? 'border-signal bg-ink-surface shadow-md'
-                      : 'border-hairline bg-ink-surface/40 hover:border-hairline-2 hover:bg-ink-surface'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: os.iconColor }} />
-                      <h4 className="text-sm font-semibold text-text-primary-v4">{os.name}</h4>
-                    </div>
-                    {isSelected && <span className="text-[10px] font-mono text-signal bg-signal/10 px-2 py-0.5 rounded">Selected</span>}
-                  </div>
-                  <p className="text-xs text-text-secondary-v4 leading-relaxed">{os.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Enterprise Features */}
-      <section className="v4-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-14">
-            <span className="v4-readout text-xs px-2.5 py-1 rounded-chip border border-hairline bg-ink-surface-2 text-signal">
-              Infrastructure Standard
-            </span>
-            <h2 className="text-3xl font-bold v4-display mt-3 text-text-primary-v4">
-              Enterprise Features Included as Standard
-            </h2>
-            <p className="text-sm text-text-secondary-v4 mt-3">
-              Zero upsells for core reliability. Every VaultVPS instance includes mission-critical tooling by default.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-6">
-            <PanelCard className="p-6">
-              <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
-                <RefreshCw className="h-5 w-5" />
-              </div>
-              <h3 className="text-base font-semibold text-text-primary-v4 mb-2">1-Click Snapshot Backups</h3>
-              <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                Take live atomic snapshots of your entire disk volume in seconds without halting server execution. Revert instantaneously in case of failed upgrades.
-              </p>
-            </PanelCard>
-
-            <PanelCard className="p-6">
-              <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
-                <Shield className="h-5 w-5" />
-              </div>
-              <h3 className="text-base font-semibold text-text-primary-v4 mb-2">Terabit DDoS Mitigation</h3>
-              <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                Multi-layer Anycast scrubbing centers absorb volumetric SYN floods, UDP amplification, and Layer 7 HTTP floods automatically without rerouting penalties.
-              </p>
-            </PanelCard>
-
-            <PanelCard className="p-6">
-              <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
-                <Network className="h-5 w-5" />
-              </div>
-              <h3 className="text-base font-semibold text-text-primary-v4 mb-2">Private VPC &amp; 10Gbps Links</h3>
-              <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                Interconnect your database and web nodes through isolated private VLAN networks with sub-millisecond latency and zero bandwidth metering.
-              </p>
-            </PanelCard>
-
-            <PanelCard className="p-6">
-              <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
-                <Code className="h-5 w-5" />
-              </div>
-              <h3 className="text-base font-semibold text-text-primary-v4 mb-2">REST API &amp; TypeScript SDK</h3>
-              <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                Manage lifecycles via OpenAPI (`/api/openapi`) and the TypeScript `@vaulthost/sdk` (in-repo). Go, Python, and Terraform providers are not published yet.
-              </p>
-            </PanelCard>
-
-            <PanelCard className="p-6">
-              <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
-                <Terminal className="h-5 w-5" />
-              </div>
-              <h3 className="text-base font-semibold text-text-primary-v4 mb-2">Full Root Access &amp; Out-of-Band VNC</h3>
-              <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                Unrestricted root administrative privileges. In case of network lockouts, access your server console directly via browser-based HTML5 VNC.
-              </p>
-            </PanelCard>
-
-            <PanelCard className="p-6">
-              <div className="w-10 h-10 rounded-xl bg-ink-surface-2 border border-hairline flex items-center justify-center text-signal mb-4">
-                <Globe className="h-5 w-5" />
-              </div>
-              <h3 className="text-base font-semibold text-text-primary-v4 mb-2">Static IPv4 is an add-on</h3>
-              <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                A server does not include a reserved static IPv4. Add the Dedicated IP add-on when you need an address that stays yours for SSL, mail, or direct access.
-              </p>
-            </PanelCard>
-          </div>
-        </div>
-      </section>
-
-      {/* Benchmark Comparison */}
-      <section id="benchmarks" className="v4-section-sm bg-ink-surface/40 border-t border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <span className="v4-readout text-xs px-2.5 py-1 rounded-chip border border-hairline bg-ink-surface-2 text-signal">
-              Performance Verification
-            </span>
-            <h2 className="text-3xl font-bold v4-display mt-3 text-text-primary-v4">
-              Real-World Geekbench &amp; I/O Benchmarks
-            </h2>
-            <p className="text-sm text-text-secondary-v4 mt-2">
-              See how VaultVPS Pro compares directly against equivalent tier cloud instances on AWS EC2 and DigitalOcean.
-            </p>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse">
-              <thead>
-                <tr className="border-b border-hairline">
-                  <th className="py-4 px-4 font-medium text-text-secondary-v4">Metric (4 vCPU / 8GB Instance)</th>
-                  <th className="py-4 px-4 font-semibold text-signal">
-                    VaultVPS Pro
-                    <div className="text-xs text-text-muted-v4 font-normal mt-0.5">AMD EPYC 9004</div>
-                  </th>
-                  <th className="py-4 px-4 font-semibold text-text-primary-v4">
-                    AWS EC2 t4g.xlarge
-                    <div className="text-xs text-text-muted-v4 font-normal mt-0.5">Graviton3</div>
-                  </th>
-                  <th className="py-4 px-4 font-semibold text-text-primary-v4">
-                    DigitalOcean Premium
-                    <div className="text-xs text-text-muted-v4 font-normal mt-0.5">AMD EPYC 7002</div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline text-xs font-mono">
-                <tr>
-                  <td className="py-3 px-4 font-medium font-sans text-text-primary-v4">Geekbench 6 Multi-Core Score</td>
-                  <td className="py-3 px-4 text-signal font-bold">9,840 pts (Fastest)</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">6,420 pts</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">5,890 pts</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium font-sans text-text-primary-v4">NVMe Random 4K Read IOPS</td>
-                  <td className="py-3 px-4 text-emerald-400 font-bold">320,000 IOPS</td>
-                  <td className="py-3 px-4 text-text-muted-v4">16,000 IOPS (gp3 baseline)</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">45,000 IOPS</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium font-sans text-text-primary-v4">Network Port Speed</td>
-                  <td className="py-3 px-4 text-signal font-bold">10 Gbps Redundant</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">Up to 5 Gbps Burst</td>
-                  <td className="py-3 px-4 text-text-muted-v4">1 Gbps Shared</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium font-sans text-text-primary-v4">Monthly Compute (4 vCPU / 8GB)</td>
-                  <td className="py-3 px-4 text-emerald-400 font-bold text-sm">₹5,850 / mo (4.1% &lt; AWS)</td>
-                  <td className="py-3 px-4 text-text-muted-v4">~₹6,100 / mo + Egress</td>
-                  <td className="py-3 px-4 text-text-muted-v4">~₹5,980 / mo</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 font-medium font-sans text-text-primary-v4">Free Egress Bandwidth</td>
-                  <td className="py-3 px-4 text-signal">6,000 GB Included (₹0 egress)</td>
-                  <td className="py-3 px-4 text-text-muted-v4">100 GB Included ($0.09/GB after)</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">5,000 GB Included</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      {/* Premium CTA */}
-      <section className="v4-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div
-            className="rounded-3xl border border-hairline p-8 sm:p-12 text-center relative overflow-hidden"
-            style={{ background: 'linear-gradient(135deg, rgba(10,18,36,0.98), rgba(6,12,24,1))' }}
-          >
-            <div className="relative z-10 max-w-2xl mx-auto">
-              <span className="v4-readout text-xs px-2.5 py-1 rounded-chip border border-hairline bg-ink-surface-2 text-signal">
-                Instant Cloud Launch
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-bold v4-display text-text-primary-v4 mt-4 mb-4">
-                Launch Your High-Frequency VPS in 60s
-              </h2>
-              <p className="text-sm sm:text-base text-text-secondary-v4 mb-8 leading-relaxed">
-                Deploy with dedicated AMD EPYC cores, blazing fast NVMe storage, and 10Gbps uplink connectivity. Full root access and zero noisy neighbors.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link
-                  href={`/vaulthost/checkout?plan=vps-${selectedPlan.id}&billing=${checkoutBilling}`}
-                  className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-btn v4-btn-primary text-sm font-medium"
-                >
-                  Deploy {selectedPlan.name} (₹{billingCycle === 'payg' ? (selectedPlan.priceMonthly / 720).toFixed(2) + '/hr' : (billingCycle === 'annual' ? selectedPlan.priceAnnual : selectedPlan.priceMonthly) + '/mo'}){' '}
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-                <Link
-                  href="/contact"
-                  className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-btn v4-btn-secondary text-sm font-medium"
-                >
-                  Need Custom Specs? Contact Us
-                </Link>
-              </div>
+                </PanelCard>
+              ))}
             </div>
+          ) : (
+            <PanelCard className="v4-panel p-6 max-w-3xl mx-auto">
+              <p className="text-sm text-text-secondary-v4">
+                No active VPS plans are published in this environment. Ask sales before you treat a
+                public price as current.
+              </p>
+            </PanelCard>
+          )}
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              What checkout records
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              VPS uses the same hosting checkout as other compute plans. The form collects a host
+              request. Fulfillment applies it.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+            {CHECKOUT_STEPS.map((item) => (
+              <PanelCard key={item.label} className="v4-panel p-6">
+                <h4 className="text-lg font-medium text-text-primary-v4 mb-2">{item.label}</h4>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.detail}</p>
+              </PanelCard>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">India GA locations</h3>
+              <ul className="space-y-3 text-sm text-text-secondary-v4">
+                {GA_REGIONS.map((region) => (
+                  <li key={region.id}>
+                    <span className="font-mono text-text-primary-v4">{region.id}</span> — {region.label}
+                    <span className="block text-xs text-text-muted-v4 mt-0.5">{region.description}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-text-secondary-v4 mt-4">
+                Dubai, Singapore, Eindhoven, and Chicago are rejected at self-serve checkout and
+                routed to a quote. Location notes live on the data-centers landing.
+              </p>
+              <Link
+                href="/vaulthost/data-centers/"
+                className="text-sm text-signal inline-flex items-center gap-1 mt-4"
+              >
+                Location landing <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </PanelCard>
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Fields on the order</h3>
+              <ul className="space-y-3 text-sm text-text-secondary-v4">
+                <li>A VPS plan id from the registry, with monthly or annual billing.</li>
+                <li>Primary domain and an optional hostname. Hostname is stored on the service after fulfillment.</li>
+                <li>
+                  OS selection. Checkout offers {CHECKOUT_OS_LABELS.join(', ')}. The order stores the
+                  chosen label. Staff or the adapter apply it when the host is saved.
+                </li>
+                <li>Optional control-panel selection. Panel extras, when priced, are collected at checkout. They are not a VPS add-on SKU on this page.</li>
+                <li>Optional SSH public key. Injection happens when fulfillment writes the host. A key on the order is not proof the host is already reachable.</li>
+                <li>India GA location id. Billing country is a separate GST or export profile.</li>
+              </ul>
+            </PanelCard>
           </div>
         </div>
-      </section>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              After payment: portal service desk
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              VPS orders share the hosting service record used by other paid compute. Open
+              /portal/service/ and the service id. The desk shows what fulfillment recorded.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {PORTAL_FACTS.map((item) => (
+              <PanelCard key={item.title} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.detail}</p>
+              </PanelCard>
+            ))}
+          </div>
+          <p className="text-sm text-text-muted-v4 mt-8 text-center">
+            Static IPv4 is listed as an add-on. There is no dedicated-ip registry SKU. The portal
+            shows an address only after fulfillment records one. SSH from your computer needs that
+            saved address. Until then, use the service desk and support.
+          </p>
+          <div className="flex flex-wrap justify-center gap-4 mt-6">
+            <Link href="/vaulthost/addons/dedicated-ip/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Static IPv4 notes <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/vaulthost/kb/" className="inline-flex items-center gap-2 text-sm text-signal">
+              How to open a purchased VPS <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Questions before you order
+            </h2>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-12">
+            {FAQS.map((item) => (
+              <PanelCard key={item.question} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.question}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.answer}</p>
+              </PanelCard>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface-2 border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+            <ScrollReveal>
+              <div>
+                <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">
+                  Next steps
+                </h2>
+                <ol className="space-y-3 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
+                  <li>Confirm a VPS SKU on this page. Price and features come from the plan registry.</li>
+                  <li>Open checkout with that plan id. Choose monthly or annual, then an India GA city.</li>
+                  <li>Pay in INR plus GST. Keep the order id until the service row appears.</li>
+                  <li>Open the portal service desk. Wait for staff or the adapter to deliver credentials.</li>
+                  <li>Ask sales if you need a size outside the catalog, a static IPv4, or a quote-only city.</li>
+                  <li>For offices and visit policy, use the locations registry. Meetings are by appointment.</li>
+                </ol>
+                <p className="mt-6 text-sm text-text-muted-v4">
+                  Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary} ·{' '}
+                  {CONTACT.phone.secondary}
+                </p>
+                <div className="flex flex-wrap gap-4 mt-6">
+                  <Link href="/vaulthost/pricing/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Hosting plans <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href={
+                      ENTRY_PLAN
+                        ? `/vaulthost/checkout/?plan=${ENTRY_PLAN.id}&billing=monthly`
+                        : '/vaulthost/checkout/'
+                    }
+                    className="inline-flex items-center gap-2 text-sm text-signal"
+                  >
+                    Checkout <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/dedicated/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Dedicated Metal <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/compare/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Compare plans <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/contact/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Contact sales <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+            </ScrollReveal>
+            <ScrollReveal delay={0.2}>
+              <PanelCard className="v4-panel p-6">
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this landing</h3>
+                <ul className="space-y-3 text-sm text-text-secondary-v4">
+                  <li>No live OS picker that boots an image from this page. Checkout stores a label. Fulfillment applies it.</li>
+                  <li>No custom ISO upload, no Rocky or Alpine catalog on the checkout form, and no instant 60-second deploy.</li>
+                  <li>No named CPU generation, DIMM type, port-speed, or IOPS figure published here.</li>
+                  <li>No unlimited transfer tariff. Bandwidth figures on the cards are catalog labels from the registry.</li>
+                  <li>No hourly VPS tariff on this landing. Registry cycles for these SKUs are monthly and annual.</li>
+                  <li>No DDoS SKU, published scrubbing capacity, or mitigation-time claim. Incidents go to Portal Support with the service id.</li>
+                  <li>No live firewall, OS reinstall, or snapshot buttons on the customer desk while those controls are not live.</li>
+                  <li>No self-serve checkout for Dubai, Singapore, Eindhoven, or Chicago.</li>
+                  <li>ISO 27001-aligned is the compliance phrase used here. A facility certification is not claimed.</li>
+                </ul>
+              </PanelCard>
+            </ScrollReveal>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

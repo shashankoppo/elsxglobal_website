@@ -349,10 +349,10 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting('/vaulthost', 'VaultHost Cloud Platform', 'Premium India-first hosting and cloud control plane with INR+GST billing.', 'platform'),
   seoExisting(
     '/vaulthost/vps',
-    'VPS Hosting India — KVM VPS with INR billing',
-    'KVM VPS on VaultHost with root access, NVMe storage, portal credentials after fulfillment, and INR+GST checkout.',
+    'VPS catalog — INR+GST checkout, staff fulfillment',
+    'VaultHost VPS SKUs from the plan registry. INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Portal service desk after credentials are recorded.',
     'compute',
-    { keywords: ['VPS hosting India', 'KVM VPS India', 'NVMe VPS', 'managed VPS INR', 'Linux VPS hosting'] }
+    { keywords: ['VPS hosting India', 'VaultHost VPS', 'INR VPS checkout', 'managed VPS India', 'VPS portal credentials'] }
   ),
   seoExisting(
     '/vaulthost/shared',

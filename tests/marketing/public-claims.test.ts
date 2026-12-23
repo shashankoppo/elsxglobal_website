@@ -33,6 +33,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/compare/page.tsx',
   'app/(vaulthost)/vaulthost/compare/compare-client.tsx',
   'app/(vaulthost)/vaulthost/dedicated/page.tsx',
+  'app/(vaulthost)/vaulthost/vps/page.tsx',
 ];
 
 const FORBIDDEN = [
@@ -152,5 +153,27 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/4-Hour Hardware/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/Dedicated Metal from the plan registry/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/dedicated sells Dedicated Metal/i);
+  });
+
+  it('describes VPS as registry SKUs with staff fulfillment, not a live hyperscaler fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/vps/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/vps-nano/);
+    expect(source).toMatch(/staff-managed/i);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/firewallLive/);
+    expect(source).not.toMatch(/Terabit/i);
+    expect(source).not.toMatch(/4\.1%/);
+    expect(source).not.toMatch(/AWS/i);
+    expect(source).not.toMatch(/DigitalOcean/i);
+    expect(source).not.toMatch(/Launch VPS in 60s/i);
+    expect(source).not.toMatch(/unmetered egress/i);
+    expect(source).not.toMatch(/AMD EPYC/i);
+    expect(source).not.toMatch(/10 Gbps/i);
+    expect(source).not.toMatch(/Geekbench/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost VPS SKUs from the plan registry/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vps sells vps-nano/i);
+    expect(read('lib/platform/plan-registry.ts')).not.toMatch(/DDoS Protection \+ Snapshots/);
   });
 });

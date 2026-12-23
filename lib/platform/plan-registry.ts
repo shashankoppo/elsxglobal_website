@@ -288,7 +288,7 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // VPS (Enterprise KVM Compute — AMD EPYC)
+  // VPS — catalog sizes. CPU generation, DDoS, and live snapshots are not claimed.
   // ═══════════════════════════════════════════════════════════════════════════
   {
     id: 'vps-nano',
@@ -297,8 +297,8 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'vps',
     price_monthly_paise: 148000,
     price_annual_paise:  122800,
-    features: ['1 vCPU (AMD EPYC)', '2 GB DDR5 RAM', '40 GB NVMe Storage', '1 TB Bandwidth', 'Static IPv4 is an add-on', 'Full Root Access'],
-    short_description: 'Entry-level KVM VPS on AMD EPYC for dev workloads.',
+    features: ['1 vCPU', '2 GB RAM', '40 GB NVMe Storage', '1 TB Bandwidth', 'Static IPv4 is an add-on', 'Portal desk after credentials'],
+    short_description: 'Entry VPS catalog size. INR+GST checkout. Staff deliver credentials until a node adapter is assigned.',
     is_active: true, is_popular: false, sort_order: 10, maturity: 'ga',
   },
   {
@@ -308,8 +308,8 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'vps',
     price_monthly_paise: 296000,
     price_annual_paise:  245600,
-    features: ['2 vCPU (AMD EPYC)', '4 GB DDR5 RAM', '80 GB NVMe Storage', '3 TB Bandwidth', 'Static IPv4 is an add-on', 'Free Automated Backups'],
-    short_description: 'Balanced cloud compute for production apps and APIs.',
+    features: ['2 vCPU', '4 GB RAM', '80 GB NVMe Storage', '3 TB Bandwidth', 'Static IPv4 is an add-on', 'Portal desk after credentials'],
+    short_description: 'Balanced VPS catalog size for apps and APIs. Daily backups are a separate SKU.',
     is_active: true, is_popular: true, sort_order: 20, maturity: 'ga',
   },
   {
@@ -319,8 +319,8 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'vps',
     price_monthly_paise: 585000,
     price_annual_paise:  485500,
-    features: ['4 vCPU (AMD EPYC)', '8 GB DDR5 RAM', '160 GB NVMe Storage', '6 TB Bandwidth', 'Static IPv4 is an add-on', 'DDoS Protection + Snapshots'],
-    short_description: 'High-frequency compute for databases and high-traffic sites.',
+    features: ['4 vCPU', '8 GB RAM', '160 GB NVMe Storage', '6 TB Bandwidth', 'Static IPv4 is an add-on', 'Portal desk after credentials'],
+    short_description: 'Larger VPS catalog size for databases and busy sites. No DDoS SKU on this plan.',
     is_active: true, is_popular: false, sort_order: 30, maturity: 'ga',
   },
   {
@@ -330,8 +330,8 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'vps',
     price_monthly_paise: 1170000,
     price_annual_paise:  971100,
-    features: ['8 vCPU (AMD EPYC 9004)', '16 GB DDR5 RAM', '320 GB NVMe Storage', '10 TB Bandwidth', 'Static IPv4 is an add-on', '24/7 Priority Support'],
-    short_description: 'Dedicated vCPU guarantees on EPYC 9004 for heavy workloads.',
+    features: ['8 vCPU', '16 GB RAM', '320 GB NVMe Storage', '10 TB Bandwidth', 'Static IPv4 is an add-on', 'Local engineering support'],
+    short_description: 'Largest published VPS catalog size. Support is local engineering, not a 24/7 clock.',
     is_active: true, is_popular: false, sort_order: 40, maturity: 'ga',
   },
 

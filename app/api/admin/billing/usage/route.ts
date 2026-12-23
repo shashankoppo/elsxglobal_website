@@ -40,20 +40,8 @@ export async function GET(request: Request) {
     const { data: records, error } = await query;
 
     if (error) {
-      console.warn('Error querying usage_records:', error.message);
-      // Return empty aggregated structure rather than crashing
-      return NextResponse.json({
-        success: true,
-        period,
-        startDate,
-        endDate,
-        records: [],
-        aggregated: {
-          totalAmountPaise: 0,
-          totalRecords: 0,
-          byProduct: {},
-        },
-      });
+      console.warn('Error querying usage_records');
+      return NextResponse.json({ error: 'Unable to load usage' }, { status: 503 });
     }
 
     const rows = records || [];
@@ -90,9 +78,9 @@ export async function GET(request: Request) {
         byProduct,
       },
     });
-  } catch (err: any) {
-    console.error('Usage metering GET error:', err);
-    return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });
+  } catch {
+    console.error('Usage metering GET error');
+    return NextResponse.json({ error: 'Unable to load usage' }, { status: 500 });
   }
 }
 

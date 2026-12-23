@@ -1604,23 +1604,41 @@ export async function POST(request: Request) {
 
     if (action === 'list-usage-summary') {
       const limit = Math.min(Number(payload.limit || 100), 500);
-      const { data: rows, error: usageErr } = await supabaseAdmin
+      const days = Math.min(Math.max(Number(payload.days || 30), 1), 90);
+      const productType = typeof payload.productType === 'string' ? payload.productType.trim() : '';
+      const search = typeof payload.q === 'string' ? payload.q.trim().slice(0, 80).toLowerCase() : '';
+      const since = new Date();
+      since.setUTCDate(since.getUTCDate() - days);
+      let usageQuery = supabaseAdmin
         .from('usage_records')
         .select(
           'id, user_id, product_type, quantity, unit, unit_price_paise, amount_paise, invoiced, billing_period_start, created_at'
         )
+        .gte('created_at', since.toISOString())
         .order('created_at', { ascending: false })
         .limit(limit);
+      if (productType && productType !== 'all' && /^[a-z0-9_]{1,40}$/i.test(productType)) {
+        usageQuery = usageQuery.eq('product_type', productType);
+      }
+      const { data: rows, error: usageErr } = await usageQuery;
       if (usageErr) {
         return NextResponse.json({ error: 'Unable to load usage records' }, { status: 503 });
       }
-      const unbilled = (rows || []).filter((r) => !r.invoiced);
+      const filtered = (rows || []).filter((r) => {
+        if (!search) return true;
+        const hay = [r.product_type, r.unit, r.user_id, r.id].map((v) => String(v || '').toLowerCase()).join(' ');
+        return hay.includes(search);
+      });
+      const unbilled = filtered.filter((r) => !r.invoiced);
       const unbilledPaise = unbilled.reduce((s, r) => s + Number(r.amount_paise || 0), 0);
+      const totalPaise = filtered.reduce((s, r) => s + Number(r.amount_paise || 0), 0);
       return NextResponse.json({
         ok: true,
-        rows: rows || [],
+        rows: filtered,
         summary: {
-          shown: (rows || []).length,
+          shown: filtered.length,
+          days,
+          totalPaiseInPage: totalPaise,
           unbilledInPage: unbilled.length,
           unbilledPaiseInPage: unbilledPaise,
         },

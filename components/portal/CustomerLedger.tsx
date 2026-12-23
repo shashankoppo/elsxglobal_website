@@ -452,7 +452,12 @@ export function CustomerLedger() {
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-lg font-semibold text-text-primary-v4">Metered usage</h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold text-text-primary-v4">Metered usage</h2>
+              <Link href="/portal/usage" className="text-sm text-signal hover:underline">
+                Open usage explorer
+              </Link>
+            </div>
             {errors.includes('Usage records could not be loaded.') ? (
               <p className="text-sm text-text-muted-v4">Usage records could not be loaded.</p>
             ) : usage.length === 0 ? (

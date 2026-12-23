@@ -1,128 +1,393 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { formatPaise } from '@/lib/i18n';
+import { Loader2, RefreshCw } from 'lucide-react';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
+import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { CONTACT } from '@/lib/contact';
+import { formatDateTime, formatPaise } from '@/lib/i18n';
+import { USAGE_PERIOD_DAYS, USAGE_PRODUCT_CATALOG } from '@/lib/usage/explorer';
 
 type ProductRow = {
   product_type: string;
-  amount_paise: number;
-  amount_inr: number;
+  label: string;
+  coverage: string;
   quantity: number;
+  unit: string;
+  amount_paise: number;
   records: number;
+  registry_unit_price_paise: number | null;
+};
+
+type UsageRow = {
+  id: string;
+  product_type: string;
+  quantity: number;
+  unit: string;
+  unit_price_paise: number | null;
+  amount_paise: number;
+  invoiced: boolean;
+  service_id: string | null;
+  created_at: string | null;
+  registry_unit_price_paise: number | null;
+};
+
+type Unmetered = {
+  id: string;
+  label: string;
+  note: string;
+};
+
+type InvoiceLink = {
+  id: string;
+  invoice_number: string | null;
+  status: string | null;
+  total: number | null;
+  tax_amount: number | null;
+  created_at: string | null;
+  usage_invoice: boolean;
 };
 
 type Explorer = {
   days: number;
   total_paise: number;
   uninvoiced_paise: number;
+  invoiced_paise: number;
+  gst: { taxable_paise: number; gst_paise: number; gst_rate_percent: number; total_with_gst_paise: number };
   products: ProductRow[];
+  records: UsageRow[];
   record_count: number;
+  truncated: boolean;
+  unmetered: Unmetered[];
+  rate_card: Array<{ product_type: string; label: string; unit: string | null; unit_price_paise: number; coverage: string }>;
+  invoices: InvoiceLink[];
+  invoices_unavailable: boolean;
 };
+
+function apiError(payload: unknown, fallback: string) {
+  if (!payload || typeof payload !== 'object') return fallback;
+  const body = payload as { error?: string | { message?: string } };
+  if (typeof body.error === 'string') return body.error;
+  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
+  return fallback;
+}
 
 export default function PortalUsageExplorerPage() {
   const [data, setData] = useState<Explorer | null>(null);
   const [days, setDays] = useState(30);
+  const [product, setProduct] = useState('all');
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    let cancelled = false;
+  const load = useCallback(async () => {
+    setLoading(true);
     setError('');
-    fetch(`/api/portal/usage/explorer?days=${days}`)
-      .then(async (r) => {
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error || 'Failed');
-        if (!cancelled) setData(j.data);
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [days]);
+    const params = new URLSearchParams({ days: String(days) });
+    if (product !== 'all') params.set('product', product);
+    if (appliedSearch) params.set('q', appliedSearch);
+    try {
+      const res = await fetch(`/api/portal/usage/explorer?${params.toString()}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setData(null);
+        setError(apiError(json, 'Usage could not be loaded.'));
+        return;
+      }
+      setData((json.data || json) as Explorer);
+    } catch {
+      setData(null);
+      setError('Usage could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }, [days, product, appliedSearch]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const usageInvoices = useMemo(
+    () => (data?.invoices || []).filter((inv) => inv.usage_invoice),
+    [data]
+  );
+  const otherInvoices = useMemo(
+    () => (data?.invoices || []).filter((inv) => !inv.usage_invoice).slice(0, 5),
+    [data]
+  );
+
+  const selectedUnmetered = product !== 'all' && USAGE_PRODUCT_CATALOG.find((p) => p.id === product)?.coverage === 'unmetered';
 
   return (
-    <div className="max-w-3xl mx-auto p-6 space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Usage & cost</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Metered usage from your account. Settlement is always INR.{' '}
-            <Link href="/portal/billing" className="text-signal underline">
-              Billing
-            </Link>
-          </p>
-        </div>
-        <label className="text-sm">
-          <span className="text-muted-foreground mr-2">Window</span>
+    <div className="space-y-5">
+      <ConsolePageHeader
+        title="Usage & cost"
+        description="Meter rows stored for this account. Amounts are INR paise converted for display. Empty windows stay empty. Pages, KV, queues, and similar products are listed as not metered."
+        breadcrumbs={[
+          { href: '/portal/billing', label: 'Billing' },
+          { label: 'Usage & cost' },
+        ]}
+        actions={
+          <ConsoleBtn onClick={() => void load()} disabled={loading}>
+            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            Refresh
+          </ConsoleBtn>
+        }
+        metrics={
+          data && !loading
+            ? [
+                { label: 'Metered total (ex-GST)', value: formatPaise(data.total_paise) },
+                { label: 'Uninvoiced', value: formatPaise(data.uninvoiced_paise), tone: data.uninvoiced_paise ? 'warn' : 'default' },
+                { label: `GST ${data.gst.gst_rate_percent}% indicative`, value: formatPaise(data.gst.gst_paise) },
+                { label: 'Records', value: data.record_count },
+              ]
+            : undefined
+        }
+      />
+
+      <ConsoleToolbar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search product, unit, service, or row id"
+      >
+        <label className="text-xs text-text-muted-v4 flex items-center gap-2">
+          Period
           <select
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="rounded border px-2 py-1.5 bg-background"
+            className="rounded border border-hairline bg-ink px-2 py-1.5 text-sm"
           >
-            <option value={7}>7 days</option>
-            <option value={30}>30 days</option>
-            <option value={90}>90 days</option>
+            {USAGE_PERIOD_DAYS.map((d) => (
+              <option key={d} value={d}>
+                {d} days
+              </option>
+            ))}
           </select>
         </label>
-      </div>
+        <label className="text-xs text-text-muted-v4 flex items-center gap-2">
+          Product
+          <select
+            value={product}
+            onChange={(e) => setProduct(e.target.value)}
+            className="rounded border border-hairline bg-ink px-2 py-1.5 text-sm"
+          >
+            <option value="all">All products</option>
+            {USAGE_PRODUCT_CATALOG.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+                {p.coverage === 'unmetered' ? ' · not metered' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ConsoleBtn
+          onClick={() => setAppliedSearch(search.trim())}
+          disabled={loading}
+        >
+          Apply search
+        </ConsoleBtn>
+      </ConsoleToolbar>
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error ? (
+        <p className="text-sm text-red-400 rounded-lg border border-red-500/30 bg-red-500/10 p-3">{error}</p>
+      ) : null}
 
-      {data && (
+      {loading ? (
+        <p className="text-sm text-text-muted-v4 inline-flex items-center gap-2">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading stored meter rows…
+        </p>
+      ) : null}
+
+      {!loading && data ? (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div className="rounded-xl border border-border p-4">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Total</p>
-              <p className="text-lg font-semibold mt-1">{formatPaise(data.total_paise)}</p>
-            </div>
-            <div className="rounded-xl border border-border p-4">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Uninvoiced</p>
-              <p className="text-lg font-semibold mt-1">{formatPaise(data.uninvoiced_paise)}</p>
-              <p className="text-[10px] text-muted-foreground mt-1">
-                Not auto-charged. Staff closes this via invoice-unbilled-usage — see{' '}
-                <a href="/portal/billing" className="underline text-signal">
-                  Billing
-                </a>
-                .
-              </p>
-            </div>
-            <div className="rounded-xl border border-border p-4">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Records</p>
-              <p className="text-lg font-semibold mt-1">{data.record_count}</p>
-            </div>
-          </div>
+          <p className="text-xs text-text-muted-v4">
+            Settlement is INR. Meter totals are ex-GST. GST {data.gst.gst_rate_percent}% is applied when staff
+            issue a usage invoice. Uninvoiced usage is not auto-charged.{' '}
+            <Link href="/portal/billing" className="text-signal underline">
+              Open invoices
+            </Link>
+            . Questions: {CONTACT.email.general}.
+          </p>
 
-          <div className="rounded-xl border border-border overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Product</th>
-                  <th className="px-3 py-2 font-medium text-right">Qty</th>
-                  <th className="px-3 py-2 font-medium text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {!data.products.length && (
+          {data.truncated ? (
+            <p className="text-xs text-amber-400">This window returned the latest {data.record_count} stored rows. Narrow the period or product filter.</p>
+          ) : null}
+
+          {selectedUnmetered ? (
+            <ConsoleEmpty
+              title="Not metered"
+              hint={USAGE_PRODUCT_CATALOG.find((p) => p.id === product)?.note}
+            />
+          ) : data.record_count === 0 ? (
+            <ConsoleEmpty
+              title="No metered usage in this window"
+              hint="Collectors and AI token writes create rows when those products actually run. An empty list means no usage_records were stored — not a zeroed chart."
+            />
+          ) : (
+            <>
+              <div className="rounded-xl border border-hairline overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-white/5 text-left text-xs text-text-muted-v4">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Product</th>
+                      <th className="px-3 py-2 font-medium text-right">Qty</th>
+                      <th className="px-3 py-2 font-medium text-right">Registry rate</th>
+                      <th className="px-3 py-2 font-medium text-right">Stored amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.products.map((p) => (
+                      <tr key={p.product_type} className="border-t border-hairline">
+                        <td className="px-3 py-2">
+                          <span className="font-medium">{p.label}</span>
+                          <span className="block text-[11px] font-mono text-text-muted-v4">{p.product_type}</span>
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          {p.quantity} {p.unit}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums text-text-muted-v4">
+                          {p.registry_unit_price_paise == null
+                            ? 'No registry rate'
+                            : `${p.registry_unit_price_paise} paise / unit`}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatPaise(p.amount_paise)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="rounded-xl border border-hairline overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-white/5 text-left text-text-muted-v4">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">When</th>
+                      <th className="px-3 py-2 font-medium">Product</th>
+                      <th className="px-3 py-2 font-medium">Qty</th>
+                      <th className="px-3 py-2 font-medium">Recorded rate</th>
+                      <th className="px-3 py-2 font-medium text-right">Amount</th>
+                      <th className="px-3 py-2 font-medium">Invoiced</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.records.map((row) => (
+                      <tr key={row.id} className="border-t border-hairline">
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          {row.created_at ? formatDateTime(row.created_at) : 'Date not stored'}
+                        </td>
+                        <td className="px-3 py-2 font-mono">{row.product_type}</td>
+                        <td className="px-3 py-2 tabular-nums">
+                          {row.quantity} {row.unit}
+                        </td>
+                        <td className="px-3 py-2 tabular-nums">
+                          {row.unit_price_paise == null ? 'Rate not stored' : `${row.unit_price_paise} paise`}
+                          {row.registry_unit_price_paise != null &&
+                          row.unit_price_paise != null &&
+                          row.unit_price_paise !== row.registry_unit_price_paise
+                            ? ` · now ${row.registry_unit_price_paise}`
+                            : ''}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatPaise(row.amount_paise)}</td>
+                        <td className="px-3 py-2">{row.invoiced ? 'yes' : 'no'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          <section className="space-y-2">
+            <h2 className="text-sm font-semibold text-text-primary-v4">Not metered</h2>
+            <p className="text-xs text-text-muted-v4">
+              These products have control-plane inventory or a rate card. They do not write live usage telemetry here.
+            </p>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {data.unmetered.map((item) => (
+                <li key={item.id} className="rounded-lg border border-dashed border-hairline p-3">
+                  <p className="text-sm font-medium">{item.label}</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">{item.note}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-sm font-semibold text-text-primary-v4">Current registry rates</h2>
+            <p className="text-xs text-text-muted-v4">
+              Unit prices come from paid starter plans in the plan registry. A rate card is not spend. Totals above use stored row amounts.
+            </p>
+            <div className="rounded-xl border border-hairline overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-white/5 text-left text-text-muted-v4">
                   <tr>
-                    <td colSpan={3} className="px-3 py-6 text-center text-muted-foreground">
-                      No metered usage in this window.
-                    </td>
+                    <th className="px-3 py-2 font-medium">Product</th>
+                    <th className="px-3 py-2 font-medium">Coverage</th>
+                    <th className="px-3 py-2 font-medium text-right">Paise / unit</th>
                   </tr>
+                </thead>
+                <tbody>
+                  {data.rate_card.map((row) => (
+                    <tr key={row.product_type} className="border-t border-hairline">
+                      <td className="px-3 py-2">
+                        {row.label}
+                        {row.unit ? ` · ${row.unit}` : ''}
+                      </td>
+                      <td className="px-3 py-2">{row.coverage === 'metered' ? 'Meter writes exist' : 'Rate only — not metered'}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{row.unit_price_paise}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-sm font-semibold text-text-primary-v4">Invoices</h2>
+            {data.invoices_unavailable ? (
+              <p className="text-sm text-text-muted-v4">Invoices could not be loaded. Usage rows above are independent of that list.</p>
+            ) : (
+              <>
+                {usageInvoices.length === 0 ? (
+                  <p className="text-sm text-text-muted-v4 rounded-lg border border-dashed border-hairline p-4">
+                    No usage invoices are stored yet. Staff close uninvoiced meters with invoice-unbilled-usage.{' '}
+                    <Link href="/portal/billing" className="text-signal underline">
+                      Billing
+                    </Link>
+                  </p>
+                ) : (
+                  usageInvoices.map((inv) => (
+                    <article key={inv.id} className="rounded-lg border border-hairline p-3 text-sm flex flex-wrap justify-between gap-2">
+                      <div>
+                        <p className="font-medium">{inv.invoice_number || `Invoice ${inv.id.slice(0, 8)}`}</p>
+                        <p className="text-xs text-text-muted-v4">
+                          {inv.status || 'status not stored'}
+                          {inv.created_at ? ` · ${formatDateTime(inv.created_at)}` : ''}
+                          {inv.tax_amount != null ? ` · tax stored ${inv.tax_amount}` : ''}
+                        </p>
+                      </div>
+                      <Link href={`/portal/invoice/${inv.id}`} className="text-signal underline">
+                        Open invoice
+                      </Link>
+                    </article>
+                  ))
                 )}
-                {data.products.map((p) => (
-                  <tr key={p.product_type} className="border-t border-border">
-                    <td className="px-3 py-2 font-mono text-xs">{p.product_type}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{p.quantity}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{formatPaise(p.amount_paise)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                {otherInvoices.length > 0 ? (
+                  <p className="text-xs text-text-muted-v4">
+                    Other invoices live on{' '}
+                    <Link href="/portal/billing" className="text-signal underline">
+                      Billing
+                    </Link>
+                    .
+                  </p>
+                ) : null}
+              </>
+            )}
+          </section>
         </>
-      )}
+      ) : null}
     </div>
   );
 }

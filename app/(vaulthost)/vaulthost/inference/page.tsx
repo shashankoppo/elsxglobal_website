@@ -1,282 +1,300 @@
-'use client';
-
+import Link from 'next/link';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import { 
-  Zap, Cpu, Layers, Activity, 
-  Workflow, Database, Image as ImageIcon, 
-  MessageSquare, Settings, CheckCircle, ArrowRight, Check 
+import {
+  Activity,
+  ArrowRight,
+  Key,
+  MessageSquare,
+  ShieldCheck,
+  Terminal,
 } from 'lucide-react';
-import Link from 'next/link';
 import { ProductPricingSection } from '@/components/hosting/ProductPricingSection';
+import { CONTACT } from '@/lib/contact';
+import {
+  AI_KEY_PREFIX,
+  AI_PORTAL_PATH,
+  AI_PUBLIC_CHAT_PATH,
+  AI_SESSION_API,
+  MAX_AI_KEYS,
+} from '@/lib/ai/gatewayDesk';
+import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
 
-const modelCategories = [
-  {
-    category: "LLMs & Text Generation",
-    icon: <MessageSquare className="w-5 h-5 text-signal" />,
-    models: ["Llama 3 70B", "Llama 3 8B", "Mistral 7B", "Phi-3 Mini", "Gemma 7B", "Qwen2"]
-  },
-  {
-    category: "Image Generation",
-    icon: <ImageIcon className="w-5 h-5 text-signal" />,
-    models: ["Stable Diffusion XL", "Flux 1.1", "DALL-E 3 (via gateway)"]
-  },
-  {
-    category: "Speech & Audio",
-    icon: <Activity className="w-5 h-5 text-signal" />,
-    models: ["Whisper Large v3", "Distil-Whisper"]
-  },
-  {
-    category: "Embeddings",
-    icon: <Layers className="w-5 h-5 text-signal" />,
-    models: ["BGE-M3", "E5-Large", "nomic-embed-text"]
-  },
-  {
-    category: "Code & Logic",
-    icon: <Settings className="w-5 h-5 text-signal" />,
-    models: ["DeepSeek Coder", "StarCoder2", "CodeLlama"]
-  }
-];
+const STARTER = getPlan('ai-gateway-starter');
+const PRO = getPlan('ai-gateway-pro');
 
-const features = [
+const SAMPLE = `const res = await fetch('${CONTACT.website.main}${AI_PUBLIC_CHAT_PATH}', {
+  method: 'POST',
+  headers: {
+    Authorization: 'Bearer ${AI_KEY_PREFIX}…',
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    model: '<id returned by the live desk probe>',
+    messages: [{ role: 'user', content: 'Summarize this ticket in one sentence.' }],
+  }),
+});`;
+
+const ADAPTER_STATES = [
   {
-    title: "Streaming Responses",
-    description: "Built-in support for Server-Sent Events (SSE). Stream tokens directly to your users as they are generated for a lightning-fast UX.",
-    icon: <Zap className="w-5 h-5 text-signal" />
+    title: 'Unconfigured',
+    detail:
+      'The optional gateway URL and key are unset. Completions stay closed. The desk does not simulate a model answer or a cache hit.',
   },
   {
-    title: "Batch Inference",
-    description: "Submit thousands of prompts via async jobs. Process large datasets offline at a fraction of the cost of real-time inference.",
-    icon: <Layers className="w-5 h-5 text-signal" />
+    title: 'Unreachable',
+    detail:
+      'A gateway URL is set, but the health probe failed. Completions stay closed. This is a live probe result, not a provider status page.',
   },
   {
-    title: "Fine-Tuning (LoRA)",
-    description: "Bring your own custom LoRA adapters. Dynamically load fine-tuned weights at inference time without provisioning dedicated hardware.",
-    icon: <Settings className="w-5 h-5 text-signal" />
+    title: 'Rejected',
+    detail:
+      'The gateway answered, but /models did not succeed with the operator credentials. Completions stay closed until that probe passes.',
   },
   {
-    title: "Custom Models",
-    description: "Upload your own GGUF or Safetensors files. We distribute your weights to our edge GPUs, making them available behind a scalable API.",
-    icon: <Database className="w-5 h-5 text-signal" />
-  }
+    title: 'Operational',
+    detail:
+      'The probe listed model ids from the configured gateway. The desk shows those ids. An empty list stays empty. This is not a published multi-provider catalog.',
+  },
 ];
 
 export default function InferencePage() {
   return (
     <div className="v4-page">
       <PageHeroV4
-        eyebrow="VaultAI Inference"
-        title={<>Run Any AI Model. <span className="text-signal">Serverlessly.</span></>}
-        description="Deploy LLMs, image generation, speech, and embedding models without managing GPU servers. Pay per token/inference. Available in every edge region."
-      />
+        eyebrow="VaultAI completions"
+        title={
+          <>
+            Chat completions after a live probe.{' '}
+            <span className="text-signal">Sold as the AI Gateway desk.</span>
+          </>
+        }
+        description="This landing describes the customer completion path that actually ships: paid AI Gateway plans, account keys on the signed-in desk, a live adapter probe, and POST on this deployment. A separate public inference hostname, a counted GPU fleet, per-model token SLAs, and edge PoP inference are not published."
+      >
+        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
+          <Link
+            href={`${AI_PORTAL_PATH}/`}
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
+          >
+            Open the AI desk <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/vaulthost/ai-gateway/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
+          >
+            AI Gateway landing
+          </Link>
+        </div>
+      </PageHeroV4>
 
-      {/* Stats Bar */}
-      <section className="v4-section-sm border-b border-hairline bg-ink-surface-2">
+      <section className="py-8 sm:py-12 border-b border-hairline bg-ink-surface-2">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
             <div>
-              <div className="text-3xl font-semibold text-text-primary-v4 mb-1">30ms</div>
-              <div className="text-sm text-text-muted-v4">Avg Latency</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">{MAX_AI_KEYS}</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">AI keys per account</div>
             </div>
             <div>
-              <div className="text-3xl font-semibold text-text-primary-v4 mb-1">50+</div>
-              <div className="text-sm text-text-muted-v4">Models Available</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Once</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Secret shown at create</div>
             </div>
             <div>
-              <div className="text-3xl font-semibold text-text-primary-v4 mb-1">H100/A100</div>
-              <div className="text-sm text-text-muted-v4">GPU Accelerated</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Probe</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Runtime is live or closed</div>
             </div>
             <div>
-              <div className="text-3xl font-semibold text-text-primary-v4 mb-1">Scale-to-0</div>
-              <div className="text-sm text-text-muted-v4">Pay-per-token</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">This app</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Chat path on this deployment</div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Model Catalog */}
-      <section className="v4-section">
+      <section className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <div className="text-center mb-16">
-              <h2 className="v4-display text-text-primary-v4 mb-4">The Best Open Models, Instantly Available</h2>
-              <p className="text-text-secondary-v4 text-lg">No infrastructure setup required. Just call the API.</p>
+            <div className="text-center mb-12">
+              <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-4">
+                What inference means on VaultHost today
+              </h2>
+              <p className="text-text-secondary-v4 text-base sm:text-lg max-w-3xl mx-auto">
+                There is no plan-registry SKU named inference-starter, inference-pro, or inference-business.
+                Checkout sells the AI Gateway desk. Completions still need an operator-configured gateway
+                that answers the health probe. LiteLLM is optional and is not part of the default stack.
+              </p>
             </div>
           </ScrollReveal>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {modelCategories.map((cat, i) => (
-              <ScrollReveal key={cat.category} delay={i * 0.1}>
-                <PanelCard className="h-full bg-ink border-hairline p-6">
-                  <div className="flex items-center gap-3 mb-6">
-                    <div className="w-10 h-10 rounded-lg bg-ink-surface-2 border border-hairline flex items-center justify-center">
-                      {cat.icon}
-                    </div>
-                    <h3 className="text-lg font-semibold text-text-primary-v4">{cat.category}</h3>
-                  </div>
-                  <ul className="space-y-3">
-                    {cat.models.map((model) => (
-                      <li key={model} className="flex items-center gap-2 text-text-secondary-v4 text-sm">
-                        <CheckCircle className="w-4 h-4 text-signal/70" />
-                        {model}
-                      </li>
-                    ))}
-                  </ul>
-                </PanelCard>
-              </ScrollReveal>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <PanelCard className="h-full bg-ink p-6">
+              <Key className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">Account keys</h3>
+              <p className="text-text-secondary-v4 text-sm leading-relaxed">
+                Mint keys on the signed-in desk after a paid AI Gateway entitlement. Secrets use the{' '}
+                {AI_KEY_PREFIX} prefix and are shown once. Later lists show only a prefix. You may keep up
+                to {MAX_AI_KEYS} active keys. Key create and revoke go through the action gateway.
+              </p>
+            </PanelCard>
+            <PanelCard className="h-full bg-ink p-6">
+              <Activity className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">Live adapter probe</h3>
+              <p className="text-text-secondary-v4 text-sm leading-relaxed">
+                The desk reports unconfigured, unreachable, rejected, or operational from a live probe.
+                Model ids appear only after that probe succeeds. Failed routes do not invent answers.
+              </p>
+            </PanelCard>
+            <PanelCard className="h-full bg-ink p-6">
+              <ShieldCheck className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">Usage records</h3>
+              <p className="text-text-secondary-v4 text-sm leading-relaxed">
+                Successful playground chats write ai_tokens usage records when the meter accepts the row.
+                Spend is summed from those records. A cache-hit rate, a token SLA, and a per-model rate card
+                are not published on this page.
+              </p>
+            </PanelCard>
           </div>
         </div>
       </section>
 
-      {/* Features */}
-      <section className="v4-section bg-ink-surface-2">
+      <section className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <h2 className="v4-display text-text-primary-v4 text-center mb-16">Platform Capabilities</h2>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-4">
+              Two different AI surfaces
+            </h2>
+            <p className="text-text-secondary-v4 text-base sm:text-lg max-w-3xl mb-10">
+              The website assistant and the customer completion product share an optional gateway.
+              They are not the same SKU, and neither one is a public serverless GPU API.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <PanelCard className="p-6">
+              <MessageSquare className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">Website and portal assistant</h3>
+              <p className="text-text-secondary-v4 text-sm leading-relaxed mb-4">
+                Site chat posts to the assistant routes on this app. That plane answers product questions
+                and portal tasks. It is not sold as customer inference, and this landing does not treat
+                assistant uptime as a completion SLA.
+              </p>
+              <p className="text-sm text-text-muted-v4">
+                If the assistant is offline, the product answer is to retry or contact support. That
+                message is not a GPU-fleet status page.
+              </p>
+            </PanelCard>
+            <PanelCard className="p-6">
+              <Terminal className="w-8 h-8 text-signal mb-4" />
+              <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">Customer completion desk</h3>
+              <p className="text-text-secondary-v4 text-sm leading-relaxed mb-4">
+                Signed-in customers open {AI_PORTAL_PATH}. The session API is {AI_SESSION_API}. The
+                playground stays closed until the probe is operational and at least one model id is
+                listed. API-key callers POST {AI_PUBLIC_CHAT_PATH} on this deployment.
+              </p>
+              <Link href={`${AI_PORTAL_PATH}/`} className="inline-flex items-center gap-2 text-sm text-signal">
+                Sign in to the AI desk <ArrowRight className="h-4 w-4" />
+              </Link>
+            </PanelCard>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-4">
+              Adapter status you will actually see
+            </h2>
+            <p className="text-text-secondary-v4 text-base sm:text-lg max-w-3xl mb-10">
+              Operators set the gateway URL and key in provisioning, or through environment on that
+              optional sidecar. Until the probe succeeds, keys can still be managed, but completions
+              stay closed.
+            </p>
           </ScrollReveal>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {features.map((feature, i) => (
-              <ScrollReveal key={feature.title} delay={i * 0.1}>
-                <PanelCard className="h-full bg-ink p-8">
-                  <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-lg bg-ink-surface-2 border border-hairline flex items-center justify-center flex-shrink-0">
-                      {feature.icon}
-                    </div>
-                    <div>
-                      <h3 className="text-xl font-semibold text-text-primary-v4 mb-2">{feature.title}</h3>
-                      <p className="text-text-secondary-v4 leading-relaxed">{feature.description}</p>
-                    </div>
-                  </div>
-                </PanelCard>
-              </ScrollReveal>
+            {ADAPTER_STATES.map((state) => (
+              <PanelCard key={state.title} className="h-full bg-ink p-6">
+                <h3 className="text-lg font-semibold text-text-primary-v4 mb-2">{state.title}</h3>
+                <p className="text-text-secondary-v4 text-sm leading-relaxed">{state.detail}</p>
+              </PanelCard>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Code Sample */}
-      <section className="v4-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-              <div>
-                <h2 className="v4-display text-text-primary-v4 mb-6">OpenAI-Compatible API</h2>
-                <p className="text-text-secondary-v4 text-lg mb-6">
-                  VaultInference natively supports the OpenAI Chat Completions API format. You can seamlessly swap OpenAI models for Open Source alternatives like Llama 3 or Mistral without changing your app logic.
-                </p>
-                <Link href="/docs/inference" className="v4-btn-secondary inline-flex">
-                  View API Reference <ArrowRight className="w-4 h-4 ml-2" />
+      <section className="py-12 sm:py-16 lg:py-24 bg-ink-surface-2 border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-10">
+          <div>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">
+              How to send a completion
+            </h2>
+            <ol className="space-y-4 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
+              <li>
+                Checkout {STARTER?.name ?? 'AI Gateway Starter'}
+                {STARTER ? ` at ${paiseToRupees(STARTER.price_monthly_paise)}/mo` : ''} or{' '}
+                {PRO?.name ?? 'AI Gateway Pro'}
+                {PRO ? ` at ${paiseToRupees(PRO.price_monthly_paise)}/mo` : ''} in INR. GST is extra.
+                Both SKUs are beta in the plan registry.
+              </li>
+              <li>Open the portal AI desk and mint a key. Store the secret immediately.</li>
+              <li>
+                Confirm the desk probe is operational and copy a model id from the live list. Do not
+                assume a published catalog of chat, image, or speech models.
+              </li>
+              <li>
+                Call <code className="text-signal bg-ink-surface px-1 rounded">{AI_PUBLIC_CHAT_PATH}</code>{' '}
+                on this deployment with that key, or use the session playground. The public OpenAPI
+                document is on{' '}
+                <Link href="/docs/api/" className="text-signal">
+                  /docs/api
                 </Link>
-              </div>
-              <div className="bg-[#0D1117] border border-hairline rounded-xl p-6 overflow-x-auto shadow-2xl">
-                <div className="flex gap-2 mb-4">
-                  <div className="w-3 h-3 rounded-full bg-red-500/20 border border-red-500/50"></div>
-                  <div className="w-3 h-3 rounded-full bg-yellow-500/20 border border-yellow-500/50"></div>
-                  <div className="w-3 h-3 rounded-full bg-green-500/20 border border-green-500/50"></div>
-                </div>
-                <pre className="text-sm font-mono text-gray-300">
-                  <code dangerouslySetInnerHTML={{ __html: `const res = await fetch('https://ai.elsxglobal.com/inference/llama-3-70b', {\n  method: 'POST',\n  headers: {\n    'Authorization': 'Bearer vh_...', \n    'Content-Type': 'application/json'\n  },\n  body: JSON.stringify({\n    messages: [\n      { role: "system", content: "You are a helpful assistant." },\n      { role: "user", content: "Write a python script..." }\n    ],\n    stream: true\n  })\n});` }} />
-                </pre>
-              </div>
-            </div>
-          </ScrollReveal>
+                .
+              </li>
+            </ol>
+            <p className="mt-6 text-sm text-text-muted-v4">
+              Questions: {CONTACT.email.support} · {CONTACT.phone.primary}
+            </p>
+          </div>
+          <div className="bg-[#0D1117] border border-hairline rounded-xl p-6 overflow-x-auto">
+            <p className="text-xs uppercase tracking-wider text-text-muted-v4 mb-3">
+              This deployment · API key · no second hostname
+            </p>
+            <pre className="text-sm font-mono text-gray-300 whitespace-pre-wrap">{SAMPLE}</pre>
+          </div>
         </div>
       </section>
 
-      <ProductPricingSection productId="inference" />
-      <section className="v4-section border-t border-hairline">
+      <section className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
-          {/* Per-token table */}
-          <div className="mb-12">
-            <h3 className="text-xl font-medium text-text-primary-v4 text-center mb-6">Per-Token Model Rates</h3>
-            <div className="max-w-4xl mx-auto overflow-hidden rounded-xl border border-hairline bg-ink">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="bg-ink-surface border-b border-hairline">
-                    <th className="py-3 px-5 font-medium text-text-secondary-v4 uppercase tracking-wider">Model</th>
-                    <th className="py-3 px-5 font-medium text-text-secondary-v4 uppercase tracking-wider">Type</th>
-                    <th className="py-3 px-5 font-medium text-text-secondary-v4 uppercase tracking-wider">VaultHost Price</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  <tr className="hover:bg-ink-surface/50 transition-colors">
-                    <td className="py-3.5 px-5 text-text-primary-v4 font-medium">Llama 3 8B (Meta)</td>
-                    <td className="py-3.5 px-5 text-text-muted-v4">Text / LLM</td>
-                    <td className="py-3.5 px-5 text-signal font-semibold">₹0.08 <span className="text-text-muted-v4 font-normal">/ 1M tokens</span></td>
-                  </tr>
-                  <tr className="hover:bg-ink-surface/50 transition-colors">
-                    <td className="py-3.5 px-5 text-text-primary-v4 font-medium">Llama 3 70B (Meta)</td>
-                    <td className="py-3.5 px-5 text-text-muted-v4">Text / LLM</td>
-                    <td className="py-3.5 px-5 text-signal font-semibold">₹0.60 <span className="text-text-muted-v4 font-normal">/ 1M tokens</span></td>
-                  </tr>
-                  <tr className="hover:bg-ink-surface/50 transition-colors">
-                    <td className="py-3.5 px-5 text-text-primary-v4 font-medium">GPT-4o (Proxy via Gateway)</td>
-                    <td className="py-3.5 px-5 text-text-muted-v4">Proprietary LLM</td>
-                    <td className="py-3.5 px-5 text-text-primary-v4">₹8.00 <span className="text-text-muted-v4 font-normal">/ 1M tokens</span></td>
-                  </tr>
-                  <tr className="hover:bg-ink-surface/50 transition-colors">
-                    <td className="py-3.5 px-5 text-text-primary-v4 font-medium">Mixtral 8x7B MoE</td>
-                    <td className="py-3.5 px-5 text-text-muted-v4">Text / LLM</td>
-                    <td className="py-3.5 px-5 text-text-primary-v4">₹0.24 <span className="text-text-muted-v4 font-normal">/ 1M tokens</span></td>
-                  </tr>
-                  <tr className="hover:bg-ink-surface/50 transition-colors">
-                    <td className="py-3.5 px-5 text-text-primary-v4 font-medium">Stable Diffusion XL</td>
-                    <td className="py-3.5 px-5 text-text-muted-v4">Image Gen</td>
-                    <td className="py-3.5 px-5 text-text-primary-v4">₹0.80 <span className="text-text-muted-v4 font-normal">/ image</span></td>
-                  </tr>
-                  <tr className="hover:bg-ink-surface/50 transition-colors">
-                    <td className="py-3.5 px-5 text-text-primary-v4 font-medium">Whisper Large v3</td>
-                    <td className="py-3.5 px-5 text-text-muted-v4">Speech-to-Text</td>
-                    <td className="py-3.5 px-5 text-text-primary-v4">₹0.005 <span className="text-text-muted-v4 font-normal">/ min audio</span></td>
-                  </tr>
-                  <tr className="hover:bg-ink-surface/50 transition-colors">
-                    <td className="py-3.5 px-5 text-text-primary-v4 font-medium">nomic-embed-text</td>
-                    <td className="py-3.5 px-5 text-text-muted-v4">Embeddings</td>
-                    <td className="py-3.5 px-5 text-text-primary-v4">₹0.02 <span className="text-text-muted-v4 font-normal">/ 1M tokens</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Competitor comparison */}
-          <div className="border border-hairline rounded-2xl overflow-hidden mb-12">
-            <table className="w-full text-sm">
-              <thead className="bg-ink-surface-2 text-text-secondary-v4">
-                <tr>
-                  <th className="py-3 px-4 text-left font-medium">Provider</th>
-                  <th className="py-3 px-4 text-left font-medium">Token Pricing</th>
-                  <th className="py-3 px-4 text-left font-medium">Comparison / Advantage</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline">
-                <tr className="bg-signal/5">
-                  <td className="py-3 px-4 font-semibold text-signal">VaultHost Inference</td>
-                  <td className="py-3 px-4 font-medium text-text-primary-v4">₹0.08 / 1M (8B) · ₹0.60 / 1M (70B) · ₹8 / 1M (GPT-4o)</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">Zero cold starts, local India edge servers (&lt;20ms TTFT), true pay-per-token</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 text-text-primary-v4">AWS Bedrock</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">₹2.20 - ₹25 / 1M tokens</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">Higher minimum billings, unpredictable on-demand pricing surges</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 text-text-primary-v4">Azure OpenAI</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">₹12.50 - ₹50 / 1M tokens</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">Proprietary model vendor lock-in with strict geographic availability</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4 text-text-primary-v4">Together AI</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">₹1.50 - ₹7 / 1M tokens</td>
-                  <td className="py-3 px-4 text-text-secondary-v4">US-hosted endpoints introduce 200ms+ network latency to India apps</td>
-                </tr>
-              </tbody>
-            </table>
+          <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">Limits</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <PanelCard className="p-6">
+              <ul className="space-y-3 text-sm text-text-secondary-v4">
+                <li>No catalog of image, speech, embedding, or LoRA endpoints on this product.</li>
+                <li>No batch job plane, custom-weight upload, or dedicated GPU queue.</li>
+                <li>The chat route returns a completion payload. A published streaming token SLA is not claimed.</li>
+                <li>Process-local concurrency and a circuit breaker sit in front of the optional gateway. That is not a global PoP count.</li>
+              </ul>
+            </PanelCard>
+            <PanelCard className="p-6">
+              <ul className="space-y-3 text-sm text-text-secondary-v4">
+                <li>Playground send stays closed when the probe fails. The desk does not run a client-side simulator.</li>
+                <li>Semantic cache purge is not a self-serve customer action.</li>
+                <li>There is no published AI uptime percentage and no automatic failover SLA on this landing.</li>
+                <li>
+                  Next step after checkout is the signed-in desk, then a support ticket if the probe stays
+                  closed. Contact {CONTACT.email.support}.
+                </li>
+              </ul>
+            </PanelCard>
           </div>
         </div>
       </section>
+
+      <ProductPricingSection
+        productId="ai-gateway"
+        hideComparison
+        title="AI Gateway plans in INR"
+        subtitle="These registry SKUs sell the account AI desk. There is no separate inference plan. Completions still require a successful gateway probe. GST extra."
+      />
     </div>
   );
 }

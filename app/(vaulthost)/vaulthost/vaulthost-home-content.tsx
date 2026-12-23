@@ -280,7 +280,7 @@ const PRODUCT_CATEGORIES = [
     id: 'ai',
     name: 'AI & Autonomous Agents',
     icon: Bot,
-    tagline: 'Universal AI gateway, serverless inference, and multi-agent execution safety',
+    tagline: 'AI gateway keys, completions after a live probe, and agent execution safety',
     products: [
       {
         title: 'VaultAI Gateway',
@@ -290,11 +290,11 @@ const PRODUCT_CATEGORIES = [
         badge: 'Configured models',
       },
       {
-        title: 'VaultInference (Edge AI)',
-        desc: 'Run Llama 3.3, Whisper, and SDXL models serverlessly at edge PoPs. Pay strictly per generated token.',
+        title: 'VaultAI completions',
+        desc: 'Customer chat completions use the AI Gateway desk. Keys, a live probe, and this app’s chat path. No GPU fleet is claimed.',
         href: '/vaulthost/inference',
         icon: Cpu,
-        badge: 'Serverless GPUs',
+        badge: 'Probe required',
       },
       {
         title: 'VaultAI Pipelines',

@@ -560,7 +560,62 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     'ai',
     { keywords: ['VaultAI Gateway', 'multi-model AI API India', 'AI gateway hosting'] }
   ),
-  seoExisting('/vaulthost/inference', 'AI Inference', 'Inference endpoints behind the AI gateway.', 'ai'),
+  landing({
+    slug: 'vaulthost-inference',
+    path: '/vaulthost/inference',
+    group: 'ai',
+    title: 'VaultAI completions',
+    description:
+      'Customer chat completions on VaultHost use the AI Gateway desk: account keys, a live adapter probe, and POST /api/v1/ai/chat/completions on this deployment. A separate inference hostname, GPU fleet, and token SLA are not published.',
+    keywords: ['VaultAI completions', 'AI gateway keys India', 'VaultHost chat completions', 'INR AI gateway'],
+    eyebrow: 'VaultAI',
+    headline: 'Chat completions after a live probe, sold as the AI Gateway desk',
+    intro:
+      'Buy an AI Gateway plan, mint a key on the signed-in desk, and send completions only after the configured gateway answers the health probe. The website assistant is a different surface.',
+    maturity: 'beta',
+    honesty:
+      'LiteLLM is optional and is not in the default stack. Model ids come from the live probe. Cache savings, a counted GPU fleet, and a public ai hostname are not claimed.',
+    features: [
+      {
+        title: 'Account keys',
+        body: 'Keys are minted on the portal AI desk. The secret is shown once. Later lists show a prefix only.',
+      },
+      {
+        title: 'Live probe',
+        body: 'Runtime status is unconfigured, unreachable, rejected, or operational. Completions stay closed until the probe succeeds.',
+      },
+      {
+        title: 'This deployment',
+        body: 'The OpenAI-compatible chat path is on this app. A second public inference hostname is not served.',
+      },
+    ],
+    steps: [
+      { name: 'Checkout an AI Gateway plan', text: 'Starter and Pro live in the plan registry and bill in INR plus GST.' },
+      { name: 'Open the AI desk', text: 'Sign in, mint a key, and store the secret immediately.' },
+      { name: 'Wait for an operational probe', text: 'Copy a model id from the live list, then use the playground or the chat path.' },
+    ],
+    faqs: [
+      {
+        question: 'Is there a separate inference product or hostname?',
+        answer:
+          'No. Customer completions use the AI Gateway desk and POST /api/v1/ai/chat/completions on this deployment. A counted GPU catalog is not published.',
+      },
+      {
+        question: 'When can I send a completion?',
+        answer:
+          'After a paid AI Gateway entitlement, a minted key, and a successful gateway probe. If the adapter is unconfigured or unreachable, completions stay closed.',
+      },
+      {
+        question: 'Is the website assistant the same product?',
+        answer:
+          'No. Site chat is the assistant plane. Customer keys, playground, and usage records live on the signed-in AI desk.',
+      },
+    ],
+    primaryCta: { href: '/portal/cloud/ai/', label: 'Open the AI desk' },
+    secondaryCta: { href: '/vaulthost/ai-gateway/', label: 'AI Gateway landing' },
+    related: ['/vaulthost/ai-gateway', '/docs/api', '/vaulthost/kb'],
+    planId: 'ai-gateway-starter',
+  }),
   seoExisting('/vaulthost/ai-pipelines', 'AI Pipelines', 'Pipeline surfaces for AI workflows.', 'ai'),
   seoExisting('/vaulthost/ai-ops', 'AI Ops', 'AI operations on the VaultHost control plane.', 'ai'),
   seoExisting('/vaulthost/vaultanalytics', 'VaultAnalytics', 'First-party product analytics on VaultHost.', 'platform'),

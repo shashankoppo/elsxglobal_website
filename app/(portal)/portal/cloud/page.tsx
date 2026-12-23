@@ -1,164 +1,303 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Zap, HardDrive, Database, Globe, Bot, Lock, Layers, Loader2, Server, Box,
+  Bot,
+  Box,
+  Database,
+  Globe,
+  HardDrive,
+  KeyRound,
+  Layers,
+  Loader2,
+  Lock,
+  RefreshCw,
+  Server,
+  Shield,
+  Zap,
 } from 'lucide-react';
 import { ConsolePageHeader, ConsoleChip } from '@/components/console/ConsolePageHeader';
-import { ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { CONTACT } from '@/lib/contact';
+import { formatPaise } from '@/lib/i18n';
+import {
+  PORTAL_CLOUD_DESKS,
+  PORTAL_USAGE_API,
+  PORTAL_USAGE_PATH,
+  snapshotFromDeskPayload,
+  snapshotFromUsagePayload,
+  type DeskSnapshot,
+  type PortalCloudDeskId,
+  type UsageSnapshot,
+} from '@/lib/cloud/portal-overview';
 
-const CLOUD_SERVICES = [
-  { id: 'workers', title: 'Edge Workers', desc: 'Serverless V8 isolates at the edge.', icon: Zap, href: '/portal/cloud/workers', api: '/api/cloud/workers', listKey: 'workers', badge: 'Compute' },
-  { id: 'storage', title: 'Object Storage', desc: 'S3-compatible object storage.', icon: HardDrive, href: '/portal/cloud/storage', api: '/api/cloud/storage', listKey: 'buckets', badge: 'Storage' },
-  { id: 'database', title: 'Managed / Edge SQL', desc: 'Managed databases for your workloads.', icon: Database, href: '/portal/cloud/database', api: '/api/cloud/managed-db', listKey: 'databases', badge: 'Database' },
-  { id: 'dns', title: 'Managed DNS', desc: 'Authoritative DNS zones and records.', icon: Globe, href: '/portal/cloud/dns', api: '/api/cloud/dns', listKey: 'records', badge: 'Network' },
-  { id: 'ai', title: 'VaultAI Gateway', desc: 'Unified AI provider routing.', icon: Bot, href: '/portal/cloud/ai', api: '/api/cloud/ai-gateway', listKey: 'providers', badge: 'AI' },
-  { id: 'tunnels', title: 'VaultTunnels', desc: 'Zero-trust ingress without public IPs.', icon: Lock, href: '/portal/cloud/tunnels', api: '/api/cloud/tunnel', listKey: 'tunnels', badge: 'Security' },
-  { id: 'containers', title: 'VaultContainers', desc: 'Namespace inventory. Orchestrator runtime is reported separately.', icon: Server, href: '/portal/cloud/containers', api: '/api/cloud/containers', listKey: 'namespaces', badge: 'Compute' },
-  { id: 'queues', title: 'VaultQueues', desc: 'Async job queues.', icon: Box, href: '/portal/cloud/queues', api: '/api/cloud/queues', listKey: 'queues', badge: 'Compute' },
-] as const;
+const DESK_ICONS: Record<PortalCloudDeskId, typeof Zap> = {
+  storage: HardDrive,
+  database: Database,
+  dns: Globe,
+  kv: KeyRound,
+  workers: Zap,
+  pages: Globe,
+  queues: Box,
+  tunnels: Lock,
+  containers: Server,
+  cdn: Globe,
+  waf: Shield,
+  ai: Bot,
+};
+
+type DeskState = DeskSnapshot | { status: 'loading' };
 
 export default function CloudOverviewPage() {
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [desks, setDesks] = useState<Record<string, DeskState>>({});
+  const [usage, setUsage] = useState<UsageSnapshot | { status: 'loading' }>({ status: 'loading' });
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const next: Record<string, number> = {};
-      await Promise.all(
-        CLOUD_SERVICES.map(async (s) => {
-          try {
-            const res = await fetch(s.api);
-            if (!res.ok) {
-              next[s.id] = 0;
-              return;
-            }
-            const data = await res.json();
-            const list =
-              data[s.listKey] ||
-              data.data?.[s.listKey] ||
-              data.data ||
-              data.projects ||
-              [];
-            next[s.id] = Array.isArray(list) ? list.length : 0;
-          } catch {
-            next[s.id] = 0;
-          }
-        })
-      );
-      if (!cancelled) {
-        setCounts(next);
-        setLoading(false);
+  const loadOverview = useCallback(async () => {
+    setLoading(true);
+    setUsage({ status: 'loading' });
+    const next: Record<string, DeskState> = {};
+    for (const desk of PORTAL_CLOUD_DESKS) next[desk.id] = { status: 'loading' };
+    setDesks(next);
+
+    const usagePromise = (async () => {
+      try {
+        const res = await fetch(PORTAL_USAGE_API);
+        const json = await res.json().catch(() => ({}));
+        setUsage(snapshotFromUsagePayload(json, res.ok));
+      } catch {
+        setUsage({ status: 'error', error: 'Usage could not be loaded.' });
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+
+    await Promise.all(
+      PORTAL_CLOUD_DESKS.map(async (desk) => {
+        try {
+          const res = await fetch(desk.api);
+          const json = await res.json().catch(() => ({}));
+          setDesks((prev) => ({ ...prev, [desk.id]: snapshotFromDeskPayload(desk, json, res.ok) }));
+        } catch {
+          setDesks((prev) => ({
+            ...prev,
+            [desk.id]: { status: 'error', error: `${desk.title} could not be loaded.` },
+          }));
+        }
+      }),
+    );
+
+    await usagePromise;
+    setLoading(false);
   }, []);
 
-  const total = useMemo(
-    () => Object.values(counts).reduce((a, b) => a + (Number(b) || 0), 0),
-    [counts]
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  const snapshots = useMemo(
+    () => PORTAL_CLOUD_DESKS.map((desk) => desks[desk.id] || { status: 'loading' as const }),
+    [desks],
   );
-  const provisioned = useMemo(
-    () => Object.values(counts).filter((n) => Number(n) > 0).length,
-    [counts]
-  );
+
+  const loadedOk = snapshots.filter((row) => row.status === 'ok');
+  const failed = snapshots.filter((row) => row.status === 'error').length;
+  const inUse = loadedOk.filter((row) => row.status === 'ok' && row.count > 0).length;
+  const resourceTotal = loadedOk.reduce((sum, row) => (row.status === 'ok' ? sum + row.count : sum), 0);
+  const allEmpty = !loading && failed === 0 && loadedOk.length === PORTAL_CLOUD_DESKS.length && resourceTotal === 0;
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    if (!q) return CLOUD_SERVICES;
-    return CLOUD_SERVICES.filter(
-      (s) =>
-        s.title.toLowerCase().includes(q) ||
-        s.badge.toLowerCase().includes(q) ||
-        s.desc.toLowerCase().includes(q)
+    if (!q) return PORTAL_CLOUD_DESKS;
+    return PORTAL_CLOUD_DESKS.filter(
+      (desk) =>
+        desk.title.toLowerCase().includes(q) ||
+        desk.category.toLowerCase().includes(q) ||
+        desk.inventory.toLowerCase().includes(q) ||
+        desk.limits.toLowerCase().includes(q),
     );
   }, [filter]);
 
   return (
     <div className="space-y-4">
       <ConsolePageHeader
-        title="Cloud"
-        description="Account inventory only — empty products stay at zero."
+        title="Cloud overview"
+        description="Signed-in inventory desks for this account. Each card reads the matching desk API. Adapter or runtime status is copied from that desk. Empty inventory stays empty. A live global CDN, WAF fleet, isolate fabric, edge KV, tunnel map, queue broker, or container orchestrator is unpublished on this hub."
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { label: 'Cloud' },
         ]}
         actions={
-          <ConsoleChip tone="signal">
-            <Layers className="h-3 w-3" />
-            {CLOUD_SERVICES.length} services
-          </ConsoleChip>
+          <>
+            <ConsoleChip tone="signal">
+              <Layers className="h-3 w-3" />
+              {PORTAL_CLOUD_DESKS.length} desks
+            </ConsoleChip>
+            <ConsoleBtn onClick={() => void loadOverview()} disabled={loading}>
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </ConsoleBtn>
+          </>
         }
         metrics={[
-          { label: 'Services', value: CLOUD_SERVICES.length },
-          { label: 'In use', value: loading ? '—' : provisioned, tone: 'signal' },
-          { label: 'Resources', value: loading ? '—' : total },
-          { label: 'Source', value: loading ? '…' : 'Live', tone: 'good' },
+          { label: 'Desks', value: PORTAL_CLOUD_DESKS.length },
+          { label: 'In use', value: loading ? '—' : inUse, tone: 'signal' },
+          { label: 'Inventory rows', value: loading ? '—' : resourceTotal },
+          { label: 'Unread desks', value: loading ? '—' : failed, tone: failed > 0 ? 'warn' : 'good' },
+          {
+            label: 'Usage rows (30d)',
+            value: usage.status === 'loading' ? '—' : usage.status === 'ok' ? usage.recordCount : 'Unread',
+          },
         ]}
       />
+
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="rounded-md border border-hairline bg-ink-surface p-3">
+          <p className="text-[12px] font-medium text-text-primary-v4">1. Open a desk</p>
+          <p className="text-[11.5px] text-text-muted-v4 mt-1 leading-snug">
+            Create buckets, zones, keys, workers, projects, queues, tunnels, namespaces, CDN or WAF
+            policies, and AI keys on the matching signed-in desk. Counts below are those stored rows.
+          </p>
+        </div>
+        <div className="rounded-md border border-hairline bg-ink-surface p-3">
+          <p className="text-[12px] font-medium text-text-primary-v4">2. Read adapter status</p>
+          <p className="text-[11.5px] text-text-muted-v4 mt-1 leading-snug">
+            Saving a row is inventory. Runtime, connector health, cache hits, broker delivery, and
+            live blocking appear only when that adapter is configured and answers on the desk.
+          </p>
+        </div>
+        <div className="rounded-md border border-hairline bg-ink-surface p-3">
+          <p className="text-[12px] font-medium text-text-primary-v4">3. Check stored usage</p>
+          <p className="text-[11.5px] text-text-muted-v4 mt-1 leading-snug">
+            The usage explorer reads stored usage_records. Metered writers today are object storage,
+            tunnels, and AI tokens. Other cloud desks stay labeled unmetered.
+          </p>
+          <Link href={PORTAL_USAGE_PATH} className="inline-flex mt-2 text-[12px] text-signal hover:underline">
+            Open usage and cost
+          </Link>
+        </div>
+      </section>
+
+      {allEmpty ? (
+        <ConsoleEmpty
+          title="No cloud inventory on this account yet"
+          hint="The desks below are still open. Create the first row on a desk after the matching plan is on the account. This overview does not invent sample buckets, keys, or policies."
+        />
+      ) : null}
 
       <ConsoleToolbar
         search={filter}
         onSearchChange={setFilter}
-        searchPlaceholder="Filter services…"
+        searchPlaceholder="Filter desks…"
       />
 
-      {loading ? (
+      {loading && snapshots.every((row) => row.status === 'loading') ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-5 w-5 animate-spin text-text-muted-v4" />
         </div>
       ) : filtered.length === 0 ? (
-        <ConsoleEmpty title="No matching services" hint="Clear the filter to see the full catalog." />
+        <ConsoleEmpty title="No matching desks" hint="Clear the filter to see the full inventory catalog." />
       ) : (
-        <div className="console-table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Service</th>
-                <th>Category</th>
-                <th>Resources</th>
-                <th className="text-right"> </th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((s) => {
-                const n = counts[s.id] ?? 0;
-                return (
-                  <tr key={s.id}>
-                    <td>
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <s.icon className="h-3.5 w-3.5 mt-0.5 text-signal shrink-0" />
-                        <div className="min-w-0">
-                          <Link href={s.href} className="row-link">
-                            {s.title}
-                          </Link>
-                          <p className="text-[11.5px] text-text-muted-v4 mt-0.5 leading-snug">{s.desc}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <ConsoleChip>{s.badge}</ConsoleChip>
-                    </td>
-                    <td>
-                      <span className="tabular-nums font-semibold text-text-primary-v4">{n}</span>
-                    </td>
-                    <td className="text-right">
-                      <Link href={s.href} className="console-btn h-7 text-[11.5px]">
-                        Open
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {filtered.map((desk) => {
+            const Icon = DESK_ICONS[desk.id];
+            const state = desks[desk.id] || { status: 'loading' as const };
+            return (
+              <article key={desk.id} className="rounded-md border border-hairline bg-ink-surface p-4 flex flex-col gap-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Icon className="h-4 w-4 mt-0.5 text-signal shrink-0" />
+                    <div className="min-w-0">
+                      <Link href={desk.href} className="text-[13px] font-medium text-text-primary-v4 hover:text-signal">
+                        {desk.title}
                       </Link>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      <p className="text-[11.5px] text-text-muted-v4 mt-0.5 leading-snug">{desk.inventory}</p>
+                    </div>
+                  </div>
+                  <ConsoleChip>{desk.category}</ConsoleChip>
+                </div>
+
+                <p className="text-[11.5px] text-text-muted-v4 leading-snug">{desk.limits}</p>
+
+                {state.status === 'loading' ? (
+                  <p className="text-[12px] text-text-muted-v4">Reading this desk…</p>
+                ) : state.status === 'error' ? (
+                  <p className="text-[12px] text-amber-300">{state.error}</p>
+                ) : (
+                  <>
+                    <p className="text-[12px] text-text-primary-v4">
+                      <span className="tabular-nums font-semibold">{state.count}</span> {desk.countNoun}
+                      {state.extra ? <span className="text-text-muted-v4"> · {state.extra}</span> : null}
+                    </p>
+                    <div>
+                      <p className="text-[12px] font-medium text-text-secondary-v4">{state.runtimeTitle}</p>
+                      <p className="text-[11.5px] text-text-muted-v4 leading-snug mt-0.5">{state.runtimeDetail}</p>
+                    </div>
+                  </>
+                )}
+
+                <div className="mt-auto pt-1">
+                  <Link href={desk.href} className="console-btn h-7 text-[11.5px]">
+                    Open desk
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
+
+      <section className="rounded-md border border-hairline bg-ink-surface p-4 space-y-2">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[13px] font-medium text-text-primary-v4">Usage explorer</h2>
+            <p className="text-[11.5px] text-text-muted-v4 mt-1 leading-snug">
+              Stored meter rows for this account over the last 30 days. Empty meters stay empty.
+              Unmetered products are labeled; they are not painted as zero telemetry.
+            </p>
+          </div>
+          <Link href={PORTAL_USAGE_PATH} className="console-btn h-7 text-[11.5px] shrink-0">
+            Open usage
+          </Link>
+        </div>
+        {usage.status === 'loading' ? (
+          <p className="text-[12px] text-text-muted-v4">Reading stored usage…</p>
+        ) : usage.status === 'error' ? (
+          <p className="text-[12px] text-amber-300">{usage.error}</p>
+        ) : (
+          <>
+            <p className="text-[12px] text-text-primary-v4">
+              <span className="tabular-nums font-semibold">{usage.recordCount}</span> stored rows
+              {' · '}
+              {formatPaise(usage.totalPaise)} recorded
+              {usage.uninvoicedPaise > 0 ? ` · ${formatPaise(usage.uninvoicedPaise)} uninvoiced` : ''}
+              {usage.truncated ? ' · window truncated at the explorer row limit' : ''}
+            </p>
+            {usage.recordCount === 0 ? (
+              <p className="text-[11.5px] text-text-muted-v4">
+                No usage_records are stored for this window. That is an empty meter, not a simulated zero bill.
+              </p>
+            ) : null}
+            <p className="text-[11.5px] text-text-muted-v4 leading-snug">
+              Metered: {usage.meteredLabels.join(', ')}. Unmetered inventory:{' '}
+              {usage.unmeteredLabels.join(', ')}.
+            </p>
+          </>
+        )}
+      </section>
+
+      <section className="rounded-md border border-hairline p-4 space-y-2">
+        <h2 className="text-[13px] font-medium text-text-primary-v4">What this overview does not claim</h2>
+        <ul className="text-[11.5px] text-text-muted-v4 space-y-1 leading-snug">
+          <li>Live global CDN push, cache hit rates, or a PoP map.</li>
+          <li>Live WAF blocking, hit counts, or a scrubbing network.</li>
+          <li>A worldwide isolate deploy, Pages CDN preview, or edge KV replica map.</li>
+          <li>A live queue broker, tunnel fleet map, or counted container orchestrator.</li>
+          <li>S3-compatible public storage unless the storage desk reports a configured object-store adapter.</li>
+        </ul>
+        <p className="text-[11.5px] text-text-muted-v4">
+          Support: {CONTACT.email.support} · {CONTACT.phone.primary}
+        </p>
+      </section>
     </div>
   );
 }

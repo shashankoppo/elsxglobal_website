@@ -1,424 +1,618 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { Copy, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
+import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
+import { ActionExecutionResult } from '@/lib/action-gateway/types';
+import { CONTACT } from '@/lib/contact';
 import {
-  Lock, Plus, Terminal, Activity, Copy, Check, Download,
-  Shield, Server, ArrowUpRight, CheckCircle2, Trash2, FileText, X
-} from 'lucide-react';
-import { PanelCard } from '@/components/ui/panel-card';
+  FRP_RELEASES_URL,
+  sanitizeProtocol,
+  sanitizeTarget,
+  sanitizeTunnelName,
+  type TunnelProtocol,
+} from '@/lib/tunnel/inventory';
+
+type Tunnel = {
+  id: string;
+  name: string;
+  status: string;
+  statusLabel: string;
+  protocol: TunnelProtocol;
+  subdomain: string;
+  hostname: string;
+  target: string;
+  localPort: number | null;
+  publicUrl: string;
+  tokenPrefix: string | null;
+  tokenMasked: string;
+  tokenHashed: boolean;
+  createdAt: string;
+  connectedAt: string | null;
+};
+
+type Backend = {
+  configured: boolean;
+    reachable: boolean;
+    dnsPublished?: boolean;
+    title: string;
+    detail: string;
+  };
+
+type Connector = {
+  host: string;
+  port: number;
+  baseDomain: string;
+  steps: string[];
+};
+
+type RevealedSecret = {
+  token: string;
+  frpcConfig: string;
+  tunnelName: string;
+};
+
+type PendingMutation =
+  | { action: 'create_tunnel'; name: string; protocol: string; target: string; intentId: string }
+  | { action: 'rotate_token'; id: string; intentId: string }
+  | { action: 'delete_tunnel'; id: string; intentId: string };
+
+function apiError(payload: unknown, fallback: string) {
+  if (!payload || typeof payload !== 'object') return fallback;
+  const body = payload as { error?: string | { message?: string }; checkout?: string };
+  if (typeof body.error === 'string') return body.error;
+  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
+  return fallback;
+}
+
+function gatewayPayload(json: Record<string, unknown>): ActionExecutionResult | null {
+  const data = (json.data || json) as ActionExecutionResult & { gateway?: ActionExecutionResult };
+  if (data?.status && data.status !== 'executed') return data;
+  if (data?.gateway?.status && data.gateway.status !== 'executed') return data.gateway;
+  return null;
+}
+
+function statusTone(status: string) {
+  if (status === 'online') return 'text-good';
+  if (status === 'error') return 'text-red-300';
+  return 'text-amber-300';
+}
 
 export default function TunnelsManagementPage() {
-  const [tunnels, setTunnels] = useState<any[]>([]);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newTunnelName, setNewTunnelName] = useState('');
-  const [newTarget, setNewTarget] = useState('http://localhost:3000');
-  const [createdToken, setCreatedToken] = useState<string | null>(null);
-  const [createError, setCreateError] = useState('');
-  const [copiedToken, setCopiedToken] = useState(false);
-  const [copiedConnectCmd, setCopiedConnectCmd] = useState(false);
-  const [copiedConfigId, setCopiedConfigId] = useState<string | null>(null);
-  const [activeConfigTunnel, setActiveConfigTunnel] = useState<any | null>(null);
+  const [tunnels, setTunnels] = useState<Tunnel[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [backend, setBackend] = useState<Backend>({
+    configured: false,
+    reachable: false,
+    title: 'VaultTunnel',
+    detail: '',
+  });
+  const [connector, setConnector] = useState<Connector | null>(null);
+  const [frpcConfig, setFrpcConfig] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newProtocol, setNewProtocol] = useState('http');
+  const [newTarget, setNewTarget] = useState('http://127.0.0.1:8080');
+  const [formError, setFormError] = useState('');
+  const [revealed, setRevealed] = useState<RevealedSecret | null>(null);
+  const [gatewayOpen, setGatewayOpen] = useState(false);
+  const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
+  const [pending, setPending] = useState<PendingMutation | null>(null);
 
-  // Sync real tunnel status and token from API
-  useEffect(() => {
-    fetch('/api/cloud/tunnel')
-      .then(res => res.json())
-      .then(data => {
-        const list = data.tunnels || data.data?.tunnels || data.data || [];
-        if (Array.isArray(list)) {
-          const mapped = list.map((t: any) => ({
-            id: t.id,
-            name: t.name,
-            hostname: t.publicUrl ? t.publicUrl.replace('https://', '') : (t.hostname || `${t.name}.edge.elsxglobal.com`),
-            localTarget: t.target || t.local_target || 'http://localhost:8080',
-            status: t.status === 'connected' || t.status === 'ONLINE' ? 'ONLINE' : t.status === 'provisioning' ? 'PROVISIONING' : (t.status || 'OFFLINE'),
-            uptime: t.connectedAt || t.uptime || '—',
-            connections: t.connections ?? 0,
-            token: t.token || null,
-            created: (t.createdAt || t.created_at || '—').toString().split('T')[0],
-          }));
-          setTunnels(mapped);
-        }
-      })
-      .catch(() => {});
+  const selected = tunnels.find((tunnel) => tunnel.id === selectedId) || null;
+
+  const loadDesk = useCallback(async (keepId?: string | null) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/cloud/tunnel');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setTunnels([]);
+        setSelectedId(null);
+        setError(apiError(json, 'Tunnels could not be loaded.'));
+        return;
+      }
+      const data = json.data || json;
+      const list = Array.isArray(data.tunnels) ? data.tunnels : [];
+      setTunnels(list);
+      setBackend({
+        configured: Boolean(data.backend?.configured),
+        reachable: Boolean(data.backend?.reachable),
+        dnsPublished: Boolean(data.backend?.dnsPublished),
+        title: data.backend?.title || 'VaultTunnel',
+        detail: data.backend?.detail || '',
+      });
+      setConnector(data.connector || null);
+      setSelectedId((prev) => {
+        const wanted = keepId === undefined ? prev : keepId;
+        if (wanted && list.some((row: Tunnel) => row.id === wanted)) return wanted;
+        return list[0]?.id || null;
+      });
+    } catch {
+      setTunnels([]);
+      setSelectedId(null);
+      setError('Tunnels could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const generateFrpcToml = (t: any) => `[common]
-server_addr = ingress.elsxglobal.com
-server_port = 7000
-token = ${t.token || 'vh_tun_' + t.id}
+  const loadDetail = useCallback(async (id: string) => {
+    try {
+      const res = await fetch(`/api/cloud/tunnel?id=${encodeURIComponent(id)}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(apiError(json, 'Tunnel detail could not be loaded.'));
+        return;
+      }
+      const data = json.data || json;
+      if (data.tunnel) {
+        setTunnels((prev) => prev.map((row) => (row.id === data.tunnel.id ? data.tunnel : row)));
+      }
+      setFrpcConfig(typeof data.frpcConfig === 'string' ? data.frpcConfig : '');
+      if (data.backend) {
+        setBackend({
+          configured: Boolean(data.backend.configured),
+          reachable: Boolean(data.backend.reachable),
+          dnsPublished: Boolean(data.backend.dnsPublished),
+          title: data.backend.title || 'VaultTunnel',
+          detail: data.backend.detail || '',
+        });
+      }
+      if (data.connector) setConnector(data.connector);
+    } catch {
+      setError('Tunnel detail could not be loaded.');
+    }
+  }, []);
 
-[${t.name}]
-type = http
-local_ip = 127.0.0.1
-local_port = 8080
-subdomain = ${t.name}
-`;
+  useEffect(() => {
+    void loadDesk();
+  }, [loadDesk]);
 
-  const handleCopyFrpcConfig = (id: string, config: string) => {
-    navigator.clipboard.writeText(config);
-    setCopiedConfigId(id);
-    setTimeout(() => setCopiedConfigId(null), 2000);
+  useEffect(() => {
+    if (!selectedId) {
+      setFrpcConfig('');
+      return;
+    }
+    void loadDetail(selectedId);
+  }, [selectedId, loadDetail]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return tunnels;
+    return tunnels.filter((tunnel) =>
+      [tunnel.name, tunnel.hostname, tunnel.target, tunnel.status, tunnel.protocol].some((value) =>
+        String(value).toLowerCase().includes(q),
+      ),
+    );
+  }, [tunnels, search]);
+
+  const copyText = async (id: string, value: string) => {
+    await navigator.clipboard.writeText(value);
+    setCopied(id);
+    setTimeout(() => setCopied(null), 1500);
   };
 
-  const handleDownloadFrpcConfig = (t: any) => {
-    const config = generateFrpcToml(t);
-    const element = document.createElement('a');
-    const file = new Blob([config], { type: 'text/plain' });
-    element.href = URL.createObjectURL(file);
-    element.download = `${t.name}-frpc.toml`;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
-  };
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTunnelName.trim()) return;
+  const mutate = async (payload: Record<string, unknown>, confirmationToken?: string, intentId?: string) => {
+    setBusy(true);
+    setError('');
     try {
       const res = await fetch('/api/cloud/tunnel', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: newTunnelName.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
-          target: newTarget,
+          ...payload,
+          options: confirmationToken || intentId ? { confirmationToken, intentId } : undefined,
         }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setCreatedToken(null);
-        setCreateError(data.error || 'Purchase a plan before opening a tunnel.');
-        return;
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 402) {
+        setError(apiError(json, 'Purchase a tunnel plan before creating a tunnel.'));
+        return false;
       }
-      setCreateError('');
-      const t = data.tunnel || data.data || data;
-      if (t?.token) setCreatedToken(String(t.token));
-      const listRes = await fetch('/api/cloud/tunnel');
-      const listData = await listRes.json().catch(() => ({}));
-      const list = listData.tunnels || listData.data?.tunnels || listData.data || [];
-      if (Array.isArray(list)) {
-        setTunnels(list.map((row: any) => ({
-          id: row.id,
-          name: row.name,
-          hostname: row.hostname || row.publicUrl || `${row.name}.edge.elsxglobal.com`,
-          localTarget: row.target || row.local_target || newTarget,
-          status: row.status || 'PROVISIONING',
-          uptime: '—',
-          connections: row.connections ?? 0,
-          token: row.token || null,
-          created: (row.created_at || row.createdAt || '—').toString().split('T')[0],
-        })));
+      const pendingGateway = gatewayPayload(json);
+      if (pendingGateway) {
+        setGatewayResult(pendingGateway);
+        setGatewayOpen(true);
+        return { pending: true as const, intentId: pendingGateway.intentId };
       }
+      if (!res.ok || json.success === false) {
+        setError(apiError(json, 'The tunnel change was not saved.'));
+        return false;
+      }
+      return json.data || json;
     } catch {
-      /* keep empty — never invent tokens */
+      setError('The tunnel change was not saved.');
+      return false;
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedToken(true);
-    setTimeout(() => setCopiedToken(false), 2000);
+  const createTunnel = async (confirmationToken?: string, intentId?: string) => {
+    setFormError('');
+    const name = sanitizeTunnelName(newName);
+    const protocol = sanitizeProtocol(newProtocol);
+    const target = sanitizeTarget(newTarget);
+    if (!name) {
+      setFormError('Name must be 2–63 characters of letters, numbers, or hyphen.');
+      return;
+    }
+    if (!protocol) {
+      setFormError('Protocol must be http, https, tcp, or udp.');
+      return;
+    }
+    if (!target) {
+      setFormError('Target must be an http(s) URL or host:port.');
+      return;
+    }
+    const result = await mutate(
+      { action: 'create_tunnel', name, protocol, target: target.target },
+      confirmationToken,
+      intentId,
+    );
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({ action: 'create_tunnel', name, protocol, target: target.target, intentId: result.intentId });
+      return;
+    }
+    if (!result) {
+      setFormError('The tunnel was not created. Check the name, target, and plan on this account.');
+      return;
+    }
+    const data = result as { token?: string; frpcConfig?: string; tunnel?: Tunnel };
+    setShowCreate(false);
+    setNewName('');
+    setNotice(`Tunnel ${name} saved. Copy the token now; it will not be shown in full again.`);
+    if (data.token) {
+      setRevealed({
+        token: data.token,
+        frpcConfig: data.frpcConfig || '',
+        tunnelName: data.tunnel?.name || name,
+      });
+    }
+    await loadDesk(data.tunnel?.id || selectedId);
   };
 
+  const rotateToken = async (confirmationToken?: string, intentId?: string) => {
+    if (!selected) return;
+    if (!confirmationToken && !window.confirm('Rotate this tunnel token? The previous token stops working after the connector restarts.')) {
+      return;
+    }
+    const result = await mutate({ action: 'rotate_token', id: selected.id }, confirmationToken, intentId);
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({ action: 'rotate_token', id: selected.id, intentId: result.intentId });
+      return;
+    }
+    if (!result) return;
+    const data = result as { token?: string; frpcConfig?: string; tunnel?: Tunnel };
+    if (data.token) {
+      setRevealed({
+        token: data.token,
+        frpcConfig: data.frpcConfig || '',
+        tunnelName: data.tunnel?.name || selected.name,
+      });
+    }
+    setNotice('New token issued. Copy it now; it will not be shown in full again.');
+    await loadDesk(selected.id);
+  };
+
+  const revokeTunnel = async (confirmationToken?: string, intentId?: string) => {
+    if (!selected) return;
+    if (!confirmationToken && !window.confirm(`Revoke tunnel ${selected.name}? The connector token will stop being accepted after inventory is deleted.`)) {
+      return;
+    }
+    const result = await mutate({ action: 'delete_tunnel', id: selected.id }, confirmationToken, intentId);
+    if (result && typeof result === 'object' && 'pending' in result) {
+      setPending({ action: 'delete_tunnel', id: selected.id, intentId: result.intentId });
+      return;
+    }
+    if (!result) return;
+    setNotice(`Revoked ${selected.name}.`);
+    setSelectedId(null);
+    await loadDesk(null);
+  };
+
+  const confirmPending = async (token: string) => {
+    if (!pending) return;
+    const intentId = pending.intentId || gatewayResult?.intentId;
+    if (pending.action === 'create_tunnel') {
+      setNewName(pending.name);
+      setNewProtocol(pending.protocol);
+      setNewTarget(pending.target);
+      await createTunnel(token, intentId);
+    }
+    if (pending.action === 'rotate_token') await rotateToken(token, intentId);
+    if (pending.action === 'delete_tunnel') await revokeTunnel(token, intentId);
+    setPending(null);
+    setGatewayOpen(false);
+  };
+
+  const onlineCount = tunnels.filter((tunnel) => tunnel.status === 'online').length;
+
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-hairline">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-signal font-mono">VaultHost Cloud</span>
-            <span className="text-text-muted-v4 text-xs">/</span>
-            <span className="text-xs text-text-primary-v4 font-medium">VaultTunnel Ingress</span>
-          </div>
-          <h1 className="text-2xl font-bold text-text-primary-v4 mt-1 flex items-center gap-2.5">
-            <Lock className="h-6 w-6 text-signal" /> VaultTunnel Secure Ingress
-          </h1>
-          <p className="text-xs text-text-secondary-v4 mt-0.5">
-            Expose local services, internal Kubernetes clusters, and private APIs without opening inbound firewall ports.
-          </p>
-        </div>
+    <div className="space-y-5">
+      <ConsolePageHeader
+        title="VaultTunnel"
+        description="Create tunnel inventory and a one-time connector token for this account. A hostname carries traffic only after frpc registers with the platform ingress."
+        breadcrumbs={[
+          { href: '/portal/cloud', label: 'Cloud' },
+          { label: 'VaultTunnel' },
+        ]}
+        actions={
+          <>
+            <ConsoleBtn onClick={() => void loadDesk(selectedId)} disabled={loading || busy}>
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </ConsoleBtn>
+            <ConsoleBtn
+              variant="primary"
+              onClick={() => {
+                setFormError('');
+                setShowCreate(true);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" /> Create tunnel
+            </ConsoleBtn>
+          </>
+        }
+      />
 
-        <button
-          onClick={() => { setShowCreateModal(true); setCreatedToken(null); }}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
-        >
-          <Plus className="h-4 w-4" /> Create Tunnel
-        </button>
-      </div>
+      <ConsoleStatStrip
+        items={[
+          { label: 'Tunnels', value: tunnels.length },
+          { label: 'Connector registered', value: onlineCount, tone: onlineCount > 0 ? 'good' : undefined },
+          {
+            label: 'Ingress',
+            value: backend.configured ? (backend.reachable ? 'Reachable' : 'Unreachable') : 'Not configured',
+            tone: backend.reachable ? 'good' : 'warn',
+          },
+          { label: 'Public DNS', value: backend.dnsPublished ? 'Resolves' : 'Not published', tone: backend.dnsPublished ? 'good' : 'warn' },
+          { label: 'Token storage', value: 'Hashed' },
+        ]}
+      />
 
-      {/* Cloudflared Compatibility Banner */}
-      <div className="p-4 rounded-2xl bg-ink-surface border border-hairline font-mono text-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Terminal className="h-4 w-4 text-signal shrink-0" />
-          <div>
-            <span className="text-text-primary-v4 font-bold text-xs">Drop-in cloudflared Compatibility</span>
-            <p className="text-text-muted-v4 text-[11px] font-mono mt-0.5">Already using cloudflared? Connect seamlessly with your existing config files.</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <code className="text-green-400 bg-ink p-1.5 rounded-lg border border-hairline text-[11px]">
-            vaulthost tunnel run --token &lt;YOUR_TOKEN&gt;
-          </code>
-        </div>
-      </div>
-
-      {/* frpc Installation & Quick Connect Guide */}
-      <div className="v4-panel p-5 rounded-2xl border border-hairline bg-ink-surface space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-hairline">
-          <div className="flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-signal" />
-            <span className="text-xs font-bold text-text-primary-v4 font-mono">
-              Fast Reverse Proxy (frpc) Client Setup
-            </span>
-          </div>
-          <button
-            onClick={() => {
-              const cmd = `# Install frpc\ncurl -Lo frpc https://github.com/fatedier/frp/releases/download/v0.60.0/frp_0.60.0_linux_amd64.tar.gz\n# Or on Mac:\nbrew install frpc\n\n# Save your config and run:\nfrpc -c frpc.toml`;
-              navigator.clipboard.writeText(cmd);
-              setCopiedConnectCmd(true);
-              setTimeout(() => setCopiedConnectCmd(false), 2000);
-            }}
-            className="text-xs text-signal hover:underline flex items-center gap-1 font-mono font-medium"
-          >
-            {copiedConnectCmd ? <Check className="h-3.5 w-3.5 text-good" /> : <Copy className="h-3.5 w-3.5" />}
-            {copiedConnectCmd ? 'Copied Commands' : 'Copy Commands'}
-          </button>
-        </div>
-
-        <p className="text-xs text-text-secondary-v4">
-          Connect your homelab, private Kubernetes cluster, or localhost server to VaultHost using high-speed multiplexed TCP tunnels:
+      <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
+        <p className="text-xs font-semibold text-text-primary-v4">{backend.title}</p>
+        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
+          {backend.detail || 'Loading tunnel backend status…'}
         </p>
-
-        <div className="p-3.5 rounded-xl bg-ink border border-hairline font-mono text-xs text-green-400 leading-relaxed overflow-x-auto">
-          <pre className="text-[11px] leading-relaxed">
-{`# Install frpc
-curl -Lo frpc https://github.com/fatedier/frp/releases/download/v0.60.0/frp_0.60.0_linux_amd64.tar.gz
-# Or on Mac:
-brew install frpc
-
-# Save your config and run:
-frpc -c frpc.toml`}
-          </pre>
-        </div>
       </div>
 
-      {/* Tunnels List */}
-      <div className="v4-panel rounded-2xl border border-hairline bg-ink-surface overflow-hidden">
-        <div className="p-4 border-b border-hairline flex items-center justify-between">
-          <span className="text-xs font-bold text-text-primary-v4">Active Ingress Tunnels ({tunnels.length})</span>
-          <span className="text-xs text-good font-mono flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-good animate-pulse" /> All Tunnels Connected
-          </span>
+      {error ? <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div> : null}
+      {notice ? <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-xs text-green-300">{notice}</div> : null}
+
+      {revealed ? (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 space-y-2">
+          <p className="text-xs font-semibold text-amber-200">Copy this token now. It is hashed after this screen and is not shown in full again.</p>
+          <code className="block text-[11px] font-mono break-all text-text-primary-v4">{revealed.token}</code>
+          <div className="flex flex-wrap gap-2">
+            <ConsoleBtn onClick={() => void copyText('token', revealed.token)}>
+              <Copy className="h-3.5 w-3.5" /> {copied === 'token' ? 'Copied' : 'Copy token'}
+            </ConsoleBtn>
+            {revealed.frpcConfig ? (
+              <ConsoleBtn onClick={() => void copyText('revealed-config', revealed.frpcConfig)}>
+                <Copy className="h-3.5 w-3.5" /> {copied === 'revealed-config' ? 'Copied' : 'Copy frpc.toml'}
+              </ConsoleBtn>
+            ) : null}
+            <ConsoleBtn onClick={() => setRevealed(null)}>Dismiss</ConsoleBtn>
+          </div>
         </div>
+      ) : null}
 
-        <div className="overflow-x-auto terminal-scrollbar">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-hairline bg-ink-surface-2 text-text-muted-v4 font-mono text-[11px]">
-                <th className="py-3 px-4">Tunnel Name</th>
-                <th className="py-3 px-4">Edge Hostname</th>
-                <th className="py-3 px-4">Local Target</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">frpc.toml Config</th>
-                <th className="py-3 px-4">Active Conns</th>
-                <th className="py-3 px-4">Uptime</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline">
-              {tunnels.map((t: any) => {
-                const isOnline = t.status === 'ONLINE' || t.status === 'HEALTHY' || t.status === 'connected';
-                const isProvisioning = t.status === 'PROVISIONING' || t.status === 'provisioning';
-                const configText = generateFrpcToml(t);
-
-                return (
-                  <tr key={t.id} className="hover:bg-ink-surface-2/60 transition-colors font-mono">
-                    <td className="py-3 px-4 font-bold text-text-primary-v4">{t.name}</td>
-                    <td className="py-3 px-4 text-signal">{t.hostname}</td>
-                    <td className="py-3 px-4 text-text-secondary-v4">{t.localTarget}</td>
-                    <td className="py-3 px-4">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                        isOnline
-                          ? 'bg-good/15 text-good border-good/20'
-                          : isProvisioning
-                          ? 'bg-amber-500/15 text-amber-400 border-amber-500/20'
-                          : 'bg-red-500/15 text-red-400 border-red-500/20'
-                      }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-good animate-pulse' : isProvisioning ? 'bg-amber-400' : 'bg-red-400'}`} />
-                        {isOnline ? 'Online' : isProvisioning ? 'Provisioning' : 'Offline'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => handleCopyFrpcConfig(t.id, configText)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-ink-surface-2 border border-hairline hover:border-signal/40 text-[10px] text-text-secondary-v4 hover:text-text-primary-v4 transition-colors"
-                          title="Copy frpc.toml configuration"
-                        >
-                          {copiedConfigId === t.id ? <Check className="w-3 h-3 text-good" /> : <Copy className="w-3 h-3" />}
-                          {copiedConfigId === t.id ? 'Copied' : 'Copy Config'}
-                        </button>
-                        <button
-                          onClick={() => handleDownloadFrpcConfig(t)}
-                          className="p-1 rounded bg-ink-surface-2 border border-hairline hover:border-signal/40 text-text-secondary-v4 hover:text-text-primary-v4 transition-colors"
-                          title="Download frpc.toml file"
-                        >
-                          <Download className="w-3 h-3 text-signal" />
-                        </button>
-                        <button
-                          onClick={() => setActiveConfigTunnel(t)}
-                          className="p-1 rounded bg-ink-surface-2 border border-hairline hover:border-signal/40 text-text-secondary-v4 hover:text-text-primary-v4 transition-colors"
-                          title="View frpc.toml"
-                        >
-                          <FileText className="w-3 h-3 text-cyan-400" />
-                        </button>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-text-muted-v4">{t.connections} active</td>
-                    <td className="py-3 px-4 text-text-muted-v4">{t.uptime}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Create Tunnel Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="v4-panel max-w-md w-full p-6 rounded-3xl border border-signal/40 bg-ink-surface shadow-2xl">
-            <h3 className="text-lg font-bold text-text-primary-v4 flex items-center gap-2">
-              <Lock className="h-5 w-5 text-signal" /> Create Secure Ingress Tunnel
-            </h3>
-            <p className="text-xs text-text-secondary-v4 mt-1 leading-relaxed">
-              Route traffic from the edge directly to your local port without opening firewall holes.
-            </p>
-
-            {!createdToken ? (
-              <form onSubmit={handleCreate} className="mt-5 space-y-4">
-                {createError && <p className="text-xs text-red-400">{createError} <Link href="/vaulthost/pricing" className="underline">View plans</Link></p>}
-                <div>
-                  <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Tunnel Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. local-dev-backend"
-                    value={newTunnelName}
-                    onChange={(e) => setNewTunnelName(e.target.value)}
-                    required
-                    className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Local Service Target URL</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. http://localhost:3000"
-                    value={newTarget}
-                    onChange={(e) => setNewTarget(e.target.value)}
-                    required
-                    className="w-full bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2 text-xs text-text-primary-v4 outline-none focus:border-signal font-mono"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateModal(false)}
-                    className="px-4 py-2 rounded-btn text-xs text-text-muted-v4 hover:text-text-primary-v4"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
-                  >
-                    Generate Tunnel
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="mt-5 space-y-4">
-                <div className="p-3 rounded-2xl bg-good/10 border border-good/20 text-xs text-good font-semibold flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4" /> Tunnel Provisioned Successfully!
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-text-primary-v4 block mb-1">Run This Command on Your Machine</label>
-                  <div className="p-3 rounded-xl bg-ink border border-hairline font-mono text-[11px] text-green-400 leading-relaxed overflow-x-auto">
-                    <code>vaulthost tunnel run --token {createdToken}</code>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-4 space-y-3">
+          <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter tunnels" />
+          {loading ? (
+            <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-8 justify-center">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading tunnels
+            </div>
+          ) : filtered.length === 0 ? (
+            <ConsoleEmpty
+              title={tunnels.length === 0 ? 'No tunnels yet' : 'No tunnels match this filter'}
+              hint="Create a tunnel after a tunnels plan is on the account. The connector still has to be started on your machine."
+              action={
+                <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
+                  Create tunnel
+                </ConsoleBtn>
+              }
+            />
+          ) : (
+            <div className="rounded-xl border border-hairline overflow-hidden">
+              {filtered.map((tunnel) => (
+                <button
+                  key={tunnel.id}
+                  type="button"
+                  onClick={() => setSelectedId(tunnel.id)}
+                  className={`w-full text-left px-4 py-3 border-b border-hairline last:border-b-0 ${
+                    selectedId === tunnel.id ? 'bg-ink-surface-2' : 'bg-ink-surface hover:bg-ink-surface-2/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-text-primary-v4">{tunnel.name}</span>
+                    <span className={`text-[10px] font-mono ${statusTone(tunnel.status)}`}>{tunnel.statusLabel}</span>
                   </div>
-                  <button
-                    onClick={() => handleCopy(`vaulthost tunnel run --token ${createdToken}`)}
-                    className="mt-2 text-xs text-signal hover:underline flex items-center gap-1 font-medium"
-                  >
-                    {copiedToken ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                    {copiedToken ? 'Copied Command!' : 'Copy CLI Command'}
-                  </button>
-                </div>
+                  <p className="text-[11px] text-text-muted-v4 mt-1 truncate">{tunnel.hostname}</p>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
-                <div className="pt-3 border-t border-hairline flex justify-end">
-                  <button
-                    onClick={() => setShowCreateModal(false)}
-                    className="px-5 py-2 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
-                  >
-                    Done &amp; Close
-                  </button>
+        <div className="lg:col-span-8 space-y-4">
+          {!selected && !loading ? (
+            <ConsoleEmpty title="Select a tunnel" hint="Detail shows the planned hostname, local target, hashed token prefix, and connector steps." />
+          ) : null}
+
+          {selected ? (
+            <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-text-primary-v4">{selected.name}</h2>
+                  <p className={`text-[11px] mt-1 ${statusTone(selected.status)}`}>{selected.statusLabel}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <ConsoleBtn onClick={() => void rotateToken()} disabled={busy}>
+                    Rotate token
+                  </ConsoleBtn>
+                  <ConsoleBtn variant="danger" onClick={() => void revokeTunnel()} disabled={busy}>
+                    <Trash2 className="h-3.5 w-3.5" /> Revoke
+                  </ConsoleBtn>
                 </div>
               </div>
-            )}
-          </div>
-        </div>
-      )}
 
-      {/* View frpc.toml Config Modal */}
-      {activeConfigTunnel && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-          <div className="v4-panel max-w-lg w-full p-6 rounded-3xl border border-hairline bg-ink-surface shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-hairline">
-              <h3 className="text-base font-bold text-text-primary-v4 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-signal" /> frpc.toml Config: {activeConfigTunnel.name}
-              </h3>
-              <button onClick={() => setActiveConfigTunnel(null)} className="text-text-muted-v4 hover:text-text-primary-v4">
-                <X className="w-4 h-4" />
-              </button>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <dt className="text-text-muted-v4">Planned hostname</dt>
+                  <dd className="font-mono text-text-primary-v4 mt-1 break-all">{selected.hostname || '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-text-muted-v4">Public URL</dt>
+                  <dd className="font-mono text-text-primary-v4 mt-1 break-all">{selected.publicUrl || '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-text-muted-v4">Local target</dt>
+                  <dd className="font-mono text-text-primary-v4 mt-1 break-all">{selected.target || 'Not recorded'}</dd>
+                </div>
+                <div>
+                  <dt className="text-text-muted-v4">Protocol</dt>
+                  <dd className="font-mono text-text-primary-v4 mt-1">{selected.protocol}</dd>
+                </div>
+                <div>
+                  <dt className="text-text-muted-v4">Token</dt>
+                  <dd className="font-mono text-text-primary-v4 mt-1">{selected.tokenMasked}</dd>
+                </div>
+                <div>
+                  <dt className="text-text-muted-v4">Created</dt>
+                  <dd className="font-mono text-text-primary-v4 mt-1">{selected.createdAt ? selected.createdAt.split('T')[0] : '—'}</dd>
+                </div>
+              </dl>
+
+              <p className="text-[11px] text-text-secondary-v4 leading-relaxed">
+                The hostname is the planned name for this inventory record. It is live only when DNS for{' '}
+                <span className="font-mono">*.{connector?.baseDomain || 'tunnel.elsxglobal.com'}</span> is delegated and
+                your connector is registered. This desk does not claim Cloudflare Tunnel parity or connected PoPs.
+              </p>
+
+              {frpcConfig ? (
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <p className="text-xs font-semibold text-text-primary-v4">frpc.toml template</p>
+                    <ConsoleBtn onClick={() => void copyText('config', revealed?.tunnelName === selected.name && revealed.frpcConfig ? revealed.frpcConfig : frpcConfig)}>
+                      <Copy className="h-3.5 w-3.5" /> {copied === 'config' ? 'Copied' : 'Copy config'}
+                    </ConsoleBtn>
+                  </div>
+                  <pre className="text-[11px] font-mono bg-ink border border-hairline rounded-xl p-3 overflow-x-auto text-text-secondary-v4">
+                    {revealed?.tunnelName === selected.name && revealed.frpcConfig ? revealed.frpcConfig : frpcConfig}
+                  </pre>
+                </div>
+              ) : null}
             </div>
+          ) : null}
 
-            <p className="text-xs text-text-secondary-v4">
-              Save this file as <code className="text-signal bg-ink px-1 rounded">frpc.toml</code> on your local client machine to connect this tunnel:
+          <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-2">
+            <p className="text-xs font-semibold text-text-primary-v4">Connector install</p>
+            <p className="text-[11px] text-text-secondary-v4 leading-relaxed">
+              Use the open-source frpc client. There is no first-party <span className="font-mono">vaulthost tunnel</span> CLI
+              and no cloudflared drop-in on this desk. Download:{' '}
+              <a className="underline" href={FRP_RELEASES_URL} target="_blank" rel="noreferrer">
+                {FRP_RELEASES_URL}
+              </a>
+              . Help: {CONTACT.email.support}. Portal:{' '}
+              <Link className="underline" href="/portal/cloud/tunnels">
+                {CONTACT.website.main}/portal/cloud/tunnels
+              </Link>
+              .
             </p>
+            <ol className="list-decimal pl-4 space-y-1 text-[11px] text-text-secondary-v4">
+              {(connector?.steps || []).map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            {connector ? (
+              <p className="text-[11px] font-mono text-text-muted-v4">
+                Connector target: {connector.host}:{connector.port}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </div>
 
-            <div className="bg-black p-4 rounded-xl border border-white/10 font-mono text-xs text-green-400 overflow-x-auto">
-              <pre>{generateFrpcToml(activeConfigTunnel)}</pre>
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-hairline">
-              <button
-                onClick={() => handleDownloadFrpcConfig(activeConfigTunnel)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn bg-ink-surface-2 border border-hairline text-xs font-semibold text-text-primary-v4 hover:border-signal/40"
+      {showCreate ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4">
+            <h3 className="text-sm font-semibold text-text-primary-v4">Create tunnel</h3>
+            <p className="text-[11px] text-text-secondary-v4">
+              Saves inventory for this account and shows the connector token once. Status stays waiting until frpc registers.
+            </p>
+            {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
+            {error ? (
+              <p className="text-xs text-red-300">
+                {error}{' '}
+                <Link href="/vaulthost/pricing?category=tunnels" className="underline">
+                  View plans
+                </Link>
+              </p>
+            ) : null}
+            <label className="block text-xs text-text-primary-v4">
+              Name
+              <input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs"
+                placeholder="office-api"
+              />
+            </label>
+            <label className="block text-xs text-text-primary-v4">
+              Protocol
+              <select
+                value={newProtocol}
+                onChange={(e) => setNewProtocol(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs"
               >
-                <Download className="w-3.5 h-3.5 text-signal" /> Download frpc.toml
-              </button>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleCopyFrpcConfig(activeConfigTunnel.id, generateFrpcToml(activeConfigTunnel))}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn v4-btn-primary text-xs font-semibold shadow-glow"
-                >
-                  {copiedConfigId === activeConfigTunnel.id ? <Check className="w-3.5 h-3.5 text-good" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedConfigId === activeConfigTunnel.id ? 'Copied to Clipboard' : 'Copy Config'}
-                </button>
-                <button
-                  onClick={() => setActiveConfigTunnel(null)}
-                  className="px-3 py-1.5 rounded-btn text-xs text-text-muted-v4 hover:text-text-primary-v4"
-                >
-                  Close
-                </button>
-              </div>
+                <option value="http">http</option>
+                <option value="https">https</option>
+                <option value="tcp">tcp</option>
+                <option value="udp">udp</option>
+              </select>
+            </label>
+            <label className="block text-xs text-text-primary-v4">
+              Local target
+              <input
+                value={newTarget}
+                onChange={(e) => setNewTarget(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                placeholder="http://127.0.0.1:8080"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <ConsoleBtn onClick={() => setShowCreate(false)}>Cancel</ConsoleBtn>
+              <ConsoleBtn variant="primary" onClick={() => void createTunnel()} disabled={busy}>
+                Create
+              </ConsoleBtn>
             </div>
           </div>
         </div>
-      )}
+      ) : null}
+
+      <ActionConfirmationModal
+        isOpen={gatewayOpen}
+        result={gatewayResult}
+        onClose={() => {
+          setGatewayOpen(false);
+          setPending(null);
+        }}
+        onConfirmTier1={confirmPending}
+        onVerifyTier2={async () => undefined}
+      />
     </div>
   );
 }

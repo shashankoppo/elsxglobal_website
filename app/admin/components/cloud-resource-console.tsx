@@ -81,7 +81,7 @@ const KIND_META: Record<
   },
   storage: {
     title: 'Object Storage (VaultR2)',
-    subtitle: 'S3-compatible buckets across tenants. Zero-egress policy is product-level, not free SKU.',
+    subtitle: 'Customer buckets across tenants. Adapter status is shown on the storage operator desk.',
     primary: 'name',
     secondary: 'region',
     statusKey: 'status',

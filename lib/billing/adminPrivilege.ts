@@ -217,6 +217,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'delete-coupon': 'admin.coupons.write',
   'list-services': 'admin.read',
   'list-cloud-resources': 'admin.read',
+  'list-storage-inventory': 'admin.read',
   'list-platform-subdomains': 'admin.read',
   'upsert-platform-subdomain': 'admin.cloud.write',
   'update-cloud-resource': 'admin.cloud.write',

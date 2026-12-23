@@ -31,6 +31,7 @@ import { CORE_HOSTING_PLANS } from '@/lib/data/all-plans';
 import { CLOUD_PRICING } from '@/lib/data/cloud-pricing';
 import { PLAN_MAP } from '@/lib/platform/plan-registry';
 import { getAnnualPricing } from '@/lib/billing/pricingMath';
+import { ok, err } from '@/lib/core/api-response';
 import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
 import {
   isPostgrestUnavailable,
@@ -2673,6 +2674,92 @@ export async function POST(request: Request) {
       } catch {
         return NextResponse.json({ data: [] });
       }
+    }
+
+    if (action === 'list-storage-inventory') {
+      const { adapterCopy, resolveStorageAdapter } = await import('@/lib/storage/objectStore');
+      const {
+        aggregateLiveCounts,
+        mapAdminBucket,
+        mapAdminObject,
+      } = await import('@/lib/admin/storageDesk');
+      const adapter = resolveStorageAdapter();
+      const copy = adapterCopy(adapter);
+      const bucketId = typeof payload.bucketId === 'string' ? payload.bucketId.trim() : '';
+
+      if (bucketId) {
+        if (!/^[0-9a-f-]{36}$/i.test(bucketId)) {
+          return err('INVALID_BUCKET', 'Bucket id is not valid.', { status: 400 });
+        }
+        const { data: bucket, error: bucketError } = await supabaseAdmin
+          .from('cloud_storage_buckets')
+          .select('id')
+          .eq('id', bucketId)
+          .maybeSingle();
+        if (bucketError) return err('STORAGE_INVENTORY_FAILED', 'Storage inventory could not be loaded.', { status: 503 });
+        if (!bucket) return err('NOT_FOUND', 'Bucket not found.', { status: 404 });
+        const { data: objectRows, error: objectError } = await supabaseAdmin
+          .from('cloud_storage_objects')
+          .select('id, object_key, size_bytes, content_type, uploaded_at')
+          .eq('bucket_id', bucketId)
+          .order('uploaded_at', { ascending: false })
+          .limit(200);
+        if (objectError) return err('STORAGE_INVENTORY_FAILED', 'Bucket objects could not be loaded.', { status: 503 });
+        return ok({
+          objects: (objectRows || []).map((row: Record<string, unknown>) => mapAdminObject(row)),
+          adapter,
+          adapterTitle: copy.title,
+          adapterDetail: copy.detail,
+        });
+      }
+
+      const { data: bucketRows, error: bucketsError } = await supabaseAdmin
+        .from('cloud_storage_buckets')
+        .select('id, name, region, status, public_access, created_at, tenant_id, object_count, size_bytes')
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (bucketsError) return err('STORAGE_INVENTORY_FAILED', 'Storage inventory could not be loaded.', { status: 503 });
+
+      const rows = bucketRows || [];
+      const ids = rows.map((row: { id: string }) => row.id).filter(Boolean);
+      let live = new Map<string, { objects: number; sizeBytes: number }>();
+      let countsSource: 'live' | 'catalog' = 'live';
+      if (ids.length) {
+        const { data: objectRows, error: objectError } = await supabaseAdmin
+          .from('cloud_storage_objects')
+          .select('bucket_id, size_bytes')
+          .in('bucket_id', ids)
+          .limit(5000);
+        if (objectError) countsSource = 'catalog';
+        else live = aggregateLiveCounts(objectRows || []);
+      }
+
+      const emails = new Map<string, string>();
+      const tenantIds = [...new Set(rows.map((row: { tenant_id?: string }) => String(row.tenant_id || '')).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        tenantIds.map(async (tenantId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(tenantId);
+            if (owner?.user?.email) emails.set(tenantId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        })
+      );
+
+      return ok({
+        buckets: rows.map((row: Record<string, unknown>) =>
+          mapAdminBucket(
+            row,
+            countsSource === 'live' ? live.get(String(row.id)) || { objects: 0, sizeBytes: 0 } : undefined,
+            emails.get(String(row.tenant_id || '')) || '',
+            countsSource
+          )
+        ),
+        adapter,
+        adapterTitle: copy.title,
+        adapterDetail: copy.detail,
+      });
     }
 
     if (action === 'update-cloud-resource') {

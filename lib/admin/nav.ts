@@ -82,7 +82,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
   {
     title: 'Data & Network',
     items: [
-      { id: 'storage', href: '/admin/storage/', label: 'VaultR2 Storage', manages: 'Inventory of object storage namespaces' },
+      { id: 'storage', href: '/admin/storage/', label: 'VaultR2 Storage', manages: 'Staff inventory of customer buckets and object keys' },
       { id: 'databases', href: '/admin/databases/', label: 'Managed DB', manages: 'Inventory of managed database instances' },
       { id: 'kv', href: '/admin/kv/', label: 'VaultKV', manages: 'Inventory of key-value namespaces' },
       { id: 'queues', href: '/admin/queues/', label: 'VaultQueues', manages: 'Inventory of message queues' },

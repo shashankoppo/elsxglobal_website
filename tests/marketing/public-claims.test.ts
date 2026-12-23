@@ -32,6 +32,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/addons/website-builder/page.tsx',
   'app/(vaulthost)/vaulthost/compare/page.tsx',
   'app/(vaulthost)/vaulthost/compare/compare-client.tsx',
+  'app/(vaulthost)/vaulthost/dedicated/page.tsx',
 ];
 
 const FORBIDDEN = [
@@ -134,5 +135,22 @@ describe('public VaultHost marketing claims', () => {
     expect(read('app/(vaulthost)/vaulthost/compare/compare-client.tsx')).toMatch(/plan registry/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/No competitor price table/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/compare maps published plan-registry SKUs/i);
+  });
+
+  it('describes dedicated as a registry SKU with staff fulfillment, not a facility fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/dedicated/page.tsx');
+    expect(source).toMatch(/dedicated-metal/);
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/staff-managed/i);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).not.toMatch(/Tier-4/i);
+    expect(source).not.toMatch(/99\.99%/);
+    expect(source).not.toMatch(/Inspect Datacenter/i);
+    expect(source).not.toMatch(/EPYC Compute-64/);
+    expect(source).not.toMatch(/NVIDIA A100/);
+    expect(source).not.toMatch(/4-Hour Hardware/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Dedicated Metal from the plan registry/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/dedicated sells Dedicated Metal/i);
   });
 });

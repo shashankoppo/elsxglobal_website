@@ -105,7 +105,7 @@ const FAMILY_CARDS: Array<{
     category: 'dedicated',
     href: '/vaulthost/dedicated/',
     title: 'Dedicated metal',
-    runtime: 'Bare-metal catalog SKU with local engineering support on the plan.',
+    runtime: 'Dedicated Metal catalog SKU. INR+GST checkout. Staff fulfill until a node adapter is assigned.',
   },
   {
     category: 'email_hosting',

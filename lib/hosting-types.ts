@@ -221,7 +221,7 @@ export const TIER_DESCRIPTIONS: Record<HostingTier, string> = {
   wordpress: 'Managed WordPress with automatic updates, caching, and one-click staging.',
   vps: 'Dedicated resources with full root control. Scale as you grow.',
   cloud: 'Auto-scaling cloud infrastructure with multi-region deployment.',
-  dedicated: 'Maximum performance with dedicated enterprise-grade hardware.',
+  dedicated: 'Dedicated Metal catalog SKU with INR+GST checkout and staff credential delivery.',
   email: 'Professional email on your custom domain with webmail, IMAP, and ActiveSync.',
   'website-builder': 'AI-powered drag-and-drop builder with 100+ templates and ecommerce.',
   ssl: 'Domain certificates requested on a paid hosting service. Wildcard and organization validation are staff requests.',

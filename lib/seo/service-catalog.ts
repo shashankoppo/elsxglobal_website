@@ -370,10 +370,10 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/dedicated',
-    'Dedicated Servers — single-tenant VaultHost metal',
-    'Dedicated server plans with local engineering support, INR billing, and credential delivery after fulfillment.',
+    'Dedicated Metal — catalog SKU, INR+GST checkout',
+    'Dedicated Metal from the plan registry. INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. No facility tour or dedicated network SLA.',
     'compute',
-    { keywords: ['dedicated servers India', 'bare metal hosting', 'VaultHost dedicated'] }
+    { keywords: ['dedicated servers India', 'bare metal hosting', 'VaultHost dedicated', 'Dedicated Metal INR'] }
   ),
   seoExisting(
     '/vaulthost/wordpress',

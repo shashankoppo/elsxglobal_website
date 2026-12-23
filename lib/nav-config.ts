@@ -75,6 +75,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Serverless', href: '/vaulthost/serverless', desc: 'Workers, Pages, and Queues desks', icon: Cloud },
         { label: 'Containers (K8s)', href: '/vaulthost/containers', desc: 'Managed Kubernetes', icon: Boxes },
         { label: 'VPS Hosting', href: '/vaulthost/vps', desc: 'Virtual machines', icon: Cpu },
+        { label: 'Dedicated Metal', href: '/vaulthost/dedicated', desc: 'Catalog SKU, staff fulfillment', icon: Server },
         { label: 'Pages (Jamstack)', href: '/vaulthost/pages', desc: 'Git-deploy in seconds', icon: Layout },
         { label: 'Cloud Hosting', href: '/vaulthost/cloud', desc: 'Auto-scaling', icon: Cloud },
         { label: 'Shared Hosting', href: '/vaulthost/shared', desc: 'From ₹99/mo', icon: Globe },

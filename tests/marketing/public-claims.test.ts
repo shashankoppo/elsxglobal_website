@@ -39,6 +39,8 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/pricing/layout.tsx',
   'app/(vaulthost)/vaulthost/page.tsx',
   'app/(vaulthost)/vaulthost/vaulthost-home-content.tsx',
+  'app/(vaulthost)/vaulthost/cloud/page.tsx',
+  'app/(vaulthost)/vaulthost/cloud/cloud-content.tsx',
   'components/hosting/cloud-calculator.tsx',
 ];
 
@@ -244,5 +246,35 @@ describe('public VaultHost marketing claims', () => {
     expect(home).not.toMatch(/InfrastructureSliderV4/);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost home lists plan-registry SKUs/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost is the VaultHost public landing/i);
+  });
+
+  it('describes the cloud hub as shipped inventory desks, not a live global fleet', () => {
+    const page = read('app/(vaulthost)/vaulthost/cloud/page.tsx');
+    const hub = read('app/(vaulthost)/vaulthost/cloud/cloud-content.tsx');
+    expect(page).toMatch(/cloud-content/);
+    expect(hub).toMatch(/plan registry/i);
+    expect(hub).toMatch(/INR plus GST/i);
+    expect(hub).toMatch(/data sovereignty/i);
+    expect(hub).toMatch(/local engineering support/i);
+    expect(hub).toMatch(/getActivePlans/);
+    expect(hub).toMatch(/renderClaimValue\('uptime_sla'\)/);
+    expect(hub).toMatch(/renderClaimValue\('edge_locations'\)/);
+    expect(hub).toMatch(/\/portal\/cloud\/storage\//);
+    expect(hub).toMatch(/\/portal\/usage\//);
+    expect(hub).toMatch(/inventory labels/i);
+    expect(hub).toMatch(/CONTACT/);
+    expect(hub).not.toMatch(/38\+/);
+    expect(hub).not.toMatch(/99\.99%/);
+    expect(hub).not.toMatch(/Auto-scaling/i);
+    expect(hub).not.toMatch(/Managed Kubernetes/i);
+    expect(hub).not.toMatch(/Microsecond/i);
+    expect(hub).not.toMatch(/DDoS Mitigation/i);
+    expect(hub).not.toMatch(/Interactive Map/i);
+    expect(hub).not.toMatch(/AWS/i);
+    expect(hub).not.toMatch(/Azure/i);
+    expect(hub).not.toMatch(/Cloudflare/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost cloud hub lists shipped inventory desks/i);
+    expect(read('lib/nav-config.ts')).toMatch(/Signed-in inventory desks/);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/cloud lists shipped signed-in inventory desks/i);
   });
 });

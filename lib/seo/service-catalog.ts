@@ -369,10 +369,10 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/cloud',
-    'Cloud Hosting India — VaultHost compute plans',
-    'Cloud hosting plans on the VaultHost control plane with INR billing, PAYG or term cycles, and local engineering support.',
+    'Cloud hub — signed-in inventory desks, INR+GST',
+    'VaultHost cloud hub lists shipped inventory desks for storage, databases, DNS, KV, workers, pages, queues, tunnels, containers, CDN policy, WAF policy, and AI Gateway. Registry SKUs, INR plus GST, signed-in portal paths, and adapter status on the desk. A counted PoP fleet and live global edge runtime are unpublished.',
     'compute',
-    { keywords: ['cloud hosting India', 'scalable cloud hosting', 'VaultHost cloud', 'INR cloud server'] }
+    { keywords: ['VaultHost cloud hub', 'INR GST cloud desks', 'India cloud inventory', 'VaultHost portal desks'] }
   ),
   seoExisting(
     '/vaulthost/dedicated',

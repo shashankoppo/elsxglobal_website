@@ -77,7 +77,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'VPS Hosting', href: '/vaulthost/vps', desc: 'Catalog SKUs, staff fulfillment', icon: Cpu },
         { label: 'Dedicated Metal', href: '/vaulthost/dedicated', desc: 'Catalog SKU, staff fulfillment', icon: Server },
         { label: 'Pages (Jamstack)', href: '/vaulthost/pages', desc: 'Git-deploy in seconds', icon: Layout },
-        { label: 'Cloud Hosting', href: '/vaulthost/cloud', desc: 'Auto-scaling', icon: Cloud },
+        { label: 'Cloud Hosting', href: '/vaulthost/cloud', desc: 'Signed-in inventory desks', icon: Cloud },
         { label: 'Shared Hosting', href: '/vaulthost/shared', desc: 'From ₹99/mo', icon: Globe },
         { label: 'WordPress', href: '/vaulthost/wordpress', desc: 'Managed WP', icon: Database },
       ],

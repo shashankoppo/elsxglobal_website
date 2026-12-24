@@ -69,18 +69,6 @@
       "category": "percentage"
     },
     {
-      "file": "app/(marketing)/cloud/page.tsx",
-      "line": 35,
-      "value": "99.99%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(marketing)/cloud/page.tsx",
-      "line": 39,
-      "value": "35%",
-      "category": "percentage"
-    },
-    {
       "file": "app/(marketing)/compare/page.tsx",
       "line": 57,
       "value": "12m+",

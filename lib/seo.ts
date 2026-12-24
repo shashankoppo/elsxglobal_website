@@ -130,7 +130,7 @@ export const defaultOrganization = {
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Custom Software Development', url: `${BASE_URL}/software/` } },
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Website Development', url: `${BASE_URL}/website-development/` } },
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'AI & Machine Learning Solutions', url: `${BASE_URL}/ai-solutions/` } },
-      { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Cloud Infrastructure & Migration', url: `${BASE_URL}/cloud/` } },
+      { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Cloud hub — hosting and inventory desks', url: `${BASE_URL}/cloud/` } },
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'ERP & CRM Implementation', url: `${BASE_URL}/erp-crm/` } },
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Cybersecurity Solutions', url: `${BASE_URL}/cybersecurity/` } },
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Digital Marketing', url: `${BASE_URL}/digital-marketing/` } },
@@ -425,10 +425,17 @@ export const services = {
     path: '/ai-solutions',
   },
   cloud: {
-    name: 'Cloud Infrastructure & Migration',
-    title: 'Cloud Infrastructure & Migration Services | ELSxGlobal',
-    description: 'Enterprise cloud architecture, multi-cloud migration, DevOps, CI/CD, and infrastructure as code — plus VaultHost India-first hosting.',
-    keywords: ['cloud migration services India', 'AWS consulting Mumbai', 'Azure migration services', 'DevOps consulting India', 'infrastructure as code', 'cloud architecture services', 'GCP consulting'],
+    name: 'Cloud hub — hosting and inventory desks',
+    title: 'Cloud hub — hosting, inventory desks, tickets, and retainers | ELSxGlobal',
+    description:
+      'ELSxGlobal Cloud and DevOps hub maps shipped VaultHost hosting SKUs, managed-database inventory, storage with a 10 MB object cap, DNS inventory, WAF and CDN policy, container namespaces, Portal Support tickets, and staff retainers. Checkout is INR plus GST. A live global fleet is not claimed.',
+    keywords: [
+      'VaultHost cloud hub India',
+      'INR GST hosting inventory',
+      'managed database inventory',
+      'WAF CDN policy desks',
+      'ELSxGlobal cloud devops',
+    ],
     path: '/cloud',
   },
   erp: {

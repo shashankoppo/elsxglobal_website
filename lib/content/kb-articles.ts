@@ -332,6 +332,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'cloud-hub-shipped-desks',
+    title: 'The /cloud hub maps hosting, inventory desks, tickets, and retainers',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'The ELSxGlobal hub at /cloud maps shipped VaultHost hosting SKUs, managed-database inventory, storage with a 10 MB object cap, DNS inventory, WAF and CDN policy, container namespaces, Portal Support tickets, and staff retainers. Checkout is INR plus GST. Hosting credentials arrive after staff delivery. A live global fleet is not claimed.',
+    tags: ['Cloud', 'Hosting', 'Inventory', 'INR GST'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'cybersecurity-policy-tickets',
     title: 'Cybersecurity landing maps to WAF policy and incident tickets. There is no 24/7 SOC SKU',
     category: 'security',

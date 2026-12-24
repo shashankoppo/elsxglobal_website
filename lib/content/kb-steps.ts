@@ -360,6 +360,21 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'cloud-hub-shipped-desks',
+    problem:
+      'A public Cloud and DevOps hub at /cloud used to promise foreign cloud providers, a 99.99 percent SLA, 24/7 NOC monitoring, and an average 35 percent savings figure. The shipped path is registry hosting, signed-in inventory desks, support tickets, and retainers.',
+    steps: [
+      'Open /cloud and pick a published hosting or inventory SKU from the plan registry. Checkout is INR plus GST with India GA ids pune, mumbai, and delhi.',
+      'For hosting SKUs, wait for staff credentials on the portal service desk. An empty credential state means delivery is still pending.',
+      'For managed databases, buy db-starter, db-pro, or db-enterprise and open /portal/cloud/database. Host fields appear only after assignment. The query runner returns 501.',
+      'For storage, buy a storage plan and open /portal/cloud/storage. Portal uploads stop at 10 MB. Downloads stay authenticated attachments.',
+      'For DNS, buy dns-starter and open /portal/cloud/dns. Public resolution still needs registrar nameserver delegation and a configured DNS backend.',
+      'For WAF or CDN, buy waf-starter or a CDN plan and store policy on /portal/cloud/waf or /portal/cloud/cdn. Read adapter status. Stored policy is not a live global push.',
+      'For containers, buy containers-starter or containers-pro and store namespace names on /portal/cloud/containers. Replica counts and logs stay unpublished.',
+      'Open Portal → Support with the service id if a paid plan has an incident. Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer is not a 24/7 NOC.',
+    ],
+  },
+  {
     slug: 'cybersecurity-policy-tickets',
     problem: 'A public cybersecurity page at /services/cloud-devops/cybersecurity used to promise pentests, third-party cloud audits, compliance packets, and a 24/7 SOC. The shipped path is WAF policy inventory, session MFA, org IAM, incident tickets, and a contact or retainer conversation.',
     steps: [

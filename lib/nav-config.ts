@@ -46,7 +46,7 @@ export const ENTERPRISE_MENU: NavMenu = {
     {
       heading: 'Cloud & DevOps',
       items: [
-        { label: 'Cloud Infrastructure', href: '/cloud', desc: 'AWS, Azure, GCP', icon: Cloud },
+        { label: 'Cloud Infrastructure', href: '/cloud', desc: 'Hosting and inventory desks', icon: Cloud },
         { label: 'Kubernetes', href: '/services/cloud-devops/kubernetes', desc: 'Namespace inventory; no live cluster', icon: Boxes },
         { label: 'Cloud Migration', href: '/services/cloud-devops/migration', desc: 'No migration SKU; host then staff conversation', icon: RefreshCw },
         { label: 'Cybersecurity', href: '/services/cloud-devops/cybersecurity', desc: 'WAF policy and tickets; no 24/7 SOC', icon: ShieldCheck },

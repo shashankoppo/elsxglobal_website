@@ -998,6 +998,16 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
     }
   ),
   seoExisting(
+    '/cloud',
+    'Cloud hub — hosting, inventory desks, tickets, and retainers',
+    'ELSxGlobal Cloud and DevOps hub maps shipped VaultHost hosting SKUs, managed-database inventory, storage with a 10 MB object cap, DNS inventory, WAF and CDN policy, container namespaces, Portal Support tickets, and staff retainers. Checkout is INR plus GST. A live global fleet is not claimed.',
+    'enterprise',
+    {
+      keywords: ['VaultHost cloud hub India', 'INR GST hosting inventory', 'managed database inventory', 'WAF CDN policy desks'],
+      related: ['/services', '/vaulthost/cloud', '/vaulthost/pricing', '/vaulthost/retainers'],
+    }
+  ),
+  seoExisting(
     '/services/cloud-devops/kubernetes',
     'Kubernetes landing — namespace inventory; no live cluster',
     'ELSxGlobal has no Kubernetes catalog SKU and no live customer cluster fleet. VaultContainers sells namespace and workload inventory on containers-starter and containers-pro. Orchestrator status is reported on the desk. Replica counts and logs stay unpublished. Staff hours are retainers. A contact lead is not a cluster.',

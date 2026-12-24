@@ -1,10 +1,16 @@
 import { CONTACT } from '@/lib/contact'
 import { emitMailEvent } from '@/lib/mail'
-import { createClient } from '@supabase/supabase-js'
+import { createUserScopedClient } from '@/lib/supabase/server'
 import { ok, err } from '@/lib/core/api-response'
 
 export const dynamic = 'force-dynamic'
 
+/**
+ * Public marketing contact form. Unauthenticated submit is allowed.
+ * Lead rows are inserted with the cookie/anon client so RLS applies
+ * (INSERT for anon + authenticated, no public SELECT). Mail stays on
+ * the existing helper. This route does not go through Action Gateway.
+ */
 export async function POST(request: Request) {
   try {
     const body = await request.json()
@@ -18,24 +24,24 @@ export async function POST(request: Request) {
       return err('VALIDATION_ERROR', 'Name, email, and a short message are required', { status: 400 })
     }
 
-    const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-    if (url && key && !key.includes('placeholder')) {
-      const admin = createClient(url, key, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      })
-      await admin.from('leads').insert({
-        name,
-        email,
-        company: company || null,
-        service_interest: service || null,
-        message,
-        source: 'contact_form',
-        status: 'new',
-      })
+    const supabase = createUserScopedClient()
+    const { error: insertError } = await supabase.from('leads').insert({
+      full_name: name,
+      work_email: email,
+      company: company || null,
+      intent: service || 'contact',
+      message,
+      source: 'contact_form',
+      status: 'new',
+      metadata: service ? { service_interest: service } : null,
+    })
+
+    if (insertError) {
+      console.error('[contact] lead insert failed')
+      return err('CONTACT_FAILED', 'Failed to submit your message. Email us directly.', { status: 500 })
     }
 
-    await emitMailEvent('contact_lead', {
+    const mail = await emitMailEvent('contact_lead', {
       to: CONTACT.email.general,
       name,
       email,
@@ -44,7 +50,10 @@ export async function POST(request: Request) {
       message,
     })
 
-    return ok({ received: true })
+    return ok({
+      received: true,
+      mailed: Boolean(mail.sent),
+    })
   } catch (e) {
     console.error('[contact]', e instanceof Error ? e.message : e)
     return err('CONTACT_FAILED', 'Failed to submit your message. Email us directly.', { status: 500 })

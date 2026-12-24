@@ -2787,6 +2787,28 @@ export async function POST(request: Request) {
             data: (data || []).map((row: Record<string, unknown>) => staffSafeCdnRow(row)),
           });
         }
+        if (resource === 'waf') {
+          const { WAF_STAFF_SELECT, WAF_STAFF_SELECT_CORE, isMissingWafColumn, staffSafeWafRow } =
+            await import('@/lib/admin/wafDesk');
+          let { data, error } = await supabaseAdmin
+            .from('edge_waf_policies')
+            .select(WAF_STAFF_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (error && isMissingWafColumn(error)) {
+            const fallback = await supabaseAdmin
+              .from('edge_waf_policies')
+              .select(WAF_STAFF_SELECT_CORE)
+              .order('created_at', { ascending: false })
+              .limit(200);
+            data = fallback.data as typeof data;
+            error = fallback.error;
+          }
+          if (error) return NextResponse.json({ data: [] });
+          return NextResponse.json({
+            data: (data || []).map((row: Record<string, unknown>) => staffSafeWafRow(row)),
+          });
+        }
         const data = await resilientList(supabaseAdmin, table, 'created_at', false, 200);
         return NextResponse.json({ data: data || [] });
       } catch {
@@ -4033,6 +4055,121 @@ export async function POST(request: Request) {
           fleet: false,
           cacheHits: false,
           popMap: false,
+        },
+        meters: backend.meters,
+        honesty: backend.honesty,
+      });
+    }
+
+    if (action === 'list-waf-inventory') {
+      const { isUuid } = await import('@/lib/waf/inventory');
+      const {
+        WAF_INVENTORY_LIMIT,
+        WAF_STAFF_SELECT,
+        WAF_STAFF_SELECT_CORE,
+        isMissingWafColumn,
+        mapAdminWafPolicy,
+        ownerLookupId,
+        staffWafBackendCopy,
+        summarizePolicies,
+      } = await import('@/lib/admin/wafDesk');
+      const backend = staffWafBackendCopy();
+      const policyId = typeof payload.policyId === 'string' ? payload.policyId.trim() : '';
+
+      if (policyId) {
+        if (!isUuid(policyId)) {
+          return err('INVALID_POLICY', 'WAF policy id is not valid.', { status: 400 });
+        }
+        let { data: row, error: rowError } = await supabaseAdmin
+          .from('edge_waf_policies')
+          .select(WAF_STAFF_SELECT)
+          .eq('id', policyId)
+          .maybeSingle();
+        if (rowError && isMissingWafColumn(rowError)) {
+          const fallback = await supabaseAdmin
+            .from('edge_waf_policies')
+            .select(WAF_STAFF_SELECT_CORE)
+            .eq('id', policyId)
+            .maybeSingle();
+          row = fallback.data as typeof row;
+          rowError = fallback.error;
+        }
+        if (rowError) return err('WAF_INVENTORY_FAILED', 'WAF inventory could not be loaded.', { status: 503 });
+        if (!row) return err('NOT_FOUND', 'WAF policy not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(row as { user_id?: string; org_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+
+        return ok({
+          policy: mapAdminWafPolicy(row as Record<string, unknown>, ownerEmail),
+          adapterTitle: backend.title,
+          adapterDetail: backend.detail,
+          adapter: {
+            configured: backend.configured,
+            reachable: backend.reachable,
+            fleet: false,
+            hits: false,
+            blocked: false,
+          },
+          meters: backend.meters,
+          honesty: backend.honesty,
+        });
+      }
+
+      let { data: policyRows, error: policiesError } = await supabaseAdmin
+        .from('edge_waf_policies')
+        .select(WAF_STAFF_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(WAF_INVENTORY_LIMIT);
+      if (policiesError && isMissingWafColumn(policiesError)) {
+        const fallback = await supabaseAdmin
+          .from('edge_waf_policies')
+          .select(WAF_STAFF_SELECT_CORE)
+          .order('created_at', { ascending: false })
+          .limit(WAF_INVENTORY_LIMIT);
+        policyRows = fallback.data as typeof policyRows;
+        policiesError = fallback.error;
+      }
+      if (policiesError) {
+        return err('WAF_INVENTORY_FAILED', 'WAF inventory could not be loaded.', { status: 503 });
+      }
+
+      const rows = policyRows || [];
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((item: { user_id?: string; org_id?: string }) => ownerLookupId(item)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const policies = rows.map((item: Record<string, unknown>) =>
+        mapAdminWafPolicy(item, emails.get(ownerLookupId(item)) || ''),
+      );
+      return ok({
+        policies,
+        stats: summarizePolicies(policies),
+        adapterTitle: backend.title,
+        adapterDetail: backend.detail,
+        adapter: {
+          configured: backend.configured,
+          reachable: backend.reachable,
+          fleet: false,
+          hits: false,
+          blocked: false,
         },
         meters: backend.meters,
         honesty: backend.honesty,

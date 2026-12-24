@@ -69,7 +69,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         id: 'waf',
         href: '/admin/waf/',
         label: 'VaultWAF',
-        manages: 'WAF policy inventory — not a scrubbing PoP console',
+        manages: 'Staff inventory of customer WAF policies, stored detect/block ruleset metadata, and adapter status without hits or blocked-attack counts',
       },
       {
         id: 'onion',

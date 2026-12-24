@@ -255,6 +255,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'images-storage-and-cdn-inventory',
+    title: 'Images maps to storage and CDN inventory. There is no image SKU',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no Images catalog SKU, no transform worker, and no live image delivery fleet. Store small files on the signed-in storage desk. CDN plans store cache policy. Staff hours are retainers.',
+    tags: ['Images', 'Storage', 'CDN', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'open-ai-gateway-desk',
     title: 'Open the AI Gateway desk. There is no pipeline SKU',
     category: 'ai-gateway',

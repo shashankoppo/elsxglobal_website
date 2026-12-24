@@ -745,7 +745,16 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
       related: ['/vaulthost/storage', '/vaulthost/cdn', '/vaulthost/retainers', '/vaulthost/kb'],
     }
   ),
-  seoExisting('/vaulthost/images', 'Images', 'Image optimization.', 'platform'),
+  seoExisting(
+    '/vaulthost/images',
+    'Images — no image SKU; storage and CDN inventory',
+    'VaultHost has no Images catalog SKU, no signed-in image desk, no transform worker, and no live image delivery fleet. Account files sit on the storage desk with a 10 MB portal object cap. CDN plans store cache policy. Staff hours are retainers.',
+    'platform',
+    {
+      keywords: ['VaultHost Images', 'no image SKU', 'object storage desk', 'CDN policy inventory'],
+      related: ['/vaulthost/storage', '/vaulthost/cdn', '/vaulthost/retainers', '/vaulthost/kb'],
+    }
+  ),
   seoExisting(
     '/vaulthost/email',
     'Email hosting — registry SKUs, INR+GST checkout',

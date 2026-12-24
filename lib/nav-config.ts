@@ -127,7 +127,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'VaultAnalytics', href: '/vaulthost/vaultanalytics', desc: 'First-party event ingest and stored counts', icon: BarChart3 },
         { label: 'VaultChat', href: '/vaulthost/vaultchat', desc: 'No chat SKU; tickets and assistants', icon: MessageSquare },
         { label: 'Stream (Video)', href: '/vaulthost/stream', desc: 'No stream SKU; storage and CDN inventory', icon: Monitor },
-        { label: 'Images', href: '/vaulthost/images', desc: 'WebP/AVIF optimization', icon: Eye },
+        { label: 'Images', href: '/vaulthost/images', desc: 'No images SKU; storage and CDN inventory', icon: Eye },
         { label: 'Email forwarding', href: '/vaulthost/email-routing', desc: 'Mailbox forwards after credentials', icon: Mail },
         { label: 'Monitoring', href: '/vaulthost/monitoring', desc: 'Status probes and honest telemetry', icon: Monitor },
         { label: 'CI/CD', href: '/vaulthost/ci-cd', desc: 'No pipeline SKU; Pages git inventory', icon: RefreshCw },

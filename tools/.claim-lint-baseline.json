@@ -1335,30 +1335,6 @@
       "category": "currency"
     },
     {
-      "file": "app/(vaulthost)/vaulthost/images/page.tsx",
-      "line": 24,
-      "value": "60%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/images/page.tsx",
-      "line": 105,
-      "value": "93%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/images/page.tsx",
-      "line": 124,
-      "value": "₹0",
-      "category": "currency"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/images/page.tsx",
-      "line": 135,
-      "value": "₹699",
-      "category": "currency"
-    },
-    {
       "file": "app/(vaulthost)/vaulthost/inference/page.tsx",
       "line": 83,
       "value": "50+",

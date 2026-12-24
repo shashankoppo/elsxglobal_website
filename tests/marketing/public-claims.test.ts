@@ -424,6 +424,42 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/stream/);
   });
 
+  it('describes Images as storage and CDN inventory, not an image optimization fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/images/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/storage-starter/);
+    expect(source).toMatch(/storage-pro/);
+    expect(source).toMatch(/storage-business/);
+    expect(source).toMatch(/cdn-starter/);
+    expect(source).toMatch(/cdn-pro/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/cloud\/storage/);
+    expect(source).toMatch(/\/vaulthost\/cdn/);
+    expect(source).toMatch(/MAX_OBJECT_BYTES/);
+    expect(source).toMatch(/authenticated/i);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).not.toMatch(/WebP/i);
+    expect(source).not.toMatch(/AVIF/i);
+    expect(source).not.toMatch(/images\.elsxglobal\.com/i);
+    expect(source).not.toMatch(/₹699/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/60%/);
+    expect(source).not.toMatch(/93%/);
+    expect(source).not.toMatch(/Start optimizing images/i);
+    expect(source).not.toMatch(/Smart Crop/i);
+    expect(source).not.toMatch(/under 50ms/i);
+    expect(source).not.toMatch(/Cloudinary/i);
+    expect(source).not.toMatch(/Imgix/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no image SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/images has no Images catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No images SKU; storage and CDN inventory/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/images-storage-and-cdn-inventory/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/images/);
+  });
+
 
   it('describes AI pipelines as the AI Gateway desk, not a visual workflow builder', () => {
     const source = read('app/(vaulthost)/vaulthost/ai-pipelines/page.tsx');

@@ -161,7 +161,7 @@ describe('admin kv desk', () => {
     const adminRoute = read('app/api/admin/route.ts');
     const adminPage = read('app/admin/kv/page.tsx');
     const desk = read('app/admin/components/kv-desk.tsx');
-    const customerKv = read('app/api/cloud/kv/route.ts');
+    const customerKv = read('lib/cloud/http/kv.ts');
     expect(adminRoute).toMatch(/auth\.getUser\(\)/);
     expect(adminRoute).toMatch(/list-kv-inventory/);
     expect(adminRoute).toMatch(/KV_INVENTORY_FAILED/);

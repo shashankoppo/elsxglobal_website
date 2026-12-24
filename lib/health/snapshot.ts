@@ -51,7 +51,10 @@ async function getSchemaStatus(directPgOk: boolean): Promise<HealthSnapshot['sch
 }
 
 /** In-process health used by /api/health and /api/status. No public hairpin. */
-export async function collectHealthSnapshot(): Promise<{ httpStatus: number; body: HealthSnapshot }> {
+export async function collectHealthSnapshot(
+  opts?: { heal?: boolean }
+): Promise<{ httpStatus: number; body: HealthSnapshot }> {
+  const allowHeal = opts?.heal === true;
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
   const anonKey = process.env.ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
   const hasServiceKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SERVICE_ROLE_KEY);
@@ -94,7 +97,7 @@ export async function collectHealthSnapshot(): Promise<{ httpStatus: number; bod
         dbStatus = 'connected';
       } else {
         dbStatus = 'error';
-        if (res.status === 503 && directPgStatus === 'connected') {
+        if (allowHeal && res.status === 503 && directPgStatus === 'connected') {
           healAttempted = true;
           await healPostgrestSchema().catch(() => {});
         }

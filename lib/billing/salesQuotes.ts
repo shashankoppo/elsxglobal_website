@@ -3,7 +3,7 @@
  *
  * Tax reuses checkout tax profiles. Settlement stays INR. Foreign VAT remittance is not shipped.
  * Missing billing country uses the documented checkout default: IN.
- * Non-IN buyer countries resolve to EXPORT_SERVICES (0% GST).
+ * Non-IN buyer countries resolve to destination VAT/GST/sales tax.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -13,7 +13,7 @@ import {
   presentCheckoutTax,
 } from '@/lib/billing/checkoutTaxPresentation';
 import { storedBillingCountry, storedTaxProfileId } from '@/lib/billing/invoiceTaxPresentation';
-import { taxAmountForProfile, TAX_PROFILES, type TaxProfileId } from '@/lib/billing/taxProfiles';
+import { resolveTaxProfile, taxAmountForProfile, type TaxProfileId } from '@/lib/billing/taxProfiles';
 import { loadUsageInvoiceBuyerTax } from '@/lib/billing/usageInvoice';
 import { getPlan } from '@/lib/platform/plan-registry';
 
@@ -46,7 +46,7 @@ function quoteNumber(): string {
 
 /**
  * Quote sales-quote tax from buyer country / stored tax profile.
- * Non-IN countries stay EXPORT_SERVICES even if an older row defaulted tax_profile to IN_B2C.
+ * Non-IN countries use destination tax even if an older row defaulted tax_profile to IN_B2C.
  */
 export function quoteSalesQuoteTax(
   amountPaise: number,
@@ -67,7 +67,12 @@ export function quoteSalesQuoteTax(
     throw new Error(presentation.gstinError);
   }
 
-  const profile = TAX_PROFILES[presentation.taxProfileId];
+  const profile = resolveTaxProfile({
+    billingCountry: presentation.billingCountry,
+    billingRegion: presentation.billingRegion,
+    gstin: buyerGstin,
+    taxProfile: presentation.taxProfileId,
+  });
   const amountInr = taxablePaise / 100;
   const taxInr = taxAmountForProfile(amountInr, profile);
   const taxPaise = Math.round(taxInr * 100);

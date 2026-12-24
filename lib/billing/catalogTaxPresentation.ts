@@ -1,11 +1,12 @@
 /**
  * Catalog / public pricing tax presentation.
  * Reuses checkoutTaxPresentation and taxProfiles — does not invent a second tax engine.
- * Catalog list prices stay registry INR paise. Settlement stays INR.
- * Foreign VAT remittance is not shipped.
+ * Catalog list prices stay registry INR paise. Books stay INR.
+ * Charge currency and destination tax follow the buyer country at checkout.
+ * Automated foreign remittance is not shipped.
  *
  * Missing billing country uses the documented checkout default IN.
- * Non-India buyers are export of services at 0% GST.
+ * Non-India buyers use the destination tax snapshot for that country.
  * India GST is the India tax profile, not a rate that applies to every buyer.
  */
 
@@ -24,7 +25,7 @@ export const CATALOG_TAX_STAT_LABEL = 'Tax follows buyer country';
 export const CATALOG_TAX_CARD_NOTE = 'Tax follows buyer country at checkout';
 
 export const CATALOG_TAX_NOTE =
-  'List prices are registry INR paise. Tax at checkout follows the buyer billing country. India buyers use the India GST profile. Non-India buyers are export of services at 0% GST. Missing billing country uses the checkout default IN. Settlement stays INR. Foreign VAT remittance is not shipped.';
+  'List prices are registry INR paise. Tax at checkout follows the buyer billing country. India buyers use the India GST profile. Non-India buyers use the destination VAT, GST, or sales-tax snapshot for that country. Missing billing country uses the checkout default IN. Books stay INR. Charge currency follows the buyer country. Automated foreign remittance is not shipped.';
 
 export function presentCatalogTax(input: CheckoutTaxInput = {}): CheckoutTaxPresentation {
   return presentCheckoutTax(input);

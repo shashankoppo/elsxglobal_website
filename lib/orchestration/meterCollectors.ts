@@ -6,6 +6,8 @@
 import {
   recordStorageGbHours,
   recordTunnelHours,
+  recordWorkerInvocations,
+  recordContainerPodHours,
   type MeterSupabase,
   type UsageMeterResult,
 } from '@/lib/orchestration/usageMeter';
@@ -84,38 +86,47 @@ export async function runHourlyMeterCollectors(
 
   const storagePrice = resolveMeterUnitPricePaise('storage');
   const tunnelPrice = resolveMeterUnitPricePaise('tunnels');
+  const workerPrice = resolveMeterUnitPricePaise('workers');
+  const containerPrice = resolveMeterUnitPricePaise('containers');
 
   const objectRows = await listActive(supabase, 'cloud_storage_buckets');
-  const dbRows = objectRows.length === 0 ? await listActive(supabase, 'cloud_databases') : [];
-  const allStorage = objectRows.length > 0 ? objectRows : dbRows;
+  for (const row of objectRows) {
+    if (!row.user_id) continue;
+    const res = await recordStorageGbHours(supabase, {
+      userId: String(row.user_id),
+      gbHours: gbFromRow(row),
+      serviceId: row.id ? String(row.id) : null,
+      unitPricePaise: storagePrice,
+    });
+    results.push(res);
+    if (res.success && !res.skipped) storageTicks += 1;
+    if (!res.success) failed += 1;
+  }
 
-  if (allStorage.length === 0) {
-    const containers = await listActive(supabase, 'cloud_containers');
-    for (const row of containers) {
-      if (!row.user_id) continue;
-      const res = await recordStorageGbHours(supabase, {
-        userId: String(row.user_id),
-        gbHours: gbFromRow(row),
-        serviceId: row.id ? String(row.id) : null,
-        unitPricePaise: storagePrice,
-      });
-      results.push(res);
-      if (res.success && !res.skipped) storageTicks += 1;
-      if (!res.success) failed += 1;
-    }
-  } else {
-    for (const row of allStorage) {
-      if (!row.user_id) continue;
-      const res = await recordStorageGbHours(supabase, {
-        userId: String(row.user_id),
-        gbHours: gbFromRow(row),
-        serviceId: row.id ? String(row.id) : null,
-        unitPricePaise: storagePrice,
-      });
-      results.push(res);
-      if (res.success && !res.skipped) storageTicks += 1;
-      if (!res.success) failed += 1;
-    }
+  const workers = await listActive(supabase, 'cloud_workers');
+  for (const row of workers) {
+    if (!row.user_id) continue;
+    const res = await recordWorkerInvocations(supabase, {
+      userId: String(row.user_id),
+      requestCount: 1,
+      serviceId: row.id ? String(row.id) : null,
+      unitPricePaise: workerPrice,
+    });
+    results.push(res);
+    if (!res.success) failed += 1;
+  }
+
+  const containers = await listActive(supabase, 'cloud_containers');
+  for (const row of containers) {
+    if (!row.user_id) continue;
+    const res = await recordContainerPodHours(supabase, {
+      userId: String(row.user_id),
+      hours: 1,
+      serviceId: row.id ? String(row.id) : null,
+      unitPricePaise: containerPrice,
+    });
+    results.push(res);
+    if (!res.success) failed += 1;
   }
 
   const tunnels = await listActive(supabase, 'cloud_tunnels');

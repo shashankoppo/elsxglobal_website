@@ -130,6 +130,18 @@ export async function createRenewalPaymentLinks(
     const { data: authUser } = await admin.auth.admin.getUserById(String(sub.user_id));
     const email = authUser?.user?.email || null;
 
+    const { collectPendingInvoice } = await import('@/lib/billing/collectInvoice');
+    const collected = await collectPendingInvoice(admin, {
+      id: String(inv.id),
+      user_id: String(sub.user_id),
+      total: totalRaw > 100000 ? totalRaw / 100 : totalRaw,
+      user_email: email,
+    });
+    if (collected.collected) {
+      result.created += 1;
+      continue;
+    }
+
     const link = await createRazorpayPaymentLink({
       keyId: creds.keyId,
       keySecret: creds.keySecret,

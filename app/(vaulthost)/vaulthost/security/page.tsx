@@ -57,7 +57,7 @@ const CHILD_LANDINGS = [
     href: '/vaulthost/ddos/',
     hrefLabel: 'Open the incident landing',
     detail:
-      'There is no DDoS catalog SKU. Paid services report incidents on Portal Support with a service id. A ticket is a staff thread, not a scrubbing network.',
+      'ddos-protect-starter is the paid incident SKU. Paid services report incidents on Portal Support with a service id. A ticket is a staff thread, not a scrubbing network.',
   },
   {
     title: 'Bot Management honesty',

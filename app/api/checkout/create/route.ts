@@ -46,6 +46,7 @@ export async function POST(req: Request) {
       coupon_code,
       include_gst: _includeGstIgnored,
       billing_country,
+      billing_region,
       tax_profile: requestedTaxProfile,
       buyer_gstin,
       use_credits,
@@ -58,7 +59,30 @@ export async function POST(req: Request) {
       referral_code: requestedReferralCode,
       betaAcknowledged,
       reseller_slug: requestedResellerSlug,
+      quote_id: requestedQuoteId,
     } = parseResult.data;
+
+    const { consumeRateLimit, clientIpFromHeaders, CHECKOUT_RATE_LIMIT } = await import('@/lib/http/rateLimit');
+    const limited = consumeRateLimit(
+      `checkout:${clientIpFromHeaders(req.headers)}`,
+      CHECKOUT_RATE_LIMIT
+    );
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Too many checkout attempts. Retry shortly.' },
+        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
+      );
+    }
+
+    const { normalizeIdempotencyKey, hashCheckoutBody, lookupCheckoutIdempotency, claimCheckoutIdempotency, storeCheckoutIdempotency, releaseCheckoutIdempotency } =
+      await import('@/lib/billing/checkoutIdempotency');
+    const idempotencyKey = normalizeIdempotencyKey(req.headers.get('idempotency-key'));
+    if (!idempotencyKey) {
+      return NextResponse.json(
+        { error: 'Idempotency-Key header is required (8–128 characters).' },
+        { status: 400 }
+      );
+    }
 
     const supabaseUrl =
       process.env.SUPABASE_URL ||
@@ -90,6 +114,27 @@ export async function POST(req: Request) {
     const supabaseDbEarly = supabaseServiceKey
       ? createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } })
       : supabase;
+    const idemHit = await lookupCheckoutIdempotency(
+      supabaseDbEarly,
+      authUser.id,
+      idempotencyKey,
+      hashCheckoutBody(parseResult.data)
+    );
+    if (idemHit.kind === 'unavailable') {
+      return NextResponse.json(
+        { error: 'Checkout idempotency is unavailable. Retry shortly.' },
+        { status: 503 }
+      );
+    }
+    if (idemHit.kind === 'conflict') {
+      return NextResponse.json(
+        { error: 'Idempotency-Key was reused with a different checkout body.' },
+        { status: 409 }
+      );
+    }
+    if (idemHit.kind === 'replay') {
+      return NextResponse.json(idemHit.response);
+    }
     const { newCustomerPurchaseBlock } = await import('@/lib/billing/onboarding');
     const pauseMessage = await newCustomerPurchaseBlock(supabaseDbEarly, authUser.id);
     if (pauseMessage) {
@@ -290,7 +335,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const { resolveTaxProfile } = await import('@/lib/billing/taxProfiles');
+    const { resolveTaxProfile, destinationRegionError } = await import('@/lib/billing/taxProfiles');
+    const { chargeCurrencyForCountry } = await import('@/lib/billing/countryTaxRegistry');
+    const { convertInrToChargeCurrency } = await import('@/lib/billing/fxConvert');
     const { isSelfServeDeployRegion, getDeployRegion } = await import(
       '@/lib/international/deploy-regions'
     );
@@ -310,6 +357,7 @@ export async function POST(req: Request) {
 
     const taxProfile = resolveTaxProfile({
       billingCountry: billing_country,
+      billingRegion: billing_region,
       gstin: buyer_gstin,
       taxProfile: requestedTaxProfile,
     });
@@ -318,6 +366,17 @@ export async function POST(req: Request) {
         { error: 'GSTIN is required for India B2B tax profile.' },
         { status: 400 }
       );
+    }
+    if (String(buyer_gstin || '').trim()) {
+      const { validateGstin } = await import('@/lib/billing/gstin');
+      const gstinCheck = validateGstin(buyer_gstin);
+      if (!gstinCheck.ok) {
+        return NextResponse.json({ error: gstinCheck.error }, { status: 400 });
+      }
+    }
+    const regionError = destinationRegionError(billing_country, billing_region);
+    if (regionError) {
+      return NextResponse.json({ error: regionError }, { status: 400 });
     }
 
     const math = calculateCheckoutTotals({
@@ -334,8 +393,45 @@ export async function POST(req: Request) {
       taxRate: taxProfile.rate,
     });
 
+    if (requestedQuoteId) {
+      const { loadLockedQuote } = await import('@/lib/billing/quoteLock');
+      const locked = await loadLockedQuote(supabaseDbEarly, String(requestedQuoteId), authUser.id);
+      if (!locked.ok) {
+        return NextResponse.json({ error: locked.error }, { status: 409 });
+      }
+      if (locked.quote.planId && locked.quote.planId !== planId) {
+        return NextResponse.json({ error: 'Checkout plan does not match the locked quote.' }, { status: 409 });
+      }
+      const quoteCycle = locked.quote.billingCycle === 'annual' ? 'annual' : 'monthly';
+      if (quoteCycle !== (normalizedCycle === 'annual' ? 'annual' : 'monthly') && locked.quote.billingCycle) {
+        return NextResponse.json({ error: 'Checkout cycle does not match the locked quote.' }, { status: 409 });
+      }
+      math.payableTotal = locked.quote.totalPaise / 100;
+    }
+
     const isZeroPayable = math.payableTotal === 0;
     const billingCountryNorm = String(billing_country || 'IN').toUpperCase();
+    const chargeCurrency = chargeCurrencyForCountry(billingCountryNorm);
+    let chargeQuote;
+    try {
+      if (chargeCurrency !== 'INR' && math.payableTotal > 0) {
+        const { inrPerUnitForCharge } = await import('@/lib/billing/fxLive');
+        const live = await inrPerUnitForCharge(chargeCurrency);
+        chargeQuote = convertInrToChargeCurrency(math.payableTotal, chargeCurrency, {
+          inrPerUnit: live.rate,
+          asOf: live.asOf,
+          status: live.status === 'identity' ? 'live' : live.status,
+        });
+      } else {
+        chargeQuote = convertInrToChargeCurrency(math.payableTotal, chargeCurrency);
+      }
+    } catch (fxErr) {
+      console.error('[checkout/create] fresh FX unavailable', fxErr instanceof Error ? fxErr.message : fxErr);
+      return NextResponse.json(
+        { error: 'A fresh exchange rate is required for this currency. Retry shortly.' },
+        { status: 503 }
+      );
+    }
 
     let attributedResellerId: string | null = null;
     const resellerSlug = String(requestedResellerSlug || '').trim().toLowerCase();
@@ -360,7 +456,10 @@ export async function POST(req: Request) {
       total: math.payableTotal,
       currency: 'INR',
       billing_country: billingCountryNorm,
+      billing_region: String(billing_region || '').trim().toUpperCase() || null,
       tax_profile: taxProfile.id,
+      charge_currency: chargeQuote.chargeCurrency,
+      charge_amount_minor: chargeQuote.chargeAmountMinor,
       buyer_gstin: String(buyer_gstin || '').trim() || null,
       place_of_supply: billingCountryNorm === 'IN' ? 'IN' : billingCountryNorm,
       domain: domain || null,
@@ -389,7 +488,12 @@ export async function POST(req: Request) {
         tax_profile: taxProfile.id,
         tax_rate: taxProfile.rate,
         billing_country: billingCountryNorm,
+        billing_region: String(billing_region || '').trim().toUpperCase() || null,
         settlement_currency: 'INR',
+        charge_currency: chargeQuote.chargeCurrency,
+        charge_amount_minor: chargeQuote.chargeAmountMinor,
+        fx_as_of: chargeQuote.asOf,
+        fx_status: chargeQuote.status,
         referral_code: String(requestedReferralCode || '').trim() || null,
         sold_by_reseller_id: attributedResellerId,
         reseller_slug: resellerSlug || null,
@@ -401,6 +505,28 @@ export async function POST(req: Request) {
       referral_code: String(requestedReferralCode || '').trim().toUpperCase() || null,
       reseller_id: attributedResellerId,
     };
+
+    const claimed = await claimCheckoutIdempotency(
+      supabaseDb,
+      authUser.id,
+      idempotencyKey,
+      hashCheckoutBody(parseResult.data)
+    );
+    if (claimed.kind === 'unavailable') {
+      return NextResponse.json(
+        { error: 'Checkout idempotency is unavailable. Retry shortly.' },
+        { status: 503 }
+      );
+    }
+    if (claimed.kind === 'conflict') {
+      return NextResponse.json(
+        { error: 'Idempotency-Key was reused with a different checkout body.' },
+        { status: 409 }
+      );
+    }
+    if (claimed.kind === 'replay') {
+      return NextResponse.json(claimed.response);
+    }
 
     let data: any = null;
     let insertErrorMsg: string | null = null;
@@ -415,12 +541,17 @@ export async function POST(req: Request) {
       const msg = res.error?.message || 'Order insert failed';
       insertErrorMsg = msg;
       // Older DBs may lack term_months — retry without the column
-      if (/term_months|renewal_service_id|referral_code|reseller_id/i.test(msg)) {
+      if (/term_months|renewal_service_id|referral_code|reseller_id|billing_region|charge_currency|charge_amount_minor/i.test(msg)) {
         const rest = { ...payload };
         if (/term_months/i.test(msg)) delete rest.term_months;
         if (/renewal_service_id/i.test(msg)) delete rest.renewal_service_id;
         if (/referral_code/i.test(msg)) delete rest.referral_code;
         if (/reseller_id/i.test(msg)) delete rest.reseller_id;
+        if (/billing_region/i.test(msg)) delete rest.billing_region;
+        if (/charge_currency|charge_amount_minor/i.test(msg)) {
+          insertErrorMsg = 'Charge currency columns are required. Apply the latest migration.';
+          return null;
+        }
         const retry = await supabaseDb
           .from('hosting_orders')
           .insert(rest)
@@ -454,6 +585,7 @@ export async function POST(req: Request) {
         }
         if (!data) {
           console.error('[checkout/create] insert failed', insertErrorMsg || pgMsg);
+          await releaseCheckoutIdempotency(supabaseDb, authUser.id, idempotencyKey);
           return NextResponse.json(
             { error: 'Unable to create order. Please try again or contact support.' },
             { status: 400 }
@@ -464,6 +596,7 @@ export async function POST(req: Request) {
 
     if (!data) {
       console.error('[checkout/create] insert failed', insertErrorMsg);
+      await releaseCheckoutIdempotency(supabaseDb, authUser.id, idempotencyKey);
       return NextResponse.json(
         { error: 'Unable to create order. Please try again or contact support.' },
         { status: 400 }
@@ -507,14 +640,39 @@ export async function POST(req: Request) {
       });
     }
 
-    return NextResponse.json({
+    const responseBody = {
       id: data.id,
       total: data.total,
       subtotal: data.subtotal,
       discount_amount: data.discount_amount,
       tax_amount: data.tax_amount,
       fulfilledImmediately: isZeroPayable,
-    });
+    };
+    try {
+      await storeCheckoutIdempotency(supabaseDb, {
+        userId: authUser.id,
+        key: idempotencyKey,
+        requestHash: hashCheckoutBody(parseResult.data),
+        orderId: String(data.id),
+        response: responseBody,
+      });
+    } catch (idemErr) {
+      console.error('[checkout/create] idempotency store failed', idemErr);
+      return NextResponse.json(
+        { error: 'Order was created but retry protection could not be saved. Contact support with the order id.', id: data.id },
+        { status: 503 }
+      );
+    }
+
+    if (requestedQuoteId) {
+      await supabaseDb
+        .from('sales_quotes')
+        .update({ status: 'converted' })
+        .eq('id', String(requestedQuoteId))
+        .in('status', ['sent', 'accepted']);
+    }
+
+    return NextResponse.json(responseBody);
   } catch (error: any) {
     console.error('[checkout/create]', error?.message || error);
     return NextResponse.json({ error: 'Checkout failed. Contact support.' }, { status: 500 });

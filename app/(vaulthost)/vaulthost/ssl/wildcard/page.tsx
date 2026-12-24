@@ -12,7 +12,7 @@ const FAQS = [
   {
     question: 'Does VaultHost sell a wildcard certificate SKU?',
     answer:
-      'No. The plan registry has no SSL category and no wildcard price. Wildcard coverage is a staff request on a paid service that already has a domain.',
+      'No. ssl-dv-starter is a DV request SKU and does not include a wildcard price. Wildcard coverage is a staff request on a paid service that already has a domain.',
   },
   {
     question: 'Does the panel request cover every subdomain?',

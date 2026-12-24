@@ -35,6 +35,20 @@ export interface ResellerAccount {
   brand_tagline?: string | null;
   brand_website_url?: string | null;
   storefront_slug?: string | null;
+  license?: {
+    allowed: boolean;
+    status: string;
+    reason: string;
+    expires_at: string | null;
+    grace_until: string | null;
+    tier: string;
+    features: Record<string, boolean>;
+    white_label: {
+      enabled: boolean;
+      custom_domain: string | null;
+      hide_platform_brand: boolean;
+    };
+  } | null;
 }
 
 export interface ResellerCustomerLink {

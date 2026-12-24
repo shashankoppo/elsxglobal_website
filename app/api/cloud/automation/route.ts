@@ -14,7 +14,8 @@ export async function GET(req: NextRequest) {
   try {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-    const userId = user?.id || 'user_active_session';
+    if (!user) return err('UNAUTHORIZED', 'Sign in to list workflows.', { status: 401 });
+    const userId = user.id;
 
     let workflows: Workflow[] = [];
 
@@ -47,16 +48,16 @@ export async function POST(req: NextRequest) {
 
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-    const actorId = user?.id || 'user_active_session';
-    const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
+    if (!user) return err('UNAUTHORIZED', 'Sign in to manage workflows.', { status: 401 });
+    const actorId = user.id;
+    const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
 
     const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
-    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action);
+    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action, { category: 'retainer' });
     if (blocked) return blocked;
 
     if (intent) {
-      const result = await processActionIntent(intent as ActionIntent, options);
-      return ok(result);
+      return err('BAD_REQUEST', 'Submit automation actions on this endpoint. Actor identity is taken from the signed-in session.', { status: 400 });
     }
 
     if (action === 'create') {
@@ -170,8 +171,12 @@ export async function DELETE(req: NextRequest) {
 
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-    const actorId = user?.id || 'user_active_session';
-    const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
+    if (!user) return err('UNAUTHORIZED', 'Sign in to delete a workflow.', { status: 401 });
+    const owned = await n8n.listWorkflows(user.id).catch(() => []);
+    const ownsWorkflow = (owned || []).some((w) => String(w.id) === String(id));
+    if (!ownsWorkflow) return err('FORBIDDEN', 'You can only delete a workflow you own.', { status: 403 });
+    const actorId = user.id;
+    const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
 
     const actionIntent: ActionIntent = {
       intentId: crypto.randomUUID(),
@@ -179,7 +184,7 @@ export async function DELETE(req: NextRequest) {
         id: actorId,
         type: 'user',
         tenantId,
-        roles: ['tenant_admin'],
+        roles: ['developer'],
       },
       targetService: 'compute',
       actionVerb: 'delete',

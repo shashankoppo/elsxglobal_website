@@ -551,7 +551,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     group: 'network',
     title: 'SSL Certificates',
     description:
-      'Request a domain certificate on a paid hosting service. Issuance uses the configured panel or staff. There is no catalog SSL SKU and no DNS-01 anycast plane.',
+      'Buy ssl-dv-starter or request a domain certificate on a paid hosting service. Issuance uses the configured panel or staff. There is no DNS-01 anycast plane.',
     keywords: ['VaultHost certificates', 'HTTPS on hosting India', 'domain certificate request'],
     eyebrow: 'VaultHost certificates',
     headline: 'Certificates on a paid service, issued when the panel accepts the domain',
@@ -559,7 +559,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
       'A certificate request needs a hosting service with a domain. The configured hosting panel or staff complete issuance. Request rows are stored as issued or failed.',
     maturity: 'ga',
     honesty:
-      'There is no catalog SSL SKU, custom-certificate upload desk, edge TLS product, or BGP Anycast DNS-01 flow.',
+      'ssl-dv-starter is a paid request SKU. There is no custom-certificate upload desk, edge TLS product, or BGP Anycast DNS-01 flow.',
     features: [
       {
         title: 'Tied to a paid service',
@@ -583,7 +583,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
       {
         question: 'Can I buy an SSL certificate SKU on this page?',
         answer:
-          'No. The plan registry has no SSL category. Certificates are requested against a paid hosting service.',
+          'Yes. ssl-dv-starter is the paid DV request SKU. Issuance still uses the hosting panel or staff.',
       },
       {
         question: 'Does VaultDNS issue certificates?',
@@ -613,12 +613,12 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     group: 'network',
     title: 'DDoS and availability posture',
     description:
-      'VaultHost does not sell a DDoS SKU or publish scrubbing capacity. The operator gateway rate-limits this website. Customers report incidents from Portal Support with a service id.',
+      'VaultHost sells ddos-protect-starter as a paid incident SKU and does not publish scrubbing capacity. The operator gateway rate-limits this website. Customers report incidents from Portal Support with a service id.',
     keywords: ['VaultHost availability', 'hosting incident India', 'report outage VaultHost'],
     eyebrow: 'VaultHost availability',
     headline: 'Incident posture for this platform. Capacity is not published.',
     intro:
-      'There is no DDoS plan in the registry and no published scrubbing network. The API gateway rate-limits this deployment. Customer services use staff incident response.',
+      'ddos-protect-starter is the paid incident SKU. There is no published scrubbing network. The API gateway rate-limits this deployment. Customer services use staff incident response.',
     maturity: 'ga',
     honesty:
       'No FlowSpec BGP, anycast scrubbing, mitigation-time claim, attack-size ceiling, or extra DDoS line item is published.',
@@ -645,7 +645,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
       {
         question: 'Can I buy DDoS protection as a catalog SKU?',
         answer:
-          `No. The plan registry has no DDoS category. Hosting checkout is INR for a published plan. ${CATALOG_TAX_CARD_NOTE}. Incident follow-up is a support ticket.`,
+          `Yes. ddos-protect-starter is the paid incident SKU. It does not publish scrubbing capacity. ${CATALOG_TAX_CARD_NOTE}. Incident follow-up is a support ticket.`,
       },
       {
         question: 'Does VaultHost publish a scrubbing capacity or mitigation time?',
@@ -986,7 +986,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/addons',
     'Add-ons — registry SKUs beside hosting',
-    'VaultHost add-ons plane: storage, CDN policy, backup retainer, website builder, and static IPv4 honesty. Checkout extras are a separate catalog. There is no DDoS add-on SKU.',
+    'VaultHost add-ons plane: storage, CDN policy, backup retainer, website builder, static IPv4, SSL, and DDoS incident SKUs from the plan registry. Checkout extras are a separate catalog.',
     'platform',
     { keywords: ['VaultHost add-ons', 'object storage India', 'CDN policy console', 'daily backup retainer'] }
   ),
@@ -1012,8 +1012,8 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/addons/dedicated-ip',
-    'Static IPv4 add-on — no catalog SKU',
-    'VPS plans list static IPv4 as an add-on. There is no dedicated-ip SKU and no published rupee price.',
+    'Static IPv4 add-on — dedicated-ip-addon',
+    'dedicated-ip-addon from the plan registry. The portal shows an address only after fulfillment records one.',
     'network'
   ),
   seoExisting(

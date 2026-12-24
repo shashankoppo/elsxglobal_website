@@ -6,6 +6,9 @@ import { createClient } from '@supabase/supabase-js';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
 import { getRazorpayCredentials } from '@/lib/billing/paymentSettings';
 import { pgFindOneByColumn } from '@/lib/db/pgFallback';
+import { amountsMatch, inrToPaise } from '@/lib/billing/paymentAmount';
+import { fetchRazorpayPayment } from '@/lib/payments/razorpayPayment';
+import { createServerClient } from '@/lib/supabase/server';
 
 export async function POST(req: Request) {
   try {
@@ -17,6 +20,15 @@ export async function POST(req: Request) {
 
     if (!supabaseUrl || !supabaseServiceKey) {
       return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
+    }
+
+    const session = createServerClient();
+    const {
+      data: { user },
+      error: userErr,
+    } = await session.auth.getUser();
+    if (userErr || !user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
@@ -56,7 +68,7 @@ export async function POST(req: Request) {
     try {
       const { data: oData, error: orderErr } = await supabaseAdmin
         .from('hosting_orders')
-        .select('id, user_id, status, razorpay_order_id')
+        .select('id, user_id, status, razorpay_order_id, total')
         .eq('id', orderId)
         .maybeSingle();
       if (!orderErr && oData) order = oData as Record<string, unknown>;
@@ -81,11 +93,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
+    if (String(order.user_id || '') !== user.id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     if (!order.razorpay_order_id) {
       return NextResponse.json({ error: 'Order has no Razorpay transaction associated' }, { status: 400 });
     }
     if (order.razorpay_order_id !== razorpay_order_id) {
       return NextResponse.json({ error: 'Order transaction mismatch' }, { status: 400 });
+    }
+
+    const payment = await fetchRazorpayPayment(String(razorpay_payment_id));
+    if (!payment || payment.order_id !== razorpay_order_id) {
+      return NextResponse.json({ error: 'Payment could not be confirmed with the gateway.' }, { status: 409 });
+    }
+    if (!['captured', 'authorized'].includes(payment.status)) {
+      return NextResponse.json({ error: 'Payment is not captured.' }, { status: 409 });
+    }
+    const expectedPaise = inrToPaise(order.total);
+    if (!amountsMatch(payment.amount, expectedPaise)) {
+      console.error('[razorpay/verify] amount mismatch', {
+        orderId: order.id,
+        paid: payment.amount,
+        expected: expectedPaise,
+      });
+      return NextResponse.json({ error: 'Paid amount does not match the order.' }, { status: 409 });
     }
 
     const orderStatus = String(order.status || '');
@@ -96,7 +129,6 @@ export async function POST(req: Request) {
     const result = await fulfillOrder(String(order.id), 'razorpay', razorpay_payment_id);
 
     if (!result.success) {
-      // W1.0: strict claim fail-closed → 503 (retryable), never treat as permanent 500 success path
       if (result.failClosed) {
         return NextResponse.json(
           { error: 'Payment received but claim path is temporarily unavailable. Retry shortly.' },

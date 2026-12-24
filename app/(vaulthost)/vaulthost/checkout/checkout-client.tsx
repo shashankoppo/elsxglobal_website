@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
 import { QRPaymentCanvas } from '@/components/hosting/qr-payment-canvas';
@@ -21,6 +21,9 @@ import {
   type MonthlyTermMonths,
 } from '@/lib/billing/pricingMath';
 import { presentCheckoutTax } from '@/lib/billing/checkoutTaxPresentation';
+import { CA_PROVINCE_OPTIONS, US_STATE_OPTIONS } from '@/lib/billing/countryTaxRegistry';
+import { convertInrToChargeCurrency } from '@/lib/billing/fxConvert';
+import { ISO_BILLING_COUNTRIES } from '@/lib/billing/isoBillingCountries';
 import { CONTACT } from '@/lib/contact';
 import { getPlan, isBetaPurchasablePlan } from '@/lib/platform/plan-registry';
 
@@ -39,6 +42,11 @@ export function CheckoutClient() {
   const searchParams = useSearchParams();
   const planId = searchParams.get('plan') || '';
 
+  const checkoutIdempotencyKey = useRef(
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `chk_${Date.now()}_${Math.random().toString(16).slice(2)}`
+  );
   const [plan, setPlan] = useState<Plan | null>(null);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [termMonths, setTermMonths] = useState<MonthlyTermMonths>(1);
@@ -50,6 +58,7 @@ export function CheckoutClient() {
   const [panel, setPanel] = useState('none');
   const [location, setLocation] = useState('pune');
   const [billingCountry, setBillingCountry] = useState('IN');
+  const [billingRegion, setBillingRegion] = useState('');
   const [buyerGstin, setBuyerGstin] = useState('');
 
   const osOptions = [
@@ -74,20 +83,11 @@ export function CheckoutClient() {
     { id: 'delhi', label: 'Delhi NCR, India', desc: 'North India (GA)' },
     { id: 'mumbai', label: 'Mumbai, India', desc: 'West India (GA)' },
   ];
-  const billingCountryOptions = [
-    { id: 'IN', label: 'India (GST)' },
-    { id: 'AE', label: 'United Arab Emirates (export)' },
-    { id: 'SG', label: 'Singapore (export)' },
-    { id: 'US', label: 'United States (export)' },
-    { id: 'GB', label: 'United Kingdom (export)' },
-    { id: 'NL', label: 'Netherlands / EU (export)' },
-    { id: 'AU', label: 'Australia (export)' },
-    { id: 'XX', label: 'Other (export)' },
-  ];
+  const billingCountryOptions = ISO_BILLING_COUNTRIES;
   const [paymentSettings, setPaymentSettings] = useState<any>(null);
   const [methodsLoading, setMethodsLoading] = useState(true);
   const [methodsError, setMethodsError] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'upi_manual' | 'bank_transfer' | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'stripe' | 'upi_manual' | 'bank_transfer' | null>(null);
   const [proofUrl, setProofUrl] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,10 +118,11 @@ export function CheckoutClient() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [hostname, setHostname] = useState('');
   const [sshPublicKey, setSshPublicKey] = useState('');
-  // Founder rule: INR settlement. Tax rate comes from the buyer billing-country profile.
+  // Books stay INR. Tax and charge currency follow the buyer billing country.
   const includeGst = true;
   const taxPresentation = presentCheckoutTax({
     billingCountry,
+    billingRegion,
     buyerGstin,
   });
   const [useCredits, setUseCredits] = useState(false);
@@ -215,7 +216,8 @@ export function CheckoutClient() {
           setPaymentSettings(methods);
           setMethodsError(null);
           // Auto-select best available method so Pay is not stuck disabled
-          if (methods.razorpay_enabled) setPaymentMethod('razorpay');
+          if (methods.stripe_enabled) setPaymentMethod('stripe');
+          else if (methods.razorpay_enabled) setPaymentMethod('razorpay');
           else if (methods.upi_enabled) setPaymentMethod('upi_manual');
           else if (methods.bank_transfer_enabled) setPaymentMethod('bank_transfer');
           else setPaymentMethod(null);
@@ -281,6 +283,56 @@ export function CheckoutClient() {
   const couponDiscount = math.couponDiscount;
   const amount = math.payableTotal;
   const savings = math.cycleSavings;
+  const chargeQuote = convertInrToChargeCurrency(amount, taxPresentation.chargeCurrency);
+
+  useEffect(() => {
+    if (!paymentSettings) return;
+    if (billingCountry !== 'IN' && paymentSettings.stripe_enabled) {
+      setPaymentMethod('stripe');
+      return;
+    }
+    if (paymentSettings.razorpay_enabled) setPaymentMethod('razorpay');
+    else if (paymentSettings.stripe_enabled) setPaymentMethod('stripe');
+    else if (paymentSettings.upi_enabled) setPaymentMethod('upi_manual');
+    else if (paymentSettings.bank_transfer_enabled) setPaymentMethod('bank_transfer');
+  }, [billingCountry, paymentSettings]);
+
+  useEffect(() => {
+    if (searchParams.get('stripe') !== 'success') return;
+    const orderId = searchParams.get('order_id') || '';
+    const sessionId = searchParams.get('session_id') || '';
+    if (!orderId || !sessionId) {
+      setError('Stripe return is missing the checkout session. Payment is not confirmed.');
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const supabase = createClient();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const res = await fetch('/api/payments/stripe-confirm', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ order_id: orderId, session_id: sessionId }),
+      });
+      if (cancelled) return;
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setError(String(err.error || 'Stripe payment could not be confirmed.'));
+        return;
+      }
+      setPaidByRazorpay(true);
+      setConfirmed(true);
+    })().catch(() => {
+      if (!cancelled) setError('Stripe payment could not be confirmed.');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -308,7 +360,7 @@ export function CheckoutClient() {
   useEffect(() => {
     setOrderId(null);
     setFulfilledImmediately(false);
-  }, [planId, billingCycle, termMonths, panel, includeGst, useCredits, coupon?.code, addonsKey, billingCountry, buyerGstin]);
+  }, [planId, billingCycle, termMonths, panel, includeGst, useCredits, coupon?.code, addonsKey, billingCountry, billingRegion, buyerGstin]);
 
   const handleCreateOrder = async () => {
     if (!user) {
@@ -325,6 +377,10 @@ export function CheckoutClient() {
       setError(taxPresentation.gstinError);
       return null;
     }
+    if (taxPresentation.regionError) {
+      setError(taxPresentation.regionError);
+      return null;
+    }
     const supabase = createClient();
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
@@ -333,7 +389,8 @@ export function CheckoutClient() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Authorization': `Bearer ${token}`,
+          'Idempotency-Key': checkoutIdempotencyKey.current,
         },
         body: JSON.stringify({
           planId: plan.id,
@@ -346,6 +403,7 @@ export function CheckoutClient() {
           panel,
           location,
           billing_country: taxPresentation.billingCountry,
+          billing_region: billingRegion || null,
           tax_profile: taxPresentation.taxProfileId,
           buyer_gstin:
             taxPresentation.billingCountry === 'IN' ? buyerGstin.trim() || null : null,
@@ -356,6 +414,7 @@ export function CheckoutClient() {
           include_gst: includeGst,
           use_credits: useCredits,
           renewal_service_id: searchParams.get('renewal') || null,
+          quote_id: searchParams.get('quote') || null,
           custom_vcpu: plan.id === 'custom' ? Number(searchParams.get('vcpu') || 4) : undefined,
           custom_ram: plan.id === 'custom' ? Number(searchParams.get('ram') || 8) : undefined,
           custom_storage: plan.id === 'custom' ? Number(searchParams.get('storage') || 100) : undefined,
@@ -410,6 +469,28 @@ export function CheckoutClient() {
         setPaidByRazorpay(true);
         setConfirmed(true);
         setSubmitting(false);
+        return;
+      }
+
+      if (paymentMethod === 'stripe') {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        const createRes = await fetch('/api/payments/create-charge', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ order_id: finalOrderId, provider: 'stripe' }),
+        });
+        const chargeJson = await createRes.json().catch(() => ({}));
+        const checkoutUrl = chargeJson?.data?.client?.checkout_url;
+        if (!createRes.ok || !checkoutUrl) {
+          setError(chargeJson.error || 'Failed to start Stripe checkout');
+          setSubmitting(false);
+          return;
+        }
+        window.location.href = String(checkoutUrl);
         return;
       }
 
@@ -754,7 +835,10 @@ export function CheckoutClient() {
                     <label className="text-sm font-medium mb-2 block">Billing country</label>
                     <select
                       value={billingCountry}
-                      onChange={(e) => setBillingCountry(e.target.value)}
+                      onChange={(e) => {
+                        setBillingCountry(e.target.value);
+                        setBillingRegion('');
+                      }}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm"
                     >
                       {billingCountryOptions.map((c) => (
@@ -764,11 +848,34 @@ export function CheckoutClient() {
                       ))}
                     </select>
                     <p className="text-xs text-muted-foreground mt-2">
-                      Settlement is always INR. Missing country uses the checkout default of India.
-                      Non-India buyers get export of services at 0% GST. Foreign VAT remittance is not
-                      shipped. Card FX is on your issuer — we do not settle USD/AED/EUR.
+                      Books stay INR. Tax follows the buyer country snapshot. Charge currency follows
+                      the buyer country. Missing country uses the checkout default of India.
+                      Automated foreign remittance is not shipped. FX is an estimated snapshot.
                     </p>
                   </div>
+
+                  {billingCountry === 'US' || billingCountry === 'CA' ? (
+                    <div>
+                      <label className="text-sm font-medium mb-2 block">
+                        {billingCountry === 'US' ? 'Billing state' : 'Billing province'}
+                      </label>
+                      <select
+                        value={billingRegion}
+                        onChange={(e) => setBillingRegion(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm"
+                      >
+                        <option value="">Select</option>
+                        {(billingCountry === 'US' ? US_STATE_OPTIONS : CA_PROVINCE_OPTIONS).map((code) => (
+                          <option key={code} value={code}>
+                            {code}
+                          </option>
+                        ))}
+                      </select>
+                      {taxPresentation.regionError ? (
+                        <p className="text-xs text-destructive mt-1">{taxPresentation.regionError}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
 
                   {taxPresentation.billingCountry === 'IN' ? (
                     <div>
@@ -861,7 +968,8 @@ export function CheckoutClient() {
                         if (!r.ok) throw new Error('retry_failed');
                         const methods = await r.json();
                         setPaymentSettings(methods);
-                        if (methods.razorpay_enabled) setPaymentMethod('razorpay');
+                        if (methods.stripe_enabled) setPaymentMethod('stripe');
+                        else if (methods.razorpay_enabled) setPaymentMethod('razorpay');
                         else if (methods.upi_enabled) setPaymentMethod('upi_manual');
                         else if (methods.bank_transfer_enabled) setPaymentMethod('bank_transfer');
                         else setPaymentMethod(null);
@@ -875,6 +983,22 @@ export function CheckoutClient() {
                     Retry loading methods
                   </button>
                 </div>
+              )}
+
+              {paymentSettings?.stripe_enabled && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('stripe')}
+                  className={`w-full p-4 rounded-xl border-2 flex items-center gap-3 transition-colors text-left ${paymentMethod === 'stripe' ? 'border-primary bg-primary/5' : 'border-border'}`}
+                >
+                  <CreditCard className="h-5 w-5 text-signal" />
+                  <div>
+                    <p className="font-medium text-sm">Stripe</p>
+                    <p className="text-xs text-muted-foreground">
+                      Card checkout in {taxPresentation.chargeCurrency}
+                    </p>
+                  </div>
+                </button>
               )}
 
               {paymentSettings?.razorpay_enabled && (
@@ -990,6 +1114,7 @@ export function CheckoutClient() {
                   submitting ||
                   (planIsBeta && !betaAcknowledged) ||
                   Boolean(taxPresentation.gstinError) ||
+                  Boolean(taxPresentation.regionError) ||
                   ((paymentMethod === 'upi_manual' || paymentMethod === 'bank_transfer') && !proofUrl)
                 }
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50"
@@ -1007,7 +1132,9 @@ export function CheckoutClient() {
                       ? 'Processing...'
                       : billingCycle === 'pay_as_you_go' && !math.isFixedAnnualProduct
                         ? `Authorize Prepaid Cap ₹${amount.toLocaleString('en-IN')} (₹${math.hourlyRate}/hr)`
-                        : `Pay ₹${amount.toLocaleString('en-IN')} Now`}
+                        : paymentMethod === 'stripe'
+                          ? `Pay ${chargeQuote.label}`
+                          : `Pay ₹${amount.toLocaleString('en-IN')} Now`}
               </button>
             )}
 
@@ -1055,7 +1182,7 @@ export function CheckoutClient() {
                 <div className="mb-4">
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-sm font-medium">Billing Cycle</label>
-                    <span className="text-[11px] text-muted-foreground font-mono">Transparent INR · tax from billing country</span>
+                    <span className="text-[11px] text-muted-foreground font-mono">INR books · charge {taxPresentation.chargeCurrency}</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {(Object.keys(cycleConfig) as BillingCycle[]).map((c) => (
@@ -1164,7 +1291,7 @@ export function CheckoutClient() {
               <div className="space-y-2 mb-4">
                 <div className="flex items-center justify-between text-xs p-2 rounded-lg bg-muted/20">
                   <span className="text-muted-foreground">{taxPresentation.invoiceNote}</span>
-                  <span className="text-foreground font-medium">INR</span>
+                  <span className="text-foreground font-medium">{taxPresentation.chargeCurrency}</span>
                 </div>
                 {walletBalanceInr > 0 && (
                   <label className="flex items-center justify-between text-xs cursor-pointer p-2 rounded-lg bg-good/5 border border-good/20">
@@ -1205,7 +1332,9 @@ export function CheckoutClient() {
                   <p className="text-2xl font-bold">
                     {billingCycle === 'pay_as_you_go' && !math.isFixedAnnualProduct
                       ? `₹${math.hourlyRate}/hr`
-                      : `₹${amount.toLocaleString('en-IN')}`
+                      : chargeQuote.chargeCurrency === 'INR'
+                        ? `₹${amount.toLocaleString('en-IN')}`
+                        : chargeQuote.label
                     }
                   </p>
                   <p className="text-xs text-muted-foreground">

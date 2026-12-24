@@ -34,13 +34,11 @@ type GatewayOptions = {
 
 const KEY_SELECT = 'id, name, key_prefix, scopes, is_active, last_used_at, created_at';
 
-async function sessionUser() {
+async function sessionUser(req?: NextRequest) {
   const supabase = createServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-  return { supabase, user: error ? null : user };
+  const { getCloudRequestUser } = await import('@/lib/auth/cloudRequestUser');
+  const user = await getCloudRequestUser(req);
+  return { supabase, user };
 }
 
 function intentFor(
@@ -165,9 +163,9 @@ async function loadFulfillmentHints(supabase: ReturnType<typeof createServerClie
     .filter(Boolean);
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const { supabase, user } = await sessionUser();
+    const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to open the AI gateway desk.', { status: 401 });
 
     const { runtime, models, playground } = await loadRuntime();
@@ -234,7 +232,7 @@ export async function POST(req: NextRequest) {
       return err('BAD_REQUEST', 'JSON body is required.', { status: 400 });
     }
     const body = parsed as Record<string, unknown>;
-    const { supabase, user } = await sessionUser();
+    const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to use the AI gateway desk.', { status: 401 });
 
     if (body.intent) {

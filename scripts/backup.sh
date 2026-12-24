@@ -23,7 +23,11 @@ DB_CONTAINER=$(find_container db || true)
 
 # Prefer password from running DB container env (works in Coolify where .env is inside /artifacts)
 CONTAINER_PASS=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$DB_CONTAINER" 2>/dev/null | grep -m1 '^POSTGRES_PASSWORD=' | cut -d= -f2- || true)
-PG_PASS="${CONTAINER_PASS:-${POSTGRES_PASSWORD:-postgres_standalone_pwd_2026}}"
+PG_PASS="${CONTAINER_PASS:-${POSTGRES_PASSWORD:-}}"
+if [[ -z "$PG_PASS" ]]; then
+  echo "ERROR: POSTGRES_PASSWORD is required" >&2
+  exit 1
+fi
 
 KEEP="${BACKUP_KEEP_COUNT:-30}"
 NAME="${1:-nightly}"

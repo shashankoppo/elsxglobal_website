@@ -106,7 +106,7 @@ describe('onion hosting inventory', () => {
     expect(page).not.toMatch(/PortalShell/);
     expect(page).not.toMatch(/generateOnion|randomBytes/i);
     expect(page).toMatch(/not a live hidden-service fleet/i);
-    expect(route).toMatch(/auth\.getUser\(\)/);
+    expect(route).toMatch(/getCloudRequestUser|auth\.getUser\(\)/);
     expect(route).toMatch(/createUserScopedClient/);
     expect(route).not.toMatch(/createServiceClient\s*\(/);
     expect(route).toMatch(/pending_manual/);

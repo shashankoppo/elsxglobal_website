@@ -10,6 +10,7 @@ import { TenantPolicyOverride } from '@/lib/action-gateway/risk-classifier';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { publicPanelError } from '@/lib/http/public-error';
 import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServices';
+import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 
 function getSupabaseAdmin() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -39,22 +40,17 @@ async function getAuthUser(req: NextRequest) {
     if (user) return user;
   } catch {}
 
+  try {
+    const { getCloudRequestUser } = await import('@/lib/auth/cloudRequestUser');
+    const keyUser = await getCloudRequestUser(req);
+    if (keyUser) return keyUser;
+  } catch {}
+
   return null;
 }
 
-async function checkIsAdmin(userId: string): Promise<boolean> {
-  try {
-    const supabaseAdmin = getSupabaseAdmin();
-    const { data } = await supabaseAdmin
-      .from('admin_users')
-      .select('id, role')
-      .eq('user_id', userId)
-      .eq('is_active', true)
-      .maybeSingle();
-    return !!data;
-  } catch {
-    return false;
-  }
+function checkIsAdmin(user: { app_metadata?: Record<string, unknown> | null; email?: string | null }): boolean {
+  return isStaffAdminFromAppMetadata(user);
 }
 
 /**
@@ -70,7 +66,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
 
-    const isAdmin = await checkIsAdmin(user.id);
+    const isAdmin = checkIsAdmin(user);
     const { searchParams } = new URL(req.url);
     const action = searchParams.get('action');
     const serviceId = searchParams.get('serviceId') || searchParams.get('instanceId');
@@ -231,14 +227,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
 
-    const isAdmin = await checkIsAdmin(user.id);
+    const isAdmin = checkIsAdmin(user);
     const body = await req.json();
     const { action, serviceId, instanceId, snapshotName, options, intent } = body;
 
-    // Direct ActionIntent pass-through
     if (intent) {
-      const result = await processActionIntent(intent as ActionIntent, options);
-      return NextResponse.json(result);
+      return NextResponse.json(
+        { success: false, error: 'Submit VPS actions on this endpoint. Actor identity is taken from the signed-in session.' },
+        { status: 400 }
+      );
     }
 
     const targetServiceId = serviceId || instanceId;

@@ -213,6 +213,26 @@ export async function recordStorageGbHours(
   });
 }
 
+/** Convenience: record container pod-hours. */
+export async function recordContainerPodHours(
+  supabase: MeterSupabase,
+  opts: {
+    userId: string;
+    hours: number;
+    serviceId?: string | null;
+    unitPricePaise?: number;
+  }
+): Promise<UsageMeterResult> {
+  return recordUsage(supabase, {
+    userId: opts.userId,
+    productType: 'containers',
+    quantity: opts.hours,
+    unit: 'pod_hours',
+    unitPricePaise: opts.unitPricePaise ?? DEFAULT_UNIT_PRICE_PAISE.containers,
+    serviceId: opts.serviceId,
+  });
+}
+
 /** Convenience: record tunnel uptime hours. */
 export async function recordTunnelHours(
   supabase: MeterSupabase,

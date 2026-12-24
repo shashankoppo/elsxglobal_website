@@ -43,6 +43,7 @@ export type PublicStorefrontRow = {
   brand_tagline: string | null;
   brand_website_url: string | null;
   status: string;
+  license_allowed?: boolean | null;
 };
 
 export type PublicStorefrontLookup = {

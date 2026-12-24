@@ -21,13 +21,11 @@ import {
   sanitizeTargetServiceId,
 } from '@/lib/onion/inventory';
 
-async function sessionUser() {
+async function sessionUser(req?: NextRequest) {
   const supabase = createUserScopedClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-  return { supabase, user: error ? null : user };
+  const { getCloudRequestUser } = await import('@/lib/auth/cloudRequestUser');
+  const user = await getCloudRequestUser(req);
+  return { supabase, user };
 }
 
 async function listRows(supabase: ReturnType<typeof createUserScopedClient>, userId: string) {
@@ -69,7 +67,7 @@ async function deskPayload(
 
 export async function GET(req: NextRequest) {
   try {
-    const { supabase, user } = await sessionUser();
+    const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to read onion hosting requests.', { status: 401 });
 
     const blocked = await assertAppEnabled(supabase, 'onion');
@@ -115,8 +113,11 @@ export async function POST(req: NextRequest) {
     const body = parsed as Record<string, unknown>;
     const action = String(body.action || (body.name ? 'create' : '')).toLowerCase();
 
-    const { supabase, user } = await sessionUser();
+    const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to change an onion hosting request.', { status: 401 });
+    if (body.intent) {
+      return err('BAD_REQUEST', 'Submit onion actions on this endpoint. Actor identity is taken from the signed-in session.', { status: 400 });
+    }
 
     const blocked = await assertAppEnabled(supabase, 'onion');
     if (blocked) return blocked;
@@ -291,7 +292,7 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const fake = new NextRequest(req.url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: (() => { const h = new Headers(req.headers); h.set('Content-Type', 'application/json'); return h; })(),
       body: JSON.stringify({ ...body, action: 'update' }),
     });
     return POST(fake);

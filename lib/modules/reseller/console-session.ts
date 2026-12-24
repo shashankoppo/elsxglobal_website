@@ -35,7 +35,11 @@ export function classifyResellerConsoleResponse(input: {
   }
 
   const snapshot = normalizeSnapshot(body);
-  if (body.blocked || snapshot.reseller?.status !== 'active') {
+  if (
+    body.blocked ||
+    snapshot.reseller?.status !== 'active' ||
+    (snapshot.reseller?.license && snapshot.reseller.license.allowed !== true)
+  ) {
     return { gate: 'blocked', snapshot: { ...snapshot, blocked: true } };
   }
   return { gate: 'ready', snapshot };

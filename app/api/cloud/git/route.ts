@@ -15,7 +15,8 @@ export async function GET(req: NextRequest) {
   try {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-    const userId = user?.id || 'vault-enterprise';
+    if (!user) return err('UNAUTHORIZED', 'Sign in to list repositories.', { status: 401 });
+    const userId = user.id;
 
     let repos: GiteaRepo[] = [];
     const orgs = fallbackOrgs;
@@ -50,16 +51,16 @@ export async function POST(req: NextRequest) {
 
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-    const actorId = user?.id || 'vault-enterprise';
-    const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
+    if (!user) return err('UNAUTHORIZED', 'Sign in to manage repositories.', { status: 401 });
+    const actorId = user.id;
+    const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
 
     const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
-    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action);
+    const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action, { category: 'shared_hosting' });
     if (blocked) return blocked;
 
     if (intent) {
-      const result = await processActionIntent(intent as ActionIntent, options);
-      return ok(result);
+      return err('BAD_REQUEST', 'Submit git actions on this endpoint. Actor identity is taken from the signed-in session.', { status: 400 });
     }
 
     if (action === 'create_org') {
@@ -164,8 +165,12 @@ export async function DELETE(req: NextRequest) {
 
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-    const actorId = user?.id || 'vault-enterprise';
-    const tenantId = (user?.app_metadata?.tenant_id as string) || 'ten_portal_default';
+    if (!user) return err('UNAUTHORIZED', 'Sign in to delete a repository.', { status: 401 });
+    const owned = await gitea.listUserRepos(user.id).catch(() => []);
+    const ownsRepo = (owned || []).some((r) => String(r.id) === String(repoId) || r.name === repoId);
+    if (!ownsRepo) return err('FORBIDDEN', 'You can only delete a repository you own.', { status: 403 });
+    const actorId = user.id;
+    const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
 
     // Risk Tier 3 for repository destruction
     const actionIntent: ActionIntent = {
@@ -174,7 +179,7 @@ export async function DELETE(req: NextRequest) {
         id: actorId,
         type: 'user',
         tenantId,
-        roles: ['tenant_admin'],
+        roles: ['developer'],
       },
       targetService: 'storage',
       actionVerb: 'delete',

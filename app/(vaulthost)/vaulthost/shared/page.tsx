@@ -110,7 +110,7 @@ const FAQS = [
     answer:
       [
         'No. Domain registration is a separate catalog family.',
-        'There is no catalog SSL SKU. Certificates are requested on a paid service after a hostname exists.',
+        'ssl-dv-starter is the paid certificate request SKU. Certificates are requested on a paid service after a hostname exists.',
         EMAIL_STARTER && EMAIL_BUSINESS
           ? `Mailboxes are ${EMAIL_STARTER.id} and ${EMAIL_BUSINESS.id}.`
           : 'Mailboxes are separate email SKUs.',

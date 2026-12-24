@@ -16,7 +16,7 @@ export async function claimWebhookEvent(
     hostingOrderId?: string | null;
     rawBody: string;
   }
-): Promise<{ claimed: boolean; duplicate: boolean }> {
+): Promise<{ claimed: boolean; duplicate: boolean; failed?: boolean }> {
   const provider = input.provider || 'razorpay';
   const eventId = String(input.eventId || '').trim();
   if (!eventId) {
@@ -43,8 +43,7 @@ export async function claimWebhookEvent(
       return { claimed: false, duplicate: true };
     }
     console.warn('[webhookEvents] insert failed', error.message);
-    // Fail open for fulfillment (HMAC already verified) but log
-    return { claimed: true, duplicate: false };
+    return { claimed: false, duplicate: false, failed: true };
   }
   return { claimed: true, duplicate: false };
 }

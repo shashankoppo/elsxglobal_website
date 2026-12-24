@@ -90,7 +90,10 @@ function expandDbUrl(url: string): { preferred: string[]; lastResort: string[] }
 }
 
 export function getCandidateDatabaseUrls(): string[] {
-  const dbPass = process.env.POSTGRES_PASSWORD || 'postgres_standalone_pwd_2026';
+  const dbPass = process.env.POSTGRES_PASSWORD;
+  if (!dbPass) {
+    throw new Error('POSTGRES_PASSWORD environment variable is required');
+  }
   const raw = [
     process.env.DATABASE_URL,
     process.env.SUPABASE_DB_URL,

@@ -34,7 +34,7 @@ export function presentResellerCommerce(
     'Staff record GST and TDS payouts with an optional UTR. Automatic bank transfer is not shipped.',
     indiaGst
       ? 'India reseller records require GSTIN. That GSTIN is the reseller tax identity. It does not set a flat GST rate on every customer invoice.'
-      : 'This jurisdiction stores a local tax identity. Platform settlement remains INR. Foreign VAT remittance is not shipped.',
+      : 'This jurisdiction stores a local tax identity. Platform books remain INR. Automated foreign remittance is not shipped.',
     'Reseller-placed orders use the buyer billing country tax profile, same as VaultHost checkout. Missing billing country uses the checkout default of India. Settlement stays INR.',
   ];
 
@@ -48,7 +48,7 @@ export function presentResellerCommerce(
     indiaGst,
     gstRate: 0,
     invoiceNote:
-      'Customer invoices follow the buyer billing country tax profile. India buyers use India GST profiles. Non-India buyers use export of services at 0% GST. Settled in INR. Foreign VAT remittance is not shipped.',
+      'Customer invoices follow the buyer billing country tax profile. India buyers use India GST profiles. Non-India buyers use the destination VAT, GST, or sales-tax snapshot. Books stay INR. Automated foreign remittance is not shipped.',
     limits,
   };
 }

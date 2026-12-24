@@ -37,7 +37,7 @@ describe('VaultHost checkout tax presentation', () => {
     expect(quote.taxLineLabel).toMatch(/India B2C/);
   });
 
-  it('uses export 0% GST for a non-India buyer country on the same registry list price', () => {
+  it('uses destination VAT for a non-India buyer country on the same registry list price', () => {
     const plan = getPlan('vps-standard');
     expect(plan).toBeTruthy();
     const india = quoteCheckoutRegistryTax({
@@ -55,14 +55,24 @@ describe('VaultHost checkout tax presentation', () => {
     expect(uae.listPricePaise).toBe(plan!.price_monthly_paise);
     expect(uae.subtotalInr).toBe(india.subtotalInr);
     expect(uae.taxProfileId).toBe(checkoutExport.id);
-    expect(uae.taxProfileId).toBe('EXPORT_SERVICES');
-    expect(uae.taxRate).toBe(0);
-    expect(uae.taxInr).toBe(0);
-    expect(uae.payableTotalInr).toBe(uae.subtotalInr);
+    expect(uae.taxProfileId).toBe('VAT_AE');
+    expect(uae.taxRate).toBe(0.05);
+    expect(uae.taxInr).toBe(taxAmountForProfile(uae.subtotalInr, checkoutExport));
+    expect(uae.payableTotalInr).toBe(uae.subtotalInr + uae.taxInr);
     expect(india.taxInr).toBeGreaterThan(0);
-    expect(uae.taxLineLabel).toMatch(/Export of services/);
-    expect(uae.invoiceNote).toMatch(/0% GST/);
-    expect(uae.invoiceNote).toMatch(/Not foreign VAT remittance/);
+    expect(uae.taxLineLabel).toMatch(/UAE VAT/);
+    expect(uae.invoiceNote).toMatch(/Automated foreign remittance is not shipped/);
+    expect(uae.chargeCurrency).toBe('AED');
+  });
+
+  it('requires a US state and applies the state sales-tax snapshot', () => {
+    const missing = presentCheckoutTax({ billingCountry: 'US' });
+    expect(missing.regionError).toMatch(/US billing state/);
+    const california = presentCheckoutTax({ billingCountry: 'US', billingRegion: 'CA' });
+    expect(california.regionError).toBeNull();
+    expect(california.taxProfileId).toBe('SALES_US_CA');
+    expect(california.taxRate).toBe(0.0882);
+    expect(california.chargeCurrency).toBe('USD');
   });
 
   it('defaults a missing buyer country to the checkout India default', () => {

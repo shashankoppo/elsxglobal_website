@@ -122,6 +122,6 @@ describe('reseller commerce presentation', () => {
     expect(commerce.invoiceNote).toMatch(/INR/);
     expect(commerce.invoiceNote).toMatch(/buyer billing country tax profile/);
     expect(commerce.invoiceNote).not.toMatch(/Export of services — 0% GST on invoice/);
-    expect(commerce.limits.join(' ')).toMatch(/Foreign VAT remittance is not shipped/);
+    expect(commerce.limits.join(' ')).toMatch(/Automated foreign remittance is not shipped/);
   });
 });

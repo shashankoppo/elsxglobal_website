@@ -665,7 +665,7 @@ export default function VaultHostHomeContent() {
                 </li>
                 <li>
                   SSL is requested against a paid hosting service that already has a domain. Issuance
-                  uses the configured panel or staff. There is no catalog SSL SKU.
+                  uses the configured panel or staff. ssl-dv-starter is the paid request SKU.
                 </li>
                 <li>
                   There is no catalog DDoS SKU. Incidents go to Portal Support with the service id.

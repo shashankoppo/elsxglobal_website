@@ -93,7 +93,7 @@ export async function POST(request: Request) {
   if (error || !data.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const blocked = await blockUnpaidCloudCreate(data.user);
+  const blocked = await blockUnpaidCloudCreate(data.user, { category: 'vps' });
   if (blocked) return blocked;
 
   let body: Record<string, unknown> = {};

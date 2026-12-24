@@ -71,7 +71,7 @@ export default function SslPage() {
             <span className="text-signal">Issued when the panel accepts the domain.</span>
           </>
         }
-        description="Request a domain certificate against a hosting service that already has a hostname. Issuance goes through the configured hosting panel. The request is stored as issued or failed. There is no catalog SSL SKU in the plan registry, no edge certificate manager, and no DNS-01 challenge on an anycast network."
+        description="Buy ssl-dv-starter or request a domain certificate against a hosting service that already has a hostname. Issuance goes through the configured hosting panel. The request is stored as issued or failed. There is no edge certificate manager and no DNS-01 challenge on an anycast network."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -320,7 +320,7 @@ export default function SslPage() {
               <PanelCard className="v4-panel p-6">
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this product</h3>
                 <ul className="space-y-3 text-sm text-text-secondary-v4">
-                  <li>No catalog SSL SKU, monthly certificate price, or INR checkout on this landing. Plan registry has no SSL category.</li>
+                  <li>ssl-dv-starter is the paid DV request SKU. Issuance still uses the hosting panel or staff.</li>
                   <li>No automatic wildcard issuance, multi-level wildcard shop, or free re-issue counter.</li>
                   <li>No DNS-01 challenge on an anycast or BGP network. VaultDNS does not complete certificate validation.</li>
                   <li>No edge TLS terminator, regional handshake PoP list, 0-RTT product, or published handshake timing.</li>

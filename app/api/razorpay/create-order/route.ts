@@ -12,6 +12,18 @@ import {
 
 export async function POST(req: Request) {
   try {
+    const { consumeRateLimit, clientIpFromHeaders, PAYMENT_RATE_LIMIT } = await import('@/lib/http/rateLimit');
+    const limited = consumeRateLimit(
+      `razorpay-create:${clientIpFromHeaders(req.headers)}`,
+      PAYMENT_RATE_LIMIT
+    );
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Too many payment attempts. Retry shortly.' },
+        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
+      );
+    }
+
     const { orderId, receipt } = await req.json();
     // Settlement is always INR — ignore client currency (international cards FX on issuer side).
     const currency = 'INR';

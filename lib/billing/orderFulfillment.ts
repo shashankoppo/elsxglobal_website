@@ -85,7 +85,7 @@ export const STRICT_ORDER_CLAIM_FLAG = 'ENABLE_STRICT_ORDER_CLAIM';
 export function isStrictOrderClaimEnabled(
   env: NodeJS.ProcessEnv = process.env
 ): boolean {
-  return env[STRICT_ORDER_CLAIM_FLAG] === 'true';
+  return env[STRICT_ORDER_CLAIM_FLAG] !== 'false';
 }
 
 /**
@@ -368,11 +368,9 @@ export async function fulfillOrder(
           .eq('code', String(config.coupon_code).toUpperCase())
           .maybeSingle();
         if (couponRow?.id) {
-          await supabaseAdmin
-            .from('hosting_coupons')
-            .update({ current_uses: (couponRow.current_uses || 0) + 1 })
-            .eq('id', couponRow.id);
-          config.coupon_committed = true;
+          const { commitCouponUse } = await import('@/lib/billing/atomicCommit');
+          const committed = await commitCouponUse(supabaseAdmin, String(config.coupon_code));
+          if (committed) config.coupon_committed = true;
         }
       } catch (e) {
         console.warn('[fulfillOrder] coupon commit warn:', e);
@@ -387,11 +385,13 @@ export async function fulfillOrder(
           .eq('user_id', order.user_id)
           .maybeSingle();
         if (bal && deductPaise > 0) {
-          const newBalance = Math.max(0, Number(bal.balance_paise || 0) - deductPaise);
-          await supabaseAdmin
-            .from('credit_balances')
-            .update({ balance_paise: newBalance, updated_at: new Date().toISOString() })
-            .eq('user_id', order.user_id);
+          const { debitWalletPaise } = await import('@/lib/billing/atomicCommit');
+          const debit = await debitWalletPaise(supabaseAdmin, String(order.user_id), deductPaise);
+          if (!debit.ok) {
+            console.warn('[fulfillOrder] wallet debit refused', { orderId: order.id });
+            throw new Error('Wallet debit failed');
+          }
+          const newBalance = debit.balanceAfter;
           await supabaseAdmin.from('credit_ledger').insert({
             user_id: order.user_id,
             amount_paise: -deductPaise,

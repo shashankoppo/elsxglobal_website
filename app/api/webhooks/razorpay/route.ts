@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     const event = JSON.parse(rawBody) as {
       event?: string;
       id?: string;
-      payload?: { payment?: { entity?: { id?: string; order_id?: string } } };
+      payload?: { payment?: { entity?: { id?: string; order_id?: string; amount?: number; currency?: string } } };
     };
     console.log(`Razorpay webhook event: ${event.event}`);
 
@@ -71,6 +71,9 @@ export async function POST(req: Request) {
     if (claim.duplicate) {
       return NextResponse.json({ received: true, message: 'Duplicate event' });
     }
+    if (claim.failed || !claim.claimed) {
+      return NextResponse.json({ error: 'Webhook claim unavailable', received: false }, { status: 503 });
+    }
 
     if (event.event === 'payment.captured') {
       const payment = event.payload?.payment?.entity;
@@ -85,7 +88,7 @@ export async function POST(req: Request) {
       try {
         const { data: directMatch, error: dErr } = await supabaseAdmin
           .from('hosting_orders')
-          .select('id, status')
+          .select('id, status, total')
           .eq('razorpay_order_id', razorpay_order_id)
           .maybeSingle();
         if (!dErr && directMatch) matchedOrder = directMatch as Record<string, unknown>;
@@ -105,7 +108,7 @@ export async function POST(req: Request) {
         try {
           const { data: txMatch, error: txErr } = await supabaseAdmin
             .from('hosting_orders')
-            .select('id, status')
+            .select('id, status, total')
             .eq('transaction_id', razorpay_order_id)
             .maybeSingle();
           if (!txErr && txMatch) matchedOrder = txMatch as Record<string, unknown>;
@@ -126,12 +129,24 @@ export async function POST(req: Request) {
         console.error(
           `Razorpay webhook: payment ${razorpay_payment_id} captured for order ${razorpay_order_id} but no matching internal order found`
         );
-        return NextResponse.json({ received: true, warning: 'Order not found - logged for review' });
+        return NextResponse.json({ error: 'Order not found', received: false }, { status: 404 });
       }
 
       const st = String(matchedOrder.status || '');
       if (st === 'paid' || st === 'provisioning' || st === 'active') {
         return NextResponse.json({ received: true, message: 'Already fulfilled' });
+      }
+
+      const { inrToPaise, amountsMatch, razorpayPaidPaise } = await import('@/lib/billing/paymentAmount');
+      const expectedPaise = inrToPaise(matchedOrder.total);
+      const paidPaise = razorpayPaidPaise(payment);
+      if (!amountsMatch(paidPaise, expectedPaise)) {
+        console.error('[razorpay webhook] amount mismatch', {
+          orderId: matchedOrder.id,
+          paidPaise,
+          expectedPaise,
+        });
+        return NextResponse.json({ error: 'Amount mismatch', received: false }, { status: 409 });
       }
 
       const result = await fulfillOrder(String(matchedOrder.id), 'razorpay', razorpay_payment_id);
@@ -155,7 +170,8 @@ export async function POST(req: Request) {
         const { error: failErr } = await supabaseAdmin
           .from('hosting_orders')
           .update(patch)
-          .eq('razorpay_order_id', payment.order_id);
+          .eq('razorpay_order_id', payment.order_id)
+          .in('status', ['pending', 'pending_payment', 'processing']);
         if (failErr) {
           await pgUpdateWhere(
             'hosting_orders',

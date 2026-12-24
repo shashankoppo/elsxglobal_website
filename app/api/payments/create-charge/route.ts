@@ -2,8 +2,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/payments/create-charge
- * Provider-agnostic charge create (razorpay | stripe). Settlement always INR.
- * hosting_orders.total is stored in INR rupees → convert to paise for gateways.
+ * Provider-agnostic charge create (razorpay | stripe).
+ * Books stay INR. Razorpay charges INR paise. Stripe charges the buyer currency.
  */
 
 import { NextResponse } from 'next/server';
@@ -26,13 +26,24 @@ export async function POST(request: Request) {
 
   try {
     const admin = createServiceClient();
-    const { data: order, error: oErr } = await admin
+    let order: Record<string, unknown> | null = null;
+    const full = await admin
       .from('hosting_orders')
-      .select('id, user_id, total, status, currency')
+      .select('id, user_id, total, status, currency, charge_currency, charge_amount_minor, billing_country')
       .eq('id', orderId)
       .maybeSingle();
-    if (oErr || !order) {
-      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    if (!full.error && full.data) {
+      order = full.data as Record<string, unknown>;
+    } else {
+      const fallback = await admin
+        .from('hosting_orders')
+        .select('id, user_id, total, status, currency')
+        .eq('id', orderId)
+        .maybeSingle();
+      if (fallback.error || !fallback.data) {
+        return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+      }
+      order = fallback.data as Record<string, unknown>;
     }
     if (String(order.user_id) !== auth.user.id) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -42,11 +53,58 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Order already paid' }, { status: 409 });
     }
 
+    const { consumeRateLimit, clientIpFromHeaders, PAYMENT_RATE_LIMIT } = await import('@/lib/http/rateLimit');
+    const limited = consumeRateLimit(
+      `create-charge:${clientIpFromHeaders(request.headers)}`,
+      PAYMENT_RATE_LIMIT
+    );
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Too many payment attempts. Retry shortly.' },
+        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
+      );
+    }
+
     const amountInPaise = Math.round(Number(order.total || 0) * 100);
     const provider = await resolveCheckoutProvider(body.provider);
+    const { chargeCurrencyForCountry } = await import('@/lib/billing/countryTaxRegistry');
+    const chargeCurrency =
+      provider.id === 'stripe'
+        ? String(order.charge_currency || chargeCurrencyForCountry(String(order.billing_country || 'IN'))).toUpperCase()
+        : 'INR';
+    let lockedMinor = Number(order.charge_amount_minor || 0);
+    if (provider.id === 'stripe' && lockedMinor <= 0) {
+      try {
+        const { convertInrToChargeCurrency } = await import('@/lib/billing/fxConvert');
+        const { inrPerUnitForCharge } = await import('@/lib/billing/fxLive');
+        const live = chargeCurrency === 'INR' ? null : await inrPerUnitForCharge(chargeCurrency);
+        const quote = convertInrToChargeCurrency(
+          Number(order.total || 0),
+          chargeCurrency,
+          live
+            ? { inrPerUnit: live.rate, asOf: live.asOf, status: live.status === 'identity' ? 'live' : live.status }
+            : undefined
+        );
+        lockedMinor = quote.chargeAmountMinor;
+        await admin
+          .from('hosting_orders')
+          .update({
+            charge_currency: quote.chargeCurrency,
+            charge_amount_minor: quote.chargeAmountMinor,
+          })
+          .eq('id', orderId);
+      } catch {
+        return NextResponse.json(
+          { error: 'A fresh exchange rate is required before charging this order.' },
+          { status: 503 }
+        );
+      }
+    }
     const charge = await provider.createCharge({
       orderId,
       amountPaise: amountInPaise,
+      currency: chargeCurrency,
+      amountMinor: provider.id === 'stripe' ? lockedMinor : amountInPaise,
       customerEmail: auth.user.email,
       metadata: { user_id: auth.user.id },
     });
@@ -69,6 +127,7 @@ export async function POST(request: Request) {
         provider: charge.provider,
         external_id: charge.externalId,
         amount_paise: charge.amountPaise,
+        amount_minor: charge.amountMinor ?? charge.amountPaise,
         currency: charge.currency,
         client: charge.client,
       },

@@ -133,7 +133,7 @@ describe('admin queues desk', () => {
     const adminRoute = read('app/api/admin/route.ts');
     const adminPage = read('app/admin/queues/page.tsx');
     const desk = read('app/admin/components/queues-desk.tsx');
-    const customerQueues = read('app/api/cloud/queues/route.ts');
+    const customerQueues = read('lib/cloud/http/queues.ts');
     expect(adminRoute).toMatch(/auth\.getUser\(\)/);
     expect(adminRoute).toMatch(/list-queues-inventory/);
     expect(adminRoute).toMatch(/QUEUES_INVENTORY_FAILED/);

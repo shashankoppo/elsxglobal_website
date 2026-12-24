@@ -430,7 +430,7 @@ export default function VpsHostingPage() {
             ))}
           </div>
           <p className="text-sm text-text-muted-v4 mt-8 text-center">
-            Static IPv4 is listed as an add-on. There is no dedicated-ip registry SKU. The portal
+            Static IPv4 is sold as dedicated-ip-addon from the plan registry. The portal
             shows an address only after fulfillment records one. SSH from your computer needs that
             saved address. Until then, use the service desk and support.
           </p>

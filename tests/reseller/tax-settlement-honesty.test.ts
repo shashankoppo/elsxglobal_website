@@ -20,10 +20,10 @@ describe('partner/reseller tax and settlement honesty', () => {
     expect(india.settlementCurrency).toBe('INR');
 
     const uae = presentResellerBuyerTax({ billingCountry: 'AE' });
-    expect(uae.taxProfileId).toBe('EXPORT_SERVICES');
-    expect(uae.taxRate).toBe(0);
+    expect(uae.taxProfileId).toBe('VAT_AE');
+    expect(uae.taxRate).toBe(0.05);
     expect(uae.settlementCurrency).toBe('INR');
-    expect(uae.invoiceNote).toMatch(/Not foreign VAT remittance/);
+    expect(uae.invoiceNote).toMatch(/Automated foreign remittance is not shipped/);
   });
 
   it('does not quote a flat 18% GST from reseller jurisdiction alone', () => {
@@ -51,9 +51,9 @@ describe('partner/reseller tax and settlement honesty', () => {
     const uae = quoteResellerBuyerTax(1000, { billingCountry: 'AE' });
     expect(india.taxRate).toBe(0.18);
     expect(india.taxInr).toBe(180);
-    expect(uae.taxRate).toBe(0);
-    expect(uae.taxInr).toBe(0);
-    expect(uae.totalInr).toBe(1000);
+    expect(uae.taxRate).toBe(0.05);
+    expect(uae.taxInr).toBe(50);
+    expect(uae.totalInr).toBe(1050);
   });
 
   it('keeps partner and reseller surfaces off invented GST, FX settlement, and auto payouts', () => {

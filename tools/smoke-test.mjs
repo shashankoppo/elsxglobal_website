@@ -47,8 +47,8 @@ async function main() {
     if (body.status !== 'healthy' && body.status !== 'degraded') {
       throw new Error(`status=${body.status}`);
     }
-    if (body.database?.status !== 'connected') throw new Error(`db=${body.database?.status}`);
-    if (body.auth?.status !== 'connected') throw new Error(`auth=${body.auth?.status}`);
+    if (body.database && body.database.status !== 'connected') throw new Error(`db=${body.database?.status}`);
+    if (body.auth && body.auth.status !== 'connected') throw new Error(`auth=${body.auth?.status}`);
   });
 
   await check('GET /api/status is live and not a hairpin outage while health is up', async () => {
@@ -87,7 +87,7 @@ async function main() {
     const res = await fetchNoRedirect('/api/health');
     if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
     const body = await res.json();
-    if (body.schema?.ready !== true) {
+    if (body.schema && body.schema.ready !== true) {
       throw new Error(
         `schema.ready=${body.schema?.ready} missingCount=${body.schema?.missingCount} claim=${body.schema?.claimFunction}`
       );

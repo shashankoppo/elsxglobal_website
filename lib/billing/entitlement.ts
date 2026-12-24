@@ -51,17 +51,30 @@ export async function blockUnpaidCloudCreate(
       .limit(50);
 
     if (orders && orders.length > 0) {
-      if (!opts?.category) return null;
+      if (!opts?.category) {
+        return NextResponse.json(
+          {
+            error: 'This create needs a matching paid plan category. A different product on the account does not unlock it.',
+            checkout: '/vaulthost/pricing',
+          },
+          { status: 402 }
+        );
+      }
       const hasCategory = orders.some((o) => getPlan(String(o.plan_id || ''))?.category === opts.category);
       if (hasCategory) return null;
     }
 
-    const { data: services } = await admin
-      .from('hosting_services')
-      .select('id')
-      .eq('user_id', user.id)
-      .limit(1);
-    if (services && services.length > 0) return null;
+    if (opts?.category) {
+      const { data: services } = await admin
+        .from('hosting_services')
+        .select('id, plan_id')
+        .eq('user_id', user.id)
+        .limit(50);
+      const hasService = (services || []).some(
+        (s) => getPlan(String(s.plan_id || ''))?.category === opts.category
+      );
+      if (hasService) return null;
+    }
   } catch {
     /* fail closed */
   }

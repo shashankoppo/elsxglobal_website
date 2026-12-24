@@ -131,7 +131,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).not.toMatch(/GST extra/i);
     expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).not.toMatch(/lightning-fast globally distributed anycast/i);
     expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/Portal Support/i);
-    expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/does not sell a DDoS SKU/i);
+    expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/ddos-protect-starter/i);
     expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/INR plus GST/i);
     expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/CATALOG_TAX_CARD_NOTE/);
     expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/CATALOG_TAX_NOTE/);
@@ -172,7 +172,7 @@ describe('public VaultHost marketing claims', () => {
 
   it('describes add-ons as registry SKUs and inventory desks', () => {
     const hub = read('app/(vaulthost)/vaulthost/addons/page.tsx');
-    expect(hub).toMatch(/no catalog DDoS add-on/i);
+    expect(hub).toMatch(/ddos-protect-starter|DDoS incident SKU/i);
     expect(hub).toMatch(/plan registry/i);
     expect(hub).toMatch(/CATALOG_TAX_CARD_NOTE/);
     expect(hub).not.toMatch(/GST extra/i);
@@ -193,7 +193,7 @@ describe('public VaultHost marketing claims', () => {
     const addonSlice = read('lib/data/hosting-tiers-extended.ts').split('export const addonData')[1] || '';
     expect(addonSlice).not.toMatch(/Cloudflare Enterprise/i);
     expect(addonSlice).not.toMatch(/Rs 2\/GB/i);
-    expect(read('lib/seo/service-catalog.ts')).toMatch(/There is no DDoS add-on SKU/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/ddos-protect-starter/i);
   });
 
   it('describes compare as catalog SKUs and shipped desks, not a competitor price sheet', () => {
@@ -1358,6 +1358,13 @@ describe('public VaultHost marketing claims', () => {
     expect(
       (read('lib/data/service-deep.ts').split("'kubernetes':")[1] || '').split("'migration':")[0]
     ).not.toMatch(/\bEKS\b/);
+    expect(read('lib/data/service-deep.ts')).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(read('lib/data/service-deep.ts')).toMatch(/CATALOG_TAX_STAT_LABEL/);
+    expect(read('lib/data/service-deep.ts')).not.toMatch(/GST extra/i);
+    expect(read('lib/data/service-deep.ts')).not.toMatch(/GST is extra/i);
+    expect(read('lib/data/service-deep.ts')).not.toMatch(/GST at checkout/i);
+    expect(read('lib/data/service-deep.ts')).not.toMatch(/Checkout is INR plus GST/i);
+    expect(read('lib/data/service-deep.ts')).toMatch(/GST portals/);
   });
 
   it('describes the ELSxGlobal services cybersecurity landing as WAF policy and tickets, not a 24/7 SOC', () => {

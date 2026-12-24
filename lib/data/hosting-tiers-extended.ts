@@ -394,7 +394,7 @@ export const hostingSubTiers: Record<string, HostingSubTierData> = {
       { icon: HardDrive, title: 'Custom RAM and disk', desc: 'Custom RAM and disk are scoped with sales. This record does not publish a parts picker.' },
       { icon: KeyRound, title: 'Console after bind', desc: 'The catalog lists IPMI or KVM. The portal shows a console URL only after fulfillment binds one.' },
       { icon: Network, title: 'India GA checkout', desc: 'Self-serve location ids are Pune, Mumbai, and Delhi NCR.' },
-      { icon: ShieldCheck, title: 'Incident path', desc: 'There is no DDoS SKU on this product. Open Portal Support with the service id.' },
+      { icon: ShieldCheck, title: 'Incident path', desc: 'ddos-protect-starter is the paid incident SKU. Open Portal Support with the service id.' },
       { icon: Zap, title: 'Staff fulfillment', desc: 'Default fulfillment is staff-managed until a node adapter is assigned.' },
     ],
     specs: [
@@ -694,13 +694,13 @@ export const addonData: Record<string, {
   'dedicated-ip': {
     slug: 'addons/dedicated-ip',
     title: 'Static IPv4',
-    metaTitle: 'Static IPv4 add-on — no registry SKU, address after fulfillment | VaultHost',
-    metaDescription: 'VPS plans list static IPv4 as an add-on. VaultHost does not publish a dedicated-ip SKU or a rupee price. The portal shows an address only after fulfillment records one.',
+    metaTitle: 'Static IPv4 add-on — catalog SKU, address after fulfillment | VaultHost',
+    metaDescription: 'dedicated-ip-addon from the plan registry. The portal shows an address only after fulfillment records one.',
     keywords: ['static IPv4 VaultHost', 'VPS dedicated IP India', 'optional add-on IPv4'],
     canonical: 'https://www.elsxglobal.com/vaulthost/addons/dedicated-ip/',
     eyebrow: 'Add-ons · Static IPv4',
     heroTitle: 'Static IPv4 when fulfillment records it',
-    heroDescription: 'There is no dedicated-ip SKU in the plan registry and no published monthly fee on this page.',
+    heroDescription: 'dedicated-ip-addon from the plan registry. The portal shows an address only after fulfillment records one.',
     features: [
       { icon: Network, title: 'Optional address', desc: 'VPS features list static IPv4 as an add-on. The portal shows an IP only after it is recorded.' },
       { icon: Globe, title: 'No IPv6 bundle', desc: 'A complimentary IPv6 prefix is not claimed on this page.' },
@@ -710,13 +710,13 @@ export const addonData: Record<string, {
       { icon: Database, title: 'No city picker', desc: 'This page does not sell Mumbai, Singapore, or Dubai address inventory.' },
     ],
     faqs: [
-      { question: 'Is there a dedicated-ip SKU?', answer: 'No. There is no dedicated-ip plan id and no published rupee price on this page.' },
+      { question: 'Is there a dedicated-ip SKU?', answer: 'Yes. dedicated-ip-addon is the catalog id. The list price comes from the plan registry.' },
       { question: 'When does the portal show an address?', answer: 'Only after fulfillment records one on the service.' },
       { question: 'Is a free IPv6 block included?', answer: 'No.' },
       { question: 'Can I pick a city?', answer: 'No city inventory is published on this add-on page.' },
     ],
     serviceSchemaName: 'Static IPv4 add-on',
-    serviceSchemaDescription: 'Optional static IPv4 on a hosting service. No catalog SKU and no published price.',
+    serviceSchemaDescription: 'Paid static IPv4 on an eligible hosting service. Address appears after fulfillment records it.',
     category: 'Dedicated IP Add-on',
   },
   'object-storage': {

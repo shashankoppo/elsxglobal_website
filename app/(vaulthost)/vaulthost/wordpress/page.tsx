@@ -110,7 +110,7 @@ const FAQS = [
   {
     question: 'Is a CDN, WAF, or free certificate bundled with this plan?',
     answer:
-      'No. CDN and WAF desks store policy inventory until an adapter is live. There is no catalog SSL SKU. Certificates are requested on a paid service after a hostname exists. The WordPress install does not add a WAF.',
+      'No. CDN and WAF desks store policy inventory until an adapter is live. ssl-dv-starter is the paid certificate request SKU. Certificates are requested on a paid service after a hostname exists. The WordPress install does not add a WAF.',
   },
   {
     question: 'Which cities can I pick at checkout?',

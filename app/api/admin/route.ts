@@ -1153,6 +1153,14 @@ export async function POST(request: Request) {
           healPostgrestSchema().catch(() => {});
           const { pgUpsertRow: upsert } = await import('@/lib/db/pgFallback');
           const saved = await upsert('resellers', { id: crypto.randomUUID(), ...row }, 'user_id');
+          const fallbackId = (saved as { id?: string } | null)?.id;
+          if (fallbackId) {
+            const { issueResellerPanelLicense } = await import('@/lib/licensing/store');
+            await issueResellerPanelLicense(supabaseAdmin, {
+              resellerId: fallbackId,
+              tier: String(payload.license_tier || payload.licenseTier || 'starter'),
+            });
+          }
           await logActivity('reseller_create', `Authorized reseller ${companyName}`, {
             tax_id: gstCheck.taxId,
             jurisdiction: gstCheck.jurisdiction,
@@ -1173,6 +1181,13 @@ export async function POST(request: Request) {
         } catch (metaErr) {
           console.warn('[create-reseller] app_metadata.reseller_id mirror failed:', metaErr);
         }
+      }
+      if (resellerId) {
+        const { issueResellerPanelLicense } = await import('@/lib/licensing/store');
+        await issueResellerPanelLicense(supabaseAdmin, {
+          resellerId,
+          tier: String(payload.license_tier || payload.licenseTier || 'starter'),
+        });
       }
 
       await logActivity('reseller_create', `Authorized reseller ${companyName}`, {

@@ -25,7 +25,7 @@ function rolesFromVerifiedAuth(user: {
  * Client-supplied intent.actor is discarded entirely (AGENTS.md 2.1 / 2.2).
  */
 async function resolveBoundActor(req: NextRequest): Promise<
-  | { ok: true; actor: ActionActor }
+  | { ok: true; actor: ActionActor; user?: { id: string; email?: string | null; app_metadata?: Record<string, unknown> | null } }
   | { ok: false; response: NextResponse }
 > {
   const clientIp =
@@ -77,6 +77,7 @@ async function resolveBoundActor(req: NextRequest): Promise<
       roles: rolesFromVerifiedAuth(auth.user),
       clientIp,
     },
+    user: auth.user,
   };
 }
 
@@ -102,17 +103,18 @@ export async function POST(req: NextRequest) {
     }
 
     // Overwrite actor — never forward client id / tenantId / roles
-    const intent: ActionIntent = {
-      ...rawIntent,
-      actor: bound.actor,
-    };
+    const { bindIntentToVerifiedUser } = await import('@/lib/action-gateway/bindActor');
+    const intent: ActionIntent =
+      bound.actor.type === 'user' && bound.user
+        ? bindIntentToVerifiedUser(rawIntent, bound.user)
+        : { ...rawIntent, actor: bound.actor };
 
     const { actionNeedsPurchase, blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
     if (actionNeedsPurchase(intent.actionVerb) && bound.actor.type === 'user') {
       const blocked = await blockUnpaidCloudCreate({
         id: bound.actor.id,
         email: bound.actor.email,
-      });
+      }, { category: undefined });
       if (blocked) return blocked;
     }
 

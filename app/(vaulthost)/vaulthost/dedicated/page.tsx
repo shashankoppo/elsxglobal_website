@@ -69,7 +69,7 @@ const PORTAL_FACTS = [
   {
     title: 'Address fields',
     detail:
-      'The portal shows a static IPv4 or IPv6 only after fulfillment records one. This landing does not sell a dedicated-ip SKU and does not publish a rupee add-on for an address.',
+      'The portal shows a static IPv4 or IPv6 only after fulfillment records one. Buy dedicated-ip-addon from the plan registry if you need a recorded address.',
   },
 ];
 

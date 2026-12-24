@@ -71,7 +71,7 @@ export default function VaultDDoSPage() {
             <span className="text-signal">Capacity is not published.</span>
           </>
         }
-        description="VaultHost does not sell a DDoS SKU in the plan registry and does not publish a scrubbing network, a mitigation time, or an attack-size ceiling. This website’s API gateway rate-limits control-plane requests. Customer services are paid hosting rows with staff incident response. Report an outage from Portal Support with the service id."
+        description="VaultHost sells ddos-protect-starter as a paid incident SKU and does not publish a scrubbing network, a mitigation time, or an attack-size ceiling. This website’s API gateway rate-limits control-plane requests. Customer services are paid hosting rows with staff incident response. Report an outage from Portal Support with the service id."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -320,7 +320,7 @@ export default function VaultDDoSPage() {
               <PanelCard className="v4-panel p-6">
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this product</h3>
                 <ul className="space-y-3 text-sm text-text-secondary-v4">
-                  <li>No catalog DDoS SKU, monthly mitigation price, or INR checkout on this landing. Plan registry has no DDoS category.</li>
+                  <li>ddos-protect-starter is the paid incident SKU. This landing does not publish a scrubbing capacity or mitigation time.</li>
                   <li>No published always-on L3, L4, or L7 scrubbing, and no unmetered attack-size figure.</li>
                   <li>No mitigation-time claim, false-positive rate, or live threat-map of attack origins.</li>
                   <li>No FlowSpec BGP, BGP anycast scrubbing, or published scrubbing centres.</li>

@@ -63,6 +63,8 @@ export interface PublicPaymentMethods {
   bank_name: string | null;
   has_any_method: boolean;
   credential_source: CredentialSource;
+  stripe_enabled: boolean;
+  stripe_publishable_key: string | null;
 }
 
 const MASK_PLACEHOLDER = '';
@@ -282,6 +284,12 @@ export function buildPublicPaymentMethods(
   const upiEnabled = Boolean(row?.upi_enabled) && Boolean(upiId);
   const bankEnabled = Boolean(row?.bank_transfer_enabled);
   const razorpayEnabled = Boolean(creds.enabled && creds.keyId && creds.keySecret);
+  const stripeSecret = nonEmpty(row?.stripe_secret_key) || nonEmpty(process.env.STRIPE_SECRET_KEY);
+  const stripePublishable =
+    nonEmpty(row?.stripe_publishable_key) || nonEmpty(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
+  const stripeEnabled =
+    (Boolean(row?.stripe_enabled) || process.env.STRIPE_CHECKOUT_ENABLED === '1') &&
+    stripeSecret.startsWith('sk_');
 
   return {
     razorpay_enabled: razorpayEnabled,
@@ -297,8 +305,10 @@ export function buildPublicPaymentMethods(
       nonEmpty(row?.bank_account_number) || nonEmpty(bankDetails.account_number) || null,
     bank_ifsc: nonEmpty(row?.bank_ifsc) || nonEmpty(bankDetails.ifsc) || null,
     bank_name: nonEmpty(row?.bank_name) || nonEmpty(bankDetails.bank_name) || null,
-    has_any_method: razorpayEnabled || upiEnabled || bankEnabled,
+    has_any_method: razorpayEnabled || upiEnabled || bankEnabled || stripeEnabled,
     credential_source: creds.source,
+    stripe_enabled: stripeEnabled,
+    stripe_publishable_key: stripeEnabled ? stripePublishable || null : null,
   };
 }
 
@@ -410,7 +420,7 @@ export function mergePaymentSettingsForSave(
       error: 'Stripe cannot be enabled without a sk_ secret key.',
     };
   }
-  next.stripe_mode = next.stripe_enabled ? 'live_inr' : 'disabled';
+  next.stripe_mode = next.stripe_enabled ? 'live_multi_currency' : 'disabled';
 
   if (next.razorpay_enabled && nonEmpty(next.razorpay_key_id)) {
     const check = validateRazorpayKeyForMode(nonEmpty(next.razorpay_key_id), mode);

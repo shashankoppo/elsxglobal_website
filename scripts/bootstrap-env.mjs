@@ -15,7 +15,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const DEFAULT_PG_PASS = 'postgres_standalone_pwd_2026';
 
 export function deriveSha256Hex(domain, secretSeed) {
   return crypto.createHash('sha256').update(`${domain}${secretSeed}`).digest('hex');
@@ -70,17 +69,17 @@ function escapeShValue(value) {
 }
 
 export function resolveRuntimeEnv(env = process.env) {
-  const pgPass = isWeakOrPlaceholder(env.POSTGRES_PASSWORD, 1)
-    ? DEFAULT_PG_PASS
-    : env.POSTGRES_PASSWORD;
+  if (isWeakOrPlaceholder(env.POSTGRES_PASSWORD, 1)) {
+    throw new Error('POSTGRES_PASSWORD environment variable is required');
+  }
+  const pgPass = env.POSTGRES_PASSWORD;
 
   const actions = [];
 
   // 1. JWT_SECRET — must match supabase/auth/entrypoint.sh & supabase/rest/entrypoint.sh
-  let jwtSecret = env.JWT_SECRET;
+  const jwtSecret = env.JWT_SECRET;
   if (isWeakOrPlaceholder(jwtSecret, 32)) {
-    jwtSecret = deriveSha256Hex('elsxglobal:jwt:v1:', pgPass);
-    actions.push('derived JWT_SECRET from POSTGRES_PASSWORD (was missing or <32 chars)');
+    throw new Error('JWT_SECRET environment variable is required (min 32 chars)');
   }
 
   // 2. ANON_KEY — verify signature against effective JWT_SECRET

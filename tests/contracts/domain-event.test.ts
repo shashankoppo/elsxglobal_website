@@ -19,6 +19,6 @@ describe('DomainEventEnvelope', () => {
   });
 
   it('bumps contracts version for event export', () => {
-    expect(CONTRACTS_VERSION).toBe('0.1.2');
+    expect(CONTRACTS_VERSION).toBe('0.2.0');
   });
 });

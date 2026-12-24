@@ -168,8 +168,6 @@ async function executeViaPg(connectionString, sql) {
           [
             cachedComposeDbPassword,
             process.env.POSTGRES_PASSWORD,
-            // Legacy volume recovery only — never primary source of truth
-            process.env.POSTGRES_PASSWORD ? null : 'postgres_standalone_pwd_2026',
           ].filter(Boolean)
         )
       )
@@ -970,8 +968,8 @@ async function main() {
   console.log(`======================================================\n`);
 
   if (SKIP_MIGRATIONS) {
-    console.log(`[migration] SKIP_MIGRATIONS=true. Skipping migration check.`);
-    process.exit(0);
+    console.error(`[migration] FATAL: SKIP_MIGRATIONS=true is refused. Migrations must run on every boot.`);
+    process.exit(1);
   }
 
   // Check if credentials are present
@@ -984,13 +982,13 @@ async function main() {
     console.log(`[migration]   - Set SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL)`);
     console.log(`[migration]   - Set SUPABASE_SERVICE_ROLE_KEY`);
     console.log(`[migration]   - Or set DATABASE_URL (postgresql://postgres:pwd@host:5432/postgres)`);
-    console.log(`[migration] Skipping migrations and continuing with app startup...\n`);
-    process.exit(0);
+    console.error(`[migration] FATAL: credentials missing. Refusing to start without applying migrations.\n`);
+    process.exit(1);
   }
 
   if (!fs.existsSync(MIGRATIONS_DIR)) {
-    console.warn(`[migration] Migrations directory not found at: ${MIGRATIONS_DIR}`);
-    process.exit(0);
+    console.error(`[migration] FATAL: Migrations directory not found at: ${MIGRATIONS_DIR}`);
+    process.exit(1);
   }
 
   // Read all .sql files
@@ -1010,13 +1008,8 @@ async function main() {
   const connected = await waitForDatabase(30, 2000);
   if (!connected) {
     console.error(`\n[migration] ERROR: Could not connect to database after retries.`);
-    if (process.env.MIGRATIONS_STRICT === 'true') {
-      console.error(`[migration] MIGRATIONS_STRICT=true: Halting startup.`);
-      process.exit(1);
-    } else {
-      console.warn(`[migration] WARNING: Supabase is offline or credentials need update. Continuing with Next.js startup so the website remains online.`);
-      process.exit(0);
-    }
+    console.error(`[migration] FATAL: Halting startup. Migrations must complete before the app serves traffic.`);
+    process.exit(1);
   }
 
   // Synchronize service role credentials (safety net for existing volumes)
@@ -1069,15 +1062,8 @@ async function main() {
     } catch (err) {
       console.error(`\n[migration] ✗ FAILED: ${file}`);
       console.error(`[migration] Error details:`, err.message || err);
-      if (process.env.MIGRATIONS_STRICT === 'true') {
-        process.exit(1);
-      } else {
-        // Continue so later idempotent ensures (e.g. payment_settings) still apply.
-        console.warn(
-          `[migration] WARNING: Migration ${file} failed. Continuing with remaining migrations...`
-        );
-        continue;
-      }
+      console.error(`[migration] FATAL: Migration ${file} failed. Halting.`);
+      process.exit(1);
     }
   }
 
@@ -1095,10 +1081,5 @@ async function main() {
 
 main().catch((err) => {
   console.error(`[migration] Fatal unexpected error:`, err);
-  if (process.env.MIGRATIONS_STRICT === 'true') {
-    process.exit(1);
-  } else {
-    console.warn(`[migration] Continuing with app startup...`);
-    process.exit(0);
-  }
+  process.exit(1);
 });

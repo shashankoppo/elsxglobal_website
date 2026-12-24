@@ -23,6 +23,7 @@ export type ResellerOrderCreateInput = {
   os?: string;
   /** Buyer billing country (ISO-2). Missing uses checkout default IN. */
   billingCountry?: string;
+  billingRegion?: string;
   buyerGstin?: string;
   taxProfile?: string;
   /** When settlement_mode is wholesale_invoice, draw credit and claim immediately */
@@ -70,6 +71,7 @@ export async function createResellerCustomerOrder(
     planId: input.planId,
     billingCycle: cycle,
     billingCountry: input.billingCountry,
+    billingRegion: input.billingRegion,
     buyerGstin: input.buyerGstin,
     taxProfile: input.taxProfile,
   });
@@ -81,6 +83,9 @@ export async function createResellerCustomerOrder(
   const reseller = await getResellerById(admin, input.resellerId);
   if (!reseller || reseller.status !== 'active') {
     throw new DomainError('reseller_inactive', 'Reseller account is not active', 403);
+  }
+  if (reseller.license && reseller.license.allowed !== true) {
+    throw new DomainError('license_expired', 'Reseller panel license is not active', 403);
   }
 
   let customerUserId = (input.customerUserId || '').trim();

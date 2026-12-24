@@ -130,7 +130,7 @@ describe('usage explorer honesty', () => {
     expect(tax.tax_line_label).toMatch(/GST 18%/);
   });
 
-  it('quotes export 0% GST for a non-India buyer instead of a flat 18%', () => {
+  it('quotes destination VAT for a non-India buyer instead of a flat 18%', () => {
     const india = presentUsageExplorerTax({
       uninvoicedPaise: 10000,
       invoicedPaise: 0,
@@ -143,14 +143,14 @@ describe('usage explorer honesty', () => {
     });
     const writer = quoteUsageInvoiceTax(100, { billingCountry: 'AE', taxProfile: 'IN_B2C' });
 
-    expect(writer.taxProfileId).toBe('EXPORT_SERVICES');
-    expect(writer.taxInr).toBe(0);
-    expect(uae.tax_profile_id).toBe('EXPORT_SERVICES');
+    expect(writer.taxProfileId).toBe('VAT_AE');
+    expect(writer.taxInr).toBe(5);
+    expect(uae.tax_profile_id).toBe('VAT_AE');
     expect(uae.billing_country).toBe('AE');
-    expect(uae.tax_rate_percent).toBe(0);
-    expect(uae.tax_paise).toBe(0);
-    expect(uae.total_with_tax_paise).toBe(10000);
-    expect(uae.tax_line_label).toMatch(/export GST 0%/);
+    expect(uae.tax_rate_percent).toBe(5);
+    expect(uae.tax_paise).toBe(500);
+    expect(uae.total_with_tax_paise).toBe(10500);
+    expect(uae.tax_line_label).toMatch(/VAT_AE/);
     expect(india.tax_paise).toBeGreaterThan(0);
     expect(uae.settlement_currency).toBe('INR');
   });

@@ -289,8 +289,12 @@ async function checkDrift(plans, printDiff = false) {
     return true; // Don't fail CI if pg not installed
   }
 
+  if (!process.env.DATABASE_URL && !process.env.POSTGRES_PASSWORD) {
+    console.warn('WARN: DATABASE_URL or POSTGRES_PASSWORD is required for DB drift check.');
+    return true;
+  }
   const dbUrl = process.env.DATABASE_URL ||
-    `postgresql://postgres:${process.env.POSTGRES_PASSWORD ?? 'postgres_standalone_pwd_2026'}@localhost:5432/postgres`;
+    `postgresql://postgres:${process.env.POSTGRES_PASSWORD}@localhost:5432/postgres`;
 
   const client = new pg.Client({ connectionString: dbUrl, ssl: false });
   try {

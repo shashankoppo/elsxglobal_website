@@ -33,7 +33,7 @@ const FAQS = [
   {
     question: 'Is WAF or DDoS included with this add-on?',
     answer:
-      'No. WAF is a separate beta policy SKU on /vaulthost/waf. There is no DDoS add-on SKU. Saving CDN policy does not mitigate attacks.',
+      'No. WAF is a separate beta policy SKU on /vaulthost/waf. ddos-protect-starter is a paid incident SKU, not a scrubbing network. Saving CDN policy does not mitigate attacks.',
   },
   {
     question: 'How do I know when a live edge push exists?',

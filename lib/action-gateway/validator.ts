@@ -77,8 +77,9 @@ export function validateActionIntent(rawIntent: unknown, options: ValidationOpti
  * Super admins can bypass tenant boundary checks.
  */
 function validateTenantBoundary(actor: ActionActor, resourceUri: string): string | null {
-  const isSuperAdmin = actor.roles.includes('super_admin') || actor.roles.includes('system_admin');
-  if (isSuperAdmin) {
+  // Tenant bypass is reserved for a verified system actor, never a client-supplied role.
+  const isSystemActor = actor.type === 'system' && actor.roles.includes('admin');
+  if (isSystemActor) {
     return null;
   }
 

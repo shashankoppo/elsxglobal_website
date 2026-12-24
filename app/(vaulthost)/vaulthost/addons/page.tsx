@@ -27,7 +27,7 @@ import {
 export const metadata: Metadata = createMetadata({
   title: 'VaultHost add-ons — registry SKUs, storage desk, CDN policy | VaultHost',
   description:
-    'What VaultHost actually sells beside hosting: storage, CDN, WAF, backup, and website-builder plans from the plan registry. Checkout extras are a separate catalog. There is no DDoS add-on SKU.',
+    'What VaultHost actually sells beside hosting: storage, CDN, WAF, backup, website-builder, static IPv4, SSL, and DDoS incident plans from the plan registry. Checkout extras are a separate catalog.',
   keywords: [
     'VaultHost add-ons',
     'object storage India',
@@ -45,7 +45,7 @@ export const metadata: Metadata = createMetadata({
   serviceSchema: {
     name: 'VaultHost add-on catalog',
     description:
-      'Registry-backed VaultHost products that sit beside hosting. DDoS, zero-egress storage, and a live anycast CDN are not sold here.',
+      'Registry-backed VaultHost products that sit beside hosting. ddos-protect-starter is a paid incident SKU. Zero-egress storage and a live anycast CDN are not sold here.',
     provider: 'VaultHost by ELSxGlobal',
     areaServed: 'India',
     category: 'Hosting Add-ons',
@@ -82,7 +82,7 @@ export default function AddonsPage() {
             <span className="text-signal">Registry first.</span>
           </>
         }
-        description="This catalog lists VaultHost SKUs that checkout from the plan registry, then the desks those SKUs unlock. Optional checkout extras live in a separate hosting_addons table and only appear at checkout when staff activate a row. There is no catalog DDoS add-on, no zero-egress storage tariff, and no live anycast CDN on this plane."
+        description="This catalog lists VaultHost SKUs that checkout from the plan registry, then the desks those SKUs unlock. Optional checkout extras live in a separate hosting_addons table and only appear at checkout when staff activate a row. ddos-protect-starter is a paid incident SKU. There is no zero-egress storage tariff and no live anycast CDN on this plane."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -116,7 +116,7 @@ export default function AddonsPage() {
               <div className="text-xs sm:text-sm text-text-muted-v4">CDN and WAF desks</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">No DDoS SKU</div>
+              <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">DDoS incident SKU</div>
               <div className="text-xs sm:text-sm text-text-muted-v4">Incidents go to support</div>
             </div>
           </div>
@@ -273,9 +273,8 @@ export default function AddonsPage() {
                 <Network className="h-8 w-8 text-signal mb-4" />
                 <h3 className="text-lg font-semibold text-text-primary-v4 mb-2">Static IPv4</h3>
                 <p className="text-sm text-text-secondary-v4 leading-relaxed mb-4 flex-1">
-                  VPS plan features say static IPv4 is an add-on. There is no dedicated-ip SKU in the plan
-                  registry. The portal shows an address only after fulfillment records one. This add-on URL
-                  does not publish a rupee price, a free IPv6 block, or a city picker.
+                  Buy dedicated-ip-addon from the plan registry. The portal shows an address only after
+                  fulfillment records one. This add-on URL does not sell a free IPv6 block or a city picker.
                 </p>
                 <Link href="/vaulthost/addons/dedicated-ip/" className="inline-flex items-center gap-2 text-signal text-sm">
                   Static IPv4 page <ArrowRight className="h-4 w-4" />
@@ -286,11 +285,11 @@ export default function AddonsPage() {
             <PanelCard className="flex flex-col">
               <PanelCardBody className="flex flex-col h-full">
                 <Shield className="h-8 w-8 text-signal mb-4" />
-                <h3 className="text-lg font-semibold text-text-primary-v4 mb-2">WAF policy, not a DDoS add-on</h3>
+                <h3 className="text-lg font-semibold text-text-primary-v4 mb-2">WAF policy and DDoS incident SKU</h3>
                 <p className="text-sm text-text-secondary-v4 leading-relaxed mb-4 flex-1">
                   VaultWAF Starter is a beta policy SKU on its own landing. Saving detect or block intent
-                  does not attach a live WAF fleet. VaultHost does not sell a DDoS add-on in the plan
-                  registry. Availability incidents go to Portal Support with the service id.
+                  does not attach a live WAF fleet. ddos-protect-starter is the paid incident SKU.
+                  Availability incidents go to Portal Support with the service id.
                 </p>
                 {WAF_PLAN ? <PlanPrice planId={WAF_PLAN.id} /> : null}
                 <div className="flex flex-col gap-2 text-sm mt-4">

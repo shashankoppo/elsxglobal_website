@@ -144,6 +144,8 @@ export async function authorizePartnerApplication(
     } catch {
       /* office still opens from the resellers row */
     }
+    const { issueResellerPanelLicense } = await import('@/lib/licensing/store');
+    await issueResellerPanelLicense(admin, { resellerId, tier: 'starter' });
   }
 
   const patch = {

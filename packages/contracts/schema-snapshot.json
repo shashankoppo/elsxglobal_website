@@ -1,6 +1,6 @@
 {
-  "sha256": "df2a925c9630c437933fd438fb65705ece7450fd3f02717733b3f62491a1ca6c",
-  "contractsVersion": "0.1.2",
+  "sha256": "33037ac29367a3e4c72ef66c7285827bee1f74f71ee568555e175ea5151007fe",
+  "contractsVersion": "0.2.0",
   "nodeStatusValues": [
     "active",
     "degraded",
@@ -24,11 +24,20 @@
     "CONTRACTS_VERSION",
     "DomainEventEnvelopeSchema",
     "HEALTHY_NODE_STATUS_ALIASES",
+    "LicenseHolderTypeSchema",
+    "LicenseStatusSchema",
+    "LicenseTierSchema",
+    "ModuleLicenseSchema",
     "NodeStatus",
     "NodeStatusSchema",
+    "PRODUCT_CONTRACTS",
+    "ProductContractSchema",
     "TenantContextSchema",
     "assertDomainEventEnvelope",
+    "assertModuleLicense",
+    "assertProductContract",
     "assertTenantContext",
-    "createDomainEvent"
+    "createDomainEvent",
+    "getProductContract"
   ]
 }

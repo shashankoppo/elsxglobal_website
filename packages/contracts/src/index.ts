@@ -21,3 +21,23 @@ export {
   type DomainEventEnvelope,
   type EventTransport,
 } from './events';
+
+export {
+  ProductContractSchema,
+  PRODUCT_CONTRACTS,
+  getProductContract,
+  assertProductContract,
+  type ProductContract,
+} from './products';
+
+export {
+  LicenseTierSchema,
+  LicenseStatusSchema,
+  LicenseHolderTypeSchema,
+  ModuleLicenseSchema,
+  assertModuleLicense,
+  type LicenseTier,
+  type LicenseStatus,
+  type LicenseHolderType,
+  type ModuleLicense,
+} from './license';

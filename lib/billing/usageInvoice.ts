@@ -4,7 +4,7 @@
  *
  * Tax reuses checkout tax profiles. Settlement stays INR. Foreign VAT remittance is not shipped.
  * Missing billing country uses the documented checkout default: IN.
- * Non-IN buyer countries resolve to EXPORT_SERVICES (0% GST).
+ * Non-IN buyer countries resolve to destination VAT/GST/sales tax.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -14,7 +14,7 @@ import {
   presentCheckoutTax,
 } from '@/lib/billing/checkoutTaxPresentation';
 import { storedBillingCountry, storedTaxProfileId } from '@/lib/billing/invoiceTaxPresentation';
-import { taxAmountForProfile, TAX_PROFILES, type TaxProfileId } from '@/lib/billing/taxProfiles';
+import { resolveTaxProfile, taxAmountForProfile, type TaxProfileId } from '@/lib/billing/taxProfiles';
 
 /** Checkout schema default when the last order / invoice has no billing country. */
 export const USAGE_INVOICE_DEFAULT_COUNTRY = CHECKOUT_DEFAULT_COUNTRY;
@@ -62,7 +62,7 @@ export type StoredBuyerTaxRow = {
 
 /**
  * Quote usage-invoice tax from buyer country / stored tax profile.
- * Non-IN countries stay EXPORT_SERVICES even if an older row defaulted tax_profile to IN_B2C.
+ * Non-IN countries use destination tax even if an older row defaulted tax_profile to IN_B2C.
  */
 export function quoteUsageInvoiceTax(
   amountInr: number,
@@ -81,7 +81,12 @@ export function quoteUsageInvoiceTax(
         : storedProfile,
   });
 
-  const profile = TAX_PROFILES[presentation.taxProfileId];
+  const profile = resolveTaxProfile({
+    billingCountry: presentation.billingCountry,
+    billingRegion: presentation.billingRegion,
+    gstin: buyerGstin,
+    taxProfile: presentation.taxProfileId,
+  });
   const taxable = Math.max(0, Number(amountInr) || 0);
   const taxInr = taxAmountForProfile(taxable, profile);
   const totalInr = Math.round((taxable + taxInr) * 100) / 100;
@@ -235,6 +240,17 @@ export async function invoiceUnbilledUsage(
 
     const ids = userRows.map((r) => r.id);
     await admin.from('usage_records').update({ invoiced: true }).in('id', ids);
+
+    try {
+      const { collectPendingInvoice } = await import('@/lib/billing/collectInvoice');
+      await collectPendingInvoice(admin, {
+        id: String(inv.id),
+        user_id: userId,
+        total: quote.totalInr,
+      });
+    } catch (collectErr) {
+      console.warn('[usageInvoice] collect failed', collectErr instanceof Error ? collectErr.message : collectErr);
+    }
   }
 
   return {

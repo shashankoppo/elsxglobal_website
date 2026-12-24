@@ -16,11 +16,12 @@ import crypto from 'crypto';
 import { AuditLogEntry, RiskTier, TargetService, ActionActor } from './types';
 
 function getAuditSecret(): string {
-  return (
-    process.env.AUDIT_SIGNING_KEY ||
-    process.env.ADMIN_SECRET ||
-    'vaulthost_audit_dev_signing_key_v1'
-  );
+  const secret = process.env.AUDIT_SIGNING_KEY || process.env.ADMIN_SECRET || '';
+  if (secret) return secret;
+  if (process.env.VITEST || process.env.NODE_ENV === 'test') {
+    return 'vaulthost_audit_test_signing_key_v1';
+  }
+  throw new Error('AUDIT_SIGNING_KEY or ADMIN_SECRET environment variable is required');
 }
 
 /** Lazily obtain service_role client only when real credentials are configured. */

@@ -20,12 +20,12 @@ const FAQ = [
   {
     question: 'How is VaultHost pricing structured?',
     answer:
-      'This page lists active paid SKUs from the plan registry. List prices are INR. Tax at checkout follows the buyer billing country. India buyers use the India GST profile. Non-India buyers are export of services at 0% GST. Missing billing country uses the checkout default IN. Most SKUs sell monthly and annual cycles. Domain rows are one-year registrations.',
+      'This page lists active paid SKUs from the plan registry. List prices are INR. Tax at checkout follows the buyer billing country. India buyers use the India GST profile. Non-India buyers use the destination VAT, GST, or sales-tax snapshot. Missing billing country uses the checkout default IN. Most SKUs sell monthly and annual cycles. Domain rows are one-year registrations.',
   },
   {
     question: 'Are VaultHost prices inclusive of GST?',
     answer:
-      'List prices are shown in INR. India GST applies on the India billing profile. Non-India buyers are export of services at 0% GST and still settle in INR. Foreign VAT remittance is not shipped.',
+      'List prices are shown in INR. India GST applies on the India billing profile. Non-India buyers use destination tax and can be charged in the buyer currency. Automated foreign remittance is not shipped.',
   },
   {
     question: 'Is VaultHost a budget host?',

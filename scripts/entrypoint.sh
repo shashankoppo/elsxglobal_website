@@ -5,7 +5,7 @@ echo "================================================================="
 echo " Starting ELSxGlobal / VaultHost Production Container"
 echo " Time: $(date -u)"
 echo " Environment: ${NODE_ENV:-production} | Port: ${PORT:-80}"
-echo " MIGRATIONS_STRICT: ${MIGRATIONS_STRICT:-false}"
+echo " MIGRATIONS_STRICT: ${MIGRATIONS_STRICT:-true}"
 echo "================================================================="
 
 # 0. Self-heal runtime environment secrets (JWT_SECRET, ANON_KEY, SERVICE_ROLE_KEY, etc.)
@@ -26,23 +26,20 @@ fi
 # 1. Run automatic Supabase database migrations
 echo "==> Step 1: Checking and applying Supabase database migrations..."
 if [ "${SKIP_MIGRATIONS:-false}" = "true" ]; then
-  echo "==> [INFO] SKIP_MIGRATIONS=true — skipping migrations."
+  echo "==> [FATAL] SKIP_MIGRATIONS=true is refused. Migrations must run on every boot."
+  exit 1
 elif [ -f "/app/scripts/migrate.mjs" ]; then
   if node /app/scripts/migrate.mjs; then
     echo "==> [OK] Migrations applied successfully."
   else
     EXIT_CODE=$?
-    if [ "${MIGRATIONS_STRICT:-false}" = "true" ]; then
-      echo "==> [FATAL] Migration runner exited with code $EXIT_CODE. MIGRATIONS_STRICT=true — aborting."
-      echo "==> Fix the migration issue and redeploy. Container will restart."
-      exit $EXIT_CODE
-    else
-      echo "==> [WARN] Migration runner exited with code $EXIT_CODE. MIGRATIONS_STRICT=false — continuing."
-      echo "==> Set MIGRATIONS_STRICT=true to treat migration failures as fatal."
-    fi
+    echo "==> [FATAL] Migration runner exited with code $EXIT_CODE. Aborting startup."
+    echo "==> Fix the migration issue and redeploy. Container will restart."
+    exit $EXIT_CODE
   fi
 else
-  echo "==> [INFO] /app/scripts/migrate.mjs not found, skipping migrations."
+  echo "==> [FATAL] /app/scripts/migrate.mjs not found. Refusing to start."
+  exit 1
 fi
 
 # 2. Start Next.js production server

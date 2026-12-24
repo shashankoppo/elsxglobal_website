@@ -109,7 +109,7 @@ export function classifyPublicStorefrontLookup(opts: {
   if (!opts.row || !opts.row.storefront_slug) {
     return { gate: 'unknown', slug, storefront: null };
   }
-  if (opts.row.status !== 'active') {
+  if (opts.row.status !== 'active' || opts.row.license_allowed === false) {
     return { gate: 'blocked', slug: opts.row.storefront_slug, storefront: null };
   }
 
@@ -150,15 +150,37 @@ export function publicStorefrontErrorMessage(gate: PublicStorefrontLookup['gate'
 async function readStorefrontRow(slug: string): Promise<PublicStorefrontRow | null> {
   const { withPgClient } = await import('@/lib/db/pgFallback');
   const row = await withPgClient(async (client) => {
-    const res = await client.query(
-      `SELECT storefront_slug, company_name, brand_logo_url, brand_support_email,
-              brand_primary_color, brand_tagline, brand_website_url, status
-         FROM public.resellers
-        WHERE storefront_slug = $1
-        LIMIT 1`,
-      [slug]
-    );
-    return (res.rows?.[0] as PublicStorefrontRow | undefined) ?? null;
+    try {
+      const licensed = await client.query(
+        `SELECT r.storefront_slug, r.company_name, r.brand_logo_url, r.brand_support_email,
+                r.brand_primary_color, r.brand_tagline, r.brand_website_url, r.status,
+                CASE
+                  WHEN l.id IS NULL THEN false
+                  WHEN l.status IN ('suspended', 'revoked') THEN false
+                  WHEN l.expires_at < now() AND (l.grace_until IS NULL OR l.grace_until < now()) THEN false
+                  ELSE true
+                END AS license_allowed
+           FROM public.resellers r
+           LEFT JOIN public.module_licenses l
+             ON l.product_id = 'reseller_panel'
+            AND l.holder_type = 'reseller'
+            AND l.holder_id = r.id::text
+          WHERE r.storefront_slug = $1
+          LIMIT 1`,
+        [slug]
+      );
+      return (licensed.rows?.[0] as PublicStorefrontRow | undefined) ?? null;
+    } catch {
+      const res = await client.query(
+        `SELECT storefront_slug, company_name, brand_logo_url, brand_support_email,
+                brand_primary_color, brand_tagline, brand_website_url, status
+           FROM public.resellers
+          WHERE storefront_slug = $1
+          LIMIT 1`,
+        [slug]
+      );
+      return (res.rows?.[0] as PublicStorefrontRow | undefined) ?? null;
+    }
   });
   return row;
 }
@@ -190,18 +212,41 @@ export async function resolveActiveResellerBySlug(
   const { withPgClient } = await import('@/lib/db/pgFallback');
   try {
     const row = await withPgClient(async (client) => {
-      const res = await client.query(
-        `SELECT id::text AS id, user_id::text AS user_id, storefront_slug, status
-           FROM public.resellers
-          WHERE storefront_slug = $1
-          LIMIT 1`,
-        [slug]
-      );
-      return res.rows?.[0] as
-        | { id: string; user_id: string; storefront_slug: string; status: string }
-        | undefined;
+      try {
+        const licensed = await client.query(
+          `SELECT r.id::text AS id, r.user_id::text AS user_id, r.storefront_slug, r.status,
+                  CASE
+                    WHEN l.id IS NULL THEN false
+                    WHEN l.status IN ('suspended', 'revoked') THEN false
+                    WHEN l.expires_at < now() AND (l.grace_until IS NULL OR l.grace_until < now()) THEN false
+                    ELSE true
+                  END AS license_allowed
+             FROM public.resellers r
+             LEFT JOIN public.module_licenses l
+               ON l.product_id = 'reseller_panel'
+              AND l.holder_type = 'reseller'
+              AND l.holder_id = r.id::text
+            WHERE r.storefront_slug = $1
+            LIMIT 1`,
+          [slug]
+        );
+        return licensed.rows?.[0] as
+          | { id: string; user_id: string; storefront_slug: string; status: string; license_allowed?: boolean }
+          | undefined;
+      } catch {
+        const res = await client.query(
+          `SELECT id::text AS id, user_id::text AS user_id, storefront_slug, status
+             FROM public.resellers
+            WHERE storefront_slug = $1
+            LIMIT 1`,
+          [slug]
+        );
+        return res.rows?.[0] as
+          | { id: string; user_id: string; storefront_slug: string; status: string; license_allowed?: boolean }
+          | undefined;
+      }
     });
-    if (!row || row.status !== 'active') return null;
+    if (!row || row.status !== 'active' || row.license_allowed === false) return null;
     return { id: row.id, user_id: row.user_id, slug: row.storefront_slug };
   } catch {
     return null;

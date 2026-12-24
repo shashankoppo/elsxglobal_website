@@ -45,7 +45,7 @@ describe('sales quote buyer-country tax', () => {
     expect(quote.settlementCurrency).toBe('INR');
   });
 
-  it('uses export 0% GST for a non-India buyer country', () => {
+  it('uses destination VAT for a non-India buyer country', () => {
     const india = quoteSalesQuoteTax(100000, { billingCountry: 'IN' });
     const uae = quoteSalesQuoteTax(100000, {
       billingCountry: 'AE',
@@ -55,12 +55,12 @@ describe('sales quote buyer-country tax', () => {
 
     expect(uae.billingCountry).toBe('AE');
     expect(uae.taxProfileId).toBe(checkoutExport.id);
-    expect(uae.taxProfileId).toBe('EXPORT_SERVICES');
-    expect(uae.taxPaise).toBe(0);
-    expect(uae.totalPaise).toBe(100000);
+    expect(uae.taxProfileId).toBe('VAT_AE');
+    expect(uae.taxPaise).toBe(5000);
+    expect(uae.totalPaise).toBe(105000);
     expect(india.taxPaise).toBeGreaterThan(0);
-    expect(uae.invoiceNote).toMatch(/0% GST/);
-    expect(uae.invoiceNote).toMatch(/Not foreign VAT remittance/);
+    expect(uae.invoiceNote).toMatch(/UAE VAT/);
+    expect(uae.invoiceNote).toMatch(/Automated foreign remittance is not shipped/);
     expect(uae.settlementCurrency).toBe('INR');
   });
 
@@ -113,11 +113,11 @@ describe('sales quote buyer-country tax', () => {
     expect(inserts[0]).toMatchObject({
       plan_id: 'vps-standard',
       amount_paise: 100000,
-      tax_paise: 0,
-      total_paise: 100000,
+      tax_paise: 5000,
+      total_paise: 105000,
       currency: 'INR',
       billing_country: 'AE',
-      tax_profile: 'EXPORT_SERVICES',
+      tax_profile: 'VAT_AE',
     });
   });
 

@@ -21,18 +21,13 @@ describe('W1.0 strict order claim flag (default OFF)', () => {
     delete process.env[STRICT_ORDER_CLAIM_FLAG];
   });
 
-  it('flag defaults OFF (unset / empty / false / True are all off)', () => {
+  it('flag defaults ON unless explicitly set to false', () => {
     delete process.env[STRICT_ORDER_CLAIM_FLAG];
-    expect(isStrictOrderClaimEnabled()).toBe(false);
+    expect(isStrictOrderClaimEnabled()).toBe(true);
     process.env[STRICT_ORDER_CLAIM_FLAG] = '';
-    expect(isStrictOrderClaimEnabled()).toBe(false);
+    expect(isStrictOrderClaimEnabled()).toBe(true);
     process.env[STRICT_ORDER_CLAIM_FLAG] = 'false';
     expect(isStrictOrderClaimEnabled()).toBe(false);
-    process.env[STRICT_ORDER_CLAIM_FLAG] = 'True';
-    expect(isStrictOrderClaimEnabled()).toBe(false);
-  });
-
-  it('only exact string "true" enables strict claim', () => {
     process.env[STRICT_ORDER_CLAIM_FLAG] = 'true';
     expect(isStrictOrderClaimEnabled()).toBe(true);
   });

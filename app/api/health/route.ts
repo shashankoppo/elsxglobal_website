@@ -1,14 +1,25 @@
 import { NextResponse } from 'next/server';
 import { collectHealthSnapshot } from '@/lib/health/snapshot';
+import { hasValidAdminSecret } from '@/lib/supabase/auth-helpers';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const { httpStatus, body } = await collectHealthSnapshot();
-  return NextResponse.json(body, { status: httpStatus });
+function publicHealth(status: string, httpStatus: number) {
+  return NextResponse.json(
+    { status: status === 'healthy' ? 'healthy' : 'degraded' },
+    { status: httpStatus }
+  );
+}
+
+export async function GET(req: Request) {
+  const { httpStatus, body } = await collectHealthSnapshot({ heal: false });
+  if (hasValidAdminSecret(req)) {
+    return NextResponse.json(body, { status: httpStatus });
+  }
+  return publicHealth(body.status, httpStatus);
 }
 
 export async function HEAD() {
-  const res = await GET();
-  return new Response(null, { status: res.status });
+  const { httpStatus } = await collectHealthSnapshot({ heal: false });
+  return new Response(null, { status: httpStatus });
 }

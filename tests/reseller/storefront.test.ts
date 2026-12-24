@@ -68,6 +68,15 @@ describe('reseller public catalog desk', () => {
     expect(publicStorefrontHttpStatus(lookup.gate)).toBe(403);
   });
 
+  it('blocks a public storefront when the panel license is not allowed', () => {
+    const lookup = classifyPublicStorefrontLookup({
+      slugRaw: 'acme-host',
+      row: { ...ACTIVE_ROW, license_allowed: false },
+    });
+    expect(lookup.gate).toBe('blocked');
+    expect(lookup.storefront).toBeNull();
+  });
+
   it('classifies an invalid slug before treating it as unknown', () => {
     const lookup = classifyPublicStorefrontLookup({ slugRaw: 'ab', row: null });
     expect(lookup.gate).toBe('invalid');

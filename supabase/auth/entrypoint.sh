@@ -18,7 +18,11 @@ case "$RAW_JWT" in
 esac
 
 if [ "$NEED_DERIVE" -eq 1 ]; then
-  PG_PASS="${POSTGRES_PASSWORD:-postgres_standalone_pwd_2026}"
+  if [ -z "${POSTGRES_PASSWORD:-}" ]; then
+    echo "[auth-init] FATAL: POSTGRES_PASSWORD is required."
+    exit 1
+  fi
+  PG_PASS="${POSTGRES_PASSWORD}"
   DERIVED_JWT=$(printf 'elsxglobal:jwt:v1:%s' "$PG_PASS" | sha256sum | awk '{print $1}')
   export GOTRUE_JWT_SECRET="$DERIVED_JWT"
   echo "[auth-init] GOTRUE_JWT_SECRET was missing or <32 chars — derived 64-hex secret from POSTGRES_PASSWORD."

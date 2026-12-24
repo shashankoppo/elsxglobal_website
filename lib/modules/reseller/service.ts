@@ -13,11 +13,46 @@ import { getResellerCatalog } from './catalog';
 import { listResellerKeys } from './keys';
 import { presentResellerCommerce } from './tax-presentation';
 import type { ResellerAccount, ResellerConsoleSnapshot } from './types';
+import { evaluateLicense } from '@/lib/licensing/evaluate';
+import { getLicenseForHolder } from '@/lib/licensing/store';
 
 export type { ResellerAccount, ResellerConsoleSnapshot } from './types';
 
 const RESELLER_SELECT =
   'id, user_id, company_name, margin_percent, credit_limit_paise, credit_used_paise, commission_payable_paise, balance_paise, status, jurisdiction, gst_number, tax_id, settlement_mode, allow_commission_offset, brand_logo_url, brand_support_email, brand_primary_color, brand_tagline, brand_website_url, storefront_slug';
+
+async function attachResellerLicense(
+  admin: SupabaseClient,
+  reseller: ResellerAccount | null
+): Promise<ResellerAccount | null> {
+  if (!reseller) return null;
+  const loaded = await getLicenseForHolder(admin, {
+    productId: 'reseller_panel',
+    holderType: 'reseller',
+    holderId: reseller.id,
+  });
+  if (!loaded.tableReady) {
+    return { ...reseller, license: null };
+  }
+  const evaluation = evaluateLicense(loaded.license);
+  return {
+    ...reseller,
+    license: {
+      allowed: evaluation.allowed,
+      status: evaluation.status,
+      reason: evaluation.reason,
+      expires_at: evaluation.expiresAt,
+      grace_until: evaluation.graceUntil,
+      tier: evaluation.tier,
+      features: evaluation.features,
+      white_label: {
+        enabled: evaluation.whiteLabel.enabled,
+        custom_domain: evaluation.whiteLabel.customDomain,
+        hide_platform_brand: evaluation.whiteLabel.hidePlatformBrand,
+      },
+    },
+  };
+}
 
 export async function getResellerByUserId(
   admin: SupabaseClient,
@@ -27,9 +62,9 @@ export async function getResellerByUserId(
   if (error && /storefront_slug/i.test(error.message || '')) {
     const fallback = RESELLER_SELECT.replace(', storefront_slug', '');
     const retry = await admin.from('resellers').select(fallback).eq('user_id', userId).maybeSingle();
-    return (retry.data as ResellerAccount | null) ?? null;
+    return attachResellerLicense(admin, (retry.data as ResellerAccount | null) ?? null);
   }
-  return (data as ResellerAccount | null) ?? null;
+  return attachResellerLicense(admin, (data as ResellerAccount | null) ?? null);
 }
 
 export async function getResellerById(
@@ -40,14 +75,22 @@ export async function getResellerById(
   if (error && /storefront_slug/i.test(error.message || '')) {
     const fallback = RESELLER_SELECT.replace(', storefront_slug', '');
     const retry = await admin.from('resellers').select(fallback).eq('id', resellerId).maybeSingle();
-    return (retry.data as ResellerAccount | null) ?? null;
+    return attachResellerLicense(admin, (retry.data as ResellerAccount | null) ?? null);
   }
-  return (data as ResellerAccount | null) ?? null;
+  return attachResellerLicense(admin, (data as ResellerAccount | null) ?? null);
+}
+
+export function resellerLicenseBlocks(reseller: ResellerAccount): boolean {
+  if (!reseller.license) return false;
+  return reseller.license.allowed !== true;
 }
 
 export async function assertActiveReseller(reseller: ResellerAccount | null): Promise<ResellerAccount> {
   if (!reseller) throw new DomainError('not_found', 'No reseller account', 404);
   if (reseller.status !== 'active') throw new DomainError('reseller_inactive', 'Reseller account is not active', 403);
+  if (resellerLicenseBlocks(reseller)) {
+    throw new DomainError('license_expired', 'Reseller panel license is not active', 403);
+  }
   return reseller;
 }
 

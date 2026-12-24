@@ -115,6 +115,28 @@ function internalGateway(): string {
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
+  if (
+    pathname.startsWith('/api/checkout') ||
+    pathname.startsWith('/api/payments') ||
+    pathname.startsWith('/api/razorpay') ||
+    pathname.startsWith('/api/webhooks')
+  ) {
+    const { consumeRateLimit, clientIpFromHeaders, PAYMENT_RATE_LIMIT, CHECKOUT_RATE_LIMIT, WEBHOOK_RATE_LIMIT } =
+      await import('@/lib/http/rateLimit')
+    const ip = clientIpFromHeaders(request.headers)
+    const budget = pathname.startsWith('/api/webhooks')
+      ? WEBHOOK_RATE_LIMIT
+      : pathname.startsWith('/api/checkout')
+        ? CHECKOUT_RATE_LIMIT
+        : PAYMENT_RATE_LIMIT
+    const limited = consumeRateLimit(`${pathname}:${ip}`, budget)
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Too many requests. Retry shortly.' },
+        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
+      )
+    }
+  }
   // Runtime proxy. next.config rewrites are frozen at image build and can point
   // at the public site if Coolify injected that URL. This uses the live env.
   if (
@@ -340,5 +362,9 @@ export const config = {
     '/api/cloud/:path*',
     '/api/action-gateway/:path*',
     '/api/platform/:path*',
+    '/api/checkout/:path*',
+    '/api/payments/:path*',
+    '/api/razorpay/:path*',
+    '/api/webhooks/:path*',
   ],
 }

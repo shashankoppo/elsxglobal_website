@@ -70,9 +70,10 @@ type GatewayOptions = {
 const DB_SELECT =
   'id, name, engine, version, plan, status, host, port, database_name, username, storage_gb, region, created_at, updated_at';
 
-async function sessionUser() {
+async function sessionUser(req?: NextRequest) {
   const supabase = createServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { getCloudRequestUser } = await import('@/lib/auth/cloudRequestUser');
+  const user = await getCloudRequestUser(req);
   return { supabase, user };
 }
 
@@ -182,7 +183,7 @@ function listPayload(rows: DatabaseRow[]) {
 
 export async function GET(req: NextRequest) {
   try {
-    const { supabase, user } = await sessionUser();
+    const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to view managed databases.', { status: 401 });
 
     const { searchParams } = new URL(req.url);
@@ -221,8 +222,11 @@ export async function POST(req: NextRequest) {
     const action = String(body.action || (body.name ? 'create_database' : '')).toLowerCase();
     const options = (body.options || {}) as GatewayOptions;
 
-    const { supabase, user } = await sessionUser();
+    const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to manage databases.', { status: 401 });
+    if (body.intent) {
+      return err('BAD_REQUEST', 'Submit database actions on this endpoint. Actor identity is taken from the signed-in session.', { status: 400 });
+    }
 
     if (action === 'query' || action === 'run_query' || action === 'execute_sql') {
       return err(
@@ -333,7 +337,7 @@ export async function DELETE(req: NextRequest) {
 
     const fake = new NextRequest(req.url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: (() => { const h = new Headers(req.headers); h.set('Content-Type', 'application/json'); return h; })(),
       body: JSON.stringify({ action: 'delete_database', id, options: body.options }),
     });
     return POST(fake);

@@ -80,7 +80,7 @@ export type PlanCategory =
   | 'edge_compute' | 'object_storage' | 'ai_services' | 'analytics'
   | 'containers' | 'managed_db' | 'dns' | 'tunnels' | 'pages'
   | 'kv_store' | 'queues' | 'cloud_vpn' | 'retainer' | 'backup' | 'domains'
-  | 'cdn' | 'waf' | 'marketplace' | 'privacy';
+  | 'cdn' | 'waf' | 'marketplace' | 'privacy' | 'ssl' | 'ddos' | 'static_ip';
 
 export type PlanMaturity = 'ga' | 'beta' | 'alpha' | 'roadmap';
 
@@ -781,6 +781,39 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     short_description: 'Agency reseller hosting pack — accounts provisioned manually until panel automation is live.',
     is_active: true, is_popular: true, sort_order: 10, maturity: 'ga',
   },
+  {
+    id: 'reseller-panel-license-starter',
+    name: 'Reseller Panel License Starter',
+    tier: 'starter',
+    category: 'reseller',
+    price_monthly_paise: 499900,
+    price_annual_paise:  424900,
+    features: ['Reseller office license', '25 customer seats', 'Storefront + brand kit', '2 API keys', '365-day term with 7-day grace'],
+    short_description: 'Licensed reseller panel — starter seats, white-label brand kit, metered API.',
+    is_active: true, is_popular: false, sort_order: 20, maturity: 'ga',
+  },
+  {
+    id: 'reseller-panel-license-pro',
+    name: 'Reseller Panel License Pro',
+    tier: 'pro',
+    category: 'reseller',
+    price_monthly_paise: 999900,
+    price_annual_paise:  849900,
+    features: ['Reseller office license', '250 customer seats', 'Custom domain white-label', 'Webhooks + modules', '10 API keys'],
+    short_description: 'Licensed reseller panel — pro seats, custom domain, webhooks, and module entitlements.',
+    is_active: true, is_popular: true, sort_order: 30, maturity: 'ga',
+  },
+  {
+    id: 'reseller-panel-license-business',
+    name: 'Reseller Panel License Business',
+    tier: 'business',
+    category: 'reseller',
+    price_monthly_paise: 2499900,
+    price_annual_paise:  2124900,
+    features: ['Reseller office license', '1,000 customer seats', 'Dedicated instance option', 'Hide platform brand', '25 API keys'],
+    short_description: 'Licensed reseller panel — business seats, dedicated instance option, full white-label.',
+    is_active: true, is_popular: false, sort_order: 40, maturity: 'ga',
+  },
 
   // ═══════════════════════════════════════════════════════════════════════════
   // CDN / WAF (beta control plane — premium pricing; push adapters may be manual)
@@ -891,6 +924,54 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
       'Privacy ingress SKU — Tor onion hostname for an eligible service. Not a global anonymity network claim.',
     is_active: true, is_popular: true, sort_order: 10, maturity: 'beta',
     admin_notes: 'Status pending_manual until tor-onion connector health ok.',
+  },
+  {
+    id: 'dedicated-ip-addon',
+    name: 'Static IPv4 Add-on',
+    tier: 'starter',
+    category: 'static_ip',
+    price_monthly_paise: 49900,
+    price_annual_paise: 42400,
+    features: [
+      'One static IPv4 on an eligible service',
+      'Portal address after fulfillment records it',
+      'No complimentary IPv6 block',
+      'India support',
+    ],
+    short_description: 'Paid static IPv4 add-on. Address appears after fulfillment records it.',
+    is_active: true, is_popular: true, sort_order: 10, maturity: 'ga',
+  },
+  {
+    id: 'ssl-dv-starter',
+    name: 'SSL DV Starter',
+    tier: 'starter',
+    category: 'ssl',
+    price_monthly_paise: 29900,
+    price_annual_paise: 25400,
+    features: [
+      'Domain-validated certificate request',
+      'Portal certificate desk',
+      'Manual issue until connector is live',
+      'India support',
+    ],
+    short_description: 'Paid DV SSL request SKU. Not a free certificate giveaway.',
+    is_active: true, is_popular: true, sort_order: 10, maturity: 'beta',
+  },
+  {
+    id: 'ddos-protect-starter',
+    name: 'DDoS Protect Starter',
+    tier: 'starter',
+    category: 'ddos',
+    price_monthly_paise: 249900,
+    price_annual_paise: 212400,
+    features: [
+      'Incident ticket path with service id',
+      'Staff response retainer hours',
+      'No published scrubbing capacity',
+      'India support',
+    ],
+    short_description: 'Paid DDoS incident SKU. Not a global scrubbing network claim.',
+    is_active: true, is_popular: true, sort_order: 10, maturity: 'beta',
   },
 
 ];

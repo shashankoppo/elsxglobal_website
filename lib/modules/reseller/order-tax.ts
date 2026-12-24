@@ -3,7 +3,7 @@
  * Settlement stays INR. Foreign VAT remittance is not shipped.
  *
  * Missing billing country uses the same documented checkout default: IN.
- * Non-IN buyer countries resolve to EXPORT_SERVICES (0% GST).
+ * Non-IN buyer countries resolve to destination VAT/GST/sales tax.
  */
 
 import { presentCheckoutTax } from '@/lib/billing/checkoutTaxPresentation';
@@ -17,6 +17,7 @@ import { getPlan, validatePlanForOrder } from '@/lib/platform/plan-registry';
 
 export type ResellerBuyerTaxInput = {
   billingCountry?: string | null;
+  billingRegion?: string | null;
   buyerGstin?: string | null;
   taxProfile?: string | null;
 };
@@ -49,17 +50,22 @@ export function quoteResellerBuyerTax(
 ): ResellerBuyerTaxQuote {
   const presentation = presentCheckoutTax({
     billingCountry: input.billingCountry,
+    billingRegion: input.billingRegion,
     buyerGstin: input.buyerGstin,
     taxProfile: input.taxProfile,
   });
   if (presentation.gstinError) {
     throw new DomainError('validation', presentation.gstinError, 400);
   }
+  if (presentation.regionError) {
+    throw new DomainError('validation', presentation.regionError, 400);
+  }
 
   const billingCountry = presentation.billingCountry;
   const buyerGstin = String(input.buyerGstin || '').trim();
   const profile = resolveTaxProfile({
     billingCountry,
+    billingRegion: input.billingRegion,
     gstin: buyerGstin,
     taxProfile: presentation.taxProfileId,
   });
@@ -106,6 +112,7 @@ export function quoteResellerOrderTax(input: {
   planId: string;
   billingCycle?: 'monthly' | 'annual';
   billingCountry?: string | null;
+  billingRegion?: string | null;
   buyerGstin?: string | null;
   taxProfile?: string | null;
 }): ResellerOrderTaxQuote {
@@ -116,6 +123,7 @@ export function quoteResellerOrderTax(input: {
   const listPricePaise = listPricePaiseForResellerOrder(input.planId, billingCycle);
   const tax = quoteResellerBuyerTax(listPricePaise / 100, {
     billingCountry: input.billingCountry,
+    billingRegion: input.billingRegion,
     buyerGstin: input.buyerGstin,
     taxProfile: input.taxProfile,
   });

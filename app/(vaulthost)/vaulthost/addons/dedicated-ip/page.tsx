@@ -4,13 +4,18 @@ import { createMetadata, createSchemaMarkup } from '@/lib/seo';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard, PanelCardBody } from '@/components/ui/panel-card';
 import { CONTACT } from '@/lib/contact';
+import { getPlan } from '@/lib/platform/plan-registry';
 import { ArrowRight, Network } from 'lucide-react';
+
+const PLAN = getPlan('dedicated-ip-addon');
+const MONTHLY_INR = PLAN ? PLAN.price_monthly_paise / 100 : null;
 
 const FAQS = [
   {
     question: 'Is there a dedicated-ip SKU in the plan registry?',
-    answer:
-      'No. VPS plan features say static IPv4 is an add-on, but there is no dedicated-ip plan id and no published rupee price on this page. Ask sales or note the request on a hosting checkout if an extras row is active.',
+    answer: PLAN
+      ? `Yes. The catalog id is ${PLAN.id}. The monthly list price is ₹${MONTHLY_INR?.toLocaleString('en-IN')} before destination tax.`
+      : 'The dedicated IPv4 SKU is not loaded from the plan registry on this render.',
   },
   {
     question: 'When does the portal show an address?',
@@ -25,9 +30,9 @@ const FAQS = [
 ];
 
 export const metadata: Metadata = createMetadata({
-  title: 'Static IPv4 add-on — no registry SKU, address after fulfillment | VaultHost',
+  title: 'Static IPv4 add-on — catalog SKU, address after fulfillment | VaultHost',
   description:
-    'VPS plans list static IPv4 as an add-on. VaultHost does not publish a dedicated-ip SKU or a rupee price. The portal shows an address only after fulfillment records one.',
+    'VaultHost sells a paid static IPv4 add-on from the plan registry. The portal shows an address only after fulfillment records one.',
   keywords: ['static IPv4 VaultHost', 'VPS dedicated IP India', 'optional add-on IPv4'],
   canonical: `${CONTACT.website.main}/vaulthost/addons/dedicated-ip/`,
   breadcrumb: [
@@ -39,7 +44,7 @@ export const metadata: Metadata = createMetadata({
   faq: FAQS,
   serviceSchema: {
     name: 'Static IPv4 add-on',
-    description: 'Optional static IPv4 on a hosting service. No catalog SKU and no published price.',
+    description: 'Paid static IPv4 on an eligible hosting service. Address appears after fulfillment records it.',
     provider: 'VaultHost by ELSxGlobal',
     areaServed: 'India',
     category: 'Network',
@@ -58,7 +63,7 @@ export default function Page() {
     faq: FAQS,
     serviceSchema: {
       name: 'Static IPv4 add-on',
-      description: 'Optional static IPv4 on a hosting service. No catalog SKU and no published price.',
+      description: 'Paid static IPv4 on an eligible hosting service. Address appears after fulfillment records it.',
       provider: 'VaultHost by ELSxGlobal',
       areaServed: 'India',
       category: 'Network',
@@ -75,10 +80,12 @@ export default function Page() {
         title={
           <>
             Static IPv4 when fulfillment records it.{' '}
-            <span className="text-signal">No catalog price.</span>
+            <span className="text-signal">
+              {MONTHLY_INR != null ? `₹${MONTHLY_INR.toLocaleString('en-IN')}/mo.` : 'Catalog price from the registry.'}
+            </span>
           </>
         }
-        description="VPS features list static IPv4 as an add-on. There is no dedicated-ip SKU in the plan registry, no published monthly fee, and no city inventory on this page. The portal shows an address only after staff or an adapter write one on the service."
+        description="Buy the dedicated-ip-addon SKU from the plan registry. The portal shows an address only after staff or an adapter write one on the service."
       />
 
       <section className="relative py-16">
@@ -89,9 +96,8 @@ export default function Page() {
                 <Network className="h-8 w-8 text-signal mb-4" />
                 <h3 className="text-base font-semibold text-text-primary-v4 mb-2">What ships</h3>
                 <p className="text-sm text-text-secondary-v4 leading-relaxed">
-                  Hosting services can carry an IP after provision. Checkout extras whose id looks
-                  like static or dedicated-ip can mark that the order asked for an address.
-                  Fulfillment still has to record the IP.
+                  One static IPv4 on an eligible service after fulfillment records it.
+                  Checkout uses the registry list price. Destination tax is applied from the buyer country.
                 </p>
               </PanelCardBody>
             </PanelCard>
@@ -100,8 +106,8 @@ export default function Page() {
                 <h3 className="text-base font-semibold text-text-primary-v4 mb-2">What you should do</h3>
                 <ol className="text-sm text-text-secondary-v4 space-y-2 list-decimal list-inside">
                   <li>Buy the VPS or hosting plan you need.</li>
-                  <li>If checkout lists an active static IPv4 extra, select it there.</li>
-                  <li>Otherwise write sales or Portal Support with the service id.</li>
+                  <li>Add the dedicated-ip-addon SKU at checkout.</li>
+                  <li>Wait for fulfillment to record the address on the service.</li>
                 </ol>
               </PanelCardBody>
             </PanelCard>
@@ -109,9 +115,9 @@ export default function Page() {
               <PanelCardBody>
                 <h3 className="text-base font-semibold text-text-primary-v4 mb-2">Limits</h3>
                 <ul className="text-sm text-text-secondary-v4 space-y-2">
-                  <li>No published rupee amount on this landing.</li>
                   <li>No free IPv6 block and no PTR editor claimed here.</li>
                   <li>No multi-city IP picker.</li>
+                  <li>The address is not shown until fulfillment records it.</li>
                 </ul>
               </PanelCardBody>
             </PanelCard>
@@ -132,6 +138,9 @@ export default function Page() {
             Questions: {CONTACT.email.support} · {CONTACT.phone.primary}
           </p>
           <div className="mt-4 flex flex-col sm:flex-row gap-3">
+            <Link href="/vaulthost/checkout/?plan=dedicated-ip-addon" className="inline-flex items-center gap-2 text-sm text-signal">
+              Buy static IPv4 <ArrowRight className="h-4 w-4" />
+            </Link>
             <Link href="/vaulthost/vps/" className="inline-flex items-center gap-2 text-sm text-signal">
               VPS plans <ArrowRight className="h-4 w-4" />
             </Link>

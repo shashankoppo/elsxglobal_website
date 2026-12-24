@@ -2,6 +2,7 @@ import {
   Brain, Bot, Eye, Smartphone, Layers, Boxes, Ship, Shield, Lock,
   Database, Cloud, Workflow, RefreshCw, Network, type LucideIcon,
 } from 'lucide-react';
+import { CATALOG_TAX_CARD_NOTE, CATALOG_TAX_STAT_LABEL } from '@/lib/billing/catalogTaxPresentation';
 
 export interface ServiceDeepData {
   slug: string;
@@ -270,7 +271,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
       { value: 'No SKU', label: 'Kubernetes plans in the registry' },
       { value: 'Inventory', label: 'Namespaces and workload names' },
       { value: 'Ticket', label: 'Lead or support conversation' },
-      { value: 'INR', label: 'GST at checkout, local support' },
+      { value: 'INR', label: `${CATALOG_TAX_STAT_LABEL}, local support` },
     ],
     features: [
       { icon: Boxes, title: 'No Kubernetes SKU', desc: 'The plan registry has no cluster plan id. Checkout rejects ids that are not published.' },
@@ -282,14 +283,14 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     ],
     process: [
       { step: 'Confirm', title: 'No Kubernetes plan id', desc: 'Do not check out a cluster SKU that is not in the registry.' },
-      { step: 'Buy', title: 'Namespace inventory', desc: 'Checkout containers-starter or containers-pro in INR plus GST. Then open the portal containers desk.' },
+      { step: 'Buy', title: 'Namespace inventory', desc: `Checkout containers-starter or containers-pro in INR. ${CATALOG_TAX_CARD_NOTE}. Then open the portal containers desk.` },
       { step: 'Store', title: 'Names and image refs', desc: 'Create a namespace. Record a workload name and image reference. Replica fields are inventory.' },
       { step: 'Ask', title: 'Retainer or support', desc: 'Read orchestrator status. Open Portal Support with a service id, or ask sales to scope retainer hours.' },
     ],
     faqs: [
       { question: 'Is there a Kubernetes SKU I can buy?', answer: 'No. The plan registry has no Kubernetes category and no cluster plan id. Paid container plans sell namespace inventory.' },
       { question: 'Does VaultHost run a live cluster for my workloads?', answer: 'The shipped path is account inventory. Orchestrator status is reported on the desk. Replica counts, logs, CPU, and memory stay unpublished.' },
-      { question: 'What do the container plans cost?', answer: 'Prices come from the plan registry for containers-starter and containers-pro. GST is extra at checkout. Those SKUs are not a live cluster product.' },
+      { question: 'What do the container plans cost?', answer: `Prices come from the plan registry for containers-starter and containers-pro. ${CATALOG_TAX_CARD_NOTE}. Those SKUs are not a live cluster product.` },
       { question: 'How do I ask staff about container work?', answer: 'Use the contact page. After inventory or a host exists, signed-in customers open Portal Support with the service id. A lead or ticket is not a live cluster.' },
     ],
     serviceSchemaName: 'Kubernetes landing — namespace inventory',
@@ -316,7 +317,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
       { value: 'No SKU', label: 'Migration plans in the registry' },
       { value: 'Host', label: 'Credentials after staff delivery' },
       { value: 'Ticket', label: 'Lead or support conversation' },
-      { value: 'INR', label: 'GST at checkout, local support' },
+      { value: 'INR', label: `${CATALOG_TAX_STAT_LABEL}, local support` },
     ],
     features: [
       { icon: RefreshCw, title: 'No Migration SKU', desc: 'The plan registry has no migration category. Checkout rejects ids that are not published.' },
@@ -328,7 +329,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     ],
     process: [
       { step: 'Confirm', title: 'No migration plan id', desc: 'Do not check out a migration SKU that is not in the registry.' },
-      { step: 'Buy', title: 'Destination hosting', desc: 'Checkout is INR plus GST with an India GA location id. Wait for staff credentials.' },
+      { step: 'Buy', title: 'Destination hosting', desc: `Checkout is INR with an India GA location id. ${CATALOG_TAX_CARD_NOTE}. Wait for staff credentials.` },
       { step: 'Move', title: 'You or scoped staff', desc: 'Place files and data you already have, or ask sales to scope retainer hours. Keep the current host online until you verify.' },
       { step: 'DNS', title: 'Delegate after the host exists', desc: 'Point DNS only after an address or nameservers are recorded. Request a certificate on the paid service after the hostname exists.' },
     ],
@@ -362,7 +363,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
       { value: 'No SKU', label: 'Pentest or SOC plans in the registry' },
       { value: 'Policy', label: 'WAF detect or block inventory' },
       { value: 'Ticket', label: 'Incident or support conversation' },
-      { value: 'INR', label: 'GST at checkout, local support' },
+      { value: 'INR', label: `${CATALOG_TAX_STAT_LABEL}, local support` },
     ],
     features: [
       { icon: Shield, title: 'No pentest SKU', desc: 'The plan registry has no pentest, SOC, or security-audit plan id. Checkout rejects ids that are not published.' },
@@ -374,14 +375,14 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     ],
     process: [
       { step: 'Confirm', title: 'No pentest or SOC plan id', desc: 'Do not check out a security SKU that is not in the registry.' },
-      { step: 'Buy', title: 'WAF policy inventory', desc: 'Checkout waf-starter in INR plus GST. Then open the portal WAF desk.' },
+      { step: 'Buy', title: 'WAF policy inventory', desc: `Checkout waf-starter in INR. ${CATALOG_TAX_CARD_NOTE}. Then open the portal WAF desk.` },
       { step: 'Store', title: 'Detect or block mode', desc: 'Create a policy name and store ruleset metadata. Read adapter status before you assume blocking.' },
       { step: 'Ask', title: 'Ticket or retainer', desc: 'Open Portal Support with a service id, or ask sales to scope retainer hours.' },
     ],
     faqs: [
       { question: 'Is there a pentest or SOC SKU I can buy?', answer: 'No. The plan registry has no pentest, SOC, or security-audit category. Adjacent paid SKUs are waf-starter and onion-hosting-starter. Checkout rejects ids that are not published.' },
       { question: 'Does VaultHost run a 24/7 SOC?', answer: 'Incident work is a support ticket with a service id. Retainers publish monthly hours. Those hours are not a round-the-clock SOC.' },
-      { question: 'What do the adjacent plans cost?', answer: 'Prices come from the plan registry for waf-starter, onion-hosting-starter, and the support or DevOps retainers. GST is extra at checkout. Those SKUs are not a SOC product.' },
+      { question: 'What do the adjacent plans cost?', answer: `Prices come from the plan registry for waf-starter, onion-hosting-starter, and the support or DevOps retainers. ${CATALOG_TAX_CARD_NOTE}. Those SKUs are not a SOC product.` },
       { question: 'How do I ask staff about a security incident?', answer: 'Use the contact page. After a paid service exists, signed-in customers open Portal Support with the service id. A lead or ticket is not a 24/7 SOC alert.' },
     ],
     serviceSchemaName: 'Cybersecurity landing — WAF policy and incident tickets',

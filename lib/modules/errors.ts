@@ -10,6 +10,7 @@ export type DomainErrorCode =
   | 'spend_cap_exceeded'
   | 'scope_denied'
   | 'reseller_inactive'
+  | 'license_expired'
   | 'not_found'
   | 'validation'
   | 'connector_unsupported'

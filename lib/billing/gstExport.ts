@@ -199,6 +199,8 @@ export function buildGstExportRows(
     const presented = presentInvoiceTax(invoiceTaxRow(inv));
     if (!presented.taxKnown || presented.taxAmount == null) continue;
     if (presented.taxProfileId === 'EXPORT_SERVICES' || presented.taxAmount === 0) continue;
+    if (presented.billingCountry && presented.billingCountry !== 'IN') continue;
+    if (presented.taxProfileId && presented.taxProfileId !== 'IN_B2C' && presented.taxProfileId !== 'IN_B2B') continue;
 
     const taxInr = presented.taxAmount;
     const totalInr = toNum(inv.total_inr ?? inv.total, 0);

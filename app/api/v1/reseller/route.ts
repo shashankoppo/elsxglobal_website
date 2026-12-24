@@ -19,6 +19,8 @@ import {
   assertApiKeyScope,
   assertSpendCap,
 } from '@/lib/modules/intelligence/handlerRegistry';
+import { getLicenseForHolder } from '@/lib/licensing/store';
+import { meterLicenseUsage } from '@/lib/licensing/meter';
 
 export const dynamic = 'force-dynamic';
 
@@ -95,6 +97,20 @@ export async function GET(req: NextRequest) {
 
     const admin = createServiceClient();
     const reseller = await assertActiveReseller(await getResellerById(admin, auth.resellerId));
+    const loaded = await getLicenseForHolder(admin, {
+      productId: 'reseller_panel',
+      holderType: 'reseller',
+      holderId: reseller.id,
+    });
+    if (loaded.license?.id) {
+      await meterLicenseUsage(admin, {
+        licenseId: loaded.license.id,
+        productId: 'reseller_panel',
+        holderId: reseller.id,
+        quantity: 1,
+        unit: 'api_requests',
+      });
+    }
     const snap = await getConsoleSnapshot(admin, reseller);
     return ok({
       reseller: {
@@ -136,6 +152,21 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || '');
     const admin = createServiceClient();
+    const reseller = await assertActiveReseller(await getResellerById(admin, auth.resellerId));
+    const loaded = await getLicenseForHolder(admin, {
+      productId: 'reseller_panel',
+      holderType: 'reseller',
+      holderId: reseller.id,
+    });
+    if (loaded.license?.id) {
+      await meterLicenseUsage(admin, {
+        licenseId: loaded.license.id,
+        productId: 'reseller_panel',
+        holderId: reseller.id,
+        quantity: 1,
+        unit: 'api_requests',
+      });
+    }
 
     const rawKey = requireIdempotencyKey(req.headers.get('idempotency-key'));
     const begun = await beginIdempotent(admin, {
@@ -147,7 +178,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(begun.body, { status: begun.status });
     }
 
-    const reseller = await assertActiveReseller(await getResellerById(admin, auth.resellerId));
     let responseBody: unknown;
     let status = 200;
 

@@ -77,6 +77,7 @@ const CATALOG_SOURCES = [
   'lib/content/kb-steps.ts',
   'lib/content/kb-articles.ts',
   'lib/seo/service-catalog.ts',
+  'lib/data/service-deep.ts',
 ].map((rel) => resolve(process.cwd(), rel));
 
 function read(rel: string): string {
@@ -102,7 +103,7 @@ describe('catalog GST_RATE honesty', () => {
     expect(indiaCatalogGstLabel()).toMatch(/India B2C/);
   });
 
-  it('quotes export 0% GST for a non-India buyer on the same registry list price', () => {
+  it('quotes destination VAT for a non-India buyer on the same registry list price', () => {
     const plan = getPlan('vps-standard');
     expect(plan).toBeTruthy();
     const listPaise = Number(plan!.price_monthly_paise);
@@ -110,14 +111,14 @@ describe('catalog GST_RATE honesty', () => {
     const checkoutExport = presentCheckoutTax({ billingCountry: 'AE' });
 
     expect(uae.taxProfileId).toBe(checkoutExport.taxProfileId);
-    expect(uae.taxProfileId).toBe('EXPORT_SERVICES');
-    expect(uae.taxRate).toBe(0);
-    expect(catalogPriceWithBuyerTaxPaise(listPaise, 'AE')).toBe(listPaise);
-    expect(getPriceWithGST(listPaise, 'AE')).toBe(listPaise);
+    expect(uae.taxProfileId).toBe('VAT_AE');
+    expect(uae.taxRate).toBe(0.05);
+    expect(catalogPriceWithBuyerTaxPaise(listPaise, 'AE')).toBe(Math.round(listPaise * 1.05));
+    expect(getPriceWithGST(listPaise, 'AE')).toBe(catalogPriceWithBuyerTaxPaise(listPaise, 'AE'));
     expect(exportCatalogGstLabel()).toBe(TAX_PROFILES.EXPORT_SERVICES.label);
-    expect(uae.invoiceNote).toMatch(/0% GST/);
-    expect(uae.invoiceNote).toMatch(/Not foreign VAT remittance/);
+    expect(uae.invoiceNote).toMatch(/Automated foreign remittance is not shipped/);
     expect(uae.settlementCurrency).toBe('INR');
+    expect(uae.chargeCurrency).toBe('AED');
   });
 
   it('defaults a missing buyer country to the documented checkout default IN', () => {
@@ -137,9 +138,9 @@ describe('catalog GST_RATE honesty', () => {
     const blob = CATALOG_SOURCES.map((file) => readFileSync(file, 'utf8')).join('\n');
     expect(CATALOG_TAX_STAT_LABEL).toBe('Tax follows buyer country');
     expect(CATALOG_TAX_CARD_NOTE).toMatch(/buyer country/i);
-    expect(CATALOG_TAX_NOTE).toMatch(/Non-India buyers are export of services at 0% GST/);
+    expect(CATALOG_TAX_NOTE).toMatch(/Non-India buyers use the destination VAT, GST, or sales-tax snapshot/);
     expect(CATALOG_TAX_NOTE).toMatch(/checkout default IN/);
-    expect(CATALOG_TAX_NOTE).toMatch(/Settlement stays INR/);
+    expect(CATALOG_TAX_NOTE).toMatch(/Books stay INR/);
     expect(blob).not.toMatch(/GST_RATE/);
     expect(blob).not.toMatch(/GST_RATE_PERCENT/);
     expect(blob).not.toMatch(/India B2C \(GST 18%\) at checkout/);
@@ -198,6 +199,7 @@ describe('catalog GST_RATE honesty', () => {
       'lib/content/kb-steps.ts',
       'lib/content/kb-articles.ts',
       'lib/seo/service-catalog.ts',
+      'lib/data/service-deep.ts',
     ]) {
       const source = read(rel);
       expect(source, rel).toMatch(/CATALOG_TAX_CARD_NOTE|CATALOG_TAX_NOTE|CATALOG_TAX_STAT_LABEL/);
@@ -207,6 +209,8 @@ describe('catalog GST_RATE honesty', () => {
       expect(source, rel).not.toMatch(/GST at checkout/i);
     }
     expect(read('lib/seo/service-catalog.ts')).not.toMatch(/Checkout is INR plus GST/i);
+    expect(read('lib/data/service-deep.ts')).not.toMatch(/Checkout is INR plus GST/i);
+    expect(read('lib/data/service-deep.ts')).toMatch(/GST portals/);
   });
 
   it('keeps catalog tax presentation off next/headers and lib/supabase/server', () => {
@@ -259,6 +263,7 @@ describe('catalog GST_RATE honesty', () => {
       'lib/content/kb-steps.ts',
       'lib/content/kb-articles.ts',
       'lib/seo/service-catalog.ts',
+      'lib/data/service-deep.ts',
     ]) {
       const source = read(rel);
       expect(source, rel).not.toMatch(/next\/headers/);

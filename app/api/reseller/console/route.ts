@@ -73,7 +73,7 @@ export async function GET(request: Request) {
         invites: [],
       });
     }
-    if (ctx.reseller.status !== 'active') {
+    if (ctx.reseller.status !== 'active' || (ctx.reseller.license && ctx.reseller.license.allowed !== true)) {
       return NextResponse.json({
         reseller: ctx.reseller,
         customers: [],

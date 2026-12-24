@@ -126,7 +126,7 @@ describe('admin dns desk', () => {
     const adminPage = read('app/admin/dns/page.tsx');
     const recordsPage = read('app/admin/dns-records/page.tsx');
     const desk = read('app/admin/components/dns-desk.tsx');
-    const customerDns = read('app/api/cloud/dns/route.ts');
+    const customerDns = read('lib/cloud/http/dns.ts');
     expect(adminRoute).toMatch(/auth\.getUser\(\)/);
     expect(adminRoute).toMatch(/list-dns-inventory/);
     expect(adminRoute).toMatch(/DNS_INVENTORY_FAILED/);

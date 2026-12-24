@@ -10,7 +10,7 @@ import {
   storedBillingCountry,
   storedTaxProfileId,
 } from '@/lib/billing/invoiceTaxPresentation';
-import { TAX_PROFILES } from '@/lib/billing/taxProfiles';
+import { resolveTaxProfile } from '@/lib/billing/taxProfiles';
 import {
   quoteUsageInvoiceTax,
   type UsageInvoiceBuyerTax,
@@ -107,7 +107,14 @@ export function presentUsageExplorerTax(input: {
 
   const quote = uninvoiced > 0 ? quoteUsageInvoiceTax(paiseToInr(uninvoiced), buyer) : null;
   const quotedTaxPaise = quote ? inrToPaise(quote.taxInr) : 0;
-  const quotedRatePercent = quote ? Math.round(TAX_PROFILES[quote.taxProfileId].rate * 100) : null;
+  const quotedRatePercent = quote
+    ? Math.round(
+        resolveTaxProfile({
+          billingCountry: quote.billingCountry,
+          taxProfile: quote.taxProfileId,
+        }).rate * 1000
+      ) / 10
+    : null;
   const stored = invoiced > 0 ? storedUsageInvoiceTaxPaise(invoices) : { tax_paise: 0, known: true };
 
   if (invoiced > 0 && !stored.known && uninvoiced <= 0) {
@@ -140,7 +147,7 @@ export function presentUsageExplorerTax(input: {
       tax_rate_percent: quotedRatePercent,
       total_with_tax_paise: taxable + quotedTaxPaise,
       source: 'quoted_uninvoiced',
-      tax_line_label: `Quoted ${quote.taxProfileId === 'EXPORT_SERVICES' ? 'export GST 0%' : `GST ${quotedRatePercent}%`}`,
+      tax_line_label: `Quoted ${quote.billingCountry === 'IN' ? `GST ${quotedRatePercent}%` : `${quote.taxProfileId} ${quotedRatePercent}%`}`,
       note: `Uninvoiced usage is quoted from the stored buyer country / tax profile, matching the usage invoice writer.${defaultNote} Tax is stored when staff issue a usage invoice. Settlement stays INR.`,
       billing_country: quote.billingCountry,
       tax_profile_id: quote.taxProfileId,
@@ -181,7 +188,7 @@ export function presentUsageExplorerTax(input: {
     source: mixedKnown ? 'mixed' : 'quoted_uninvoiced',
     tax_line_label: mixedKnown
       ? 'Quoted uninvoiced tax + stored invoice tax'
-      : `Quoted ${quote?.taxProfileId === 'EXPORT_SERVICES' ? 'export GST 0%' : `GST ${quotedRatePercent}%`} on uninvoiced`,
+      : `Quoted ${quote?.billingCountry === 'IN' ? `GST ${quotedRatePercent}%` : `${quote?.taxProfileId} ${quotedRatePercent}%`} on uninvoiced`,
     note: mixedKnown
       ? 'Uninvoiced usage is quoted from the stored buyer country / tax profile. Invoiced usage shows tax stored on usage invoices. Settlement stays INR.'
       : 'Uninvoiced usage is quoted from the stored buyer country / tax profile. Stored usage-invoice tax is unavailable for the invoiced rows — open those invoices. Settlement stays INR.',

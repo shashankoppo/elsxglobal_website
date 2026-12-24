@@ -1,18 +1,21 @@
 /**
  * VaultHost checkout tax presentation.
  * Reuses taxProfiles — does not invent a second tax engine.
- * Settlement stays INR. Foreign VAT remittance is not shipped.
+ * Books stay INR. Charge currency follows the buyer country.
+ * Automated foreign remittance is not shipped.
  *
  * Missing billing country uses the checkout schema default: IN.
- * Non-IN buyer countries resolve to EXPORT_SERVICES (0% GST).
+ * Non-IN buyer countries resolve to destination VAT/GST/sales tax.
  */
 
 import { calculateCheckoutTotals, type CanonicalBillingCycle } from '@/lib/billing/pricingMath';
 import {
+  destinationRegionError,
   normalizeCountry,
   resolveTaxProfile,
   type TaxProfileId,
 } from '@/lib/billing/taxProfiles';
+import { chargeCurrencyForCountry } from '@/lib/billing/countryTaxRegistry';
 import { getPlan, validatePlanForOrder } from '@/lib/platform/plan-registry';
 
 /** Checkout schema default when billing_country is omitted. */
@@ -22,12 +25,14 @@ export const CHECKOUT_B2B_GSTIN_ERROR = 'GSTIN is required for India B2B tax pro
 
 export type CheckoutTaxInput = {
   billingCountry?: string | null;
+  billingRegion?: string | null;
   buyerGstin?: string | null;
   taxProfile?: string | null;
 };
 
 export type CheckoutTaxPresentation = {
   billingCountry: string;
+  billingRegion: string | null;
   taxProfileId: TaxProfileId;
   taxRate: number;
   label: string;
@@ -35,7 +40,9 @@ export type CheckoutTaxPresentation = {
   invoiceNote: string;
   requiresGstin: boolean;
   gstinError: string | null;
+  regionError: string | null;
   settlementCurrency: 'INR';
+  chargeCurrency: string;
 };
 
 export type CheckoutRegistryTaxQuote = CheckoutTaxPresentation & {
@@ -59,28 +66,32 @@ function requestedProfileForCheckout(input: CheckoutTaxInput, billingCountry: st
 export function presentCheckoutTax(input: CheckoutTaxInput = {}): CheckoutTaxPresentation {
   const rawCountry = String(input.billingCountry || '').trim();
   const billingCountry = normalizeCountry(rawCountry || CHECKOUT_DEFAULT_COUNTRY);
+  const billingRegion = String(input.billingRegion || '').trim().toUpperCase() || null;
   const buyerGstin = String(input.buyerGstin || '').trim();
   const profile = resolveTaxProfile({
     billingCountry,
+    billingRegion,
     gstin: buyerGstin,
     taxProfile: requestedProfileForCheckout(input, billingCountry, buyerGstin),
   });
 
   const gstinError =
     profile.requiresGstin && buyerGstin.length < 15 ? CHECKOUT_B2B_GSTIN_ERROR : null;
-
-  const ratePct = Math.round(profile.rate * 100);
+  const regionError = destinationRegionError(billingCountry, billingRegion);
 
   return {
     billingCountry,
+    billingRegion,
     taxProfileId: profile.id,
     taxRate: profile.rate,
     label: profile.label,
-    taxLineLabel: profile.rate > 0 ? `${profile.label} (${ratePct}%)` : profile.label,
+    taxLineLabel: profile.rate > 0 ? `${profile.label}` : profile.label,
     invoiceNote: profile.invoiceNote,
     requiresGstin: profile.requiresGstin,
     gstinError,
+    regionError,
     settlementCurrency: 'INR',
+    chargeCurrency: chargeCurrencyForCountry(billingCountry),
   };
 }
 
@@ -88,6 +99,7 @@ export function quoteCheckoutRegistryTax(input: {
   planId: string;
   billingCycle?: 'monthly' | 'annual';
   billingCountry?: string | null;
+  billingRegion?: string | null;
   buyerGstin?: string | null;
   taxProfile?: string | null;
 }): CheckoutRegistryTaxQuote {
@@ -110,6 +122,7 @@ export function quoteCheckoutRegistryTax(input: {
 
   const presentation = presentCheckoutTax({
     billingCountry: input.billingCountry,
+    billingRegion: input.billingRegion,
     buyerGstin: input.buyerGstin,
     taxProfile: input.taxProfile,
   });

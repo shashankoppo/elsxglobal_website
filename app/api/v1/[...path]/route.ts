@@ -2,17 +2,18 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createServerClient } from '@/lib/supabase/server';
+import { getServiceRoleClient } from '@/lib/supabase/service-role';
 import { ok, err } from '@/lib/core/api-response';
+import { apiKeyScopeAllows } from '@/lib/auth/cloudRequestUser';
 
-import * as dnsRoute from '@/app/api/cloud/dns/route';
-import * as storageRoute from '@/app/api/cloud/storage/route';
-import * as workersRoute from '@/app/api/cloud/workers/route';
-import * as tunnelRoute from '@/app/api/cloud/tunnel/route';
-import * as containersRoute from '@/app/api/cloud/containers/route';
-import * as pagesRoute from '@/app/api/cloud/pages/route';
-import * as kvRoute from '@/app/api/cloud/kv/route';
-import * as queuesRoute from '@/app/api/cloud/queues/route';
+import * as dnsRoute from '@/lib/cloud/http/dns';
+import * as storageRoute from '@/lib/cloud/http/storage';
+import * as workersRoute from '@/lib/cloud/http/workers';
+import * as tunnelRoute from '@/lib/cloud/http/tunnel';
+import * as containersRoute from '@/lib/cloud/http/containers';
+import * as pagesRoute from '@/lib/cloud/http/pages';
+import * as kvRoute from '@/lib/cloud/http/kv';
+import * as queuesRoute from '@/lib/cloud/http/queues';
 
 type RouteModule = {
   GET?: (req: NextRequest) => Promise<NextResponse>;
@@ -36,6 +37,7 @@ interface AuthenticatedKey {
   apiKeyId: string;
   userId: string;
   tenantId: string;
+  scopes: string[];
 }
 
 async function authenticateApiKey(req: NextRequest): Promise<AuthenticatedKey | null> {
@@ -51,19 +53,20 @@ async function authenticateApiKey(req: NextRequest): Promise<AuthenticatedKey | 
   const keyHash = crypto.createHash('sha256').update(apiKey).digest('hex');
 
   try {
-    const supabase = createServerClient();
+    const supabase = getServiceRoleClient();
     const { data, error } = await supabase
       .from('api_keys')
-      .select('id, user_id, tenant_id, is_active')
+      .select('id, user_id, tenant_id, is_active, scopes')
       .eq('key_hash', keyHash)
       .eq('is_active', true)
-      .single();
+      .maybeSingle();
 
     if (!error && data) {
       return {
         apiKeyId: data.id,
         userId: data.user_id,
         tenantId: data.tenant_id || 'ten_portal_default',
+        scopes: Array.isArray(data.scopes) ? data.scopes.map(String) : [],
       };
     }
   } catch {}
@@ -75,7 +78,7 @@ async function authenticateApiKey(req: NextRequest): Promise<AuthenticatedKey | 
 
 async function logApiKeyUsage(apiKeyId: string, endpoint: string, method: string, statusCode: number, req: NextRequest) {
   try {
-    const supabase = createServerClient();
+    const supabase = getServiceRoleClient();
     await supabase.from('api_key_usage').insert({
       api_key_id: apiKeyId,
       endpoint,
@@ -106,6 +109,10 @@ async function handleRequest(
       `Unsupported path: /api/v1/${pathSegments.join('/')}. Supported resources: ${Object.keys(ROUTE_MAP).join(', ')}`,
       { status: 404 }
     );
+  }
+
+  if (!apiKeyScopeAllows(auth.scopes, targetResource, method)) {
+    return err('FORBIDDEN', `API key is missing scope for ${targetResource}.`, { status: 403 });
   }
 
   const moduleHandler = ROUTE_MAP[targetResource];

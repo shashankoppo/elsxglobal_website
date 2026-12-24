@@ -67,6 +67,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'title required' }, { status: 400 });
   }
 
+  const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
+  const blocked = await blockUnpaidCloudCreate(auth.user, { category: 'marketplace' });
+  if (blocked) return blocked;
+
   try {
     const room = await createDealRoom(supabase, {
       title: body.title,

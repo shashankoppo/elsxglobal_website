@@ -53,10 +53,13 @@ export async function POST(req: Request) {
     if (claim.duplicate) {
       return NextResponse.json({ received: true, message: 'Duplicate event' });
     }
+    if (claim.failed || !claim.claimed) {
+      return NextResponse.json({ error: 'Webhook claim unavailable', received: false }, { status: 503 });
+    }
 
-    if (event.type === 'payment_intent.succeeded') {
+    if (event.type === 'payment_intent.succeeded' || event.type === 'checkout.session.completed') {
       const obj = event.data?.object || {};
-      const piId = String(obj.id || '');
+      const piId = String(obj.payment_intent || obj.id || '');
       const meta = (obj.metadata || {}) as Record<string, string>;
       let orderId = meta.hosting_order_id || '';
 
@@ -70,7 +73,29 @@ export async function POST(req: Request) {
       }
 
       if (!orderId) {
-        return NextResponse.json({ received: true, warning: 'Order not found' });
+        return NextResponse.json({ error: 'Order not found', received: false }, { status: 404 });
+      }
+
+      const { data: order } = await admin
+        .from('hosting_orders')
+        .select('id, total, charge_currency, charge_amount_minor, billing_country')
+        .eq('id', orderId)
+        .maybeSingle();
+      if (!order) {
+        return NextResponse.json({ error: 'Order not found', received: false }, { status: 404 });
+      }
+      const { amountsMatch, stripePaidMinor, expectedStripeMinor } = await import('@/lib/billing/paymentAmount');
+      const paidCurrency = String(obj.currency || '').toUpperCase();
+      const paidMinor = stripePaidMinor(obj);
+      const expectedCurrency = String(order.charge_currency || 'INR').toUpperCase();
+      const expectedMinor = expectedStripeMinor(order);
+      if (paidCurrency && paidCurrency !== expectedCurrency) {
+        console.error('[stripe webhook] currency mismatch', { orderId, paidCurrency, expectedCurrency });
+        return NextResponse.json({ error: 'Currency mismatch', received: false }, { status: 409 });
+      }
+      if (!amountsMatch(paidMinor, expectedMinor)) {
+        console.error('[stripe webhook] amount mismatch', { orderId, paidMinor, expectedMinor });
+        return NextResponse.json({ error: 'Amount mismatch', received: false }, { status: 409 });
       }
 
       const result = await fulfillOrder(orderId, 'stripe', piId);

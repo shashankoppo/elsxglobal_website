@@ -31,6 +31,8 @@ export async function GET() {
       bank_name: null,
       has_any_method: hasEnv,
       credential_source: hasEnv ? 'env' : 'none',
+      stripe_enabled: false,
+      stripe_publishable_key: null,
     });
   }
 }

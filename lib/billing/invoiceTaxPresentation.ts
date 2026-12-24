@@ -6,6 +6,7 @@
  */
 
 import {
+  lookupTaxProfile,
   resolveTaxProfile,
   TAX_PROFILES,
   type TaxProfile,
@@ -40,19 +41,44 @@ export function storedBillingCountry(raw: unknown): string | null {
   return ISO2.test(country) ? country : null;
 }
 
+const DESTINATION_PROFILE_RE =
+  /^(VAT|GST|SALES|NONE)_[A-Z]{2}(_[A-Z0-9]{1,3})?$|^UNLISTED_DESTINATION$|^SALES_US_[A-Z]{2}$|^GST_CA_[A-Z]{2}$/;
+
 export function storedTaxProfileId(raw: unknown): TaxProfileId | null {
   const id = String(raw || '').trim().toUpperCase() as TaxProfileId;
-  return id && TAX_PROFILES[id] ? id : null;
+  if (!id) return null;
+  if (TAX_PROFILES[id] || DESTINATION_PROFILE_RE.test(id)) return id;
+  return null;
 }
 
 function storedProfile(invoice: InvoiceTaxRow, order?: InvoiceTaxRow | null): TaxProfile | null {
   const storedId = storedTaxProfileId(invoice.tax_profile) || storedTaxProfileId(order?.tax_profile);
-  if (storedId) return TAX_PROFILES[storedId];
-
   const country = storedBillingCountry(invoice.billing_country) || storedBillingCountry(order?.billing_country);
+  const region = String(invoice.billing_region || order?.billing_region || '').trim().toUpperCase() || null;
+  const gstin = String(invoice.buyer_gstin || order?.buyer_gstin || '').trim();
+
+  if (storedId === 'EXPORT_SERVICES') {
+    return resolveTaxProfile({
+      billingCountry: country,
+      taxProfile: 'EXPORT_SERVICES',
+      allowHistoricalExport: true,
+    });
+  }
+  if (storedId && lookupTaxProfile(storedId)) return lookupTaxProfile(storedId);
+  if (storedId && country) {
+    return resolveTaxProfile({ billingCountry: country, billingRegion: region, gstin });
+  }
+
   if (!country) return null;
 
-  const gstin = String(invoice.buyer_gstin || order?.buyer_gstin || '').trim();
+  // Historical invoices without a stored destination profile stay on the India export path.
+  if (country !== 'IN') {
+    return resolveTaxProfile({
+      billingCountry: country,
+      taxProfile: 'EXPORT_SERVICES',
+      allowHistoricalExport: true,
+    });
+  }
   return resolveTaxProfile({ billingCountry: country, gstin });
 }
 

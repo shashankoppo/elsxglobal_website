@@ -30,7 +30,7 @@ describe('reseller createOrder buyer-country tax', () => {
     expect(quote.billingCountry).toBe('IN');
   });
 
-  it('uses export 0% GST for a non-India buyer country on the same registry list price', () => {
+  it('uses destination VAT for a non-India buyer country on the same registry list price', () => {
     const plan = getPlan('vps-standard');
     expect(plan).toBeTruthy();
     const india = quoteResellerOrderTax({
@@ -48,11 +48,11 @@ describe('reseller createOrder buyer-country tax', () => {
     expect(uae.listPricePaise).toBe(plan!.price_monthly_paise);
     expect(uae.subtotalInr).toBe(india.subtotalInr);
     expect(uae.taxProfileId).toBe(checkoutExport.id);
-    expect(uae.taxProfileId).toBe('EXPORT_SERVICES');
-    expect(uae.taxRate).toBe(0);
-    expect(uae.taxInr).toBe(0);
-    expect(uae.totalInr).toBe(uae.subtotalInr);
-    expect(uae.totalPaise).toBe(plan!.price_monthly_paise);
+    expect(uae.taxProfileId).toBe('VAT_AE');
+    expect(uae.taxRate).toBe(0.05);
+    expect(uae.taxInr).toBe(taxAmountForProfile(uae.subtotalInr, checkoutExport));
+    expect(uae.totalInr).toBe(uae.subtotalInr + uae.taxInr);
+    expect(uae.totalPaise).toBe(Math.round(uae.totalInr * 100));
     expect(india.taxInr).toBeGreaterThan(0);
   });
 

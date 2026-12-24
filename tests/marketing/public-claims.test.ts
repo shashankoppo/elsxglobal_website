@@ -527,4 +527,37 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/Signed-in inventory desks/);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/cloud lists shipped signed-in inventory desks/i);
   });
+
+  it('describes /docs/ai-agent as assistants, AI Gateway, and dual-control, not an autonomous fleet', () => {
+    const source = read('app/(marketing)/docs/ai-agent/page.tsx');
+    const visualizer = read('components/vaulthost/interactive/ActionGatewayVisualizer.tsx');
+    const hub = read('app/(marketing)/docs/docs-client.tsx');
+    expect(source).toMatch(/website assistant/i);
+    expect(source).toMatch(/AI Gateway/);
+    expect(source).toMatch(/ai-gateway-starter/);
+    expect(source).toMatch(/ai-gateway-pro/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/getPlan/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/create_ticket/);
+    expect(source).toMatch(/create_lead/);
+    expect(source).toMatch(/create_record/);
+    expect(source).toMatch(/dual-control/i);
+    expect(source).toMatch(/AI_PUBLIC_CHAT_PATH/);
+    expect(source).toMatch(/ISO 27001-aligned/);
+    expect(source).not.toMatch(/autonomous agents/i);
+    expect(source).not.toMatch(/Reasoning Plane Spec/i);
+    expect(source).not.toMatch(/LiteLLM/i);
+    expect(source).not.toMatch(/OpenAI/i);
+    expect(source).not.toMatch(/Anthropic/i);
+    expect(source).not.toMatch(/Claude/i);
+    expect(visualizer).toMatch(/teaching walkthrough/i);
+    expect(visualizer).not.toMatch(/Autonomous Operation/i);
+    expect(visualizer).not.toMatch(/847291/);
+    expect(visualizer).not.toMatch(/Action Executed/);
+    expect(hub).not.toMatch(/autonomous reasoning engines/i);
+    expect(hub).not.toMatch(/Autonomous agents can query/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/paid AI Gateway desk/i);
+    expect(read('public/llms.txt')).toMatch(/\/docs\/ai-agent describes the website assistant/i);
+  });
 });

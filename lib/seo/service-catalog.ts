@@ -980,10 +980,10 @@ export const DOCS_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/docs/ai-agent',
-    'AI Agent Manual — Action Gateway',
-    'How the ELSxGlobal agent uses tools and Action Gateway tiers. Destructive work stays dual-control.',
+    'Assistant and AI Gateway manual — dual-control',
+    'Website assistant vs portal assistant vs paid AI Gateway desk. Ticket and lead writes are allowlisted. DNS create_record stays confirmation-gated. No unsupervised autopilot.',
     'knowledge',
-    { keywords: ['ELSxGlobal AI agent', 'Action Gateway manual'], related: ['/docs', '/sops', '/manuals'] }
+    { keywords: ['ELSxGlobal website assistant', 'AI Gateway desk', 'Action Gateway dual-control'], related: ['/docs', '/vaulthost/ai-gateway', '/vaulthost/ai-ops'] }
   ),
   seoExisting(
     '/docs/admin',

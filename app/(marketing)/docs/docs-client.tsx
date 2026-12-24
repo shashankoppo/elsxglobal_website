@@ -12,14 +12,14 @@ import { ScrollReveal } from '@/components/ui/scroll-reveal';
 export default function DocsHubPage() {
   const personas = [
     {
-      role: 'AI Agents & LLM Runtimes',
+      role: 'Assistants, AI Gateway, and dual-control',
       href: '/docs/ai-agent',
       icon: Bot,
       color: 'text-cyan-400',
-      badge: 'Machine-Readable',
+      badge: 'Shipped desks',
       description:
-        'Zero-ambiguity schemas, ActionIntent specifications, MCP tool definitions, and risk-tier taxonomies designed for autonomous reasoning engines.',
-      topics: ['ActionIntent JSON Schema', 'Risk Tier Taxonomy (0-3)', 'MCP Server Spec', 'Delegation Scopes'],
+        'How the website assistant, portal assistant, and paid AI Gateway desk actually ship. Action Gateway dual-control stays on. There is no unsupervised ops fleet.',
+      topics: ['Website vs portal assistant', 'AI Gateway keys and probe', 'Tier 1 allowlist vs DNS confirmation', 'What agents cannot do unsupervised'],
     },
     {
       role: 'Developers & Platform Engineers',
@@ -82,7 +82,7 @@ export default function DocsHubPage() {
             Role-Segmented <span className="text-signal">Knowledge Architecture</span>
           </>
         }
-        description="Comprehensive technical specifications, machine-readable schemas, architectural decisions, and operational runbooks for every platform participant."
+        description="Customer, developer, assistant, and staff notes for the desks that actually ship. Dual-control stays on for irreversible work."
       />
 
       {/* Core Principle Alert */}
@@ -94,10 +94,10 @@ export default function DocsHubPage() {
             </div>
             <div>
               <h3 className="text-base font-semibold text-text-primary-v4">
-                Core Architectural Guarantee: Decoupled Intelligence
+                Dual-control, not an unsupervised assistant
               </h3>
               <p className="text-xs text-text-muted-v4 mt-1 max-w-3xl leading-relaxed">
-                VaultHost strictly isolates AI reasoning planes from the execution plane. AI models synthesize structured ActionIntents but never directly touch databases, hypervisors, or operating systems. All state changes pass through the Action Gateway.
+                Website chat and portal chat answer from tools. Ticket, lead, and memory writes are allowlisted and audit-logged. Cloud mutations stay on Action Gateway confirmation, step-up, or two-staff approval. The assistants do not reboot production on their own.
               </p>
             </div>
           </div>
@@ -220,18 +220,18 @@ export default function DocsHubPage() {
                   Live Machine-Readable Protocol Endpoint
                 </span>
                 <h3 className="text-2xl font-bold text-white">
-                  Model Context Protocol (MCP) Server Live
+                  Authenticated MCP, gated mutations
                 </h3>
-                <p className="text-xs text-gray-300 leading-relaxed font-mono">
-                  Autonomous agents can query <code>POST /api/action-gateway/mcp</code> using JSON-RPC 2.0 with <code>tools/list</code> to dynamically discover all cloud capabilities with embedded <code>@risk_tier</code> metadata.
+                <p className="text-xs text-gray-300 leading-relaxed">
+                  POST /api/action-gateway/mcp tools/list and tools/call require a verified session or staff secret. Mutations still enter the Action Gateway. This hub does not publish an unsupervised MCP ops fleet.
                 </p>
               </div>
 
               <Link
-                href="/docs/ai-agent"
+                href="/docs/ai-agent/"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-semibold bg-signal text-black hover:opacity-95 transition-opacity shrink-0"
               >
-                Inspect Agent Protocol Spec <ArrowRight className="w-4 h-4" />
+                Read the assistant manual <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
           </div>

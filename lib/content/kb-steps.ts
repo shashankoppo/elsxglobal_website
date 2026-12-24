@@ -214,6 +214,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'vaultgit-pages-inventory',
+    problem: 'A public VaultGit page used to promise self-hosted Git, review, and Actions. The shipped path is Pages inventory for an HTTPS git remote, the CI/CD landing, and quoted staff retainers.',
+    steps: [
+      'Confirm there is no VaultGit plan id in the registry. Do not check out a git SKU that is not published.',
+      'If you need git-backed project records, buy plan id pages-starter at /vaulthost/checkout/?plan=pages-starter. Checkout is INR plus GST.',
+      'Open /portal/cloud/pages and save a project name, HTTPS git remote, branch, build command, and optional hostname. That record does not host the repository.',
+      'Keep the repository on the remote you already use. VaultHost does not publish a clone URL or an SSH git endpoint from /vaulthost/vaultgit.',
+      'Read /vaulthost/ci-cd before you expect a push to start a pipeline. There is no Actions runner and no live builder fleet.',
+      'If the app must run today, use a paid server after staff credentials. SSH from the service desk, or Portal Deploy for a catalog stack.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not open a VaultGit desk.',
+    ],
+  },
+  {
     slug: 'open-ai-gateway-desk',
     problem: 'A public AI Pipelines page used to promise a visual builder. The shipped path is the AI Gateway desk: keys, a live probe, and a playground that stays closed until that probe succeeds.',
     steps: [

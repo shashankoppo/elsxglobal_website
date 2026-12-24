@@ -211,6 +211,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'vaultgit-pages-inventory',
+    title: 'VaultGit maps to Pages git inventory. There is no git-host SKU',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no VaultGit catalog SKU and no customer git host. Buy pages-starter, store an HTTPS git remote on the Pages desk, and read the CI/CD landing before you expect Actions or a clone URL.',
+    tags: ['VaultGit', 'VaultPages', 'Git inventory', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'open-ai-gateway-desk',
     title: 'Open the AI Gateway desk. There is no pipeline SKU',
     category: 'ai-gateway',

@@ -705,7 +705,16 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     'platform',
     { keywords: ['VaultHost analytics', 'analytics-starter', 'event ingest write key', 'stored event counts'] }
   ),
-  seoExisting('/vaulthost/vaultgit', 'VaultGit', 'Self-hosted Git, review, and Actions on VaultHost.', 'platform'),
+  seoExisting(
+    '/vaulthost/vaultgit',
+    'VaultGit — no git-host SKU; Pages stores the git remote',
+    'VaultHost has no VaultGit catalog SKU, no customer git host, and no built-in Actions. Pages inventory stores an HTTPS git remote. Pipeline paths live on the CI/CD landing. Staff hours are retainers.',
+    'platform',
+    {
+      keywords: ['VaultGit', 'Pages git inventory', 'no git host SKU', 'VaultHost git remote'],
+      related: ['/vaulthost/pages', '/vaulthost/ci-cd', '/vaulthost/retainers', '/vaulthost/kb'],
+    }
+  ),
   seoExisting('/vaulthost/vaultautomation', 'VaultAutomation', 'Visual workflow automation on VaultHost.', 'platform'),
   seoExisting('/vaulthost/vaultchat', 'VaultChat', 'Team chat for VaultHost customers.', 'platform'),
   seoExisting('/vaulthost/stream', 'Stream', 'Video upload and playback.', 'platform'),

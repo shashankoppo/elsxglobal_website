@@ -1,347 +1,492 @@
-'use client';
-
-import React from 'react';
 import Link from 'next/link';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import {
-  GitBranch,
-  GitPullRequest,
-  Check,
-  ShieldCheck,
-  Boxes,
-  Lock,
   ArrowRight,
-  Terminal,
-  Activity,
+  Check,
+  GitBranch,
+  Headphones,
   Server,
-  FileCode,
   Shield,
-  Webhook,
+  Terminal,
+  Workflow,
 } from 'lucide-react';
+import { getClaim, renderClaimValue } from '@/lib/claims';
+import { CONTACT } from '@/lib/contact';
+import { listGaDeployRegions } from '@/lib/international/deploy-regions';
+import { listOffices } from '@/lib/locations/registry';
+import {
+  MAX_BRANCH,
+  MAX_BUILD_COMMAND,
+  MAX_DEPLOYMENTS,
+  MAX_OUTPUT_DIR,
+  MAX_PROJECT_NAME,
+  MIN_PROJECT_NAME,
+  PAGES_PORTAL_PATH,
+} from '@/lib/pages/inventory';
+import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+
+const PAGES_PLANS = getActivePlans('pages')
+  .slice()
+  .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+const PAGES_PLAN = getPlan('pages-starter');
+const SUPPORT_STARTER = getPlan('retainer-support-starter');
+const SUPPORT_PRO = getPlan('retainer-support-pro');
+const DEVOPS_PLAN = getPlan('retainer-devops');
+const UPTIME_CLAIM = getClaim('uptime_sla');
+const GA_REGIONS = listGaDeployRegions();
+const OFFICES = listOffices();
+
+const SHIPPED_PATHS = [
+  {
+    title: 'No VaultGit catalog SKU',
+    detail:
+      'The plan registry has no git category and no VaultGit plan id. Checkout rejects ids that are not in the registry. This landing does not invent a seat price, a repository tariff, or a free git tier.',
+  },
+  {
+    title: 'Pages inventory stores a remote',
+    detail: PAGES_PLAN
+      ? `${PAGES_PLAN.name} (${PAGES_PLAN.id}) is the active Pages SKU. The portal desk stores a project name, HTTPS git remote, branch, build command, output directory, and optional hostname. That record is a URL and notes. It does not host the repository, copy commits, or open a clone endpoint.`
+      : 'The Pages desk stores a project name, git remote, branch, build notes, and optional hostname. Saving a remote does not host the repository.',
+  },
+  {
+    title: 'No signed-in VaultGit desk',
+    detail:
+      'The portal cloud hub lists storage, databases, DNS, KV, workers, pages, queues, tunnels, containers, CDN policy, WAF policy, and the AI Gateway. There is no VaultGit desk, no repository browser, and no merge-request queue on that hub.',
+  },
+  {
+    title: 'CI/CD landing is the pipeline truth',
+    detail:
+      'VaultHost does not sell a CI/CD SKU and does not run a public builder fleet. A Pages deploy request writes a queued row. Builder status is a health probe. This landing does not add Actions, runners, or a YAML pipeline on top of that inventory.',
+  },
+  {
+    title: 'Staff Pages inventory',
+    detail:
+      'Staff can list customer Pages projects, stored git remotes, branches, hostnames, and builder status. That desk is inventory. It is not a managed git host and it is not a review product.',
+  },
+  {
+    title: 'SSH stacks after credentials',
+    detail:
+      'Application code that must run today belongs on a paid server. Portal Deploy can queue a stack on that host after an address and credentials exist. The Node stack installs a runtime. You still deploy your own repository over SSH. That path is fulfillment, not git hosting.',
+  },
+];
+
+const DESK_FACTS = [
+  {
+    title: 'What the Pages desk stores',
+    detail: `Project names are ${MIN_PROJECT_NAME}–${MAX_PROJECT_NAME} characters. The git remote must be an HTTPS URL with owner and repository. Branch length is capped at ${MAX_BRANCH} characters. Build command is a single line up to ${MAX_BUILD_COMMAND} characters. Output directory is a relative path up to ${MAX_OUTPUT_DIR} characters. A hostname appears only when you save one.`,
+  },
+  {
+    title: 'A stored remote is not a hosted repo',
+    detail:
+      'Pages inventory keeps the HTTPS URL you type. VaultHost does not publish a git clone URL, an SSH git endpoint, or a repository quota from this landing. Empty remote fields stay empty. The desk does not invent sample repositories.',
+  },
+  {
+    title: 'Creates need a paid Pages plan',
+    detail:
+      'Unpaid accounts cannot create a Pages project or record a deploy request. Sign in on the same account that holds the paid plan. Staff identities are a separate path.',
+  },
+  {
+    title: 'Deployments stay empty until stored',
+    detail: `The desk lists up to ${MAX_DEPLOYMENTS} stored deployment rows per project when they exist. Empty lists stay empty. A deploy request is a queued row. It does not clone the remote or issue a preview URL when no builder is attached.`,
+  },
+];
+
+const FAQS = [
+  {
+    question: 'Is there a VaultGit SKU I can buy?',
+    answer:
+      'No. The plan registry has no VaultGit category and no git plan id. This landing does not sell repository hosting, a seat tariff, or an Actions pack. The paid path adjacent to a git remote is Pages project inventory.',
+  },
+  {
+    question: 'Does VaultHost host my repositories?',
+    answer:
+      'No. This landing does not publish a customer git host, a clone URL, or an SSH git endpoint. Keep the repository on the host you already use. VaultHost can store that HTTPS remote as Pages inventory after you buy a Pages plan.',
+  },
+  {
+    question: 'What can I store today for a git-backed site?',
+    answer: PAGES_PLAN
+      ? `Buy ${PAGES_PLAN.id}, then open the portal Pages desk. Store a project name, HTTPS git remote, branch, build command, output directory, and optional hostname. That record is inventory. It is not a finished deploy and it is not a hosted repository.`
+      : 'Buy a Pages plan from the registry, then store project inventory on the portal Pages desk. That record is not a hosted repository.',
+  },
+  {
+    question: 'Does this landing include review, issues, or a package registry?',
+    answer:
+      'No. There is no merge-request desk, no issue tracker, no large-file store, and no container or language package registry sold as VaultGit. Those surfaces are not in the plan registry.',
+  },
+  {
+    question: 'Does a git push start Actions or a pipeline?',
+    answer:
+      'No. Saving a git remote does not listen for repository webhooks. There is no published Actions runner, no YAML pipeline, and no automatic test-build-deploy clock on this platform. Read /vaulthost/ci-cd/ for the shipped deploy paths.',
+  },
+  {
+    question: 'How do I run an app that must be live now?',
+    answer:
+      'Order a paid server SKU, wait for staff to deliver credentials and an address, then use SSH from the service desk. Portal Deploy can install a catalog stack on that host after credentials exist. The Node stack leaves your repository for you to deploy.',
+  },
+  {
+    question: 'Can staff host git or own a pipeline for us?',
+    answer: DEVOPS_PLAN
+      ? `${DEVOPS_PLAN.name} (${DEVOPS_PLAN.id}) is a monthly engineering retainer. Catalog bullets include infra as code and CI/CD ownership as staff work on a quoted engagement. Buying the retainer does not open a VaultGit desk, a clone URL, or a self-serve runner.`
+      : 'Staff git or pipeline work is a quoted retainer. It is not a self-serve VaultGit desk.',
+  },
+  {
+    question: 'How is Pages inventory billed?',
+    answer: PAGES_PLAN
+      ? `${PAGES_PLAN.name} is ${paiseToRupees(PAGES_PLAN.price_monthly_paise)} per month, or ${paiseToRupees(PAGES_PLAN.price_annual_paise)} per month billed annually. GST is extra at checkout. That SKU sells Pages project inventory. Git hosting is not claimed.`
+      : 'Pages prices come from the plan registry. GST extra.',
+  },
+  {
+    question: 'Is there a published git SLA or clone clock on this page?',
+    answer: UPTIME_CLAIM
+      ? `This landing does not publish a repository uptime figure, a clone SLA, or a runner clock. ${UPTIME_CLAIM.label} in the claims registry is ${renderClaimValue('uptime_sla')} with status ${UPTIME_CLAIM.status}. That is a platform control-plane target, not a VaultGit guarantee.`
+      : 'This landing does not publish a repository uptime figure, a clone SLA, or a runner clock. Availability figures stay in the claims registry.',
+  },
+  {
+    question: 'How do I ask for git hosting that is not in the catalog?',
+    answer: `Use the contact page, ${CONTACT.email.sales}, or ${CONTACT.phone.primary}. A quoted setup is scoped by sales. It is not a catalog SKU until it is added to the plan registry.`,
+  },
+];
 
 export default function VaultGitPage() {
   return (
-    <div className="v4-page bg-ink min-h-screen text-text-primary-v4">
+    <div className="v4-page bg-ink min-h-screen pb-24">
       <PageHeroV4
         eyebrow="VaultGit"
+        eyebrowIcon="server"
         title={
           <>
-            Self-Hosted <span className="text-signal">Git</span> — GitHub on Your Terms
+            No git-host SKU.{' '}
+            <span className="text-signal">Pages inventory stores the remote.</span>
           </>
         }
-        description="VaultGit is managed Git hosting on VaultHost. Your code stays in India, with CI/CD, issues, review, and a container registry."
-      />
+        description="VaultHost does not sell a VaultGit catalog product, does not run a customer git host, and does not ship built-in Actions or runners. Customers can store an HTTPS git remote on Pages inventory. Pipeline questions belong on the CI/CD landing. Staff hours belong on a quoted retainer. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+      >
+        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
+          <Link
+            href={PAGES_PLAN ? `/vaulthost/checkout/?plan=${PAGES_PLAN.id}&billing=monthly` : '/vaulthost/pricing/'}
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
+          >
+            Checkout Pages inventory <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/vaulthost/ci-cd/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
+          >
+            Read the CI/CD landing
+          </Link>
+        </div>
+      </PageHeroV4>
 
-      {/* 1. Stats Bar */}
-      <div className="v4-section-sm border-y border-hairline bg-ink-surface">
+      <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
             <div>
-              <div className="text-3xl font-bold text-signal mb-1">Git + LFS</div>
-              <div className="text-sm text-text-muted-v4">Large File Storage Built-In</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">0 SKU</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">VaultGit plans in the registry</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-signal mb-1">OCI Registry</div>
-              <div className="text-sm text-text-muted-v4">Integrated Container Registry</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Inventory</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">HTTPS remote on the Pages desk</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-signal mb-1">Merge Requests</div>
-              <div className="text-sm text-text-muted-v4">Full Code Review &amp; CI Checks</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">No clone host</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Repository stays on your remote</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-signal mb-1">99.9%</div>
-              <div className="text-sm text-text-muted-v4">Uptime SLA</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 2. GitHub vs VaultGit Comparison */}
-      <section className="v4-section">
+      <div className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <div className="text-center mb-12">
-              <h2 className="v4-display text-text-primary-v4 mb-4">GitHub Enterprise vs. VaultGit</h2>
-              <p className="text-text-secondary-v4 max-w-2xl mx-auto">
-                Keep proprietary software, trading algorithms, and government codebase within India without US surveillance exposure.
-              </p>
-            </div>
-          </ScrollReveal>
-
-          <div className="border border-hairline rounded-2xl overflow-hidden bg-ink shadow-2xl">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-ink-surface-2 text-text-secondary-v4 border-b border-hairline">
-                  <tr>
-                    <th className="py-4 px-6 font-medium">Evaluation Criterion</th>
-                    <th className="py-4 px-6 font-bold text-signal">VaultGit</th>
-                    <th className="py-4 px-6 font-medium text-text-muted-v4">GitHub Enterprise / Cloud</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  <tr className="bg-signal/5">
-                    <td className="py-4 px-6 font-semibold text-text-primary-v4">Data Sovereignty &amp; Residency</td>
-                    <td className="py-4 px-6 text-signal font-medium">100% Indian Data Centers (Mumbai/Pune)</td>
-                    <td className="py-4 px-6 text-text-muted-v4">US Microsoft Cloud (Subject to US CLOUD Act)</td>
-                  </tr>
-                  <tr>
-                    <td className="py-4 px-6 font-semibold text-text-primary-v4">Seat Pricing</td>
-                    <td className="py-4 px-6 text-text-primary-v4 font-medium">From ₹99/user/month in Indian Rupee</td>
-                    <td className="py-4 px-6 text-text-muted-v4">$21/user/mo (~₹1,750/user/mo)</td>
-                  </tr>
-                  <tr className="bg-signal/5">
-                    <td className="py-4 px-6 font-semibold text-text-primary-v4">Code Privacy &amp; AI Training</td>
-                    <td className="py-4 px-6 text-signal font-medium">Private VM slice — Never used for LLM training</td>
-                    <td className="py-4 px-6 text-text-muted-v4">Telemetry harvested for Copilot ecosystem</td>
-                  </tr>
-                  <tr>
-                    <td className="py-4 px-6 font-semibold text-text-primary-v4">CI/CD Runner Costs</td>
-                    <td className="py-4 px-6 text-text-primary-v4 font-medium">Unlimited self-hosted local runners</td>
-                    <td className="py-4 px-6 text-text-muted-v4">Expensive per-minute overage billing ($0.008/min)</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Features Grid (6 Panels) */}
-      <section className="v4-section bg-ink-surface/40 border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-16">
-              <h2 className="v4-display text-text-primary-v4 mb-4">Complete DevOps Lifecycle in One Box</h2>
-              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-lg">
-                Fast, lightweight, and compatible with your existing git client, Git LFS, and SSH keys.
+            <div className="text-center mb-12 sm:mb-16">
+              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">
+                What ships for VaultGit today
+              </h2>
+              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">
+                There is no signed-in VaultGit desk, no repository SKU, and no published clone
+                endpoint. This landing maps the paths that do exist: Pages inventory, the CI/CD
+                landing, staff inventory, SSH stacks after credentials, and quoted retainers.
               </p>
             </div>
           </ScrollReveal>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <ScrollReveal delay={0.05}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <FileCode className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Repositories &amp; Branches</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Fast push and fetch with HTTP/2 and SSH. Branch protection rules, required sign-offs, and automatic squash merging.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-
-            <ScrollReveal delay={0.1}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Activity className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Issue Tracking &amp; Milestones</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Kanban project boards, custom labels, assignees, due dates, and milestone progress tracking for dev sprints.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-
-            <ScrollReveal delay={0.15}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <GitPullRequest className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Merge Requests &amp; Review</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Side-by-side unified diffs, inline line comments, multi-approver requirements, and automatic build gate checks.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-
-            <ScrollReveal delay={0.2}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Terminal className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">CI/CD Pipelines (Actions)</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Compatible with GitHub Actions syntax. Run test matrices, linting, and automated docker deployments on push.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-
-            <ScrollReveal delay={0.25}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Boxes className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Container Registry</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Push and pull Docker and OCI images, npm modules, and PyPI wheels directly to your private VaultGit packages.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-
-            <ScrollReveal delay={0.3}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Webhook className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Extensible Webhooks</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Broadcast repository events to Slack, Discord, VaultChat, VaultAutomation, or custom serverless webhooks.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
+            {SHIPPED_PATHS.map((item, index) => (
+              <ScrollReveal key={item.title} delay={index * 0.05}>
+                <PanelCard className="v4-panel h-full flex flex-col p-6">
+                  {index === 0 ? <GitBranch className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 1 ? <Terminal className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 2 ? <Shield className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 3 ? <Workflow className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 4 ? <Server className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 5 ? <Headphones className="w-8 h-8 text-signal mb-4" /> : null}
+                  <h3 className="text-xl font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                  <p className="text-text-secondary-v4">{item.detail}</p>
+                </PanelCard>
+              </ScrollReveal>
+            ))}
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* 4. DPDP / Compliance Callout */}
-      <section className="v4-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="p-8 md:p-12 rounded-3xl border border-signal/40 bg-gradient-to-r from-signal/10 via-ink-surface to-ink-surface-2 flex flex-col md:flex-row items-center gap-8">
-            <div className="p-4 rounded-2xl bg-signal/20 text-signal flex-shrink-0">
-              <ShieldCheck className="w-12 h-12" />
-            </div>
-            <div>
-              <div className="text-xs uppercase tracking-wider font-bold text-signal mb-2">
-                DPDP ACT 2023 &amp; REGULATORY COMPLIANCE
-              </div>
-              <h3 className="text-2xl md:text-3xl font-bold text-text-primary-v4 mb-3">
-                Your code never leaves India.
-              </h3>
-              <p className="text-text-secondary-v4 text-base leading-relaxed max-w-3xl">
-                Every repository, git commit, commit author email, and private access token is stored exclusively in MeitY-empaneled Tier-IV data centers located in Mumbai and Pune. Meet RBI, SEBI, and IRDAI code audit requirements with zero friction.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. Pricing (3 tiers) */}
-      <section className="v4-section bg-ink-surface/30 border-t border-hairline">
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <div className="text-center mb-16">
-              <h2 className="v4-display text-text-primary-v4 mb-4">Straightforward Team Pricing</h2>
-              <p className="text-text-secondary-v4 max-w-2xl mx-auto">
-                Deploy a dedicated Git instance for your entire organization at a fraction of GitHub Enterprise cost.
-              </p>
-            </div>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Related catalog rows from the registry
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Prices and feature bullets are read from the plan registry. GST is extra at checkout.
+              These SKUs are not a VaultGit product. They are the paid paths adjacent to a stored
+              git remote and staff hours.
+            </p>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
-            {/* Starter */}
-            <div className="v4-panel rounded-2xl p-8 border border-hairline flex flex-col justify-between">
-              <div>
-                <div className="text-text-muted-v4 text-sm font-semibold mb-2">STARTER</div>
-                <div className="text-4xl font-bold text-text-primary-v4 mb-1">
-                  ₹499 <span className="text-sm font-normal text-text-muted-v4">/mo</span>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {PAGES_PLANS.map((plan) => (
+              <PanelCard key={plan.id} className="v4-panel p-6 sm:p-8">
+                <p className="text-xs uppercase tracking-wider text-signal font-mono">
+                  plan id {plan.id} · {plan.maturity ?? 'ga'} · Pages inventory
+                </p>
+                <h3 className="text-2xl font-semibold text-text-primary-v4 mt-2">{plan.name}</h3>
+                <p className="text-sm text-text-secondary-v4 mt-2">{plan.short_description}</p>
+                <div className="mt-6 flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-10">
+                  <div>
+                    <div className="text-3xl font-semibold text-text-primary-v4">
+                      {paiseToRupees(plan.price_monthly_paise)}
+                      <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
+                    </div>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                  </div>
+                  <div>
+                    <div className="text-xl font-semibold text-text-primary-v4">
+                      {paiseToRupees(plan.price_annual_paise)}
+                      <span className="text-sm font-normal text-text-muted-v4"> /mo billed annually</span>
+                    </div>
+                    <p className="text-xs text-text-muted-v4 mt-1">Annual cycle from the registry</p>
+                  </div>
                 </div>
-                <p className="text-text-secondary-v4 text-sm mb-6">For small boutique development teams and agency shops.</p>
-                <ul className="space-y-3 mb-8 text-sm">
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Up to 5 team members
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 10GB high-speed Git + LFS storage
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Unlimited public &amp; private repos
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Built-in VaultGit Actions CI/CD
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Nightly automated snapshots
-                  </li>
+                <ul className="mt-6 space-y-2">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2 text-sm text-text-secondary-v4">
+                      <Check className="h-4 w-4 text-signal mt-0.5 flex-shrink-0" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
                 </ul>
-              </div>
-              <Link href="/contact?intent=quote&product=vaultgit&tier=starter" className="v4-btn-secondary rounded-btn w-full text-center block py-3">
-                Deploy Starter
-              </Link>
-            </div>
-
-            {/* Team Tier (Highlighted) */}
-            <div className="v4-panel rounded-2xl p-8 border-2 border-signal relative flex flex-col justify-between bg-ink-surface">
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-signal text-ink text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                Most Popular
-              </div>
-              <div>
-                <div className="text-signal text-sm font-semibold mb-2">TEAM</div>
-                <div className="text-4xl font-bold text-text-primary-v4 mb-1">
-                  ₹1,999 <span className="text-sm font-normal text-text-muted-v4">/mo</span>
+                <div className="mt-8 flex flex-col sm:flex-row gap-3">
+                  <Link
+                    href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
+                  >
+                    Order monthly <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href={`/vaulthost/checkout/?plan=${plan.id}&billing=annual`}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-secondary text-sm font-medium"
+                  >
+                    Order annual
+                  </Link>
                 </div>
-                <p className="text-text-secondary-v4 text-sm mb-6">Scalable code collaboration for growing software firms.</p>
-                <ul className="space-y-3 mb-8 text-sm">
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Up to 25 team members
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 100GB Git + Container storage
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Parallel CI/CD execution runners
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Custom domain &amp; SSL included
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Priority support &amp; 99.9% uptime
-                  </li>
-                </ul>
-              </div>
-              <Link
-                href="/contact?intent=quote&product=vaultgit&tier=team"
-                className="v4-btn-primary rounded-btn w-full text-center block py-3"
-              >
-                Start Team Plan
-              </Link>
-            </div>
+              </PanelCard>
+            ))}
 
-            {/* Business Tier */}
-            <div className="v4-panel rounded-2xl p-8 border border-hairline flex flex-col justify-between">
-              <div>
-                <div className="text-text-muted-v4 text-sm font-semibold mb-2">BUSINESS / ENTERPRISE</div>
-                <div className="text-4xl font-bold text-text-primary-v4 mb-1">
-                  ₹4,999 <span className="text-sm font-normal text-text-muted-v4">/mo</span>
-                </div>
-                <p className="text-text-secondary-v4 text-sm mb-6">Full enterprise tenancy with custom SSO and unlimited seats.</p>
-                <ul className="space-y-3 mb-8 text-sm">
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Unlimited developers &amp; contractors
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Unlimited NVMe storage (fair use)
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> LDAP / SAML / Active Directory SSO
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Dedicated private VPC cluster
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 24/7 designated DevOps support
-                  </li>
-                </ul>
-              </div>
-              <Link
-                href="/contact?intent=quote&product=vaultgit&tier=business"
-                className="v4-btn-primary rounded-btn w-full text-center block py-3"
-              >
-                Deploy Business Git
-              </Link>
-            </div>
-          </div>
-
-          {/* 6. CTA Card */}
-          <div className="bg-ink-surface border border-hairline rounded-3xl p-8 md:p-12 flex flex-col md:flex-row items-center justify-between gap-8">
-            <div>
-              <h3 className="text-2xl md:text-3xl font-bold text-text-primary-v4 mb-2">
-                Migrate from GitHub or GitLab in 1 click
-              </h3>
-              <p className="text-text-secondary-v4 max-w-xl">
-                Import your repositories, pull requests, issues, and wiki docs automatically with our seamless migration assistant.
-              </p>
-            </div>
-            <Link
-              href="/portal"
-              className="v4-btn-primary px-8 py-3.5 rounded-btn flex items-center gap-2 whitespace-nowrap"
-            >
-              Open VaultGit Portal
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+            {[SUPPORT_STARTER, SUPPORT_PRO, DEVOPS_PLAN].map((plan) =>
+              plan ? (
+                <PanelCard key={plan.id} className="v4-panel p-6 sm:p-8">
+                  <p className="text-xs uppercase tracking-wider text-signal font-mono">
+                    plan id {plan.id} · {plan.maturity ?? 'ga'} · staff retainer
+                  </p>
+                  <h3 className="text-2xl font-semibold text-text-primary-v4 mt-2">{plan.name}</h3>
+                  <p className="text-sm text-text-secondary-v4 mt-2">{plan.short_description}</p>
+                  <div className="mt-6">
+                    <div className="text-3xl font-semibold text-text-primary-v4">
+                      {paiseToRupees(plan.price_monthly_paise)}
+                      <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
+                    </div>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  </div>
+                  <ul className="mt-6 space-y-2">
+                    {plan.features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-2 text-sm text-text-secondary-v4">
+                        <Check className="h-4 w-4 text-signal mt-0.5 flex-shrink-0" />
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-text-muted-v4 mt-4">
+                    Retainer hours are staff work. They do not open a VaultGit desk, a clone URL, or
+                    a self-serve Actions runner.
+                  </p>
+                  <div className="mt-8 flex flex-col sm:flex-row gap-3">
+                    <Link
+                      href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
+                    >
+                      Order monthly <ArrowRight className="h-4 w-4" />
+                    </Link>
+                    <Link
+                      href="/vaulthost/retainers/"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-secondary text-sm font-medium"
+                    >
+                      Retainer catalog
+                    </Link>
+                  </div>
+                </PanelCard>
+              ) : null
+            )}
           </div>
         </div>
-      </section>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Pages desk: store the remote, not the repository
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              The signed-in desk is at {PAGES_PORTAL_PATH}. The API is /api/cloud/pages. Both treat
+              inventory as the source of truth for this account. There is no /portal VaultGit desk
+              on the cloud hub.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+            {DESK_FACTS.map((item) => (
+              <PanelCard key={item.title} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.detail}</p>
+              </PanelCard>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
+              <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
+                <li>Confirm there is no VaultGit plan id. Do not check out a git SKU that is not published.</li>
+                <li>Checkout a Pages plan in INR plus GST if you need project inventory.</li>
+                <li>Open the portal Pages desk and save the HTTPS git remote, branch, and build notes.</li>
+                <li>Read builder status before you treat any hostname as live.</li>
+                <li>Keep the repository on your existing remote. VaultHost does not clone it for you.</li>
+                <li>Use Portal Support with the project name if inventory is missing after payment.</li>
+              </ol>
+              <Link
+                href={`${PAGES_PORTAL_PATH}/`}
+                className="text-sm text-signal inline-flex items-center gap-1 mt-4"
+              >
+                Open the Pages desk <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </PanelCard>
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Where code runs</h3>
+              <p className="text-sm text-text-secondary-v4 leading-relaxed mb-4">
+                Self-serve hosting checkout accepts India GA ids:{' '}
+                {GA_REGIONS.map((region) => region.id).join(', ')}. Default fulfillment is
+                staff-managed until a node adapter is assigned. Portal Deploy lists catalog stacks
+                for a server you already own. The command runs over SSH only after credentials and
+                an address exist.
+              </p>
+              <p className="text-sm text-text-secondary-v4 leading-relaxed">
+                Published offices:{' '}
+                {OFFICES.map((office) => office.city).join(', ')}. Those cities are office records.
+                This landing does not claim a facility tier or a git datacenter.
+              </p>
+              <Link href="/portal/deploy/" className="text-sm text-signal inline-flex items-center gap-1 mt-4">
+                Open Portal Deploy <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </PanelCard>
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Questions before you treat this as git hosting
+            </h2>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-12">
+            {FAQS.map((item) => (
+              <PanelCard key={item.question} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.question}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.answer}</p>
+              </PanelCard>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+            <ScrollReveal>
+              <div>
+                <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">
+                  Next steps
+                </h2>
+                <ol className="space-y-3 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
+                  <li>Confirm there is no VaultGit SKU on this page. Do not check out a git id that is not in the registry.</li>
+                  <li>If you need git-backed project records, order pages-starter and open the Pages desk.</li>
+                  <li>Store the HTTPS git remote, branch, build command, and optional hostname. Read builder status.</li>
+                  <li>Read the CI/CD landing before you expect a push to start a pipeline.</li>
+                  <li>If the application must run now, order a paid server and wait for staff credentials.</li>
+                  <li>Use SSH or Portal Deploy on that server. The Node stack still leaves repository deploy to you.</li>
+                  <li>If you need staff hours, ask sales about a support or DevOps retainer, or a quoted setup.</li>
+                  <li>Keep {CONTACT.email.support} and the project or service id when you open a ticket.</li>
+                </ol>
+                <p className="mt-6 text-sm text-text-muted-v4">
+                  Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary} ·{' '}
+                  {CONTACT.phone.secondary}
+                </p>
+                <div className="flex flex-wrap gap-4 mt-6">
+                  <Link href="/vaulthost/pages/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Pages landing <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/ci-cd/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    CI/CD landing <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/pricing/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Hosting plans <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/retainers/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Retainers <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/kb/vaultgit-pages-inventory/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    How VaultGit maps to Pages inventory <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/contact/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Contact sales <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+            </ScrollReveal>
+            <ScrollReveal delay={0.2}>
+              <PanelCard className="v4-panel p-6">
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this landing</h3>
+                <ul className="space-y-3 text-sm text-text-secondary-v4">
+                  <li>No VaultGit SKU, seat tariff, or repository price is published.</li>
+                  <li>No customer git host, clone URL, SSH git endpoint, or LFS store.</li>
+                  <li>No merge requests, issues, package registry, or migration assistant.</li>
+                  <li>No built-in Actions, runners, YAML pipeline, or webhook listener.</li>
+                  <li>A stored HTTPS remote is inventory. It does not copy commits onto VaultHost.</li>
+                  <li>No invented preview URLs. A hostname appears only when it is stored.</li>
+                  <li>Portal Deploy is SSH stack install after credentials. It is not git hosting.</li>
+                  <li>Retainers are staff hours. They do not open a VaultGit desk.</li>
+                  <li>ISO 27001-aligned is the compliance phrase used here. A facility certification is not claimed.</li>
+                </ul>
+              </PanelCard>
+            </ScrollReveal>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

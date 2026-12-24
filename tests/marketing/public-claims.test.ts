@@ -38,6 +38,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/shared/page.tsx',
   'app/(vaulthost)/vaulthost/website-builder/page.tsx',
   'app/(vaulthost)/vaulthost/ci-cd/page.tsx',
+  'app/(vaulthost)/vaulthost/vaultgit/page.tsx',
   'app/(vaulthost)/vaulthost/ai-pipelines/page.tsx',
   'app/(vaulthost)/vaulthost/ai-ops/page.tsx',
   'app/(vaulthost)/vaulthost/monitoring/page.tsx',
@@ -283,6 +284,38 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/No pipeline SKU; Pages git inventory/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/store-pages-git-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/ci-cd/);
+  });
+
+  it('describes VaultGit as Pages git inventory, not a self-hosted git host', () => {
+    const source = read('app/(vaulthost)/vaulthost/vaultgit/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/pages-starter/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/HTTPS git remote/i);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/\/vaulthost\/ci-cd/);
+    expect(source).not.toMatch(/GitHub/i);
+    expect(source).not.toMatch(/GitLab/i);
+    expect(source).not.toMatch(/Bitbucket/i);
+    expect(source).not.toMatch(/GitHub Actions/i);
+    expect(source).not.toMatch(/₹99/);
+    expect(source).not.toMatch(/₹499/);
+    expect(source).not.toMatch(/₹1,999/);
+    expect(source).not.toMatch(/₹4,999/);
+    expect(source).not.toMatch(/MeitY/i);
+    expect(source).not.toMatch(/Tier-IV/i);
+    expect(source).not.toMatch(/Open VaultGit Portal/i);
+    expect(source).not.toMatch(/Migrate from GitHub/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no git-host SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vaultgit has no VaultGit catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No git SKU; Pages git inventory/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/vaultgit-pages-inventory/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vaultgit/);
   });
 
   it('describes AI pipelines as the AI Gateway desk, not a visual workflow builder', () => {

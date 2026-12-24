@@ -1,93 +1,78 @@
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
-import { 
-  Code2, ArrowLeft, Terminal, ShieldCheck, Key, Cpu, 
-  Layers, Check, Copy, BookOpen, GitBranch, Lock, ExternalLink 
+import {
+  ArrowLeft,
+  ArrowRight,
+  Code2,
+  Download,
+  KeyRound,
+  ShieldCheck,
+  Terminal,
 } from 'lucide-react';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
+import { CONTACT } from '@/lib/contact';
+import {
+  AI_KEY_PREFIX,
+  AI_PORTAL_PATH,
+  AI_PUBLIC_CHAT_PATH,
+  MAX_AI_KEYS,
+} from '@/lib/ai/gatewayDesk';
+
+const PATH_STEPS = [
+  'Download the TypeScript pack from GET /api/downloads/sdk-typescript. Unzip it and install the local folder. The pack is not published on a public package registry.',
+  'Sign in and work cloud desks in the portal. Those session routes confirm the user with getUser(). A copied browser cookie is not a published machine credential.',
+  `For paid AI Gateway chat, checkout ai-gateway-starter or ai-gateway-pro, mint a ${AI_KEY_PREFIX} key on ${AI_PORTAL_PATH}, and wait until the desk probe is operational.`,
+  'Authorized partners mint hashed reseller keys after staff authorize, then call /api/v1/reseller. Partner HTTP notes live at /docs/partner/.',
+  'Read GET /api/openapi and /docs/api/ for the public path list. Secrets and live customer data stay off those notes.',
+];
+
+const HTTP_PATHS = [
+  {
+    title: 'GET /api/openapi',
+    detail:
+      'Publishes the OpenAPI catalog used by the TypeScript pack. Treat it as a path list. Leftover catalog prose is not a live playground with real keys.',
+  },
+  {
+    title: 'POST /api/v1/ai/chat/completions',
+    detail: `Account keys from the AI desk authenticate this path. Completions stay closed until the configured gateway probe succeeds. A second public AI hostname is not served.`,
+  },
+  {
+    title: 'POST /api/v1/analytics/ingest',
+    detail:
+      'Send events with the site write key from /portal/analytics. A batch may hold up to 50 events. Query stays on a signed-in session. Empty counts mean no stored events.',
+  },
+  {
+    title: 'GET and POST /api/v1/reseller',
+    detail:
+      'Hashed read, provision, or billing keys after staff authorize. POST mutations require Idempotency-Key. Orders use plan-registry list prices plus GST.',
+  },
+];
+
+const FAQS = [
+  {
+    q: 'Is the TypeScript client on a public package registry?',
+    a: 'No. Download GET /api/downloads/sdk-typescript, unzip the pack, and import from that folder. Go, Python, and Terraform kits are not published. /vaulthost/downloads/ currently lands on this page.',
+  },
+  {
+    q: 'Can the SDK deploy a worldwide worker fleet?',
+    a: 'No. The workers desk stores a name, planned route, and source for this account. Runtime is reported on the desk. Saving a script is inventory, not a live isolate deploy.',
+  },
+  {
+    q: 'Do profile API keys unlock unattended cloud control?',
+    a: 'Portal cloud desks confirm a signed-in user. Public hashed-key HTTP that this manual documents is AI Gateway chat, analytics ingest, and reseller calls after staff authorize. Do not treat a profile key row as a published unattended DNS, storage, or worker API.',
+  },
+  {
+    q: 'Where do partner money mutations live?',
+    a: 'Authorized partners follow /docs/partner/. Staff authorize first. POST /api/v1/reseller needs Idempotency-Key. Checkout stays on VaultHost at list prices.',
+  },
+];
 
 export default function DeveloperDocsPage() {
-  const [activeTab, setActiveTab] = useState<'adr' | 'pqc' | 'mcp_client' | 'sdk'>('adr');
-  const [copied, setCopied] = useState(false);
-
-  const adrs = [
-    {
-      id: 'adr-001',
-      title: 'ADR-001: Decoupling of Reasoning Plane from Execution Plane',
-      status: 'ACCEPTED',
-      date: '2026-09-26',
-      context:
-        'Large Language Models and autonomous reasoning agents are non-deterministic and susceptible to prompt injection, hallucination, or adversarial payload generation. Directly granting LLMs database credentials, shell access, or raw API keys presents catastrophic security risks.',
-      decision:
-        'We enforce strict architectural decoupling into three isolated planes: 1. Reasoning Plane (LLMs outputting only schema-validated ActionIntents), 2. Execution Plane (Action Gateway enforcing validation, tenant boundaries, blast radius, and risk tiers), and 3. Infrastructure Plane (internal microservices). No AI agent ever connects directly to infrastructure.',
-      consequences:
-        'Guaranteed zero unauthorized mutations. Autonomous workflows can be safely enabled. Step-up authentication and human staff approval queues prevent destructive operational accidents.',
-    },
-    {
-      id: 'adr-002',
-      title: 'ADR-002: Dual Post-Quantum Cryptography (PQC) Hybrid Mode',
-      status: 'ACCEPTED',
-      date: '2026-09-26',
-      context:
-        'Quantum computing advancements threaten classical public-key cryptography (RSA, ECC, Diffie-Hellman). Transitioning purely to experimental PQC algorithms introduces algorithmic regression risk.',
-      decision:
-        'Adopt NIST FIPS 203 (ML-KEM-768) and FIPS 204 (ML-DSA-65) in dual hybrid mode alongside classical X25519 and Ed25519. Key exchange derives shared secrets via HKDF-SHA256 from both classical and post-quantum keys. Digital signatures require both Ed25519 and ML-DSA-65 validity.',
-      consequences:
-        'Resilient against Store-Now-Decrypt-Later (SNDL) attacks. Full backwards compatibility with classical cryptographic hardware.',
-    },
-    {
-      id: 'adr-003',
-      title: 'ADR-003: Model Context Protocol (MCP) as Exclusive External Integration Standard',
-      status: 'ACCEPTED',
-      date: '2026-09-26',
-      context:
-        'Integrating third-party SaaS services (GitHub, Slack, Datadog, Stripe) often leads to brittle web scraping or ad-hoc custom API integrations that violate terms of service.',
-      decision:
-        'VaultHost mandates Model Context Protocol (MCP) for all external integrations. Zero scraping is permitted. VaultHost acts as an MCP Client connecting strictly via delegated OAuth tokens, and acts as an MCP Server exposing scoped cloud tools with embedded @risk_tier metadata.',
-      consequences:
-        'Deterministic, permissioned interactions. User-granted delegation tokens ensure strict accountability and auditability.',
-    },
-    {
-      id: 'adr-004',
-      title: 'ADR-004: Tamper-Evident Chained Audit Trail with HMAC-SHA256 & Merkle Proofs',
-      status: 'ACCEPTED',
-      date: '2026-09-26',
-      context:
-        'Cloud infrastructure audits require mathematical proof that historical logs have not been manipulated or truncated following security incidents.',
-      decision:
-        'Every Action Gateway operation emits an audit entry cryptographically hashed and linked to the previous entry signature via HMAC-SHA256 and PQC signatures, creating an append-only verifiable ledger.',
-      consequences:
-        'Meets SOC 2 Type II, ISO 27001, and FedRAMP high compliance standards. Instant mathematical detection of log tampering.',
-    },
-  ];
-
-  const sdkTsCode = `import { VaultHostClient } from '@vaulthost/sdk';
-
-const client = new VaultHostClient({
-  apiKey: process.env.VAULTHOST_API_KEY,
-  tenantId: 'tenant_enterprise_01',
-});
-
-// Deploy an edge worker through Action Gateway
-const result = await client.compute.deployWorker({
-  workerName: 'payment-webhook-router',
-  environment: 'production',
-  scriptCode: 'export default { async fetch(req) { return Response.json({ ok: true }); } }',
-});
-
-if (result.status === 'require_step_up_auth') {
-  console.log('Action requires 2FA challenge:', result.stepUpChallenge.challengeId);
-  // Prompt user for TOTP code...
-}`;
-
   return (
     <div className="v4-page">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         <Link
-          href="/docs"
+          href="/docs/"
           className="inline-flex items-center gap-2 text-xs font-mono text-text-muted-v4 hover:text-signal transition-colors mb-6"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Documentation Hub
@@ -95,199 +80,212 @@ if (result.status === 'require_step_up_auth') {
       </div>
 
       <PageHeroV4
-        eyebrow="Engineering Architecture"
+        eyebrow="Developer notes"
         title={
           <>
-            Developer & <span className="text-signal">Systems Architecture</span>
+            TypeScript client and HTTP notes.{' '}
+            <span className="text-signal">Shipped limits only.</span>
           </>
         }
-        description="Architecture Decision Records (ADRs), Post-Quantum Cryptography engine specifications, Model Context Protocol (MCP) clients, and SDK quickstarts."
+        description="This page documents the downloadable TypeScript pack, GET /api/openapi, signed-in cloud desks, AI Gateway keys after a live probe, analytics write keys, and reseller HTTP after staff authorize. Other language kits are not published."
       />
 
       <section className="v4-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          {/* Tabs */}
-          <div className="flex items-center gap-2 border-b border-hairline pb-4 font-mono text-xs">
-            <button
-              onClick={() => setActiveTab('adr')}
-              className={`px-4 py-2 rounded-xl transition-colors ${
-                activeTab === 'adr'
-                  ? 'bg-signal text-black font-semibold'
-                  : 'bg-ink-surface text-text-secondary-v4 hover:text-text-primary-v4'
-              }`}
-            >
-              Architecture Decision Records (ADRs)
-            </button>
-            <button
-              onClick={() => setActiveTab('pqc')}
-              className={`px-4 py-2 rounded-xl transition-colors ${
-                activeTab === 'pqc'
-                  ? 'bg-signal text-black font-semibold'
-                  : 'bg-ink-surface text-text-secondary-v4 hover:text-text-primary-v4'
-              }`}
-            >
-              PQC Hybrid Cryptography
-            </button>
-            <button
-              onClick={() => setActiveTab('mcp_client')}
-              className={`px-4 py-2 rounded-xl transition-colors ${
-                activeTab === 'mcp_client'
-                  ? 'bg-signal text-black font-semibold'
-                  : 'bg-ink-surface text-text-secondary-v4 hover:text-text-primary-v4'
-              }`}
-            >
-              MCP Client & Zero-Scrape
-            </button>
-            <button
-              onClick={() => setActiveTab('sdk')}
-              className={`px-4 py-2 rounded-xl transition-colors ${
-                activeTab === 'sdk'
-                  ? 'bg-signal text-black font-semibold'
-                  : 'bg-ink-surface text-text-secondary-v4 hover:text-text-primary-v4'
-              }`}
-            >
-              TypeScript SDK Quickstart
-            </button>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          <div className="p-6 rounded-2xl bg-cyan-950/20 border border-cyan-500/30 flex items-start gap-4">
+            <div className="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-400 shrink-0">
+              <Code2 className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-sm font-bold text-cyan-200">Shipped rule</h2>
+              <p className="text-xs text-cyan-300/80 leading-relaxed">
+                Public developer notes stay on routes that exist. Session desks use getUser().
+                Staff privilege comes from app_metadata. Secrets and internal hostnames stay off
+                this page. Compliance wording is ISO 27001-aligned. Payments use PCI-DSS compliant
+                payment processing via Razorpay.
+              </p>
+            </div>
           </div>
 
-          {/* TAB 1: ADRs */}
-          {activeTab === 'adr' && (
-            <div className="space-y-6">
-              {adrs.map((adr) => (
-                <div key={adr.id} id={adr.id}>
-                  <PanelCard className="space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-hairline pb-3">
-                    <h3 className="text-lg font-bold text-text-primary-v4 font-mono">
-                      {adr.title}
-                    </h3>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-green-500/10 border border-green-500/30 text-green-400 font-semibold">
-                        {adr.status}
-                      </span>
-                      <span className="text-xs font-mono text-text-muted-v4">{adr.date}</span>
-                    </div>
-                  </div>
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">
+              Developer path before the first call
+            </h2>
+            <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
+              {PATH_STEPS.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          </div>
 
-                  <div className="space-y-3 text-xs leading-relaxed">
-                    <div>
-                      <span className="font-mono text-text-muted-v4 uppercase tracking-wider block mb-1">
-                        Context & Problem Statement:
-                      </span>
-                      <p className="text-text-secondary-v4">{adr.context}</p>
-                    </div>
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">
+              TypeScript pack
+            </h2>
+            <p className="text-sm text-text-secondary-v4 leading-relaxed">
+              The first-party client is @vaulthost/sdk 0.2.0. Download the zip, keep baseUrl at
+              https://www.elsxglobal.com unless you run a private origin, and never put a
+              service-role key in a browser bundle. Domain helpers in the pack call this
+              deployment. Cloud inventory still follows the signed-in desk limits on each product
+              page.
+            </p>
+            <pre className="p-4 rounded-2xl bg-ink-surface border border-hairline text-xs font-mono text-cyan-300 overflow-x-auto leading-relaxed">
+{`import { VaultHost } from '@vaulthost/sdk';
 
-                    <div>
-                      <span className="font-mono text-signal uppercase tracking-wider block mb-1">
-                        Architectural Decision:
-                      </span>
-                      <p className="text-text-primary-v4 bg-ink-surface-2 p-3 rounded-xl border border-hairline font-mono">
-                        {adr.decision}
-                      </p>
-                    </div>
+const vh = new VaultHost({
+  apiKey: process.env.VAULTHOST_API_KEY,
+  baseUrl: 'https://www.elsxglobal.com',
+});
 
-                    <div>
-                      <span className="font-mono text-text-muted-v4 uppercase tracking-wider block mb-1">
-                        Consequences & Guarantees:
-                      </span>
-                      <p className="text-text-secondary-v4">{adr.consequences}</p>
-                    </div>
-                  </div>
+await vh.analytics.ingest(process.env.VAULTANALYTICS_WRITE_KEY!, [
+  { event_name: 'pageview', path: '/', visitor_id: 'anon-1' },
+]);`}
+            </pre>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <PanelCard className="space-y-3">
+                <Download className="w-6 h-6 text-signal" />
+                <h3 className="text-base font-bold text-text-primary-v4">Download, then install</h3>
+                <p className="text-xs text-text-secondary-v4 leading-relaxed">
+                  GET /api/downloads/sdk-typescript returns vaulthost-sdk-typescript.zip. The
+                  archive includes compiled JS, types, source, INSTALL.md, and a quickstart.
+                  GET /api/downloads/openapi returns the same catalog as GET /api/openapi.
+                </p>
+              </PanelCard>
+              <PanelCard className="space-y-3">
+                <Terminal className="w-6 h-6 text-cyan-400" />
+                <h3 className="text-base font-bold text-text-primary-v4">One published language</h3>
+                <p className="text-xs text-text-secondary-v4 leading-relaxed">
+                  TypeScript is the published client. Other language kits are not shipped. The
+                  knowledge-base quickstart is /vaulthost/kb/typescript-sdk-quickstart/.
+                </p>
+              </PanelCard>
+              <PanelCard className="space-y-3">
+                <ShieldCheck className="w-6 h-6 text-amber-300" />
+                <h3 className="text-base font-bold text-text-primary-v4">No live worker fleet</h3>
+                <p className="text-xs text-text-secondary-v4 leading-relaxed">
+                  workers-starter inventory lives on /portal/cloud/workers/. Runtime status is
+                  reported on that desk. This manual does not sell a worldwide isolate deploy from
+                  the SDK.
+                </p>
+              </PanelCard>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">
+              Public HTTP notes with shipped limits
+            </h2>
+            <p className="text-sm text-text-secondary-v4 leading-relaxed">
+              /docs/api/ lists public endpoints. This page names the hashed-key paths a developer
+              can actually call, plus the catalog. Signed-in cloud desks stay on /api/cloud/* after
+              getUser(). Default fulfillment is staff-managed until a node adapter is assigned.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {HTTP_PATHS.map((item) => (
+                <PanelCard key={item.title} className="space-y-3">
+                  <h3 className="text-base font-bold text-text-primary-v4 font-mono">{item.title}</h3>
+                  <p className="text-xs text-text-secondary-v4 leading-relaxed">{item.detail}</p>
                 </PanelCard>
-                </div>
               ))}
             </div>
-          )}
+          </div>
 
-          {/* TAB 2: PQC */}
-          {activeTab === 'pqc' && (
-            <PanelCard className="space-y-6">
-              <div className="space-y-2">
-                <h3 className="text-xl font-bold text-text-primary-v4 flex items-center gap-2 font-mono">
-                  <Lock className="w-5 h-5 text-signal" />
-                  NIST FIPS 203 & 204 Hybrid Cryptography Architecture
-                </h3>
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">
+              AI Gateway keys after the probe
+            </h2>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <PanelCard className="space-y-3">
+                <KeyRound className="w-6 h-6 text-signal" />
+                <h3 className="text-base font-bold text-text-primary-v4">Mint on the paid desk</h3>
                 <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                  VaultHost incorporates quantum-resistant algorithms into transport, node attestation, and data-at-rest encryption.
+                  Checkout ai-gateway-starter or ai-gateway-pro in INR plus GST. Open {AI_PORTAL_PATH}/.
+                  Keys use the {AI_KEY_PREFIX} prefix. You may keep up to {MAX_AI_KEYS} keys. The
+                  secret is shown once. Later lists show a prefix only.
                 </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-                <div className="p-4 rounded-xl bg-ink-surface-2 border border-hairline space-y-2">
-                  <span className="text-signal uppercase font-bold block">Key Encapsulation (KEM)</span>
-                  <div className="text-text-primary-v4 font-semibold">X25519 + ML-KEM-768</div>
-                  <p className="text-text-muted-v4">
-                    Combines elliptic curve Diffie-Hellman with lattice-based Module Learning with Errors. Shared secret is derived using HKDF-SHA256 from both ciphertexts.
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-xl bg-ink-surface-2 border border-hairline space-y-2">
-                  <span className="text-cyan-400 uppercase font-bold block">Digital Signatures (DSA)</span>
-                  <div className="text-text-primary-v4 font-semibold">Ed25519 + ML-DSA-65</div>
-                  <p className="text-text-muted-v4">
-                    Dual signature standard ensuring that all node attestations, audit ledger links, and worker bundles are signed by both Edwards curve and lattice signatures.
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-ink-surface border border-hairline space-y-2">
-                <span className="text-xs font-mono uppercase text-text-muted-v4">Node Hardware Attestation</span>
-                <p className="text-xs text-text-secondary-v4 font-mono">
-                  All edge hypervisors generate signed <code>NodeAttestationReceipt</code> payloads verifying hardware enclave integrity (AMD SEV-SNP / Intel SGX / Nitro Enclaves) with ephemeral PQC public keys.
-                </p>
-              </div>
-            </PanelCard>
-          )}
-
-          {/* TAB 3: MCP Client */}
-          {activeTab === 'mcp_client' && (
-            <PanelCard className="space-y-6">
-              <div className="space-y-2">
-                <h3 className="text-xl font-bold text-text-primary-v4 flex items-center gap-2 font-mono">
-                  <Layers className="w-5 h-5 text-signal" />
-                  VaultHost MCP Client: Delegated OAuth Architecture
-                </h3>
+              </PanelCard>
+              <PanelCard className="space-y-3">
+                <h3 className="text-base font-bold text-text-primary-v4">Completions wait for the probe</h3>
                 <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                  VaultHost does NOT scrape external websites. External SaaS integrations are conducted strictly through Model Context Protocol (MCP) servers using delegated OAuth 2.0 access tokens.
+                  POST {AI_PUBLIC_CHAT_PATH} with the key. An unset or failed gateway probe keeps
+                  completions closed. Session playground send stays on the desk. Assistant notes
+                  live at /docs/ai-agent/.
                 </p>
-              </div>
+              </PanelCard>
+            </div>
+            <pre className="p-4 rounded-2xl bg-ink-surface border border-hairline text-xs font-mono text-cyan-300 overflow-x-auto leading-relaxed">
+{`POST ${AI_PUBLIC_CHAT_PATH}
+Authorization: Bearer <ai_gateway_key>
+Content-Type: application/json
 
-              <div className="p-4 rounded-xl bg-ink-surface-2 border border-hairline space-y-3 font-mono text-xs">
-                <div className="flex items-center justify-between text-text-muted-v4 border-b border-hairline pb-2">
-                  <span>Zero-Scraping Integration Flow</span>
-                  <span className="text-green-400">RFC-Compliant</span>
-                </div>
-                <ol className="list-decimal pl-4 space-y-2 text-text-secondary-v4">
-                  <li>User initiates connection in Portal: grants OAuth consent to third-party SaaS (e.g. GitHub, Datadog).</li>
-                  <li>VaultHost stores encrypted delegation token with explicitly restricted scopes.</li>
-                  <li>When an AI agent or automated pipeline requires external context, it requests the MCP Client.</li>
-                  <li>MCP Client verifies granted OAuth scopes, invokes external JSON-RPC tool, and signs an audit log entry.</li>
-                </ol>
-              </div>
-            </PanelCard>
-          )}
+{ "messages": [{ "role": "user", "content": "Summarize this invoice policy." }] }`}
+            </pre>
+          </div>
 
-          {/* TAB 4: SDK Quickstart */}
-          {activeTab === 'sdk' && (
-            <PanelCard className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-text-primary-v4 font-mono">
-                  TypeScript SDK Integration
-                </h3>
-                <span className="text-xs font-mono text-text-muted-v4">npm i @vaulthost/sdk</span>
-              </div>
-              <pre className="p-4 rounded-xl bg-ink-surface-2 border border-hairline text-xs font-mono text-green-300 overflow-x-auto leading-relaxed">
-                {sdkTsCode}
-              </pre>
-              <div className="pt-2 flex justify-end">
-                <Link
-                  href="/docs/api"
-                  className="v4-btn-primary px-4 py-2.5 rounded-xl text-xs font-mono font-semibold inline-flex items-center gap-2"
-                >
-                  Interactive API Reference &amp; OpenAPI 3.1 <ExternalLink className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </PanelCard>
-          )}
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">
+              Reseller HTTP after staff authorize
+            </h2>
+            <p className="text-sm text-text-secondary-v4 leading-relaxed">
+              Buying reseller-hosting-starter writes a paid service row. Staff still authorize an
+              active reseller before keys can call /api/v1/reseller. Full partner notes, spend
+              caps, and Idempotency-Key rules live at /docs/partner/. Apply at /partners/.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">Questions</h2>
+            <div className="space-y-3">
+              {FAQS.map((item) => (
+                <PanelCard key={item.q} className="space-y-2">
+                  <h3 className="text-sm font-bold text-text-primary-v4">{item.q}</h3>
+                  <p className="text-xs text-text-secondary-v4 leading-relaxed">{item.a}</p>
+                </PanelCard>
+              ))}
+            </div>
+          </div>
+
+          <PanelCard className="space-y-3">
+            <h2 className="text-base font-bold text-text-primary-v4">Limits on this manual</h2>
+            <ul className="space-y-2 text-xs text-text-secondary-v4">
+              <li>The TypeScript pack is downloadable from this origin. A public package registry publish is unpublished.</li>
+              <li>Go, Python, and Terraform kits are unpublished.</li>
+              <li>/docs/api/ is public HTTP notes. Leftover interactive copy is not a live playground with real keys.</li>
+              <li>Worker, CDN, WAF, pages, KV, tunnel, and queue desks are account inventory until an adapter reports runtime.</li>
+              <li>AI completions need a paid plan, a minted key, and a successful gateway probe.</li>
+              <li>Reseller keys work after staff authorize. Checkout stays on VaultHost.</li>
+              <li>This page does not publish an external integration client, a scrape policy, or a delegated third-party login flow.</li>
+              <li>Passwords, keys, and internal hostnames stay off this page.</li>
+              <li>ISO 27001-aligned is the compliance phrase used here. A facility certification is not claimed.</li>
+              <li>Payments use PCI-DSS compliant payment processing via Razorpay.</li>
+            </ul>
+          </PanelCard>
+
+          <div className="flex flex-wrap gap-4">
+            <Link href="/docs/api/" className="inline-flex items-center gap-2 text-sm text-signal">
+              API notes <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/docs/partner/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Partner HTTP notes <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/docs/ai-agent/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Assistant and AI Gateway notes <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/vaulthost/kb/typescript-sdk-quickstart/" className="inline-flex items-center gap-2 text-sm text-signal">
+              TypeScript quickstart <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/manuals/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Manuals <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/contact/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Contact <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <p className="text-sm text-text-muted-v4">
+            Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary} ·{' '}
+            {CONTACT.phone.secondary}
+          </p>
         </div>
       </section>
     </div>

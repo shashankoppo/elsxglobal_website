@@ -43,9 +43,9 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '5 min',
     difficulty: 'Beginner',
     excerpt:
-      'Use the VaultHost TypeScript SDK and the public OpenAPI manual. Other language kits are not published yet.',
+      'Download the TypeScript pack from this origin, read GET /api/openapi, and follow /docs/developer/. Other language kits are not published yet.',
     tags: ['SDK', 'OpenAPI', 'TypeScript'],
-    date: 'Dec 16, 2026',
+    date: 'Dec 24, 2026',
   },
   {
     slug: 'admin-service-power-ops',

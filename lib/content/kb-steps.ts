@@ -36,13 +36,13 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
   },
   {
     slug: 'typescript-sdk-quickstart',
-    problem: 'Developers need a typed client without vapor Go/Python/Terraform claims.',
+    problem: 'Developers need the published TypeScript client and the HTTP paths that actually ship.',
     steps: [
-      'Read packages/sdk/README.md and GET /api/openapi for the live path list.',
-      'In this monorepo import { VaultHost } from "@/lib/sdk" (or @vaulthost/sdk after npm publish).',
-      'Construct with apiKey + baseUrl pointing at https://www.elsxglobal.com.',
-      'Call domain modules (dns, compute, analytics). Use Idempotency-Key on reseller mutations.',
-      'Run node tools/openapi-sdk-check.mjs in CI so SDK endpoints cannot drift from OpenAPI.',
+      'Open /docs/developer/. Download GET /api/downloads/sdk-typescript and unzip the pack. The client is not published on a public package registry.',
+      'Read GET /api/openapi and /docs/api/ for the public path list. Secrets stay off those notes.',
+      'Construct VaultHost with baseUrl https://www.elsxglobal.com. Keep service-role keys out of browser bundles.',
+      'Ingest analytics with the site write key. AI chat uses a vh_ai_ key after the gateway probe is operational. Reseller mutations use /docs/partner/ after staff authorize.',
+      'Cloud desks confirm a signed-in user. Other language kits are not published. Worker inventory is not a live isolate fleet.',
     ],
   },
   {

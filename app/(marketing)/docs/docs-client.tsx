@@ -40,14 +40,14 @@ const GROUPS: DocGroup[] = [
   {
     id: 'developer',
     heading: 'Developer and API notes',
-    lead: 'These pages are public notes for the TypeScript client and HTTP routes that exist. Leftover architecture copy on child pages is not a live fleet, a complete downloadable playground, or a published multi-language kit.',
+    lead: 'These pages are public notes for the TypeScript client and HTTP routes that exist. They list shipped limits. They are not a live fleet, a complete downloadable playground, or a published multi-language kit.',
     cards: [
       {
         title: 'Developer notes and the TypeScript client',
         audience: 'Developer',
         badge: 'TypeScript client',
         covers:
-          'Architecture notes and the published TypeScript client path. Other language kits are not published yet. Treat leftover architecture copy as notes until those child pages match shipped desks.',
+          'Downloadable TypeScript client, public HTTP notes with shipped limits, AI Gateway keys after a live probe, and reseller HTTP after staff authorize. Other language kits are not published yet.',
         href: '/docs/developer/',
         linkLabel: 'Developer docs',
       },

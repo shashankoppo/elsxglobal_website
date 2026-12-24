@@ -1144,10 +1144,13 @@ export const DOCS_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/docs/developer',
-    'Developer Manual — SDK, MCP, and ADRs',
-    'Developer notes for the VaultHost API, client libraries, and architecture decisions.',
+    'Developer Manual — TypeScript client and HTTP notes',
+    'Public developer notes for the downloadable TypeScript pack, GET /api/openapi, AI Gateway keys after a live probe, and reseller HTTP after staff authorize. Other language kits are not published.',
     'knowledge',
-    { keywords: ['VaultHost SDK', 'developer manual', 'MCP client'], related: ['/docs', '/docs/api', '/manuals'] }
+    {
+      keywords: ['VaultHost TypeScript SDK', 'developer manual', 'public HTTP notes'],
+      related: ['/docs', '/docs/api', '/docs/partner', '/manuals'],
+    }
   ),
   seoExisting(
     '/docs/partner',

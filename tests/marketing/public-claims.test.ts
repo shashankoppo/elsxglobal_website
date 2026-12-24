@@ -1836,6 +1836,43 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-steps.ts')).toMatch(/\/docs\/partner/);
   });
 
+  it('describes /docs/developer as the TypeScript client and shipped HTTP notes', () => {
+    const source = read('app/(marketing)/docs/developer/page.tsx');
+    expect(source).toMatch(/TypeScript client and HTTP notes/);
+    expect(source).toMatch(/\/api\/downloads\/sdk-typescript/);
+    expect(source).toMatch(/GET \/api\/openapi/);
+    expect(source).toMatch(/\/api\/v1\/ai\/chat\/completions/);
+    expect(source).toMatch(/\/api\/v1\/analytics\/ingest/);
+    expect(source).toMatch(/\/api\/v1\/reseller/);
+    expect(source).toMatch(/staff authorize/i);
+    expect(source).toMatch(/live probe|gateway probe/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/getUser\(\)/);
+    expect(source).toMatch(/app_metadata/);
+    expect(source).toMatch(/ISO 27001-aligned/);
+    expect(source).toMatch(/PCI-DSS compliant payment processing via Razorpay/);
+    expect(source).toMatch(/workers-starter/);
+    expect(source).not.toMatch(/Zero-Scrape/);
+    expect(source).not.toMatch(/zero-scrap/i);
+    expect(source).not.toMatch(/OAuth/);
+    expect(source).not.toMatch(/Model Context Protocol/);
+    expect(source).not.toMatch(/\bMCP\b/);
+    expect(source).not.toMatch(/npm i @vaulthost\/sdk/);
+    expect(source).not.toMatch(/deployWorker/);
+    expect(source).not.toMatch(/ML-KEM/);
+    expect(source).not.toMatch(/FedRAMP/);
+    expect(source).not.toMatch(/GitHub/);
+    expect(source).not.toMatch(/Datadog/);
+    expect(source).not.toMatch(/Slack/);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/ISO 27001 Certified/);
+    expect(read('app/(marketing)/docs/developer/layout.tsx')).toMatch(/metadataForServicePath\('\/docs\/developer'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Developer Manual — TypeScript client and HTTP notes/);
+    expect(read('public/llms.txt')).toMatch(/\/docs\/developer describes the downloadable TypeScript pack/i);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/\/docs\/developer/);
+    expect(read('app/(marketing)/docs/docs-client.tsx')).toMatch(/Downloadable TypeScript client/);
+  });
+
   it('keeps nav, home tiles, and footer chrome aligned with shipped desks', () => {
     const nav = read('lib/nav-config.ts');
     const home = read('app/(marketing)/home-client.tsx');

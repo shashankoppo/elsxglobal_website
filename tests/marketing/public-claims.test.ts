@@ -23,6 +23,8 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/cdn/page.tsx',
   'app/(vaulthost)/vaulthost/waf/page.tsx',
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
+  'app/(vaulthost)/vaulthost/load-balancer/page.tsx',
+  'app/(vaulthost)/vaulthost/bot-management/page.tsx',
   'app/(vaulthost)/vaulthost/data-centers/page.tsx',
   'app/(vaulthost)/vaulthost/addons/page.tsx',
   'app/(vaulthost)/vaulthost/addons/object-storage/page.tsx',
@@ -493,6 +495,43 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/No bot SKU; WAF policy inventory/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/bot-management-waf-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/bot-management/);
+  });
+
+  it('describes Load Balancer as hosting and CDN inventory, not a live traffic plane', () => {
+    const source = read('app/(vaulthost)/vaulthost/load-balancer/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/cdn-starter/);
+    expect(source).toMatch(/cdn-pro/);
+    expect(source).toMatch(/vps-standard/);
+    expect(source).toMatch(/tunnel-starter/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/cloud\/cdn/);
+    expect(source).toMatch(/\/api\/cloud\/cdn/);
+    expect(source).toMatch(/\/vaulthost\/cdn/);
+    expect(source).toMatch(/MAX_POLICY_ROWS/);
+    expect(source).toMatch(/MAX_ORIGIN_URL/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/no Load Balancer catalog SKU|No Load Balancer catalog SKU/i);
+    expect(source).not.toMatch(/<1s/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/₹499/);
+    expect(source).not.toMatch(/₹1,999/);
+    expect(source).not.toMatch(/Geo-Steering/i);
+    expect(source).not.toMatch(/Global Scale/i);
+    expect(source).not.toMatch(/Create a load balancer/i);
+    expect(source).not.toMatch(/L4 \+ L7/);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no balancer SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/load-balancer has no Load Balancer catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No LB SKU; hosting and CDN inventory/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/load-balancer-cdn-and-hosting-inventory/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/load-balancer/);
   });
 
 

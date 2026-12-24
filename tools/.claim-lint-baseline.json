@@ -1539,24 +1539,6 @@
       "category": "plus_count"
     },
     {
-      "file": "app/(vaulthost)/vaulthost/load-balancer/page.tsx",
-      "line": 107,
-      "value": "₹0",
-      "category": "currency"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/load-balancer/page.tsx",
-      "line": 121,
-      "value": "₹499",
-      "category": "currency"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/load-balancer/page.tsx",
-      "line": 134,
-      "value": "₹1,999",
-      "category": "currency"
-    },
-    {
       "file": "app/(vaulthost)/vaulthost/managed-databases/page.tsx",
       "line": 37,
       "value": "99.999%",

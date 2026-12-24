@@ -560,7 +560,16 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     secondaryCta: { href: '/vaulthost/status/', label: 'Platform status' },
     related: ['/vaulthost/waf', '/vaulthost/security', '/vaulthost/kb'],
   }),
-  seoExisting('/vaulthost/load-balancer', 'Load Balancer', 'Traffic distribution in front of VaultHost workloads.', 'network'),
+  seoExisting(
+    '/vaulthost/load-balancer',
+    'Load Balancer — no balancer SKU; hosting and CDN inventory',
+    'VaultHost has no Load Balancer catalog SKU, no signed-in balancer desk, no origin-pool API, and no live global L4 or L7 plane. CDN plans store one origin URL and cache TTL. Hosting SKUs deliver credentials. This website’s reverse proxy keeps the control plane reachable. Staff hours are retainers.',
+    'network',
+    {
+      keywords: ['VaultHost Load Balancer', 'no balancer SKU', 'CDN origin inventory', 'hosting credentials'],
+      related: ['/vaulthost/cdn', '/vaulthost/vps', '/vaulthost/dns', '/vaulthost/retainers'],
+    }
+  ),
   seoExisting(
     '/vaulthost/bot-management',
     'Bot Management — no bot SKU; WAF policy inventory',

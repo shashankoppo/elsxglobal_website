@@ -103,7 +103,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'VaultWAF', href: '/vaulthost/waf', desc: 'Application firewall', icon: ShieldCheck },
         { label: 'DNS', href: '/vaulthost/dns', desc: 'Authoritative DNS zones', icon: Network },
         { label: 'DDoS Protection', href: '/vaulthost/ddos', desc: 'Incident tickets, no published capacity', icon: ShieldCheck },
-        { label: 'Load Balancer', href: '/vaulthost/load-balancer', desc: 'Traffic in front of workloads', icon: Network },
+        { label: 'Load Balancer', href: '/vaulthost/load-balancer', desc: 'No LB SKU; hosting and CDN inventory', icon: Network },
         { label: 'Tunnel', href: '/vaulthost/tunnel', desc: 'Secure ingress, no ports', icon: Lock },
         { label: 'Bot Management', href: '/vaulthost/bot-management', desc: 'No bot SKU; WAF policy inventory', icon: Bot },
         { label: 'Zero Trust', href: '/vaulthost/zero-trust', desc: 'Access patterns for customers', icon: ShieldCheck },

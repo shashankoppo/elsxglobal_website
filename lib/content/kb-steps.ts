@@ -293,6 +293,20 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'load-balancer-cdn-and-hosting-inventory',
+    problem: 'A public Load Balancer page used to promise geographic steering, automatic failover, L4 and L7 protocol support, and invented balancer pricing. The shipped path is hosting after credentials, CDN policy inventory with one origin URL, tunnel and DNS records, and quoted staff retainers.',
+    steps: [
+      'Confirm there is no Load Balancer plan id in the registry. Do not check out a balancer SKU that is not published.',
+      'If you need a server, buy a hosting plan such as vps-standard at checkout. Checkout is INR plus GST. Staff deliver credentials until a node adapter is assigned.',
+      'If you need cache policy records, buy plan id cdn-starter or cdn-pro and open /portal/cloud/cdn. Save one origin URL, optional domain, and TTL. Read adapter status on the desk. Stored TTL is not a live global CDN and not a health-checked origin pool.',
+      'Tunnel inventory on /portal/cloud/tunnels maps one local target after ingress and a connector. VaultDNS stores zones and records. Neither desk publishes multi-backend failover.',
+      'There is no /portal/cloud/load-balancer desk, no origin-pool API, and no public balancer hostname.',
+      'This website’s reverse proxy and API gateway keep the control plane reachable. That is operator protection for this deployment, not a customer Load Balancer product.',
+      'If a paid service is slow or unreachable, open Portal → Support with the service id, hostname, start time, and what you observed.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not open a Load Balancer desk.',
+    ],
+  },
+  {
     slug: 'open-ai-gateway-desk',
     problem: 'A public AI Pipelines page used to promise a visual builder. The shipped path is the AI Gateway desk: keys, a live probe, and a playground that stays closed until that probe succeeds.',
     steps: [

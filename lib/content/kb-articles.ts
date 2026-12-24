@@ -277,6 +277,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'load-balancer-cdn-and-hosting-inventory',
+    title: 'Load Balancer maps to hosting and CDN inventory. There is no balancer SKU',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no Load Balancer catalog SKU, no origin-pool desk, and no live global L4 or L7 plane. Buy a hosting plan for a server, or store one origin URL on the signed-in CDN desk. Staff hours are retainers.',
+    tags: ['Load Balancer', 'CDN', 'Hosting', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'open-ai-gateway-desk',
     title: 'Open the AI Gateway desk. There is no pipeline SKU',
     category: 'ai-gateway',

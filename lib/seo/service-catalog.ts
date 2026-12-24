@@ -433,7 +433,16 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     'data',
     { keywords: ['managed PostgreSQL India', 'managed MySQL INR', 'VaultHost managed database'] }
   ),
-  seoExisting('/vaulthost/managed-supabase', 'VaultBase', 'Managed Postgres and auth via VaultBase.', 'data'),
+  seoExisting(
+    '/vaulthost/managed-supabase',
+    'VaultBase — no VaultBase SKU; managed-db inventory',
+    'VaultHost has no VaultBase catalog SKU, no signed-in VaultBase desk, and no live customer backend of Postgres, auth, realtime, storage, and functions. Paid db-starter, db-pro, and db-enterprise plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501. The desk does not return the password. Staff hours are retainers.',
+    'data',
+    {
+      keywords: ['VaultHost VaultBase', 'no VaultBase SKU', 'managed database inventory', 'PostgreSQL MySQL India'],
+      related: ['/vaulthost/managed-databases', '/vaulthost/database', '/vaulthost/retainers', '/vaulthost/storage'],
+    }
+  ),
   seoExisting(
     '/vaulthost/vectorize',
     'Vectorize — no vector SKU; AI Gateway and managed-db inventory',

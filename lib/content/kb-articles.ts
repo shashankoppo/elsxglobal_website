@@ -299,6 +299,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'vaultbase-no-baas-sku',
+    title: 'VaultBase maps to managed-db inventory. There is no VaultBase SKU',
+    category: 'storage',
+    categoryLabel: 'Storage',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no VaultBase catalog SKU, no signed-in VaultBase desk, and no live customer backend of Postgres, auth, realtime, storage, and functions. Buy a managed-database plan for PostgreSQL or MySQL inventory. The query runner returns 501. The desk does not return the password. Staff hours are retainers.',
+    tags: ['VaultBase', 'Managed DB', 'Portal', 'INR GST'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'vectorize-no-vector-sku',
     title: 'Vectorize maps to AI Gateway chat and managed-db inventory. There is no vector SKU',
     category: 'ai-gateway',

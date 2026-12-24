@@ -1,367 +1,545 @@
-'use client';
-
-import React from 'react';
 import Link from 'next/link';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import {
-  Database,
-  KeyRound,
-  Zap,
-  HardDrive,
-  Code2,
-  ShieldCheck,
-  Check,
-  Server,
   ArrowRight,
-  Layers,
-  Cpu,
-  Clock,
-  Sparkles,
+  Check,
+  Database,
+  Headphones,
+  KeyRound,
+  MessageSquare,
+  Ticket,
 } from 'lucide-react';
+import { CONTACT } from '@/lib/contact';
+import { listOffices } from '@/lib/locations/registry';
+import {
+  DATABASE_ENGINES,
+  DATABASE_REGIONS,
+  QUERY_RUNNER_ABSENT,
+} from '@/lib/managed-db/inventory';
+import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+
+const DB_PLANS = getActivePlans('managed_db');
+const SUPPORT_STARTER = getPlan('retainer-support-starter');
+const SUPPORT_PRO = getPlan('retainer-support-pro');
+const DEVOPS_PLAN = getPlan('retainer-devops');
+const OFFICES = listOffices();
+const RETAINERS = [SUPPORT_STARTER, SUPPORT_PRO, DEVOPS_PLAN].filter(
+  (plan): plan is NonNullable<typeof plan> => Boolean(plan)
+);
+const DB_PORTAL_PATH = '/portal/cloud/database';
+const DB_API_PATH = '/api/cloud/managed-db';
+const VAULTBASE_PATH = '/vaulthost/managed-supabase';
+
+const SHIPPED_PATHS = [
+  {
+    title: 'No VaultBase catalog SKU',
+    detail:
+      'The plan registry has no VaultBase category and no VaultBase plan id. Checkout rejects ids that are not in the registry. This landing does not invent a free developer pack, a production tier, or a business cluster price.',
+  },
+  {
+    title: 'No signed-in VaultBase desk',
+    detail: `The cloud hub lists storage, managed databases, DNS, KV, workers, pages, queues, tunnels, containers, CDN policy, WAF policy, and the AI Gateway. There is no ${VAULTBASE_PATH} portal desk, no project console, and no customer backend-as-a-service API.`,
+  },
+  {
+    title: 'Managed database inventory waits for a host',
+    detail: `Paid db-starter, db-pro, and db-enterprise SKUs create PostgreSQL 17 or MySQL 8 inventory on ${DB_PORTAL_PATH}. Host and connection fields appear only after they are recorded. A recorded host is not a customer auth, realtime, storage, or functions stack.`,
+  },
+  {
+    title: 'The query runner is not attached',
+    detail: `${QUERY_RUNNER_ABSENT.title}. SQL from the managed-database desk is not executed. The query action returns 501. That response is not a schema browser and not a live query console.`,
+  },
+  {
+    title: 'The password is not returned by the desk',
+    detail:
+      'Host, port, database name, and username appear only after a host is recorded. The desk does not return the password. Staff inventory lists also omit passwords. Customer credentials appear only after they are delivered to the owning signed-in session.',
+  },
+  {
+    title: 'This website’s own account store is not a customer product',
+    detail:
+      'This deployment keeps an account database inventory for its own records and for signed-in hosting. That control-plane store is not sold as a customer backend, not sold as operated auth-as-a-service, and not sold as a functions fleet.',
+  },
+  {
+    title: 'Support is a ticket, not a project provisioner',
+    detail:
+      'Portal support opens a staff thread. A ticket is not a VaultBase project, not a realtime channel, and not a published connection count.',
+  },
+  {
+    title: 'Custom backend work is a retainer',
+    detail:
+      'If you need staff to design database inventory or application hosting around your product, buy a support or DevOps retainer. Retainer hours do not open a VaultBase desk and do not attach a live customer backend plane.',
+  },
+];
+
+const DB_FACTS = [
+  {
+    title: 'Request inventory after you pay',
+    detail: `Open ${DB_PORTAL_PATH} after a managed-database plan. Name the instance, choose PostgreSQL 17 or MySQL 8, and pick an inventory region label. Status stays pending until a host is recorded.`,
+  },
+  {
+    title: 'Connection fields after assignment',
+    detail:
+      'Host, port, database name, and username appear only after a host is recorded. The desk does not return the password. An unpublished host is not a connection string.',
+  },
+  {
+    title: 'SQL from the desk is not executed',
+    detail: `SQL from this desk is not executed. ${DB_API_PATH} returns 501 for query, run_query, and execute_sql. There is no live query console on this server.`,
+  },
+  {
+    title: 'Catalog sizes are labels',
+    detail:
+      'vCPU, RAM, and storage figures on the managed-database SKUs are catalog labels. They are not a published connection ceiling, not a replica fleet, and not a backup browser.',
+  },
+];
+
+const NOT_SHIPPED = [
+  {
+    title: 'No customer auth-as-a-service',
+    detail:
+      'Portal sign-in is for this VaultHost account. There is no customer user-directory product, no OAuth provider pack for your application, and no published monthly active user allowance on this landing.',
+  },
+  {
+    title: 'No customer realtime plane',
+    detail:
+      'There is no signed-in realtime desk, no published WebSocket hostname for customer apps, and no presence or broadcast product on this landing.',
+  },
+  {
+    title: 'No VaultBase storage stack',
+    detail:
+      'Account file storage is a separate inventory desk. Saving a database row does not create a customer object store, a public CDN, or a media transform pipeline.',
+  },
+  {
+    title: 'No customer functions runtime',
+    detail:
+      'There is no VaultBase functions SKU, no customer Deno or TypeScript isolate fleet, and no published cold-start time on this landing.',
+  },
+];
+
+const FAQS = [
+  {
+    question: 'Is there a VaultBase SKU I can buy?',
+    answer:
+      'No. The plan registry has no VaultBase category and no VaultBase plan id. This landing does not sell a free developer pack, a production tier, or a business cluster. Checkout rejects ids that are not published.',
+  },
+  {
+    question: 'Can I create a VaultBase project in the portal today?',
+    answer: `No. There is no signed-in VaultBase desk and no project console. Saving a managed-database inventory row does not create a customer backend stack. The shipped desk is ${DB_PORTAL_PATH}.`,
+  },
+  {
+    question: 'Does VaultHost sell operated Postgres, auth, realtime, storage, and functions as one product?',
+    answer:
+      'No. This landing does not sell that bundle. Paid managed-database plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. Auth for your own application, realtime for your own clients, and a functions fleet are not catalog products here.',
+  },
+  {
+    question: 'Does a managed database include vector search or extra extensions as a product?',
+    answer:
+      'No. db-starter, db-pro, and db-enterprise sell PostgreSQL 17 or MySQL 8 inventory. Host fields appear after assignment. The query runner returns 501. This landing does not publish a vector extension, a retrieval product, or a compiled extension pack.',
+  },
+  {
+    question: 'When do I get a host, login, and password?',
+    answer:
+      'Host, port, database name, and username appear on the signed-in desk only after a host is recorded. The desk does not return the password. Credentials appear only after they are delivered to the owning session. This public page never prints a password.',
+  },
+  {
+    question: 'Is there a published connection count, latency, or uptime for a customer backend?',
+    answer:
+      'No. This landing does not publish a connection ceiling, a millisecond query time, a cold-start figure, a restore window, or an uptime percentage for a customer backend. Those figures are not in the claims registry as VaultBase measurements.',
+  },
+  {
+    question: 'What do the adjacent managed-database plans cost?',
+    answer: DB_PLANS.length
+      ? DB_PLANS.map(
+          (plan) =>
+            `${plan.name} (${plan.id}) is ${paiseToRupees(plan.price_monthly_paise)} per month`
+        ).join('. ') +
+        '. GST is extra at checkout. Those SKUs sell database inventory. They are not a VaultBase product.'
+      : 'Managed-database prices come from the plan registry. GST extra. They are not a VaultBase SKU.',
+  },
+  {
+    question: 'Can staff design a backend for us?',
+    answer: DEVOPS_PLAN
+      ? `${DEVOPS_PLAN.name} (${DEVOPS_PLAN.id}) is a monthly engineering retainer. Catalog bullets describe staff hours. Buying the retainer does not open a VaultBase desk or a live customer backend plane.`
+      : 'Staff hours are a quoted retainer. They do not open a VaultBase desk.',
+  },
+  {
+    question: 'How do I ask for backend work that is not in the catalog?',
+    answer: `Use the contact page, ${CONTACT.email.sales}, or ${CONTACT.phone.primary}. A quoted setup is scoped by sales. It is not a catalog SKU until it is added to the plan registry.`,
+  },
+];
 
 export default function ManagedSupabasePage() {
   return (
-    <div className="v4-page bg-ink min-h-screen text-text-primary-v4">
+    <div className="v4-page bg-ink min-h-screen pb-24">
       <PageHeroV4
         eyebrow="VaultBase"
         title={
           <>
-            Vault<span className="text-signal">Base</span> — Postgres + Auth + Realtime
+            No VaultBase SKU.{' '}
+            <span className="text-signal">Managed-db inventory is the shipped path.</span>
           </>
         }
-        description="VaultBase is the VaultHost backend: Postgres, auth, realtime, storage, and functions, operated for you with INR billing."
-      />
+        description="VaultHost does not sell a VaultBase catalog product and does not run a live customer backend of Postgres, auth, realtime, storage, and functions. Paid managed-database plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501. The desk does not return the password. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+      >
+        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
+          <Link
+            href={`${DB_PORTAL_PATH}/`}
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
+          >
+            Open the database desk <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/vaulthost/managed-databases/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
+          >
+            Managed DB landing
+          </Link>
+        </div>
+      </PageHeroV4>
 
-      {/* 1. Stats Bar */}
-      <div className="v4-section-sm border-y border-hairline bg-ink-surface">
+      <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
             <div>
-              <div className="text-3xl font-bold text-signal mb-1">Postgres 16</div>
-              <div className="text-sm text-text-muted-v4">Latest Engine + pgvector</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">0 SKU</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">VaultBase plans in the registry</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-signal mb-1">Realtime</div>
-              <div className="text-sm text-text-muted-v4">WebSocket Subscriptions</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Host</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Managed DB fields after assignment</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-signal mb-1">RLS Native</div>
-              <div className="text-sm text-text-muted-v4">Row Level Security</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">501</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Query runner is not attached</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-signal mb-1">Edge Functions</div>
-              <div className="text-sm text-text-muted-v4">Deno + Sub-10ms Cold Starts</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 2. What's Included Grid (6 PanelCards) */}
-      <section className="v4-section">
+      <div className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <div className="text-center mb-16">
-              <h2 className="v4-display text-text-primary-v4 mb-4">Complete VaultBase stack, zero DevOps</h2>
-              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-lg">
-                Every component is configured, secured, and scaled automatically on dedicated Indian infrastructure.
+            <div className="text-center mb-12 sm:mb-16">
+              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">
+                What ships for VaultBase today
+              </h2>
+              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">
+                There is no signed-in VaultBase desk, no VaultBase SKU, and no published customer
+                backend hostname. This landing maps the paths that do exist: managed-database
+                inventory, a 501 query runner, portal support, and quoted retainers.
               </p>
             </div>
           </ScrollReveal>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <ScrollReveal delay={0.05}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Database className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Postgres DB</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Full relational engine with connection pooling via PgBouncer. Automatic indexing, vacuuming, and replication.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
+            {SHIPPED_PATHS.map((item, index) => (
+              <ScrollReveal key={item.title} delay={index * 0.05}>
+                <PanelCard className="v4-panel h-full flex flex-col p-6">
+                  {index === 0 ? <Database className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 1 ? <Database className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 2 ? <Database className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 3 ? <Database className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 4 ? <KeyRound className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 5 ? <Database className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 6 ? <Ticket className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 7 ? <Headphones className="w-8 h-8 text-signal mb-4" /> : null}
+                  <h3 className="text-xl font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                  <p className="text-text-secondary-v4">{item.detail}</p>
+                </PanelCard>
+              </ScrollReveal>
+            ))}
+          </div>
+        </div>
+      </div>
 
-            <ScrollReveal delay={0.1}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <KeyRound className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Auth &amp; User Management</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  OAuth with Google, GitHub, Apple, and SMS OTP providers. Magic links, JWT authentication, and built-in RLS integration.
-                </p>
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Adjacent managed-database desk: request, host, and 501
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Sign in and open {DB_PORTAL_PATH}. Inventory uses GET and POST {DB_API_PATH}. That is the
+              shipped database path. It is not VaultBase.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+            {DB_FACTS.map((item) => (
+              <PanelCard key={item.title} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.detail}</p>
               </PanelCard>
-            </ScrollReveal>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
+              <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
+                <li>Confirm there is no VaultBase plan id. Do not check out a VaultBase SKU that is not published.</li>
+                <li>If you need a database record, buy db-starter, db-pro, or db-enterprise and open the database desk.</li>
+                <li>Name the instance, choose PostgreSQL 17 or MySQL 8, and wait for a recorded host.</li>
+                <li>Copy host, port, database name, and username from the signed-in desk after assignment. The desk does not print the password.</li>
+                <li>Do not send SQL from the managed-database desk. The query runner returns 501.</li>
+                <li>If you need staff hours, ask sales about a support or DevOps retainer.</li>
+              </ol>
+              <Link href={`${DB_PORTAL_PATH}/`} className="text-sm text-signal inline-flex items-center gap-1 mt-4">
+                Open the database desk <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </PanelCard>
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Engines and inventory labels</h3>
+              <ul className="space-y-3 text-sm text-text-secondary-v4">
+                {DATABASE_ENGINES.map((engine) => (
+                  <li key={engine}>
+                    {engine === 'mysql'
+                      ? 'MySQL 8 — default port 3306 after a host is recorded.'
+                      : 'PostgreSQL 17 — default port 5432 after a host is recorded.'}
+                  </li>
+                ))}
+                {DATABASE_REGIONS.map((region) => (
+                  <li key={region.id}>
+                    <span className="font-mono text-text-primary-v4">{region.id}</span> — {region.label}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-text-secondary-v4 leading-relaxed mt-4">
+                Published offices: {OFFICES.map((office) => office.city).join(', ')}. Those cities are
+                office records. Region names on a database request are inventory labels. This landing
+                does not claim a VaultBase datacenter.
+              </p>
+              <Link href="/vaulthost/managed-databases/" className="text-sm text-signal inline-flex items-center gap-1 mt-4">
+                Managed DB landing <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </PanelCard>
+          </div>
+        </div>
+      </div>
 
-            <ScrollReveal delay={0.15}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Zap className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Realtime Subscriptions</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Listen to PostgreSQL database changes over WebSockets. Broadcast presence and state changes to millions of clients.
-                </p>
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              What this bookmark does not sell
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              A public VaultBase page used to promise a complete customer backend. Those surfaces are
+              not catalog products on this deployment.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {NOT_SHIPPED.map((item) => (
+              <PanelCard key={item.title} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.detail}</p>
               </PanelCard>
-            </ScrollReveal>
+            ))}
+          </div>
+        </div>
+      </div>
 
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Adjacent catalog rows from the registry
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Prices are read from the plan registry. GST is extra at checkout. These SKUs are not a
+              VaultBase product. They sell managed-database inventory or staff hours.
+            </p>
+          </ScrollReveal>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-12">
+            {DB_PLANS.map((plan) => (
+              <PanelCard key={plan.id} className="v4-panel p-6 sm:p-8">
+                <p className="text-xs uppercase tracking-wider text-signal font-mono">
+                  plan id {plan.id} · {plan.maturity ?? 'ga'} · adjacent database inventory
+                </p>
+                <h3 className="text-2xl font-semibold text-text-primary-v4 mt-2">{plan.name}</h3>
+                <p className="text-sm text-text-secondary-v4 mt-2">{plan.short_description}</p>
+                <div className="mt-6 flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-10">
+                  <div>
+                    <div className="text-3xl font-semibold text-text-primary-v4">
+                      {paiseToRupees(plan.price_monthly_paise)}
+                      <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
+                    </div>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                  </div>
+                  <div>
+                    <div className="text-xl font-semibold text-text-primary-v4">
+                      {paiseToRupees(plan.price_annual_paise)}
+                      <span className="text-sm font-normal text-text-muted-v4"> /mo billed annually</span>
+                    </div>
+                    <p className="text-xs text-text-muted-v4 mt-1">Annual cycle from the registry</p>
+                  </div>
+                </div>
+                <ul className="mt-6 space-y-2">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2 text-sm text-text-secondary-v4">
+                      <Check className="h-4 w-4 text-signal mt-0.5 flex-shrink-0" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-text-muted-v4 mt-4">
+                  This SKU is not a VaultBase product. Connection fields appear after a host is recorded.
+                  The query runner is not attached. The desk does not return the password.
+                </p>
+                <div className="mt-8 flex flex-col sm:flex-row gap-3">
+                  <Link
+                    href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
+                  >
+                    Order monthly <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/vaulthost/managed-databases/"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-secondary text-sm font-medium"
+                  >
+                    Managed DB landing
+                  </Link>
+                </div>
+              </PanelCard>
+            ))}
+
+            {RETAINERS.map((plan) => (
+              <PanelCard key={plan.id} className="v4-panel p-6 sm:p-8">
+                <p className="text-xs uppercase tracking-wider text-signal font-mono">
+                  plan id {plan.id} · {plan.maturity ?? 'ga'} · staff retainer
+                </p>
+                <h3 className="text-2xl font-semibold text-text-primary-v4 mt-2">{plan.name}</h3>
+                <p className="text-sm text-text-secondary-v4 mt-2">{plan.short_description}</p>
+                <div className="mt-6">
+                  <div className="text-3xl font-semibold text-text-primary-v4">
+                    {paiseToRupees(plan.price_monthly_paise)}
+                    <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
+                  </div>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                </div>
+                {plan.retainer_hours_monthly ? (
+                  <p className="mt-4 text-sm text-text-secondary-v4">
+                    Catalog hours: {plan.retainer_hours_monthly} engineering hours per month.
+                  </p>
+                ) : null}
+                <p className="text-xs text-text-muted-v4 mt-4">
+                  Retainer hours are staff work. They do not open a VaultBase desk or a live customer
+                  backend plane.
+                </p>
+                <div className="mt-8 flex flex-col sm:flex-row gap-3">
+                  <Link
+                    href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
+                  >
+                    Order monthly <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/vaulthost/retainers/"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-secondary text-sm font-medium"
+                  >
+                    Retainer catalog
+                  </Link>
+                </div>
+              </PanelCard>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Questions before you treat this as a customer backend
+            </h2>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-12">
+            {FAQS.map((item) => (
+              <PanelCard key={item.question} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.question}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.answer}</p>
+              </PanelCard>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+            <ScrollReveal>
+              <div>
+                <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">
+                  Next steps
+                </h2>
+                <ol className="space-y-3 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
+                  <li>Confirm there is no VaultBase SKU on this page. Do not check out a VaultBase id that is not in the registry.</li>
+                  <li>If you need a database record, buy a managed-database plan and wait for a recorded host.</li>
+                  <li>Copy connection fields from the signed-in desk after assignment. Do not expect a password on this public page.</li>
+                  <li>Do not treat the 501 query runner as a live SQL console.</li>
+                  <li>If a paid service has a problem, open portal support with the service id.</li>
+                  <li>Keep {CONTACT.email.support} and the service or ticket id when you write to staff.</li>
+                </ol>
+                <p className="mt-6 text-sm text-text-muted-v4">
+                  Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary} ·{' '}
+                  {CONTACT.phone.secondary}
+                </p>
+                <div className="flex flex-wrap gap-4 mt-6">
+                  <Link href={`${DB_PORTAL_PATH}/`} className="inline-flex items-center gap-2 text-sm text-signal">
+                    Database desk <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/managed-databases/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Managed DB landing <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/database/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Connection and query status <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/storage/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Object storage landing <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/portal/support/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Portal support <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/retainers/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Retainers <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/kb/vaultbase-no-baas-sku/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    How VaultBase maps to managed-db inventory <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/contact/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Contact sales <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+            </ScrollReveal>
             <ScrollReveal delay={0.2}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <HardDrive className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Storage (S3-Compatible)</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Store media on the account file store for this deployment. Image transforms and a public CDN are not claimed here.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-
-            <ScrollReveal delay={0.25}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Code2 className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Edge Functions</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Serverless TypeScript code running close to users with Deno runtime. Integrate Stripe webhooks, AI pipelines, and cron triggers.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-
-            <ScrollReveal delay={0.3}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <ShieldCheck className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Database Backups</h3>
-                <p className="text-text-secondary-v4 text-sm leading-relaxed">
-                  Continuous WAL archiving with Point-in-Time Recovery (PITR). Restore your cluster to any exact second in the last 30 days.
+              <PanelCard className="v4-panel p-6">
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this landing</h3>
+                <ul className="space-y-3 text-sm text-text-secondary-v4">
+                  <li>No VaultBase SKU, free developer pack, or invented production tariff is published.</li>
+                  <li>No signed-in VaultBase desk, project console, or customer backend API.</li>
+                  <li>No customer auth-as-a-service, realtime plane, or functions fleet.</li>
+                  <li>No published connection count, query latency, cold-start time, restore window, or uptime percentage.</li>
+                  <li>No vector extension, retrieval product, or compiled extension pack as a catalog claim.</li>
+                  <li>Managed-database host fields appear only after assignment. The query runner returns 501.</li>
+                  <li>The desk does not return the password. Credentials appear only after delivery to the owning session.</li>
+                  <li>A support ticket is a staff thread. It is not a project provisioner.</li>
+                  <li>Retainers are staff hours. They do not open a VaultBase desk.</li>
+                  <li>ISO 27001-aligned is the compliance phrase used here. A facility certification is not claimed.</li>
+                  <li>PCI-DSS compliant payment processing via Razorpay is the payments phrase used at checkout.</li>
+                </ul>
+                <p className="text-xs text-text-muted-v4 mt-4">
+                  <MessageSquare className="inline h-3.5 w-3.5" /> This bookmark stays at {VAULTBASE_PATH}.
+                  The shipped purchase path is managed-database inventory.
                 </p>
               </PanelCard>
             </ScrollReveal>
           </div>
         </div>
-      </section>
-
-      {/* 3. Why VaultBase */}
-      <section className="v4-section bg-ink-surface/40 border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-12">
-              <h2 className="v4-display text-text-primary-v4 mb-4">Why teams run VaultBase on VaultHost</h2>
-              <p className="text-text-secondary-v4 max-w-2xl mx-auto">
-                Built specifically for Indian businesses and enterprises demanding strict data residency and transparent pricing.
-              </p>
-            </div>
-          </ScrollReveal>
-
-          <div className="border border-hairline rounded-2xl overflow-hidden bg-ink shadow-2xl">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-ink-surface-2 text-text-secondary-v4 border-b border-hairline">
-                  <tr>
-                    <th className="py-4 px-6 font-medium">Dimension</th>
-                    <th className="py-4 px-6 font-bold text-signal">VaultBase (VaultHost)</th>
-                    <th className="py-4 px-6 font-medium text-text-muted-v4">Typical overseas PaaS</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  <tr className="bg-signal/5">
-                    <td className="py-4 px-6 font-semibold text-text-primary-v4">Data Center Location</td>
-                    <td className="py-4 px-6 text-signal font-medium">Tier-IV Mumbai &amp; Pune, India</td>
-                    <td className="py-4 px-6 text-text-muted-v4">Default US / EU (India region charges high premiums)</td>
-                  </tr>
-                  <tr>
-                    <td className="py-4 px-6 font-semibold text-text-primary-v4">Compliance</td>
-                    <td className="py-4 px-6 text-text-primary-v4 font-medium">100% DPDP Act 2023 &amp; RBI Compliant</td>
-                    <td className="py-4 px-6 text-text-muted-v4">Subject to US CLOUD Act jurisdiction</td>
-                  </tr>
-                  <tr className="bg-signal/5">
-                    <td className="py-4 px-6 font-semibold text-text-primary-v4">Billing Currency &amp; GST</td>
-                    <td className="py-4 px-6 text-signal font-medium">INR (₹) with Indian GST Invoices &amp; Razorpay</td>
-                    <td className="py-4 px-6 text-text-muted-v4">USD ($) with foreign exchange markup fees</td>
-                  </tr>
-                  <tr>
-                    <td className="py-4 px-6 font-semibold text-text-primary-v4">Data Egress Fees</td>
-                    <td className="py-4 px-6 text-text-primary-v4 font-medium">₹0 Egress on VaultHost Network</td>
-                    <td className="py-4 px-6 text-text-muted-v4">$0.09 per GB after quota</td>
-                  </tr>
-                  <tr className="bg-signal/5">
-                    <td className="py-4 px-6 font-semibold text-text-primary-v4">Support SLA</td>
-                    <td className="py-4 px-6 text-signal font-medium">Local 24/7 Phone + WhatsApp Engineers</td>
-                    <td className="py-4 px-6 text-text-muted-v4">Email ticket queue based in US PST timezone</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Pre-installed Stack */}
-      <section className="v4-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-12">
-              <h2 className="v4-display text-text-primary-v4 mb-4">Hardened PostgreSQL Stack</h2>
-              <p className="text-text-secondary-v4 max-w-2xl mx-auto">
-                Every VaultBase instance arrives with industry-standard extensions pre-compiled and configured for high concurrency.
-              </p>
-            </div>
-          </ScrollReveal>
-
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface text-center">
-              <div className="font-semibold text-text-primary-v4 mb-1">PostgREST</div>
-              <div className="text-xs text-text-muted-v4">Instant REST API from schema</div>
-            </div>
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface text-center">
-              <div className="font-semibold text-text-primary-v4 mb-1">pgBouncer</div>
-              <div className="text-xs text-text-muted-v4">Pooler for 10,000+ connections</div>
-            </div>
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface text-center">
-              <div className="font-semibold text-text-primary-v4 mb-1">pg_cron</div>
-              <div className="text-xs text-text-muted-v4">Scheduled SQL execution</div>
-            </div>
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface text-center">
-              <div className="font-semibold text-text-primary-v4 mb-1">pg_vector</div>
-              <div className="text-xs text-text-muted-v4">LLM embeddings &amp; RAG search</div>
-            </div>
-            <div className="p-4 rounded-xl border border-hairline bg-ink-surface text-center">
-              <div className="font-semibold text-text-primary-v4 mb-1">pgsodium</div>
-              <div className="text-xs text-text-muted-v4">Hardware-level encryption</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. Pricing (3 tiers) */}
-      <section className="v4-section bg-ink-surface/30 border-t border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-16">
-              <h2 className="v4-display text-text-primary-v4 mb-4">Predictable Indian Pricing</h2>
-              <p className="text-text-secondary-v4 max-w-2xl mx-auto">
-                No foreign transaction fees, no surprise egress bills, no credit card lockouts.
-              </p>
-            </div>
-          </ScrollReveal>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
-            {/* Free */}
-            <div className="v4-panel rounded-2xl p-8 border border-hairline flex flex-col justify-between">
-              <div>
-                <div className="text-text-muted-v4 text-sm font-semibold mb-2">FREE DEVELOPER</div>
-                <div className="text-4xl font-bold text-text-primary-v4 mb-1">
-                  ₹0 <span className="text-sm font-normal text-text-muted-v4">/mo</span>
-                </div>
-                <p className="text-text-secondary-v4 text-sm mb-6">Ideal for side projects, prototypes, and MVPs.</p>
-                <ul className="space-y-3 mb-8 text-sm">
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 500MB dedicated database
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 50,000 monthly active auth users
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 1GB file storage with CDN
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 500K Edge Function invocations
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Community support
-                  </li>
-                </ul>
-              </div>
-              <Link href="/portal/cloud/database" className="v4-btn-secondary rounded-btn w-full text-center block py-3">
-                Deploy Free Project
-              </Link>
-            </div>
-
-            {/* Pro Tier (Highlighted) */}
-            <div className="v4-panel rounded-2xl p-8 border-2 border-signal relative flex flex-col justify-between bg-ink-surface">
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-signal text-ink text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                Recommended
-              </div>
-              <div>
-                <div className="text-signal text-sm font-semibold mb-2">PRO PRODUCTION</div>
-                <div className="text-4xl font-bold text-text-primary-v4 mb-1">
-                  ₹999 <span className="text-sm font-normal text-text-muted-v4">/mo</span>
-                </div>
-                <p className="text-text-secondary-v4 text-sm mb-6">For production applications and growing startups.</p>
-                <ul className="space-y-3 mb-8 text-sm">
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 8GB high-speed NVMe storage
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 100,000 monthly active auth users
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 100GB S3-compatible storage
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 7-day Point-in-Time Recovery (PITR)
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 24/7 Priority support with 99.9% SLA
-                  </li>
-                </ul>
-              </div>
-              <Link
-                href="/contact?intent=quote&product=managed-supabase&tier=pro"
-                className="v4-btn-primary rounded-btn w-full text-center block py-3"
-              >
-                Get Started
-              </Link>
-            </div>
-
-            {/* Business Tier */}
-            <div className="v4-panel rounded-2xl p-8 border border-hairline flex flex-col justify-between">
-              <div>
-                <div className="text-text-muted-v4 text-sm font-semibold mb-2">BUSINESS / ENTERPRISE</div>
-                <div className="text-4xl font-bold text-text-primary-v4 mb-1">
-                  ₹3,999 <span className="text-sm font-normal text-text-muted-v4">/mo</span>
-                </div>
-                <p className="text-text-secondary-v4 text-sm mb-6">High-throughput clusters with dedicated compute.</p>
-                <ul className="space-y-3 mb-8 text-sm">
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Unlimited disk with auto-scaling
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Unlimited MAU &amp; OAuth providers
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> Dedicated Read Replicas &amp; VPC
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 30-day continuous PITR restore
-                  </li>
-                  <li className="flex items-center text-text-secondary-v4">
-                    <Check className="w-4 h-4 text-signal mr-2.5 flex-shrink-0" /> 99.9% SLA with designated engineer
-                  </li>
-                </ul>
-              </div>
-              <Link
-                href="/contact?intent=quote&product=managed-supabase&tier=business"
-                className="v4-btn-primary rounded-btn w-full text-center block py-3"
-              >
-                Upgrade to Business
-              </Link>
-            </div>
-          </div>
-
-          {/* 6. CTA Card */}
-          <div className="bg-gradient-to-r from-ink-surface to-ink-surface-2 border border-signal/30 rounded-3xl p-8 md:p-12 flex flex-col md:flex-row items-center justify-between gap-8">
-            <div>
-              <h3 className="text-2xl md:text-3xl font-bold text-text-primary-v4 mb-2">
-                Ready to launch your sovereign Postgres cluster?
-              </h3>
-              <p className="text-text-secondary-v4 max-w-xl">
-                Deploy in less than 30 seconds with automatic connection pooling and built-in studio interface.
-              </p>
-            </div>
-            <Link
-              href="/portal/cloud/database"
-              className="v4-btn-primary px-8 py-3.5 rounded-btn flex items-center gap-2 whitespace-nowrap"
-            >
-              Create your first VaultBase project
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
+      </div>
     </div>
   );
 }

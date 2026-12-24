@@ -26,6 +26,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/load-balancer/page.tsx',
   'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
   'app/(vaulthost)/vaulthost/vectorize/page.tsx',
+  'app/(vaulthost)/vaulthost/managed-supabase/page.tsx',
   'app/(vaulthost)/vaulthost/bot-management/page.tsx',
   'app/(vaulthost)/vaulthost/data-centers/page.tsx',
   'app/(vaulthost)/vaulthost/addons/page.tsx',
@@ -619,6 +620,47 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-articles.ts')).toMatch(/vectorize-no-vector-sku/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vectorize/);
   });
+
+  it('describes VaultBase as managed-db inventory, not a live customer backend', () => {
+    const source = read('app/(vaulthost)/vaulthost/managed-supabase/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/db-starter/);
+    expect(source).toMatch(/db-pro/);
+    expect(source).toMatch(/db-enterprise/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/cloud\/database/);
+    expect(source).toMatch(/\/api\/cloud\/managed-db/);
+    expect(source).toMatch(/QUERY_RUNNER_ABSENT/);
+    expect(source).toMatch(/501/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/no VaultBase catalog SKU|No VaultBase catalog SKU|No VaultBase SKU/i);
+    expect(source).not.toMatch(/Postgres 16/);
+    expect(source).not.toMatch(/pgvector/i);
+    expect(source).not.toMatch(/Edge Functions/);
+    expect(source).not.toMatch(/PostgREST/);
+    expect(source).not.toMatch(/GoTrue/);
+    expect(source).not.toMatch(/₹999/);
+    expect(source).not.toMatch(/₹3,999/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/99\.9%/);
+    expect(source).not.toMatch(/99\.99%/);
+    expect(source).not.toMatch(/10,000\+/);
+    expect(source).not.toMatch(/Sub-10ms/i);
+    expect(source).not.toMatch(/PITR/);
+    expect(source).not.toMatch(/PgBouncer/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no VaultBase SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/managed-supabase has no VaultBase catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No VaultBase SKU; managed-db inventory/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/vaultbase-no-baas-sku/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/managed-supabase/);
+  });
+
 
 
 

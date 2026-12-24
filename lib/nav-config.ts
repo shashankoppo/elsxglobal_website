@@ -87,7 +87,7 @@ export const VAULTHOST_MENU: NavMenu = {
     {
       heading: 'Storage & Data',
       items: [
-        { label: 'VaultBase', href: '/vaulthost/managed-supabase', desc: 'Managed Postgres and auth', icon: Database },
+        { label: 'VaultBase', href: '/vaulthost/managed-supabase', desc: 'No VaultBase SKU; managed-db inventory', icon: Database },
         { label: 'Object Storage', href: '/vaulthost/storage', desc: 'S3-compatible namespaces', icon: HardDrive },
         { label: 'KV Store', href: '/vaulthost/kv', desc: 'Key-value for apps', icon: Database },
         { label: 'Database SQL', href: '/vaulthost/database', desc: 'Connection fields and query status', icon: Database },

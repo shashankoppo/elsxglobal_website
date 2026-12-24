@@ -322,6 +322,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'vaultbase-no-baas-sku',
+    problem: 'A public VaultBase page used to promise a complete customer backend: Postgres, auth, realtime, storage, functions, invented prices, and a free developer pack. The shipped path is managed-database inventory.',
+    steps: [
+      'Confirm there is no VaultBase plan id in the registry. Do not check out a VaultBase SKU that is not published.',
+      'If you need a database record, buy plan id db-starter, db-pro, or db-enterprise and open /portal/cloud/database. Choose PostgreSQL 17 or MySQL 8. Host and connection fields appear only after a host is recorded.',
+      'The desk does not return the password. Copy host, port, database name, and username from the signed-in desk after assignment. Credentials appear only after they are delivered to the owning session.',
+      'Do not send SQL from that desk. The query runner returns 501. A database inventory row is not a VaultBase project.',
+      'There is no signed-in VaultBase desk, no customer auth-as-a-service product, no customer realtime plane, and no customer functions fleet.',
+      'If a paid service has a problem, open Portal → Support with the service id.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not open a VaultBase desk.',
+    ],
+  },
+  {
     slug: 'vectorize-no-vector-sku',
     problem: 'A public Vectorize page used to promise a production vector database, invented latency, a counted vector ceiling, an index algorithm, retrieval pipelines, visual search, and invented SKU prices. The shipped path is AI Gateway chat keys and managed-database inventory.',
     steps: [

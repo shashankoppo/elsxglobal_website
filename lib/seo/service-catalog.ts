@@ -667,7 +667,13 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting('/vaulthost/monitoring', 'Monitoring', 'Metrics, logs, and traces.', 'platform'),
   seoExisting('/vaulthost/ci-cd', 'CI/CD', 'Build and deploy pipelines.', 'platform'),
-  seoExisting('/vaulthost/website-builder', 'Website Builder', 'Website builder add-on.', 'platform'),
+  seoExisting(
+    '/vaulthost/website-builder',
+    'Website Builder Starter — catalog SKU, INR+GST checkout',
+    'Website Builder Starter from the plan registry. INR plus GST checkout. Staff provision the site until the builder plane is GA. Catalog bullets are one published site, a template library, custom domain, SSL, and India support. No AI site generator or counted template catalog.',
+    'platform',
+    { keywords: ['website builder starter', 'VaultHost website builder', 'INR website builder India', 'website-builder-starter'] }
+  ),
   seoExisting('/vaulthost/partner-api', 'Partner API', 'Reseller and partner HTTP API reference.', 'channel'),
   seoExisting(
     '/vaulthost/pricing',

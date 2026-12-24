@@ -200,6 +200,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'open-website-builder-after-credentials',
+    problem: 'A paid website-builder SKU is a hosting service. The published site waits for staff provision until the builder plane is GA.',
+    steps: [
+      'Buy plan id website-builder-starter at /vaulthost/checkout/?plan=website-builder-starter. Checkout is INR plus GST.',
+      'Enter the origin domain on checkout. The city picker is hidden on this category. The order still defaults location to pune.',
+      'Wait until staff save hostname, address, and login on the service desk. There is no signed-in builder editor on the portal.',
+      'Open /portal/service/ and the service id. An empty credential state means delivery is still pending.',
+      'Catalog bullets are one published site, a template library, custom domain, SSL, and India support. They are labels on the registry row.',
+      'Request a certificate on that paid service after DNS points at the saved address. There is no catalog SSL SKU.',
+      'If the custom domain still needs attaching, open Portal → Support with the service id. A ticket does not invent a live editor.',
+    ],
+  },
+  {
     slug: 'manual-server-and-console',
     problem: 'A paid order does not have an IP or a browser console until staff write them.',
     steps: [

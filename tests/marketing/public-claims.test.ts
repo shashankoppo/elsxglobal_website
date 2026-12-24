@@ -36,6 +36,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/vps/page.tsx',
   'app/(vaulthost)/vaulthost/wordpress/page.tsx',
   'app/(vaulthost)/vaulthost/shared/page.tsx',
+  'app/(vaulthost)/vaulthost/website-builder/page.tsx',
   'app/(vaulthost)/vaulthost/email/page.tsx',
   'app/(vaulthost)/vaulthost/email-routing/page.tsx',
   'app/(vaulthost)/vaulthost/email/titan/page.tsx',
@@ -220,6 +221,34 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/platform/plan-registry.ts')).not.toMatch(/cPanel Access/);
     expect(read('lib/platform/plan-registry.ts')).not.toMatch(/Free SSL \+ Domain/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/open-shared-hosting-after-credentials/);
+  });
+
+  it('describes website builder as a registry SKU with staff provision, not an AI site generator', () => {
+    const source = read('app/(vaulthost)/vaulthost/website-builder/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/website-builder-starter/);
+    expect(source).toMatch(/staff-managed|staff provision/i);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/builder plane/i);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).not.toMatch(/60 Seconds/i);
+    expect(source).not.toMatch(/₹490/);
+    expect(source).not.toMatch(/price: '₹99'/);
+    expect(source).not.toMatch(/100\+/);
+    expect(source).not.toMatch(/200\+/);
+    expect(source).not.toMatch(/AI Content Generator/i);
+    expect(source).not.toMatch(/Start Building Free/i);
+    expect(source).not.toMatch(/Stripe/i);
+    expect(source).not.toMatch(/Let's Encrypt/i);
+    expect(source).not.toMatch(/TierPageClient/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Website Builder Starter from the plan registry/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/website-builder sells website-builder-starter/i);
+    expect(read('lib/nav-config.ts')).toMatch(/Registry SKU, staff provision until GA/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/open-website-builder-after-credentials/);
+    expect(read('app/(vaulthost)/vaulthost/addons/website-builder/page.tsx')).toMatch(/website-builder-starter/);
+    expect(read('app/(vaulthost)/vaulthost/addons/website-builder/page.tsx')).toMatch(/builder plane/i);
   });
 
   it('describes WordPress as a registry SKU with staff fulfillment, not a managed fleet', () => {

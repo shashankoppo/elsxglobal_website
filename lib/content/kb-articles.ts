@@ -200,6 +200,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'open-website-builder-after-credentials',
+    title: 'Open the website builder service you purchased',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'Buy website-builder-starter, wait for staff credentials, then open the service desk. Payment does not open a signed-in builder editor. Staff provision the site until the builder plane is GA.',
+    tags: ['Website builder', 'Portal', 'Credentials', 'Checkout'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'manual-server-and-console',
     title: 'How staff activate a server and the browser console',
     category: 'getting-started',

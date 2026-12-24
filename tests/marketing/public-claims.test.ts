@@ -460,6 +460,42 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/images/);
   });
 
+  it('describes Bot Management as WAF policy inventory, not a live bot fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/bot-management/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/waf-starter/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/cloud\/waf/);
+    expect(source).toMatch(/\/api\/cloud\/waf/);
+    expect(source).toMatch(/\/vaulthost\/waf/);
+    expect(source).toMatch(/\/vaulthost\/ddos/);
+    expect(source).toMatch(/MAX_POLICY_ROWS/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/no Bot Management catalog SKU|No Bot Management catalog SKU/i);
+    expect(source).not.toMatch(/99\.7%/);
+    expect(source).not.toMatch(/0\.01%/);
+    expect(source).not.toMatch(/50\+/);
+    expect(source).not.toMatch(/₹999/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/Googlebot/i);
+    expect(source).not.toMatch(/Bingbot/i);
+    expect(source).not.toMatch(/JA3/);
+    expect(source).not.toMatch(/Enable bot protection/i);
+    expect(source).not.toMatch(/Machine learning-powered/i);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no bot SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/bot-management has no Bot Management catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No bot SKU; WAF policy inventory/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/bot-management-waf-inventory/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/bot-management/);
+  });
+
+
 
   it('describes AI pipelines as the AI Gateway desk, not a visual workflow builder', () => {
     const source = read('app/(vaulthost)/vaulthost/ai-pipelines/page.tsx');

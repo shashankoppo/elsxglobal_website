@@ -266,6 +266,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'bot-management-waf-inventory',
+    title: 'Bot Management maps to WAF policy inventory. There is no bot SKU',
+    category: 'security',
+    categoryLabel: 'Edge Security',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no Bot Management catalog SKU, no bot-score desk, and no live challenge fleet. Store detect or block policy on the signed-in WAF desk. This website rate-limits its control plane. Staff hours are retainers.',
+    tags: ['Bot Management', 'WAF', 'Security', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'open-ai-gateway-desk',
     title: 'Open the AI Gateway desk. There is no pipeline SKU',
     category: 'ai-gateway',

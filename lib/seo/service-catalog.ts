@@ -561,7 +561,16 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     related: ['/vaulthost/waf', '/vaulthost/security', '/vaulthost/kb'],
   }),
   seoExisting('/vaulthost/load-balancer', 'Load Balancer', 'Traffic distribution in front of VaultHost workloads.', 'network'),
-  seoExisting('/vaulthost/bot-management', 'Bot Management', 'Bot controls on the security plane.', 'network'),
+  seoExisting(
+    '/vaulthost/bot-management',
+    'Bot Management — no bot SKU; WAF policy inventory',
+    'VaultHost has no Bot Management catalog SKU, no signed-in bot desk, no bot-score API, and no live challenge fleet. WAF plans store detect or block policy. This website’s API gateway rate-limits the control plane. Staff hours are retainers.',
+    'network',
+    {
+      keywords: ['VaultHost Bot Management', 'no bot SKU', 'WAF policy inventory', 'control plane rate limits'],
+      related: ['/vaulthost/waf', '/vaulthost/ddos', '/vaulthost/retainers', '/vaulthost/kb'],
+    }
+  ),
   seoExisting('/vaulthost/zero-trust', 'Zero Trust Access', 'Zero-trust access patterns for VaultHost customers.', 'network'),
   seoExisting('/vaulthost/security', 'Security', 'VaultHost security overview, VaultWAF, and ISO 27001-aligned controls.', 'network'),
   seoExisting('/vaulthost/edge', 'VaultEdge', 'VaultHost edge products, including VaultCDN and related network services.', 'network'),

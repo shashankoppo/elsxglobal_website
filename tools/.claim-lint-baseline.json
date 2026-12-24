@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-07T10:44:48.271Z",
-  "total": 584,
+  "total": 579,
   "violations": [
     {
       "file": "app/(marketing)/about/page.tsx",
@@ -725,36 +725,6 @@
     {
       "file": "app/(vaulthost)/vaulthost/analytics/page.tsx",
       "line": 208,
-      "value": "₹999",
-      "category": "currency"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/bot-management/page.tsx",
-      "line": 24,
-      "value": "99.7%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/bot-management/page.tsx",
-      "line": 28,
-      "value": "0.01%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/bot-management/page.tsx",
-      "line": 36,
-      "value": "50+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/bot-management/page.tsx",
-      "line": 127,
-      "value": "₹0",
-      "category": "currency"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/bot-management/page.tsx",
-      "line": 140,
       "value": "₹999",
       "category": "currency"
     },

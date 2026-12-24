@@ -105,7 +105,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'DDoS Protection', href: '/vaulthost/ddos', desc: 'Incident tickets, no published capacity', icon: ShieldCheck },
         { label: 'Load Balancer', href: '/vaulthost/load-balancer', desc: 'Traffic in front of workloads', icon: Network },
         { label: 'Tunnel', href: '/vaulthost/tunnel', desc: 'Secure ingress, no ports', icon: Lock },
-        { label: 'Bot Management', href: '/vaulthost/bot-management', desc: 'Bot controls on the security plane', icon: Bot },
+        { label: 'Bot Management', href: '/vaulthost/bot-management', desc: 'No bot SKU; WAF policy inventory', icon: Bot },
         { label: 'Zero Trust', href: '/vaulthost/zero-trust', desc: 'Access patterns for customers', icon: ShieldCheck },
         { label: 'SSL Certificates', href: '/vaulthost/ssl', desc: 'Request on a paid service', icon: KeyRound },
       ],

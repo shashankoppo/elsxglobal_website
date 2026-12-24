@@ -279,6 +279,20 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'bot-management-waf-inventory',
+    problem: 'A public Bot Management page used to promise machine-learning detection, JavaScript challenges, CAPTCHA fallback, crawler allowlists, and invented bot pricing. The shipped path is WAF policy inventory, control-plane rate limits, and quoted staff retainers.',
+    steps: [
+      'Confirm there is no Bot Management plan id in the registry. Do not check out a bot SKU that is not published.',
+      'If you need to store firewall intent, buy plan id waf-starter at checkout. Checkout is INR plus GST.',
+      'Sign in and open /portal/cloud/waf. Create a policy with detect or block mode and optional hostname. The desk stores owasp_core ruleset metadata. Saving a policy does not score bots or attach live blocking.',
+      'Read adapter status on the WAF desk. Hits and blocked counts stay unpublished while the adapter is later.',
+      'This website’s API gateway rate-limits auth, REST, and storage and returns 429 when a client exceeds the zone. That protects the control plane. It is not customer-site bot management.',
+      'There is no /portal/cloud/bot-management desk, no bot-score API, and no customer CAPTCHA or JavaScript challenge product.',
+      'If a paid service is under suspicious traffic, open Portal → Support with the service id, hostname, start time, and what you observed.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not open a Bot Management desk.',
+    ],
+  },
+  {
     slug: 'open-ai-gateway-desk',
     problem: 'A public AI Pipelines page used to promise a visual builder. The shipped path is the AI Gateway desk: keys, a live probe, and a playground that stays closed until that probe succeeds.',
     steps: [

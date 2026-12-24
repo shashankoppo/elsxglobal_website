@@ -31,6 +31,11 @@ describe('admin invoice desk', () => {
     expect(gst).toBeNull();
   });
 
+  it('does not reconstruct GST from an amount and total split', () => {
+    const gst = reconstructInvoiceGst({ amount: 55917, tax_amount: 0, total: 65982, currency: 'INR', billing_country: 'IN' });
+    expect(gst).toBeNull();
+  });
+
   it('does not flag credit notes as missing GST', () => {
     const row = enrichInvoice({
       invoice_number: 'CN-0047677667',

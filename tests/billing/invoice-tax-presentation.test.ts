@@ -143,6 +143,8 @@ describe('portal/admin invoice tax presentation', () => {
     const checkout = readFileSync(CHECKOUT_PAGE, 'utf8');
     expect(desk).not.toMatch(/inclusive-18/);
     expect(desk).not.toMatch(/\/ 1\.18/);
+    expect(desk).not.toMatch(/source: 'split'/);
+    expect(desk).not.toMatch(/total - amount/);
     expect(billing).not.toMatch(/\/ 1\.18/);
     expect(checkout).not.toMatch(/GST invoice included/);
     expect(checkout).toMatch(/buyer billing country/);

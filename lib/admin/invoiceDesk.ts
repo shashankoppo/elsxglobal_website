@@ -1,15 +1,33 @@
 /**
  * Admin invoice desk helpers. hosting_invoices amounts are INR rupees.
  * Tax display prefers stored tax_amount / tax_profile. Missing tax is not rebuilt as 18%.
+ * Repair copies stored order tax, or stored export 0% from profile/country.
+ * Amount vs total is never split into invented GST. Settlement stays INR.
  */
 
 import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
 
 export type InvoiceRow = Record<string, unknown>;
 
+export type InvoiceGstRepair = {
+  amount: number;
+  tax: number;
+  total: number;
+  source: 'order' | 'export-zero';
+  taxProfile: string | null;
+  billingCountry: string | null;
+  settlementCurrency: 'INR';
+};
+
 export function invoiceMoney(value: unknown): number {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
+}
+
+function storedNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const amount = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(amount) ? amount : null;
 }
 
 export function roundInr(value: number): number {
@@ -40,25 +58,58 @@ export function isDomesticInr(invoice: InvoiceRow, order?: InvoiceRow | null): b
   return country === 'IN' || country === 'IND' || country === 'INDIA';
 }
 
+function storedRepairAmounts(
+  invoice: InvoiceRow,
+  order: InvoiceRow | null | undefined,
+  tax: number
+): { amount: number; total: number } {
+  const amount = storedNumber(order?.subtotal) ?? storedNumber(invoice.amount) ?? 0;
+  const storedTotal = storedNumber(order?.total) ?? storedNumber(invoice.total);
+  const total = storedTotal != null ? storedTotal : roundInr(amount + tax);
+  return { amount, total };
+}
+
 export function reconstructInvoiceGst(
   invoice: InvoiceRow,
   order?: InvoiceRow | null
-): { amount: number; tax: number; total: number; source: 'order' | 'split' } | null {
+): InvoiceGstRepair | null {
   if (invoiceKind(invoice) === 'credit') return null;
-  const invoiceTax = invoiceMoney(invoice.tax_amount);
-  if (invoiceTax > 0) return null;
+  const invoiceTax = storedNumber(invoice.tax_amount);
+  if (invoiceTax != null && invoiceTax > 0) return null;
 
-  const orderTax = invoiceMoney(order?.tax_amount);
-  if (orderTax > 0) {
-    const amount = invoiceMoney(order?.subtotal) || invoiceMoney(invoice.amount);
-    const total = invoiceMoney(order?.total) || invoiceMoney(invoice.total) || amount + orderTax;
-    return { amount, tax: orderTax, total, source: 'order' };
+  const presented = presentInvoiceTax(invoice, order);
+  const orderTax = storedNumber(order?.tax_amount);
+
+  if (orderTax != null && orderTax > 0) {
+    const { amount, total } = storedRepairAmounts(invoice, order, orderTax);
+    return {
+      amount,
+      tax: orderTax,
+      total,
+      source: 'order',
+      taxProfile: presented.taxProfileId,
+      billingCountry: presented.billingCountry,
+      settlementCurrency: 'INR',
+    };
   }
 
-  const amount = invoiceMoney(invoice.amount);
-  const total = invoiceMoney(invoice.total);
-  if (total > amount && amount > 0) {
-    return { amount, tax: roundInr(total - amount), total, source: 'split' };
+  if (orderTax === 0) {
+    const exportPresented = presentInvoiceTax(
+      { ...invoice, tax_amount: 0 },
+      { ...(order || {}), tax_amount: 0 }
+    );
+    if (exportPresented.taxKnown && exportPresented.taxAmount === 0) {
+      const { amount, total } = storedRepairAmounts(invoice, order, 0);
+      return {
+        amount,
+        tax: 0,
+        total: total || amount,
+        source: 'export-zero',
+        taxProfile: exportPresented.taxProfileId,
+        billingCountry: exportPresented.billingCountry,
+        settlementCurrency: 'INR',
+      };
+    }
   }
 
   return null;
@@ -76,10 +127,8 @@ export function enrichInvoice(
   const amount = invoiceMoney(invoice.amount) || invoiceMoney(order?.subtotal) || invoiceMoney(order?.amount);
   const total = invoiceMoney(invoice.total) || invoiceMoney(order?.total);
   const storedExportZero = presented.taxKnown && presented.taxAmount === 0;
-  const tax = presented.taxKnown
-    ? Number(presented.taxAmount)
-    : reconstructed?.tax || 0;
-  const taxUnavailable = kind === 'invoice' && !presented.taxKnown && !reconstructed;
+  const tax = presented.taxKnown ? Number(presented.taxAmount) : 0;
+  const taxUnavailable = kind === 'invoice' && !presented.taxKnown;
   const status = invoiceSegment(invoice.status);
   const taxMissing =
     kind === 'invoice' &&

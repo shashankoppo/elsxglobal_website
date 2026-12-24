@@ -235,7 +235,7 @@ export function InvoicesDesk({
         <div>
           <h1 className="text-xl font-semibold text-foreground">Billing &amp; Invoices</h1>
           <p className="text-[13px] text-muted-foreground mt-1">
-            Open any invoice or credit note, filter by customer or status, copy stored tax when it is missing, and send a copy.
+            Open any invoice or credit note, filter by customer or status, copy stored order tax when it is missing, and send a copy.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -389,7 +389,7 @@ export function InvoicesDesk({
             ) : null}
             {open.tax_missing ? (
               <p className="text-[12px] text-amber-300">
-                Tax is missing on this invoice. Repair copies stored tax from the order, or the stored amount/total split. It does not invent 18% GST.
+                Tax is missing on this invoice. Repair copies stored tax from the order, or stored export 0% GST from the tax profile or billing country. Amount and total are not split into tax, and 18% GST is not invented. Settlement stays INR.
               </p>
             ) : null}
             {open.tax_unavailable ? (

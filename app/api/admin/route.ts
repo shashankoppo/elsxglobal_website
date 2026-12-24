@@ -664,16 +664,25 @@ export async function POST(request: Request) {
         : { data: null };
       const { reconstructInvoiceGst } = await import('@/lib/admin/invoiceDesk');
       const gst = reconstructInvoiceGst(invoice, order);
-      if (!gst) return NextResponse.json({ error: 'Stored tax is missing on this invoice and the linked order. Tax was not invented.' }, { status: 400 });
+      if (!gst) return NextResponse.json({ error: 'Stored tax is missing on this invoice and the linked order. Tax was not invented from amount and total.' }, { status: 400 });
+      const patch: Record<string, unknown> = {
+        amount: gst.amount,
+        tax_amount: gst.tax,
+        total: gst.total,
+        currency: 'INR',
+        updated_at: new Date().toISOString(),
+      };
+      if (gst.taxProfile) patch.tax_profile = gst.taxProfile;
+      if (gst.billingCountry) patch.billing_country = gst.billingCountry;
       const { error } = await supabaseAdmin
         .from('hosting_invoices')
-        .update({ amount: gst.amount, tax_amount: gst.tax, total: gst.total, updated_at: new Date().toISOString() })
+        .update(patch)
         .eq('id', invoiceId);
       if (error) throw error;
       await logActivity('invoice_tax_repair', `Repaired GST on ${invoice.invoice_number}`, { invoiceId, tax: gst.tax, source: gst.source });
       return NextResponse.json({
         ok: true,
-        message: `GST set to ₹${gst.tax.toLocaleString('en-IN')} from ${gst.source}`,
+        message: `GST set to ₹${gst.tax.toLocaleString('en-IN')} from ${gst.source}. Settlement stays INR.`,
       });
     }
 

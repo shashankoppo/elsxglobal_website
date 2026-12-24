@@ -15,6 +15,11 @@ import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import { listOffices } from '@/lib/locations/registry';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const SUPPORT_STARTER = getPlan('retainer-support-starter');
 const SUPPORT_PRO = getPlan('retainer-support-pro');
@@ -126,8 +131,8 @@ const FAQS = [
   {
     question: 'How are retainers billed?',
     answer: SUPPORT_STARTER && SUPPORT_PRO && DEVOPS_PLAN
-      ? `${SUPPORT_STARTER.name} (${SUPPORT_STARTER.id}) is ${paiseToRupees(SUPPORT_STARTER.price_monthly_paise)} per month. ${SUPPORT_PRO.name} (${SUPPORT_PRO.id}) is ${paiseToRupees(SUPPORT_PRO.price_monthly_paise)} per month. ${DEVOPS_PLAN.name} (${DEVOPS_PLAN.id}) is ${paiseToRupees(DEVOPS_PLAN.price_monthly_paise)} per month. GST is extra at checkout. PCI-DSS compliant payment processing via Razorpay.`
-      : 'Retainer prices come from the plan registry. GST extra.',
+      ? `${SUPPORT_STARTER.name} (${SUPPORT_STARTER.id}) is ${paiseToRupees(SUPPORT_STARTER.price_monthly_paise)} per month. ${SUPPORT_PRO.name} (${SUPPORT_PRO.id}) is ${paiseToRupees(SUPPORT_PRO.price_monthly_paise)} per month. ${DEVOPS_PLAN.name} (${DEVOPS_PLAN.id}) is ${paiseToRupees(DEVOPS_PLAN.price_monthly_paise)} per month. ${CATALOG_TAX_NOTE} PCI-DSS compliant payment processing via Razorpay.`
+      : `Retainer prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}.`,
   },
   {
     question: 'Is there a published retainer response SLA on this page?',
@@ -188,7 +193,7 @@ export default function VaultRetainersPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -251,7 +256,7 @@ export default function VaultRetainersPage() {
               <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
               <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
                 <li>Confirm the retainer plan id in the registry. Do not check out an id that is not published.</li>
-                <li>Buy the plan in INR on a monthly cycle. GST is extra. Complete payment through Razorpay checkout.</li>
+                <li>Buy the plan in INR on a monthly cycle. {CATALOG_TAX_CARD_NOTE}. Complete payment through Razorpay checkout.</li>
                 <li>Sign in and open /portal. Confirm the paid service row is on this account.</li>
                 <li>Open /portal/retainers. Confirm a current-month ledger if fulfillment opened one.</li>
                 <li>Open /portal/support with the task. Staff record hours after they do the work.</li>
@@ -289,7 +294,7 @@ export default function VaultRetainersPage() {
               Catalog rows from the plan registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs sell staff
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} These SKUs sell staff
               hours. Daily Backup Retainer is listed separately.
             </p>
           </ScrollReveal>
@@ -307,7 +312,7 @@ export default function VaultRetainersPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">
@@ -348,7 +353,7 @@ export default function VaultRetainersPage() {
                     {paiseToRupees(BACKUP_PLAN.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 <p className="text-xs text-text-muted-v4 mt-6">
                   Daily Backup Retainer is not a staff-hour SKU. Coverage and restore go through portal

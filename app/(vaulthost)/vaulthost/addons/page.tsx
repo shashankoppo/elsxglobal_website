@@ -5,6 +5,7 @@ import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard, PanelCardBody } from '@/components/ui/panel-card';
 import { CONTACT } from '@/lib/contact';
 import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE, CATALOG_TAX_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { MAX_OBJECT_BYTES } from '@/lib/storage/objectKeys';
 import {
   ADAPTER_ABSENT,
@@ -64,7 +65,7 @@ function PlanPrice({ planId }: { planId: string }) {
   if (!plan) return null;
   return (
     <p className="text-sm text-text-secondary-v4">
-      {paiseToRupees(plan.price_monthly_paise)}/mo, or {paiseToRupees(plan.price_annual_paise)}/mo billed annually. GST extra.
+      {paiseToRupees(plan.price_monthly_paise)}/mo, or {paiseToRupees(plan.price_annual_paise)}/mo billed annually. {CATALOG_TAX_CARD_NOTE}.
     </p>
   );
 }
@@ -143,7 +144,7 @@ export default function AddonsPage() {
                 <p className="text-sm text-text-secondary-v4 leading-relaxed">
                   Storage, CDN, WAF, the daily backup retainer, and website builder are first-class SKUs.
                   You buy them with <code className="text-xs">?plan=</code> on checkout. Fulfillment follows
-                  the same paid-order path as hosting. GST is added on the invoice.
+                  the same paid-order path as hosting. {CATALOG_TAX_NOTE}
                 </p>
               </PanelCardBody>
             </PanelCard>
@@ -313,7 +314,7 @@ export default function AddonsPage() {
           </h2>
           <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside mb-8">
             <li>Pick a registry SKU from pricing or from the child pages on this plane.</li>
-            <li>Checkout in INR. GST is extra. Beta CDN and WAF plans ask you to acknowledge scope.</li>
+            <li>Checkout in INR. {CATALOG_TAX_CARD_NOTE}. Beta CDN and WAF plans ask you to acknowledge scope.</li>
             <li>After payment, open the signed-in desk for that product. Empty inventory stays empty.</li>
             <li>If you need static IPv4 or a scoped extra, say so at checkout or write sales. Do not assume a published extra price from this page.</li>
           </ol>

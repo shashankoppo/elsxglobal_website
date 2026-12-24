@@ -5,6 +5,7 @@ import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard, PanelCardBody } from '@/components/ui/panel-card';
 import { CONTACT } from '@/lib/contact';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE, CATALOG_TAX_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { ArrowRight, HardDrive } from 'lucide-react';
 
 const PLAN = getPlan('backup-daily');
@@ -23,15 +24,15 @@ const FAQS = [
   {
     question: 'How is it billed?',
     answer: PLAN
-      ? `${paiseToRupees(PLAN.price_monthly_paise)} per month, or ${paiseToRupees(PLAN.price_annual_paise)} per month billed annually. GST extra.`
-      : 'Price comes from the plan registry at checkout. GST extra.',
+      ? `${paiseToRupees(PLAN.price_monthly_paise)} per month, or ${paiseToRupees(PLAN.price_annual_paise)} per month billed annually. ${CATALOG_TAX_NOTE}`
+      : `Price comes from the plan registry at checkout. ${CATALOG_TAX_CARD_NOTE}.`,
   },
 ];
 
 export const metadata: Metadata = createMetadata({
   title: 'Backup add-on — Daily Backup Retainer from the plan registry | VaultHost',
   description:
-    'The VaultHost backup add-on is the Daily Backup Retainer SKU. Scope is agreed with support and billed in INR with GST. Named appliance restore claims are not published here.',
+    'The VaultHost backup add-on is the Daily Backup Retainer SKU. Scope is agreed with support and billed in INR. Tax follows the buyer billing country. Named appliance restore claims are not published here.',
   keywords: ['daily backup retainer', 'VaultHost backup add-on', 'INR backup India'],
   canonical: `${CONTACT.website.main}/vaulthost/addons/backups/`,
   breadcrumb: [
@@ -128,7 +129,7 @@ export default function Page() {
                   <span className="text-sm text-text-muted-v4">/mo</span>
                 </p>
                 <p className="text-xs text-text-muted-v4 mb-4">
-                  {paiseToRupees(PLAN.price_annual_paise)}/mo billed annually. GST extra.
+                  {paiseToRupees(PLAN.price_annual_paise)}/mo billed annually. {CATALOG_TAX_CARD_NOTE}.
                 </p>
                 <Link
                   href="/vaulthost/checkout/?plan=backup-daily"

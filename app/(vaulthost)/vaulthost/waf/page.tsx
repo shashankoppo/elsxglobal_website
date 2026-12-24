@@ -16,6 +16,11 @@ import { CONTACT } from '@/lib/contact';
 import { listOffices } from '@/lib/locations/registry';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
 import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
+import {
   MAX_POLICY_NAME,
   MAX_POLICY_ROWS,
   MIN_POLICY_NAME,
@@ -134,8 +139,8 @@ const FAQS = [
   {
     question: 'How is the WAF plan billed?',
     answer: WAF_STARTER
-      ? `${WAF_STARTER.name} (${WAF_STARTER.id}) is ${paiseToRupees(WAF_STARTER.price_monthly_paise)} per month. GST is extra at checkout. PCI-DSS compliant payment processing via Razorpay. That SKU sells policy inventory. It is not a live WAF fleet.`
-      : 'WAF prices come from the plan registry. GST extra.',
+      ? `${WAF_STARTER.name} (${WAF_STARTER.id}) is ${paiseToRupees(WAF_STARTER.price_monthly_paise)} per month. ${CATALOG_TAX_NOTE} PCI-DSS compliant payment processing via Razorpay. That SKU sells policy inventory. It is not a live WAF fleet.`
+      : `WAF prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}.`,
   },
   {
     question: 'Is there a published WAF SLA or block rate on this page?',
@@ -196,7 +201,7 @@ export default function VaultWafPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -259,7 +264,7 @@ export default function VaultWafPage() {
               <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
               <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
                 <li>Confirm waf-starter is the WAF plan id. Do not check out a WAF SKU that is not published.</li>
-                <li>Buy the plan in INR. GST is extra. Complete payment through Razorpay checkout.</li>
+                <li>Buy the plan in INR. {CATALOG_TAX_CARD_NOTE}. Complete payment through Razorpay checkout.</li>
                 <li>Sign in and open /portal/cloud/waf. Create a policy with detect or block mode and optional hostname.</li>
                 <li>Read adapter status on the desk. Do not treat a saved policy as live blocking or a published hit count.</li>
                 <li>If a paid service is slow or unreachable, open portal support with the service id.</li>
@@ -296,7 +301,7 @@ export default function VaultWafPage() {
               Catalog rows from the plan registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. The WAF SKU sells
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} The WAF SKU sells
               policy inventory. Retainers sell staff hours.
             </p>
           </ScrollReveal>
@@ -315,7 +320,7 @@ export default function VaultWafPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -365,7 +370,7 @@ export default function VaultWafPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">

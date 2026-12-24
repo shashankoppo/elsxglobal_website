@@ -5,6 +5,7 @@ import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard, PanelCardBody } from '@/components/ui/panel-card';
 import { CONTACT } from '@/lib/contact';
 import { getActivePlans, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE, CATALOG_TAX_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import {
   ADAPTER_ABSENT,
   DEFAULT_CACHE_TTL,
@@ -199,7 +200,7 @@ export default function Page() {
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <h2 className="text-2xl font-semibold text-text-primary-v4 mb-3">Registry prices</h2>
           <p className="text-text-secondary-v4 mb-8">
-            Beta control-plane prices from the plan registry. GST is extra.
+            Beta control-plane prices from the plan registry. {CATALOG_TAX_NOTE}
           </p>
           <div className="grid sm:grid-cols-2 gap-5">
             {CDN_PLANS.map((plan) => (
@@ -211,7 +212,7 @@ export default function Page() {
                     <span className="text-sm text-text-muted-v4">/mo</span>
                   </p>
                   <p className="text-xs text-text-muted-v4 mb-3">
-                    {paiseToRupees(plan.price_annual_paise)}/mo billed annually
+                    {paiseToRupees(plan.price_annual_paise)}/mo billed annually. {CATALOG_TAX_CARD_NOTE}
                   </p>
                   <p className="text-sm text-text-secondary-v4 mb-4">{plan.short_description}</p>
                   <ul className="text-xs text-text-secondary-v4 space-y-1 mb-4">

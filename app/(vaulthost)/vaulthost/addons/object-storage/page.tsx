@@ -5,6 +5,7 @@ import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard, PanelCardBody } from '@/components/ui/panel-card';
 import { CONTACT } from '@/lib/contact';
 import { getActivePlans, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_NOTE, CATALOG_TAX_STAT_LABEL } from '@/lib/billing/catalogTaxPresentation';
 import { MAX_OBJECT_BYTES, STORAGE_REGIONS } from '@/lib/storage/objectKeys';
 import { ArrowRight, Database, HardDrive, Lock, MapPin } from 'lucide-react';
 
@@ -114,7 +115,7 @@ export default function Page() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Registry prices, GST extra</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Registry prices. {CATALOG_TAX_STAT_LABEL}</div>
             </div>
           </div>
         </div>
@@ -198,7 +199,7 @@ export default function Page() {
           <h2 className="text-2xl font-semibold text-text-primary-v4 mb-3">Registry prices</h2>
           <p className="text-text-secondary-v4 mb-8">
             Amounts come from the plan registry. Annual figures are the monthly equivalent when billed
-            annually. GST is extra.
+            annually. {CATALOG_TAX_NOTE}
           </p>
           <div className="grid sm:grid-cols-3 gap-5">
             {STORAGE_PLANS.map((plan) => (

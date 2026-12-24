@@ -41,6 +41,14 @@ const CATALOG_SOURCES = [
   'app/(vaulthost)/vaulthost/services/page.tsx',
   'app/(vaulthost)/vaulthost/website-builder/page.tsx',
   'app/(vaulthost)/vaulthost/addons/website-builder/page.tsx',
+  'app/(vaulthost)/vaulthost/addons/page.tsx',
+  'app/(vaulthost)/vaulthost/addons/cdn/page.tsx',
+  'app/(vaulthost)/vaulthost/addons/object-storage/page.tsx',
+  'app/(vaulthost)/vaulthost/addons/backups/page.tsx',
+  'app/(vaulthost)/vaulthost/backup/page.tsx',
+  'app/(vaulthost)/vaulthost/retainers/page.tsx',
+  'app/(vaulthost)/vaulthost/cdn/page.tsx',
+  'app/(vaulthost)/vaulthost/waf/page.tsx',
 ].map((rel) => resolve(process.cwd(), rel));
 
 function read(rel: string): string {
@@ -126,6 +134,14 @@ describe('catalog GST_RATE honesty', () => {
       'app/(vaulthost)/vaulthost/services/page.tsx',
       'app/(vaulthost)/vaulthost/website-builder/page.tsx',
       'app/(vaulthost)/vaulthost/addons/website-builder/page.tsx',
+      'app/(vaulthost)/vaulthost/addons/page.tsx',
+      'app/(vaulthost)/vaulthost/addons/cdn/page.tsx',
+      'app/(vaulthost)/vaulthost/addons/object-storage/page.tsx',
+      'app/(vaulthost)/vaulthost/addons/backups/page.tsx',
+      'app/(vaulthost)/vaulthost/backup/page.tsx',
+      'app/(vaulthost)/vaulthost/retainers/page.tsx',
+      'app/(vaulthost)/vaulthost/cdn/page.tsx',
+      'app/(vaulthost)/vaulthost/waf/page.tsx',
     ]) {
       const source = read(rel);
       expect(source, rel).toMatch(/CATALOG_TAX_CARD_NOTE|CATALOG_TAX_NOTE|CATALOG_TAX_STAT_LABEL/);
@@ -151,5 +167,16 @@ describe('catalog GST_RATE honesty', () => {
     expect(domains).toMatch(/CATALOG_TAX_CARD_NOTE/);
     expect(domains).not.toMatch(/next\/headers/);
     expect(domains).not.toMatch(/lib\/supabase\/server/);
+    for (const rel of [
+      'app/(vaulthost)/vaulthost/addons/page.tsx',
+      'app/(vaulthost)/vaulthost/backup/page.tsx',
+      'app/(vaulthost)/vaulthost/retainers/page.tsx',
+      'app/(vaulthost)/vaulthost/cdn/page.tsx',
+      'app/(vaulthost)/vaulthost/waf/page.tsx',
+    ]) {
+      const source = read(rel);
+      expect(source, rel).not.toMatch(/next\/headers/);
+      expect(source, rel).not.toMatch(/lib\/supabase\/server/);
+    }
   });
 });

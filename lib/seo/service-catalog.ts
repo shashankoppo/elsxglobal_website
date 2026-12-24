@@ -109,7 +109,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       { title: 'Paid Starter and Pro SKUs', body: 'Checkout is INR plus GST and asks you to confirm beta scope. Staff hours are retainers.' },
     ],
     steps: [
-      { name: 'Start a CDN plan', text: 'Checkout cdn-starter or cdn-pro. GST is extra. Confirm beta scope.' },
+      { name: 'Start a CDN plan', text: 'Checkout cdn-starter or cdn-pro. Tax follows the buyer billing country. Confirm beta scope.' },
       { name: 'Store policy', text: 'Save origin, domain, and TTL on /portal/cloud/cdn after sign-in.' },
       { name: 'Read adapter status', text: 'The desk reports when no live CDN adapter is attached.' },
     ],
@@ -149,7 +149,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       { title: 'Paid waf-starter SKU', body: 'Checkout is INR plus GST. The plan registry publishes one WAF plan. Staff hours are retainers.' },
     ],
     steps: [
-      { name: 'Start a WAF plan', text: 'Checkout waf-starter. GST is extra.' },
+      { name: 'Start a WAF plan', text: 'Checkout waf-starter. Tax follows the buyer billing country.' },
       { name: 'Write policy', text: 'Create detect or block policy on /portal/cloud/waf after sign-in.' },
       { name: 'Read adapter status', text: 'The desk reports when no live WAF adapter is attached.' },
     ],
@@ -321,7 +321,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       { title: 'Paid backup-daily SKU', body: 'Checkout is INR plus GST. Staff hours are retainers. Platform database dumps stay operator ops.' },
     ],
     steps: [
-      { name: 'Buy backup-daily', text: 'Checkout the registry SKU. GST is extra.' },
+      { name: 'Buy backup-daily', text: 'Checkout the registry SKU. Tax follows the buyer billing country.' },
       { name: 'Confirm coverage', text: 'Open /portal/support and name the services in scope.' },
       { name: 'Request restore on a ticket', text: 'Restore is a staff thread. One-click restore is not published.' },
     ],
@@ -367,7 +367,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       { title: 'Staff burn the hours', body: 'Request work on /portal/support. Staff record burns. A ticket does not staff a night desk.' },
     ],
     steps: [
-      { name: 'Buy a monthly retainer', text: 'Checkout a registry retainer id. GST is extra. Annual billing is not offered on these SKUs.' },
+      { name: 'Buy a monthly retainer', text: 'Checkout a registry retainer id. Tax follows the buyer billing country. Annual billing is not offered on these SKUs.' },
       { name: 'Read the ledger', text: 'Sign in and open /portal/retainers. Remaining hours appear only after a ledger is opened.' },
       { name: 'Request the work', text: 'Open /portal/support with the task. Staff record hours. A 24/7 operations floor is not published.' },
     ],

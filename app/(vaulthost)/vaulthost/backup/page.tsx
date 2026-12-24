@@ -15,6 +15,11 @@ import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import { listOffices } from '@/lib/locations/registry';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const BACKUP_PLAN = getPlan('backup-daily');
 const SUPPORT_STARTER = getPlan('retainer-support-starter');
@@ -131,8 +136,8 @@ const FAQS = [
   {
     question: 'How is the backup plan billed?',
     answer: BACKUP_PLAN
-      ? `${BACKUP_PLAN.name} (${BACKUP_PLAN.id}) is ${paiseToRupees(BACKUP_PLAN.price_monthly_paise)} per month. GST is extra at checkout. PCI-DSS compliant payment processing via Razorpay. That SKU sells a staff-scoped retainer. It is not a live snapshot fleet.`
-      : 'Backup prices come from the plan registry. GST extra.',
+      ? `${BACKUP_PLAN.name} (${BACKUP_PLAN.id}) is ${paiseToRupees(BACKUP_PLAN.price_monthly_paise)} per month. ${CATALOG_TAX_NOTE} PCI-DSS compliant payment processing via Razorpay. That SKU sells a staff-scoped retainer. It is not a live snapshot fleet.`
+      : `Backup prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}.`,
   },
   {
     question: 'Is there a published RPO, RTO, or retention SLA on this page?',
@@ -193,7 +198,7 @@ export default function VaultBackupPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -256,7 +261,7 @@ export default function VaultBackupPage() {
               <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
               <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
                 <li>Confirm backup-daily is the backup plan id. Do not check out a backup SKU that is not published.</li>
-                <li>Buy the plan in INR. GST is extra. Complete payment through Razorpay checkout.</li>
+                <li>Buy the plan in INR. {CATALOG_TAX_CARD_NOTE}. Complete payment through Razorpay checkout.</li>
                 <li>Sign in and open /portal. Confirm the paid service row is on this account.</li>
                 <li>Open /portal/support. Name the services and data that should be covered.</li>
                 <li>Request a restore on the same ticket thread. Do not treat checkout as a restore calendar.</li>
@@ -294,7 +299,7 @@ export default function VaultBackupPage() {
               Catalog rows from the plan registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. The backup SKU sells a
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} The backup SKU sells a
               staff-scoped retainer. Retainers sell staff hours.
             </p>
           </ScrollReveal>
@@ -313,7 +318,7 @@ export default function VaultBackupPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -357,7 +362,7 @@ export default function VaultBackupPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">

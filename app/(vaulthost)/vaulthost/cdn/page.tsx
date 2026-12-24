@@ -23,6 +23,11 @@ import {
 } from '@/lib/cdn/inventory';
 import { listOffices } from '@/lib/locations/registry';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const CDN_STARTER = getPlan('cdn-starter');
 const CDN_PRO = getPlan('cdn-pro');
@@ -141,8 +146,8 @@ const FAQS = [
     question: 'How are the CDN plans billed?',
     answer:
       CDN_STARTER && CDN_PRO
-        ? `${CDN_STARTER.name} (${CDN_STARTER.id}) is ${paiseToRupees(CDN_STARTER.price_monthly_paise)} per month. ${CDN_PRO.name} (${CDN_PRO.id}) is ${paiseToRupees(CDN_PRO.price_monthly_paise)} per month. GST is extra at checkout. Checkout asks you to confirm beta scope. PCI-DSS compliant payment processing via Razorpay. Those SKUs sell policy inventory. They are not a live CDN fleet.`
-        : 'CDN prices come from the plan registry. GST extra.',
+        ? `${CDN_STARTER.name} (${CDN_STARTER.id}) is ${paiseToRupees(CDN_STARTER.price_monthly_paise)} per month. ${CDN_PRO.name} (${CDN_PRO.id}) is ${paiseToRupees(CDN_PRO.price_monthly_paise)} per month. ${CATALOG_TAX_NOTE} Checkout asks you to confirm beta scope. PCI-DSS compliant payment processing via Razorpay. Those SKUs sell policy inventory. They are not a live CDN fleet.`
+        : `CDN prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}.`,
   },
   {
     question: 'Is there a published CDN SLA, hit rate, or PoP count on this page?',
@@ -204,7 +209,7 @@ export default function VaultCdnPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -267,7 +272,7 @@ export default function VaultCdnPage() {
               <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
               <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
                 <li>Confirm cdn-starter or cdn-pro is the CDN plan id. Do not check out a CDN SKU that is not published.</li>
-                <li>Buy the plan in INR. GST is extra. Confirm beta scope. Complete payment through Razorpay checkout.</li>
+                <li>Buy the plan in INR. {CATALOG_TAX_CARD_NOTE}. Confirm beta scope. Complete payment through Razorpay checkout.</li>
                 <li>Sign in and open /portal/cloud/cdn. Create a policy with optional domain, optional origin URL, and cache TTL.</li>
                 <li>Read adapter status on the desk. Do not treat a saved TTL as a live cache, a published hit rate, or a PoP map.</li>
                 <li>If a paid service is slow or unreachable, open portal support with the service id.</li>
@@ -308,7 +313,7 @@ export default function VaultCdnPage() {
               Catalog rows from the plan registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. CDN SKUs sell
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} CDN SKUs sell
               policy inventory. Retainers sell staff hours.
             </p>
           </ScrollReveal>
@@ -327,7 +332,7 @@ export default function VaultCdnPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -377,7 +382,7 @@ export default function VaultCdnPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">

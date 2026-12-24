@@ -95,6 +95,7 @@
 - /software /ai-solutions /cloud /cybersecurity /elsxbpo /elsxkpo — service divisions
 - /docs — shipped docs index: customer, developer, API notes with limits, partner HTTP, assistants, manuals, sops
 - /docs/api /docs/developer /docs/customer /docs/ai-agent — manuals
+- /docs/api — public HTTP notes: GET /api/health, GET /api/status, GET /api/openapi, AI Gateway chat after a live probe, analytics ingest with a site write key, reseller HTTP after staff authorize. Not a live playground. Secrets stay off this page.
 - /docs/developer — TypeScript pack download, GET /api/openapi, AI Gateway keys after probe, reseller HTTP after staff authorize
 - /docs/partner — reseller HTTP notes: hashed keys, Idempotency-Key, spend caps, list-price orders after staff authorize
 - /locations/* — published offices (Mumbai, Pune, Bengaluru, Gurugram, Dubai, Singapore advisory)

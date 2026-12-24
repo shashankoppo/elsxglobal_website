@@ -1,483 +1,302 @@
-'use client';
-
-import { useState } from 'react';
 import Link from 'next/link';
-import { 
-  Code2, ExternalLink, Copy, Check, Play, Terminal, 
-  ShieldCheck, Lock, Layers, RefreshCw, Cpu, Database, 
-  Globe, Server, Bot, CheckCircle2, ChevronRight 
+import {
+  ArrowLeft,
+  ArrowRight,
+  HeartPulse,
+  KeyRound,
+  ShieldCheck,
+  Terminal,
 } from 'lucide-react';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
+import { CONTACT } from '@/lib/contact';
+import {
+  AI_KEY_PREFIX,
+  AI_PORTAL_PATH,
+  AI_PUBLIC_CHAT_PATH,
+  MAX_AI_KEYS,
+} from '@/lib/ai/gatewayDesk';
 
-interface EndpointDoc {
-  id: string;
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  path: string;
-  tag: string;
-  title: string;
-  description: string;
-  riskTier?: number;
-  headers: Record<string, string>;
-  requestBody?: any;
-  responseBody: any;
-  snippets: {
-    curl: string;
-    typescript: string;
-    python: string;
-    go: string;
-  };
-}
+const SITE = CONTACT.website.main;
 
-const ENDPOINTS: EndpointDoc[] = [
+const PUBLIC_PATHS = [
   {
-    id: 'dispatch-intent',
-    method: 'POST',
-    path: '/api/action-gateway/intent',
-    tag: 'Decoupled Intelligence',
-    title: 'Dispatch Canonical ActionIntent',
-    description: 'The core decoupled boundary. Autonomous AI agents emit declarative ActionIntents. Gateway enforces Risk Tiers (0-3), calculates HMAC-SHA256 signature, and enforces blast radius safety.',
-    riskTier: 2,
-    headers: {
-      'Authorization': 'Bearer vh_live_9f83a8b27c1094ea',
-      'Content-Type': 'application/json',
-      'X-VaultHost-Tenant': 'tenant_prod_01',
-      'Idempotency-Key': 'intent_9f81a702-8b4e-4e3a',
-    },
-    requestBody: {
-      intentId: 'int_9f81a702-8b4e-4e3a',
-      actor: {
-        id: 'agent_edge_optimizer_v4',
-        type: 'ai_agent',
-        tenantId: 'tenant_prod_01',
-        roles: ['autonomous_operator'],
-      },
-      targetService: 'dns',
-      actionVerb: 'purge_cache',
-      resourceUri: 'zones/vaulthost.dev/cache',
-      parameters: { purge_everything: true },
-      idempotencyKey: 'intent_9f81a702-8b4e-4e3a',
-      createdAt: '2026-09-28T18:30:00Z',
-    },
-    responseBody: {
-      success: true,
-      data: {
-        status: 'EXECUTED',
-        intentId: 'int_9f81a702-8b4e-4e3a',
-        riskTier: 0,
-        signature: 'sha256:7f9a12c8e93019ab...',
-        executionLatencyMs: 3.8,
-      },
-      meta: {
-        requestId: 'req_88a109',
-        colo: '',
-        version: '2026-09-v1',
-      },
-    },
-    snippets: {
-      curl: `curl -X POST "https://api.elsxglobal.com/v1/api/action-gateway/intent" \\
-  -H "Authorization: Bearer vh_live_9f83a8b27c1094ea" \\
-  -H "Content-Type: application/json" \\
-  -H "Idempotency-Key: intent_9f81a702-8b4e-4e3a" \\
-  -d '{"intentId":"int_9f81...","targetService":"dns","actionVerb":"purge_cache"}'`,
-      typescript: `import { VaultHostClient } from '@vaulthost/sdk';
-
-const client = new VaultHostClient({ apiKey: process.env.VAULTHOST_API_KEY });
-const result = await client.actionGateway.dispatchIntent({
-  intentId: crypto.randomUUID(),
-  actor: { id: "agent-01", type: "ai_agent", tenantId: "prod_01" },
-  targetService: "dns",
-  actionVerb: "purge_cache",
-  resourceUri: "zones/vaulthost.dev/cache",
-  parameters: { purge_everything: true }
-});`,
-      python: `import requests
-res = requests.post(
-    "https://api.elsxglobal.com/v1/api/action-gateway/intent",
-    headers={"Authorization": "Bearer vh_live_...", "Idempotency-Key": "key_123"},
-    json={"targetService": "dns", "actionVerb": "purge_cache"}
-)
-print(res.json())`,
-      go: `// Dispatch ActionIntent via official Go SDK
-req, _ := http.NewRequest("POST", "https://api.elsxglobal.com/v1/api/action-gateway/intent", body)
-req.Header.Set("Authorization", "Bearer vh_live_...")`,
-    },
+    title: 'GET /api/health',
+    detail:
+      'Unauthenticated liveness JSON. HTTP 200 when auth and database probes succeed. HTTP 503 when those probes fail. The body reports status, timestamp, and probe results. Internal hostnames stay off this note.',
   },
   {
-    id: 'mcp-server',
-    method: 'POST',
-    path: '/api/action-gateway/mcp',
-    tag: 'Decoupled Intelligence',
-    title: 'Model Context Protocol (MCP) JSON-RPC 2.0',
-    description: 'Standard MCP server endpoint for LLM reasoning engines (Claude, Gemini, OpenAI) to discover and invoke scoped cloud tools with embedded @risk_tier metadata.',
-    riskTier: 1,
-    headers: {
-      'Authorization': 'Bearer vh_live_9f83a8b27c1094ea',
-      'Content-Type': 'application/json',
-      'X-VaultHost-Tenant': 'tenant_prod_01',
-    },
-    requestBody: {
-      jsonrpc: '2.0',
-      id: 'mcp-call-01',
-      method: 'tools/call',
-      params: {
-        name: 'vaulthost_dns_manage',
-        arguments: {
-          zoneId: 'vaulthost.dev',
-          action: 'purge_zone',
-        },
-      },
-    },
-    responseBody: {
-      jsonrpc: '2.0',
-      id: 'mcp-call-01',
-      result: {
-        content: [
-          {
-            type: 'text',
-            text: '{"status":"EXECUTED","riskTier":0,"receipt":"sha256:..."}',
-          },
-        ],
-        isError: false,
-      },
-    },
-    snippets: {
-      curl: `curl -X POST "https://api.elsxglobal.com/v1/api/action-gateway/mcp" \\
-  -H "Authorization: Bearer vh_live_9f83a8b27c1094ea" \\
-  -H "Content-Type: application/json" \\
-  -d '{"jsonrpc":"2.0","id":"1","method":"tools/list"}'`,
-      typescript: `import { VaultHostClient } from '@vaulthost/sdk';
-const client = new VaultHostClient();
-const tools = await client.mcp.listTools();
-console.log("Registered MCP Tools:", tools);`,
-      python: `import requests
-res = requests.post(
-    "https://api.elsxglobal.com/v1/api/action-gateway/mcp",
-    json={"jsonrpc": "2.0", "id": "1", "method": "tools/list"}
-)
-print(res.json()['result']['tools'])`,
-      go: `// Query MCP Tools in Go
-payload := []byte(\`{"jsonrpc":"2.0","id":"1","method":"tools/list"}\`)`,
-    },
+    title: 'GET /api/status',
+    detail:
+      'Public status payload used by /vaulthost/status/. Figures come from live in-process probes. This note does not invent an uptime percentage.',
   },
   {
-    id: 'dns-records',
-    method: 'GET',
-    path: '/api/cloud/dns',
-    tag: 'DNS & Network',
-    title: 'List Zone DNS Records',
-    description: 'Retrieve DNS records stored for the signed-in account. Public resolution still depends on registrar delegation.',
-    headers: {
-      'Authorization': 'Bearer vh_live_9f83a8b27c1094ea',
-    },
-    responseBody: {
-      records: [
-        { id: 'rec_01', type: 'A', name: 'api.vaulthost.dev', content: '103.21.244.12', ttl: 1, proxied: true },
-        { id: 'rec_02', type: 'CNAME', name: 'edge.vaulthost.dev', content: 'gateway.elsxglobal.com', ttl: 1, proxied: true },
-      ],
-      total: 2,
-    },
-    snippets: {
-      curl: `curl -X GET "https://api.elsxglobal.com/v1/api/cloud/dns?zone=vaulthost.dev" \\
-  -H "Authorization: Bearer vh_live_9f83a8b27c1094ea"`,
-      typescript: `import { VaultHostClient } from '@vaulthost/sdk';
-const client = new VaultHostClient();
-const { data: records } = await client.dns.listRecords('vaulthost.dev');`,
-      python: `import requests
-records = requests.get("https://api.elsxglobal.com/v1/api/cloud/dns?zone=vaulthost.dev").json()`,
-      go: `resp, _ := client.DNS.ListRecords(ctx, "vaulthost.dev")`,
-    },
+    title: 'GET /api/openapi',
+    detail:
+      'Publishes the OpenAPI catalog. Treat it as a path list. Leftover catalog prose is not a live playground with real keys. GET /api/downloads/openapi returns the same catalog as a download.',
   },
   {
-    id: 'deploy-worker',
-    method: 'POST',
-    path: '/api/cloud/workers',
-    tag: 'Edge Compute',
-    title: 'Deploy Edge Worker (V8 Isolate)',
-    description: 'Creates a VaultWorkers namespace on the account. Bind VaultKV and object storage from the portal after the plan is active.',
-    riskTier: 2,
-    headers: {
-      'Authorization': 'Bearer vh_live_9f83a8b27c1094ea',
-      'Content-Type': 'application/json',
-      'Idempotency-Key': 'deploy_worker_auth_router_v2',
-    },
-    requestBody: {
-      action: 'deploy_worker',
-      name: 'edge-auth-router',
-      routes: 'api.example.com/v1/auth/*',
-      script: 'export default { async fetch(req) { return Response.json({ ok: true }); } }',
-    },
-    responseBody: {
-      success: true,
-      worker: {
-        name: 'edge-auth-router',
-        version: 'v2.4.1',
-        deployedPoPs: 312,
-        activeReplicas: 1800,
-        status: 'active',
-      },
-    },
-    snippets: {
-      curl: `curl -X POST "https://api.elsxglobal.com/v1/api/cloud/workers" \\
-  -H "Authorization: Bearer vh_live_..." \\
-  -H "Content-Type: application/json" \\
-  -d '{"action":"deploy_worker","name":"edge-auth-router"}'`,
-      typescript: `const result = await client.workers.deployWorker({
-  name: 'edge-auth-router',
-  routes: 'api.example.com/*',
-  script: 'export default { async fetch() { ... } }'
-});`,
-      python: `res = requests.post("https://api.elsxglobal.com/v1/api/cloud/workers", json={
-    "action": "deploy_worker",
-    "name": "edge-auth-router"
-})`,
-      go: `res, err := client.Workers.Deploy(ctx, &workers.DeployOptions{Name: "edge-auth-router"})`,
-    },
+    title: 'POST /api/v1/ai/chat/completions',
+    detail: `Paid AI Gateway keys authenticate this path. Completions stay closed until the configured gateway probe succeeds. A second public AI hostname is not served.`,
+  },
+  {
+    title: 'POST /api/v1/analytics/ingest',
+    detail:
+      'Send events with the site write key from /portal/analytics. Header X-VaultAnalytics-Key, or Authorization Bearer with the same write key. A batch may hold up to 50 events. Query stays on a signed-in session.',
+  },
+  {
+    title: 'GET and POST /api/v1/reseller',
+    detail:
+      'Hashed read, provision, or billing keys after staff authorize. POST mutations require Idempotency-Key. Orders use plan-registry list prices plus GST. Full notes live at /docs/partner/.',
+  },
+];
+
+const FAQS = [
+  {
+    q: 'Is this page a live playground with real keys?',
+    a: 'No. This page is public HTTP notes. It lists shipped paths, auth limits, and placeholders. It does not mint keys, run requests, or print secrets.',
+  },
+  {
+    q: 'What is the public origin?',
+    a: `Call ${SITE}. Paths on this note are relative to that origin. A separate api hostname is not published.`,
+  },
+  {
+    q: 'Do profile API keys unlock unattended cloud control?',
+    a: 'Portal cloud desks confirm a signed-in user with getUser(). A hashed-key forwarder under /api/v1/ still lands on those session handlers. Do not treat a profile key row as a published unattended DNS, storage, or worker API.',
+  },
+  {
+    q: 'Where do partner money mutations live?',
+    a: 'Authorized partners follow /docs/partner/. Staff authorize first. POST /api/v1/reseller needs Idempotency-Key. Checkout stays on VaultHost at list prices.',
   },
 ];
 
 export default function ApiDocsPage() {
-  const [activeEndpointId, setActiveEndpointId] = useState<string>('dispatch-intent');
-  const [selectedLang, setSelectedLang] = useState<'curl' | 'typescript' | 'python' | 'go'>('curl');
-  const [copied, setCopied] = useState(false);
-  const [testing, setTesting] = useState(false);
-  const [testResponse, setTestResponse] = useState<any>(null);
-
-  const activeDoc = ENDPOINTS.find((e) => e.id === activeEndpointId) || ENDPOINTS[0];
-
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleTestCall = async () => {
-    setTesting(true);
-    setTestResponse(null);
-    try {
-      const res = await fetch(activeDoc.path, {
-        method: activeDoc.method,
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: activeDoc.requestBody ? JSON.stringify(activeDoc.requestBody) : undefined,
-      });
-      const data = await res.json();
-      setTestResponse({
-        status: res.status,
-        statusText: res.statusText,
-        data,
-      });
-    } catch {
-      setTestResponse({
-        status: 0,
-        statusText: 'Not completed',
-        data: { error: 'The request did not reach the API.' },
-      });
-    } finally {
-      setTesting(false);
-    }
-  };
-
   return (
-    <div className="v4-page bg-ink min-h-screen">
+    <div className="v4-page">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <Link
+          href="/docs/"
+          className="inline-flex items-center gap-2 text-xs font-mono text-text-muted-v4 hover:text-signal transition-colors mb-6"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" /> Back to Documentation Hub
+        </Link>
+      </div>
+
       <PageHeroV4
-        eyebrow="API-First Reference Specification"
-        title={<>Multi-Modular <span className="text-signal">API Protocol</span> &amp; SDK</>}
-        description="REST, OpenAPI 3.1, and Model Context Protocol documentation. Explore ActionIntents, DNS inventory, worker records, and account storage."
+        eyebrow="Public HTTP notes"
+        title={
+          <>
+            Shipped endpoints.{' '}
+            <span className="text-signal">Auth limits included.</span>
+          </>
+        }
+        description="This page lists public HTTP that exists on this origin: health and status probes, the OpenAPI catalog, AI Gateway chat after a live probe, analytics ingest, and reseller HTTP after staff authorize. It is not a live playground."
       />
 
-      {/* Protocol Architecture Banner */}
-      <div className="v4-section-sm bg-ink-surface border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 text-xs font-mono">
-            <div className="p-4 rounded-xl bg-ink-surface-2 border border-hairline">
-              <span className="text-text-muted-v4 uppercase">Base URL</span>
-              <div className="text-sm font-bold text-signal mt-1 truncate">https://api.elsxglobal.com/v1</div>
+      <section className="v4-section">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          <div className="p-6 rounded-2xl bg-cyan-950/20 border border-cyan-500/30 flex items-start gap-4">
+            <div className="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-400 shrink-0">
+              <ShieldCheck className="w-6 h-6" />
             </div>
-            <div className="p-4 rounded-xl bg-ink-surface-2 border border-hairline">
-              <span className="text-text-muted-v4 uppercase">OpenAPI 3.1 Spec</span>
-              <Link href="/api/openapi" target="_blank" className="text-sm font-bold text-cyan-400 mt-1 flex items-center gap-1 hover:underline">
-                /api/openapi.json <ExternalLink className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-            <div className="p-4 rounded-xl bg-ink-surface-2 border border-hairline">
-              <span className="text-text-muted-v4 uppercase">AI Agent Protocol</span>
-              <div className="text-sm font-bold text-good mt-1">MCP JSON-RPC 2.0</div>
-            </div>
-            <div className="p-4 rounded-xl bg-ink-surface-2 border border-hairline">
-              <span className="text-text-muted-v4 uppercase">Idempotency SLA</span>
-              <div className="text-sm font-bold text-amber-300 mt-1">24h Safe Replay Protection</div>
+            <div className="space-y-1">
+              <h2 className="text-sm font-bold text-cyan-200">Shipped rule</h2>
+              <p className="text-xs text-cyan-300/80 leading-relaxed">
+                Public API notes stay on routes that exist. Session desks use getUser().
+                Staff privilege comes from app_metadata. Secrets and internal hostnames stay off
+                this page. Compliance wording is ISO 27001-aligned. Payments use PCI-DSS compliant
+                payment processing via Razorpay.
+              </p>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Main Interactive API Explorer */}
-      <div className="v4-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            {/* Left Column: Endpoint Navigation */}
-            <div className="lg:col-span-4 space-y-4">
-              <div className="text-xs font-mono uppercase tracking-wider text-text-muted-v4 px-1">
-                Endpoints Directory
-              </div>
-              <div className="space-y-2">
-                {ENDPOINTS.map((e) => (
-                  <button
-                    key={e.id}
-                    onClick={() => {
-                      setActiveEndpointId(e.id);
-                      setTestResponse(null);
-                    }}
-                    className={`w-full text-left p-3.5 rounded-2xl border transition-all flex flex-col gap-1.5 font-mono ${
-                      activeEndpointId === e.id
-                        ? 'border-signal bg-signal/10 shadow-lg'
-                        : 'border-hairline bg-ink-surface hover:border-hairline-2'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className={`px-2 py-0.5 rounded font-bold ${
-                        e.method === 'GET' ? 'bg-good/20 text-good border border-good/30' : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
-                      }`}>
-                        {e.method}
-                      </span>
-                      <span className="text-text-muted-v4 text-[10px]">{e.tag}</span>
-                    </div>
-                    <div className="text-xs font-bold text-text-primary-v4 truncate">{e.path}</div>
-                    <div className="text-[11px] text-text-secondary-v4 line-clamp-1">{e.title}</div>
-                  </button>
-                ))}
-              </div>
-
-              {/* Client SDK Card */}
-              <div className="p-5 rounded-2xl bg-ink-surface border border-hairline mt-6">
-                <div className="flex items-center gap-2 text-sm font-semibold text-text-primary-v4 mb-2">
-                  <Code2 className="w-4 h-4 text-signal" /> Official SDK Package
-                </div>
-                <p className="text-xs text-text-secondary-v4 mb-3">
-                  Install the official multi-modular client SDK for Node.js, Bun, and browser edge environments:
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">
+              Public origin and catalog
+            </h2>
+            <p className="text-sm text-text-secondary-v4 leading-relaxed">
+              Use {SITE} as the origin. GET /api/openapi returns the catalog JSON. The TypeScript
+              pack downloads from GET /api/downloads/sdk-typescript. Developer setup lives at
+              /docs/developer/. This page does not publish a package-registry install or other
+              language kits.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <PanelCard className="space-y-3">
+                <HeartPulse className="w-6 h-6 text-signal" />
+                <h3 className="text-base font-bold text-text-primary-v4">Health first</h3>
+                <p className="text-xs text-text-secondary-v4 leading-relaxed">
+                  GET /api/health is the public liveness contract. GET /api/status feeds the
+                  status page. Neither path is a customer console.
                 </p>
-                <div className="p-2.5 rounded-xl bg-ink-surface-2 border border-hairline font-mono text-xs text-green-300 flex items-center justify-between">
-                  <code>npm install @vaulthost/sdk</code>
-                  <button onClick={() => handleCopy('npm install @vaulthost/sdk')} className="hover:text-signal">
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column: Detailed Endpoint Documentation & Playground */}
-            <div className="lg:col-span-8 space-y-6">
-              <div className="v4-panel p-6 rounded-3xl border-hairline bg-ink-surface">
-                {/* Endpoint Header */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-hairline">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <span className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold ${
-                        activeDoc.method === 'GET' ? 'bg-good/20 text-good border border-good/30' : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
-                      }`}>
-                        {activeDoc.method}
-                      </span>
-                      <h2 className="text-lg font-mono font-bold text-text-primary-v4">{activeDoc.path}</h2>
-                    </div>
-                    <p className="text-xs text-text-secondary-v4 mt-2">{activeDoc.description}</p>
-                  </div>
-
-                  {activeDoc.riskTier !== undefined && (
-                    <span className="px-3 py-1 rounded-full text-xs font-mono font-semibold border border-amber-500/30 bg-amber-500/10 text-amber-300 shrink-0">
-                      Tier {activeDoc.riskTier} Gate
-                    </span>
-                  )}
-                </div>
-
-                {/* Request Headers */}
-                <div className="my-6">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-text-muted-v4 mb-2 block">
-                    Required Headers
-                  </span>
-                  <div className="rounded-xl bg-ink-surface-2 border border-hairline p-3 font-mono text-xs space-y-1.5 text-text-secondary-v4">
-                    {Object.entries(activeDoc.headers).map(([k, v]) => (
-                      <div key={k} className="flex flex-col sm:flex-row sm:justify-between">
-                        <span className="text-text-muted-v4">{k}:</span>
-                        <span className="text-signal truncate">{v}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Multi-Language Code Snippets */}
-                <div className="my-6">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-text-muted-v4">
-                      Client Implementation
-                    </span>
-                    <div className="flex items-center gap-1 p-1 rounded-lg bg-ink-surface-2 border border-hairline text-xs font-mono">
-                      {(['curl', 'typescript', 'python', 'go'] as const).map((l) => (
-                        <button
-                          key={l}
-                          onClick={() => setSelectedLang(l)}
-                          className={`px-2.5 py-1 rounded capitalize transition-all ${
-                            selectedLang === l ? 'bg-signal text-black font-semibold' : 'text-text-muted-v4 hover:text-text-primary-v4'
-                          }`}
-                        >
-                          {l === 'typescript' ? 'TS SDK' : l}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="relative rounded-2xl bg-ink-surface-2 border border-hairline overflow-hidden">
-                    <div className="p-3 bg-ink/50 border-b border-hairline flex items-center justify-between text-xs font-mono text-text-muted-v4">
-                      <span>example-request.{selectedLang === 'curl' ? 'sh' : selectedLang === 'typescript' ? 'ts' : selectedLang === 'python' ? 'py' : 'go'}</span>
-                      <button
-                        onClick={() => handleCopy(activeDoc.snippets[selectedLang])}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-ink-surface border border-hairline hover:text-signal text-text-secondary-v4 transition-colors"
-                      >
-                        {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        {copied ? 'Copied' : 'Copy'}
-                      </button>
-                    </div>
-                    <pre className="p-4 font-mono text-xs text-green-400 overflow-x-auto max-h-56 leading-relaxed">
-                      <code>{activeDoc.snippets[selectedLang]}</code>
-                    </pre>
-                  </div>
-                </div>
-
-                {/* Live Sandbox Execution */}
-                <div className="pt-4 border-t border-hairline flex flex-col sm:flex-row items-center justify-between gap-4">
-                  <div className="text-xs text-text-muted-v4 font-mono">
-                    Tests execute with sandbox credentials against the local cluster.
-                  </div>
-                  <button
-                    onClick={handleTestCall}
-                    disabled={testing}
-                    className="v4-btn-primary px-5 py-2.5 rounded-xl text-xs font-mono font-semibold flex items-center gap-2 disabled:opacity-50"
-                  >
-                    {testing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-                    Execute Request
-                  </button>
-                </div>
-
-                {/* Sandbox Response Output */}
-                {testResponse && (
-                  <div className="mt-6 p-4 rounded-2xl bg-ink-surface-2 border border-signal/30 font-mono text-xs animate-in fade-in duration-300">
-                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-hairline">
-                      <span className="text-good font-semibold">
-                        {testResponse.status} {testResponse.statusText}
-                      </span>
-                      <span className="text-[10px] text-text-muted-v4">Response Schema: 200 OK</span>
-                    </div>
-                    <pre className="text-[11px] text-cyan-300 overflow-x-auto max-h-60 leading-relaxed bg-ink/60 p-3 rounded-xl border border-hairline">
-                      {JSON.stringify(testResponse.data, null, 2)}
-                    </pre>
-                  </div>
-                )}
-              </div>
+              </PanelCard>
+              <PanelCard className="space-y-3">
+                <Terminal className="w-6 h-6 text-cyan-400" />
+                <h3 className="text-base font-bold text-text-primary-v4">Catalog, not a console</h3>
+                <p className="text-xs text-text-secondary-v4 leading-relaxed">
+                  GET /api/openapi is a path list. Session cloud routes in that catalog still
+                  confirm a signed-in user. Catalog prose is not a live request runner.
+                </p>
+              </PanelCard>
+              <PanelCard className="space-y-3">
+                <KeyRound className="w-6 h-6 text-amber-300" />
+                <h3 className="text-base font-bold text-text-primary-v4">Keys stay placeholders</h3>
+                <p className="text-xs text-text-secondary-v4 leading-relaxed">
+                  Examples use angle-bracket placeholders. Mint real secrets on the signed-in
+                  desk. Later lists show a prefix only.
+                </p>
+              </PanelCard>
             </div>
           </div>
+
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">
+              Public HTTP notes with shipped limits
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {PUBLIC_PATHS.map((item) => (
+                <PanelCard key={item.title} className="space-y-3">
+                  <h3 className="text-base font-bold text-text-primary-v4 font-mono">{item.title}</h3>
+                  <p className="text-xs text-text-secondary-v4 leading-relaxed">{item.detail}</p>
+                </PanelCard>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">
+              AI Gateway keys after the probe
+            </h2>
+            <p className="text-sm text-text-secondary-v4 leading-relaxed">
+              Checkout ai-gateway-starter or ai-gateway-pro in INR plus GST. Open {AI_PORTAL_PATH}/.
+              Keys use the {AI_KEY_PREFIX} prefix. You may keep up to {MAX_AI_KEYS} keys. The
+              secret is shown once. POST {AI_PUBLIC_CHAT_PATH} with that key. An unset or failed
+              gateway probe keeps completions closed. Session playground send stays on the desk.
+            </p>
+            <pre className="p-4 rounded-2xl bg-ink-surface border border-hairline text-xs font-mono text-cyan-300 overflow-x-auto leading-relaxed">
+{`POST ${AI_PUBLIC_CHAT_PATH}
+Authorization: Bearer <ai_gateway_key>
+Content-Type: application/json
+
+{ "messages": [{ "role": "user", "content": "Summarize this invoice policy." }] }`}
+            </pre>
+            <p className="text-xs text-text-secondary-v4 leading-relaxed">
+              GET and POST /api/v1/agents use the same hashed account key. Assistant notes live
+              at /docs/ai-agent/. A failed completion returns a sanitized error. This page does
+              not invent a simulated answer.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">
+              Analytics ingest with a site write key
+            </h2>
+            <p className="text-sm text-text-secondary-v4 leading-relaxed">
+              After analytics-starter is paid, create a site on /portal/analytics/. Copy the write
+              key shown once. POST JSON events to /api/v1/analytics/ingest. Empty query counts
+              mean no stored events. GET /api/v1/analytics/query and site create stay on a
+              signed-in session.
+            </p>
+            <pre className="p-4 rounded-2xl bg-ink-surface border border-hairline text-xs font-mono text-cyan-300 overflow-x-auto leading-relaxed">
+{`POST /api/v1/analytics/ingest
+X-VaultAnalytics-Key: <site_write_key>
+Content-Type: application/json
+
+{ "events": [{ "event_name": "pageview", "path": "/", "visitor_id": "anon-1" }] }`}
+            </pre>
+          </div>
+
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">
+              Reseller HTTP after staff authorize
+            </h2>
+            <p className="text-sm text-text-secondary-v4 leading-relaxed">
+              Buying reseller-hosting-starter writes a paid service row. Staff still authorize an
+              active reseller before keys can call /api/v1/reseller. GET returns this reseller’s
+              snapshot. POST invite, link_customer, or order_create needs Idempotency-Key. Full
+              partner notes, spend caps, and key kinds live at /docs/partner/. Apply at /partners/.
+            </p>
+            <pre className="p-4 rounded-2xl bg-ink-surface border border-hairline text-xs font-mono text-cyan-300 overflow-x-auto leading-relaxed">
+{`GET /api/v1/reseller
+Authorization: Bearer <reseller_api_key>
+
+POST /api/v1/reseller
+Authorization: Bearer <reseller_api_key>
+Idempotency-Key: <unique_key_at_least_8_chars>
+Content-Type: application/json
+
+{ "action": "order_create", "plan_id": "<registry_plan_id>", "customer_email": "<linked_portal_email>" }`}
+            </pre>
+          </div>
+
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">
+              Session routes stay on the portal
+            </h2>
+            <p className="text-sm text-text-secondary-v4 leading-relaxed">
+              /api/cloud/* desks confirm the user with getUser(). Action Gateway mutations stay
+              on confirmation, step-up, or two-staff approval. Those paths are not a public
+              machine API with a copied browser cookie. Default fulfillment is staff-managed
+              until a node adapter is assigned.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <h2 className="v4-display text-2xl font-bold text-text-primary-v4">Questions</h2>
+            <div className="space-y-3">
+              {FAQS.map((item) => (
+                <PanelCard key={item.q} className="space-y-2">
+                  <h3 className="text-sm font-bold text-text-primary-v4">{item.q}</h3>
+                  <p className="text-xs text-text-secondary-v4 leading-relaxed">{item.a}</p>
+                </PanelCard>
+              ))}
+            </div>
+          </div>
+
+          <PanelCard className="space-y-3">
+            <h2 className="text-base font-bold text-text-primary-v4">Limits on this manual</h2>
+            <ul className="space-y-2 text-xs text-text-secondary-v4">
+              <li>This page lists shipped public HTTP. It does not run requests or mint keys.</li>
+              <li>Examples use placeholders. Real secrets stay on the signed-in desk and are shown once.</li>
+              <li>GET /api/openapi is a catalog. Leftover catalog prose is not a live playground.</li>
+              <li>The TypeScript pack is downloadable from this origin. Other language kits are unpublished.</li>
+              <li>AI completions need a paid plan, a minted key, and a successful gateway probe.</li>
+              <li>Analytics ingest needs a site write key. Query stays on a signed-in session. A batch may hold up to 50 events.</li>
+              <li>Reseller keys work after staff authorize. Checkout stays on VaultHost.</li>
+              <li>Cloud desks confirm a signed-in user. A profile key is not a published unattended DNS, storage, or worker API.</li>
+              <li>This page does not publish a public JSON-RPC tool server or a multi-language request generator.</li>
+              <li>Passwords, keys, and internal hostnames stay off this page.</li>
+              <li>ISO 27001-aligned is the compliance phrase used here. A facility certification is not claimed.</li>
+              <li>Payments use PCI-DSS compliant payment processing via Razorpay.</li>
+            </ul>
+          </PanelCard>
+
+          <div className="flex flex-wrap gap-4">
+            <Link href="/docs/developer/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Developer notes <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/docs/partner/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Partner HTTP notes <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/docs/ai-agent/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Assistant and AI Gateway notes <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/vaulthost/kb/typescript-sdk-quickstart/" className="inline-flex items-center gap-2 text-sm text-signal">
+              TypeScript quickstart <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/manuals/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Manuals <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/contact/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Contact <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <p className="text-sm text-text-muted-v4">
+            Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary} ·{' '}
+            {CONTACT.phone.secondary}
+          </p>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

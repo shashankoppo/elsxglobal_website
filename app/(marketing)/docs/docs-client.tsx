@@ -56,7 +56,7 @@ const GROUPS: DocGroup[] = [
         audience: 'Developer',
         badge: 'HTTP notes',
         covers:
-          'The API docs page lists public endpoints. GET /api/openapi publishes the catalog. Secrets and live customer data stay off that page. Leftover interactive copy is not a live playground with real keys.',
+          'The API docs page lists public endpoints: health, GET /api/openapi, AI Gateway chat after a live probe, analytics ingest, and reseller HTTP after staff authorize. Secrets and live customer data stay off that page. It is not a live playground with real keys.',
         href: '/docs/api/',
         linkLabel: 'API docs',
       },
@@ -135,7 +135,7 @@ const FAQS = [
   {
     question: 'Are the API notes a live playground?',
     answer:
-      'No. /docs/api is public HTTP notes. GET /api/openapi publishes the catalog. Leftover interactive copy is not a live playground with real keys. Secrets stay off public docs.',
+      'No. /docs/api is public HTTP notes. GET /api/openapi publishes the catalog. The page lists shipped paths and auth limits. It is not a live playground with real keys. Secrets stay off public docs.',
   },
   {
     question: 'What compliance wording do you use?',
@@ -276,7 +276,7 @@ export default function DocsHubPage() {
             <li>This page indexes shipped docs. It does not provision a server or restore a database.</li>
             <li>Manuals explain how to use products. /sops names who runs each procedure.</li>
             <li>Partner HTTP notes describe hashed reseller keys after staff authorize. Checkout stays on VaultHost.</li>
-            <li>API notes list public endpoints. Leftover interactive copy is not a live playground with real keys.</li>
+            <li>API notes list public endpoints and auth limits. The page is not a live playground with real keys.</li>
             <li>Default fulfillment is staff-managed until a node adapter is assigned.</li>
             <li>A 24/7 operations floor is not published.</li>
             <li>Passwords, keys, and internal hostnames stay off this page.</li>

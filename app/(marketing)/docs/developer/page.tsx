@@ -250,7 +250,7 @@ Content-Type: application/json
             <ul className="space-y-2 text-xs text-text-secondary-v4">
               <li>The TypeScript pack is downloadable from this origin. A public package registry publish is unpublished.</li>
               <li>Go, Python, and Terraform kits are unpublished.</li>
-              <li>/docs/api/ is public HTTP notes. Leftover interactive copy is not a live playground with real keys.</li>
+              <li>/docs/api/ is public HTTP notes with shipped limits. The page is not a live playground with real keys.</li>
               <li>Worker, CDN, WAF, pages, KV, tunnel, and queue desks are account inventory until an adapter reports runtime.</li>
               <li>AI completions need a paid plan, a minted key, and a successful gateway probe.</li>
               <li>Reseller keys work after staff authorize. Checkout stays on VaultHost.</li>

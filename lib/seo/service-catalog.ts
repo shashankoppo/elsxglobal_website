@@ -1137,10 +1137,13 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
 export const DOCS_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/docs/api',
-    'API Manual — VaultHost OpenAPI',
-    'Public API manual for VaultHost and partner endpoints. Secrets and live customer data are not documented here.',
+    'API Manual — public HTTP notes with shipped limits',
+    'Public HTTP notes for GET /api/health, GET /api/openapi, AI Gateway chat after a live probe, analytics ingest, and reseller HTTP after staff authorize. Secrets and live customer data are not documented here.',
     'knowledge',
-    { keywords: ['VaultHost API', 'OpenAPI manual', 'hosting API India'], related: ['/docs', '/manuals', '/docs/developer'] }
+    {
+      keywords: ['VaultHost API', 'public HTTP notes', 'OpenAPI catalog'],
+      related: ['/docs', '/manuals', '/docs/developer', '/docs/partner'],
+    }
   ),
   seoExisting(
     '/docs/developer',

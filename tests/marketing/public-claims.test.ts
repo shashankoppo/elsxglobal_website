@@ -1873,6 +1873,47 @@ describe('public VaultHost marketing claims', () => {
     expect(read('app/(marketing)/docs/docs-client.tsx')).toMatch(/Downloadable TypeScript client/);
   });
 
+  it('describes /docs/api as public HTTP notes with shipped limits, not a playground', () => {
+    const source = read('app/(marketing)/docs/api/page.tsx');
+    expect(source).toMatch(/Public HTTP notes/);
+    expect(source).toMatch(/GET \/api\/health/);
+    expect(source).toMatch(/GET \/api\/status/);
+    expect(source).toMatch(/GET \/api\/openapi/);
+    expect(source).toMatch(/\/api\/v1\/ai\/chat\/completions/);
+    expect(source).toMatch(/\/api\/v1\/analytics\/ingest/);
+    expect(source).toMatch(/\/api\/v1\/reseller/);
+    expect(source).toMatch(/staff authorize/i);
+    expect(source).toMatch(/live probe|gateway probe/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/getUser\(\)/);
+    expect(source).toMatch(/app_metadata/);
+    expect(source).toMatch(/ISO 27001-aligned/);
+    expect(source).toMatch(/PCI-DSS compliant payment processing via Razorpay/);
+    expect(source).toMatch(/<ai_gateway_key>/);
+    expect(source).toMatch(/<site_write_key>/);
+    expect(source).toMatch(/<reseller_api_key>/);
+    expect(source).not.toMatch(/vh_live_/);
+    expect(source).not.toMatch(/Execute Request/);
+    expect(source).not.toMatch(/sandbox credentials/);
+    expect(source).not.toMatch(/npm install @vaulthost\/sdk/);
+    expect(source).not.toMatch(/api\.elsxglobal\.com/);
+    expect(source).not.toMatch(/Model Context Protocol/);
+    expect(source).not.toMatch(/MCP JSON-RPC/);
+    expect(source).not.toMatch(/\bMCP\b/);
+    expect(source).not.toMatch(/\bClaude\b/);
+    expect(source).not.toMatch(/\bGemini\b/);
+    expect(source).not.toMatch(/\bOpenAI\b/);
+    expect(source).not.toMatch(/python/i);
+    expect(source).not.toMatch(/\bGo SDK\b/);
+    expect(source).not.toMatch(/ISO 27001 Certified/);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(read('app/(marketing)/docs/api/layout.tsx')).toMatch(/metadataForServicePath\('\/docs\/api'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/API Manual — public HTTP notes with shipped limits/);
+    expect(read('public/llms.txt')).toMatch(/\/docs\/api — public HTTP notes/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/\/docs\/api\//);
+    expect(read('app/(marketing)/docs/docs-client.tsx')).toMatch(/health, GET \/api\/openapi/);
+  });
+
   it('keeps nav, home tiles, and footer chrome aligned with shipped desks', () => {
     const nav = read('lib/nav-config.ts');
     const home = read('app/(marketing)/home-client.tsx');

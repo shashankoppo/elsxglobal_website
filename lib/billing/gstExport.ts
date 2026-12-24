@@ -4,9 +4,12 @@
  *
  * Amounts: hosting_invoices stores INR numeric (amount / tax_amount / total).
  * tax_records stores paise integers when present.
+ * Tax classification reuses presentInvoiceTax — stored tax_amount / tax_profile /
+ * billing_country only. Missing tax is skipped. Export 0% is omitted from India
+ * GSTR-1 tables. Settlement stays INR.
  */
 
-import { GST_RATE_PERCENT } from '@/lib/pricing/types';
+import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
 
 export interface GstInvoiceSource {
   id: string;
@@ -24,10 +27,13 @@ export interface GstInvoiceSource {
   paid_at?: string | null;
   paid_date?: string | null;
   gst_number?: string | null;
+  buyer_gstin?: string | null;
   customer_name?: string | null;
   billing_name?: string | null;
   place_of_supply?: string | null;
   billing_state?: string | null;
+  billing_country?: string | null;
+  tax_profile?: string | null;
 }
 
 export interface GstTaxRecord {
@@ -84,6 +90,12 @@ function toNum(v: unknown, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function storedNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
 function formatGbDate(iso: string | null | undefined): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -104,9 +116,31 @@ function csvEscape(cell: string): string {
   return cell;
 }
 
+function invoiceTaxRow(inv: GstInvoiceSource): Record<string, unknown> {
+  return {
+    tax_amount: inv.tax_inr ?? inv.tax_amount,
+    tax_profile: inv.tax_profile,
+    billing_country: inv.billing_country,
+    buyer_gstin: inv.buyer_gstin || inv.gst_number,
+    amount: inv.subtotal_inr ?? inv.amount,
+    total: inv.total_inr ?? inv.total,
+    currency: inv.currency,
+  };
+}
+
+function storedTaxableInr(inv: GstInvoiceSource, taxInr: number, totalInr: number): number | null {
+  const stored = storedNumber(inv.subtotal_inr ?? inv.amount);
+  if (stored != null && stored > 0) return stored;
+  if (totalInr > taxInr && taxInr > 0) return Math.max(0, totalInr - taxInr);
+  return stored;
+}
+
 /**
  * Build GSTR-1 style rows from live invoices. Filters by taxPeriod (YYYY-MM) when set.
  * Skips void/cancelled/draft. Does NOT fabricate sample data.
+ * India GST rows use stored amount + stored tax_amount.
+ * Export-of-services 0% rows are omitted from these India tables.
+ * Missing tax is skipped — taxable comes from stored amount, never from total.
  */
 export function buildGstExportRows(
   invoices: GstInvoiceSource[],
@@ -131,15 +165,19 @@ export function buildGstExportRows(
     const invPeriod = taxPeriodFromIso(created);
     if (period && invPeriod !== period) continue;
 
+    const presented = presentInvoiceTax(invoiceTaxRow(inv));
+    if (!presented.taxKnown || presented.taxAmount == null) continue;
+    if (presented.taxProfileId === 'EXPORT_SERVICES' || presented.taxAmount === 0) continue;
+
+    const taxInr = presented.taxAmount;
     const totalInr = toNum(inv.total_inr ?? inv.total, 0);
-    const taxInr = toNum(inv.tax_inr ?? inv.tax_amount, 0);
-    let taxableInr = toNum(inv.subtotal_inr ?? inv.amount, 0);
-    if (taxableInr <= 0 && totalInr > 0) {
-      taxableInr = taxInr > 0 ? Math.max(0, totalInr - taxInr) : totalInr / (1 + GST_RATE_PERCENT / 100);
-    }
+    const taxableInr = storedTaxableInr(inv, taxInr, totalInr);
+    if (taxableInr == null || taxableInr <= 0) continue;
 
     const taxRec = opts.taxRecordsByInvoiceId?.get(String(inv.id));
-    const gstin = String(taxRec?.gst_number || inv.gst_number || 'URP').trim() || 'URP';
+    const gstin = String(
+      taxRec?.gst_number || inv.buyer_gstin || inv.gst_number || presented.gstin || 'URP'
+    ).trim() || 'URP';
     const place = String(inv.place_of_supply || inv.billing_state || defaultPos);
     const isIntraMaharashtra = place.startsWith('27');
 
@@ -160,14 +198,14 @@ export function buildGstExportRows(
       }
     }
 
-    const rate = taxInr > 0 || cgstPaise + sgstPaise + igstPaise > 0 ? `${GST_RATE_PERCENT.toFixed(2)}` : '0.00';
+    const rate = ((taxInr / taxableInr) * 100).toFixed(2);
 
     rows.push({
       gstin,
       receiverName: String(inv.customer_name || inv.billing_name || 'VaultHost Customer'),
       invoiceNumber: String(inv.invoice_number || `${prefix}-${String(inv.id).slice(0, 8)}`),
       invoiceDate: formatGbDate(created),
-      invoiceValue: totalInr.toFixed(2),
+      invoiceValue: (totalInr > 0 ? totalInr : taxableInr + taxInr).toFixed(2),
       placeOfSupply: place,
       reverseCharge: 'N',
       applicablePct: '',

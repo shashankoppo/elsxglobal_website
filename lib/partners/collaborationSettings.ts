@@ -1,6 +1,6 @@
 /**
  * Partner / reseller collaboration settings — portal-editable preferences + brand.
- * Mirrors brand kit fields onto resellers when reseller_id is present.
+ * Mirrors brand kit fields onto the caller's own resellers row when linked.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -28,6 +28,12 @@ export interface CollaborationSettings {
   notes?: string | null;
 }
 
+export const COLLABORATION_SETTINGS_SELECT =
+  'id, user_id, reseller_id, program, display_name, support_email, escalation_email, timezone, preferred_locale, notify_orders, notify_payouts, notify_deal_rooms, allow_customer_invites, allow_api_keys, brand_logo_url, brand_primary_color, brand_tagline, brand_website_url, notes';
+
+const RESELLER_BRAND_SELECT =
+  'id, company_name, brand_logo_url, brand_support_email, brand_primary_color, brand_tagline, brand_website_url, program';
+
 const DEFAULTS = {
   timezone: 'Asia/Kolkata',
   preferred_locale: 'en-IN',
@@ -38,30 +44,58 @@ const DEFAULTS = {
   allow_api_keys: true,
 } as const;
 
+export function publicCollaborationSettings(
+  row: CollaborationSettings,
+): CollaborationSettings {
+  return {
+    id: row.id,
+    user_id: row.user_id,
+    reseller_id: row.reseller_id ?? null,
+    program: row.program,
+    display_name: row.display_name ?? null,
+    support_email: row.support_email ?? null,
+    escalation_email: row.escalation_email ?? null,
+    timezone: row.timezone,
+    preferred_locale: row.preferred_locale,
+    notify_orders: Boolean(row.notify_orders),
+    notify_payouts: Boolean(row.notify_payouts),
+    notify_deal_rooms: Boolean(row.notify_deal_rooms),
+    allow_customer_invites: Boolean(row.allow_customer_invites),
+    allow_api_keys: Boolean(row.allow_api_keys),
+    brand_logo_url: row.brand_logo_url ?? null,
+    brand_primary_color: row.brand_primary_color ?? null,
+    brand_tagline: row.brand_tagline ?? null,
+    brand_website_url: row.brand_website_url ?? null,
+    notes: row.notes ?? null,
+  };
+}
+
+async function loadCallerReseller(client: SupabaseClient, userId: string) {
+  const { data: reseller } = await client
+    .from('resellers')
+    .select(RESELLER_BRAND_SELECT)
+    .eq('user_id', userId)
+    .maybeSingle();
+  return reseller;
+}
+
 export async function getCollaborationSettings(
-  admin: SupabaseClient,
+  client: SupabaseClient,
   userId: string,
   program: PartnerProgramId = 'reseller'
 ): Promise<CollaborationSettings> {
-  const { data } = await admin
+  const { data } = await client
     .from('partner_collaboration_settings')
-    .select('*')
+    .select(COLLABORATION_SETTINGS_SELECT)
     .eq('user_id', userId)
     .eq('program', program)
     .maybeSingle();
 
-  if (data) return data as CollaborationSettings;
+  if (data) return publicCollaborationSettings(data as CollaborationSettings);
 
-  // Bootstrap from reseller brand kit when present
-  const { data: reseller } = await admin
-    .from('resellers')
-    .select(
-      'id, company_name, brand_logo_url, brand_support_email, brand_primary_color, brand_tagline, brand_website_url, program'
-    )
-    .eq('user_id', userId)
-    .maybeSingle();
+  const reseller = await loadCallerReseller(client, userId);
 
-  return {
+  return publicCollaborationSettings({
     user_id: userId,
     reseller_id: reseller?.id || null,
     program: (reseller?.program as PartnerProgramId) || program,
@@ -72,20 +106,21 @@ export async function getCollaborationSettings(
     brand_primary_color: reseller?.brand_primary_color || null,
     brand_tagline: reseller?.brand_tagline || null,
     brand_website_url: reseller?.brand_website_url || null,
-  };
+  });
 }
 
 export async function upsertCollaborationSettings(
-  admin: SupabaseClient,
+  client: SupabaseClient,
   userId: string,
   patch: Partial<CollaborationSettings> & { program?: PartnerProgramId }
 ): Promise<CollaborationSettings> {
   const program = patch.program || 'reseller';
-  const existing = await getCollaborationSettings(admin, userId, program);
+  const existing = await getCollaborationSettings(client, userId, program);
+  const reseller = await loadCallerReseller(client, userId);
 
   const row = {
     user_id: userId,
-    reseller_id: patch.reseller_id ?? existing.reseller_id ?? null,
+    reseller_id: reseller?.id || null,
     program,
     display_name: patch.display_name ?? existing.display_name ?? null,
     support_email: patch.support_email ?? existing.support_email ?? null,
@@ -106,17 +141,16 @@ export async function upsertCollaborationSettings(
     updated_at: new Date().toISOString(),
   };
 
-  const { data, error } = await admin
+  const { data, error } = await client
     .from('partner_collaboration_settings')
     .upsert(row, { onConflict: 'user_id,program' })
-    .select('*')
+    .select(COLLABORATION_SETTINGS_SELECT)
     .single();
 
-  if (error || !data) throw new Error(error?.message || 'Settings save failed');
+  if (error || !data) throw new Error('Settings save failed');
 
-  // Mirror brand onto reseller row when linked
   if (data.reseller_id) {
-    await admin
+    await client
       .from('resellers')
       .update({
         brand_logo_url: data.brand_logo_url,
@@ -125,8 +159,9 @@ export async function upsertCollaborationSettings(
         brand_tagline: data.brand_tagline,
         brand_website_url: data.brand_website_url,
       })
-      .eq('id', data.reseller_id);
+      .eq('id', data.reseller_id)
+      .eq('user_id', userId);
   }
 
-  return data as CollaborationSettings;
+  return publicCollaborationSettings(data as CollaborationSettings);
 }

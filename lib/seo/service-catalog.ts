@@ -628,7 +628,13 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     related: ['/vaulthost/ai-gateway', '/docs/api', '/vaulthost/kb'],
     planId: 'ai-gateway-starter',
   }),
-  seoExisting('/vaulthost/ai-pipelines', 'AI Pipelines', 'Pipeline surfaces for AI workflows.', 'ai'),
+  seoExisting(
+    '/vaulthost/ai-pipelines',
+    'AI Pipelines — no pipeline SKU; AI Gateway keys, probe, and playground',
+    'VaultHost has no AI pipeline catalog SKU and no visual workflow desk. Paid AI Gateway plans sell account keys, a live adapter probe, and a playground that stays closed until the probe succeeds. Custom orchestration is a quoted support retainer.',
+    'ai',
+    { keywords: ['VaultHost AI Pipelines', 'no pipeline SKU', 'AI Gateway keys', 'AI Gateway probe'] }
+  ),
   seoExisting('/vaulthost/ai-ops', 'AI Ops', 'AI operations on the VaultHost control plane.', 'ai'),
   seoExisting('/vaulthost/vaultanalytics', 'VaultAnalytics', 'First-party product analytics on VaultHost.', 'platform'),
   seoExisting('/vaulthost/analytics', 'Analytics', 'Analytics product overview.', 'platform'),

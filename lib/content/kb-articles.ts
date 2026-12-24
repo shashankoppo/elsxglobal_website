@@ -211,6 +211,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'open-ai-gateway-desk',
+    title: 'Open the AI Gateway desk. There is no pipeline SKU',
+    category: 'ai-gateway',
+    categoryLabel: 'AI Gateway',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no AI pipeline catalog SKU. Buy ai-gateway-starter or ai-gateway-pro, mint a key on the portal AI desk, and send a completion only after the gateway probe succeeds.',
+    tags: ['AI Gateway', 'AI Pipelines', 'Keys', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'open-website-builder-after-credentials',
     title: 'Open the website builder service you purchased',
     category: 'getting-started',

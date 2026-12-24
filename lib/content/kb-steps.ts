@@ -213,6 +213,18 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'open-ai-gateway-desk',
+    problem: 'A public AI Pipelines page used to promise a visual builder. The shipped path is the AI Gateway desk: keys, a live probe, and a playground that stays closed until that probe succeeds.',
+    steps: [
+      'Confirm there is no AI pipeline plan id in the registry. Do not check out a pipeline SKU that is not published.',
+      'If you need completions, buy plan id ai-gateway-starter or ai-gateway-pro at checkout. Checkout is INR plus GST. Both SKUs are beta.',
+      'Open /portal/cloud/ai and mint a key. Store the secret immediately. Later lists show a prefix only.',
+      'Read the live probe. Unconfigured, unreachable, and rejected states keep completions closed. LiteLLM is optional and is not in the default stack.',
+      'Use the session playground or POST /api/v1/ai/chat/completions on this deployment only after the probe is operational and a model id is listed.',
+      'If you need a custom workflow, ask sales about retainer-support-starter, retainer-support-pro, or a quoted setup. A retainer does not open a pipeline desk.',
+    ],
+  },
+  {
     slug: 'open-website-builder-after-credentials',
     problem: 'A paid website-builder SKU is a hosting service. The published site waits for staff provision until the builder plane is GA.',
     steps: [

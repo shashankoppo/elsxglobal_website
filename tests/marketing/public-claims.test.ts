@@ -38,6 +38,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/shared/page.tsx',
   'app/(vaulthost)/vaulthost/website-builder/page.tsx',
   'app/(vaulthost)/vaulthost/ci-cd/page.tsx',
+  'app/(vaulthost)/vaulthost/ai-pipelines/page.tsx',
   'app/(vaulthost)/vaulthost/email/page.tsx',
   'app/(vaulthost)/vaulthost/email-routing/page.tsx',
   'app/(vaulthost)/vaulthost/email/titan/page.tsx',
@@ -277,6 +278,35 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/No pipeline SKU; Pages git inventory/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/store-pages-git-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/ci-cd/);
+  });
+
+  it('describes AI pipelines as the AI Gateway desk, not a visual workflow builder', () => {
+    const source = read('app/(vaulthost)/vaulthost/ai-pipelines/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/ai-gateway-starter/);
+    expect(source).toMatch(/ai-gateway-pro/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/probe/i);
+    expect(source).toMatch(/playground/i);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/AI_PUBLIC_CHAT_PATH/);
+    expect(source).not.toMatch(/Drag & Drop/i);
+    expect(source).not.toMatch(/50\+/);
+    expect(source).not.toMatch(/No Code Required/i);
+    expect(source).not.toMatch(/₹1,999/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/Slack/i);
+    expect(source).not.toMatch(/PagerDuty/i);
+    expect(source).not.toMatch(/VaultVectorize/i);
+    expect(source).not.toMatch(/Build your first pipeline/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no AI pipeline catalog SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/ai-pipelines has no AI pipeline catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No pipeline SKU; AI Gateway desk/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/open-ai-gateway-desk/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/ai-pipelines/);
   });
 
   it('describes WordPress as a registry SKU with staff fulfillment, not a managed fleet', () => {

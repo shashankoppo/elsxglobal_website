@@ -339,6 +339,21 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'retainer-hour-inventory',
+    problem:
+      'A public retainers page used to be a short catalog stub that implied hours are ready on demand. The shipped path is three monthly staff-hour SKUs, a signed-in hour ledger, and staff burns. A 24/7 operations floor is not published.',
+    steps: [
+      'Confirm retainer-support-starter, retainer-support-pro, or retainer-devops is the plan id. Checkout is INR plus GST and monthly only. backup-daily is a different product.',
+      'Buy the retainer at checkout. After paid fulfillment, a service row is written and the current UTC month ledger may open.',
+      'Sign in and open /portal/retainers. Remaining hours appear only when a ledger exists. Empty means no ledger on this account.',
+      'Open /portal/support with the task. Staff burn hours. Customers cannot spend hours from the portal.',
+      'Ticket pages can show recorded first-reply and resolved timestamps. Those records are not a published retainer response SLA.',
+      'A paid renewal extends the service period. It does not, by itself, open the next month ledger.',
+      'Catalog bullets that mention chat channels, ticket clocks, or on-call labels are registry copy. They are not live capabilities.',
+      'If you need scope that is not in the catalog, ask sales. A quote is not a catalog SKU until it is added to the plan registry.',
+    ],
+  },
+  {
     slug: 'onion-hostname-inventory',
     problem:
       'A public onion hosting page used to be a short catalog stub that implied credentials appear when ready. The shipped path is paid onion-hosting-starter inventory. Staff record the hostname. Live reachability is not published.',

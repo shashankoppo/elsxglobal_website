@@ -24,6 +24,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/waf/page.tsx',
   'app/(vaulthost)/vaulthost/onion/page.tsx',
   'app/(vaulthost)/vaulthost/backup/page.tsx',
+  'app/(vaulthost)/vaulthost/retainers/page.tsx',
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
   'app/(vaulthost)/vaulthost/load-balancer/page.tsx',
   'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
@@ -645,6 +646,42 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-steps.ts')).toMatch(/reseller-office-inventory/);
     expect(read('lib/nav-config.ts')).toMatch(/Staff-authorized office/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/reseller/);
+  });
+
+  it('describes retainers as staff-hour SKUs and a portal ledger, not a 24/7 desk', () => {
+    const source = read('app/(vaulthost)/vaulthost/retainers/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/backup-daily/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/retainers/);
+    expect(source).toMatch(/\/api\/portal\/retainers/);
+    expect(source).toMatch(/\/portal\/support/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/staff burn|Staff burn|Staff record/i);
+    expect(source).toMatch(/24\/7/);
+    expect(source).not.toMatch(/CatalogPage/);
+    expect(source).not.toMatch(/₹999/);
+    expect(source).not.toMatch(/₹2,499/);
+    expect(source).not.toMatch(/₹4,999/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/Slack/i);
+    expect(source).not.toMatch(/WhatsApp/i);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/hours are ready when/i);
+    expect(read('app/(vaulthost)/vaulthost/retainers/layout.tsx')).toMatch(/metadataForServicePath\('\/vaulthost\/retainers'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Staff-hour retainers — registry SKUs and portal ledger/);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/Engineering hours, ready when your account needs them/);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/retainers sells retainer-support-starter/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/retainer-hour-inventory/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/retainer-hour-inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Staff-hour SKUs; portal ledger/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/retainers/);
   });
 
   it('describes Bot Management as WAF policy inventory, not a live bot fleet', () => {

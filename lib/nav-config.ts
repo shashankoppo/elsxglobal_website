@@ -3,7 +3,7 @@ import {
   ShoppingCart, Plus, Building2, MapPin, BookOpen, FileText, Users,
   Phone, Briefcase, ShieldCheck, Zap, Network, HardDrive, Lock,
   Layers, Boxes, Monitor, Brain, Bot, Eye, Smartphone, RefreshCw,
-  Scale, GitBranch, BarChart3, MessageSquare, type LucideIcon,
+  Scale, GitBranch, BarChart3, MessageSquare, Headphones, type LucideIcon,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -144,6 +144,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'All services', href: '/vaulthost/services', desc: 'Every product landing', icon: Layers },
         { label: 'Deal rooms', href: '/vaulthost/deal-room', desc: 'Diligence and VDR', icon: Lock },
         { label: 'Reseller', href: '/vaulthost/reseller', desc: 'Staff-authorized office; list-price storefront', icon: Users },
+        { label: 'Retainers', href: '/vaulthost/retainers', desc: 'Staff-hour SKUs; portal ledger', icon: Headphones },
         { label: 'Knowledge Base', href: '/vaulthost/kb', desc: 'Guides', icon: BookOpen },
         { label: 'SOPs', href: '/sops', desc: 'Operating procedures', icon: FileText },
         { label: 'Manuals', href: '/manuals', desc: 'Product and API manuals', icon: BookOpen },

@@ -314,6 +314,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'retainer-hour-inventory',
+    title: 'Retainers sell staff hours. Remaining time appears on the portal ledger',
+    category: 'billing',
+    categoryLabel: 'Billing & Account',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Buy retainer-support-starter, retainer-support-pro, or retainer-devops. After paid fulfillment, /portal/retainers can show the current UTC month ledger. Staff burn hours. A 24/7 operations floor and a retainer response SLA are not published.',
+    tags: ['Retainers', 'retainer-devops', 'Portal', 'Support'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'onion-hostname-inventory',
     title: 'Onion hosting stores a staff-recorded hostname. Live reachability is not published',
     category: 'security',

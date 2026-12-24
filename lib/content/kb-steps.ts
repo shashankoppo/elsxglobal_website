@@ -181,6 +181,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'Mailbox create waits for credential delivery because it uses the stored panel username. A service with no domain cannot host a mailbox.',
       'The current service desk does not show a mailbox form. Ask staff to create the mailbox when they deliver the host, or use the signed-in mailbox action after credentials exist.',
       'Catalog mailbox counts and storage figures are labels on the registry row. They are not applied as a live pack at payment.',
+      'An optional forward address can be stored on the mailbox after credentials exist. There is no email-routing SKU, no unlimited alias pack, and no inbound worker on /vaulthost/email-routing.',
       'Publish MX and related DNS on the domain. Those records stay with the domain owner. This guide does not auto-write them.',
       'If mailbox create fails, open Portal → Support with the service id. Platform order notices depend on SMTP being configured and are a separate mail path.',
     ],

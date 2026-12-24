@@ -644,7 +644,27 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     'platform',
     { keywords: ['business email hosting India', 'VaultHost email INR', 'email-starter email-business', 'mailbox after credentials'] }
   ),
-  seoExisting('/vaulthost/email-routing', 'Email Routing', 'Domain email forwarding.', 'platform'),
+  seoExisting(
+    '/vaulthost/email-routing',
+    'Email forwarding notes — mailbox after credentials, no routing SKU',
+    'VaultHost has no email-routing SKU. Buy email-starter or email-business. Optional forwards wait for credentials and a domain. DNS MX stays with the domain owner. No unlimited aliases and no live inbound worker.',
+    'platform',
+    { keywords: ['VaultHost email forwarding', 'mailbox forward after credentials', 'MX records domain owner'] }
+  ),
+  seoExisting(
+    '/vaulthost/email/titan',
+    'Custom-domain inbox access on VaultHost',
+    'Custom-domain mailboxes after a paid Email Starter or Email Business service. Webmail and IMAP are catalog labels. Credentials and DNS come first.',
+    'platform',
+    { keywords: ['custom domain email India', 'VaultHost mailbox access', 'email-starter webmail IMAP'] }
+  ),
+  seoExisting(
+    '/vaulthost/email/workspace',
+    'Team mailboxes on VaultHost',
+    'Team mailboxes from Email Starter and Email Business. INR plus GST checkout. Mailboxes wait for credentials. Catalog mailbox counts are labels. No suite SKU.',
+    'platform',
+    { keywords: ['team email hosting India', 'VaultHost email-business', 'business mailboxes INR GST'] }
+  ),
   seoExisting('/vaulthost/monitoring', 'Monitoring', 'Metrics, logs, and traces.', 'platform'),
   seoExisting('/vaulthost/ci-cd', 'CI/CD', 'Build and deploy pipelines.', 'platform'),
   seoExisting('/vaulthost/website-builder', 'Website Builder', 'Website builder add-on.', 'platform'),

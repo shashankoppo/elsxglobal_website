@@ -36,6 +36,9 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/vps/page.tsx',
   'app/(vaulthost)/vaulthost/wordpress/page.tsx',
   'app/(vaulthost)/vaulthost/email/page.tsx',
+  'app/(vaulthost)/vaulthost/email-routing/page.tsx',
+  'app/(vaulthost)/vaulthost/email/titan/page.tsx',
+  'app/(vaulthost)/vaulthost/email/workspace/page.tsx',
   'app/(vaulthost)/vaulthost/pricing/page.tsx',
   'app/(vaulthost)/vaulthost/pricing/pricing-client.tsx',
   'app/(vaulthost)/vaulthost/pricing/layout.tsx',
@@ -238,6 +241,48 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/AWS/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/Email Starter and Email Business from the plan registry/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/email sells email-starter and email-business/i);
+  });
+
+  it('describes email routing as forwarding notes, not a routing SKU or live worker', () => {
+    const source = read('app/(vaulthost)/vaulthost/email-routing/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/email-starter/);
+    expect(source).toMatch(/email-business/);
+    expect(source).toMatch(/no email-routing SKU|There is no email-routing SKU/i);
+    expect(source).toMatch(/create_email_account/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/no unlimited alias pack|No unlimited addresses/i);
+    expect(source).not.toMatch(/₹149/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/Gmail/i);
+    expect(source).not.toMatch(/Outlook/i);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/Workers logic/i);
+    expect(source).not.toMatch(/email-worker/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no email-routing SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/email-routing is notes for optional mailbox forwards/i);
+  });
+
+  it('keeps leftover email child URLs without third-party product names', () => {
+    const titan = read('app/(vaulthost)/vaulthost/email/titan/page.tsx');
+    const workspace = read('app/(vaulthost)/vaulthost/email/workspace/page.tsx');
+    const leftover = read('lib/data/hosting-tiers-extended.ts');
+    for (const source of [titan, workspace]) {
+      expect(source).toMatch(/plan registry|email-starter|email-business/i);
+      expect(source).toMatch(/CONTACT/);
+      expect(source).toMatch(/create_email_account/);
+      expect(source.replace(/\/vaulthost\/email\/titan\/?/g, '')).not.toMatch(/\bTitan\b/i);
+      expect(source).not.toMatch(/Google Workspace/i);
+      expect(source).not.toMatch(/Gmail/i);
+      expect(source).not.toMatch(/Outlook/i);
+      expect(source).not.toMatch(/₹49/);
+      expect(source).toMatch(/No unlimited|not unlimited|not an unlimited|No\. Catalog mailbox/i);
+    }
+    expect(leftover).not.toMatch(/Titan Business Email/);
+    expect(leftover).not.toMatch(/Google Workspace Reseller/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Custom-domain inbox access on VaultHost/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Team mailboxes on VaultHost/);
   });
 
   it('describes pricing as registry SKUs with INR+GST, not a competitor undercut table', () => {

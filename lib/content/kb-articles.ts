@@ -184,7 +184,7 @@ export const KB_ARTICLES: KBArticle[] = [
     categoryLabel: 'Getting Started',
     readTime: '6 min',
     difficulty: 'Beginner',
-    excerpt: 'Buy email-starter or email-business, wait for staff credentials, then create mailboxes on that service. Payment does not create the mailbox pack.',
+    excerpt: 'Buy email-starter or email-business, wait for staff credentials, then create mailboxes on that service. Payment does not create the mailbox pack. Optional forwards wait for the same credentials. There is no routing SKU.',
     tags: ['Email', 'Portal', 'Mailbox', 'DNS'],
     date: 'Dec 24, 2026',
   },

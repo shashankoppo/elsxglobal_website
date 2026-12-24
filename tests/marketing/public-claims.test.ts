@@ -28,6 +28,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/vectorize/page.tsx',
   'app/(vaulthost)/vaulthost/managed-supabase/page.tsx',
   'app/(vaulthost)/vaulthost/migration/page.tsx',
+  'app/(vaulthost)/vaulthost/edge/page.tsx',
   'app/(vaulthost)/vaulthost/bot-management/page.tsx',
   'app/(vaulthost)/vaulthost/data-centers/page.tsx',
   'app/(vaulthost)/vaulthost/addons/page.tsx',
@@ -694,6 +695,42 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/No migration SKU; host then staff conversation/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/migration-no-sku/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/migration/);
+  });
+
+  it('describes Edge as a hub of child inventory desks, not a live global fabric', () => {
+    const source = read('app/(vaulthost)/vaulthost/edge/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/cdn-starter/);
+    expect(source).toMatch(/cdn-pro/);
+    expect(source).toMatch(/waf-starter/);
+    expect(source).toMatch(/workers-starter/);
+    expect(source).toMatch(/pages-starter/);
+    expect(source).toMatch(/dns-starter/);
+    expect(source).toMatch(/kv-starter/);
+    expect(source).toMatch(/tunnel-starter/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getPlan/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/cloud\/cdn/);
+    expect(source).toMatch(/\/api\/cloud\/cdn/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/edge_locations/);
+    expect(source).toMatch(/no Edge catalog SKU|No Edge catalog SKU|No Edge SKU/i);
+    expect(source).not.toMatch(/300\+/);
+    expect(source).not.toMatch(/38\+/);
+    expect(source).not.toMatch(/99\.999%/);
+    expect(source).not.toMatch(/65%/);
+    expect(source).not.toMatch(/95%/);
+    expect(source).not.toMatch(/Live Anycast Propagation/i);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no Edge SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/edge has no Edge catalog SKU/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/edge-no-global-sku/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/edge/);
   });
 
 

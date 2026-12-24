@@ -322,6 +322,18 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'edge-no-global-sku',
+    problem: 'A public Edge hub used to read as a thin CDN stub, and older copy implied VaultCDN plus related network services as one edge fabric. The shipped path is child inventory desks. There is no Edge SKU and no counted PoP fleet.',
+    steps: [
+      'Confirm there is no edge plan id in the registry. Do not check out an Edge SKU that is not published. Retired free edge and tunnel SKUs stay inactive.',
+      'Open /vaulthost/edge for the hub, then the child landing you need: CDN, WAF, Workers, Pages, DNS, KV, or tunnels.',
+      'Buy the matching paid SKU from the plan registry. Checkout is INR plus GST. CDN and WAF plans are beta control-plane SKUs.',
+      'Sign in and open the portal desk. CDN is /portal/cloud/cdn. WAF is /portal/cloud/waf. Workers is /portal/cloud/workers. Pages is /portal/cloud/pages. DNS is /portal/cloud/dns. KV is /portal/cloud/kv. Tunnels are /portal/cloud/tunnels.',
+      'Read adapter or probe status on the desk. Stored CDN or WAF policy is not a live global push. A saved worker or Pages project is not a worldwide deploy. KV is account inventory. A tunnel token is shown once and stored hashed.',
+      'Treat India GA ids pune, mumbai, and delhi as hosting checkout labels. They are not a published edge PoP map. Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote.',
+    ],
+  },
+  {
     slug: 'migration-no-sku',
     problem: 'A public Migration page used to promise a free staff transfer, a published turnaround, a counted site total, and a dual-DNS cutover. The shipped path is destination hosting, credential delivery, and a contact or retainer conversation.',
     steps: [

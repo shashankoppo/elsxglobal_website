@@ -299,6 +299,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'edge-no-global-sku',
+    title: 'Edge maps to child inventory desks. There is no Edge SKU or global fabric',
+    category: 'edge-compute',
+    categoryLabel: 'Edge Compute',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no Edge catalog SKU, no signed-in Edge desk, and no live global edge fabric. Open the CDN, WAF, Workers, Pages, DNS, KV, or tunnel landing. India GA ids pune, mumbai, and delhi are hosting checkout labels. A counted PoP fleet is unpublished.',
+    tags: ['Edge', 'CDN', 'Workers', 'DNS'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'migration-no-sku',
     title: 'Migration maps to destination hosting and a staff conversation. There is no migration SKU',
     category: 'getting-started',

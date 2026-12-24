@@ -609,7 +609,16 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     }
   ),
   seoExisting('/vaulthost/security', 'Security', 'VaultHost security overview, VaultWAF, and ISO 27001-aligned controls.', 'network'),
-  seoExisting('/vaulthost/edge', 'VaultEdge', 'VaultHost edge products, including VaultCDN and related network services.', 'network'),
+  seoExisting(
+    '/vaulthost/edge',
+    'VaultEdge — no Edge SKU; regional inventory desks',
+    'VaultHost has no Edge catalog SKU, no signed-in Edge desk, and no live global edge fabric. Child landings cover CDN and WAF policy, Workers and Pages inventory with probes, DNS zones, account KV, and tunnels with a hashed token shown once. India GA checkout ids are pune, mumbai, and delhi. A counted PoP fleet, latency, and cache-hit rate are unpublished.',
+    'network',
+    {
+      keywords: ['VaultHost Edge', 'no Edge SKU', 'regional inventory desks', 'CDN WAF Workers Pages DNS KV tunnels'],
+      related: ['/vaulthost/cdn', '/vaulthost/waf', '/vaulthost/workers', '/vaulthost/pages', '/vaulthost/dns', '/vaulthost/kv', '/vaulthost/tunnel'],
+    }
+  ),
   seoExisting(
     '/vaulthost/ai-gateway',
     'VaultAI Gateway — multi-model API proxy',

@@ -1185,66 +1185,6 @@
       "category": "currency"
     },
     {
-      "file": "app/(vaulthost)/vaulthost/edge/edge-content.tsx",
-      "line": 13,
-      "value": "38+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/edge/edge-content.tsx",
-      "line": 21,
-      "value": "38+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/edge/edge-content.tsx",
-      "line": 47,
-      "value": "38+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/edge/edge-content.tsx",
-      "line": 47,
-      "value": "310+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
-      "line": 20,
-      "value": "300+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
-      "line": 28,
-      "value": "300+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
-      "line": 40,
-      "value": "99.999%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
-      "line": 59,
-      "value": "300+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
-      "line": 204,
-      "value": "65%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/edge/page.tsx",
-      "line": 205,
-      "value": "95%",
-      "category": "percentage"
-    },
-    {
       "file": "app/(vaulthost)/vaulthost/email/page.tsx",
       "line": 30,
       "value": "₹49",

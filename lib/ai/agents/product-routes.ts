@@ -57,13 +57,13 @@ export const PRODUCT_ROUTES: ProductRoute[] = [
   },
   {
     id: 'cdn',
-    title: 'VaultCDN beta checkout',
+    title: 'VaultEdge hub and CDN policy checkout',
     href: '/vaulthost/edge',
     audience: 'public',
-    keywords: ['cdn', 'edge', 'cache', 'anycast'],
+    keywords: ['cdn', 'edge', 'cache', 'inventory'],
     steps: [
-      'Open /vaulthost/edge for beta CDN plans.',
-      'Checkout is /vaulthost/checkout?plan=cdn-starter and requires beta acknowledgement.',
+      'Open /vaulthost/edge for the Edge hub. There is no Edge SKU and no live global fabric.',
+      'CDN policy plans live on /vaulthost/cdn. Checkout is /vaulthost/checkout?plan=cdn-starter and requires beta acknowledgement.',
     ],
   },
   {

@@ -2763,6 +2763,18 @@ export async function POST(request: Request) {
             data: (data || []).map((row: Record<string, unknown>) => staffSafeKvRow(row)),
           });
         }
+        if (resource === 'queues') {
+          const { QUEUE_STAFF_SELECT, staffSafeQueueRow } = await import('@/lib/admin/queuesDesk');
+          const { data, error } = await supabaseAdmin
+            .from('cloud_queues')
+            .select(QUEUE_STAFF_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (error) return NextResponse.json({ data: [] });
+          return NextResponse.json({
+            data: (data || []).map((row: Record<string, unknown>) => staffSafeQueueRow(row)),
+          });
+        }
         const data = await resilientList(supabaseAdmin, table, 'created_at', false, 200);
         return NextResponse.json({ data: data || [] });
       } catch {
@@ -3776,6 +3788,147 @@ export async function POST(request: Request) {
         adapterTitle: backend.title,
         adapterDetail: backend.detail,
         store: { edge: false, replication: false },
+      });
+    }
+
+    if (action === 'list-queues-inventory') {
+      const { isUuid } = await import('@/lib/queues/inventory');
+      const {
+        QUEUE_MESSAGE_DETAIL_LIMIT,
+        QUEUE_MESSAGE_META_SELECT,
+        QUEUE_MESSAGE_SCAN_LIMIT,
+        QUEUE_MESSAGE_TABLE,
+        QUEUE_STAFF_SELECT,
+        QUEUES_INVENTORY_LIMIT,
+        aggregateMessageStats,
+        mapAdminMessageMeta,
+        mapAdminQueue,
+        ownerLookupId,
+        probeQueueBroker,
+        staffMessagesCopy,
+        staffQueuesBackendCopy,
+        summarizeQueues,
+      } = await import('@/lib/admin/queuesDesk');
+      const probe = await probeQueueBroker();
+      const backend = staffQueuesBackendCopy(probe);
+      const queueId = typeof payload.queueId === 'string' ? payload.queueId.trim() : '';
+
+      if (queueId) {
+        if (!isUuid(queueId)) {
+          return err('INVALID_QUEUE', 'Queue id is not valid.', { status: 400 });
+        }
+        const { data: row, error: rowError } = await supabaseAdmin
+          .from('cloud_queues')
+          .select(QUEUE_STAFF_SELECT)
+          .eq('id', queueId)
+          .maybeSingle();
+        if (rowError) return err('QUEUES_INVENTORY_FAILED', 'Queues inventory could not be loaded.', { status: 503 });
+        if (!row) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(row as { user_id?: string; tenant_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+
+        const { data: messageRows, error: messageError } = await supabaseAdmin
+          .from(QUEUE_MESSAGE_TABLE)
+          .select(QUEUE_MESSAGE_META_SELECT)
+          .eq('queue_id', queueId)
+          .order('created_at', { ascending: false })
+          .limit(QUEUE_MESSAGE_DETAIL_LIMIT);
+        const messagesAvailable = !messageError;
+        const stats = messagesAvailable ? aggregateMessageStats(messageRows || []).get(queueId) : undefined;
+        const queue = mapAdminQueue(
+          row as Record<string, unknown>,
+          probe,
+          ownerEmail,
+          messagesAvailable ? stats?.messageCount || 0 : null,
+          messagesAvailable ? stats?.lastMessageAt || null : null,
+        );
+        const messages = messagesAvailable
+          ? (messageRows || []).map((item: Record<string, unknown>) => mapAdminMessageMeta(item))
+          : [];
+        return ok({
+          queue,
+          messages,
+          messagesMeta: staffMessagesCopy(messagesAvailable, messages.length),
+          adapterTitle: backend.title,
+          adapterDetail: backend.detail,
+          broker: {
+            configured: backend.configured,
+            reachable: backend.reachable,
+            loopback: backend.loopback,
+            fleet: false,
+            exactlyOnce: false,
+          },
+        });
+      }
+
+      const { data: queueRows, error: queuesError } = await supabaseAdmin
+        .from('cloud_queues')
+        .select(QUEUE_STAFF_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(QUEUES_INVENTORY_LIMIT);
+      if (queuesError) {
+        return err('QUEUES_INVENTORY_FAILED', 'Queues inventory could not be loaded.', { status: 503 });
+      }
+
+      const rows = queueRows || [];
+      const ids = rows.map((item: { id?: string }) => String(item.id || '')).filter(Boolean);
+      let messagesAvailable = true;
+      let messageStats = new Map<string, { messageCount: number; lastMessageAt: string }>();
+      if (ids.length) {
+        const { data: scanned, error: messageError } = await supabaseAdmin
+          .from(QUEUE_MESSAGE_TABLE)
+          .select(QUEUE_MESSAGE_META_SELECT)
+          .in('queue_id', ids)
+          .limit(QUEUE_MESSAGE_SCAN_LIMIT);
+        if (messageError) messagesAvailable = false;
+        else messageStats = aggregateMessageStats(scanned || []);
+      }
+
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((item: { user_id?: string; tenant_id?: string }) => ownerLookupId(item)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const queues = rows.map((item: Record<string, unknown>) => {
+        const id = String(item.id || '');
+        const counted = messageStats.get(id);
+        return mapAdminQueue(
+          item,
+          probe,
+          emails.get(ownerLookupId(item)) || '',
+          messagesAvailable ? counted?.messageCount || 0 : null,
+          messagesAvailable ? counted?.lastMessageAt || null : null,
+        );
+      });
+      return ok({
+        queues,
+        stats: summarizeQueues(queues),
+        adapterTitle: backend.title,
+        adapterDetail: backend.detail,
+        broker: {
+          configured: backend.configured,
+          reachable: backend.reachable,
+          loopback: backend.loopback,
+          fleet: false,
+          exactlyOnce: false,
+        },
       });
     }
 

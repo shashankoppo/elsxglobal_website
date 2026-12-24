@@ -1,10 +1,10 @@
 'use client';
 
 import { useAdmin } from '../layout-client';
-import { CloudResourceConsole } from '../components/cloud-resource-console';
+import { QueuesDesk } from '../components/queues-desk';
 
 export default function AdminQueuesPage() {
   const context = useAdmin();
   if (!context) return null;
-  return <CloudResourceConsole kind="queues" showToast={context.showToast} />;
+  return <QueuesDesk showToast={context.showToast} />;
 }

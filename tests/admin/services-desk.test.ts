@@ -7,6 +7,8 @@ import {
   SERVICES_STAFF_SELECT,
   mapRevealedCredentials,
   mapStaffServiceListRow,
+  staffSafeServiceRow,
+  staffSafeServiceRows,
   staffServicesPayloadLeaksSecret,
   stripServicesSecrets,
 } from '@/lib/admin/servicesDesk';
@@ -74,6 +76,11 @@ describe('admin services credential desk', () => {
     expect(SERVICES_REVEAL_SELECT).toMatch(/password|username|manual_setup_notes/);
     expect(staffServicesPayloadLeaksSecret({ hostname: 'ok' })).toBe(false);
     expect(staffServicesPayloadLeaksSecret({ password: FULL_PASSWORD })).toBe(true);
+    const safeRows = staffSafeServiceRows([leakyRow]);
+    expect(safeRows[0]).not.toHaveProperty('password');
+    expect(safeRows[0]).not.toHaveProperty('username');
+    expect(staffSafeServiceRow(leakyRow)).not.toHaveProperty('manual_setup_notes');
+    expect(staffServicesPayloadLeaksSecret(safeRows)).toBe(false);
   });
 
   it('keeps reveal mapping on the dedicated staff path', () => {
@@ -91,6 +98,47 @@ describe('admin services credential desk', () => {
     expect(adminRoute).toMatch(/reveal-service-credentials/);
     expect(adminRoute).toMatch(/deliver-credentials/);
     expect(adminRoute).not.toMatch(/list-services[\s\S]{0,400}resilientList\(supabaseAdmin, 'hosting_services'/);
+    const orderDetail = adminRoute.slice(
+      adminRoute.indexOf("action === 'order-detail'"),
+      adminRoute.indexOf("action === 'get-ticket-replies'"),
+    );
+    const deliver = adminRoute.slice(
+      adminRoute.indexOf("action === 'deliver-credentials'"),
+      adminRoute.indexOf("action === 'reveal-service-credentials'"),
+    );
+    const userDetail = adminRoute.slice(
+      adminRoute.indexOf("action === 'get-user-detail'"),
+      adminRoute.indexOf("action === 'suspend-user'"),
+    );
+    const cloudList = adminRoute.slice(
+      adminRoute.indexOf("action === 'list-cloud-resources'"),
+      adminRoute.indexOf("action === 'list-onion-requests'"),
+    );
+    const createManual = adminRoute.slice(
+      adminRoute.indexOf("action === 'create-manual-service'"),
+      adminRoute.indexOf("action === 'trigger-provision'"),
+    );
+    const trigger = adminRoute.slice(
+      adminRoute.indexOf("action === 'trigger-provision'"),
+      adminRoute.indexOf("action === 'admin-service-power'"),
+    );
+    expect(orderDetail).toMatch(/SERVICES_STAFF_SELECT/);
+    expect(orderDetail).toMatch(/staffSafeServiceRows/);
+    expect(userDetail).toMatch(/SERVICES_STAFF_SELECT/);
+    expect(userDetail).toMatch(/staffSafeServiceRows/);
+    expect(deliver).toMatch(/staffSafeServiceRow/);
+    expect(deliver).not.toMatch(/select\('\*'\)/);
+    expect(createManual).toMatch(/staffSafeServiceRow/);
+    expect(createManual).not.toMatch(/select\('\*'\)/);
+    expect(trigger).toMatch(/staffSafeServiceRow/);
+    expect(trigger).not.toMatch(/select\('\*'\)/);
+    expect(cloudList).toMatch(/resource === 'hosting_services'/);
+    expect(cloudList).toMatch(/SERVICES_STAFF_SELECT/);
+    expect(adminRoute).not.toMatch(/from\('hosting_services'\)[\s\S]{0,40}select\('\*'\)/);
+    const edge = read('supabase/functions/admin-auth/index.ts');
+    expect(edge).toMatch(/SERVICES_STAFF_SELECT/);
+    expect(edge).toMatch(/stripServicesSecrets/);
+    expect(edge).not.toMatch(/hosting_services"\)\.select\("\*"\)/);
     expect(servicesPage).toMatch(/ServicesTab/);
     expect(desk).toMatch(/list-services/);
     expect(desk).toMatch(/reveal-service-credentials/);

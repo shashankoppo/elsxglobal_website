@@ -431,11 +431,19 @@ export async function POST(request: Request) {
     
     if (action === 'order-detail') {
       const { orderId } = payload;
+      const { SERVICES_STAFF_SELECT, staffSafeServiceRows } = await import('@/lib/admin/servicesDesk');
       const { data: order, error } = await supabaseAdmin.from('hosting_orders').select('*').eq('id', orderId).single();
       if (error) throw error;
-      const { data: services } = await supabaseAdmin.from('hosting_services').select('*').eq('order_id', orderId);
+      const { data: services } = await supabaseAdmin
+        .from('hosting_services')
+        .select(SERVICES_STAFF_SELECT)
+        .eq('order_id', orderId);
       const { data: invoices } = await supabaseAdmin.from('hosting_invoices').select('*').eq('order_id', orderId);
-      return NextResponse.json({ order, services: services || [], transactions: invoices || [] });
+      return NextResponse.json({
+        order,
+        services: staffSafeServiceRows(services),
+        transactions: invoices || [],
+      });
     }
 
     if (action === 'get-ticket-replies') {
@@ -1810,11 +1818,12 @@ export async function POST(request: Request) {
           ...(updates.control_panel_url ? { control_panel: updates.control_panel_url } : {}),
         };
       }
+      const { SERVICES_STAFF_SELECT, staffSafeServiceRow } = await import('@/lib/admin/servicesDesk');
       const { data: updated, error } = await supabaseAdmin
         .from('hosting_services')
         .update(updates)
         .eq('id', serviceId)
-        .select('*')
+        .select(SERVICES_STAFF_SELECT)
         .single();
       if (error) {
         if (isPostgrestUnavailable(error)) {
@@ -1855,7 +1864,7 @@ export async function POST(request: Request) {
             ipAddress:
               (updates.ip_address as string) || updated?.ip_address || existingService?.ip_address || null,
             username:
-              (updates.username as string) || updated?.username || existingService?.username || null,
+              (updates.username as string) || existingService?.username || null,
             sshPort:
               Number(updates.ssh_port || updated?.ssh_port || existingService?.ssh_port || 22) || 22,
             webConsoleUrl: consoleUrl,
@@ -1880,7 +1889,12 @@ export async function POST(request: Request) {
         });
       }
 
-      return NextResponse.json({ ok: true, service: updated || { id: serviceId, ...updates } });
+      return NextResponse.json({
+        ok: true,
+        service: staffSafeServiceRow(
+          (updated || { id: serviceId, ...updates }) as Record<string, unknown>,
+        ),
+      });
     }
 
     if (action === 'reveal-service-credentials') {
@@ -1907,6 +1921,7 @@ export async function POST(request: Request) {
     if (action === 'get-user-detail') {
       const userId = String(payload.userId || '');
       if (!userId) return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+      const { SERVICES_STAFF_SELECT, staffSafeServiceRows } = await import('@/lib/admin/servicesDesk');
 
       const { data: authUser, error: getErr } = await supabaseAdmin.auth.admin.getUserById(userId);
       if (getErr || !authUser?.user) {
@@ -1933,7 +1948,7 @@ export async function POST(request: Request) {
           .limit(50),
         supabaseAdmin
           .from('hosting_services')
-          .select('*')
+          .select(SERVICES_STAFF_SELECT)
           .eq('user_id', userId)
           .order('created_at', { ascending: false })
           .limit(50),
@@ -1973,7 +1988,7 @@ export async function POST(request: Request) {
       ]);
 
       const orders = ordersRes.data || [];
-      const services = servicesRes.data || [];
+      const services = staffSafeServiceRows(servicesRes.data);
       const invoices = invoicesRes.data || [];
       const orderTree = orders.map((order: Record<string, unknown>) => {
         const oid = String(order.id || '');
@@ -2837,6 +2852,54 @@ export async function POST(request: Request) {
           return NextResponse.json({
             data: (data || []).map((row: Record<string, unknown>) => staffSafeAiProviderRow(row)),
           });
+        }
+        if (resource === 'hosting_services') {
+          const { SERVICES_STAFF_SELECT, staffSafeServiceRows, stripServicesSecrets } = await import(
+            '@/lib/admin/servicesDesk'
+          );
+          const listed = await supabaseAdmin
+            .from('hosting_services')
+            .select(SERVICES_STAFF_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (listed.error) {
+            if (isPostgrestUnavailable(listed.error)) {
+              healPostgrestSchema().catch(() => {});
+              const fallback = ((await pgListTable('hosting_services', 'created_at', false)) || [])
+                .slice(0, 200)
+                .map((row) => stripServicesSecrets(row as Record<string, unknown>));
+              return NextResponse.json({ data: staffSafeServiceRows(fallback) });
+            }
+            return NextResponse.json({ data: [] });
+          }
+          return NextResponse.json({ data: staffSafeServiceRows(listed.data) });
+        }
+        if (resource === 'workers') {
+          const { stripWorkerSecrets } = await import('@/lib/admin/workersDesk');
+          const rows = ((await resilientList(supabaseAdmin, table, 'created_at', false, 200)) ||
+            []) as Record<string, unknown>[];
+          return NextResponse.json({ data: rows.map((row) => stripWorkerSecrets(row)) });
+        }
+        if (resource === 'storage') {
+          const { stripStorageSecrets } = await import('@/lib/admin/storageDesk');
+          const rows = ((await resilientList(supabaseAdmin, table, 'created_at', false, 200)) ||
+            []) as Record<string, unknown>[];
+          return NextResponse.json({ data: rows.map((row) => stripStorageSecrets(row)) });
+        }
+        if (resource === 'pages') {
+          const { stripPagesSecrets } = await import('@/lib/admin/pagesDesk');
+          const rows = ((await resilientList(supabaseAdmin, table, 'created_at', false, 200)) ||
+            []) as Record<string, unknown>[];
+          return NextResponse.json({ data: rows.map((row) => stripPagesSecrets(row)) });
+        }
+        if (resource === 'onion') {
+          const { data, error } = await supabaseAdmin
+            .from('onion_services')
+            .select(ONION_ADMIN_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (error) return NextResponse.json({ data: [] });
+          return NextResponse.json({ data: data || [] });
         }
         if (resource === 'waf') {
           const { WAF_STAFF_SELECT, WAF_STAFF_SELECT_CORE, isMissingWafColumn, staffSafeWafRow } =
@@ -5320,6 +5383,7 @@ export async function POST(request: Request) {
 
       const renewalAt = new Date(Date.now() + (Number(renewal_days) || 30) * 24 * 60 * 60 * 1000).toISOString();
 
+      const { SERVICES_STAFF_SELECT, staffSafeServiceRow } = await import('@/lib/admin/servicesDesk');
       const { data: created, error: createErr } = await supabaseAdmin
         .from('hosting_services')
         .insert({
@@ -5359,7 +5423,7 @@ export async function POST(request: Request) {
           next_renewal_at: renewalAt,
           renewal_date: renewalAt,
         })
-        .select('*')
+        .select(SERVICES_STAFF_SELECT)
         .single();
 
       if (createErr) throw createErr;
@@ -5407,7 +5471,10 @@ export async function POST(request: Request) {
         });
       }
 
-      return NextResponse.json({ ok: true, service: created });
+      return NextResponse.json({
+        ok: true,
+        service: staffSafeServiceRow((created || null) as Record<string, unknown> | null),
+      });
     }
 
     // Retry or trigger automated provisioning on an existing service
@@ -5427,13 +5494,18 @@ export async function POST(request: Request) {
           { status: 409 }
         );
       }
+      const { SERVICES_STAFF_SELECT, staffSafeServiceRow } = await import('@/lib/admin/servicesDesk');
       const { data: updated } = await supabaseAdmin
         .from('hosting_services')
-        .select('*')
+        .select(SERVICES_STAFF_SELECT)
         .eq('id', serviceId)
         .single();
       await logActivity('trigger_provision', `Provision triggered for ${serviceId}`, { serviceId });
-      return NextResponse.json({ ok: true, service: updated, message: 'Provisioning completed.' });
+      return NextResponse.json({
+        ok: true,
+        service: staffSafeServiceRow((updated || null) as Record<string, unknown> | null),
+        message: 'Provisioning completed.',
+      });
     }
 
     // Admin power & snapshot control on any service

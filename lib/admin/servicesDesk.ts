@@ -56,6 +56,19 @@ export function mapStaffServiceListRow(
   };
 }
 
+export function staffSafeServiceRows(rows: unknown): Record<string, unknown>[] {
+  return (Array.isArray(rows) ? rows : []).map((row) =>
+    mapStaffServiceListRow((row || {}) as Record<string, unknown>),
+  );
+}
+
+export function staffSafeServiceRow(
+  row: Record<string, unknown> | null | undefined,
+): Record<string, unknown> | null {
+  if (!row || typeof row !== 'object') return null;
+  return mapStaffServiceListRow(row);
+}
+
 export function mapRevealedCredentials(row: Record<string, unknown>) {
   return {
     id: asText(row.id),

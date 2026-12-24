@@ -13,6 +13,20 @@ const supabase = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
+const SERVICES_STAFF_SELECT =
+  "id, user_id, org_id, reseller_id, order_id, plan_id, plan_name, hostname, domain, status, setup_status, provisioning_mode, adapter, location, ip_address, ipv6_address, os_template, billing_cycle, tier, web_console_url, control_panel_url, ssh_port, external_id, node_id, created_at, updated_at, next_renewal_at, renewal_date";
+const SERVICE_SECRET_KEYS =
+  /secret|password|token|credential|manual_setup_notes|ssh_public_key|username|api_key|access_endpoints|specs_json|firewall_rules/i;
+
+function stripServicesSecrets(row: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+  if (!row || typeof row !== "object") return null;
+  const out: Record<string, unknown> = { ...row };
+  for (const key of Object.keys(out)) {
+    if (SERVICE_SECRET_KEYS.test(key)) delete out[key];
+  }
+  return out;
+}
+
 const TOKEN_EXPIRY_HOURS = 24;
 const VALID_ORDER_STATUSES = ["pending_payment", "pending_verification", "paid", "active", "cancelled", "refunded", "failed", "suspended"];
 const VALID_SERVICE_STATUSES = ["active", "suspended", "pending", "terminated"];
@@ -251,14 +265,14 @@ Deno.serve(async (req: Request) => {
 
         const [orderRes, servicesRes, transactionsRes, ticketsRes] = await Promise.all([
           supabase.from("hosting_orders").select("*").eq("id", orderId).maybeSingle(),
-          supabase.from("hosting_services").select("*").eq("order_id", orderId),
+          supabase.from("hosting_services").select(SERVICES_STAFF_SELECT).eq("order_id", orderId),
           supabase.from("transactions").select("*").eq("order_id", orderId),
           supabase.from("support_tickets").select("*").eq("order_id", orderId),
         ]);
 
         return json({
           order: orderRes.data,
-          services: servicesRes.data || [],
+          services: (servicesRes.data || []).map((row: Record<string, unknown>) => stripServicesSecrets(row)),
           transactions: transactionsRes.data || [],
           tickets: ticketsRes.data || [],
         });
@@ -331,11 +345,13 @@ Deno.serve(async (req: Request) => {
       // ─── LIST SERVICES ──────────────────────────────────────
       case "list-services": {
         const { status } = body;
-        let query = supabase.from("hosting_services").select("*").order("created_at", { ascending: false }).limit(200);
+        let query = supabase.from("hosting_services").select(SERVICES_STAFF_SELECT).order("created_at", { ascending: false }).limit(200);
         if (status && status !== "all") query = query.eq("status", status);
         const { data, error } = await query;
         if (error) return errorResponse("Failed to fetch services");
-        return json({ services: data });
+        return json({
+          services: (data || []).map((row: Record<string, unknown>) => stripServicesSecrets(row)),
+        });
       }
 
       // ─── UPDATE SERVICE ─────────────────────────────────────

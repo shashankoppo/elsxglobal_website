@@ -1,3 +1,8 @@
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
+
 export interface KBArticle {
   slug: string;
   title: string;
@@ -358,7 +363,7 @@ export const KB_ARTICLES: KBArticle[] = [
     difficulty: 'Beginner',
     excerpt:
       'The catalog at /vaulthost/services lists shipped landings in six groups: compute and hosting, storage and data, developer inventory, network and security, account and partner, and staff hours. Each card opens the matching landing. Prices, where shown, come from the plan registry. Cloud desks are tenant inventory until an adapter reports runtime.',
-    tags: ['Catalog', 'VaultHost', 'INR GST', 'Inventory'],
+    tags: ['Catalog', 'VaultHost', CATALOG_TAX_STAT_LABEL, 'Inventory'],
     date: 'Dec 24, 2026',
   },
   {
@@ -460,7 +465,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '6 min',
     difficulty: 'Beginner',
     excerpt: 'The ELSxGlobal services landing at /services/cloud-devops/kubernetes has no Kubernetes catalog SKU and no live customer cluster fleet. Buy containers-starter or containers-pro, store namespace and workload names on /portal/cloud/containers, and read orchestrator status on the desk. Replica counts and logs stay unpublished. Staff hours are retainers. A contact lead is not a cluster.',
-    tags: ['Kubernetes', 'Containers', 'Portal', 'INR GST'],
+    tags: ['Kubernetes', 'Containers', 'Portal', CATALOG_TAX_STAT_LABEL],
     date: 'Dec 24, 2026',
   },
   {
@@ -471,8 +476,8 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '6 min',
     difficulty: 'Beginner',
     excerpt:
-      'The ELSxGlobal hub at /cloud maps shipped VaultHost hosting SKUs, managed-database inventory, storage with a 10 MB object cap, DNS inventory, WAF and CDN policy, container namespaces, Portal Support tickets, and staff retainers. Checkout is INR plus GST. Hosting credentials arrive after staff delivery. A live global fleet is not claimed.',
-    tags: ['Cloud', 'Hosting', 'Inventory', 'INR GST'],
+      `The ELSxGlobal hub at /cloud maps shipped VaultHost hosting SKUs, managed-database inventory, storage with a 10 MB object cap, DNS inventory, WAF and CDN policy, container namespaces, Portal Support tickets, and staff retainers. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Hosting credentials arrive after staff delivery. A live global fleet is not claimed.`,
+    tags: ['Cloud', 'Hosting', 'Inventory', CATALOG_TAX_STAT_LABEL],
     date: 'Dec 24, 2026',
   },
   {
@@ -484,7 +489,7 @@ export const KB_ARTICLES: KBArticle[] = [
     difficulty: 'Beginner',
     excerpt:
       'The VaultHost hub at /vaulthost/security maps shipped desks: WAF policy inventory, portal session MFA and org IAM, incident tickets, bot-management honesty, staff-recorded onion hostnames, and retainers. There is no 24/7 SOC and no live WAF fleet. ISO 27001-aligned is the compliance phrase used here.',
-    tags: ['Security', 'WAF', 'IAM', 'INR GST'],
+    tags: ['Security', 'WAF', 'IAM', CATALOG_TAX_STAT_LABEL],
     date: 'Dec 24, 2026',
   },
   {
@@ -496,7 +501,7 @@ export const KB_ARTICLES: KBArticle[] = [
     difficulty: 'Beginner',
     excerpt:
       'The ELSxGlobal hub at /cybersecurity maps shipped security desks: WAF policy inventory, portal session MFA and org IAM, incident tickets, and retainers. There is no pentest catalog SKU and no 24/7 SOC. Child landings are /services/cloud-devops/cybersecurity, /vaulthost/waf, /vaulthost/ddos, /vaulthost/zero-trust, and /vaulthost/security.',
-    tags: ['Cybersecurity', 'WAF', 'Support', 'INR GST'],
+    tags: ['Cybersecurity', 'WAF', 'Support', CATALOG_TAX_STAT_LABEL],
     date: 'Dec 24, 2026',
   },
   {
@@ -507,7 +512,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '6 min',
     difficulty: 'Beginner',
     excerpt: 'The ELSxGlobal services landing at /services/cloud-devops/cybersecurity has no pentest catalog SKU and no 24/7 SOC. Buy waf-starter, store detect or block policy on /portal/cloud/waf, and read adapter status on the desk. Portal access uses session MFA and organization roles. Incidents go to Portal Support. Staff hours are retainers. A contact lead is not a SOC alert.',
-    tags: ['Cybersecurity', 'WAF', 'Support', 'INR GST'],
+    tags: ['Cybersecurity', 'WAF', 'Support', CATALOG_TAX_STAT_LABEL],
     date: 'Dec 24, 2026',
   },
   {
@@ -518,7 +523,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '6 min',
     difficulty: 'Beginner',
     excerpt: 'VaultHost has no VaultBase catalog SKU, no signed-in VaultBase desk, and no live customer backend of Postgres, auth, realtime, storage, and functions. Buy a managed-database plan for PostgreSQL or MySQL inventory. The query runner returns 501. The desk does not return the password. Staff hours are retainers.',
-    tags: ['VaultBase', 'Managed DB', 'Portal', 'INR GST'],
+    tags: ['VaultBase', 'Managed DB', 'Portal', CATALOG_TAX_STAT_LABEL],
     date: 'Dec 24, 2026',
   },
   {

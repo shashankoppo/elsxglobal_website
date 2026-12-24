@@ -1542,6 +1542,15 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).not.toMatch(/AWS, Azure, GCP/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/cloud-hub-shipped-desks/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/hub at \/cloud maps shipped VaultHost hosting SKUs/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/CATALOG_TAX_STAT_LABEL/);
+    expect(read('lib/content/kb-articles.ts')).not.toMatch(/GST extra/i);
+    expect(read('lib/content/kb-articles.ts')).not.toMatch(/GST is extra/i);
+    expect(read('lib/content/kb-articles.ts')).not.toMatch(/GST at checkout/i);
+    expect(read('lib/content/kb-articles.ts')).not.toMatch(/Checkout is INR plus GST/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/India reseller records require GSTIN/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/GST\/TDS payout records/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/gst-invoices-indian-enterprises/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/cloud-hub-shipped-desks/);
   });
 

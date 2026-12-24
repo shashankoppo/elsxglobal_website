@@ -1,16 +1,46 @@
 /**
  * Meter → supplemental invoice — closes usage_records → hosting_invoices loop.
  * Does not invent Razorpay charges; creates invoice rows for staff collection / payment links.
+ *
+ * Tax reuses checkout tax profiles. Settlement stays INR. Foreign VAT remittance is not shipped.
+ * Missing billing country uses the documented checkout default: IN.
+ * Non-IN buyer countries resolve to EXPORT_SERVICES (0% GST).
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
+import {
+  CHECKOUT_DEFAULT_COUNTRY,
+  presentCheckoutTax,
+} from '@/lib/billing/checkoutTaxPresentation';
+import { storedBillingCountry, storedTaxProfileId } from '@/lib/billing/invoiceTaxPresentation';
+import { taxAmountForProfile, TAX_PROFILES, type TaxProfileId } from '@/lib/billing/taxProfiles';
+
+/** Checkout schema default when the last order / invoice has no billing country. */
+export const USAGE_INVOICE_DEFAULT_COUNTRY = CHECKOUT_DEFAULT_COUNTRY;
 
 export type UsageInvoiceResult = {
   invoiceIds: string[];
   recordsInvoiced: number;
   totalPaise: number;
   users: number;
+};
+
+export type UsageInvoiceBuyerTax = {
+  billingCountry?: string | null;
+  taxProfile?: string | null;
+  buyerGstin?: string | null;
+};
+
+export type UsageInvoiceTaxQuote = {
+  amountInr: number;
+  taxInr: number;
+  totalInr: number;
+  billingCountry: string;
+  taxProfileId: TaxProfileId;
+  buyerGstin: string | null;
+  settlementCurrency: 'INR';
+  invoiceNote: string;
 };
 
 type UsageRow = {
@@ -23,6 +53,89 @@ type UsageRow = {
   billing_period_start: string;
   billing_period_end: string;
 };
+
+type StoredBuyerTaxRow = {
+  billing_country?: string | null;
+  tax_profile?: string | null;
+  buyer_gstin?: string | null;
+};
+
+/**
+ * Quote usage-invoice tax from buyer country / stored tax profile.
+ * Non-IN countries stay EXPORT_SERVICES even if an older row defaulted tax_profile to IN_B2C.
+ */
+export function quoteUsageInvoiceTax(
+  amountInr: number,
+  buyer: UsageInvoiceBuyerTax = {}
+): UsageInvoiceTaxQuote {
+  const storedCountry = storedBillingCountry(buyer.billingCountry);
+  const storedProfile = storedTaxProfileId(buyer.taxProfile);
+  const buyerGstin = String(buyer.buyerGstin || '').trim();
+
+  const presentation = presentCheckoutTax({
+    billingCountry: storedCountry || USAGE_INVOICE_DEFAULT_COUNTRY,
+    buyerGstin,
+    taxProfile:
+      storedCountry && storedCountry !== 'IN'
+        ? null
+        : storedProfile,
+  });
+
+  const profile = TAX_PROFILES[presentation.taxProfileId];
+  const taxable = Math.max(0, Number(amountInr) || 0);
+  const taxInr = taxAmountForProfile(taxable, profile);
+  const totalInr = Math.round((taxable + taxInr) * 100) / 100;
+
+  return {
+    amountInr: taxable,
+    taxInr,
+    totalInr,
+    billingCountry: presentation.billingCountry,
+    taxProfileId: presentation.taxProfileId,
+    buyerGstin: buyerGstin || null,
+    settlementCurrency: 'INR',
+    invoiceNote: presentation.invoiceNote,
+  };
+}
+
+function buyerTaxFromStoredRow(row: StoredBuyerTaxRow | null | undefined): UsageInvoiceBuyerTax | null {
+  if (!row) return null;
+  const billingCountry = storedBillingCountry(row.billing_country);
+  const taxProfile = storedTaxProfileId(row.tax_profile);
+  const buyerGstin = String(row.buyer_gstin || '').trim() || null;
+  if (!billingCountry && !taxProfile && !buyerGstin) return null;
+  return { billingCountry, taxProfile, buyerGstin };
+}
+
+/**
+ * Buyer tax lives on the last hosting_order, then the last hosting_invoice.
+ * Account profile country is free text and is not a tax profile.
+ */
+export async function loadUsageInvoiceBuyerTax(
+  admin: SupabaseClient,
+  userId: string
+): Promise<UsageInvoiceBuyerTax> {
+  const { data: order } = await admin
+    .from('hosting_orders')
+    .select('billing_country, tax_profile, buyer_gstin')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const fromOrder = buyerTaxFromStoredRow(order as StoredBuyerTaxRow | null);
+  if (fromOrder?.billingCountry || fromOrder?.taxProfile) return fromOrder;
+
+  const { data: invoice } = await admin
+    .from('hosting_invoices')
+    .select('billing_country, tax_profile, buyer_gstin')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  return buyerTaxFromStoredRow(invoice as StoredBuyerTaxRow | null) || {};
+}
 
 /**
  * Aggregate uninvoiced usage_records by user and write hosting_invoices (status: issued).
@@ -76,8 +189,8 @@ export async function invoiceUnbilledUsage(
     if (amountPaise <= 0) continue;
     totalPaise += amountPaise;
     const amountInr = Math.round((amountPaise / 100) * 100) / 100;
-    const taxInr = Math.round(amountInr * 0.18 * 100) / 100;
-    const totalInr = Math.round((amountInr + taxInr) * 100) / 100;
+    const buyer = await loadUsageInvoiceBuyerTax(admin, userId);
+    const quote = quoteUsageInvoiceTax(amountInr, buyer);
     const invoiceNumber = `VH-USAGE-${new Date().toISOString().slice(0, 7).replace('-', '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
     const productSummary = Array.from(new Set(userRows.map((r) => r.product_type))).join(', ');
@@ -87,10 +200,13 @@ export async function invoiceUnbilledUsage(
         user_id: userId,
         invoice_number: invoiceNumber,
         status: 'pending',
-        amount: amountInr,
-        tax_amount: taxInr,
-        total: totalInr,
-        currency: 'INR',
+        amount: quote.amountInr,
+        tax_amount: quote.taxInr,
+        total: quote.totalInr,
+        currency: quote.settlementCurrency,
+        billing_country: quote.billingCountry,
+        tax_profile: quote.taxProfileId,
+        buyer_gstin: quote.buyerGstin,
         // payment_method doubles as source tag when no gateway charge yet
         payment_method: `usage_meter:${productSummary.slice(0, 80)}`,
         due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),

@@ -35,6 +35,18 @@ export const CUSTOMER_SERVICE_DETAIL_SELECT =
 export const CUSTOMER_SERVICE_CONSOLE_SELECT =
   'id, user_id, plan_name, hostname, domain, status, setup_status, ip_address, os_template, ssh_port, web_console_url, specs_json, access_endpoints, username, password, manual_setup_notes, next_renewal_at, renewal_date';
 
+/** One-click GET list. Credential columns stay out of the picker payload. */
+export const CUSTOMER_ONE_CLICK_LIST_SELECT =
+  'id, user_id, plan_name, status, setup_status, ip_address, hostname';
+
+/**
+ * One-click POST owner row. Password and notes are selected only so the
+ * server can gate delivery and, after that gate, SSH to the recorded host.
+ * JSON responses must never serialize those fields.
+ */
+export const CUSTOMER_ONE_CLICK_INSTALL_SELECT =
+  `${CUSTOMER_ONE_CLICK_LIST_SELECT}, domain, specs_json, ssh_port, username, password, manual_setup_notes`;
+
 export type CustomerConsolePayload = {
   url: string | null;
   mode: 'link' | 'embed' | 'none';

@@ -1,10 +1,58 @@
 import { NextResponse } from 'next/server';
-import { createServiceClient, createUserScopedClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
 import { ONE_CLICK_APPS, oneClickApp } from '@/lib/deploy/one-click';
 import { execOverSsh } from '@/lib/deploy/remote-exec';
 import { blockUnpaidCloudCreate } from '@/lib/billing/entitlement';
+import { resolveAccessFields } from '@/lib/console/accessFields';
+import { publicPanelError } from '@/lib/http/public-error';
+import { asText, isUuid } from '@/lib/portal/serviceDetail';
+import {
+  CUSTOMER_ONE_CLICK_INSTALL_SELECT,
+  CUSTOMER_ONE_CLICK_LIST_SELECT,
+  customerMayReceiveCredentials,
+  customerOwnsService,
+  customerSafeServiceRows,
+} from '@/lib/portal/customerServices';
 
 export const dynamic = 'force-dynamic';
+
+type ServiceRow = Record<string, unknown>;
+
+/**
+ * One-click GET/POST use the user-scoped client.
+ * RLS already lets the owner SELECT their hosting_services row, including
+ * password, so a service-role client is not required. The password is loaded
+ * only after ownership and delivery checks, used solely for SSH, and never
+ * written into JSON.
+ */
+
+function recordedInstallHost(service: ServiceRow): string {
+  const raw = asText(service.ip_address) || asText(service.hostname) || asText(service.domain);
+  if (!raw || /[\s/@\\]/.test(raw) || /:\/\//.test(raw)) return '';
+  return raw;
+}
+
+function clientRequestedHost(body: Record<string, unknown>): string {
+  return (
+    asText(body.host) ||
+    asText(body.hostname) ||
+    asText(body.ip) ||
+    asText(body.ip_address) ||
+    asText(body.target)
+  );
+}
+
+function redactSecret(text: string, secret: string): string {
+  if (!secret) return text;
+  return text.split(secret).join('[redacted]');
+}
+
+function oneClickPayloadLeaksSecret(payload: unknown, secret?: string): boolean {
+  const text = JSON.stringify(payload ?? {});
+  if (/"password"\s*:/i.test(text) || /"manual_setup_notes"\s*:/i.test(text)) return true;
+  if (secret && secret.length >= 4 && text.includes(secret)) return true;
+  return false;
+}
 
 export async function GET() {
   const session = createUserScopedClient();
@@ -12,13 +60,31 @@ export async function GET() {
   if (error || !data.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const admin = createServiceClient();
-  const { data: services } = await admin
+
+  const { data: services, error: listError } = await session
     .from('hosting_services')
-    .select('id, plan_name, status, ip_address, hostname, specs_json')
+    .select(CUSTOMER_ONE_CLICK_LIST_SELECT)
     .eq('user_id', data.user.id)
     .order('created_at', { ascending: false });
-  return NextResponse.json({ apps: ONE_CLICK_APPS, services: services || [] });
+
+  if (listError) {
+    return NextResponse.json({ error: 'Could not load servers' }, { status: 500 });
+  }
+
+  const payload = {
+    apps: ONE_CLICK_APPS,
+    services: customerSafeServiceRows(services || []).map((row) => ({
+      id: row.id,
+      plan_name: row.plan_name,
+      status: row.status,
+      ip_address: row.ip_address,
+      hostname: row.hostname,
+    })),
+  };
+  if (oneClickPayloadLeaksSecret(payload)) {
+    return NextResponse.json({ error: 'Could not load servers' }, { status: 500 });
+  }
+  return NextResponse.json(payload);
 }
 
 export async function POST(request: Request) {
@@ -30,54 +96,90 @@ export async function POST(request: Request) {
   const blocked = await blockUnpaidCloudCreate(data.user);
   if (blocked) return blocked;
 
-  let serviceId = '';
-  let appId = '';
+  let body: Record<string, unknown> = {};
   try {
-    const body = await request.json();
-    serviceId = String(body.serviceId || '');
-    appId = String(body.appId || '');
+    const parsed = await request.json();
+    body = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
+
+  const serviceId = String(body.serviceId || '');
+  const appId = String(body.appId || '');
   const app = oneClickApp(appId);
   if (!app || !serviceId) {
     return NextResponse.json({ error: 'Choose a server you own and an app from the catalog' }, { status: 400 });
   }
-
-  const admin = createServiceClient();
-  const { data: service } = await admin
-    .from('hosting_services')
-    .select('id, user_id, specs_json, ip_address, status, username, password, ssh_port')
-    .eq('id', serviceId)
-    .maybeSingle();
-  if (!service || service.user_id !== data.user.id) {
+  if (!isUuid(serviceId)) {
     return NextResponse.json({ error: 'That server is not on this account' }, { status: 404 });
   }
 
-  const specs = (service.specs_json && typeof service.specs_json === 'object') ? service.specs_json : {};
-  const host = String(service.ip_address || '');
-  const username = String(service.username || '');
-  const password = String(service.password || '');
-  let state = host ? 'command_ready' : 'waiting_for_address';
+  const { data: service, error: loadError } = await session
+    .from('hosting_services')
+    .select(CUSTOMER_ONE_CLICK_INSTALL_SELECT)
+    .eq('id', serviceId)
+    .eq('user_id', data.user.id)
+    .maybeSingle();
+
+  if (loadError) {
+    return NextResponse.json({ error: 'This server could not be loaded.' }, { status: 500 });
+  }
+  if (!service || !customerOwnsService(service as ServiceRow, data.user.id)) {
+    return NextResponse.json({ error: 'That server is not on this account' }, { status: 404 });
+  }
+
+  if (!customerMayReceiveCredentials(service as ServiceRow, data.user.id)) {
+    return NextResponse.json(
+      { error: 'Credentials for this server have not been delivered yet.' },
+      { status: 409 },
+    );
+  }
+
+  const recordedHost = recordedInstallHost(service as ServiceRow);
+  const requestedHost = clientRequestedHost(body);
+  if (requestedHost && requestedHost.toLowerCase() !== recordedHost.toLowerCase()) {
+    return NextResponse.json(
+      { error: 'Installs run only on the address recorded for this server.' },
+      { status: 400 },
+    );
+  }
+
+  const specs =
+    service.specs_json && typeof service.specs_json === 'object'
+      ? (service.specs_json as Record<string, unknown>)
+      : {};
+  const access = resolveAccessFields({
+    notes: service.manual_setup_notes,
+    password: service.password,
+    login: service.username,
+  });
+  const username = access.login || asText(service.username);
+  const password = access.password || asText(service.password);
+
+  let state = recordedHost ? 'command_ready' : 'waiting_for_address';
   let exitCode: number | null = null;
   let output = '';
-  if (host && username && password) {
+  if (recordedHost && username && password) {
     try {
       const result = await execOverSsh({
-        host,
+        host: recordedHost,
         port: Number(service.ssh_port) || 22,
         username,
         password,
         command: app.command,
       });
       exitCode = result.code;
-      output = [result.stdout, result.stderr].filter(Boolean).join('\n').slice(0, 4000);
+      output = redactSecret(
+        [result.stdout, result.stderr].filter(Boolean).join('\n').slice(0, 4000),
+        password,
+      );
       state = result.code === 0 ? 'installed' : 'failed';
-    } catch (error: unknown) {
+    } catch (sshError: unknown) {
       state = 'failed';
-      output = error instanceof Error ? error.message : 'SSH did not connect';
+      output = redactSecret(publicPanelError(sshError, 'SSH did not connect'), password);
     }
   }
+
   const nextSpecs = {
     ...specs,
     one_click: {
@@ -89,26 +191,32 @@ export async function POST(request: Request) {
       exit_code: exitCode,
     },
   };
-  const { error: updateError } = await admin
+  const { error: updateError } = await session
     .from('hosting_services')
     .update({ specs_json: nextSpecs, updated_at: new Date().toISOString() })
-    .eq('id', service.id);
+    .eq('id', service.id)
+    .eq('user_id', data.user.id);
   if (updateError) {
     return NextResponse.json({ error: 'Could not save the install request' }, { status: 500 });
   }
 
-  return NextResponse.json({
+  const payload = {
     ok: state !== 'failed',
     app: app.name,
     state,
-    command: host && state !== 'installed' ? app.command : null,
+    command: recordedHost && state !== 'installed' ? app.command : null,
     output,
-    message: state === 'installed'
-      ? 'The install command finished on the server.'
-      : state === 'failed'
-        ? 'The server was reached, or the login failed. The command output is included.'
-        : host
-          ? 'No password is stored for this server, so the command was saved for you to run over SSH.'
-          : 'Saved. The install runs after this server has an IP address and a login.',
-  });
+    message:
+      state === 'installed'
+        ? 'The install command finished on the server.'
+        : state === 'failed'
+          ? 'The server was reached, or the login failed. The command output is included.'
+          : recordedHost
+            ? 'No password is stored for this server, so the command was saved for you to run over SSH.'
+            : 'Saved. The install runs after this server has an IP address and a login.',
+  };
+  if (oneClickPayloadLeaksSecret(payload, password)) {
+    return NextResponse.json({ error: 'Could not complete the install request' }, { status: 500 });
+  }
+  return NextResponse.json(payload);
 }

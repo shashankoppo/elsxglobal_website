@@ -1,7 +1,8 @@
 /**
  * One-click app catalog.
- * The portal route runs the command over SSH when the service has an address,
- * a username, and a password. Otherwise it stores the command for the customer to run.
+ * The portal route runs the command over SSH only after credentials are
+ * delivered, and only against the host recorded on that service. Otherwise it
+ * stores the command for the customer to run. JSON never includes the password.
  */
 
 export interface OneClickApp {

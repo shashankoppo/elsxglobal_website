@@ -39,6 +39,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/website-builder/page.tsx',
   'app/(vaulthost)/vaulthost/ci-cd/page.tsx',
   'app/(vaulthost)/vaulthost/vaultgit/page.tsx',
+  'app/(vaulthost)/vaulthost/vaultchat/page.tsx',
   'app/(vaulthost)/vaulthost/ai-pipelines/page.tsx',
   'app/(vaulthost)/vaulthost/ai-ops/page.tsx',
   'app/(vaulthost)/vaulthost/monitoring/page.tsx',
@@ -317,6 +318,40 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-articles.ts')).toMatch(/vaultgit-pages-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vaultgit/);
   });
+
+  it('describes VaultChat as portal tickets and assistants, not a team-chat fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/vaultchat/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/support/);
+    expect(source).toMatch(/\/docs\/ai-agent/);
+    expect(source).toMatch(/create_ticket/);
+    expect(source).toMatch(/website assistant/i);
+    expect(source).toMatch(/portal assistant/i);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).not.toMatch(/Slack/i);
+    expect(source).not.toMatch(/Jira/i);
+    expect(source).not.toMatch(/GitHub/i);
+    expect(source).not.toMatch(/Bitbucket/i);
+    expect(source).not.toMatch(/PagerDuty/i);
+    expect(source).not.toMatch(/Jenkins/i);
+    expect(source).not.toMatch(/Zoom/i);
+    expect(source).not.toMatch(/₹99/);
+    expect(source).not.toMatch(/₹149/);
+    expect(source).not.toMatch(/E2E Encrypted/i);
+    expect(source).not.toMatch(/Open VaultChat Portal/i);
+    expect(source).not.toMatch(/84%/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no team-chat SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vaultchat has no VaultChat catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No chat SKU; tickets and assistants/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/vaultchat-tickets-and-assistants/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vaultchat/);
+  });
+
 
   it('describes AI pipelines as the AI Gateway desk, not a visual workflow builder', () => {
     const source = read('app/(vaulthost)/vaulthost/ai-pipelines/page.tsx');

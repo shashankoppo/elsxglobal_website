@@ -222,6 +222,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'vaultchat-tickets-and-assistants',
+    title: 'VaultChat maps to tickets and assistants. There is no team-chat SKU',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no VaultChat catalog SKU and no live team messaging fleet. Sign in and open portal support. Public pages have a website assistant. After sign-in, the portal assistant can list account rows and open a ticket.',
+    tags: ['VaultChat', 'Support', 'Assistants', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'open-ai-gateway-desk',
     title: 'Open the AI Gateway desk. There is no pipeline SKU',
     category: 'ai-gateway',

@@ -227,6 +227,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'vaultchat-tickets-and-assistants',
+    problem: 'A public VaultChat page used to promise team messaging, video huddles, and seat pricing. The shipped path is portal support tickets, the website assistant, and the signed-in portal assistant.',
+    steps: [
+      'Confirm there is no VaultChat plan id in the registry. Do not check out a chat SKU that is not published.',
+      'Create an account and sign in. Ticket APIs at /api/portal/support require a session.',
+      'Open /portal/support. Create a ticket with a title of at least 3 characters and a message of at least 8 characters. Include a service id when the question is about a paid service.',
+      'Follow staff replies on /portal/support and the ticket id. A closed ticket rejects new replies. After resolve, a rating can be saved.',
+      'On public pages, use the website assistant for plans, signup, and checkout. It can save a consultation lead. It cannot open a ticket for an anonymous visitor.',
+      'After sign-in, the portal assistant can list services, orders, and invoices, then open a support ticket. That write is Action Gateway Tier 1. Read /docs/ai-agent before you treat site chat as the AI Gateway.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not open a VaultChat desk.',
+    ],
+  },
+  {
     slug: 'open-ai-gateway-desk',
     problem: 'A public AI Pipelines page used to promise a visual builder. The shipped path is the AI Gateway desk: keys, a live probe, and a playground that stays closed until that probe succeeds.',
     steps: [

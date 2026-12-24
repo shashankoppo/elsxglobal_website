@@ -125,7 +125,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'VaultGit', href: '/vaulthost/vaultgit', desc: 'No git SKU; Pages git inventory', icon: GitBranch },
         { label: 'VaultAutomation', href: '/vaulthost/vaultautomation', desc: 'Visual workflow canvas', icon: Zap },
         { label: 'VaultAnalytics', href: '/vaulthost/vaultanalytics', desc: 'First-party event ingest and stored counts', icon: BarChart3 },
-        { label: 'VaultChat', href: '/vaulthost/vaultchat', desc: 'Team chat', icon: MessageSquare },
+        { label: 'VaultChat', href: '/vaulthost/vaultchat', desc: 'No chat SKU; tickets and assistants', icon: MessageSquare },
         { label: 'Stream (Video)', href: '/vaulthost/stream', desc: 'Upload, transcode, play', icon: Monitor },
         { label: 'Images', href: '/vaulthost/images', desc: 'WebP/AVIF optimization', icon: Eye },
         { label: 'Email forwarding', href: '/vaulthost/email-routing', desc: 'Mailbox forwards after credentials', icon: Mail },

@@ -716,7 +716,16 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     }
   ),
   seoExisting('/vaulthost/vaultautomation', 'VaultAutomation', 'Visual workflow automation on VaultHost.', 'platform'),
-  seoExisting('/vaulthost/vaultchat', 'VaultChat', 'Team chat for VaultHost customers.', 'platform'),
+  seoExisting(
+    '/vaulthost/vaultchat',
+    'VaultChat — no team-chat SKU; portal tickets and assistants',
+    'VaultHost has no VaultChat catalog SKU and no live team messaging fleet. Signed-in customers open support tickets and replies at /portal/support. Public pages have a website assistant. After sign-in, the portal assistant can list account rows and open a ticket. Staff hours are retainers.',
+    'platform',
+    {
+      keywords: ['VaultChat', 'portal support tickets', 'website assistant', 'portal assistant'],
+      related: ['/vaulthost/retainers', '/docs/ai-agent', '/vaulthost/ai-gateway', '/vaulthost/kb'],
+    }
+  ),
   seoExisting('/vaulthost/stream', 'Stream', 'Video upload and playback.', 'platform'),
   seoExisting('/vaulthost/images', 'Images', 'Image optimization.', 'platform'),
   seoExisting(

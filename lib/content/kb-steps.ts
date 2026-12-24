@@ -339,6 +339,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'public-manuals-product-index',
+    problem:
+      'A public /manuals page used to be a catalog stub that listed every service URL and every public knowledge-base title. The shipped path is a grouped index of how to use products that exist. /sops names who runs each procedure. Default fulfillment is staff-managed.',
+    steps: [
+      'Open /manuals. Confirm cards are grouped as customer, signed-in desks, authorized partner, developer docs, and staff-safe notes.',
+      'Customers pay at checkout, wait until credentials appear on the signed-in service, delegate DNS at the registrar, store files on the storage desk, and open Portal → Support with a service id.',
+      'Use /sops when you need to know who runs a procedure. Use /manuals when you need to know how to use a shipped desk.',
+      'Leftover object-API knowledge-base titles are not indexed on /manuals. Use the storage landing for the live file desk.',
+      'Default fulfillment is staff-managed until a node adapter is assigned. A 24/7 operations floor is not published.',
+      'If a paid service fails to match its landing, open Portal → Support with the service id. Staff hours are retainers.',
+    ],
+  },
+  {
     slug: 'public-sops-operating-index',
     problem:
       'A public /sops page used to be a catalog stub plus registry cards. The shipped path is a grouped index of customer, authorized-partner, and staff procedures. Secrets stay off the public page. Default fulfillment is staff-managed.',

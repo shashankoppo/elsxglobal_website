@@ -314,6 +314,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'public-manuals-product-index',
+    title: 'The /manuals index lists how to use shipped products',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Open /manuals for product guides that exist. Customers follow checkout, credentials, DNS, storage, and support. Partners use authorized desks. /sops names who runs each procedure. Default fulfillment is staff-managed.',
+    tags: ['Manuals', 'Portal', 'Support', 'Knowledge base'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'public-sops-operating-index',
     title: 'The /sops index lists shipped customer, partner, and staff procedures',
     category: 'getting-started',

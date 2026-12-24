@@ -1251,34 +1251,35 @@ export const KNOWLEDGE_HUBS: readonly ServiceLanding[] = [
     slug: 'manuals',
     path: '/manuals',
     group: 'knowledge',
-    title: 'Manuals and Product Guides',
+    title: 'Product manuals — how to use shipped VaultHost desks',
     description:
-      'ELSxGlobal manuals for VaultHost products, APIs, reseller office, deal rooms, and division services.',
-    keywords: ['VaultHost manuals', 'ELSxGlobal R&D', 'SDK install guide', 'OpenAPI manual', 'deal room manual'],
+      'Public index of shipped ELSxGlobal and VaultHost manuals. Customers follow checkout, credentials, DNS, storage, and support. Partners use authorized desks. /sops names who runs each procedure. Default fulfillment is staff-managed.',
+    keywords: ['VaultHost manuals', 'portal desk guides', 'checkout credentials DNS', 'ELSxGlobal product manuals'],
     eyebrow: 'Manuals',
-    headline: 'Manuals for every VaultHost product and API',
+    headline: 'Shipped product manuals, grouped. Each card opens a live guide.',
     intro:
-      'Start here for product guides, API notes, SOPs, and division docs. Each manual points to the live product page or portal desk.',
+      'This index lists customer, authorized-partner, developer, and staff-safe manuals for products that exist. Manuals explain how to use checkout and the portal. /sops names who runs each procedure. Secrets stay off this page.',
     maturity: 'ga',
+    honesty:
+      'This page indexes manuals. It does not provision a server or restore a database. Default fulfillment is staff-managed until a node adapter is assigned.',
     features: [
-      { title: 'Product manuals', body: 'Each service page links to checkout, the portal, and the matching knowledge-base guide.' },
-      { title: 'Developer manuals', body: 'API and partner notes live in the documentation hub.' },
-      { title: 'Operating procedures', body: 'SOPs sit beside the manuals so customers and partners can follow the same path.' },
+      { title: 'Customer and desk guides', body: 'Checkout, credentials, DNS delegation, storage, tickets, invoices, backup restore requests, and signed-in cloud desks.' },
+      { title: 'Partner and developer notes', body: 'Authorized reseller office, partner HTTP notes, TypeScript client, and public docs pages with shipped limits.' },
+      { title: 'Not the SOP index', body: 'Manuals explain how to use products. /sops names who runs each procedure. Secrets stay off both public indexes.' },
     ],
     steps: [
-      { name: 'Choose a manual', text: 'Open the knowledge base, docs hub, or SOP index.' },
-      { name: 'Follow the live path', text: 'Use the portal for account work. Use checkout for paid plans.' },
+      { name: 'Pick the card', text: 'Open the manual that matches the product and follow the live guide.' },
+      { name: 'Use the live path', text: 'Customers use checkout and the portal. Partners wait until staff authorize the office.' },
     ],
     faqs: [
       {
-        question: 'Where is the API documented?',
-        answer: 'Open the API manual in the documentation hub.',
+        question: 'How is /manuals different from /sops?',
+        answer: 'Manuals explain how to use shipped products. /sops names who runs each procedure. Neither page provisions a server.',
       },
     ],
-    primaryCta: { href: '/docs/', label: 'Documentation hub' },
-    secondaryCta: { href: '/docs/api/', label: 'API manual' },
-    related: ['/sops', '/vaulthost/kb', '/docs/api', '/vaulthost/services'],
-    catalogPage: true,
+    primaryCta: { href: '/vaulthost/kb/', label: 'Knowledge base' },
+    secondaryCta: { href: '/sops/', label: 'Operating procedures' },
+    related: ['/sops', '/vaulthost/kb', '/docs/customer', '/vaulthost/services'],
   }),
 ]
 

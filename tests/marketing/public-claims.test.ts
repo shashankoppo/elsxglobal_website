@@ -796,6 +796,42 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/routes.ts')).toMatch(/\/sops/);
   });
 
+  it('describes /manuals as a shipped product-manual index, not a catalog stub', () => {
+    const source = read('app/(marketing)/manuals/page.tsx');
+    expect(source).toMatch(/how to use shipped products/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/vaulthost\/kb\//);
+    expect(source).toMatch(/\/portal\/support\//);
+    expect(source).toMatch(/\/vaulthost\/dns\//);
+    expect(source).toMatch(/\/vaulthost\/storage\//);
+    expect(source).toMatch(/\/vaulthost\/cloud\//);
+    expect(source).toMatch(/\/sops\//);
+    expect(source).toMatch(/backup-daily/);
+    expect(source).toMatch(/staff-managed/i);
+    expect(source).toMatch(/ISO 27001-aligned/);
+    expect(source).toMatch(/PCI-DSS compliant payment processing via Razorpay/);
+    expect(source).not.toMatch(/CatalogPage/);
+    expect(source).not.toMatch(/Manuals for every VaultHost product and API/);
+    expect(source).not.toMatch(/Service manuals/);
+    expect(source).not.toMatch(/ISO 27001 Certified/);
+    expect(source).not.toMatch(/api-gw:8000/);
+    expect(source).not.toMatch(/supabase-db:5432/);
+    expect(source).not.toMatch(/POSTGRES_PASSWORD/);
+    expect(source).not.toMatch(/GoTrue/);
+    expect(source).not.toMatch(/PostgREST/);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/S3-compatible/);
+    expect(source).not.toMatch(/24\/7 operations floor is published/);
+    expect(read('app/(marketing)/manuals/layout.tsx')).toMatch(/metadataForServicePath\('\/manuals'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Product manuals — how to use shipped VaultHost desks/);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/Manuals for every VaultHost product and API/);
+    expect(read('public/llms.txt')).toMatch(/Product manuals: \/manuals indexes how to use shipped products/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/public-manuals-product-index/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/public-manuals-product-index/);
+    expect(read('lib/nav-config.ts')).toMatch(/How to use shipped products/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/manuals/);
+  });
+
   it('describes Bot Management as WAF policy inventory, not a live bot fleet', () => {
     const source = read('app/(vaulthost)/vaulthost/bot-management/page.tsx');
     expect(source).toMatch(/plan registry/i);

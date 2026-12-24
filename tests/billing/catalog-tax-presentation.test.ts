@@ -57,6 +57,8 @@ const CATALOG_SOURCES = [
   'app/(vaulthost)/vaulthost/managed-databases/page.tsx',
   'app/(vaulthost)/vaulthost/managed-supabase/page.tsx',
   'app/(vaulthost)/vaulthost/migration/page.tsx',
+  'app/(vaulthost)/vaulthost/edge/page.tsx',
+  'app/(vaulthost)/vaulthost/data-centers/page.tsx',
 ].map((rel) => resolve(process.cwd(), rel));
 
 function read(rel: string): string {
@@ -159,12 +161,14 @@ describe('catalog GST_RATE honesty', () => {
       'app/(vaulthost)/vaulthost/managed-supabase/page.tsx',
       'app/(vaulthost)/vaulthost/migration/page.tsx',
       'app/(vaulthost)/vaulthost/edge/page.tsx',
+      'app/(vaulthost)/vaulthost/data-centers/page.tsx',
     ]) {
       const source = read(rel);
       expect(source, rel).toMatch(/CATALOG_TAX_CARD_NOTE|CATALOG_TAX_NOTE|CATALOG_TAX_STAT_LABEL/);
       expect(source, rel).not.toMatch(/GST extra/i);
       expect(source, rel).not.toMatch(/GST is extra/i);
       expect(source, rel).not.toMatch(/before GST/i);
+      expect(source, rel).not.toMatch(/GST at checkout/i);
     }
   });
 
@@ -199,6 +203,7 @@ describe('catalog GST_RATE honesty', () => {
       'app/(vaulthost)/vaulthost/managed-supabase/page.tsx',
       'app/(vaulthost)/vaulthost/migration/page.tsx',
       'app/(vaulthost)/vaulthost/edge/page.tsx',
+      'app/(vaulthost)/vaulthost/data-centers/page.tsx',
     ]) {
       const source = read(rel);
       expect(source, rel).not.toMatch(/next\/headers/);

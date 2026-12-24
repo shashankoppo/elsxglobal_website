@@ -9,6 +9,11 @@ import { DEPLOY_REGIONS } from '@/lib/international/deploy-regions';
 import { listOffices } from '@/lib/locations/registry';
 import { DATABASE_REGIONS } from '@/lib/managed-db/inventory';
 import { STORAGE_REGIONS } from '@/lib/storage/objectKeys';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const OFFICES = listOffices();
 const GA_REGIONS = DEPLOY_REGIONS.filter((region) => region.status === 'ga');
@@ -27,7 +32,7 @@ const CHOOSE_STEPS = [
   {
     label: '1. Pick a catalog plan',
     detail:
-      'Hosting plans live in the plan registry and bill in INR plus GST. Checkout does not add a data-center SKU, a metro ping product, or a published facility SLA.',
+      `Hosting plans live in the plan registry and bill in INR plus GST. ${CATALOG_TAX_NOTE} Checkout does not add a data-center SKU, a metro ping product, or a published facility SLA.`,
   },
   {
     label: '2. Choose an India GA region',
@@ -105,7 +110,7 @@ export default function DataCentersPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -349,7 +354,7 @@ export default function DataCentersPage() {
                   Next steps
                 </h2>
                 <ol className="space-y-3 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
-                  <li>Compare hosting plans on the pricing page. Prices come from the plan registry.</li>
+                  <li>Compare hosting plans on the pricing page. Prices come from the plan registry. {CATALOG_TAX_CARD_NOTE}.</li>
                   <li>At checkout, choose Pune, Mumbai, or Delhi NCR. Billing country is separate from deploy region.</li>
                   <li>After payment, keep the service id. Staff or the adapter deliver credentials.</li>
                   <li>Read /vaulthost/status for this website’s control plane, not a per-city facility dashboard.</li>

@@ -347,6 +347,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'kubernetes-namespace-inventory',
+    problem: 'A public Kubernetes page at /services/cloud-devops/kubernetes used to promise a managed cluster fleet, mesh and GitOps products, and published cluster counts. The shipped path is VaultContainers namespace inventory, orchestrator status on the desk, and a contact or retainer conversation.',
+    steps: [
+      'Confirm there is no Kubernetes plan id in the registry. Do not check out a cluster SKU that is not published.',
+      'Buy containers-starter or containers-pro. Checkout is INR plus GST. Then sign in and open /portal/cloud/containers.',
+      'Create a namespace name. Add a workload name and image reference. Stored replica fields are inventory, not a live pod count.',
+      'Read orchestrator status on the desk. An absent adapter, a loopback probe, or a health check does not publish replica counts or logs, and it does not invent a live cluster fleet.',
+      'If you need a server, buy a published VPS SKU and wait for staff credentials. That host is compute. It is not a Kubernetes SKU.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not attach a live cluster.',
+      'Use the contact page or POST /api/portal/contact for a public lead. After inventory or a host exists, signed-in customers open Portal → Support with the service id. A lead or ticket is not a cluster.',
+    ],
+  },
+  {
     slug: 'vaultbase-no-baas-sku',
     problem: 'A public VaultBase page used to promise a complete customer backend: Postgres, auth, realtime, storage, functions, invented prices, and a free developer pack. The shipped path is managed-database inventory.',
     steps: [

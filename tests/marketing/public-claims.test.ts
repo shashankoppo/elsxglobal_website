@@ -733,6 +733,50 @@ describe('public VaultHost marketing claims', () => {
     ).not.toMatch(/zero downtime/i);
   });
 
+  it('describes the ELSxGlobal services kubernetes landing as namespace inventory, not a live cluster', () => {
+    const source = read('app/(marketing)/services/cloud-devops/kubernetes/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/containers-starter/);
+    expect(source).toMatch(/containers-pro/);
+    expect(source).toMatch(/vps-standard/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/api\/portal\/contact/);
+    expect(source).toMatch(/\/portal\/cloud\/containers/);
+    expect(source).toMatch(/\/api\/cloud\/containers/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/no live cluster fleet|No live cluster fleet/i);
+    expect(source).toMatch(/namespace inventory/i);
+    expect(source).not.toMatch(/Managed Kubernetes/i);
+    expect(source).not.toMatch(/Istio/i);
+    expect(source).not.toMatch(/ArgoCD/i);
+    expect(source).not.toMatch(/\bEKS\b/);
+    expect(source).not.toMatch(/\bGKE\b/);
+    expect(source).not.toMatch(/\bAKS\b/);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/\bAzure\b/);
+    expect(source).not.toMatch(/\bGCP\b/);
+    expect(source).not.toMatch(/99\.99%/);
+    expect(source).not.toMatch(/HashiCorp/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/\/services\/cloud-devops\/kubernetes/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/namespace inventory; no live cluster/i);
+    expect(read('public/llms.txt')).toMatch(/\/services\/cloud-devops\/kubernetes is the ELSxGlobal bookmark/i);
+    expect(read('lib/nav-config.ts')).toMatch(/href: '\/services\/cloud-devops\/kubernetes', desc: 'Namespace inventory; no live cluster'/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/kubernetes-namespace-inventory/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/\/services\/cloud-devops\/kubernetes/);
+    expect(read('app/(marketing)/cloud/page.tsx')).not.toMatch(/highly resilient, auto-scaling containerized environments/i);
+    expect(
+      (read('lib/data/service-deep.ts').split("'kubernetes':")[1] || '').split("'migration':")[0]
+    ).not.toMatch(/Managed K8s/i);
+    expect(
+      (read('lib/data/service-deep.ts').split("'kubernetes':")[1] || '').split("'migration':")[0]
+    ).not.toMatch(/\bEKS\b/);
+  });
+
   it('describes Edge as a hub of child inventory desks, not a live global fabric', () => {
     const source = read('app/(vaulthost)/vaulthost/edge/page.tsx');
     expect(source).toMatch(/plan registry/i);

@@ -321,6 +321,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'kubernetes-namespace-inventory',
+    title: 'Kubernetes landing maps to VaultContainers inventory. There is no live cluster SKU',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'The ELSxGlobal services landing at /services/cloud-devops/kubernetes has no Kubernetes catalog SKU and no live customer cluster fleet. Buy containers-starter or containers-pro, store namespace and workload names on /portal/cloud/containers, and read orchestrator status on the desk. Replica counts and logs stay unpublished. Staff hours are retainers. A contact lead is not a cluster.',
+    tags: ['Kubernetes', 'Containers', 'Portal', 'INR GST'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'vaultbase-no-baas-sku',
     title: 'VaultBase maps to managed-db inventory. There is no VaultBase SKU',
     category: 'storage',

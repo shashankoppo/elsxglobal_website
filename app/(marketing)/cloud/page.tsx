@@ -15,7 +15,7 @@ const services = [
   {
     icon: <Container className="w-6 h-6 text-signal" />,
     title: 'Kubernetes & Containers',
-    description: 'Design and management of highly resilient, auto-scaling containerized environments.',
+    description: 'Namespace inventory on VaultContainers. No live cluster fleet. Staff hours are retainers.',
   },
   {
     icon: <GitMerge className="w-6 h-6 text-signal" />,

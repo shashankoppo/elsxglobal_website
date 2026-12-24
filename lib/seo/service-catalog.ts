@@ -999,12 +999,12 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/services/cloud-devops/kubernetes',
-    'Kubernetes engineering and operations',
-    'Design, deploy, and operate Kubernetes for microservices on the infrastructure you choose.',
+    'Kubernetes landing — namespace inventory; no live cluster',
+    'ELSxGlobal has no Kubernetes catalog SKU and no live customer cluster fleet. VaultContainers sells namespace and workload inventory on containers-starter and containers-pro. Orchestrator status is reported on the desk. Replica counts and logs stay unpublished. Staff hours are retainers. A contact lead is not a cluster.',
     'enterprise',
     {
-      keywords: ['Kubernetes consulting India', 'managed Kubernetes engineering', 'microservices DevOps'],
-      related: ['/services', '/cloud', '/vaulthost/containers'],
+      keywords: ['Kubernetes consulting India', 'namespace inventory', 'VaultContainers', 'no live cluster'],
+      related: ['/services', '/cloud', '/vaulthost/containers', '/vaulthost/pricing'],
     }
   ),
   seoExisting(

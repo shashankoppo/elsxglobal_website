@@ -52,6 +52,7 @@ const CATALOG_SOURCES = [
   'app/(vaulthost)/vaulthost/onion/page.tsx',
   'app/(vaulthost)/vaulthost/security/page.tsx',
   'app/(vaulthost)/vaulthost/bot-management/page.tsx',
+  'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
 ].map((rel) => resolve(process.cwd(), rel));
 
 function read(rel: string): string {
@@ -148,6 +149,7 @@ describe('catalog GST_RATE honesty', () => {
       'app/(vaulthost)/vaulthost/onion/page.tsx',
       'app/(vaulthost)/vaulthost/security/page.tsx',
       'app/(vaulthost)/vaulthost/bot-management/page.tsx',
+      'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
     ]) {
       const source = read(rel);
       expect(source, rel).toMatch(/CATALOG_TAX_CARD_NOTE|CATALOG_TAX_NOTE|CATALOG_TAX_STAT_LABEL/);
@@ -182,6 +184,7 @@ describe('catalog GST_RATE honesty', () => {
       'app/(vaulthost)/vaulthost/onion/page.tsx',
       'app/(vaulthost)/vaulthost/security/page.tsx',
       'app/(vaulthost)/vaulthost/bot-management/page.tsx',
+      'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
     ]) {
       const source = read(rel);
       expect(source, rel).not.toMatch(/next\/headers/);

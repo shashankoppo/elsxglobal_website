@@ -10,10 +10,11 @@ import { STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
 type ConsolePayload = {
   url: string | null;
   mode: 'link' | 'embed' | 'none';
-  reason?: string;
+  reason?: string | null;
+  pending?: boolean;
   serviceName?: string;
-  login?: string;
-  password?: string;
+  login?: string | null;
+  password?: string | null;
   sshUser?: string;
   sshPort?: number;
   staticIp?: string | null;
@@ -42,6 +43,10 @@ export default function ServiceConsolePage() {
         }
         const res = await fetch(`/api/portal/service-console/?serviceId=${encodeURIComponent(serviceId)}`);
         const body = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          window.location.href = `/portal/login?redirect=${encodeURIComponent(`/portal/service/${serviceId}/console`)}`;
+          return;
+        }
         if (!res.ok) throw new Error(body?.error?.message || body?.error || 'Console is not available for this service');
         if (!cancelled) setPayload(body?.data || body);
       } catch (err) {
@@ -71,12 +76,26 @@ export default function ServiceConsolePage() {
   }
 
   if (error || !payload?.url) {
+    const deliveredLogin = payload && !payload.pending ? payload.login : null;
+    const deliveredPassword = payload && !payload.pending ? payload.password : null;
     return (
       <div className="max-w-xl mx-auto px-4 py-16 space-y-4">
         <h1 className="text-2xl font-semibold">Browser console</h1>
         <p className="text-sm text-muted-foreground">
           {error || payload?.reason || 'This server does not have a browser console session yet.'}
         </p>
+        {deliveredLogin || deliveredPassword ? (
+          <div className="space-y-2 text-sm">
+            {deliveredLogin ? <p>Console login: <span className="font-mono">{deliveredLogin}</span></p> : null}
+            {deliveredPassword ? (
+              <p>Console password: <span className="font-mono">{showPassword ? deliveredPassword : '••••••••'}</span>
+                <button type="button" onClick={() => setShowPassword((v) => !v)} className="ml-2 text-signal" aria-label="Show password">
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         <Link href={`/portal/service/${serviceId}`} className="text-sm text-signal hover:underline">
           Back to service
         </Link>

@@ -1,11 +1,19 @@
 /**
  * Customer portal hosting_services payloads.
  * List, purchases, and dashboard rows never include passwords, usernames,
- * or setup notes. Service detail may return credentials only to the owning
- * session after staff or adapter delivery.
+ * or setup notes. Service detail and the browser console may return
+ * credentials only to the owning session after staff or adapter delivery.
  */
 
-import { credentialState } from '@/lib/portal/serviceDetail';
+import { resolveAccessFields } from '@/lib/console/accessFields';
+import { resolveServiceConsole } from '@/lib/console/guacamole';
+import {
+  asText,
+  credentialState,
+  credentialStateLabel,
+  serviceConsoleBound,
+  type ServiceRow,
+} from '@/lib/portal/serviceDetail';
 
 const LIST_SECRET_KEYS = /^(password|username|manual_setup_notes|ssh_public_key)$/i;
 
@@ -19,6 +27,96 @@ export const CUSTOMER_SERVICE_LIST_SELECT =
  */
 export const CUSTOMER_SERVICE_DETAIL_SELECT =
   `${CUSTOMER_SERVICE_LIST_SELECT}, username, password, ssh_public_key, manual_setup_notes, access_endpoints`;
+
+/**
+ * Console columns. Credential fields are selected so the assembler can compute
+ * delivery state; JSON still withholds login and password until delivery.
+ */
+export const CUSTOMER_SERVICE_CONSOLE_SELECT =
+  'id, user_id, plan_name, hostname, domain, status, setup_status, ip_address, os_template, ssh_port, web_console_url, specs_json, access_endpoints, username, password, manual_setup_notes, next_renewal_at, renewal_date';
+
+export type CustomerConsolePayload = {
+  url: string | null;
+  mode: 'link' | 'embed' | 'none';
+  reason: string | null;
+  pending: boolean;
+  serviceName: string;
+  login: string | null;
+  password: string | null;
+  sshUser: string;
+  sshPort: number;
+  staticIp: string | null;
+  osTemplate: string | null;
+  renewsAt: string | null;
+};
+
+function pendingConsoleReason(service: ServiceRow): string {
+  const state = credentialState(service);
+  if (state === 'awaiting_payment') return credentialStateLabel(state);
+  if (state === 'awaiting_credentials') return credentialStateLabel(state);
+  return 'Console credentials are not delivered yet.';
+}
+
+/**
+ * Console JSON for the owning customer. Login and password appear only after
+ * delivery. Launch URL appears only when the service has a bound console.
+ */
+export function assembleCustomerServiceConsole(
+  service: ServiceRow,
+  callerId: string,
+): CustomerConsolePayload {
+  const showSecrets = customerMayReceiveCredentials(service, callerId);
+  const bound = serviceConsoleBound(service);
+  const launch = bound
+    ? resolveServiceConsole({
+        web_console_url: asText(service.web_console_url) || null,
+        access_endpoints: (service.access_endpoints as Record<string, unknown> | null) || null,
+        specs_json: (service.specs_json as Record<string, unknown> | null) || null,
+      })
+    : {
+        url: null as string | null,
+        mode: 'none' as const,
+        reason: 'No console URL or Guacamole connection id on this service yet.',
+      };
+
+  const access = showSecrets
+    ? resolveAccessFields({
+        notes: service.manual_setup_notes,
+        password: service.password,
+        login: service.username,
+      })
+    : { login: '', password: '', remainder: '' };
+
+  const sshPort = Number(service.ssh_port || 22) || 22;
+  const pending = !showSecrets;
+
+  let url = launch.url;
+  let mode = launch.mode;
+  let reason = launch.reason || null;
+  if (pending) {
+    url = null;
+    mode = 'none';
+    reason = pendingConsoleReason(service);
+  } else if (!url) {
+    mode = 'none';
+    reason = reason || 'This server does not have a browser console session yet.';
+  }
+
+  return {
+    url,
+    mode,
+    reason,
+    pending,
+    serviceName: asText(service.plan_name) || 'Service console',
+    login: showSecrets ? access.login || asText(service.username) || null : null,
+    password: showSecrets ? access.password || null : null,
+    sshUser: showSecrets ? asText(service.username) || 'root' : 'root',
+    sshPort,
+    staticIp: asText(service.ip_address) || null,
+    osTemplate: asText(service.os_template) || null,
+    renewsAt: asText(service.next_renewal_at) || asText(service.renewal_date) || null,
+  };
+}
 
 export function stripCustomerServiceSecrets<T extends Record<string, unknown>>(row: T): T {
   const out: Record<string, unknown> = { ...row };

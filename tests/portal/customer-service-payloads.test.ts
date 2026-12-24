@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import {
+  CUSTOMER_SERVICE_CONSOLE_SELECT,
   CUSTOMER_SERVICE_DETAIL_SELECT,
   CUSTOMER_SERVICE_LIST_SELECT,
   customerMayReceiveCredentials,
@@ -114,6 +115,8 @@ describe('customer hosting_services payload allowlists', () => {
     expect(CUSTOMER_SERVICE_LIST_SELECT).toMatch(/hostname|plan_name|status|ip_address/);
     expect(CUSTOMER_SERVICE_LIST_SELECT).not.toMatch(/password|username|manual_setup_notes|ssh_public_key/);
     expect(CUSTOMER_SERVICE_DETAIL_SELECT).toMatch(/password|username|manual_setup_notes/);
+    expect(CUSTOMER_SERVICE_CONSOLE_SELECT).toMatch(/password|username|manual_setup_notes|web_console_url/);
+    expect(CUSTOMER_SERVICE_CONSOLE_SELECT).not.toMatch(/\*/);
   });
 
   it('strips secrets from list rows even when the database returns them', () => {
@@ -140,6 +143,7 @@ describe('customer hosting_services payload allowlists', () => {
     const files = [
       'app/api/portal/purchases/route.ts',
       'app/api/portal/services/[id]/route.ts',
+      'app/api/portal/service-console/route.ts',
       'app/api/portal/server-action/route.ts',
       'app/api/cloud/vps/route.ts',
       'app/(portal)/portal/dashboard/page.tsx',

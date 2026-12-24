@@ -86,12 +86,12 @@ export function EnterpriseFooterV4() {
     .concat(INDUSTRIES_MENU.columns[2].items.slice(0, 3))
     .map((i) => ({ label: i.label, href: i.href }));
   const vaultHostLinks = [
-    { label: 'Edge Workers', href: '/vaulthost/workers' },
+    { label: 'VaultWorkers', href: '/vaulthost/workers' },
     { label: 'Object Storage', href: '/vaulthost/storage' },
     { label: 'Managed DB', href: '/vaulthost/managed-databases' },
     { label: 'VaultDNS', href: '/vaulthost/dns' },
     { label: 'AI Gateway', href: '/vaulthost/ai-gateway' },
-    { label: 'Zero Trust & WAF', href: '/vaulthost/zero-trust' },
+    { label: 'Zero Trust', href: '/vaulthost/zero-trust' },
     { label: 'All Cloud Products', href: '/vaulthost' },
   ];
   const companyLinks = COMPANY_MENU.columns[0].items

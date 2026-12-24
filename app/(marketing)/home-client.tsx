@@ -466,7 +466,7 @@ const VAULT = [
   { icon: BrainCircuit, title: 'VaultAI',        desc: 'Account keys · completions after a live probe',     href: '/vaulthost/ai-gateway', accent: '#a78bfa' },
   { icon: Network,      title: 'VaultDNS',       desc: 'Zone inventory · registrar delegation required',         href: '/vaulthost/dns',        accent: '#fbbf24' },
   { icon: Server,       title: 'Managed DB',     desc: 'Postgres and MySQL inventory on the account', href: '/vaulthost/managed-databases', accent: '#4ade80' },
-  { icon: Lock,         title: 'Zero Trust',     desc: 'Identity-aware access · replace VPN',       href: '/vaulthost/zero-trust', accent: '#f87171' },
+  { icon: Lock,         title: 'Zero Trust',     desc: 'Session, MFA, and org IAM',                 href: '/vaulthost/zero-trust', accent: '#f87171' },
 ];
 
 function VaultHostSection() {

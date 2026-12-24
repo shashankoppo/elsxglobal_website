@@ -413,10 +413,10 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/storage',
-    'Object Storage — S3-compatible namespaces',
-    'Account object storage on this deployment, with INR pricing and portal management.',
+    'Object Storage — account file store on this deployment',
+    'Account object storage on this deployment, with INR pricing and portal management. Portal uploads stop at 10 MB. Adapter status is reported on the desk.',
     'data',
-    { keywords: ['S3 compatible storage India', 'VaultHost object storage', 'INR object storage'] }
+    { keywords: ['VaultHost object storage', 'INR object storage', 'account file store'] }
   ),
   seoExisting('/vaulthost/kv', 'VaultKV', 'Account key-value namespaces for application config. Not a globally replicated edge KV.', 'data'),
   seoExisting(

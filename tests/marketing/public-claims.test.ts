@@ -1090,4 +1090,36 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/service-catalog.ts')).toMatch(/paid AI Gateway desk/i);
     expect(read('public/llms.txt')).toMatch(/\/docs\/ai-agent describes the website assistant/i);
   });
+
+  it('keeps nav, home tiles, and footer chrome aligned with shipped desks', () => {
+    const nav = read('lib/nav-config.ts');
+    const home = read('app/(marketing)/home-client.tsx');
+    const footer = read('components/navigation/enterprise-footer-v4.tsx');
+    const seo = read('lib/seo/service-catalog.ts');
+    expect(nav).toMatch(/Namespace inventory; no live cluster/);
+    expect(nav).toMatch(/Project inventory; queued deploy/);
+    expect(nav).toMatch(/Account file store on this deployment/);
+    expect(nav).toMatch(/Origin, domain, and cache TTL/);
+    expect(nav).toMatch(/Detect or block policy inventory/);
+    expect(nav).toMatch(/Account key-value; not edge KV/);
+    expect(nav).toMatch(/Queue inventory; broker on the desk/);
+    expect(nav).toMatch(/Hashed token once; connector required/);
+    expect(nav).not.toMatch(/Managed Kubernetes/i);
+    expect(nav).not.toMatch(/Git-deploy in seconds/i);
+    expect(nav).not.toMatch(/S3-compatible namespaces/i);
+    expect(nav).not.toMatch(/Application firewall/i);
+    expect(nav).not.toMatch(/Cache and edge delivery/i);
+    expect(nav).not.toMatch(/Containers \(K8s\)/);
+    expect(nav).not.toMatch(/Workers \(Edge\)/);
+    expect(home).toMatch(/Session, MFA, and org IAM/);
+    expect(home).not.toMatch(/Identity-aware access/i);
+    expect(home).not.toMatch(/replace VPN/i);
+    expect(footer).toMatch(/Zero Trust/);
+    expect(footer).toMatch(/VaultWorkers/);
+    expect(footer).not.toMatch(/Zero Trust & WAF/);
+    expect(footer).not.toMatch(/Edge Workers/);
+    expect(seo).toMatch(/Object Storage — account file store on this deployment/);
+    expect(seo).not.toMatch(/S3-compatible namespaces/i);
+    expect(seo).not.toMatch(/S3 compatible storage India/i);
+  });
 });

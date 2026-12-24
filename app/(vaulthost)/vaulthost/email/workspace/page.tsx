@@ -7,6 +7,7 @@ import { ArrowRight } from 'lucide-react';
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import { getActivePlans, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 
 const CANONICAL = 'https://www.elsxglobal.com/vaulthost/email/workspace/';
 const EMAIL_PLANS = getActivePlans('email_hosting')
@@ -52,7 +53,7 @@ const FAQS = [
 export const metadata: Metadata = createMetadata({
   title: 'Team mailboxes on VaultHost',
   description:
-    'Team mailboxes from Email Starter and Email Business. INR plus GST checkout. Mailboxes wait for credentials. Catalog mailbox counts are labels. No suite SKU.',
+    'Team mailboxes from Email Starter and Email Business. INR checkout. Tax follows the buyer billing country. Mailboxes wait for credentials. Catalog mailbox counts are labels. No suite SKU.',
   keywords: ['team email hosting India', 'VaultHost email-business', 'business mailboxes INR GST'],
   canonical: CANONICAL,
   breadcrumb: [
@@ -107,7 +108,7 @@ export default function Page() {
               <span className="text-signal">Registry SKUs, then staff delivery.</span>
             </>
           }
-          description="This bookmark used to describe a third-party suite reseller offer. The live catalog is VaultHost Email Starter and Email Business. Prices are plan prices in INR. GST is extra. Checkout does not create the mailbox pack. Staff deliver credentials, then mailboxes are created on the stored domain. Lead reasons are data sovereignty, INR invoices, and local engineering support."
+          description="This bookmark used to describe a third-party suite reseller offer. The live catalog is VaultHost Email Starter and Email Business. Prices are plan prices in INR. Tax follows the buyer billing country. Checkout does not create the mailbox pack. Staff deliver credentials, then mailboxes are created on the stored domain. Lead reasons are data sovereignty, INR invoices, and local engineering support."
         />
 
         <div className="py-12 sm:py-16">
@@ -116,7 +117,7 @@ export default function Page() {
               <h2 className="text-xl font-medium text-text-primary-v4 mb-3">Email Business on the registry</h2>
               <p className="text-sm text-text-secondary-v4 leading-relaxed">
                 {BUSINESS
-                  ? `${BUSINESS.name} (plan id ${BUSINESS.id}) lists ${paiseToRupees(BUSINESS.price_monthly_paise)} per month before GST, or ${paiseToRupees(BUSINESS.price_annual_paise)} per month billed annually. Catalog bullets: ${BUSINESS.features.join(', ')}.`
+                  ? `${BUSINESS.name} (plan id ${BUSINESS.id}) lists ${paiseToRupees(BUSINESS.price_monthly_paise)} per month as a registry list price, or ${paiseToRupees(BUSINESS.price_annual_paise)} per month billed annually. ${CATALOG_TAX_CARD_NOTE}. Catalog bullets: ${BUSINESS.features.join(', ')}.`
                   : 'Email SKUs come from the plan registry. Ask sales if the catalog rows are missing in this environment.'}{' '}
                 Those bullets are labels. They are not applied as a live pack at payment.
               </p>

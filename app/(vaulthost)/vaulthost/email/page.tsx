@@ -16,6 +16,11 @@ import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import { getActivePlans, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const EMAIL_PLANS = getActivePlans('email_hosting')
   .slice()
@@ -89,7 +94,7 @@ const FAQS = [
   {
     question: 'Is the listed price per mailbox?',
     answer:
-      'No. Registry prices are monthly or annual plan prices in INR. GST is extra at checkout. Catalog bullets such as 5 mailboxes or 25 mailboxes are labels on the SKU. They are not a per-user checkout meter.',
+      `No. Registry prices are monthly or annual plan prices in INR. ${CATALOG_TAX_NOTE} Catalog bullets such as 5 mailboxes or 25 mailboxes are labels on the SKU. They are not a per-user checkout meter.`,
   },
   {
     question: 'Does payment create mailboxes?',
@@ -145,7 +150,7 @@ export default function EmailHostingPage() {
             <span className="text-signal">INR checkout, then mailboxes after credentials.</span>
           </>
         }
-        description="VaultHost sells Email Starter and Email Business from the plan registry. Checkout is INR plus GST. India GA location ids are Pune, Mumbai, and Delhi NCR. After payment, a hosting service is created and staff deliver credentials until a node adapter is assigned. Mailboxes are created after that delivery, using the stored panel username. Lead reasons are data sovereignty, INR invoices, and local engineering support."
+        description="VaultHost sells Email Starter and Email Business from the plan registry. Checkout is INR. Tax follows the buyer billing country. India GA location ids are Pune, Mumbai, and Delhi NCR. After payment, a hosting service is created and staff deliver credentials until a node adapter is assigned. Mailboxes are created after that delivery, using the stored panel username. Lead reasons are data sovereignty, INR invoices, and local engineering support."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -180,7 +185,7 @@ export default function EmailHostingPage() {
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
                 {ENTRY_PLAN ? paiseToRupees(ENTRY_PLAN.price_monthly_paise) : 'Registry'}
               </div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Monthly list price, GST extra</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Monthly list price. {CATALOG_TAX_CARD_NOTE}</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
@@ -190,7 +195,7 @@ export default function EmailHostingPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -294,9 +299,9 @@ export default function EmailHostingPage() {
               Catalog plans from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Price and feature bullets are read from the plan registry. GST is extra at checkout.
-              Annual billing uses the registry annual monthly equivalent. Cycles on these SKUs are
-              monthly and annual. Prices are for the plan, not per mailbox.
+              Price and feature bullets are read from the plan registry. {CATALOG_TAX_NOTE} Annual
+              billing uses the registry annual monthly equivalent. Cycles on these SKUs are monthly
+              and annual. Prices are for the plan, not per mailbox.
             </p>
           </ScrollReveal>
 
@@ -316,7 +321,7 @@ export default function EmailHostingPage() {
                         {paiseToRupees(plan.price_monthly_paise)}
                         <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                       </div>
-                      <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                      <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                     </div>
                     <div>
                       <div className="text-xl font-semibold text-text-primary-v4">
@@ -551,7 +556,7 @@ export default function EmailHostingPage() {
                 <ul className="space-y-3 text-sm text-text-secondary-v4">
                   <li>No instant mailbox pack from this page. Payment creates a service row. Staff deliver credentials.</li>
                   <li>No four-tier Starter, Business, Pro, or Enterprise per-mailbox catalog. Two active SKUs are published.</li>
-                  <li>No per-mailbox checkout price. Registry prices are plan prices in INR. GST is extra.</li>
+                  <li>No per-mailbox checkout price. Registry prices are plan prices in INR. {CATALOG_TAX_CARD_NOTE}.</li>
                   <li>No unlimited mailboxes, no 50 GB default on every plan, and no 5-minute DNS instant setup clock.</li>
                   <li>No mailbox form on the current service desk. Staff or the signed-in action create mailboxes after credentials.</li>
                   <li>No live global mail fleet, dedicated outbound address, legal-hold archive, or financial mailbox SLA.</li>

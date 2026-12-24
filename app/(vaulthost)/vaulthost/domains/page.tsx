@@ -16,6 +16,11 @@ import {
 import { CONTACT } from '@/lib/contact';
 import { DNS_RECORD_TYPES } from '@/lib/dns/records';
 import { getActivePlans, getPlan } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 function formatInr(paise: number) {
   const rupees = Math.trunc(paise / 100);
@@ -88,7 +93,7 @@ export default function VaultDomainsPage() {
             <span className="text-signal">DNS lives on a separate desk.</span>
           </>
         }
-        description="Buy a one-year domain registration SKU in INR plus GST. This page does not run a live registrar search. Zones and records are created later on the signed-in DNS desk. Public resolution depends on registrar nameserver delegation. This is not a global anycast DNS network, and it is not a BGP DNS-01 certificate plane."
+        description="Buy a one-year domain registration SKU in INR. Tax follows the buyer billing country. This page does not run a live registrar search. Zones and records are created later on the signed-in DNS desk. Public resolution depends on registrar nameserver delegation. This is not a global anycast DNS network, and it is not a BGP DNS-01 certificate plane."
       />
 
       <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
@@ -110,7 +115,7 @@ export default function VaultDomainsPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST extra at checkout</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}</div>
             </div>
           </div>
         </div>
@@ -221,7 +226,7 @@ export default function VaultDomainsPage() {
                 <li>
                   Checkout DNS Zones Starter
                   {DNS_STARTER ? ` at ${formatInr(DNS_STARTER.price_monthly_paise)}/mo` : ''} in INR.
-                  GST is extra.
+                  {CATALOG_TAX_CARD_NOTE}.
                 </li>
                 <li>Open the portal DNS desk and add a zone such as example.com. Status starts as pending delegation.</li>
                 <li>
@@ -298,7 +303,7 @@ export default function VaultDomainsPage() {
                 <ol className="space-y-4 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
                   <li>Pick a TLD from the catalog table. Prices come from the plan registry in paise.</li>
                   <li>Sign in, open checkout, and type the domain you want registered.</li>
-                  <li>Pay in INR. GST is extra. Domain SKUs are annual, not monthly compute.</li>
+                  <li>Pay in INR. {CATALOG_TAX_CARD_NOTE}. Domain SKUs are annual, not monthly compute.</li>
                   <li>Wait while the service stays pending provisioning. Do not expect a live WHOIS row on this page.</li>
                   <li>If you also want zone hosting, buy the DNS plan and follow the desk steps above.</li>
                   <li>For transfer, unlock and EPP handling is a staff request, not an automated portal pipeline.</li>
@@ -342,7 +347,7 @@ export default function VaultDomainsPage() {
                   <li>No automated transfer portal, free extra year, or published 5–7 day transfer timer.</li>
                   <li>No public WHOIS lookup, bulk WHOIS, or privacy detection tool on the WHOIS URL.</li>
                   <li>GeoDNS, weighted routing, automatic failover, DNSSEC one-click, and vanity nameservers are not sold as live features here.</li>
-                  <li>INR billing and GST follow the plan registry. Domain data handling stays on this operator plane.</li>
+                  <li>INR billing stays on registry list prices. {CATALOG_TAX_NOTE} Domain data handling stays on this operator plane.</li>
                 </ul>
               </PanelCard>
             </ScrollReveal>
@@ -356,8 +361,9 @@ export default function VaultDomainsPage() {
             Catalog TLD registration SKUs
           </h2>
           <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-8">
-            One-year registration from the plan registry. Renewal and transfer amounts are confirmed
-            at fulfillment. Checkout still needs the exact domain typed in.
+            One-year registration from the plan registry. {CATALOG_TAX_CARD_NOTE}. Renewal and
+            transfer amounts are confirmed at fulfillment. Checkout still needs the exact domain
+            typed in.
           </p>
           <div className="overflow-x-auto rounded-2xl border border-hairline bg-ink">
             <table className="w-full text-sm">

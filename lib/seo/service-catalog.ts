@@ -407,7 +407,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       'This hub indexes dedicated landings. It does not attach a live CDN, WAF, isolate, or cluster fleet. Deal rooms are signed-in notes. Retainers are staff hours.',
     features: [
       { title: 'Grouped shipped landings', body: 'Each card opens the honesty landing for that product. Copy matches the child page and nav blurbs.' },
-      { title: 'Registry prices where shown', body: 'Paid cards read monthly paise from the plan registry. GST is extra at checkout.' },
+      { title: 'Registry prices where shown', body: 'Paid cards read monthly paise from the plan registry. Tax follows the buyer billing country at checkout.' },
       { title: 'Inventory until runtime', body: 'Cloud desks store signed-in inventory. Runtime adapters report on the desk.' },
     ],
     steps: [
@@ -438,14 +438,14 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/vps',
     'VPS catalog — INR+GST checkout, staff fulfillment',
-    'VaultHost VPS SKUs from the plan registry. INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Portal service desk after credentials are recorded.',
+    'VaultHost VPS SKUs from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Portal service desk after credentials are recorded.',
     'compute',
     { keywords: ['VPS hosting India', 'VaultHost VPS', 'INR VPS checkout', 'managed VPS India', 'VPS portal credentials'] }
   ),
   seoExisting(
     '/vaulthost/shared',
     'Shared hosting — catalog SKUs, INR+GST checkout',
-    'Shared hosting SKUs shared-starter, shared-business, and shared-pro from the plan registry. INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Certificates are requested on a paid service. Mailboxes and daily backups are separate SKUs.',
+    'Shared hosting SKUs shared-starter, shared-business, and shared-pro from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Certificates are requested on a paid service. Mailboxes and daily backups are separate SKUs.',
     'compute',
     { keywords: ['shared hosting India', 'INR GST shared hosting', 'VaultHost shared hosting', 'managed shared hosting', 'shared hosting portal credentials'] }
   ),
@@ -459,14 +459,14 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/dedicated',
     'Dedicated Metal — catalog SKU, INR+GST checkout',
-    'Dedicated Metal from the plan registry. INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. No facility tour or dedicated network SLA.',
+    'Dedicated Metal from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. No facility tour or dedicated network SLA.',
     'compute',
     { keywords: ['dedicated servers India', 'bare metal hosting', 'VaultHost dedicated', 'Dedicated Metal INR'] }
   ),
   seoExisting(
     '/vaulthost/wordpress',
     'Managed WordPress — catalog SKU, INR+GST checkout',
-    'Managed WordPress SKU wordpress-managed from the plan registry. INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Portal WordPress install after credentials. Catalog staging and backup bullets are labels until fulfillment records them.',
+    'Managed WordPress SKU wordpress-managed from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Portal WordPress install after credentials. Catalog staging and backup bullets are labels until fulfillment records them.',
     'compute',
     { keywords: ['managed WordPress hosting India', 'WordPress hosting INR', 'VaultHost WordPress', 'WordPress portal credentials'] }
   ),
@@ -903,7 +903,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/email',
     'Email hosting — registry SKUs, INR+GST checkout',
-    'Email Starter and Email Business from the plan registry. INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Mailboxes wait for credential delivery and the stored panel username. Catalog mailbox counts are labels. No live global mail fleet.',
+    'Email Starter and Email Business from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Mailboxes wait for credential delivery and the stored panel username. Catalog mailbox counts are labels. No live global mail fleet.',
     'platform',
     { keywords: ['business email hosting India', 'VaultHost email INR', 'email-starter email-business', 'mailbox after credentials'] }
   ),
@@ -924,7 +924,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/email/workspace',
     'Team mailboxes on VaultHost',
-    'Team mailboxes from Email Starter and Email Business. INR plus GST checkout. Mailboxes wait for credentials. Catalog mailbox counts are labels. No suite SKU.',
+    'Team mailboxes from Email Starter and Email Business. INR checkout. Tax follows the buyer billing country. Mailboxes wait for credentials. Catalog mailbox counts are labels. No suite SKU.',
     'platform',
     { keywords: ['team email hosting India', 'VaultHost email-business', 'business mailboxes INR GST'] }
   ),
@@ -945,7 +945,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/website-builder',
     'Website Builder Starter — catalog SKU, INR+GST checkout',
-    'Website Builder Starter from the plan registry. INR plus GST checkout. Staff provision the site until the builder plane is GA. Catalog bullets are one published site, a template library, custom domain, SSL, and India support. No AI site generator or counted template catalog.',
+    'Website Builder Starter from the plan registry. INR checkout. Tax follows the buyer billing country. Staff provision the site until the builder plane is GA. Catalog bullets are one published site, a template library, custom domain, SSL, and India support. No AI site generator or counted template catalog.',
     'platform',
     { keywords: ['website builder starter', 'VaultHost website builder', 'INR website builder India', 'website-builder-starter'] }
   ),

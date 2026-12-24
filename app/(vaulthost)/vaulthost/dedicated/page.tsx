@@ -16,6 +16,11 @@ import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const PLAN = getPlan('dedicated-metal');
 const DEDICATED_PLANS = getActivePlans('dedicated');
@@ -117,7 +122,7 @@ export default function DedicatedHostingPage() {
             <span className="text-signal">Catalog SKU, then staff fulfillment.</span>
           </>
         }
-        description="VaultHost sells Dedicated Metal from the plan registry. Checkout is INR plus GST. India GA location ids are Pune, Mumbai, and Delhi NCR. After payment, a hosting service is created and staff deliver credentials until a node adapter is assigned. This landing does not publish a facility tour, a chassis fleet, or a dedicated network SLA."
+        description="VaultHost sells Dedicated Metal from the plan registry. Checkout is INR. Tax follows the buyer billing country. India GA location ids are Pune, Mumbai, and Delhi NCR. After payment, a hosting service is created and staff deliver credentials until a node adapter is assigned. This landing does not publish a facility tour, a chassis fleet, or a dedicated network SLA."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -148,7 +153,7 @@ export default function DedicatedHostingPage() {
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
                 {monthly ?? 'Registry'}
               </div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Monthly list price, GST extra</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Monthly list price. {CATALOG_TAX_CARD_NOTE}</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
@@ -158,7 +163,7 @@ export default function DedicatedHostingPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -260,8 +265,8 @@ export default function DedicatedHostingPage() {
               Catalog plan from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices and feature bullets are read from the plan registry. GST is extra at checkout.
-              Annual billing uses the registry annual monthly equivalent.
+              Prices and feature bullets are read from the plan registry. {CATALOG_TAX_NOTE} Annual
+              billing uses the registry annual monthly equivalent.
             </p>
           </ScrollReveal>
 
@@ -278,7 +283,7 @@ export default function DedicatedHostingPage() {
                     {monthly}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 <div>
                   <div className="text-xl font-semibold text-text-primary-v4">

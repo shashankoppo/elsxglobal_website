@@ -29,6 +29,18 @@ const CATALOG_SOURCES = [
   'app/(vaulthost)/vaulthost/cloud/cloud-content.tsx',
   'components/hosting/cloud-calculator.tsx',
   'components/hosting/ProductPricingSection.tsx',
+  'app/(vaulthost)/vaulthost/vps/page.tsx',
+  'app/(vaulthost)/vaulthost/shared/page.tsx',
+  'app/(vaulthost)/vaulthost/wordpress/page.tsx',
+  'app/(vaulthost)/vaulthost/dedicated/page.tsx',
+  'app/(vaulthost)/vaulthost/email/page.tsx',
+  'app/(vaulthost)/vaulthost/email-routing/page.tsx',
+  'app/(vaulthost)/vaulthost/email/workspace/page.tsx',
+  'app/(vaulthost)/vaulthost/email/titan/page.tsx',
+  'app/(vaulthost)/vaulthost/domains/page.tsx',
+  'app/(vaulthost)/vaulthost/services/page.tsx',
+  'app/(vaulthost)/vaulthost/website-builder/page.tsx',
+  'app/(vaulthost)/vaulthost/addons/website-builder/page.tsx',
 ].map((rel) => resolve(process.cwd(), rel));
 
 function read(rel: string): string {
@@ -101,6 +113,26 @@ describe('catalog GST_RATE honesty', () => {
     expect(read('app/(vaulthost)/vaulthost/cloud/cloud-content.tsx')).toMatch(/CATALOG_TAX_STAT_LABEL/);
     expect(read('app/(vaulthost)/vaulthost/pricing/pricing-client.tsx')).toMatch(/CATALOG_TAX_CARD_NOTE/);
     expect(read('components/hosting/cloud-calculator.tsx')).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    for (const rel of [
+      'app/(vaulthost)/vaulthost/vps/page.tsx',
+      'app/(vaulthost)/vaulthost/shared/page.tsx',
+      'app/(vaulthost)/vaulthost/wordpress/page.tsx',
+      'app/(vaulthost)/vaulthost/dedicated/page.tsx',
+      'app/(vaulthost)/vaulthost/email/page.tsx',
+      'app/(vaulthost)/vaulthost/email-routing/page.tsx',
+      'app/(vaulthost)/vaulthost/email/workspace/page.tsx',
+      'app/(vaulthost)/vaulthost/email/titan/page.tsx',
+      'app/(vaulthost)/vaulthost/domains/page.tsx',
+      'app/(vaulthost)/vaulthost/services/page.tsx',
+      'app/(vaulthost)/vaulthost/website-builder/page.tsx',
+      'app/(vaulthost)/vaulthost/addons/website-builder/page.tsx',
+    ]) {
+      const source = read(rel);
+      expect(source, rel).toMatch(/CATALOG_TAX_CARD_NOTE|CATALOG_TAX_NOTE|CATALOG_TAX_STAT_LABEL/);
+      expect(source, rel).not.toMatch(/GST extra/i);
+      expect(source, rel).not.toMatch(/GST is extra/i);
+      expect(source, rel).not.toMatch(/before GST/i);
+    }
   });
 
   it('keeps catalog tax presentation off next/headers and lib/supabase/server', () => {
@@ -108,6 +140,7 @@ describe('catalog GST_RATE honesty', () => {
     const client = read('app/(vaulthost)/vaulthost/pricing/pricing-client.tsx');
     const calculator = read('components/hosting/cloud-calculator.tsx');
     const section = read('components/hosting/ProductPricingSection.tsx');
+    const domains = read('app/(vaulthost)/vaulthost/domains/page.tsx');
     expect(helper).toMatch(/presentCheckoutTax/);
     expect(helper).not.toMatch(/next\/headers/);
     expect(helper).not.toMatch(/lib\/supabase\/server/);
@@ -115,5 +148,8 @@ describe('catalog GST_RATE honesty', () => {
     expect(client).not.toMatch(/lib\/supabase\/server/);
     expect(calculator).not.toMatch(/next\/headers/);
     expect(section).not.toMatch(/next\/headers/);
+    expect(domains).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(domains).not.toMatch(/next\/headers/);
+    expect(domains).not.toMatch(/lib\/supabase\/server/);
   });
 });

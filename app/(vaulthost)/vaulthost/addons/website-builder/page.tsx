@@ -5,6 +5,7 @@ import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard, PanelCardBody } from '@/components/ui/panel-card';
 import { CONTACT } from '@/lib/contact';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE, CATALOG_TAX_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { ArrowRight, Layers } from 'lucide-react';
 
 const PLAN = getPlan('website-builder-starter');
@@ -23,8 +24,8 @@ const FAQS = [
   {
     question: 'How is it billed?',
     answer: PLAN
-      ? `${paiseToRupees(PLAN.price_monthly_paise)} per month, or ${paiseToRupees(PLAN.price_annual_paise)} per month billed annually. GST extra.`
-      : 'Price comes from the plan registry at checkout. GST extra.',
+      ? `${paiseToRupees(PLAN.price_monthly_paise)} per month, or ${paiseToRupees(PLAN.price_annual_paise)} per month billed annually. ${CATALOG_TAX_NOTE}`
+      : `Price comes from the plan registry at checkout. ${CATALOG_TAX_CARD_NOTE}.`,
   },
 ];
 
@@ -131,7 +132,7 @@ export default function Page() {
                   <span className="text-sm text-text-muted-v4">/mo</span>
                 </p>
                 <p className="text-xs text-text-muted-v4 mb-4">
-                  {paiseToRupees(PLAN.price_annual_paise)}/mo billed annually. GST extra.
+                  {paiseToRupees(PLAN.price_annual_paise)}/mo billed annually. {CATALOG_TAX_CARD_NOTE}.
                 </p>
                 <Link
                   href="/vaulthost/checkout/?plan=website-builder-starter"

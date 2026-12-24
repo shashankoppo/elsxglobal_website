@@ -15,6 +15,11 @@ import {
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import { getActivePlans, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const EMAIL_PLANS = getActivePlans('email_hosting')
   .slice()
@@ -27,7 +32,7 @@ const SHIPPED_PATHS = [
   {
     title: 'Buy an email SKU',
     detail:
-      'Checkout accepts plan ids email-starter and email-business from the plan registry. The listed price is the plan price in INR. GST is extra. There is no routing SKU, no free routing tier, and no per-rule meter on this page.',
+      `Checkout accepts plan ids email-starter and email-business from the plan registry. The listed price is the plan price in INR. ${CATALOG_TAX_CARD_NOTE}. There is no routing SKU, no free routing tier, and no per-rule meter on this page.`,
   },
   {
     title: 'Wait for credentials and a domain',
@@ -149,11 +154,11 @@ export default function EmailRoutingPage() {
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
                 {ENTRY_PLAN ? paiseToRupees(ENTRY_PLAN.price_monthly_paise) : 'Registry'}
               </div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Starter monthly list, GST extra</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Starter monthly list. {CATALOG_TAX_CARD_NOTE}</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -255,9 +260,9 @@ export default function EmailRoutingPage() {
               Catalog plans you can actually order
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Price and feature bullets are read from the plan registry. GST is extra at checkout.
-              Annual billing uses the registry annual monthly equivalent. There is no free routing
-              tier and no routing Pro price on this page.
+              Price and feature bullets are read from the plan registry. {CATALOG_TAX_NOTE} Annual
+              billing uses the registry annual monthly equivalent. There is no free routing tier and
+              no routing Pro price on this page.
             </p>
           </ScrollReveal>
 
@@ -277,7 +282,7 @@ export default function EmailRoutingPage() {
                         {paiseToRupees(plan.price_monthly_paise)}
                         <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                       </div>
-                      <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                      <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                     </div>
                     <div>
                       <div className="text-xl font-semibold text-text-primary-v4">

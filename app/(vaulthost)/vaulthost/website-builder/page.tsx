@@ -16,6 +16,11 @@ import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const BUILDER_PLANS = getActivePlans('website_builder')
   .slice()
@@ -102,8 +107,8 @@ const FAQS = [
   {
     question: 'How is it billed?',
     answer: PLAN
-      ? `${paiseToRupees(PLAN.price_monthly_paise)} per month, or ${paiseToRupees(PLAN.price_annual_paise)} per month billed annually. GST is extra at checkout. An Indian GSTIN is optional for B2B invoices.`
-      : 'Price comes from the plan registry. GST extra.',
+      ? `${paiseToRupees(PLAN.price_monthly_paise)} per month, or ${paiseToRupees(PLAN.price_annual_paise)} per month billed annually. ${CATALOG_TAX_NOTE} An Indian GSTIN is optional for B2B invoices.`
+      : `Price comes from the plan registry. ${CATALOG_TAX_CARD_NOTE}.`,
   },
   {
     question: 'Which cities apply at checkout?',
@@ -134,7 +139,7 @@ export default function WebsiteBuilderPage() {
             <span className="text-signal">INR checkout, then staff provision.</span>
           </>
         }
-        description="VaultHost sells Website Builder Starter from the plan registry. Checkout is INR plus GST. After payment, a hosting service is created and staff provision the site until the builder plane is generally available. Catalog bullets are one published site, a template library, custom domain, SSL, and India support. Lead reasons are data sovereignty, INR invoices, and local engineering support."
+        description="VaultHost sells Website Builder Starter from the plan registry. Checkout is INR. Tax follows the buyer billing country. After payment, a hosting service is created and staff provision the site until the builder plane is generally available. Catalog bullets are one published site, a template library, custom domain, SSL, and India support. Lead reasons are data sovereignty, INR invoices, and local engineering support."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -169,7 +174,7 @@ export default function WebsiteBuilderPage() {
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
                 {ENTRY_PLAN ? paiseToRupees(ENTRY_PLAN.price_monthly_paise) : 'Registry'}
               </div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Monthly list price, GST extra</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Monthly list price. {CATALOG_TAX_CARD_NOTE}</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
@@ -179,7 +184,7 @@ export default function WebsiteBuilderPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -281,9 +286,9 @@ export default function WebsiteBuilderPage() {
               Catalog plan from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Price and feature bullets are read from the plan registry. GST is extra at checkout.
-              Annual billing uses the registry annual monthly equivalent. Cycles on this SKU are
-              monthly and annual.
+              Price and feature bullets are read from the plan registry. {CATALOG_TAX_NOTE} Annual
+              billing uses the registry annual monthly equivalent. Cycles on this SKU are monthly
+              and annual.
             </p>
           </ScrollReveal>
 
@@ -303,7 +308,7 @@ export default function WebsiteBuilderPage() {
                         {paiseToRupees(plan.price_monthly_paise)}
                         <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                       </div>
-                      <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                      <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                     </div>
                     <div>
                       <div className="text-xl font-semibold text-text-primary-v4">

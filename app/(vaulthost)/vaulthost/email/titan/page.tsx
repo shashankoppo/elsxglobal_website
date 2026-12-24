@@ -7,6 +7,7 @@ import { ArrowRight } from 'lucide-react';
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import { getActivePlans, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 
 const CANONICAL = 'https://www.elsxglobal.com/vaulthost/email/titan/';
 const EMAIL_PLANS = getActivePlans('email_hosting')
@@ -107,7 +108,7 @@ export default function Page() {
               <span className="text-signal">Access after credentials exist.</span>
             </>
           }
-          description="This bookmark used to describe a third-party inbox brand. The live catalog is VaultHost Email Starter and Email Business. Checkout is INR plus GST. Mailboxes are created after staff deliver credentials and the service has a domain. Webmail, IMAP, and SMTP on the catalog rows are labels until fulfillment records the host."
+          description="This bookmark used to describe a third-party inbox brand. The live catalog is VaultHost Email Starter and Email Business. Checkout is INR. Tax follows the buyer billing country. Mailboxes are created after staff deliver credentials and the service has a domain. Webmail, IMAP, and SMTP on the catalog rows are labels until fulfillment records the host."
         />
 
         <div className="py-12 sm:py-16">
@@ -116,7 +117,7 @@ export default function Page() {
               <h2 className="text-xl font-medium text-text-primary-v4 mb-3">What you can buy</h2>
               <p className="text-sm text-text-secondary-v4 leading-relaxed">
                 {STARTER
-                  ? `${STARTER.name} (plan id ${STARTER.id}) lists ${paiseToRupees(STARTER.price_monthly_paise)} per month before GST. Catalog bullets: ${STARTER.features.join(', ')}.`
+                  ? `${STARTER.name} (plan id ${STARTER.id}) lists ${paiseToRupees(STARTER.price_monthly_paise)} per month as a registry list price. ${CATALOG_TAX_CARD_NOTE}. Catalog bullets: ${STARTER.features.join(', ')}.`
                   : 'Email SKUs come from the plan registry. Ask sales if the catalog rows are missing in this environment.'}{' '}
                 Email Business is the second active SKU. Prices are plan prices, not a per-mailbox tariff.
               </p>

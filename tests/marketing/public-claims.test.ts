@@ -118,6 +118,8 @@ describe('public VaultHost marketing claims', () => {
     expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).not.toMatch(/V8 Isolate Architecture/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/three signed-in inventory desks/i);
     expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).toMatch(/registrar nameserver delegation/i);
+    expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).not.toMatch(/GST extra/i);
     expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).not.toMatch(/lightning-fast globally distributed anycast/i);
     expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/Portal Support/i);
     expect(read('app/(vaulthost)/vaulthost/ddos/page.tsx')).toMatch(/does not sell a DDoS SKU/i);
@@ -183,6 +185,8 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/plan registry/i);
     expect(source).toMatch(/staff-managed/i);
     expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(source).not.toMatch(/GST extra/i);
     expect(source).toMatch(/listGaDeployRegions/);
     expect(source).not.toMatch(/Tier-4/i);
     expect(source).not.toMatch(/99\.99%/);
@@ -200,6 +204,8 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/vps-nano/);
     expect(source).toMatch(/staff-managed/i);
     expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(source).not.toMatch(/GST extra/i);
     expect(source).toMatch(/listGaDeployRegions/);
     expect(source).toMatch(/firewallLive/);
     expect(source).not.toMatch(/Terabit/i);
@@ -224,6 +230,8 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/shared-pro/);
     expect(source).toMatch(/staff-managed/i);
     expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(source).not.toMatch(/GST extra/i);
     expect(source).toMatch(/listGaDeployRegions/);
     expect(source).toMatch(/getActivePlans/);
     expect(source).toMatch(/CONTACT/);
@@ -253,6 +261,8 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/website-builder-starter/);
     expect(source).toMatch(/staff-managed|staff provision/i);
     expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(source).not.toMatch(/GST extra/i);
     expect(source).toMatch(/getActivePlans/);
     expect(source).toMatch(/CONTACT/);
     expect(source).toMatch(/builder plane/i);
@@ -763,6 +773,8 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/vdr-coneshare-starter/);
     expect(source).toMatch(/retainer-support-starter/);
     expect(source).toMatch(/INR|GST/i);
+    expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(source).not.toMatch(/GST extra/i);
     expect(source).toMatch(/CONTACT/);
     expect(source).toMatch(/paiseToRupees/);
     expect(source).toMatch(/\/vaulthost\/vps\//);
@@ -1585,6 +1597,8 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/wordpress-managed/);
     expect(source).toMatch(/staff-managed/i);
     expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(source).not.toMatch(/GST extra/i);
     expect(source).toMatch(/listGaDeployRegions/);
     expect(source).toMatch(/getActivePlans/);
     expect(source).toMatch(/CONTACT/);
@@ -1609,6 +1623,8 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/email-business/);
     expect(source).toMatch(/staff-managed/i);
     expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(source).not.toMatch(/GST extra/i);
     expect(source).toMatch(/listGaDeployRegions/);
     expect(source).toMatch(/getActivePlans/);
     expect(source).toMatch(/CONTACT/);
@@ -1642,6 +1658,8 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/CONTACT/);
     expect(source).toMatch(/getActivePlans/);
     expect(source).toMatch(/no unlimited alias pack|No unlimited addresses/i);
+    expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(source).not.toMatch(/GST extra/i);
     expect(source).not.toMatch(/₹149/);
     expect(source).not.toMatch(/₹0/);
     expect(source).not.toMatch(/Gmail/i);
@@ -1659,6 +1677,9 @@ describe('public VaultHost marketing claims', () => {
     const leftover = read('lib/data/hosting-tiers-extended.ts');
     for (const source of [titan, workspace]) {
       expect(source).toMatch(/plan registry|email-starter|email-business/i);
+      expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+      expect(source).not.toMatch(/GST extra/i);
+      expect(source).not.toMatch(/before GST/i);
       expect(source).toMatch(/CONTACT/);
       expect(source).toMatch(/create_email_account/);
       expect(source.replace(/\/vaulthost\/email\/titan\/?/g, '')).not.toMatch(/\bTitan\b/i);

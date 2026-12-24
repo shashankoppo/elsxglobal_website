@@ -7,6 +7,11 @@ import { ArrowRight } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
 import { buildItemListJsonLd } from '@/lib/metadata';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 type HubCard = {
   title: string;
@@ -26,7 +31,7 @@ const GROUPS: HubGroup[] = [
   {
     id: 'compute',
     heading: 'Compute and hosting',
-    lead: 'Catalog SKUs from the plan registry. Checkout is INR plus GST. Default fulfillment is staff-managed until a node adapter is assigned.',
+    lead: 'Catalog SKUs from the plan registry. Checkout is INR. Tax follows the buyer billing country. Default fulfillment is staff-managed until a node adapter is assigned.',
     cards: [
       { title: 'VPS Hosting', href: '/vaulthost/vps/', blurb: 'Catalog SKUs, staff fulfillment', planId: 'vps-nano' },
       { title: 'Dedicated Metal', href: '/vaulthost/dedicated/', blurb: 'Catalog SKU, staff fulfillment', planId: 'dedicated-metal' },
@@ -102,7 +107,7 @@ const GROUPS: HubGroup[] = [
       { title: 'Deal rooms', href: '/vaulthost/deal-room/', blurb: 'Signed-in notes; files on storage', planId: 'vdr-coneshare-starter' },
       { title: 'Reseller', href: '/vaulthost/reseller/', blurb: 'Staff-authorized office; list-price storefront', planId: 'reseller-hosting-starter' },
       { title: 'Partner API', href: '/vaulthost/partner-api/', blurb: 'Reseller HTTP API after staff authorization' },
-      { title: 'Pricing', href: '/vaulthost/pricing/', blurb: 'Plan-registry SKUs, INR plus GST' },
+      { title: 'Pricing', href: '/vaulthost/pricing/', blurb: 'Plan-registry SKUs, tax follows buyer country' },
       { title: 'Compare Plans', href: '/vaulthost/compare/', blurb: 'Catalog and shipped desks' },
       { title: 'Add-ons', href: '/vaulthost/addons/', blurb: 'Registry SKUs beside hosting' },
       { title: 'Migration', href: '/vaulthost/migration/', blurb: 'No migration SKU; host then staff conversation' },
@@ -139,7 +144,7 @@ const FAQS = [
   {
     question: 'Where do list prices come from?',
     answer:
-      'Paid cards read monthly paise from the plan registry and show rupees. GST is extra at checkout. This hub does not invent a price that is missing from the registry.',
+      `Paid cards read monthly paise from the plan registry and show rupees. ${CATALOG_TAX_NOTE} This hub does not invent a price that is missing from the registry.`,
   },
   {
     question: 'Are deal rooms a virtual data room fleet?',
@@ -178,7 +183,7 @@ export default function VaultHostServicesHubPage() {
             <span className="text-signal">Each card opens the matching landing.</span>
           </>
         }
-        description="This index lists compute and hosting, storage and data, developer inventory, network and security, account and partner desks, and staff hours. Copy matches the child landings. Prices, where shown, come from the plan registry. Checkout is INR plus GST. Cloud desks are tenant inventory until an adapter reports runtime."
+        description="This index lists compute and hosting, storage and data, developer inventory, network and security, account and partner desks, and staff hours. Copy matches the child landings. Prices, where shown, come from the plan registry. Checkout is INR. Tax follows the buyer billing country. Cloud desks are tenant inventory until an adapter reports runtime."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -209,7 +214,7 @@ export default function VaultHostServicesHubPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Registry</div>
@@ -239,7 +244,7 @@ export default function VaultHostServicesHubPage() {
                         <p className="mt-2 flex-1 text-sm leading-relaxed text-text-secondary-v4">{card.blurb}</p>
                         {price ? (
                           <p className="mt-3 text-xs text-text-muted-v4">
-                            {card.planId} · {price} · GST extra
+                            {card.planId} · {price} · {CATALOG_TAX_CARD_NOTE}
                           </p>
                         ) : (
                           <p className="mt-3 text-xs text-text-muted-v4">No separate list price on this card</p>
@@ -267,7 +272,7 @@ export default function VaultHostServicesHubPage() {
           </ScrollReveal>
           <ol className="max-w-3xl mx-auto mt-10 space-y-3 text-sm sm:text-base text-text-secondary-v4 list-decimal list-inside">
             <li>Open the child landing for the product you need. Read what ships today before you treat a desk as live runtime.</li>
-            <li>Checkout a published plan id. GST is extra. Confirm beta scope when the registry marks the SKU as beta.</li>
+            <li>Checkout a published plan id. {CATALOG_TAX_CARD_NOTE}. Confirm beta scope when the registry marks the SKU as beta.</li>
             <li>Sign in. Hosting credentials arrive after staff delivery. Inventory desks stay on the portal.</li>
             <li>If you need hands-on hours, buy a monthly retainer and open /portal/support with the task.</li>
           </ol>

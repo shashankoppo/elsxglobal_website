@@ -7,9 +7,17 @@
  * Tax classification reuses presentInvoiceTax — stored tax_amount / tax_profile /
  * billing_country only. Missing tax is skipped. Export 0% is omitted from India
  * GSTR-1 tables. Settlement stays INR.
+ *
+ * CGST / SGST / IGST are exported only when tax_records stored that split.
+ * Place of supply is never used to invent a 50/50 intra-state split or IGST.
+ * If only total GST is stored, the stored total is exported and the split is
+ * labelled not stored.
  */
 
 import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
+
+export const TAX_SPLIT_NOT_STORED_LABEL = 'not stored';
+export const TAX_SPLIT_STORED_LABEL = 'stored';
 
 export interface GstInvoiceSource {
   id: string;
@@ -60,10 +68,15 @@ export interface GstExportRow {
   rate: string;
   taxableValue: string;
   cessAmount: string;
-  /** Internal: for tax_records sync */
+  /** Stored GST total in paise. Never reconstructed from a guessed split. */
+  storedTaxPaise: number;
+  storedTaxInr: string;
+  /** Stored split only. Zero when the split was not stored. */
   cgstPaise: number;
   sgstPaise: number;
   igstPaise: number;
+  taxSplitKnown: boolean;
+  taxSplitLabel: string;
   invoiceId: string;
   userId: string | null;
   taxPeriod: string;
@@ -83,6 +96,11 @@ const GSTR1_HEADERS = [
   'Rate',
   'Taxable Value',
   'Cess Amount',
+  'Stored GST',
+  'CGST',
+  'SGST',
+  'IGST',
+  'Tax Split',
 ] as const;
 
 function toNum(v: unknown, fallback = 0): number {
@@ -94,6 +112,13 @@ function storedNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(n) ? n : null;
+}
+
+function storedPaise(value: unknown): number {
+  const n = storedNumber(value);
+  if (n == null) return 0;
+  const paise = Math.round(n);
+  return paise > 0 ? paise : 0;
 }
 
 function formatGbDate(iso: string | null | undefined): string {
@@ -135,12 +160,18 @@ function storedTaxableInr(inv: GstInvoiceSource, taxInr: number, totalInr: numbe
   return stored;
 }
 
+function splitCell(known: boolean, paise: number): string {
+  if (!known) return TAX_SPLIT_NOT_STORED_LABEL;
+  return (paise / 100).toFixed(2);
+}
+
 /**
  * Build GSTR-1 style rows from live invoices. Filters by taxPeriod (YYYY-MM) when set.
  * Skips void/cancelled/draft. Does NOT fabricate sample data.
  * India GST rows use stored amount + stored tax_amount.
  * Export-of-services 0% rows are omitted from these India tables.
  * Missing tax is skipped — taxable comes from stored amount, never from total.
+ * CGST/SGST/IGST come from stored tax_records only.
  */
 export function buildGstExportRows(
   invoices: GstInvoiceSource[],
@@ -179,24 +210,21 @@ export function buildGstExportRows(
       taxRec?.gst_number || inv.buyer_gstin || inv.gst_number || presented.gstin || 'URP'
     ).trim() || 'URP';
     const place = String(inv.place_of_supply || inv.billing_state || defaultPos);
-    const isIntraMaharashtra = place.startsWith('27');
 
-    let cgstPaise = Math.round(Number(taxRec?.cgst_paise || 0));
-    let sgstPaise = Math.round(Number(taxRec?.sgst_paise || 0));
-    let igstPaise = Math.round(Number(taxRec?.igst_paise || 0));
-    const taxPaiseFromInvoice = Math.round(taxInr * 100);
+    const storedCgst = storedPaise(taxRec?.cgst_paise);
+    const storedSgst = storedPaise(taxRec?.sgst_paise);
+    const storedIgst = storedPaise(taxRec?.igst_paise);
+    const storedSplitPaise = storedCgst + storedSgst + storedIgst;
+    const taxSplitKnown = storedSplitPaise > 0;
 
-    if (cgstPaise + sgstPaise + igstPaise <= 0 && taxPaiseFromInvoice > 0) {
-      if (isIntraMaharashtra) {
-        cgstPaise = Math.floor(taxPaiseFromInvoice / 2);
-        sgstPaise = taxPaiseFromInvoice - cgstPaise;
-        igstPaise = 0;
-      } else {
-        igstPaise = taxPaiseFromInvoice;
-        cgstPaise = 0;
-        sgstPaise = 0;
-      }
-    }
+    const storedRecordTotal = storedPaise(taxRec?.total_tax_paise);
+    const invoiceTaxPaise = Math.round(taxInr * 100);
+    const storedTaxPaise =
+      storedRecordTotal > 0
+        ? storedRecordTotal
+        : taxSplitKnown
+          ? storedSplitPaise
+          : invoiceTaxPaise;
 
     const rate = ((taxInr / taxableInr) * 100).toFixed(2);
 
@@ -214,9 +242,13 @@ export function buildGstExportRows(
       rate,
       taxableValue: taxableInr.toFixed(2),
       cessAmount: '0.00',
-      cgstPaise,
-      sgstPaise,
-      igstPaise,
+      storedTaxPaise,
+      storedTaxInr: (storedTaxPaise / 100).toFixed(2),
+      cgstPaise: taxSplitKnown ? storedCgst : 0,
+      sgstPaise: taxSplitKnown ? storedSgst : 0,
+      igstPaise: taxSplitKnown ? storedIgst : 0,
+      taxSplitKnown,
+      taxSplitLabel: taxSplitKnown ? TAX_SPLIT_STORED_LABEL : TAX_SPLIT_NOT_STORED_LABEL,
       invoiceId: String(inv.id),
       userId: inv.user_id ? String(inv.user_id) : null,
       taxPeriod: invPeriod || period,
@@ -244,6 +276,11 @@ export function gstRowsToCsv(rows: GstExportRow[]): string {
         r.rate,
         r.taxableValue,
         r.cessAmount,
+        r.storedTaxInr,
+        splitCell(r.taxSplitKnown, r.cgstPaise),
+        splitCell(r.taxSplitKnown, r.sgstPaise),
+        splitCell(r.taxSplitKnown, r.igstPaise),
+        r.taxSplitLabel,
       ].join(',')
     ),
   ];
@@ -257,16 +294,28 @@ export function summarizeGstRows(rows: GstExportRow[]): {
   sgstInr: number;
   igstInr: number;
   totalTaxInr: number;
+  splitKnownCount: number;
+  splitUnknownCount: number;
+  splitUnknownLabel: string;
 } {
   let taxableInr = 0;
   let cgst = 0;
   let sgst = 0;
   let igst = 0;
+  let storedTaxPaise = 0;
+  let splitKnownCount = 0;
+  let splitUnknownCount = 0;
   for (const r of rows) {
     taxableInr += toNum(r.taxableValue);
-    cgst += r.cgstPaise;
-    sgst += r.sgstPaise;
-    igst += r.igstPaise;
+    storedTaxPaise += r.storedTaxPaise;
+    if (r.taxSplitKnown) {
+      splitKnownCount += 1;
+      cgst += r.cgstPaise;
+      sgst += r.sgstPaise;
+      igst += r.igstPaise;
+    } else {
+      splitUnknownCount += 1;
+    }
   }
   return {
     count: rows.length,
@@ -274,7 +323,10 @@ export function summarizeGstRows(rows: GstExportRow[]): {
     cgstInr: cgst / 100,
     sgstInr: sgst / 100,
     igstInr: igst / 100,
-    totalTaxInr: (cgst + sgst + igst) / 100,
+    totalTaxInr: storedTaxPaise / 100,
+    splitKnownCount,
+    splitUnknownCount,
+    splitUnknownLabel: TAX_SPLIT_NOT_STORED_LABEL,
   };
 }
 

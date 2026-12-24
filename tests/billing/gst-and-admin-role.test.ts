@@ -44,7 +44,9 @@ describe('S-01 GST export honesty', () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0].invoiceNumber).toBe('VH-1001');
-    expect(rows[0].cgstPaise + rows[0].sgstPaise).toBe(18000);
+    expect(rows[0].storedTaxPaise).toBe(18000);
+    expect(rows[0].taxSplitKnown).toBe(false);
+    expect(rows[0].cgstPaise + rows[0].sgstPaise + rows[0].igstPaise).toBe(0);
     const empty = buildGstExportRows([], { taxPeriod: '2026-12' });
     expect(empty).toHaveLength(0);
     expect(gstRowsToCsv(empty).split('\n')).toHaveLength(1); // header only

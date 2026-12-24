@@ -1251,25 +1251,8 @@ export async function POST(request: Request) {
         taxRecordsByInvoiceId: taxMap as never,
       });
 
-      // Persist tax_records for rows missing a record (idempotent-ish upsert by invoice)
-      for (const row of rows) {
-        if (!row.invoiceId || !row.userId || !row.taxPeriod) continue;
-        if (taxMap.has(row.invoiceId)) continue;
-        try {
-          await supabaseAdmin.from('tax_records').insert({
-            invoice_id: row.invoiceId,
-            user_id: row.userId,
-            gst_number: row.gstin === 'URP' ? null : row.gstin,
-            cgst_paise: row.cgstPaise,
-            sgst_paise: row.sgstPaise,
-            igst_paise: row.igstPaise,
-            total_tax_paise: row.cgstPaise + row.sgstPaise + row.igstPaise,
-            tax_period: row.taxPeriod,
-          });
-        } catch {
-          /* non-fatal */
-        }
-      }
+      // Export stored tax only. Do not invent CGST/SGST/IGST from place of supply
+      // and do not write guessed tax_records during export.
 
       const summary = summarizeGstRows(rows);
       const csv = gstRowsToCsv(rows);

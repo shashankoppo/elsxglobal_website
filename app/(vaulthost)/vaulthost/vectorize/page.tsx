@@ -12,6 +12,11 @@ import {
   Ticket,
 } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 import { listOffices } from '@/lib/locations/registry';
 import {
   AI_KEY_PREFIX,
@@ -155,8 +160,8 @@ const FAQS = [
       ? AI_PLANS.map(
           (plan) =>
             `${plan.name} (${plan.id}) is ${paiseToRupees(plan.price_monthly_paise)} per month`
-        ).join('. ') + '. GST is extra at checkout. Those SKUs sell the AI desk. They are not a Vectorize product.'
-      : 'AI Gateway prices come from the plan registry. GST extra. They are not a Vectorize SKU.',
+        ).join('. ') + `. ${CATALOG_TAX_NOTE} Those SKUs sell the AI desk. They are not a Vectorize product.`
+      : `AI Gateway prices come from the plan registry. ${CATALOG_TAX_NOTE} They are not a Vectorize SKU.`,
   },
   {
     question: 'What do the adjacent managed-database plans cost?',
@@ -165,8 +170,8 @@ const FAQS = [
           (plan) =>
             `${plan.name} (${plan.id}) is ${paiseToRupees(plan.price_monthly_paise)} per month`
         ).join('. ') +
-        '. GST is extra at checkout. Those SKUs sell database inventory. They are not a Vectorize product.'
-      : 'Managed-database prices come from the plan registry. GST extra. They are not a Vectorize SKU.',
+        `. ${CATALOG_TAX_NOTE} Those SKUs sell database inventory. They are not a Vectorize product.`
+      : `Managed-database prices come from the plan registry. ${CATALOG_TAX_NOTE} They are not a Vectorize SKU.`,
   },
   {
     question: 'Can staff design retrieval for us?',
@@ -191,7 +196,7 @@ export default function VectorizePage() {
             <span className="text-signal">AI Gateway and managed-db inventory are the shipped paths.</span>
           </>
         }
-        description="VaultHost does not sell a Vectorize catalog product and does not run a live customer vector index, similarity search API, or embeddings store. Paid AI Gateway plans mint chat keys after a live probe. Paid managed-database plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+        description={`VaultHost does not sell a Vectorize catalog product and does not run a live customer vector index, similarity search API, or embeddings store. Paid AI Gateway plans mint chat keys after a live probe. Paid managed-database plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -226,7 +231,7 @@ export default function VectorizePage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -331,7 +336,7 @@ export default function VectorizePage() {
               Adjacent catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs are not a
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} These SKUs are not a
               Vectorize product. They sell AI Gateway chat keys, managed-database inventory, or staff
               hours.
             </p>
@@ -351,7 +356,7 @@ export default function VectorizePage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">{CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -402,7 +407,7 @@ export default function VectorizePage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">{CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -453,7 +458,7 @@ export default function VectorizePage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">

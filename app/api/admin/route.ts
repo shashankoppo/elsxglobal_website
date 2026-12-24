@@ -2787,6 +2787,18 @@ export async function POST(request: Request) {
             data: (data || []).map((row: Record<string, unknown>) => staffSafeCdnRow(row)),
           });
         }
+        if (resource === 'ai_providers') {
+          const { AI_PROVIDER_STAFF_SELECT, staffSafeAiProviderRow } = await import('@/lib/admin/aiProvidersDesk');
+          const { data, error } = await supabaseAdmin
+            .from('cloud_ai_providers')
+            .select(AI_PROVIDER_STAFF_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (error) return NextResponse.json({ data: [] });
+          return NextResponse.json({
+            data: (data || []).map((row: Record<string, unknown>) => staffSafeAiProviderRow(row)),
+          });
+        }
         if (resource === 'waf') {
           const { WAF_STAFF_SELECT, WAF_STAFF_SELECT_CORE, isMissingWafColumn, staffSafeWafRow } =
             await import('@/lib/admin/wafDesk');
@@ -4173,6 +4185,96 @@ export async function POST(request: Request) {
         },
         meters: backend.meters,
         honesty: backend.honesty,
+      });
+    }
+
+    if (action === 'list-ai-providers-inventory') {
+      const { probeLiteLLM } = await import('@/lib/ai/litellmConfig');
+      const {
+        AI_PROVIDERS_INVENTORY_LIMIT,
+        AI_PROVIDER_STAFF_SELECT,
+        isUuid,
+        mapAdminAiProvider,
+        ownerLookupId,
+        staffAiProbePayload,
+        staffAiProvidersBackendCopy,
+        summarizeAiProviders,
+      } = await import('@/lib/admin/aiProvidersDesk');
+
+      const { data: cfgRow } = await supabaseAdmin
+        .from('provisioning_settings')
+        .select('litellm_base_url, litellm_master_key')
+        .eq('id', 1)
+        .maybeSingle();
+      const probe = await probeLiteLLM((cfgRow || {}) as Record<string, unknown>);
+      const backend = staffAiProvidersBackendCopy(probe);
+      const providerId = typeof payload.providerId === 'string' ? payload.providerId.trim() : '';
+
+      if (providerId) {
+        if (!isUuid(providerId)) {
+          return err('INVALID_PROVIDER', 'AI provider id is not valid.', { status: 400 });
+        }
+        const { data: row, error: rowError } = await supabaseAdmin
+          .from('cloud_ai_providers')
+          .select(AI_PROVIDER_STAFF_SELECT)
+          .eq('id', providerId)
+          .maybeSingle();
+        if (rowError) {
+          return err('AI_PROVIDERS_INVENTORY_FAILED', 'AI provider inventory could not be loaded.', { status: 503 });
+        }
+        if (!row) return err('NOT_FOUND', 'AI provider not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(row as { tenant_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+
+        return ok({
+          provider: mapAdminAiProvider(row as Record<string, unknown>, probe, ownerEmail),
+          adapterTitle: backend.title,
+          adapterDetail: backend.detail,
+          runtime: staffAiProbePayload(probe),
+        });
+      }
+
+      const { data: providerRows, error: providersError } = await supabaseAdmin
+        .from('cloud_ai_providers')
+        .select(AI_PROVIDER_STAFF_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(AI_PROVIDERS_INVENTORY_LIMIT);
+      if (providersError) {
+        return err('AI_PROVIDERS_INVENTORY_FAILED', 'AI provider inventory could not be loaded.', { status: 503 });
+      }
+
+      const rows = providerRows || [];
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((item: { tenant_id?: string }) => ownerLookupId(item)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const providers = rows.map((item: Record<string, unknown>) =>
+        mapAdminAiProvider(item, probe, emails.get(ownerLookupId(item)) || ''),
+      );
+      return ok({
+        providers,
+        stats: summarizeAiProviders(providers),
+        adapterTitle: backend.title,
+        adapterDetail: backend.detail,
+        runtime: staffAiProbePayload(probe),
       });
     }
 

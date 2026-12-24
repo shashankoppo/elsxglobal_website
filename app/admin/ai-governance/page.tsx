@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAdmin } from '../layout-client';
-import { CloudResourceConsole } from '../components/cloud-resource-console';
+import { AiProvidersDesk } from '../components/ai-providers-desk';
 import { adminFetch } from '../components/admin-fetch';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { ConsolePageHeader, ConsoleChip } from '@/components/console/ConsolePageHeader';
@@ -452,7 +452,7 @@ export default function AdminAiGovernancePage() {
       ) : null}
 
       {tab === 'inventory' ? (
-        <CloudResourceConsole kind="ai_providers" showToast={context.showToast} />
+        <AiProvidersDesk showToast={context.showToast} />
       ) : null}
 
       {tab === 'related' ? (
@@ -545,8 +545,8 @@ export default function AdminAiGovernancePage() {
               </table>
             </div>
             <p className="text-[11px] text-text-muted-v4">
-              Play maps to <span className="console-mono">operational</span>; Pause maps to{' '}
-              <span className="console-mono">maintenance</span>. Click any inventory row for live field detail.
+              Inventory lists stored rows only. Keys stay masked to prefix and last4. Click a row for
+              non-secret field detail and the LiteLLM probe.
             </p>
           </div>
         </div>

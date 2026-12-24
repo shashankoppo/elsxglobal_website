@@ -33,6 +33,8 @@ describe('service catalog SEO', () => {
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/retainers')).toBe(false);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/deal-room')).toBe(false);
     expect(getServiceLanding('/vaulthost/onion')?.title).toMatch(/staff-recorded hostname inventory/i);
+    expect(getServiceLanding('/vaulthost/onion')?.steps[0]?.text).toMatch(/buyer billing country/i);
+    expect(JSON.stringify(getServiceLanding('/vaulthost/onion')?.steps)).not.toMatch(/GST is extra/i);
     expect(getServiceLanding('/vaulthost/backup')?.title).toMatch(/staff-scoped account product/i);
     expect(getServiceLanding('/vaulthost/reseller')?.title).toMatch(/authorized partner inventory/i);
     expect(getServiceLanding('/vaulthost/partner-api')?.title).toMatch(/reseller HTTP after staff authorize/i);

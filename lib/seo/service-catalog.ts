@@ -189,7 +189,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       { title: 'Paid onion-hosting-starter SKU', body: 'Checkout is INR plus GST and asks you to confirm beta scope. Staff hours are retainers.' },
     ],
     steps: [
-      { name: 'Start the privacy plan', text: 'Checkout onion-hosting-starter. GST is extra. Confirm beta scope.' },
+      { name: 'Start the privacy plan', text: 'Checkout onion-hosting-starter. Tax follows the buyer billing country. Confirm beta scope.' },
       { name: 'File a request', text: 'Open /portal/cloud/onion after sign-in. Status starts pending_manual.' },
       { name: 'Read the recorded hostname', text: 'The owning session can read a hostname after staff record it. Live reachability stays unpublished.' },
     ],

@@ -21,6 +21,11 @@ import {
   MIN_SERVICE_NAME,
 } from '@/lib/onion/inventory';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const ONION_STARTER = getPlan('onion-hosting-starter');
 const SUPPORT_STARTER = getPlan('retainer-support-starter');
@@ -134,8 +139,8 @@ const FAQS = [
   {
     question: 'How is the onion plan billed?',
     answer: ONION_STARTER
-      ? `${ONION_STARTER.name} (${ONION_STARTER.id}) is ${paiseToRupees(ONION_STARTER.price_monthly_paise)} per month. GST is extra at checkout. PCI-DSS compliant payment processing via Razorpay. That SKU sells staff-fulfilled hostname inventory. It is not a live hidden-service fleet.`
-      : 'Onion prices come from the plan registry. GST extra.',
+      ? `${ONION_STARTER.name} (${ONION_STARTER.id}) is ${paiseToRupees(ONION_STARTER.price_monthly_paise)} per month. ${CATALOG_TAX_NOTE} PCI-DSS compliant payment processing via Razorpay. That SKU sells staff-fulfilled hostname inventory. It is not a live hidden-service fleet.`
+      : `Onion prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}.`,
   },
   {
     question: 'Is there a published anonymity SLA on this page?',
@@ -196,7 +201,7 @@ export default function VaultOnionPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -259,7 +264,7 @@ export default function VaultOnionPage() {
               <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
               <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
                 <li>Confirm onion-hosting-starter is the privacy plan id. Do not check out an onion SKU that is not published.</li>
-                <li>Buy the plan in INR. GST is extra. Confirm beta scope. Complete payment through Razorpay checkout.</li>
+                <li>Buy the plan in INR. {CATALOG_TAX_CARD_NOTE}. Confirm beta scope. Complete payment through Razorpay checkout.</li>
                 <li>Sign in and open /portal/cloud/onion. File a request with a label and optional target service id.</li>
                 <li>Wait while status stays pending_manual. Do not treat a stored request as a live hostname.</li>
                 <li>After staff record a hostname, the owning session can read it on the desk. Live reachability stays unpublished.</li>
@@ -296,7 +301,7 @@ export default function VaultOnionPage() {
               Catalog rows from the plan registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. The privacy SKU sells
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} The privacy SKU sells
               staff-fulfilled hostname inventory. Retainers sell staff hours.
             </p>
           </ScrollReveal>
@@ -315,7 +320,7 @@ export default function VaultOnionPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -365,7 +370,7 @@ export default function VaultOnionPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">

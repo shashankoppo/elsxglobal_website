@@ -15,6 +15,11 @@ import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import { listOffices } from '@/lib/locations/registry';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 import { MAX_OPEN_MAPPINGS } from '@/lib/onion/inventory';
 import { MAX_POLICY_ROWS } from '@/lib/waf/inventory';
 
@@ -161,8 +166,8 @@ const FAQS = [
       ? ADJACENT_PLANS.map(
           (plan) =>
             `${plan.name} (${plan.id}) is ${paiseToRupees(plan.price_monthly_paise)} per month`
-        ).join('. ') + '. GST is extra at checkout. Those SKUs sell policy or hostname inventory. A SOC is not claimed.'
-      : 'WAF and onion prices come from the plan registry. GST extra. They are not a SOC product.',
+        ).join('. ') + `. ${CATALOG_TAX_NOTE} Those SKUs sell policy or hostname inventory. A SOC is not claimed.`
+      : `WAF and onion prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}. They are not a SOC product.`,
   },
   {
     question: 'Is there a published detection rate or security SLA on this page?',
@@ -228,7 +233,7 @@ export default function SecurityPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -342,7 +347,7 @@ export default function SecurityPage() {
               Adjacent catalog rows from the plan registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs sell WAF
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} These SKUs sell WAF
               policy inventory, privacy-ingress mapping, or staff hours. They are not a SOC product.
             </p>
           </ScrollReveal>
@@ -361,7 +366,7 @@ export default function SecurityPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -411,7 +416,7 @@ export default function SecurityPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">

@@ -290,6 +290,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'reseller-office-inventory',
+    title: 'Reseller office opens after staff authorize. Buying the SKU is not enough',
+    category: 'billing',
+    categoryLabel: 'Billing & Account',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Buy reseller-hosting-starter if you need the agency pack. Apply at /partners. Staff authorize an active reseller. The office is /portal/reseller. A storefront slug shows list prices. Checkout stays on VaultHost. A public commission table is not published.',
+    tags: ['Reseller', 'reseller-hosting-starter', 'Partner', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'backup-retainer-inventory',
     title: 'Daily Backup Retainer is staff-scoped. A snapshot fleet is not published',
     category: 'storage',

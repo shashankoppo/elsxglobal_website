@@ -309,6 +309,21 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'reseller-office-inventory',
+    problem:
+      'A public reseller page used to be a short catalog stub that implied brand checkout and private wholesale terms. The shipped path is paid reseller-hosting-starter plus a staff-authorized office. The storefront slug is list-price inventory. A public commission table is not published.',
+    steps: [
+      'Confirm reseller-hosting-starter is the reseller plan id in the registry. Do not check out a reseller SKU that is not published. Checkout is INR plus GST.',
+      'Apply at /partners with jurisdiction tax identity. India reseller records require GSTIN.',
+      'Wait for staff to authorize an active reseller on a registered portal user. Buying the SKU writes a service row. It does not unlock /portal/reseller.',
+      'Sign in and open /portal/reseller. Link customers before creating orders. Catalog prices come from the plan registry.',
+      'Optional: save a storefront slug and share /r/[slug]. Checkout stays on VaultHost. Custom domain and merchant-of-record checkout are not published.',
+      'Read commission payable and credit used as separate numbers. Staff record GST/TDS payouts. Automatic bank transfer is not published.',
+      'Partner settings, organization IAM, and referrals are adjacent desks. They are not a wholesale discount table.',
+      'If you need staff hours, ask about a support or DevOps retainer. A ticket does not invent a commission rate.',
+    ],
+  },
+  {
     slug: 'backup-retainer-inventory',
     problem:
       'A public backup page used to be a short catalog stub that implied daily backups for customer services. The shipped path is paid backup-daily inventory. Support confirms coverage. Restore is a ticket. A snapshot fleet is not published.',

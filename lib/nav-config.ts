@@ -143,7 +143,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Pricing', href: '/vaulthost/pricing', desc: 'All plans', icon: Zap },
         { label: 'All services', href: '/vaulthost/services', desc: 'Every product landing', icon: Layers },
         { label: 'Deal rooms', href: '/vaulthost/deal-room', desc: 'Diligence and VDR', icon: Lock },
-        { label: 'Reseller', href: '/vaulthost/reseller', desc: 'Office and storefront', icon: Users },
+        { label: 'Reseller', href: '/vaulthost/reseller', desc: 'Staff-authorized office; list-price storefront', icon: Users },
         { label: 'Knowledge Base', href: '/vaulthost/kb', desc: 'Guides', icon: BookOpen },
         { label: 'SOPs', href: '/sops', desc: 'Operating procedures', icon: FileText },
         { label: 'Manuals', href: '/manuals', desc: 'Product and API manuals', icon: BookOpen },

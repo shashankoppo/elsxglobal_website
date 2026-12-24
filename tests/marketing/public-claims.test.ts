@@ -609,6 +609,44 @@ describe('public VaultHost marketing claims', () => {
     expect(read('app/(vaulthost)/vaulthost/addons/backups/page.tsx')).not.toMatch(/PLAN\?\.features/);
   });
 
+  it('describes the reseller office as staff-authorized inventory, not a public wholesale program', () => {
+    const source = read('app/(vaulthost)/vaulthost/reseller/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/reseller-hosting-starter/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/reseller/);
+    expect(source).toMatch(/\/api\/reseller\/console/);
+    expect(source).toMatch(/\/api\/v1\/reseller/);
+    expect(source).toMatch(/\/partners/);
+    expect(source).toMatch(/\/portal\/organization/);
+    expect(source).toMatch(/\/portal\/referrals/);
+    expect(source).toMatch(/\/portal\/partners\/settings/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/staff authorize/i);
+    expect(source).toMatch(/list.price|list prices/i);
+    expect(source).not.toMatch(/CatalogPage/);
+    expect(source).not.toMatch(/₹2,999/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/cPanel/i);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/20%/);
+    expect(source).not.toMatch(/sell VaultHost under your brand/i);
+    expect(read('app/(vaulthost)/vaulthost/reseller/layout.tsx')).toMatch(/metadataForServicePath\('\/vaulthost\/reseller'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Reseller office — authorized partner inventory/);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/keep wholesale terms private/);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/reseller sells reseller-hosting-starter/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/reseller-office-inventory/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/reseller-office-inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Staff-authorized office/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/reseller/);
+  });
+
   it('describes Bot Management as WAF policy inventory, not a live bot fleet', () => {
     const source = read('app/(vaulthost)/vaulthost/bot-management/page.tsx');
     expect(source).toMatch(/plan registry/i);

@@ -254,11 +254,19 @@ export async function syncUserSubscriptions(admin: Admin, userId: string) {
   }
 }
 
-export async function setSubscriptionAutoRenew(admin: Admin, subscriptionId: string, autoRenew: boolean) {
+export async function setSubscriptionAutoRenew(
+  admin: Admin,
+  subscriptionId: string,
+  autoRenew: boolean,
+  userId: string,
+) {
   const status = autoRenew ? 'active' : 'cancel_at_period_end';
-  const { error } = await admin
+  const { data, error } = await admin
     .from('hosting_subscriptions')
     .update({ auto_renew: autoRenew, status, updated_at: new Date().toISOString() })
-    .eq('id', subscriptionId);
-  if (error) throw new Error('Could not update renewal');
+    .eq('id', subscriptionId)
+    .eq('user_id', userId)
+    .select('id')
+    .maybeSingle();
+  if (error || !data) throw new Error('Could not update renewal');
 }

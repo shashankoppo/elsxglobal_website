@@ -1,8 +1,70 @@
+export const dynamic = 'force-dynamic';
+
 import { NextResponse } from 'next/server';
-import { createServiceClient, createUserScopedClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
 import { setSubscriptionAutoRenew } from '@/lib/billing/subscriptionLifecycle';
 
-export const dynamic = 'force-dynamic';
+/**
+ * Signed-in subscription reads and renewal toggles use getUser() and the
+ * user-scoped client. Queries always filter to the caller's user_id; RLS
+ * keeps rows on that account. Another user's subscription id returns 404.
+ */
+const SUBSCRIPTION_SELECT =
+  'id,plan_name,billing_cycle,status,current_period_end,amount,currency,auto_renew,service_id,created_at,updated_at';
+
+type SubscriptionRow = Record<string, unknown>;
+
+function publicSubscription(row: SubscriptionRow) {
+  return {
+    id: row.id,
+    plan_name: row.plan_name,
+    billing_cycle: row.billing_cycle,
+    status: row.status,
+    current_period_end: row.current_period_end,
+    amount: row.amount,
+    currency: row.currency,
+    auto_renew: row.auto_renew,
+    service_id: row.service_id ?? null,
+    created_at: row.created_at ?? null,
+    updated_at: row.updated_at ?? null,
+  };
+}
+
+export async function GET(request: Request) {
+  const session = createUserScopedClient();
+  const { data, error } = await session.auth.getUser();
+  if (error || !data.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const userId = data.user.id;
+  const subscriptionId = new URL(request.url).searchParams.get('subscriptionId')?.trim() || '';
+
+  if (subscriptionId) {
+    const { data: sub } = await session
+      .from('hosting_subscriptions')
+      .select(SUBSCRIPTION_SELECT)
+      .eq('id', subscriptionId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!sub) return NextResponse.json({ error: 'Subscription not found' }, { status: 404 });
+    return NextResponse.json({ data: { subscription: publicSubscription(sub) }, error: null });
+  }
+
+  const { data: rows, error: listError } = await session
+    .from('hosting_subscriptions')
+    .select(SUBSCRIPTION_SELECT)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (listError) {
+    return NextResponse.json({ error: 'Unable to load subscriptions' }, { status: 500 });
+  }
+  return NextResponse.json({
+    data: { subscriptions: (rows || []).map((row: SubscriptionRow) => publicSubscription(row)) },
+    error: null,
+  });
+}
 
 export async function POST(request: Request) {
   const session = createUserScopedClient();
@@ -21,35 +83,16 @@ export async function POST(request: Request) {
   const subscriptionId = String(body.subscriptionId || '');
   if (!subscriptionId) return NextResponse.json({ error: 'subscriptionId required' }, { status: 400 });
 
-  let admin;
-  try {
-    admin = createServiceClient();
-  } catch {
-    return NextResponse.json({ error: 'Billing is not configured' }, { status: 500 });
-  }
-
-  const { data: sub } = await admin
+  const { data: sub } = await session
     .from('hosting_subscriptions')
-    .select('id,user_id,org_id')
+    .select('id,auto_renew')
     .eq('id', subscriptionId)
+    .eq('user_id', data.user.id)
     .maybeSingle();
   if (!sub) return NextResponse.json({ error: 'Subscription not found' }, { status: 404 });
 
-  let allowed = sub.user_id === data.user.id;
-  if (!allowed && sub.org_id) {
-    const { data: member } = await admin
-      .from('organization_members')
-      .select('role')
-      .eq('org_id', sub.org_id)
-      .eq('user_id', data.user.id)
-      .eq('status', 'active')
-      .maybeSingle();
-    allowed = Boolean(member && ['owner', 'billing'].includes(String(member.role)));
-  }
-  if (!allowed) return NextResponse.json({ error: 'You cannot change this renewal' }, { status: 403 });
-
   try {
-    await setSubscriptionAutoRenew(admin, subscriptionId, body.autoRenew !== false);
+    await setSubscriptionAutoRenew(session, subscriptionId, body.autoRenew !== false, data.user.id);
   } catch {
     return NextResponse.json({ error: 'Could not update renewal' }, { status: 400 });
   }

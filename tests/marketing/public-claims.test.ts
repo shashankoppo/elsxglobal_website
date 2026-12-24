@@ -39,6 +39,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/website-builder/page.tsx',
   'app/(vaulthost)/vaulthost/ci-cd/page.tsx',
   'app/(vaulthost)/vaulthost/vaultgit/page.tsx',
+  'app/(vaulthost)/vaulthost/vaultautomation/page.tsx',
   'app/(vaulthost)/vaulthost/vaultchat/page.tsx',
   'app/(vaulthost)/vaulthost/ai-pipelines/page.tsx',
   'app/(vaulthost)/vaulthost/ai-ops/page.tsx',
@@ -317,6 +318,42 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/No git SKU; Pages git inventory/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/vaultgit-pages-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vaultgit/);
+  });
+
+  it('describes VaultAutomation as dual-control and retainers, not a visual workflow fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/vaultautomation/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/queues-starter/);
+    expect(source).toMatch(/pages-starter/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/dual-control/i);
+    expect(source).toMatch(/\/portal\/cloud/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).not.toMatch(/Zapier/i);
+    expect(source).not.toMatch(/Gmail/i);
+    expect(source).not.toMatch(/Slack/i);
+    expect(source).not.toMatch(/Salesforce/i);
+    expect(source).not.toMatch(/Shopify/i);
+    expect(source).not.toMatch(/400\+/);
+    expect(source).not.toMatch(/₹999/);
+    expect(source).not.toMatch(/₹3,999/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/No Code Required/i);
+    expect(source).not.toMatch(/Drag-and-Drop Builder/i);
+    expect(source).not.toMatch(/builds workflows visually/i);
+    expect(source).not.toMatch(/Sub-5ms/i);
+    expect(source).not.toMatch(/100,000 Executions/i);
+    expect(source).not.toMatch(/Open Automation Portal/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no automation SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vaultautomation has no VaultAutomation catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No automation SKU; dual-control and retainers/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/vaultautomation-dual-control-and-retainers/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vaultautomation/);
   });
 
   it('describes VaultChat as portal tickets and assistants, not a team-chat fleet', () => {

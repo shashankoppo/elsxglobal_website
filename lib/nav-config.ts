@@ -123,7 +123,7 @@ export const VAULTHOST_MENU: NavMenu = {
       heading: 'Developer & SaaS Tools',
       items: [
         { label: 'VaultGit', href: '/vaulthost/vaultgit', desc: 'No git SKU; Pages git inventory', icon: GitBranch },
-        { label: 'VaultAutomation', href: '/vaulthost/vaultautomation', desc: 'Visual workflow canvas', icon: Zap },
+        { label: 'VaultAutomation', href: '/vaulthost/vaultautomation', desc: 'No automation SKU; dual-control and retainers', icon: Zap },
         { label: 'VaultAnalytics', href: '/vaulthost/vaultanalytics', desc: 'First-party event ingest and stored counts', icon: BarChart3 },
         { label: 'VaultChat', href: '/vaulthost/vaultchat', desc: 'No chat SKU; tickets and assistants', icon: MessageSquare },
         { label: 'Stream (Video)', href: '/vaulthost/stream', desc: 'Upload, transcode, play', icon: Monitor },

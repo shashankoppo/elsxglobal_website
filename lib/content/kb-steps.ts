@@ -227,6 +227,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'vaultautomation-dual-control-and-retainers',
+    problem: 'A public VaultAutomation page used to promise a visual canvas, a counted integration catalog, and execution pricing. The shipped path is Action Gateway dual-control, adjacent inventory desks, and quoted staff retainers.',
+    steps: [
+      'Confirm there is no VaultAutomation plan id in the registry. Do not check out an automation SKU that is not published.',
+      'Sign in and open /portal/cloud. That hub lists the shipped inventory desks. There is no VaultAutomation canvas on the hub.',
+      'If you need queue records, buy plan id queues-starter at checkout. Checkout is INR plus GST. Broker status is reported on the queues desk. A live broker is not claimed.',
+      'If you need git-backed project records, buy plan id pages-starter and read /vaulthost/ci-cd before you expect a pipeline.',
+      'Treat irreversible mutations as Action Gateway work. Medium-risk steps need an admin approval. Critical steps need two distinct staff approvals.',
+      'Read /vaulthost/ai-pipelines and /vaulthost/ai-ops before you treat this page as an AI workflow or an unsupervised fleet.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not open a VaultAutomation desk.',
+    ],
+  },
+  {
     slug: 'vaultchat-tickets-and-assistants',
     problem: 'A public VaultChat page used to promise team messaging, video huddles, and seat pricing. The shipped path is portal support tickets, the website assistant, and the signed-in portal assistant.',
     steps: [

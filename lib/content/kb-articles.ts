@@ -222,6 +222,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'vaultautomation-dual-control-and-retainers',
+    title: 'VaultAutomation maps to dual-control and retainers. There is no automation SKU',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no VaultAutomation catalog SKU and no visual workflow canvas. Irreversible mutations use Action Gateway dual-control. Queue and pages inventory are adjacent desks. Staff hours are quoted retainers.',
+    tags: ['VaultAutomation', 'Action Gateway', 'Retainers', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'vaultchat-tickets-and-assistants',
     title: 'VaultChat maps to tickets and assistants. There is no team-chat SKU',
     category: 'getting-started',

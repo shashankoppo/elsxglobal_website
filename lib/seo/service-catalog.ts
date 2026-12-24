@@ -715,7 +715,16 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
       related: ['/vaulthost/pages', '/vaulthost/ci-cd', '/vaulthost/retainers', '/vaulthost/kb'],
     }
   ),
-  seoExisting('/vaulthost/vaultautomation', 'VaultAutomation', 'Visual workflow automation on VaultHost.', 'platform'),
+  seoExisting(
+    '/vaulthost/vaultautomation',
+    'VaultAutomation — no automation SKU; dual-control, inventory desks, and retainers',
+    'VaultHost has no VaultAutomation catalog SKU, no visual workflow canvas, and no signed-in automation desk. Irreversible mutations use Action Gateway dual-control. Adjacent paths are queue and pages inventory plus quoted retainers. A live automation fleet is not published.',
+    'platform',
+    {
+      keywords: ['VaultAutomation', 'no automation SKU', 'Action Gateway dual-control', 'VaultHost retainers'],
+      related: ['/vaulthost/retainers', '/vaulthost/queues', '/vaulthost/ci-cd', '/vaulthost/kb'],
+    }
+  ),
   seoExisting(
     '/vaulthost/vaultchat',
     'VaultChat — no team-chat SKU; portal tickets and assistants',

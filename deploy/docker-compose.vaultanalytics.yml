@@ -1,0 +1,20 @@
+# Dedicated VaultAnalytics instance — separately deployable and licensable.
+# Usage: docker compose -f deploy/docker-compose.vaultanalytics.yml up -d
+# Does not replace the core stack. Mixpanel is not used.
+
+services:
+  vaultanalytics:
+    image: ${VAULTANALYTICS_IMAGE:-elsxglobal-app:latest}
+    container_name: vaultanalytics
+    restart: unless-stopped
+    environment:
+      VAULT_MODULE: analytics
+      VAULT_MODULE_LICENSE_PRODUCT: analytics
+      NEXT_PUBLIC_SITE_URL: ${VAULTANALYTICS_PUBLIC_URL:-http://localhost:3010}
+    ports:
+      - "${VAULTANALYTICS_PORT:-3010}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5

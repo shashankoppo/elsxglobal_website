@@ -1,0 +1,20 @@
+# Dedicated VaultVDR instance — first-party data room backend.
+# ConeShare overlay remains optional. Usage:
+#   docker compose -f deploy/docker-compose.vaultvdr.yml up -d
+
+services:
+  vaultvdr:
+    image: ${VAULTVDR_IMAGE:-elsxglobal-app:latest}
+    container_name: vaultvdr
+    restart: unless-stopped
+    environment:
+      VAULT_MODULE: vdr
+      VAULT_MODULE_LICENSE_PRODUCT: vdr
+      NEXT_PUBLIC_SITE_URL: ${VAULTVDR_PUBLIC_URL:-http://localhost:3011}
+    ports:
+      - "${VAULTVDR_PORT:-3011}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5

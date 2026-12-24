@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LicenseRecord } from './evaluate';
 import { resellerPanelTier } from './tiers';
+import { productLicenseTier } from './products';
 import { addDaysIso, LICENSE_GRACE_DAYS } from './evaluate';
 
 const LICENSE_SELECT =
@@ -81,6 +82,49 @@ export async function issueResellerPanelLicense(
         hide_platform_brand: tier.features.hide_platform_brand,
         sku_id: opts.skuId || tier.skuId,
         meter_product: 'reseller_api',
+      },
+      { onConflict: 'product_id,holder_type,holder_id' }
+    )
+    .select(LICENSE_SELECT)
+    .maybeSingle();
+  if (error) return null;
+  return mapRow((data as Record<string, unknown> | null) ?? null);
+}
+
+export async function issueModuleLicense(
+  admin: SupabaseClient,
+  opts: {
+    productId: string;
+    holderType: string;
+    holderId: string;
+    tier?: string;
+    termDays?: number;
+    skuId?: string;
+  }
+): Promise<LicenseRecord | null> {
+  const def = productLicenseTier(opts.productId, opts.tier);
+  const now = new Date();
+  const termDays = opts.termDays && opts.termDays > 0 ? opts.termDays : 365;
+  const expiresAt = addDaysIso(now, termDays);
+  const graceUntil = addDaysIso(new Date(expiresAt), LICENSE_GRACE_DAYS);
+  const { data, error } = await admin
+    .from('module_licenses')
+    .upsert(
+      {
+        product_id: opts.productId,
+        holder_type: opts.holderType,
+        holder_id: opts.holderId,
+        tier: def.tier,
+        status: 'active',
+        issued_at: now.toISOString(),
+        expires_at: expiresAt,
+        grace_until: graceUntil,
+        seats: def.seats,
+        feature_flags: def.features,
+        white_label_enabled: Boolean(def.features.white_label),
+        hide_platform_brand: Boolean(def.features.white_label),
+        sku_id: opts.skuId || def.skuId,
+        meter_product: def.meterProduct,
       },
       { onConflict: 'product_id,holder_type,holder_id' }
     )

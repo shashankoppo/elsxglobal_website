@@ -89,7 +89,7 @@ const HOSTING_FAMILIES: Array<{
     href: '/vaulthost/email/',
     title: 'Business email',
     runtime:
-      'Email Starter and Email Business are registry SKUs. Mailbox counts are catalog copy. Fulfillment is staff or the mail adapter after payment.',
+      'Email Starter and Email Business are registry SKUs billed as plan prices. Mailbox counts are catalog copy. Payment creates a hosting service. Mailboxes wait for credential delivery.',
   },
   {
     category: 'reseller',

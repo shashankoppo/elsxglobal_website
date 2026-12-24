@@ -35,6 +35,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/dedicated/page.tsx',
   'app/(vaulthost)/vaulthost/vps/page.tsx',
   'app/(vaulthost)/vaulthost/wordpress/page.tsx',
+  'app/(vaulthost)/vaulthost/email/page.tsx',
   'app/(vaulthost)/vaulthost/pricing/page.tsx',
   'app/(vaulthost)/vaulthost/pricing/pricing-client.tsx',
   'app/(vaulthost)/vaulthost/pricing/layout.tsx',
@@ -207,6 +208,36 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/Launch in minutes/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/Managed WordPress SKU wordpress-managed from the plan registry/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/wordpress sells wordpress-managed/i);
+  });
+
+  it('describes email as registry SKUs with mailboxes after credentials, not a live mail fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/email/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/email-starter/);
+    expect(source).toMatch(/email-business/);
+    expect(source).toMatch(/staff-managed/i);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/create_email_account/);
+    expect(source).toMatch(/stored panel username/);
+    expect(source).not.toMatch(/99\.99%/);
+    expect(source).not.toMatch(/mailboxes: 'Unlimited Mailboxes'/);
+    expect(source).toMatch(/No unlimited mailboxes/);
+    expect(source).not.toMatch(/\/mo per mailbox/i);
+    expect(source).toMatch(/plan price/i);
+    expect(source).not.toMatch(/₹49/);
+    expect(source).not.toMatch(/₹99/);
+    expect(source).not.toMatch(/₹149/);
+    expect(source).not.toMatch(/₹399/);
+    expect(source).not.toMatch(/Google Workspace/i);
+    expect(source).not.toMatch(/Office 365/i);
+    expect(source).not.toMatch(/Outlook/i);
+    expect(source).not.toMatch(/Gmail/i);
+    expect(source).not.toMatch(/AWS/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Email Starter and Email Business from the plan registry/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/email sells email-starter and email-business/i);
   });
 
   it('describes pricing as registry SKUs with INR+GST, not a competitor undercut table', () => {

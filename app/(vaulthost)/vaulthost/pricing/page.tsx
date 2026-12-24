@@ -60,7 +60,7 @@ const FAMILIES: PricingFamily[] = [
     id: 'email_hosting',
     label: 'Email',
     href: '/vaulthost/email/',
-    note: 'Email Starter and Email Business are registry SKUs. Mailbox counts and protocol bullets are catalog copy. Fulfillment is staff or the mail adapter after payment.',
+    note: 'Email Starter and Email Business are registry SKUs billed as plan prices, not per mailbox. Catalog mailbox counts are labels. Payment creates a hosting service. Mailboxes wait for credential delivery and the stored panel username.',
     categories: ['email_hosting'],
   },
   {

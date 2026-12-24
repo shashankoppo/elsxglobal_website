@@ -111,7 +111,7 @@ const FAMILY_CARDS: Array<{
     category: 'email_hosting',
     href: '/vaulthost/email/',
     title: 'Business email',
-    runtime: 'Mailbox SKUs billed in INR. DNS records stay with the domain owner.',
+    runtime: 'Email Starter and Email Business are registry SKUs billed in INR. Mailboxes wait for credential delivery. DNS records stay with the domain owner.',
   },
 ];
 

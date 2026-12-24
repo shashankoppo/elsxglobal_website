@@ -637,7 +637,13 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting('/vaulthost/vaultchat', 'VaultChat', 'Team chat for VaultHost customers.', 'platform'),
   seoExisting('/vaulthost/stream', 'Stream', 'Video upload and playback.', 'platform'),
   seoExisting('/vaulthost/images', 'Images', 'Image optimization.', 'platform'),
-  seoExisting('/vaulthost/email', 'Email Hosting', 'Email hosting options on VaultHost.', 'platform'),
+  seoExisting(
+    '/vaulthost/email',
+    'Email hosting — registry SKUs, INR+GST checkout',
+    'Email Starter and Email Business from the plan registry. INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Mailboxes wait for credential delivery and the stored panel username. Catalog mailbox counts are labels. No live global mail fleet.',
+    'platform',
+    { keywords: ['business email hosting India', 'VaultHost email INR', 'email-starter email-business', 'mailbox after credentials'] }
+  ),
   seoExisting('/vaulthost/email-routing', 'Email Routing', 'Domain email forwarding.', 'platform'),
   seoExisting('/vaulthost/monitoring', 'Monitoring', 'Metrics, logs, and traces.', 'platform'),
   seoExisting('/vaulthost/ci-cd', 'CI/CD', 'Build and deploy pipelines.', 'platform'),

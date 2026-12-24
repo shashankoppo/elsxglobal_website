@@ -178,6 +178,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'create-mailbox-after-credentials',
+    title: 'Create a mailbox after credentials are delivered',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'Buy email-starter or email-business, wait for staff credentials, then create mailboxes on that service. Payment does not create the mailbox pack.',
+    tags: ['Email', 'Portal', 'Mailbox', 'DNS'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'manual-server-and-console',
     title: 'How staff activate a server and the browser console',
     category: 'getting-started',

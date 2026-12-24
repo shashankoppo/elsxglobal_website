@@ -173,6 +173,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'create-mailbox-after-credentials',
+    problem: 'A paid email SKU is a hosting service. Mailboxes are created after credentials exist.',
+    steps: [
+      'Buy plan id email-starter or email-business at /vaulthost/checkout/. Checkout is INR plus GST. The listed price is the plan price, not a per-mailbox tariff.',
+      'Enter the domain that will carry the mailboxes. Wait until staff or an adapter save hostname, address, login, and panel username on the service desk.',
+      'Mailbox create waits for credential delivery because it uses the stored panel username. A service with no domain cannot host a mailbox.',
+      'The current service desk does not show a mailbox form. Ask staff to create the mailbox when they deliver the host, or use the signed-in mailbox action after credentials exist.',
+      'Catalog mailbox counts and storage figures are labels on the registry row. They are not applied as a live pack at payment.',
+      'Publish MX and related DNS on the domain. Those records stay with the domain owner. This guide does not auto-write them.',
+      'If mailbox create fails, open Portal → Support with the service id. Platform order notices depend on SMTP being configured and are a separate mail path.',
+    ],
+  },
+  {
     slug: 'manual-server-and-console',
     problem: 'A paid order does not have an IP or a browser console until staff write them.',
     steps: [

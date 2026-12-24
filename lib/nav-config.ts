@@ -80,6 +80,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Cloud Hosting', href: '/vaulthost/cloud', desc: 'Signed-in inventory desks', icon: Cloud },
         { label: 'Shared Hosting', href: '/vaulthost/shared', desc: 'From ₹99/mo', icon: Globe },
         { label: 'WordPress', href: '/vaulthost/wordpress', desc: 'Catalog SKU, staff fulfillment', icon: Database },
+        { label: 'Email Hosting', href: '/vaulthost/email', desc: 'Registry SKUs, mailboxes after credentials', icon: Mail },
       ],
     },
     {

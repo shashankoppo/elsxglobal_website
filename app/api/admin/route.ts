@@ -601,9 +601,16 @@ export async function POST(request: Request) {
       }
       const orderMap = new Map(orders.map((o) => [String(o.id), o]));
       const { enrichInvoice, summarizeInvoices } = await import('@/lib/admin/invoiceDesk');
-      const data = (invoices || []).map((inv: Record<string, unknown>) =>
-        enrichInvoice(inv, orderMap.get(String(inv.order_id || '')) || null)
-      );
+      const data = (invoices || []).map((inv: Record<string, unknown>) => {
+        const order = orderMap.get(String(inv.order_id || '')) || null;
+        return {
+          ...enrichInvoice(inv, order),
+          order_tax_amount: order?.tax_amount ?? null,
+          order_tax_profile: order?.tax_profile ?? null,
+          order_billing_country: order?.billing_country ?? null,
+          order_buyer_gstin: order?.buyer_gstin ?? null,
+        };
+      });
       return NextResponse.json({ data, summary: summarizeInvoices(data) });
     }
 

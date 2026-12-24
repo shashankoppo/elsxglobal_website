@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { PanelCard } from '@/components/ui/panel-card';
 import { adminFetch } from '../components/admin-fetch';
+import { summarizeAdminBillingTax } from '@/lib/billing/adminBillingTaxSummary';
 import {
   TrendingUp, Users, CreditCard, RefreshCw, AlertTriangle,
   Download, Plus, Search, Filter, ChevronDown, IndianRupee,
@@ -240,14 +241,12 @@ export default function AdminBillingPage() {
       if (invRes.ok) {
         const invJson = await invRes.json();
         const rows = invJson.data || [];
-        if (rows.length > 0) {
-          setLiveInvoices(rows);
-          // Sequence preview from highest invoice_number when present — never invent +483
-          const nums = rows
-            .map((r: { invoice_number?: string | number }) => Number(String(r.invoice_number || '').replace(/\D/g, '')))
-            .filter((n: number) => Number.isFinite(n) && n > 0);
-          setNextInvoiceNum(nums.length ? Math.max(...nums) + 1 : rows.length + 1);
-        }
+        setLiveInvoices(rows);
+        // Sequence preview from highest invoice_number when present — never invent +483
+        const nums = rows
+          .map((r: { invoice_number?: string | number }) => Number(String(r.invoice_number || '').replace(/\D/g, '')))
+          .filter((n: number) => Number.isFinite(n) && n > 0);
+        setNextInvoiceNum(nums.length ? Math.max(...nums) + 1 : rows.length + 1);
       }
 
       // 4. Upcoming renewals — only within next 7 days; no invented amounts
@@ -400,28 +399,10 @@ export default function AdminBillingPage() {
       }));
   }, [subscriptions]);
 
-  const taxSummary = useMemo(() => {
-    let taxable = 0;
-    let cgst = 0;
-    let sgst = 0;
-    let igst = 0;
-    for (const inv of liveInvoices) {
-      const period = String(inv.invoice_date || inv.created_at || '').slice(0, 7);
-      if (taxPeriod && period && period !== taxPeriod) continue;
-      const total = Number(inv.total_amount ?? inv.total ?? inv.amount ?? 0);
-      const tax = Number(inv.tax_amount ?? inv.gst_amount ?? 0);
-      const totalInr = total > 0 && total < 1e7 ? total : total / 100;
-      const taxInr = tax > 0 && tax < 1e7 ? tax : tax / 100;
-      if (taxInr > 0) {
-        taxable += Math.max(0, totalInr - taxInr);
-        cgst += taxInr / 2;
-        sgst += taxInr / 2;
-      } else if (totalInr > 0) {
-        taxable += totalInr;
-      }
-    }
-    return { taxable, cgst, sgst, igst, count: liveInvoices.length };
-  }, [liveInvoices, taxPeriod]);
+  const taxSummary = useMemo(
+    () => summarizeAdminBillingTax(liveInvoices, { taxPeriod }),
+    [liveInvoices, taxPeriod]
+  );
 
   // Filtered Subscriptions
   const filteredSubscriptions = useMemo(() => {
@@ -1390,7 +1371,7 @@ export default function AdminBillingPage() {
                 </h3>
               </div>
               <p className="text-xs text-text-secondary-v4 mt-0.5">
-                Compliant with Indian Goods and Services Tax Rules (CGST 9% + SGST 9% Intra-State / IGST 18% Inter-State)
+                Totals use stored invoice tax and buyer-country tax profiles. India GST and export 0% GST are listed separately. Missing tax stays not stored. Settlement stays INR.
               </p>
             </div>
 
@@ -1424,44 +1405,53 @@ export default function AdminBillingPage() {
             </div>
           </div>
 
-          {/* Tax Summary Cards — derived from live invoices only */}
+          {/* Tax Summary Cards — stored invoice tax / buyer-country profiles only */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <PanelCard className="p-4 bg-ink border border-hairline">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">Taxable Value</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">India taxable value</span>
               <div className="text-xl font-bold font-mono text-text-primary-v4 mt-1">
-                ₹{taxSummary.taxable.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                ₹{taxSummary.indiaTaxableInr.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
               </div>
               <span className="text-[11px] text-text-muted-v4">
-                {taxSummary.count} invoice(s) loaded · period filter {taxPeriod}
+                {taxSummary.indiaCount} stored India GST invoice(s) · period {taxPeriod} · settlement {taxSummary.settlementCurrency}
               </span>
             </PanelCard>
 
             <PanelCard className="p-4 bg-ink border border-hairline">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">CGST (est.)</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">India GST stored</span>
               <div className="text-xl font-bold font-mono text-cyan-400 mt-1">
-                ₹{taxSummary.cgst.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                ₹{taxSummary.indiaGstInr.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
               </div>
-              <span className="text-[11px] text-text-muted-v4">From invoice tax fields when present</span>
+              <span className="text-[11px] text-text-muted-v4">{taxSummary.indiaProfileLabel} · from stored tax_amount</span>
             </PanelCard>
 
             <PanelCard className="p-4 bg-ink border border-hairline">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">SGST (est.)</span>
-              <div className="text-xl font-bold font-mono text-cyan-400 mt-1">
-                ₹{taxSummary.sgst.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">Export of services (0% GST)</span>
+              <div className="text-xl font-bold font-mono text-emerald-400 mt-1">
+                ₹{taxSummary.exportGstInr.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
               </div>
-              <span className="text-[11px] text-text-muted-v4">Split when only total tax is stored</span>
+              <span className="text-[11px] text-text-muted-v4">
+                {taxSummary.exportCount} invoice(s) · taxable ₹{taxSummary.exportTaxableInr.toLocaleString('en-IN', { maximumFractionDigits: 2 })} · {taxSummary.exportProfileLabel}
+              </span>
             </PanelCard>
 
             <PanelCard className="p-4 bg-ink border border-hairline">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">IGST (est.)</span>
-              <div className="text-xl font-bold font-mono text-purple-400 mt-1">
-                ₹{taxSummary.igst.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted-v4">{taxSummary.unknownLabel}</span>
+              <div className="text-xl font-bold font-mono text-amber-400 mt-1">
+                {taxSummary.unknownCount}
               </div>
-              <span className="text-[11px] text-text-muted-v4">Export CSV for statutory filing</span>
+              <span className="text-[11px] text-text-muted-v4">
+                Invoice tax was not stored. Totals are not filled with a default GST rate.
+              </span>
             </PanelCard>
           </div>
           {!taxSummary.count && (
             <p className="text-xs text-text-muted-v4">No live invoices yet — tax cards stay at zero until get-invoices returns rows.</p>
+          )}
+          {taxSummary.unknownCount > 0 && (
+            <p className="text-xs text-amber-400/90">
+              {taxSummary.unknownCount} invoice(s) in this period have tax not stored / unknown. Those rows are excluded from India GST and export totals.
+            </p>
           )}
 
           {/* Invoice Numbering Series Settings */}

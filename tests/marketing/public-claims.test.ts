@@ -389,6 +389,41 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vaultchat/);
   });
 
+  it('describes Stream as storage and CDN inventory, not a video delivery fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/stream/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/storage-starter/);
+    expect(source).toMatch(/storage-pro/);
+    expect(source).toMatch(/storage-business/);
+    expect(source).toMatch(/cdn-starter/);
+    expect(source).toMatch(/cdn-pro/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/cloud\/storage/);
+    expect(source).toMatch(/\/vaulthost\/cdn/);
+    expect(source).toMatch(/MAX_OBJECT_BYTES/);
+    expect(source).toMatch(/authenticated/i);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).not.toMatch(/HLS\/DASH/i);
+    expect(source).not.toMatch(/RTMP/i);
+    expect(source).not.toMatch(/Widevine/i);
+    expect(source).not.toMatch(/FairPlay/i);
+    expect(source).not.toMatch(/stream\.elsxglobal\.com/i);
+    expect(source).not.toMatch(/₹1,499/);
+    expect(source).not.toMatch(/₹4,999/);
+    expect(source).not.toMatch(/30\+/);
+    expect(source).not.toMatch(/Upload your first video/i);
+    expect(source).not.toMatch(/Pay only for what you stream/i);
+    expect(source).not.toMatch(/MinIO/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no video SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/stream has no Stream catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No stream SKU; storage and CDN inventory/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/stream-storage-and-cdn-inventory/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/stream/);
+  });
+
 
   it('describes AI pipelines as the AI Gateway desk, not a visual workflow builder', () => {
     const source = read('app/(vaulthost)/vaulthost/ai-pipelines/page.tsx');

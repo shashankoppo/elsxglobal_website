@@ -735,7 +735,16 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
       related: ['/vaulthost/retainers', '/docs/ai-agent', '/vaulthost/ai-gateway', '/vaulthost/kb'],
     }
   ),
-  seoExisting('/vaulthost/stream', 'Stream', 'Video upload and playback.', 'platform'),
+  seoExisting(
+    '/vaulthost/stream',
+    'Stream — no video SKU; storage and CDN inventory',
+    'VaultHost has no Stream catalog SKU, no signed-in video desk, no transcoder, and no live delivery fleet. Account files sit on the storage desk with a 10 MB portal object cap. CDN plans store cache policy. Staff hours are retainers.',
+    'platform',
+    {
+      keywords: ['VaultHost Stream', 'no video SKU', 'object storage desk', 'CDN policy inventory'],
+      related: ['/vaulthost/storage', '/vaulthost/cdn', '/vaulthost/retainers', '/vaulthost/kb'],
+    }
+  ),
   seoExisting('/vaulthost/images', 'Images', 'Image optimization.', 'platform'),
   seoExisting(
     '/vaulthost/email',

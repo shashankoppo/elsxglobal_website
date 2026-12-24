@@ -244,6 +244,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'stream-storage-and-cdn-inventory',
+    title: 'Stream maps to storage and CDN inventory. There is no video SKU',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no Stream catalog SKU, no transcoder, and no live video delivery fleet. Store small files on the signed-in storage desk. CDN plans store cache policy. Staff hours are retainers.',
+    tags: ['Stream', 'Storage', 'CDN', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'open-ai-gateway-desk',
     title: 'Open the AI Gateway desk. There is no pipeline SKU',
     category: 'ai-gateway',

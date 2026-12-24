@@ -103,6 +103,7 @@ export const VAULTHOST_ROUTES: SeoRoute[] = [
   { path: '/vaulthost/vaultgit', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/vaulthost/vaultautomation', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/vaulthost/vaultchat', changeFrequency: 'weekly', priority: 0.65 },
+  { path: '/vaulthost/stream', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/vaulthost/ai-pipelines', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/vaulthost/ai-ops', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/vaulthost/website-builder', changeFrequency: 'weekly', priority: 0.7 },

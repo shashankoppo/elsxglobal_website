@@ -1,190 +1,535 @@
-'use client';
-
-import React from 'react';
 import Link from 'next/link';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import { Video, Globe, Zap, Shield, Play, BarChart3, Code } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  HardDrive,
+  Headphones,
+  Lock,
+  Play,
+  ShieldCheck,
+  Ticket,
+} from 'lucide-react';
+import { getClaim, renderClaimValue } from '@/lib/claims';
+import { CONTACT } from '@/lib/contact';
+import { listOffices } from '@/lib/locations/registry';
+import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import { MAX_OBJECT_BYTES, formatBytes } from '@/lib/storage/objectKeys';
+
+const STORAGE_STARTER = getPlan('storage-starter');
+const STORAGE_PRO = getPlan('storage-pro');
+const STORAGE_BUSINESS = getPlan('storage-business');
+const CDN_STARTER = getPlan('cdn-starter');
+const CDN_PRO = getPlan('cdn-pro');
+const SUPPORT_STARTER = getPlan('retainer-support-starter');
+const SUPPORT_PRO = getPlan('retainer-support-pro');
+const DEVOPS_PLAN = getPlan('retainer-devops');
+const UPTIME_CLAIM = getClaim('uptime_sla');
+const OFFICES = listOffices();
+const MAX_LABEL = formatBytes(MAX_OBJECT_BYTES);
+const STORAGE_PLANS = [STORAGE_STARTER, STORAGE_PRO, STORAGE_BUSINESS].filter(
+  (plan): plan is NonNullable<typeof plan> => Boolean(plan)
+);
+const CDN_PLANS = [CDN_STARTER, CDN_PRO].filter(
+  (plan): plan is NonNullable<typeof plan> => Boolean(plan)
+);
+const RETAINERS = [SUPPORT_STARTER, SUPPORT_PRO, DEVOPS_PLAN].filter(
+  (plan): plan is NonNullable<typeof plan> => Boolean(plan)
+);
+
+const STORAGE_FACTS = [
+  {
+    title: 'Signed-in storage desk',
+    detail:
+      'GET and POST /api/cloud/storage require a signed-in session. After sign-in, /portal/cloud/storage lists this account’s buckets and objects. Anonymous visitors cannot upload, list, or download. Empty lists stay empty.',
+  },
+  {
+    title: `Portal uploads stop at ${MAX_LABEL}`,
+    detail: `The portal browser rejects an empty file and any object larger than ${MAX_LABEL}. A typical video file is usually larger than that cap. This landing does not sell a larger stream ingest path.`,
+  },
+  {
+    title: 'Downloads stay authenticated attachments',
+    detail:
+      'A successful download returns the stored bytes with Content-Disposition as an attachment and Cache-Control private, no-store. Public-read can be recorded as requested on a bucket. Downloads still stay authenticated to the signed-in owner. That is file retrieval, not a public playback URL.',
+  },
+  {
+    title: 'Platform file store by default',
+    detail:
+      'Unless the operator configured a non-loopback object-store adapter, bytes sit on this deployment’s platform file store. Adapter status is reported on the storage desk. That store is not a video origin and not a global delivery network.',
+  },
+];
+
+const SHIPPED_PATHS = [
+  {
+    title: 'No Stream catalog SKU',
+    detail:
+      'The plan registry has no stream category and no VaultStream plan id. Checkout rejects ids that are not in the registry. This landing does not invent a per-minute tariff, a free video tier, or a delivery pack.',
+  },
+  {
+    title: 'No signed-in Stream desk',
+    detail:
+      'The portal cloud hub lists storage, databases, DNS, KV, workers, pages, queues, tunnels, containers, CDN policy, WAF policy, onion mappings, and the AI Gateway. There is no Stream desk, no video library, and no player console on that hub.',
+  },
+  {
+    title: 'Storage holds account files',
+    detail: STORAGE_STARTER
+      ? `${STORAGE_STARTER.name} (${STORAGE_STARTER.id}) sells account buckets on this deployment. Upload and download stay on the signed-in owner. A stored file is not a transcoded playback asset.`
+      : 'Paid storage SKUs sell account buckets. A stored file is not a transcoded playback asset.',
+  },
+  {
+    title: 'CDN stores cache policy',
+    detail: CDN_STARTER
+      ? `${CDN_STARTER.name} (${CDN_STARTER.id}) sells CDN policy inventory: origin, domain, and cache TTL on /portal/cloud/cdn. A live global CDN, cache hit rates, and a PoP map are not published.`
+      : 'CDN plans sell policy inventory. A live global delivery network is not published.',
+  },
+  {
+    title: 'Support tickets for media questions',
+    detail:
+      'Signed-in customers open /portal/support when they need a human on a paid service. A ticket does not create a transcoder, a live ingest, or a player hostname.',
+  },
+  {
+    title: 'No live transcoding fleet',
+    detail:
+      'This platform does not run a video encode worker, an adaptive playlist writer, a live ingest endpoint, a studio-grade content-protection pack, or a hosted player. Custom media work is a quoted retainer, not a catalog stream product.',
+  },
+];
+
+const FAQS = [
+  {
+    question: 'Is there a Stream SKU I can buy?',
+    answer:
+      'No. The plan registry has no Stream category and no VaultStream plan id. This landing does not sell minutes, a delivery tariff, or a free video tier. Checkout rejects ids that are not published.',
+  },
+  {
+    question: 'Can I upload a video file today?',
+    answer: STORAGE_STARTER
+      ? `You can buy ${STORAGE_STARTER.id} or a larger storage SKU, sign in, create a bucket, and upload an object up to ${MAX_LABEL}. The stored object keeps the browser content type. The desk does not transcode it, write a playlist, or publish a player URL.`
+      : `Portal upload is limited to ${MAX_LABEL} per object on the signed-in storage desk. The desk does not transcode video.`,
+  },
+  {
+    question: 'Where do stored files live?',
+    answer:
+      'By default, bytes sit on this deployment’s platform file store and are served only to the signed-in owner. When the operator configures a non-loopback object-store adapter, portal upload writes there. Neither mode is a global video origin.',
+  },
+  {
+    question: 'Does CDN policy deliver video?',
+    answer: CDN_STARTER
+      ? `${CDN_STARTER.name} (${CDN_STARTER.id}) and ${CDN_PRO ? `${CDN_PRO.name} (${CDN_PRO.id})` : 'the Pro CDN SKU'} store cache policy on the signed-in CDN desk. The desk reports when no live CDN adapter is attached. Stored TTL is not a playback network and not a PoP map.`
+      : 'CDN plans store cache policy. A live delivery network is not published.',
+  },
+  {
+    question: 'Is there a live player, live ingest, or encode job?',
+    answer:
+      'No. There is no /portal/cloud/stream desk, no encode worker, no live ingest hostname, and no hosted player on this platform. The old upload sample that posted to a stream hostname was not a shipped API.',
+  },
+  {
+    question: 'Can staff run a video pipeline for us?',
+    answer: DEVOPS_PLAN
+      ? `${DEVOPS_PLAN.name} (${DEVOPS_PLAN.id}) is a monthly engineering retainer. Catalog bullets describe staff hours. Buying the retainer does not open a Stream desk, an encode fleet, or a live delivery network.`
+      : 'Staff hours are a quoted retainer. They do not open a Stream desk.',
+  },
+  {
+    question: 'How are storage and CDN plans billed?',
+    answer: STORAGE_STARTER
+      ? `${STORAGE_STARTER.name} (${STORAGE_STARTER.id}) is ${paiseToRupees(STORAGE_STARTER.price_monthly_paise)} per month. ${CDN_STARTER ? `${CDN_STARTER.name} (${CDN_STARTER.id}) is ${paiseToRupees(CDN_STARTER.price_monthly_paise)} per month.` : ''} GST is extra at checkout. Those SKUs sell storage inventory or CDN policy. They are not a Stream product.`
+      : 'Storage and CDN prices come from the plan registry. GST extra. They are not a Stream SKU.',
+  },
+  {
+    question: 'Is there a published Stream SLA on this page?',
+    answer: UPTIME_CLAIM
+      ? `This landing does not publish a transcode start time, a live-ingest clock, or a playback uptime figure. ${UPTIME_CLAIM.label} in the claims registry is ${renderClaimValue('uptime_sla')} with status ${UPTIME_CLAIM.status}. That is a platform control-plane target, not a Stream guarantee.`
+      : 'This landing does not publish a transcode start time or a playback uptime figure. Availability figures stay in the claims registry.',
+  },
+  {
+    question: 'How do I ask for video delivery that is not in the catalog?',
+    answer: `Use the contact page, ${CONTACT.email.sales}, or ${CONTACT.phone.primary}. A quoted setup is scoped by sales. It is not a catalog SKU until it is added to the plan registry.`,
+  },
+];
 
 export default function StreamPage() {
   return (
-    <div className="min-h-screen bg-[#060C18] text-slate-300 pb-24">
-      <PageHeroV4 
-        eyebrow="VaultStream"
-        title={<>Video Infrastructure for <span className="text-signal">Developers.</span></>}
-        description="Upload, transcode, and stream video globally with adaptive bitrate, DRM protection, and a customizable player. No video expertise required. Pay only for what you stream."
-      />
+    <div className="v4-page bg-ink min-h-screen pb-24">
+      <PageHeroV4
+        eyebrow="Stream"
+        eyebrowIcon="server"
+        title={
+          <>
+            No video SKU.{' '}
+            <span className="text-signal">Storage and CDN inventory are the shipped paths.</span>
+          </>
+        }
+        description="VaultHost does not sell a Stream catalog product and does not run a live transcoding or delivery fleet. Account files sit on the signed-in storage desk. Cache policy sits on the CDN desk. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+      >
+        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
+          <Link
+            href="/vaulthost/storage/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
+          >
+            Storage landing <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/vaulthost/cdn/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
+          >
+            CDN policy landing
+          </Link>
+        </div>
+      </PageHeroV4>
 
-      {/* Stats */}
-      <section className="py-12 border-b border-white/5">
+      <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-            {[
-              { label: 'Formats Supported', value: '30+' },
-              { label: 'Adaptive Streaming', value: 'HLS/DASH' },
-              { label: 'Global PoP Delivery', value: 'regional' },
-              { label: 'Processing Start', value: '<5s' },
-            ].map((stat, i) => (
-              <ScrollReveal key={i} delay={i * 0.1}>
-                <div className="text-3xl font-light text-white mb-2">{stat.value}</div>
-                <div className="text-sm text-slate-400">{stat.label}</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">0 SKU</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Stream plans in the registry</div>
+            </div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">{MAX_LABEL}</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Portal object upload cap</div>
+            </div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">No encode</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">No transcoder or player desk</div>
+            </div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <div className="text-center mb-12 sm:mb-16">
+              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">
+                What ships for Stream today
+              </h2>
+              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">
+                There is no signed-in Stream desk, no stream SKU, and no published video hostname.
+                This landing maps the paths that do exist: account storage, CDN policy inventory,
+                portal support, and quoted retainers.
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {SHIPPED_PATHS.map((item, index) => (
+              <ScrollReveal key={item.title} delay={index * 0.05}>
+                <PanelCard className="v4-panel h-full flex flex-col p-6">
+                  {index === 0 ? <Play className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 1 ? <HardDrive className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 2 ? <Lock className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 3 ? <ShieldCheck className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 4 ? <Ticket className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 5 ? <Headphones className="w-8 h-8 text-signal mb-4" /> : null}
+                  <h3 className="text-xl font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                  <p className="text-text-secondary-v4">{item.detail}</p>
+                </PanelCard>
               </ScrollReveal>
             ))}
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* Feature Grid */}
-      <section className="py-24">
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-light text-white mb-4 v4-display">Complete Video Infrastructure</h2>
-            <p className="text-lg text-slate-400 max-w-2xl mx-auto">Everything you need to build next-generation video experiences.</p>
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Storage desk: files, not a video origin
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              The customer desk is at /portal/cloud/storage. The API is /api/cloud/storage. Both stay
+              scoped to the signed-in account. There is no /portal Stream desk on the cloud hub.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+            {STORAGE_FACTS.map((item) => (
+              <PanelCard key={item.title} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.detail}</p>
+              </PanelCard>
+            ))}
           </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <PanelCard
-              title="Auto Transcoding"
-              description="MP4, MOV, AVI, and 30+ other formats automatically transcoded to HLS/DASH for optimal delivery."
-              icon={<Zap className="w-5 h-5 text-signal" />}
-            />
-            <PanelCard
-              title="Adaptive Bitrate"
-              description="Video quality adjusts automatically in real-time based on your viewer's network connection and device."
-              icon={<Globe className="w-5 h-5 text-signal" />}
-            />
-            <PanelCard
-              title="DRM Protection"
-              description="Studio-grade content protection with Widevine and FairPlay integration to prevent unauthorized downloads."
-              icon={<Shield className="w-5 h-5 text-signal" />}
-            />
-            <PanelCard
-              title="Custom Player"
-              description="Embed a fully customizable, lightweight player with one line of code. Full CSS control over the UI."
-              icon={<Play className="w-5 h-5 text-signal" />}
-            />
-            <PanelCard
-              title="Live Streaming"
-              description="Ingest via RTMP and deliver low-latency live streams globally to millions of concurrent viewers."
-              icon={<Video className="w-5 h-5 text-signal" />}
-            />
-            <PanelCard
-              title="Video Analytics"
-              description="Detailed insights into views, watch time, completion rates, and playback quality metrics."
-              icon={<BarChart3 className="w-5 h-5 text-signal" />}
-            />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
+              <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
+                <li>Confirm there is no Stream plan id. Do not check out a video SKU that is not published.</li>
+                <li>If you need to store files, buy a storage plan in INR and open the storage desk after sign-in.</li>
+                <li>Create a bucket. Upload objects up to {MAX_LABEL} from the console.</li>
+                <li>Download stays an authenticated attachment for this account. It is not a public player URL.</li>
+                <li>If you need cache policy records, buy a CDN plan and read adapter status on the CDN desk.</li>
+                <li>If you need staff hours, ask sales about a support or DevOps retainer. A ticket does not invent a transcoder.</li>
+              </ol>
+              <Link href="/portal/cloud/storage/" className="text-sm text-signal inline-flex items-center gap-1 mt-4">
+                Open the storage desk <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </PanelCard>
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">CDN inventory and staff</h3>
+              <p className="text-sm text-text-secondary-v4 leading-relaxed mb-4">
+                CDN plans store origin, domain, and TTL on /portal/cloud/cdn. The desk reports when
+                no live CDN adapter is attached. Policy inventory is not a video PoP map and not a
+                playback SLA.
+              </p>
+              <p className="text-sm text-text-secondary-v4 leading-relaxed">
+                Published offices:{' '}
+                {OFFICES.map((office) => office.city).join(', ')}. Those cities are office records.
+                This landing does not claim a facility tier or a video datacenter.
+              </p>
+              <Link href="/vaulthost/cdn/" className="text-sm text-signal inline-flex items-center gap-1 mt-4">
+                Read CDN honesty <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </PanelCard>
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* Use Cases */}
-      <section className="py-24 bg-white/[0.02]">
+      <div className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-3xl md:text-4xl font-light text-white mb-12 text-center v4-display">Built for Any Application</h2>
-          <div className="flex flex-wrap justify-center gap-4">
-            {['E-learning platforms', 'Video-on-demand', 'Corporate communications', 'Sports streaming', 'Podcast video'].map((useCase, i) => (
-              <div key={i} className="px-6 py-3 rounded-full bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-colors">
-                {useCase}
-              </div>
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Adjacent catalog rows from the registry
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Prices are read from the plan registry. GST is extra at checkout. These SKUs are not a
+              Stream product. They sell account storage, CDN policy inventory, or staff hours.
+            </p>
+          </ScrollReveal>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-12">
+            {STORAGE_PLANS.map((plan) => (
+              <PanelCard key={plan.id} className="v4-panel p-6 sm:p-8">
+                <p className="text-xs uppercase tracking-wider text-signal font-mono">
+                  plan id {plan.id} · {plan.maturity ?? 'ga'} · adjacent storage
+                </p>
+                <h3 className="text-2xl font-semibold text-text-primary-v4 mt-2">{plan.name}</h3>
+                <p className="text-sm text-text-secondary-v4 mt-2">{plan.short_description}</p>
+                <div className="mt-6 flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-10">
+                  <div>
+                    <div className="text-3xl font-semibold text-text-primary-v4">
+                      {paiseToRupees(plan.price_monthly_paise)}
+                      <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
+                    </div>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                  </div>
+                  <div>
+                    <div className="text-xl font-semibold text-text-primary-v4">
+                      {paiseToRupees(plan.price_annual_paise)}
+                      <span className="text-sm font-normal text-text-muted-v4"> /mo billed annually</span>
+                    </div>
+                    <p className="text-xs text-text-muted-v4 mt-1">Annual cycle from the registry</p>
+                  </div>
+                </div>
+                <ul className="mt-6 space-y-2">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2 text-sm text-text-secondary-v4">
+                      <Check className="h-4 w-4 text-signal mt-0.5 flex-shrink-0" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-text-muted-v4 mt-4">
+                  This SKU sells account storage. It does not open a Stream desk or a transcode fleet.
+                </p>
+                <div className="mt-8 flex flex-col sm:flex-row gap-3">
+                  <Link
+                    href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
+                  >
+                    Order monthly <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/vaulthost/storage/"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-secondary text-sm font-medium"
+                  >
+                    Storage landing
+                  </Link>
+                </div>
+              </PanelCard>
+            ))}
+
+            {CDN_PLANS.map((plan) => (
+              <PanelCard key={plan.id} className="v4-panel p-6 sm:p-8">
+                <p className="text-xs uppercase tracking-wider text-signal font-mono">
+                  plan id {plan.id} · {plan.maturity ?? 'beta'} · adjacent CDN policy
+                </p>
+                <h3 className="text-2xl font-semibold text-text-primary-v4 mt-2">{plan.name}</h3>
+                <p className="text-sm text-text-secondary-v4 mt-2">{plan.short_description}</p>
+                <div className="mt-6 flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-10">
+                  <div>
+                    <div className="text-3xl font-semibold text-text-primary-v4">
+                      {paiseToRupees(plan.price_monthly_paise)}
+                      <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
+                    </div>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                  </div>
+                  <div>
+                    <div className="text-xl font-semibold text-text-primary-v4">
+                      {paiseToRupees(plan.price_annual_paise)}
+                      <span className="text-sm font-normal text-text-muted-v4"> /mo billed annually</span>
+                    </div>
+                    <p className="text-xs text-text-muted-v4 mt-1">Annual cycle from the registry</p>
+                  </div>
+                </div>
+                <ul className="mt-6 space-y-2">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2 text-sm text-text-secondary-v4">
+                      <Check className="h-4 w-4 text-signal mt-0.5 flex-shrink-0" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-text-muted-v4 mt-4">
+                  Catalog bullets are policy inventory. They are not a live video delivery network.
+                </p>
+                <div className="mt-8 flex flex-col sm:flex-row gap-3">
+                  <Link
+                    href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
+                  >
+                    Order monthly <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/vaulthost/cdn/"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-secondary text-sm font-medium"
+                  >
+                    CDN landing
+                  </Link>
+                </div>
+              </PanelCard>
+            ))}
+
+            {RETAINERS.map((plan) => (
+              <PanelCard key={plan.id} className="v4-panel p-6 sm:p-8">
+                <p className="text-xs uppercase tracking-wider text-signal font-mono">
+                  plan id {plan.id} · {plan.maturity ?? 'ga'} · staff retainer
+                </p>
+                <h3 className="text-2xl font-semibold text-text-primary-v4 mt-2">{plan.name}</h3>
+                <p className="text-sm text-text-secondary-v4 mt-2">{plan.short_description}</p>
+                <div className="mt-6">
+                  <div className="text-3xl font-semibold text-text-primary-v4">
+                    {paiseToRupees(plan.price_monthly_paise)}
+                    <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
+                  </div>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                </div>
+                {plan.retainer_hours_monthly ? (
+                  <p className="mt-4 text-sm text-text-secondary-v4">
+                    Catalog hours: {plan.retainer_hours_monthly} engineering hours per month.
+                  </p>
+                ) : null}
+                <p className="text-xs text-text-muted-v4 mt-4">
+                  Retainer hours are staff work. They do not open a Stream desk, an encode fleet, or
+                  a live delivery network.
+                </p>
+                <div className="mt-8 flex flex-col sm:flex-row gap-3">
+                  <Link
+                    href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
+                  >
+                    Order monthly <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/vaulthost/retainers/"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-secondary text-sm font-medium"
+                  >
+                    Retainer catalog
+                  </Link>
+                </div>
+              </PanelCard>
             ))}
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* Code Sample */}
-      <section className="py-24">
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-[#0A1224] border border-white/10 rounded-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-black/20">
-              <div className="flex items-center gap-2">
-                <Code className="w-5 h-5 text-slate-400" />
-                <span className="text-sm font-mono text-slate-300">upload.ts</span>
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Questions before you treat this as video infrastructure
+            </h2>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-12">
+            {FAQS.map((item) => (
+              <PanelCard key={item.question} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.question}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.answer}</p>
+              </PanelCard>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+            <ScrollReveal>
+              <div>
+                <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">
+                  Next steps
+                </h2>
+                <ol className="space-y-3 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
+                  <li>Confirm there is no Stream SKU on this page. Do not check out a video id that is not in the registry.</li>
+                  <li>If you need account files, buy a storage plan and open the storage desk after sign-in.</li>
+                  <li>Keep the {MAX_LABEL} portal object cap in mind before you plan a video upload.</li>
+                  <li>If you need cache policy records, buy a CDN plan and read adapter status on the CDN desk.</li>
+                  <li>If you already have an account, open portal support for a human on a paid service.</li>
+                  <li>If you need staff hours, ask sales about a support or DevOps retainer, or a quoted setup.</li>
+                  <li>Keep {CONTACT.email.support} and the service or ticket id when you write to staff.</li>
+                </ol>
+                <p className="mt-6 text-sm text-text-muted-v4">
+                  Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary} ·{' '}
+                  {CONTACT.phone.secondary}
+                </p>
+                <div className="flex flex-wrap gap-4 mt-6">
+                  <Link href="/vaulthost/storage/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Storage landing <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/portal/cloud/storage/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Storage desk <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/cdn/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    CDN landing <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/portal/support/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Portal support <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/retainers/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Retainers <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/kb/stream-storage-and-cdn-inventory/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    How Stream maps to storage and CDN <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/contact/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Contact sales <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
               </div>
-            </div>
-            <div className="p-6 overflow-x-auto">
-              <pre className="text-sm font-mono text-emerald-400">
-                <code>{`// Upload a video to VaultStream with one simple API call
-const uploadVideo = async (file: File) => {
-  const formData = new FormData();
-  formData.append('file', file);
-  
-  const response = await fetch('https://stream.elsxglobal.com/upload', {
-    method: 'POST',
-    headers: { 'Authorization': 'Bearer YOUR_API_KEY' },
-    body: formData
-  });
-  
-  const { playbackUrl, videoId } = await response.json();
-  return playbackUrl;
-};`}</code>
-              </pre>
-            </div>
+            </ScrollReveal>
+            <ScrollReveal delay={0.2}>
+              <PanelCard className="v4-panel p-6">
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this landing</h3>
+                <ul className="space-y-3 text-sm text-text-secondary-v4">
+                  <li>No Stream SKU, per-minute tariff, or free video tier is published.</li>
+                  <li>No signed-in Stream desk, video library, or hosted player.</li>
+                  <li>No transcoder, adaptive playlist writer, or live ingest endpoint.</li>
+                  <li>No studio content-protection pack and no public playback hostname.</li>
+                  <li>Portal uploads stop at {MAX_LABEL}. Downloads stay authenticated attachments.</li>
+                  <li>CDN policy inventory is not a live global delivery network.</li>
+                  <li>A support ticket is a staff thread. It is not a video pipeline.</li>
+                  <li>Retainers are staff hours. They do not open a Stream desk.</li>
+                  <li>ISO 27001-aligned is the compliance phrase used here. A facility certification is not claimed.</li>
+                </ul>
+              </PanelCard>
+            </ScrollReveal>
           </div>
         </div>
-      </section>
-
-      {/* Pricing */}
-      <section className="py-24 bg-white/[0.02]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-light text-white mb-4 v4-display">Simple, Transparent Pricing</h2>
-            <p className="text-lg text-slate-400">Pay only for what you stream. No hidden fees.</p>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="p-8 rounded-2xl bg-white/5 border border-white/10">
-              <h3 className="text-xl text-white mb-2">Free</h3>
-              <div className="text-3xl font-light text-white mb-6">₹0<span className="text-lg text-slate-400">/mo</span></div>
-              <ul className="space-y-3 text-slate-300">
-                <li>1GB Storage</li>
-                <li>5GB Delivery/mo</li>
-                <li>Standard Support</li>
-              </ul>
-            </div>
-            
-            <div className="p-8 rounded-2xl bg-[#0A1224] border border-signal/30 relative">
-              <div className="absolute top-0 right-8 -translate-y-1/2 px-3 py-1 bg-signal text-[#060C18] text-xs font-medium rounded-full">Most Popular</div>
-              <h3 className="text-xl text-white mb-2">Pro</h3>
-              <div className="text-3xl font-light text-white mb-6">₹1,499<span className="text-lg text-slate-400">/mo</span></div>
-              <ul className="space-y-3 text-slate-300">
-                <li>100GB Storage</li>
-                <li>500GB Delivery/mo</li>
-                <li>Priority Support</li>
-              </ul>
-            </div>
-            
-            <div className="p-8 rounded-2xl bg-white/5 border border-white/10">
-              <h3 className="text-xl text-white mb-2">Business</h3>
-              <div className="text-3xl font-light text-white mb-6">₹4,999<span className="text-lg text-slate-400">/mo</span></div>
-              <ul className="space-y-3 text-slate-300">
-                <li>1TB Storage</li>
-                <li>2TB Delivery/mo</li>
-                <li>24/7 Phone Support</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div 
-            className="rounded-3xl p-12 text-center border border-white/10"
-            style={{ background: 'linear-gradient(135deg, rgba(10,18,36,0.98), rgba(6,12,24,1))' }}
-          >
-            <h2 className="text-3xl md:text-4xl font-light text-white mb-6 v4-display">Ready to stream?</h2>
-            <p className="text-lg text-slate-400 mb-8 max-w-2xl mx-auto">Join thousands of developers building fast, reliable video experiences on VaultHost.</p>
-            <Link 
-              href="/portal" 
-              className="inline-flex items-center justify-center h-12 px-8 rounded-lg bg-white text-[#060C18] font-medium hover:bg-slate-200 transition-colors"
-            >
-              Upload your first video →
-            </Link>
-          </div>
-        </div>
-      </section>
+      </div>
     </div>
   );
 }

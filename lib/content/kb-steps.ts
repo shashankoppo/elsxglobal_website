@@ -253,6 +253,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'stream-storage-and-cdn-inventory',
+    problem: 'A public Stream page used to promise transcoding, live ingest, a hosted player, and invented video pricing. The shipped path is account storage, CDN policy inventory, and quoted staff retainers.',
+    steps: [
+      'Confirm there is no Stream plan id in the registry. Do not check out a video SKU that is not published.',
+      'If you need to store files, buy plan id storage-starter, storage-pro, or storage-business at checkout. Checkout is INR plus GST.',
+      'Sign in and open /portal/cloud/storage. Create a bucket. Portal uploads stop at 10 MB. Downloads stay authenticated attachments for this account.',
+      'Bytes sit on this deployment’s platform file store unless the operator configured an object-store adapter. Adapter status is reported on the storage desk.',
+      'If you need cache policy records, buy plan id cdn-starter or cdn-pro and open /portal/cloud/cdn. Stored TTL is not a live global CDN.',
+      'There is no /portal/cloud/stream desk, no encode worker, and no public playback hostname.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not open a Stream desk.',
+    ],
+  },
+  {
     slug: 'open-ai-gateway-desk',
     problem: 'A public AI Pipelines page used to promise a visual builder. The shipped path is the AI Gateway desk: keys, a live probe, and a playground that stays closed until that probe succeeds.',
     steps: [

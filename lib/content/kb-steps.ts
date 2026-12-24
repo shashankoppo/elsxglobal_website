@@ -1,3 +1,9 @@
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
+
 export interface KbStepGuide {
   slug: string;
   problem: string;
@@ -26,7 +32,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     slug: 'vaultanalytics-first-party',
     problem: 'A public Analytics page used to promise cookieless web analytics, Core Web Vitals, funnels, and invented SKUs. The shipped path is analytics-starter, a site write key, ingest, and stored counts.',
     steps: [
-      'Confirm analytics-starter is the published analytics plan id. Do not check out an id that is not in the registry. Checkout is INR plus GST.',
+      `Confirm analytics-starter is the published analytics plan id. Do not check out an id that is not in the registry. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'After the order is paid, open /portal/analytics and create a site with a name and optional domain label. Staff can also create from Admin → VaultAnalytics.',
       'Copy the write key shown once. Later lists show a prefix only. Store the raw key in your application secrets.',
       'POST JSON to /api/v1/analytics/ingest with header X-VaultAnalytics-Key. Body: { "events": [ { "event_name": "pageview", "path": "/", "visitor_id": "…" } ] }. A batch may hold up to 50 events. This product does not ship a browser script.',
@@ -166,7 +172,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     slug: 'install-wordpress-after-credentials',
     problem: 'A paid WordPress SKU is a hosting service. WordPress files are installed after credentials exist.',
     steps: [
-      'Buy plan id wordpress-managed at /vaulthost/checkout/?plan=wordpress-managed. Checkout is INR plus GST.',
+      `Buy plan id wordpress-managed at /vaulthost/checkout/?plan=wordpress-managed. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'Wait until staff or an adapter save hostname, address, and login on the service desk.',
       'Open Portal → Deploy. Choose that server and WordPress.',
       'The install runs over SSH only when credentials and an address are recorded. Otherwise the command is saved for you to run.',
@@ -178,7 +184,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     slug: 'create-mailbox-after-credentials',
     problem: 'A paid email SKU is a hosting service. Mailboxes are created after credentials exist.',
     steps: [
-      'Buy plan id email-starter or email-business at /vaulthost/checkout/. Checkout is INR plus GST. The listed price is the plan price, not a per-mailbox tariff.',
+      `Buy plan id email-starter or email-business at /vaulthost/checkout/. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. The listed price is the plan price, not a per-mailbox tariff.`,
       'Enter the domain that will carry the mailboxes. Wait until staff or an adapter save hostname, address, login, and panel username on the service desk.',
       'Mailbox create waits for credential delivery because it uses the stored panel username. A service with no domain cannot host a mailbox.',
       'The current service desk does not show a mailbox form. Ask staff to create the mailbox when they deliver the host, or use the signed-in mailbox action after credentials exist.',
@@ -192,7 +198,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     slug: 'open-shared-hosting-after-credentials',
     problem: 'A paid shared SKU is a hosting service. The website, certificate, and mail wait for fulfillment.',
     steps: [
-      'Buy plan id shared-starter, shared-business, or shared-pro at /vaulthost/checkout/. Checkout is INR plus GST.',
+      `Buy plan id shared-starter, shared-business, or shared-pro at /vaulthost/checkout/. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'Enter the domain that will sit on the service. Wait until staff or an adapter save hostname, address, and login on the service desk.',
       'Open /portal/service/ and the service id. An empty credential state means delivery is still pending.',
       'Catalog website, disk, and bandwidth figures are labels on the registry row. They are not a live quota applied at payment.',
@@ -206,7 +212,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A public CI/CD page used to promise a live pipeline. The shipped path is Pages inventory, a queued deploy request, and staff or SSH deploy.',
     steps: [
       'Confirm there is no CI/CD plan id in the registry. Do not check out a pipeline SKU that is not published.',
-      'If you need git-backed project records, buy plan id pages-starter at /vaulthost/checkout/?plan=pages-starter. Checkout is INR plus GST.',
+      `If you need git-backed project records, buy plan id pages-starter at /vaulthost/checkout/?plan=pages-starter. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'Open /portal/cloud/pages and save a project name, HTTPS git remote, branch, build command, and optional hostname.',
       'Read builder status on the desk. A probe is not a live builder fleet. Empty hostname stays empty. Preview URLs are not invented.',
       'A deploy request writes a queued row. No builder attached means no build ran and no preview URL was issued.',
@@ -219,7 +225,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A public VaultGit page used to promise self-hosted Git, review, and Actions. The shipped path is Pages inventory for an HTTPS git remote, the CI/CD landing, and quoted staff retainers.',
     steps: [
       'Confirm there is no VaultGit plan id in the registry. Do not check out a git SKU that is not published.',
-      'If you need git-backed project records, buy plan id pages-starter at /vaulthost/checkout/?plan=pages-starter. Checkout is INR plus GST.',
+      `If you need git-backed project records, buy plan id pages-starter at /vaulthost/checkout/?plan=pages-starter. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'Open /portal/cloud/pages and save a project name, HTTPS git remote, branch, build command, and optional hostname. That record does not host the repository.',
       'Keep the repository on the remote you already use. VaultHost does not publish a clone URL or an SSH git endpoint from /vaulthost/vaultgit.',
       'Read /vaulthost/ci-cd before you expect a push to start a pipeline. There is no Actions runner and no live builder fleet.',
@@ -233,7 +239,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     steps: [
       'Confirm there is no VaultAutomation plan id in the registry. Do not check out an automation SKU that is not published.',
       'Sign in and open /portal/cloud. That hub lists the shipped inventory desks. There is no VaultAutomation canvas on the hub.',
-      'If you need queue records, buy plan id queues-starter at checkout. Checkout is INR plus GST. Broker status is reported on the queues desk. A live broker is not claimed.',
+      `If you need queue records, buy plan id queues-starter at checkout. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Broker status is reported on the queues desk. A live broker is not claimed.`,
       'If you need git-backed project records, buy plan id pages-starter and read /vaulthost/ci-cd before you expect a pipeline.',
       'Treat irreversible mutations as Action Gateway work. Medium-risk steps need an admin approval. Critical steps need two distinct staff approvals.',
       'Read /vaulthost/ai-pipelines and /vaulthost/ai-ops before you treat this page as an AI workflow or an unsupervised fleet.',
@@ -258,7 +264,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A public Stream page used to promise transcoding, live ingest, a hosted player, and invented video pricing. The shipped path is account storage, CDN policy inventory, and quoted staff retainers.',
     steps: [
       'Confirm there is no Stream plan id in the registry. Do not check out a video SKU that is not published.',
-      'If you need to store files, buy plan id storage-starter, storage-pro, or storage-business at checkout. Checkout is INR plus GST.',
+      `If you need to store files, buy plan id storage-starter, storage-pro, or storage-business at checkout. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'Sign in and open /portal/cloud/storage. Create a bucket. Portal uploads stop at 10 MB. Downloads stay authenticated attachments for this account.',
       'Bytes sit on this deployment’s platform file store unless the operator configured an object-store adapter. Adapter status is reported on the storage desk.',
       'If you need cache policy records, buy plan id cdn-starter or cdn-pro and open /portal/cloud/cdn. Stored TTL is not a live global CDN.',
@@ -271,7 +277,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A public Images page used to promise format conversion, on-the-fly resize, smart crop, watermarking, and invented image pricing. The shipped path is account storage, CDN policy inventory, and quoted staff retainers.',
     steps: [
       'Confirm there is no Images plan id in the registry. Do not check out an images SKU that is not published.',
-      'If you need to store files, buy plan id storage-starter, storage-pro, or storage-business at checkout. Checkout is INR plus GST.',
+      `If you need to store files, buy plan id storage-starter, storage-pro, or storage-business at checkout. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'Sign in and open /portal/cloud/storage. Create a bucket. Portal uploads stop at 10 MB. Stored objects keep the browser content type. Downloads stay authenticated attachments for this account.',
       'Bytes sit on this deployment’s platform file store unless the operator configured an object-store adapter. Adapter status is reported on the storage desk.',
       'If you need cache policy records, buy plan id cdn-starter or cdn-pro and open /portal/cloud/cdn. Stored TTL is not a live global CDN and not an image optimizer.',
@@ -285,7 +291,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'A public VaultCDN page used to be a short catalog stub. The shipped path is paid cdn-starter and cdn-pro policy inventory on a signed-in desk. A live global CDN is not published.',
     steps: [
       'Confirm cdn-starter or cdn-pro is the CDN plan id in the registry. Do not check out a CDN SKU that is not published.',
-      'Buy cdn-starter or cdn-pro at checkout. Checkout is INR plus GST. Confirm beta scope before paying.',
+      `Buy cdn-starter or cdn-pro at checkout. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Confirm beta scope before paying.`,
       'Sign in and open /portal/cloud/cdn. Create a policy with an optional hostname, an optional origin URL, and a cache TTL.',
       'Read adapter status on the desk. Cache hit rates, a PoP map, and bandwidth stay unpublished while the adapter is later.',
       'Analytics, metrics, pops, purge, invalidate, push, and deploy actions on /api/cloud/cdn report that a live CDN adapter is not attached.',
@@ -300,7 +306,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'A public VaultWAF page used to be a short catalog stub. The shipped path is paid waf-starter policy inventory on a signed-in desk. Live blocking is not published.',
     steps: [
       'Confirm waf-starter is the WAF plan id in the registry. Do not check out a WAF SKU that is not published.',
-      'Buy waf-starter at checkout. Checkout is INR plus GST.',
+      `Buy waf-starter at checkout. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'Sign in and open /portal/cloud/waf. Create a policy with detect or block mode, owasp_core metadata, and an optional hostname.',
       'Read adapter status on the desk. Hits and blocked counts stay unpublished while the adapter is later.',
       'Analytics, hits, attacks, push, deploy, and enforce actions on /api/cloud/waf report that a live WAF adapter is not attached.',
@@ -330,7 +336,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'A public backup page used to be a short catalog stub that implied daily backups for customer services. The shipped path is paid backup-daily inventory. Support confirms coverage. Restore is a ticket. A snapshot fleet is not published.',
     steps: [
       'Confirm backup-daily is the backup plan id in the registry. Do not check out a backup SKU that is not published.',
-      'Buy backup-daily at checkout. Checkout is INR plus GST.',
+      `Buy backup-daily at checkout. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'Sign in and open /portal. Confirm the paid service row is on this account. There is no /portal/cloud/backup desk.',
       'Open /portal/support. Name the services and data that should be covered.',
       'Request a restore on that ticket. There is no restore API and no portal restore calendar.',
@@ -386,8 +392,8 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'A public VaultHost services page used to be a catalog stub that listed every URL, including leftover wording. The shipped path is a grouped index of honesty landings. Prices come from the plan registry. Cloud desks are inventory until an adapter reports runtime.',
     steps: [
       'Open /vaulthost/services. Confirm cards are grouped as compute and hosting, storage and data, developer inventory, network and security, account and partner, and staff hours.',
-      'Open the child landing before you buy. Hosting SKUs check out INR plus GST and wait for staff fulfillment. Inventory desks stay signed-in until an adapter reports runtime.',
-      'Paid cards show a registry plan id and a monthly rupee amount converted from paise. GST is extra. A card without a plan id does not invent a price.',
+      `Open the child landing before you buy. Hosting SKUs check out INR. ${CATALOG_TAX_CARD_NOTE} and wait for staff fulfillment. Inventory desks stay signed-in until an adapter reports runtime.`,
+      `Paid cards show a registry plan id and a monthly rupee amount converted from paise. ${CATALOG_TAX_STAT_LABEL}. ${CATALOG_TAX_NOTE} A card without a plan id does not invent a price.`,
       'Deal rooms are signed-in notes and invites. Put files on account storage. VaultVDR bind needs a configured adapter.',
       'Retainers sell staff hours. Remaining hours can appear on /portal/retainers. A 24/7 operations floor is not published.',
       'If a paid service fails to match its landing, open Portal → Support with the service id. Staff hours are retainers.',
@@ -403,7 +409,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'Add titled notes on the room. The room desk does not upload files.',
       'NDA acceptance is a timestamp on the participant row. It is not a separate e-sign envelope.',
       'Put actual files on /portal/cloud/storage after a storage plan. Portal uploads stop at 10 MB. Downloads stay authenticated attachments.',
-      'vdr-coneshare-starter is the marketplace SKU. Checkout is INR plus GST and asks you to confirm beta scope. Buying it writes a paid service row. Bind still needs a configured adapter.',
+      `vdr-coneshare-starter is the marketplace SKU. Checkout is INR. ${CATALOG_TAX_CARD_NOTE} and asks you to confirm beta scope. Buying it writes a paid service row. Bind still needs a configured adapter.`,
       'The default stack does not publish watermarked viewing or page-level analytics.',
       'If a room or bind fails, open Portal → Support with the room id. Staff hours are retainers.',
     ],
@@ -413,7 +419,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem:
       'A public retainers page used to be a short catalog stub that implied hours are ready on demand. The shipped path is three monthly staff-hour SKUs, a signed-in hour ledger, and staff burns. A 24/7 operations floor is not published.',
     steps: [
-      'Confirm retainer-support-starter, retainer-support-pro, or retainer-devops is the plan id. Checkout is INR plus GST and monthly only. backup-daily is a different product.',
+      `Confirm retainer-support-starter, retainer-support-pro, or retainer-devops is the plan id. Checkout is INR. ${CATALOG_TAX_CARD_NOTE} and monthly only. backup-daily is a different product.`,
       'Buy the retainer at checkout. After paid fulfillment, a service row is written and the current UTC month ledger may open.',
       'Sign in and open /portal/retainers. Remaining hours appear only when a ledger exists. Empty means no ledger on this account.',
       'Open /portal/support with the task. Staff burn hours. Customers cannot spend hours from the portal.',
@@ -429,7 +435,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'A public onion hosting page used to be a short catalog stub that implied credentials appear when ready. The shipped path is paid onion-hosting-starter inventory. Staff record the hostname. Live reachability is not published.',
     steps: [
       'Confirm onion-hosting-starter is the privacy plan id in the registry. Do not check out an onion SKU that is not published.',
-      'Buy onion-hosting-starter at checkout. Checkout is INR plus GST. Confirm beta scope before paying.',
+      `Buy onion-hosting-starter at checkout. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Confirm beta scope before paying.`,
       'Sign in and open /portal/cloud/onion. File a request with a label and an optional target service UUID. Status starts pending_manual.',
       'Customers cannot submit a hostname. A .onion hostname appears on the owning signed-in session only after staff record it.',
       'This desk does not deliver SSH passwords or hidden-service private keys. Staff lists omit secrets because no private keys are stored.',
@@ -442,7 +448,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A public Bot Management page used to promise machine-learning detection, JavaScript challenges, CAPTCHA fallback, crawler allowlists, and invented bot pricing. The shipped path is WAF policy inventory, control-plane rate limits, and quoted staff retainers.',
     steps: [
       'Confirm there is no Bot Management plan id in the registry. Do not check out a bot SKU that is not published.',
-      'If you need to store firewall intent, buy plan id waf-starter at checkout. Checkout is INR plus GST.',
+      `If you need to store firewall intent, buy plan id waf-starter at checkout. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'Sign in and open /portal/cloud/waf. Create a policy with detect or block mode and optional hostname. The desk stores owasp_core ruleset metadata. Saving a policy does not score bots or attach live blocking.',
       'Read adapter status on the WAF desk. Hits and blocked counts stay unpublished while the adapter is later.',
       'This website’s API gateway rate-limits auth, REST, and storage and returns 429 when a client exceeds the zone. That protects the control plane. It is not customer-site bot management.',
@@ -456,7 +462,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A public Load Balancer page used to promise geographic steering, automatic failover, L4 and L7 protocol support, and invented balancer pricing. The shipped path is hosting after credentials, CDN policy inventory with one origin URL, tunnel and DNS records, and quoted staff retainers.',
     steps: [
       'Confirm there is no Load Balancer plan id in the registry. Do not check out a balancer SKU that is not published.',
-      'If you need a server, buy a hosting plan such as vps-standard at checkout. Checkout is INR plus GST. Staff deliver credentials until a node adapter is assigned.',
+      `If you need a server, buy a hosting plan such as vps-standard at checkout. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Staff deliver credentials until a node adapter is assigned.`,
       'If you need cache policy records, buy plan id cdn-starter or cdn-pro and open /portal/cloud/cdn. Save one origin URL, optional domain, and TTL. Read adapter status on the desk. Stored TTL is not a live global CDN and not a health-checked origin pool.',
       'Tunnel inventory on /portal/cloud/tunnels maps one local target after ingress and a connector. VaultDNS stores zones and records. Neither desk publishes multi-backend failover.',
       'There is no /portal/cloud/load-balancer desk, no origin-pool API, and no public balancer hostname.',
@@ -486,7 +492,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     steps: [
       'Confirm there is no edge plan id in the registry. Do not check out an Edge SKU that is not published. Retired free edge and tunnel SKUs stay inactive.',
       'Open /vaulthost/edge for the hub, then the child landing you need: CDN, WAF, Workers, Pages, DNS, KV, or tunnels.',
-      'Buy the matching paid SKU from the plan registry. Checkout is INR plus GST. CDN and WAF plans are beta control-plane SKUs.',
+      `Buy the matching paid SKU from the plan registry. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. CDN and WAF plans are beta control-plane SKUs.`,
       'Sign in and open the portal desk. CDN is /portal/cloud/cdn. WAF is /portal/cloud/waf. Workers is /portal/cloud/workers. Pages is /portal/cloud/pages. DNS is /portal/cloud/dns. KV is /portal/cloud/kv. Tunnels are /portal/cloud/tunnels.',
       'Read adapter or probe status on the desk. Stored CDN or WAF policy is not a live global push. A saved worker or Pages project is not a worldwide deploy. KV is account inventory. A tunnel token is shown once and stored hashed.',
       'Treat India GA ids pune, mumbai, and delhi as hosting checkout labels. They are not a published edge PoP map. Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote.',
@@ -497,7 +503,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'Public Migration pages at /vaulthost/migration and /services/cloud-devops/migration used to promise a free staff transfer, a published turnaround, a counted site total, and a dual-DNS cutover. The shipped path is destination hosting, credential delivery, and a contact or retainer conversation.',
     steps: [
       'Confirm there is no migration plan id in the registry. Do not check out a migration SKU that is not published.',
-      'Buy a destination hosting plan such as shared-starter, wordpress-managed, or vps-standard. Checkout is INR plus GST with India GA ids pune, mumbai, and delhi.',
+      `Buy a destination hosting plan such as shared-starter, wordpress-managed, or vps-standard. Checkout is INR. ${CATALOG_TAX_CARD_NOTE} with India GA ids pune, mumbai, and delhi.`,
       'Wait for staff or the adapter to deliver credentials. Open the portal service desk and keep the service id. Payment does not copy a foreign site.',
       'Place files and data you already have, or ask sales to scope staff hours on retainer-support-starter, retainer-support-pro, or retainer-devops. A retainer does not start a copy job.',
       'If you bought dns-starter, store records on /portal/cloud/dns. Public resolution still needs registrar nameserver delegation and a configured DNS backend. There is no dual-DNS cutover product.',
@@ -510,7 +516,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A public Kubernetes page at /services/cloud-devops/kubernetes used to promise a managed cluster fleet, mesh and GitOps products, and published cluster counts. The shipped path is VaultContainers namespace inventory, orchestrator status on the desk, and a contact or retainer conversation.',
     steps: [
       'Confirm there is no Kubernetes plan id in the registry. Do not check out a cluster SKU that is not published.',
-      'Buy containers-starter or containers-pro. Checkout is INR plus GST. Then sign in and open /portal/cloud/containers.',
+      `Buy containers-starter or containers-pro. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Then sign in and open /portal/cloud/containers.`,
       'Create a namespace name. Add a workload name and image reference. Stored replica fields are inventory, not a live pod count.',
       'Read orchestrator status on the desk. An absent adapter, a loopback probe, or a health check does not publish replica counts or logs, and it does not invent a live cluster fleet.',
       'If you need a server, buy a published VPS SKU and wait for staff credentials. That host is compute. It is not a Kubernetes SKU.',
@@ -523,7 +529,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem:
       'A public Cloud and DevOps hub at /cloud used to promise foreign cloud providers, a 99.99 percent SLA, 24/7 NOC monitoring, and an average 35 percent savings figure. The shipped path is registry hosting, signed-in inventory desks, support tickets, and retainers.',
     steps: [
-      'Open /cloud and pick a published hosting or inventory SKU from the plan registry. Checkout is INR plus GST with India GA ids pune, mumbai, and delhi.',
+      `Open /cloud and pick a published hosting or inventory SKU from the plan registry. Checkout is INR. ${CATALOG_TAX_CARD_NOTE} with India GA ids pune, mumbai, and delhi.`,
       'For hosting SKUs, wait for staff credentials on the portal service desk. An empty credential state means delivery is still pending.',
       'For managed databases, buy db-starter, db-pro, or db-enterprise and open /portal/cloud/database. Host fields appear only after assignment. The query runner returns 501.',
       'For storage, buy a storage plan and open /portal/cloud/storage. Portal uploads stop at 10 MB. Downloads stay authenticated attachments.',
@@ -539,7 +545,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'A public VaultHost security overview used to be a short WAF stub. The shipped path is a hub of WAF policy inventory, portal session MFA, org IAM, incident tickets, bot-management honesty, onion hostname inventory, and retainers.',
     steps: [
       'Open /vaulthost/security and confirm there is no SOC, pentest, DDoS, Bot Management, or Zero Trust plan id in the registry. Do not check out a security SKU that is not published.',
-      'Buy waf-starter if you need policy records. Checkout is INR plus GST. Then sign in and open /portal/cloud/waf. Read adapter status. Saving a policy does not attach live blocking.',
+      `Buy waf-starter if you need policy records. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Then sign in and open /portal/cloud/waf. Read adapter status. Saving a policy does not attach live blocking.`,
       'Enroll optional authenticator TOTP on /portal/profile. Organization membership is at /portal/organization. Those roles never grant staff admin.',
       'If a paid service has an incident, open Portal → Support with the service id. The landing at /vaulthost/ddos describes that ticket path. A ticket is not a 24/7 SOC alert.',
       'Bot Management has no catalog SKU. Adjacent paths are WAF policy inventory and this website’s API gateway rate limits on auth, REST, and storage.',
@@ -555,7 +561,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     steps: [
       'Open /cybersecurity and confirm there is no pentest, SOC, VAPT, or DDoS plan id in the registry. Do not check out a security SKU that is not published.',
       'Use /services/cloud-devops/cybersecurity as the services bookmark for the same shipped desks.',
-      'Buy waf-starter if you need policy records. Checkout is INR plus GST. Then sign in and open /portal/cloud/waf. Read adapter status. Saving a policy does not attach live blocking.',
+      `Buy waf-starter if you need policy records. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Then sign in and open /portal/cloud/waf. Read adapter status. Saving a policy does not attach live blocking.`,
       'Enroll optional authenticator TOTP on /portal/profile. Organization membership is at /portal/organization. Those roles never grant staff admin.',
       'If a paid service has an incident, open Portal → Support with the service id. The landing at /vaulthost/ddos describes that ticket path. A ticket is not a 24/7 SOC alert.',
       'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not staff a 24/7 SOC or start a pentest.',
@@ -567,7 +573,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A public cybersecurity page at /services/cloud-devops/cybersecurity used to promise pentests, third-party cloud audits, compliance packets, and a 24/7 SOC. The shipped path is WAF policy inventory, session MFA, org IAM, incident tickets, and a contact or retainer conversation.',
     steps: [
       'Confirm there is no pentest or SOC plan id in the registry. Do not check out a security SKU that is not published.',
-      'Buy waf-starter if you need policy records. Checkout is INR plus GST. Then sign in and open /portal/cloud/waf.',
+      `Buy waf-starter if you need policy records. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Then sign in and open /portal/cloud/waf.`,
       'Create a policy name. Store detect or block mode and owasp_core metadata. Read adapter status on the desk. Saving a policy does not attach live blocking.',
       'Enroll optional authenticator TOTP on /portal/profile. Organization membership is at /portal/organization. Those roles never grant staff admin.',
       'If a paid service has an incident, open Portal → Support with the service id, what you observed, and when it started. A ticket is not a 24/7 SOC alert.',
@@ -607,7 +613,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A public AI Pipelines page used to promise a visual builder. The shipped path is the AI Gateway desk: keys, a live probe, and a playground that stays closed until that probe succeeds.',
     steps: [
       'Confirm there is no AI pipeline plan id in the registry. Do not check out a pipeline SKU that is not published.',
-      'If you need completions, buy plan id ai-gateway-starter or ai-gateway-pro at checkout. Checkout is INR plus GST. Both SKUs are beta.',
+      `If you need completions, buy plan id ai-gateway-starter or ai-gateway-pro at checkout. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Both SKUs are beta.`,
       'Open /portal/cloud/ai and mint a key. Store the secret immediately. Later lists show a prefix only.',
       'Read the live probe. Unconfigured, unreachable, and rejected states keep completions closed. LiteLLM is optional and is not in the default stack.',
       'Use the session playground or POST /api/v1/ai/chat/completions on this deployment only after the probe is operational and a model id is listed.',
@@ -631,7 +637,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem: 'A public AI Ops page used to promise predictive scaling and a native ops fleet. The shipped path is the AI Gateway desk, Action Gateway dual-control, and quoted staff retainers.',
     steps: [
       'Confirm there is no AI ops plan id in the registry. Do not check out an ops SKU that is not published.',
-      'If you need completions, buy plan id ai-gateway-starter or ai-gateway-pro at checkout. Checkout is INR plus GST. Both SKUs are beta.',
+      `If you need completions, buy plan id ai-gateway-starter or ai-gateway-pro at checkout. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Both SKUs are beta.`,
       'Open /portal/cloud/ai and mint a key. Store the secret immediately. Later lists show a prefix only.',
       'Read the live probe. Unconfigured, unreachable, and rejected states keep completions closed. The optional gateway URL may be unset.',
       'Treat irreversible mutations as Action Gateway work. Medium-risk steps need an admin approval. Critical steps need two distinct staff approvals.',
@@ -642,7 +648,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     slug: 'open-website-builder-after-credentials',
     problem: 'A paid website-builder SKU is a hosting service. The published site waits for staff provision until the builder plane is GA.',
     steps: [
-      'Buy plan id website-builder-starter at /vaulthost/checkout/?plan=website-builder-starter. Checkout is INR plus GST.',
+      `Buy plan id website-builder-starter at /vaulthost/checkout/?plan=website-builder-starter. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'Enter the origin domain on checkout. The city picker is hidden on this category. The order still defaults location to pune.',
       'Wait until staff save hostname, address, and login on the service desk. There is no signed-in builder editor on the portal.',
       'Open /portal/service/ and the service id. An empty credential state means delivery is still pending.',
@@ -848,7 +854,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     slug: 'waf-rules-wordpress-nextjs',
     problem: 'There is no managed OWASP ruleset deployed in front of sites.',
     steps: [
-      'Buy waf-starter if you need a policy record. Checkout is INR plus GST.',
+      `Buy waf-starter if you need a policy record. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}.`,
       'Sign in and open /portal/cloud/waf. Store detect or block mode and owasp_core metadata. That record is not a live edge firewall.',
       'Hit counts stay unpublished. Adapter status stays later until the connector is real.',
       'WordPress on a paid server is installed from Portal → Deploy when SSH credentials exist. The install does not add a WAF.',

@@ -901,6 +901,13 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/Services hub: \/vaulthost\/services is the public catalog of shipped VaultHost landings/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/vaulthost-services-hub-shipped-landings/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/vaulthost-services-hub-shipped-landings/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/CATALOG_TAX_NOTE/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/CATALOG_TAX_STAT_LABEL/);
+    expect(read('lib/content/kb-steps.ts')).not.toMatch(/GST extra/i);
+    expect(read('lib/content/kb-steps.ts')).not.toMatch(/GST is extra/i);
+    expect(read('lib/content/kb-steps.ts')).not.toMatch(/GST at checkout/i);
+    expect(read('lib/content/kb-steps.ts')).not.toMatch(/INR plus GST/i);
     expect(read('lib/nav-config.ts')).toMatch(/Grouped shipped landings/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/services/);
   });

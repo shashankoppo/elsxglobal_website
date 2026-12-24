@@ -1358,6 +1358,9 @@ export async function POST(request: Request) {
         validDays: payload.validDays != null ? Number(payload.validDays) : 14,
         createdBy: user.id,
         status: payload.send ? 'sent' : 'draft',
+        billingCountry: payload.billingCountry || payload.billing_country || null,
+        taxProfile: payload.taxProfile || payload.tax_profile || null,
+        buyerGstin: payload.buyerGstin || payload.buyer_gstin || null,
       });
       await logActivity('sales_quote_created', `Quote ${quote.quote_number} for ${planId}`, {
         quoteId: quote.id,

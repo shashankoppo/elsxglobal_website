@@ -14,6 +14,8 @@ type Quote = {
   amount_paise?: number;
   tax_paise?: number;
   total_paise?: number;
+  billing_country?: string | null;
+  tax_profile?: string | null;
   valid_until?: string | null;
   notes?: string | null;
 };
@@ -29,6 +31,8 @@ export default function AdminQuotesPage() {
     userId: '',
     notes: '',
     amountInr: '',
+    billingCountry: '',
+    buyerGstin: '',
     send: true,
   });
 
@@ -51,6 +55,8 @@ export default function AdminQuotesPage() {
       userId: form.userId || null,
       notes: form.notes || null,
       amountPaise: form.amountInr ? Math.round(Number(form.amountInr) * 100) : undefined,
+      billingCountry: form.billingCountry || null,
+      buyerGstin: form.buyerGstin || null,
       send: form.send,
     });
     const json = await res.json().catch(() => ({}));
@@ -86,7 +92,9 @@ export default function AdminQuotesPage() {
       <div>
         <h1 className="text-xl font-semibold">Sales quotes</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Lead → quote → checkout. Customer pays via the checkout link (registry plan IDs only).
+          Lead → quote → checkout. Tax follows the buyer country / tax profile. Missing country
+          uses the documented checkout default IN. Non-India buyers are quoted export 0% GST.
+          Settlement stays INR. Customer pays via the checkout link (registry plan IDs only).
         </p>
       </div>
 
@@ -138,6 +146,23 @@ export default function AdminQuotesPage() {
               onChange={(e) => setForm((f) => ({ ...f, amountInr: e.target.value }))}
             />
           </label>
+          <label className="text-xs space-y-1">
+            <span>Billing country (ISO-2, optional)</span>
+            <input
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              value={form.billingCountry}
+              onChange={(e) => setForm((f) => ({ ...f, billingCountry: e.target.value }))}
+              placeholder="IN"
+            />
+          </label>
+          <label className="text-xs space-y-1">
+            <span>Buyer GSTIN (India B2B, optional)</span>
+            <input
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              value={form.buyerGstin}
+              onChange={(e) => setForm((f) => ({ ...f, buyerGstin: e.target.value }))}
+            />
+          </label>
           <label className="text-xs space-y-1 sm:col-span-2">
             <span>Notes</span>
             <input
@@ -163,6 +188,7 @@ export default function AdminQuotesPage() {
             <tr>
               <th className="p-3">Quote</th>
               <th className="p-3">Plan</th>
+              <th className="p-3">Tax</th>
               <th className="p-3">Total</th>
               <th className="p-3">Status</th>
               <th className="p-3">Actions</th>
@@ -173,6 +199,11 @@ export default function AdminQuotesPage() {
               <tr key={q.id} className="border-t border-border">
                 <td className="p-3 font-mono text-xs">{q.quote_number}</td>
                 <td className="p-3">{q.plan_id}</td>
+                <td className="p-3">
+                  {inr(q.tax_paise)}
+                  {q.tax_profile ? ` · ${q.tax_profile}` : ''}
+                  {q.billing_country ? ` · ${q.billing_country}` : ''}
+                </td>
                 <td className="p-3">{inr(q.total_paise)}</td>
                 <td className="p-3">{q.status}</td>
                 <td className="p-3 space-x-2">
@@ -202,7 +233,7 @@ export default function AdminQuotesPage() {
             ))}
             {!quotes.length ? (
               <tr>
-                <td className="p-4 text-muted-foreground" colSpan={5}>
+                <td className="p-4 text-muted-foreground" colSpan={6}>
                   No quotes yet.
                 </td>
               </tr>

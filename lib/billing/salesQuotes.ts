@@ -1,15 +1,104 @@
 /**
  * Lead → quote → checkout bridge. Quotes are staff-authored; customer converts via checkout.
+ *
+ * Tax reuses checkout tax profiles. Settlement stays INR. Foreign VAT remittance is not shipped.
+ * Missing billing country uses the documented checkout default: IN.
+ * Non-IN buyer countries resolve to EXPORT_SERVICES (0% GST).
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
+import {
+  CHECKOUT_DEFAULT_COUNTRY,
+  presentCheckoutTax,
+} from '@/lib/billing/checkoutTaxPresentation';
+import { storedBillingCountry, storedTaxProfileId } from '@/lib/billing/invoiceTaxPresentation';
+import { taxAmountForProfile, TAX_PROFILES, type TaxProfileId } from '@/lib/billing/taxProfiles';
+import { loadUsageInvoiceBuyerTax } from '@/lib/billing/usageInvoice';
 import { getPlan } from '@/lib/platform/plan-registry';
 
 export type QuoteStatus = 'draft' | 'sent' | 'accepted' | 'declined' | 'expired' | 'converted';
 
+/** Checkout schema default when the quote / last order has no billing country. */
+export const SALES_QUOTE_DEFAULT_COUNTRY = CHECKOUT_DEFAULT_COUNTRY;
+
+export type SalesQuoteBuyerTax = {
+  billingCountry?: string | null;
+  taxProfile?: string | null;
+  buyerGstin?: string | null;
+};
+
+export type SalesQuoteTaxQuote = {
+  amountPaise: number;
+  taxPaise: number;
+  totalPaise: number;
+  billingCountry: string;
+  taxProfileId: TaxProfileId;
+  buyerGstin: string | null;
+  settlementCurrency: 'INR';
+  invoiceNote: string;
+  taxLineLabel: string;
+};
+
 function quoteNumber(): string {
   return `Q-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+}
+
+/**
+ * Quote sales-quote tax from buyer country / stored tax profile.
+ * Non-IN countries stay EXPORT_SERVICES even if an older row defaulted tax_profile to IN_B2C.
+ */
+export function quoteSalesQuoteTax(
+  amountPaise: number,
+  buyer: SalesQuoteBuyerTax = {}
+): SalesQuoteTaxQuote {
+  const storedCountry = storedBillingCountry(buyer.billingCountry);
+  const storedProfile = storedTaxProfileId(buyer.taxProfile);
+  const buyerGstin = String(buyer.buyerGstin || '').trim();
+  const taxablePaise = Math.max(0, Math.round(Number(amountPaise) || 0));
+
+  const presentation = presentCheckoutTax({
+    billingCountry: storedCountry || SALES_QUOTE_DEFAULT_COUNTRY,
+    buyerGstin,
+    taxProfile: storedCountry && storedCountry !== 'IN' ? null : storedProfile,
+  });
+
+  if (presentation.gstinError) {
+    throw new Error(presentation.gstinError);
+  }
+
+  const profile = TAX_PROFILES[presentation.taxProfileId];
+  const amountInr = taxablePaise / 100;
+  const taxInr = taxAmountForProfile(amountInr, profile);
+  const taxPaise = Math.round(taxInr * 100);
+
+  return {
+    amountPaise: taxablePaise,
+    taxPaise,
+    totalPaise: taxablePaise + taxPaise,
+    billingCountry: presentation.billingCountry,
+    taxProfileId: presentation.taxProfileId,
+    buyerGstin: buyerGstin || null,
+    settlementCurrency: 'INR',
+    invoiceNote: presentation.invoiceNote,
+    taxLineLabel: presentation.taxLineLabel,
+  };
+}
+
+async function resolveSalesQuoteBuyerTax(
+  admin: SupabaseClient,
+  input: SalesQuoteBuyerTax & { userId?: string | null }
+): Promise<SalesQuoteBuyerTax> {
+  const billingCountry = storedBillingCountry(input.billingCountry);
+  const taxProfile = storedTaxProfileId(input.taxProfile);
+  const buyerGstin = String(input.buyerGstin || '').trim() || null;
+  if (billingCountry || taxProfile || buyerGstin) {
+    return { billingCountry, taxProfile, buyerGstin };
+  }
+  if (input.userId) {
+    return loadUsageInvoiceBuyerTax(admin, input.userId);
+  }
+  return {};
 }
 
 export async function createSalesQuote(
@@ -25,6 +114,9 @@ export async function createSalesQuote(
     validDays?: number;
     createdBy?: string | null;
     status?: QuoteStatus;
+    billingCountry?: string | null;
+    taxProfile?: string | null;
+    buyerGstin?: string | null;
   }
 ) {
   const plan = getPlan(input.planId);
@@ -38,8 +130,13 @@ export async function createSalesQuote(
       : cycle === 'annual'
         ? plan.price_annual_paise * 12
         : plan.price_monthly_paise;
-  const taxPaise = Math.round(amountPaise * 0.18);
-  const totalPaise = amountPaise + taxPaise;
+  const buyer = await resolveSalesQuoteBuyerTax(admin, {
+    userId: input.userId,
+    billingCountry: input.billingCountry,
+    taxProfile: input.taxProfile,
+    buyerGstin: input.buyerGstin,
+  });
+  const tax = quoteSalesQuoteTax(amountPaise, buyer);
   const validUntil = new Date();
   validUntil.setUTCDate(validUntil.getUTCDate() + (input.validDays ?? 14));
 
@@ -53,10 +150,13 @@ export async function createSalesQuote(
       status: input.status || 'draft',
       plan_id: input.planId,
       billing_cycle: cycle,
-      amount_paise: amountPaise,
-      tax_paise: taxPaise,
-      total_paise: totalPaise,
-      currency: 'INR',
+      amount_paise: tax.amountPaise,
+      tax_paise: tax.taxPaise,
+      total_paise: tax.totalPaise,
+      currency: tax.settlementCurrency,
+      billing_country: tax.billingCountry,
+      tax_profile: tax.taxProfileId,
+      buyer_gstin: tax.buyerGstin,
       valid_until: validUntil.toISOString(),
       notes: input.notes || null,
       created_by: input.createdBy || null,

@@ -11,29 +11,10 @@ import { listOrdersForReseller } from '@/lib/modules/billing/orders';
 import { listServicesForReseller } from '@/lib/modules/billing/services';
 import { getResellerCatalog } from './catalog';
 import { listResellerKeys } from './keys';
+import { presentResellerCommerce } from './tax-presentation';
+import type { ResellerAccount, ResellerConsoleSnapshot } from './types';
 
-export interface ResellerAccount {
-  id: string;
-  user_id: string;
-  company_name: string;
-  margin_percent: number;
-  credit_limit_paise: number;
-  credit_used_paise: number;
-  commission_payable_paise: number;
-  balance_paise: number;
-  status: string;
-  jurisdiction?: string | null;
-  gst_number?: string | null;
-  tax_id?: string | null;
-  settlement_mode: string;
-  allow_commission_offset: boolean;
-  brand_logo_url?: string | null;
-  brand_support_email?: string | null;
-  brand_primary_color?: string | null;
-  brand_tagline?: string | null;
-  brand_website_url?: string | null;
-  storefront_slug?: string | null;
-}
+export type { ResellerAccount, ResellerConsoleSnapshot } from './types';
 
 const RESELLER_SELECT =
   'id, user_id, company_name, margin_percent, credit_limit_paise, credit_used_paise, commission_payable_paise, balance_paise, status, jurisdiction, gst_number, tax_id, settlement_mode, allow_commission_offset, brand_logo_url, brand_support_email, brand_primary_color, brand_tagline, brand_website_url, storefront_slug';
@@ -139,7 +120,10 @@ export async function createInvite(
   return { inviteId: data.id, expiresAt: data.expires_at, token };
 }
 
-export async function getConsoleSnapshot(admin: SupabaseClient, reseller: ResellerAccount) {
+export async function getConsoleSnapshot(
+  admin: SupabaseClient,
+  reseller: ResellerAccount
+): Promise<ResellerConsoleSnapshot & { reseller: ResellerAccount }> {
   const { ensureStorefrontSlug } = await import('./storefront');
   let storefrontSlug = reseller.storefront_slug || null;
   try {
@@ -281,6 +265,7 @@ export async function getConsoleSnapshot(admin: SupabaseClient, reseller: Resell
       activeApiKeys: (apiKeys || []).filter((k) => k.is_active).length,
       payoutsRecorded: (payouts || []).length,
     },
+    commerce: presentResellerCommerce(reseller),
     connectors: {
       note: 'Industry backends attach via the Universal Connector Registry. VaultAnalytics is first-party; Mixpanel is excluded; RHEL/ISP remain later slots.',
       catalogPath: '/api/platform/connectors',
@@ -352,7 +337,18 @@ export async function recordStaffPayout(
   return { payoutId: data.id, ledger };
 }
 
-export function ledgerToCsv(entries: LedgerEntry[]): string {
+export function ledgerToCsv(
+  entries: Array<{
+    id: string;
+    account_type: string;
+    entry_type: string;
+    amount_paise: number;
+    reference_type: string | null;
+    reference_id: string | null;
+    idempotency_key?: string;
+    created_at: string;
+  }>
+): string {
   const header = 'id,account_type,entry_type,amount_paise,reference_type,reference_id,idempotency_key,created_at';
   const lines = entries.map((e) =>
     [
@@ -362,7 +358,7 @@ export function ledgerToCsv(entries: LedgerEntry[]): string {
       e.amount_paise,
       e.reference_type || '',
       e.reference_id || '',
-      e.idempotency_key,
+      e.idempotency_key || '',
       e.created_at,
     ].join(',')
   );

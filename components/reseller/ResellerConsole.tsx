@@ -4,170 +4,31 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { BrandChromePreview } from '@/components/portal/BrandChromePreview';
+import { RESELLER_CONSOLE_TABS, isResellerConsoleTab } from '@/lib/modules/reseller/console-nav';
+import {
+  classifyResellerConsoleResponse,
+  newResellerIdempotencyKey,
+} from '@/lib/modules/reseller/console-session';
+import { formatInrFromPaise } from '@/lib/modules/reseller/tax-presentation';
+import type {
+  ResellerConsoleGate,
+  ResellerConsoleSnapshot,
+  ResellerConsoleTab,
+} from '@/lib/modules/reseller/types';
 
-export type ResellerTab =
-  | 'overview'
-  | 'customers'
-  | 'orders'
-  | 'services'
-  | 'catalog'
-  | 'storefront'
-  | 'ledger'
-  | 'keys'
-  | 'brand'
-  | 'webhooks'
-  | 'modules'
-  | 'downloads'
-  | 'sync'
-  | 'audit'
-  | 'docs';
+export type ResellerTab = ResellerConsoleTab;
 
-type Tab = ResellerTab;
+type Tab = ResellerConsoleTab;
+type Snap = ResellerConsoleSnapshot;
 
-type Reseller = {
-  company_name: string;
-  margin_percent: number;
-  credit_limit_paise: number;
-  credit_used_paise: number;
-  commission_payable_paise: number;
-  balance_paise: number;
-  status: string;
-  jurisdiction?: string | null;
-  gst_number?: string | null;
-  tax_id?: string | null;
-  settlement_mode?: string;
-  allow_commission_offset?: boolean;
-};
-
-type Snap = {
-  reseller: Reseller | null;
-  customers: Array<{ id: string; customer_user_id: string; email?: string | null; created_at: string }>;
-  orders: Array<{ id: string; user_id: string; plan_name: string; status: string; total: number }>;
-  services: Array<{
-    id: string;
-    plan_name: string | null;
-    status: string;
-    hostname: string | null;
-    location: string | null;
-    renewal_date: string | null;
-  }>;
-  ledger: Array<{
-    id: string;
-    account_type: string;
-    entry_type: string;
-    amount_paise: number;
-    reference_type: string | null;
-    reference_id: string | null;
-    created_at: string;
-  }>;
-  payouts: Array<{
-    id: string;
-    amount_paise: number;
-    gross_paise?: number;
-    tds_paise?: number;
-    gst_paise?: number;
-    net_paid_paise?: number;
-    bank_utr?: string | null;
-    note: string;
-    created_at: string;
-  }>;
-  invites: Array<{ id: string; email: string; expires_at: string; accepted_user_id: string | null }>;
-  apiKeys: Array<{
-    id: string;
-    name: string;
-    key_prefix: string;
-    scopes: string[] | null;
-    max_order_paise: number | null;
-    daily_spend_cap_paise: number | null;
-    daily_spend_used_paise: number | null;
-    is_active: boolean;
-    created_at: string;
-  }>;
-  catalog: {
-    margin_percent: number;
-    note: string;
-    plans: Array<{
-      id: string;
-      name: string;
-      category: string;
-      price_monthly_paise: number;
-      price_annual_paise: number | null;
-      short_description: string;
-      features: string[];
-    }>;
-  } | null;
-  kpis?: {
-    linkedCustomers: number;
-    ordersTotal: number;
-    ordersPendingPayment: number;
-    ordersAttributedPaid: number;
-    servicesActive: number;
-    attributedRevenuePaise: number;
-    estimatedCommissionPaise: number;
-    commissionPayablePaise: number;
-    creditUtilizationPct: number;
-    activeApiKeys: number;
-    payoutsRecorded: number;
-  };
-  brand?: {
-    brand_logo_url: string | null;
-    brand_support_email: string | null;
-    brand_primary_color: string | null;
-    brand_tagline: string | null;
-    brand_website_url: string | null;
-  };
-  storefront?: {
-    slug: string | null;
-    href: string | null;
-    officeHref: string;
-  };
-  webhooks?: {
-    endpoints: Array<{
-      id: string;
-      url: string;
-      description: string | null;
-      secret_prefix: string;
-      events: string[];
-      is_active: boolean;
-      created_at: string;
-    }>;
-    deliveries: Array<{
-      id: string;
-      endpoint_id: string;
-      event_type: string;
-      response_status: number | null;
-      success: boolean;
-      created_at: string;
-    }>;
-    events: string[];
-  };
-  audit: Array<Record<string, unknown>>;
-  blocked?: boolean;
-};
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'customers', label: 'Customers' },
-  { id: 'orders', label: 'Orders' },
-  { id: 'services', label: 'Services' },
-  { id: 'catalog', label: 'Catalog' },
-  { id: 'storefront', label: 'Storefront' },
-  { id: 'ledger', label: 'Ledger' },
-  { id: 'keys', label: 'API keys' },
-  { id: 'brand', label: 'Brand kit' },
-  { id: 'webhooks', label: 'Webhooks' },
-  { id: 'modules', label: 'Modules' },
-  { id: 'downloads', label: 'Downloads' },
-  { id: 'sync', label: 'Sync' },
-  { id: 'audit', label: 'Audit' },
-  { id: 'docs', label: 'Docs' },
-];
+const TABS = RESELLER_CONSOLE_TABS.map((item) => ({ id: item.tab, label: item.label }));
 
 export function ResellerConsole({ office = false }: { office?: boolean }) {
   const searchParams = useSearchParams();
-  const tabFromQuery = (searchParams.get('tab') || '') as Tab;
-  const [tab, setTab] = useState<Tab>(TABS.some((t) => t.id === tabFromQuery) ? tabFromQuery : 'overview');
+  const tabFromQuery = searchParams.get('tab') || '';
+  const [tab, setTab] = useState<Tab>(isResellerConsoleTab(tabFromQuery) ? tabFromQuery : 'overview');
   const [snap, setSnap] = useState<Snap | null | undefined>(undefined);
+  const [gate, setGate] = useState<ResellerConsoleGate>('loading');
   const [msg, setMsg] = useState('');
   const [email, setEmail] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
@@ -196,13 +57,16 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   const [syncNote, setSyncNote] = useState('');
 
   const load = useCallback(async () => {
-    const res = await fetch('/api/reseller/console');
-    const json = await res.json();
-    if (!json.reseller) {
-      setSnap({ reseller: null } as Snap);
-      return;
+    try {
+      const res = await fetch('/api/reseller/console');
+      const json = (await res.json().catch(() => null)) as Partial<Snap> | { error?: string } | null;
+      const classified = classifyResellerConsoleResponse({ status: res.status, body: json });
+      setGate(classified.gate);
+      setSnap(classified.snapshot);
+    } catch {
+      setGate('error');
+      setSnap(null);
     }
-    setSnap(json as Snap);
   }, []);
 
   useEffect(() => {
@@ -210,7 +74,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   }, [load]);
 
   useEffect(() => {
-    if (TABS.some((t) => t.id === tabFromQuery)) setTab(tabFromQuery);
+    if (isResellerConsoleTab(tabFromQuery)) setTab(tabFromQuery);
   }, [tabFromQuery]);
 
   useEffect(() => {
@@ -240,7 +104,10 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
     setMsg('');
     const res = await fetch('/api/reseller/console', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': newResellerIdempotencyKey(),
+      },
       body: JSON.stringify(body),
     });
     const json = await res.json().catch(() => ({}));
@@ -251,17 +118,41 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
     return json;
   }
 
-  if (snap === undefined) {
-    return <p className="text-sm text-muted-foreground">Loading reseller console…</p>;
+  if (gate === 'loading' || snap === undefined) {
+    return <p className="text-sm text-muted-foreground">Loading reseller office…</p>;
   }
 
-  if (!snap?.reseller) {
+  if (gate === 'unauthorized') {
+    return (
+      <div className="max-w-xl space-y-3">
+        <h1 className="text-2xl font-semibold">{office ? 'Reseller office' : 'Reseller console'}</h1>
+        <p className="text-sm text-muted-foreground">Sign in with the portal account that staff authorized as a reseller.</p>
+        <Link href="/portal/login/?redirect=/reseller/" className="text-sm text-signal">
+          Sign in
+        </Link>
+      </div>
+    );
+  }
+
+  if (gate === 'error') {
+    return (
+      <div className="max-w-xl space-y-3">
+        <h1 className="text-2xl font-semibold">{office ? 'Reseller office' : 'Reseller console'}</h1>
+        <p className="text-sm text-muted-foreground">The office snapshot could not be loaded. Retry, or contact support if this continues.</p>
+        <button type="button" onClick={() => load()} className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black">
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (gate === 'not_reseller' || !snap?.reseller) {
     return (
       <div className="max-w-xl space-y-3">
         <h1 className="text-2xl font-semibold">{office ? 'Reseller office' : 'Reseller console'}</h1>
         <p className="text-sm text-muted-foreground">
           This login is not an authorized reseller. Apply under Partner programs, then a master admin must authorize the
-          account in Billing.
+          account in Billing. Buying reseller-hosting-starter does not open this office.
         </p>
         <div className="flex flex-wrap gap-3 text-sm">
           <Link href="/portal/partners" className="text-signal">
@@ -276,17 +167,32 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   }
 
   const r = snap.reseller;
-  const blocked = Boolean(snap.blocked);
-  const inr = (paise: number) => `₹${(Number(paise || 0) / 100).toLocaleString('en-IN')}`;
+  const blocked = gate === 'blocked' || Boolean(snap.blocked);
+  const inr = formatInrFromPaise;
+  const commerce = snap.commerce;
 
   return (
     <div className="max-w-5xl space-y-6">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold">{r.company_name}</h1>
         <p className="text-sm text-muted-foreground">
-          {r.status} · margin {r.margin_percent}% · {r.settlement_mode || 'commission_payout'} · GSTIN{' '}
-          {r.gst_number || r.tax_id || 'missing'}
+          {r.status} · margin {r.margin_percent}% · {r.settlement_mode || 'commission_payout'} ·{' '}
+          {commerce?.taxIdentityLabel || 'Tax identity'} {commerce?.taxIdentity || r.gst_number || r.tax_id || 'missing'} ·{' '}
+          {commerce?.settlementCurrency || 'INR'} via {commerce?.settlementRail || 'Razorpay'}
         </p>
+        {commerce && (
+          <div className="rounded border border-border bg-muted/20 p-3 text-xs text-muted-foreground space-y-1">
+            <p className="text-foreground font-medium">Currency and tax limits</p>
+            <p>
+              Jurisdiction {commerce.jurisdiction}. {commerce.invoiceNote}
+            </p>
+            <ul className="list-disc pl-4 space-y-0.5">
+              {commerce.limits.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <p className="text-sm flex flex-wrap gap-3">
           {!office && (
             <Link href="/reseller/" className="text-signal">
@@ -317,20 +223,22 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
         </p>
       )}
 
-      <nav className="flex flex-wrap gap-1 border-b border-border pb-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`rounded px-3 py-1.5 text-sm ${
-              tab === t.id ? 'bg-signal text-black font-semibold' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      {!office && (
+        <nav className="flex flex-wrap gap-1 border-b border-border pb-2">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`rounded px-3 py-1.5 text-sm ${
+                tab === t.id ? 'bg-signal text-black font-semibold' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {tab === 'overview' && (
         <section className="space-y-4">
@@ -775,7 +683,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                 Gross {inr(p.gross_paise ?? p.amount_paise)} · TDS {inr(p.tds_paise || 0)} · GST {inr(p.gst_paise || 0)} · Net{' '}
                 {inr(p.net_paid_paise ?? p.amount_paise)}
                 {p.bank_utr ? ` · UTR ${p.bank_utr}` : ' · UTR pending'}
-                <span className="block text-xs text-muted-foreground">{p.note}</span>
+                <span className="block text-xs text-muted-foreground">{p.note || 'Staff-recorded payout'}</span>
               </li>
             ))}
             {!snap.payouts?.length && <li className="text-muted-foreground">No payouts recorded.</li>}

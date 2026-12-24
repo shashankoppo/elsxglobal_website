@@ -1804,7 +1804,10 @@ export default function AdminBillingPage() {
                   const gstPaise = Math.round(Number(payoutForm.gstInr) * 100);
                   const res = await fetch('/api/reseller/console', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'Idempotency-Key': crypto.randomUUID(),
+                    },
                     body: JSON.stringify({
                       action: 'record_payout',
                       resellerId: viewingReseller.id,

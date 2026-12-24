@@ -388,9 +388,13 @@ export function getOpenApiSpec() {
           responses: { '200': { description: 'Full console snapshot including catalog and API keys' } },
         },
         post: {
-          summary: 'Portal reseller actions: link, invite, mint_key, revoke_key, record_payout (staff)',
+          summary: 'Portal reseller actions: link, invite, mint_key, revoke_key, record_payout (staff). POST requires Idempotency-Key.',
           tags: ['Reseller'],
-          responses: { '200': { description: 'Action result' } },
+          responses: {
+            '200': { description: 'Action result' },
+            '400': { description: 'Missing Idempotency-Key or validation error' },
+            '409': { description: 'Idempotency conflict' },
+          },
         },
       },
       '/api/platform/connectors': {

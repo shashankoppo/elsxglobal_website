@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: { absolute: 'Reseller office | ELSxGlobal' },
-  description: 'VaultHost reseller office for customers, catalog, storefront, ledger, and module packs.',
+  description:
+    'Signed-in VaultHost reseller office for customers, orders, services, catalog, storefront, ledger, keys, brand, and webhooks.',
   robots: { index: false, follow: false },
 };
 

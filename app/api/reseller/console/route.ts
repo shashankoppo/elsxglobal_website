@@ -11,6 +11,12 @@ import {
   recordStaffPayout,
 } from '@/lib/modules/reseller/service';
 import { mintResellerKey, revokeResellerKey, type ResellerKeyKind } from '@/lib/modules/reseller/keys';
+import { presentResellerCommerce } from '@/lib/modules/reseller/tax-presentation';
+import {
+  beginIdempotent,
+  finishIdempotent,
+  requireIdempotencyKey,
+} from '@/lib/modules/intelligence/idempotency';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,15 +37,53 @@ async function ownReseller() {
   return { user: data.user, admin, reseller };
 }
 
+async function withIdempotency(
+  request: Request,
+  admin: ReturnType<typeof createServiceClient>,
+  scope: string,
+  payload: unknown,
+  run: () => Promise<{ status: number; body: unknown }>
+) {
+  const rawKey = requireIdempotencyKey(request.headers.get('idempotency-key'));
+  const begun = await beginIdempotent(admin, { scope, rawKey, payload });
+  if (begun.hit) {
+    return NextResponse.json(begun.body, { status: begun.status });
+  }
+  const result = await run();
+  await finishIdempotent(admin, {
+    scope,
+    keyHash: begun.keyHash,
+    status: result.status,
+    body: result.body,
+  });
+  return NextResponse.json(result.body, { status: result.status });
+}
+
 export async function GET(request: Request) {
   try {
     const ctx = await ownReseller();
     if ('error' in ctx && ctx.error) return ctx.error;
     if (!ctx.reseller) {
-      return NextResponse.json({ reseller: null, customers: [], orders: [], ledger: [], payouts: [], invites: [] });
+      return NextResponse.json({
+        reseller: null,
+        customers: [],
+        orders: [],
+        ledger: [],
+        payouts: [],
+        invites: [],
+      });
     }
     if (ctx.reseller.status !== 'active') {
-      return NextResponse.json({ reseller: ctx.reseller, customers: [], orders: [], ledger: [], payouts: [], invites: [], blocked: true });
+      return NextResponse.json({
+        reseller: ctx.reseller,
+        customers: [],
+        orders: [],
+        ledger: [],
+        payouts: [],
+        invites: [],
+        blocked: true,
+        commerce: presentResellerCommerce(ctx.reseller),
+      });
     }
 
     const url = new URL(request.url);
@@ -94,145 +138,170 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Only staff can record a payout' }, { status: 403 });
       }
       const admin = createServiceClient();
-      const result = await recordStaffPayout(admin, {
-        resellerId: String(body.resellerId || ''),
-        grossPaise: Number(body.grossPaise ?? body.amountPaise),
-        tdsPaise: body.tdsPaise != null ? Number(body.tdsPaise) : 0,
-        gstPaise: body.gstPaise != null ? Number(body.gstPaise) : 0,
-        resellerInvoiceNo: body.resellerInvoiceNo ? String(body.resellerInvoiceNo) : undefined,
-        bankUtr: body.bankUtr ? String(body.bankUtr) : undefined,
-        note: String(body.note || ''),
-        recordedBy: data.user.id,
-      });
-      return NextResponse.json({
-        ok: true,
-        payoutId: result.payoutId,
-        message: 'Payout recorded with GST/TDS fields. No bank transfer was sent.',
+      return withIdempotency(request, admin, `reseller-console:staff:record_payout:${data.user.id}`, body, async () => {
+        const result = await recordStaffPayout(admin, {
+          resellerId: String(body.resellerId || ''),
+          grossPaise: Number(body.grossPaise ?? body.amountPaise),
+          tdsPaise: body.tdsPaise != null ? Number(body.tdsPaise) : 0,
+          gstPaise: body.gstPaise != null ? Number(body.gstPaise) : 0,
+          resellerInvoiceNo: body.resellerInvoiceNo ? String(body.resellerInvoiceNo) : undefined,
+          bankUtr: body.bankUtr ? String(body.bankUtr) : undefined,
+          note: String(body.note || ''),
+          recordedBy: data.user.id,
+        });
+        return {
+          status: 200,
+          body: {
+            ok: true,
+            payoutId: result.payoutId,
+            message: 'Payout recorded with GST/TDS fields. No bank transfer was sent.',
+          },
+        };
       });
     }
 
     const ctx = await ownReseller();
     if ('error' in ctx && ctx.error) return ctx.error;
     const reseller = await assertActiveReseller(ctx.reseller);
+    const action = String(body?.action || 'link_customer');
 
-    if (body?.action === 'invite') {
-      const invite = await createInvite(ctx.admin, {
-        resellerId: reseller.id,
-        email: String(body.email || ''),
-      });
-      return NextResponse.json({
-        ok: true,
-        inviteId: invite.inviteId,
-        expiresAt: invite.expiresAt,
-        // Token returned once for the reseller to share; hash stored server-side.
-        token: invite.token,
-      });
-    }
+    return withIdempotency(
+      request,
+      ctx.admin,
+      `reseller-console:${reseller.id}:${action}`,
+      body,
+      async () => {
+        if (body?.action === 'invite') {
+          const invite = await createInvite(ctx.admin, {
+            resellerId: reseller.id,
+            email: String(body.email || ''),
+          });
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              inviteId: invite.inviteId,
+              expiresAt: invite.expiresAt,
+              token: invite.token,
+            },
+          };
+        }
 
-    if (body?.action === 'mint_key') {
-      const kind = String(body.kind || 'read') as ResellerKeyKind;
-      if (!['read', 'provision', 'billing'].includes(kind)) {
-        throw new DomainError('validation', 'kind must be read | provision | billing');
+        if (body?.action === 'mint_key') {
+          const kind = String(body.kind || 'read') as ResellerKeyKind;
+          if (!['read', 'provision', 'billing'].includes(kind)) {
+            throw new DomainError('validation', 'kind must be read | provision | billing');
+          }
+          const minted = await mintResellerKey(ctx.admin, {
+            resellerId: reseller.id,
+            userId: ctx.user.id,
+            name: String(body.name || 'Reseller key'),
+            kind,
+            maxOrderPaise: body.maxOrderPaise != null ? Number(body.maxOrderPaise) : null,
+            dailySpendCapPaise: body.dailySpendCapPaise != null ? Number(body.dailySpendCapPaise) : null,
+          });
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              ...minted,
+              message: 'Copy the apiKey now. It is not stored in plaintext.',
+            },
+          };
+        }
+
+        if (body?.action === 'revoke_key') {
+          await revokeResellerKey(ctx.admin, {
+            resellerId: reseller.id,
+            keyId: String(body.keyId || ''),
+          });
+          return { status: 200, body: { ok: true } };
+        }
+
+        if (body?.action === 'order_create') {
+          const { createResellerCustomerOrder } = await import('@/lib/modules/reseller/createOrder');
+          const result = await createResellerCustomerOrder(ctx.admin, {
+            resellerId: reseller.id,
+            planId: String(body.planId || body.plan_id || ''),
+            billingCycle: body.billingCycle === 'annual' ? 'annual' : 'monthly',
+            customerUserId: body.customerUserId ? String(body.customerUserId) : undefined,
+            customerEmail: body.customerEmail ? String(body.customerEmail) : undefined,
+            domain: body.domain ? String(body.domain) : undefined,
+            location: body.location ? String(body.location) : undefined,
+            os: body.os ? String(body.os) : undefined,
+            useCredit: Boolean(body.useCredit),
+          });
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              ...result,
+              message:
+                result.paymentPath === 'wholesale_credit'
+                  ? 'Credit drawn and order claimed for fulfillment.'
+                  : 'Order created as pending_payment. Customer completes Razorpay checkout; commission accrues after atomic claim.',
+              checkoutHint: '/vaulthost/checkout',
+            },
+          };
+        }
+
+        if (body?.action === 'save_storefront') {
+          const { updateStorefrontSlug } = await import('@/lib/modules/reseller/storefront');
+          const slug = await updateStorefrontSlug(ctx.admin, {
+            resellerId: reseller.id,
+            slug: String(body.slug || ''),
+          });
+          return { status: 200, body: { ok: true, slug, href: `/r/${slug}/` } };
+        }
+
+        if (body?.action === 'save_brand') {
+          const { updateResellerBrand } = await import('@/lib/modules/reseller/brand');
+          const brand = await updateResellerBrand(ctx.admin, {
+            resellerId: reseller.id,
+            brand_logo_url: body.brand_logo_url,
+            brand_support_email: body.brand_support_email,
+            brand_primary_color: body.brand_primary_color,
+            brand_tagline: body.brand_tagline,
+            brand_website_url: body.brand_website_url,
+          });
+          return { status: 200, body: { ok: true, brand } };
+        }
+
+        if (body?.action === 'create_webhook') {
+          const { createWebhookEndpoint } = await import('@/lib/modules/reseller/webhooks');
+          const created = await createWebhookEndpoint(ctx.admin, {
+            resellerId: reseller.id,
+            url: String(body.url || ''),
+            description: body.description ? String(body.description) : undefined,
+            events: Array.isArray(body.events) ? body.events.map(String) : undefined,
+          });
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              ...created,
+              message: 'Copy the webhook secret now. It is sealed server-side and not shown again.',
+            },
+          };
+        }
+
+        if (body?.action === 'revoke_webhook') {
+          const { revokeWebhookEndpoint } = await import('@/lib/modules/reseller/webhooks');
+          await revokeWebhookEndpoint(ctx.admin, {
+            resellerId: reseller.id,
+            endpointId: String(body.endpointId || ''),
+          });
+          return { status: 200, body: { ok: true } };
+        }
+
+        const linked = await linkCustomerByEmail(ctx.admin, {
+          resellerId: reseller.id,
+          email: String(body.email || ''),
+          actorUserId: ctx.user.id,
+        });
+        return { status: 200, body: { ok: true, customer_user_id: linked.customer_user_id } };
       }
-      const minted = await mintResellerKey(ctx.admin, {
-        resellerId: reseller.id,
-        userId: ctx.user.id,
-        name: String(body.name || 'Reseller key'),
-        kind,
-        maxOrderPaise: body.maxOrderPaise != null ? Number(body.maxOrderPaise) : null,
-        dailySpendCapPaise: body.dailySpendCapPaise != null ? Number(body.dailySpendCapPaise) : null,
-      });
-      return NextResponse.json({
-        ok: true,
-        ...minted,
-        message: 'Copy the apiKey now. It is not stored in plaintext.',
-      });
-    }
-
-    if (body?.action === 'revoke_key') {
-      await revokeResellerKey(ctx.admin, {
-        resellerId: reseller.id,
-        keyId: String(body.keyId || ''),
-      });
-      return NextResponse.json({ ok: true });
-    }
-
-    if (body?.action === 'order_create') {
-      const { createResellerCustomerOrder } = await import('@/lib/modules/reseller/createOrder');
-      const result = await createResellerCustomerOrder(ctx.admin, {
-        resellerId: reseller.id,
-        planId: String(body.planId || body.plan_id || ''),
-        billingCycle: body.billingCycle === 'annual' ? 'annual' : 'monthly',
-        customerUserId: body.customerUserId ? String(body.customerUserId) : undefined,
-        customerEmail: body.customerEmail ? String(body.customerEmail) : undefined,
-        domain: body.domain ? String(body.domain) : undefined,
-        location: body.location ? String(body.location) : undefined,
-        os: body.os ? String(body.os) : undefined,
-        useCredit: Boolean(body.useCredit),
-      });
-      return NextResponse.json({
-        ok: true,
-        ...result,
-        message:
-          result.paymentPath === 'wholesale_credit'
-            ? 'Credit drawn and order claimed for fulfillment.'
-            : 'Order created as pending_payment. Customer completes Razorpay checkout; commission accrues after atomic claim.',
-        checkoutHint: '/vaulthost/checkout',
-      });
-    }
-
-    if (body?.action === 'save_storefront') {
-      const { updateStorefrontSlug } = await import('@/lib/modules/reseller/storefront');
-      const slug = await updateStorefrontSlug(ctx.admin, {
-        resellerId: reseller.id,
-        slug: String(body.slug || ''),
-      });
-      return NextResponse.json({ ok: true, slug, href: `/r/${slug}/` });
-    }
-
-    if (body?.action === 'save_brand') {
-      const { updateResellerBrand } = await import('@/lib/modules/reseller/brand');
-      const brand = await updateResellerBrand(ctx.admin, {
-        resellerId: reseller.id,
-        brand_logo_url: body.brand_logo_url,
-        brand_support_email: body.brand_support_email,
-        brand_primary_color: body.brand_primary_color,
-        brand_tagline: body.brand_tagline,
-        brand_website_url: body.brand_website_url,
-      });
-      return NextResponse.json({ ok: true, brand });
-    }
-
-    if (body?.action === 'create_webhook') {
-      const { createWebhookEndpoint } = await import('@/lib/modules/reseller/webhooks');
-      const created = await createWebhookEndpoint(ctx.admin, {
-        resellerId: reseller.id,
-        url: String(body.url || ''),
-        description: body.description ? String(body.description) : undefined,
-        events: Array.isArray(body.events) ? body.events.map(String) : undefined,
-      });
-      return NextResponse.json({
-        ok: true,
-        ...created,
-        message: 'Copy the webhook secret now. It is sealed server-side and not shown again.',
-      });
-    }
-
-    if (body?.action === 'revoke_webhook') {
-      const { revokeWebhookEndpoint } = await import('@/lib/modules/reseller/webhooks');
-      await revokeWebhookEndpoint(ctx.admin, {
-        resellerId: reseller.id,
-        endpointId: String(body.endpointId || ''),
-      });
-      return NextResponse.json({ ok: true });
-    }
-
-    const linked = await linkCustomerByEmail(ctx.admin, {
-      resellerId: reseller.id,
-      email: String(body.email || ''),
-      actorUserId: ctx.user.id,
-    });
-    return NextResponse.json({ ok: true, customer_user_id: linked.customer_user_id });
+    );
   } catch (e) {
     return domainErrorResponse(e);
   }

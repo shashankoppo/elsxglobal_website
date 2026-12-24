@@ -76,6 +76,7 @@ const CATALOG_SOURCES = [
   'app/(vaulthost)/vaulthost/vectorize/page.tsx',
   'lib/content/kb-steps.ts',
   'lib/content/kb-articles.ts',
+  'lib/seo/service-catalog.ts',
 ].map((rel) => resolve(process.cwd(), rel));
 
 function read(rel: string): string {
@@ -196,6 +197,7 @@ describe('catalog GST_RATE honesty', () => {
       'app/(vaulthost)/vaulthost/vectorize/page.tsx',
       'lib/content/kb-steps.ts',
       'lib/content/kb-articles.ts',
+      'lib/seo/service-catalog.ts',
     ]) {
       const source = read(rel);
       expect(source, rel).toMatch(/CATALOG_TAX_CARD_NOTE|CATALOG_TAX_NOTE|CATALOG_TAX_STAT_LABEL/);
@@ -204,6 +206,7 @@ describe('catalog GST_RATE honesty', () => {
       expect(source, rel).not.toMatch(/before GST/i);
       expect(source, rel).not.toMatch(/GST at checkout/i);
     }
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/Checkout is INR plus GST/i);
   });
 
   it('keeps catalog tax presentation off next/headers and lib/supabase/server', () => {
@@ -255,6 +258,7 @@ describe('catalog GST_RATE honesty', () => {
       'app/(vaulthost)/vaulthost/vectorize/page.tsx',
       'lib/content/kb-steps.ts',
       'lib/content/kb-articles.ts',
+      'lib/seo/service-catalog.ts',
     ]) {
       const source = read(rel);
       expect(source, rel).not.toMatch(/next\/headers/);

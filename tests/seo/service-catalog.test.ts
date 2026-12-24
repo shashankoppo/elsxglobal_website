@@ -35,6 +35,9 @@ describe('service catalog SEO', () => {
     expect(getServiceLanding('/vaulthost/onion')?.title).toMatch(/staff-recorded hostname inventory/i);
     expect(getServiceLanding('/vaulthost/onion')?.steps[0]?.text).toMatch(/buyer billing country/i);
     expect(JSON.stringify(getServiceLanding('/vaulthost/onion')?.steps)).not.toMatch(/GST is extra/i);
+    expect(JSON.stringify(getServiceLanding('/vaulthost/cdn'))).not.toMatch(/Checkout is INR plus GST/i);
+    expect(JSON.stringify(getServiceLanding('/vaulthost/cdn'))).toMatch(/buyer country/i);
+    expect(JSON.stringify(getServiceLanding('/vaulthost/retainers'))).not.toMatch(/Checkout is INR plus GST/i);
     expect(getServiceLanding('/vaulthost/backup')?.title).toMatch(/staff-scoped account product/i);
     expect(getServiceLanding('/vaulthost/reseller')?.title).toMatch(/authorized partner inventory/i);
     expect(getServiceLanding('/vaulthost/partner-api')?.title).toMatch(/reseller HTTP after staff authorize/i);

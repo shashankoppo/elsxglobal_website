@@ -896,7 +896,15 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/Cloudflare/i);
     expect(source).not.toMatch(/\bAWS\b/);
     expect(read('app/(vaulthost)/vaulthost/services/layout.tsx')).toMatch(/metadataForServicePath\('\/vaulthost\/services'\)/);
-    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost services — shipped landings, INR\+GST, inventory desks/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost services — shipped landings, INR checkout, inventory desks/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/GST extra/i);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/GST is extra/i);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/GST at checkout/i);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/Checkout is INR plus GST/i);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/INR plus GST/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/India reseller records require GSTIN/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/GST\/TDS payouts/);
     expect(read('lib/seo/service-catalog.ts')).not.toMatch(/Every VaultHost product, in one catalog/);
     expect(read('public/llms.txt')).toMatch(/Services hub: \/vaulthost\/services is the public catalog of shipped VaultHost landings/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/vaulthost-services-hub-shipped-landings/);

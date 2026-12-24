@@ -4,6 +4,8 @@
  * layouts pull titles, descriptions, FAQs, and JSON-LD from here.
  */
 
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation'
+
 export type ServiceMaturity = 'ga' | 'beta' | 'roadmap'
 
 export type ServiceFaq = { question: string; answer: string }
@@ -106,7 +108,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     features: [
       { title: 'Origin, domain, and TTL intent', body: 'Record cache policy for the signed-in account. Saving a row does not attach a live CDN.' },
       { title: 'Account inventory', body: 'Every policy stays attached to the signed-in VaultHost account. Cache hit rates and a PoP map stay unpublished.' },
-      { title: 'Paid Starter and Pro SKUs', body: 'Checkout is INR plus GST and asks you to confirm beta scope. Staff hours are retainers.' },
+      { title: 'Paid Starter and Pro SKUs', body: `Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. This plan asks you to confirm beta scope. Staff hours are retainers.` },
     ],
     steps: [
       { name: 'Start a CDN plan', text: 'Checkout cdn-starter or cdn-pro. Tax follows the buyer billing country. Confirm beta scope.' },
@@ -120,7 +122,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       },
       {
         question: 'Which CDN plans can I buy?',
-        answer: 'The plan registry publishes cdn-starter and cdn-pro. Prices are INR plus GST. There is no free CDN tier.',
+        answer: `The plan registry publishes cdn-starter and cdn-pro. Prices are INR. ${CATALOG_TAX_CARD_NOTE}. There is no free CDN tier.`,
       },
     ],
     primaryCta: { href: '/vaulthost/checkout/?plan=cdn-starter', label: 'Start with CDN Starter' },
@@ -146,7 +148,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     features: [
       { title: 'Detect or block intent', body: 'Record whether a rule should watch or stop traffic. Saving a rule does not attach a live WAF.' },
       { title: 'Account inventory', body: 'Every policy stays attached to the signed-in VaultHost account. Hits and blocked counts stay unpublished.' },
-      { title: 'Paid waf-starter SKU', body: 'Checkout is INR plus GST. The plan registry publishes one WAF plan. Staff hours are retainers.' },
+      { title: 'Paid waf-starter SKU', body: `Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. The plan registry publishes one WAF plan. Staff hours are retainers.` },
     ],
     steps: [
       { name: 'Start a WAF plan', text: 'Checkout waf-starter. Tax follows the buyer billing country.' },
@@ -160,7 +162,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       },
       {
         question: 'Which WAF plan can I buy?',
-        answer: 'The plan registry publishes waf-starter. Prices are INR plus GST. There is no free WAF tier.',
+        answer: `The plan registry publishes waf-starter. Prices are INR. ${CATALOG_TAX_CARD_NOTE}. There is no free WAF tier.`,
       },
     ],
     primaryCta: { href: '/vaulthost/checkout/?plan=waf-starter', label: 'Start with WAF Starter' },
@@ -186,7 +188,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     features: [
       { title: 'Staff-recorded hostname', body: 'File a request on the signed-in account. A hostname appears only after staff record it.' },
       { title: 'Owning-session inventory', body: 'The recorded hostname is visible to the owning signed-in session. This desk stores no private keys.' },
-      { title: 'Paid onion-hosting-starter SKU', body: 'Checkout is INR plus GST and asks you to confirm beta scope. Staff hours are retainers.' },
+      { title: 'Paid onion-hosting-starter SKU', body: `Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. This plan asks you to confirm beta scope. Staff hours are retainers.` },
     ],
     steps: [
       { name: 'Start the privacy plan', text: 'Checkout onion-hosting-starter. Tax follows the buyer billing country. Confirm beta scope.' },
@@ -200,7 +202,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       },
       {
         question: 'Which onion plan can I buy?',
-        answer: 'The plan registry publishes onion-hosting-starter. Prices are INR plus GST. There is no free onion tier.',
+        answer: `The plan registry publishes onion-hosting-starter. Prices are INR. ${CATALOG_TAX_CARD_NOTE}. There is no free onion tier.`,
       },
     ],
     primaryCta: { href: '/vaulthost/checkout/?plan=onion-hosting-starter', label: 'Start with Onion Hosting Starter' },
@@ -271,14 +273,14 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     eyebrow: 'Partner API',
     headline: 'Reseller HTTP after staff authorize. Hashed keys, list prices, spend caps.',
     intro:
-      'Staff authorize an active reseller first. Authorized partners mint hashed read, provision, or billing keys. GET /api/v1/reseller returns this reseller’s snapshot. POST mutations require Idempotency-Key. order_create needs a linked existing portal user and uses plan-registry list prices plus GST.',
+      `Staff authorize an active reseller first. Authorized partners mint hashed read, provision, or billing keys. GET /api/v1/reseller returns this reseller’s snapshot. POST mutations require Idempotency-Key. order_create needs a linked existing portal user and uses plan-registry list prices. ${CATALOG_TAX_CARD_NOTE}.`,
     maturity: 'ga',
     honesty:
       'Buying reseller-hosting-starter writes a paid service row. It does not mint keys. Custom-domain merchant-of-record checkout, automatic bank payouts, and per-SKU wholesale price overrides are not published.',
     features: [
       { title: 'Hashed keys after staff authorize', body: 'Mint read, provision, or billing keys on /portal/reseller after staff authorize. The secret is shown once. The store keeps a hash and a prefix.' },
       { title: 'Idempotency-Key and spend caps', body: 'POST mutations require Idempotency-Key with 8 to 128 characters. order_create respects max_order_paise and daily_spend_cap_paise on the key.' },
-      { title: 'List-price orders', body: 'order_create uses plan-registry list prices plus GST. Default payment is customer checkout on VaultHost. use_credit works only when settlement_mode is wholesale_invoice.' },
+      { title: 'List-price orders', body: `order_create uses plan-registry list prices. ${CATALOG_TAX_CARD_NOTE}. Default payment is customer checkout on VaultHost. use_credit works only when settlement_mode is wholesale_invoice.` },
     ],
     steps: [
       { name: 'Get authorized', text: 'Apply at /partners. Staff authorize an active reseller on a registered portal user.' },
@@ -318,7 +320,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     features: [
       { title: 'Staff-scoped coverage', body: 'Support records which services are covered. Checkout does not start a daily snapshot job.' },
       { title: 'Restore through support', body: 'Open /portal/support with the service id. There is no portal restore calendar.' },
-      { title: 'Paid backup-daily SKU', body: 'Checkout is INR plus GST. Staff hours are retainers. Platform database dumps stay operator ops.' },
+      { title: 'Paid backup-daily SKU', body: `Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Staff hours are retainers. Platform database dumps stay operator ops.` },
     ],
     steps: [
       { name: 'Buy backup-daily', text: 'Checkout the registry SKU. Tax follows the buyer billing country.' },
@@ -332,7 +334,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
       },
       {
         question: 'Which backup plan can I buy?',
-        answer: 'The plan registry publishes backup-daily. Prices are INR plus GST. There is no free backup tier.',
+        answer: `The plan registry publishes backup-daily. Prices are INR. ${CATALOG_TAX_CARD_NOTE}. There is no free backup tier.`,
       },
     ],
     primaryCta: { href: '/vaulthost/checkout/?plan=backup-daily', label: 'Start with Daily Backup Retainer' },
@@ -346,7 +348,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     group: 'platform',
     title: 'Staff-hour retainers — registry SKUs and portal ledger',
     description:
-      'VaultHost retainers sell retainer-support-starter, retainer-support-pro, and retainer-devops. Checkout is INR plus GST on a monthly cycle. Remaining hours can appear on /portal/retainers after fulfillment. Staff burn hours. A 24/7 operations floor is not published.',
+      `VaultHost retainers sell retainer-support-starter, retainer-support-pro, and retainer-devops. Checkout is INR on a monthly cycle. ${CATALOG_TAX_CARD_NOTE}. Remaining hours can appear on /portal/retainers after fulfillment. Staff burn hours. A 24/7 operations floor is not published.`,
     keywords: [
       'VaultHost retainers',
       'retainer-support-starter',
@@ -389,7 +391,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     slug: 'services-hub',
     path: '/vaulthost/services',
     group: 'platform',
-    title: 'VaultHost services — shipped landings, INR+GST, inventory desks',
+    title: 'VaultHost services — shipped landings, INR checkout, inventory desks',
     description:
       'VaultHost services hub lists shipped landings grouped as compute and hosting, storage and data, developer inventory, network and security, account and partner desks, and staff hours. Prices, where shown, come from the plan registry. Cloud desks are tenant inventory until an adapter reports runtime. Deal rooms are signed-in notes. Retainers sell staff hours.',
     keywords: [
@@ -431,41 +433,41 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost',
     'VaultHost — premium India-first hosting and cloud desks',
-    'VaultHost home lists plan-registry SKUs, INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment, signed-in inventory desks, and local engineering support. Cloud desks are tenant inventory until an adapter reports runtime. No competitor undercut table, counted PoP fleet, or published serverless cold-start time.',
+    'VaultHost home lists plan-registry SKUs, INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment, signed-in inventory desks, and local engineering support. Cloud desks are tenant inventory until an adapter reports runtime. No competitor undercut table, counted PoP fleet, or published serverless cold-start time.',
     'platform',
     { keywords: ['VaultHost', 'managed hosting India', 'INR GST hosting', 'India VPS', 'data sovereignty hosting'] }
   ),
   seoExisting(
     '/vaulthost/vps',
-    'VPS catalog — INR+GST checkout, staff fulfillment',
+    'VPS catalog — INR checkout, staff fulfillment',
     'VaultHost VPS SKUs from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Portal service desk after credentials are recorded.',
     'compute',
     { keywords: ['VPS hosting India', 'VaultHost VPS', 'INR VPS checkout', 'managed VPS India', 'VPS portal credentials'] }
   ),
   seoExisting(
     '/vaulthost/shared',
-    'Shared hosting — catalog SKUs, INR+GST checkout',
+    'Shared hosting — catalog SKUs, INR checkout',
     'Shared hosting SKUs shared-starter, shared-business, and shared-pro from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Certificates are requested on a paid service. Mailboxes and daily backups are separate SKUs.',
     'compute',
     { keywords: ['shared hosting India', 'INR GST shared hosting', 'VaultHost shared hosting', 'managed shared hosting', 'shared hosting portal credentials'] }
   ),
   seoExisting(
     '/vaulthost/cloud',
-    'Cloud hub — signed-in inventory desks, INR+GST',
-    'VaultHost cloud hub lists shipped inventory desks for storage, databases, DNS, KV, workers, pages, queues, tunnels, containers, CDN policy, WAF policy, and AI Gateway. Registry SKUs, INR plus GST, signed-in portal paths, and adapter status on the desk. A counted PoP fleet and live global edge runtime are unpublished.',
+    'Cloud hub — signed-in inventory desks, INR checkout',
+    'VaultHost cloud hub lists shipped inventory desks for storage, databases, DNS, KV, workers, pages, queues, tunnels, containers, CDN policy, WAF policy, and AI Gateway. Registry SKUs, INR checkout, tax follows the buyer billing country, signed-in portal paths, and adapter status on the desk. A counted PoP fleet and live global edge runtime are unpublished.',
     'compute',
     { keywords: ['VaultHost cloud hub', 'INR GST cloud desks', 'India cloud inventory', 'VaultHost portal desks'] }
   ),
   seoExisting(
     '/vaulthost/dedicated',
-    'Dedicated Metal — catalog SKU, INR+GST checkout',
+    'Dedicated Metal — catalog SKU, INR checkout',
     'Dedicated Metal from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. No facility tour or dedicated network SLA.',
     'compute',
     { keywords: ['dedicated servers India', 'bare metal hosting', 'VaultHost dedicated', 'Dedicated Metal INR'] }
   ),
   seoExisting(
     '/vaulthost/wordpress',
-    'Managed WordPress — catalog SKU, INR+GST checkout',
+    'Managed WordPress — catalog SKU, INR checkout',
     'Managed WordPress SKU wordpress-managed from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Portal WordPress install after credentials. Catalog staging and backup bullets are labels until fulfillment records them.',
     'compute',
     { keywords: ['managed WordPress hosting India', 'WordPress hosting INR', 'VaultHost WordPress', 'WordPress portal credentials'] }
@@ -643,7 +645,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
       {
         question: 'Can I buy DDoS protection as a catalog SKU?',
         answer:
-          'No. The plan registry has no DDoS category. Hosting checkout is INR plus GST for a published plan. Incident follow-up is a support ticket.',
+          `No. The plan registry has no DDoS category. Hosting checkout is INR for a published plan. ${CATALOG_TAX_CARD_NOTE}. Incident follow-up is a support ticket.`,
       },
       {
         question: 'Does VaultHost publish a scrubbing capacity or mitigation time?',
@@ -747,7 +749,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
       },
     ],
     steps: [
-      { name: 'Checkout an AI Gateway plan', text: 'Starter and Pro live in the plan registry and bill in INR plus GST.' },
+      { name: 'Checkout an AI Gateway plan', text: `Starter and Pro live in the plan registry and bill in INR. ${CATALOG_TAX_CARD_NOTE}.` },
       { name: 'Open the AI desk', text: 'Sign in, mint a key, and store the secret immediately.' },
       { name: 'Wait for an operational probe', text: 'Copy a model id from the live list, then use the playground or the chat path.' },
     ],
@@ -811,7 +813,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     ],
     steps: [
       { name: 'Confirm there is no ops SKU', text: 'Do not check out an AI ops plan id that is not in the registry.' },
-      { name: 'Buy an AI Gateway plan', text: 'Starter and Pro live in the plan registry and bill in INR plus GST.' },
+      { name: 'Buy an AI Gateway plan', text: `Starter and Pro live in the plan registry and bill in INR. ${CATALOG_TAX_CARD_NOTE}.` },
       { name: 'Use dual-control and retainers', text: 'Irreversible ops stay on the Action Gateway. Hands-on work is a quoted retainer.' },
     ],
     faqs: [
@@ -902,7 +904,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/email',
-    'Email hosting — registry SKUs, INR+GST checkout',
+    'Email hosting — registry SKUs, INR checkout',
     'Email Starter and Email Business from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Mailboxes wait for credential delivery and the stored panel username. Catalog mailbox counts are labels. No live global mail fleet.',
     'platform',
     { keywords: ['business email hosting India', 'VaultHost email INR', 'email-starter email-business', 'mailbox after credentials'] }
@@ -944,15 +946,15 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/website-builder',
-    'Website Builder Starter — catalog SKU, INR+GST checkout',
+    'Website Builder Starter — catalog SKU, INR checkout',
     'Website Builder Starter from the plan registry. INR checkout. Tax follows the buyer billing country. Staff provision the site until the builder plane is GA. Catalog bullets are one published site, a template library, custom domain, SSL, and India support. No AI site generator or counted template catalog.',
     'platform',
     { keywords: ['website builder starter', 'VaultHost website builder', 'INR website builder India', 'website-builder-starter'] }
   ),
   seoExisting(
     '/vaulthost/pricing',
-    'Pricing — plan registry SKUs, INR+GST',
-    'VaultHost catalog prices from the plan registry. INR list prices, GST at checkout, India GA checkout ids, local engineering support, and staff fulfillment until a node adapter is assigned. No competitor price table.',
+    'Pricing — plan registry SKUs, INR checkout',
+    'VaultHost catalog prices from the plan registry. INR list prices, tax follows the buyer billing country at checkout, India GA checkout ids, local engineering support, and staff fulfillment until a node adapter is assigned. No competitor price table.',
     'platform',
     { keywords: ['VaultHost pricing', 'INR GST hosting India', 'plan registry SKUs', 'VPS price India'] }
   ),
@@ -970,7 +972,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/compare',
     'Compare VaultHost plans',
-    'Compare published VaultHost SKUs from the plan registry. INR plus GST, India GA checkout ids, local engineering support, and inventory desks versus live runtime. No competitor price table.',
+    'Compare published VaultHost SKUs from the plan registry. INR checkout, tax follows the buyer billing country, India GA checkout ids, local engineering support, and inventory desks versus live runtime. No competitor price table.',
     'platform',
     {
       keywords: [
@@ -1090,7 +1092,7 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/cybersecurity',
     'Cybersecurity hub — WAF policy, session IAM, and incident tickets',
-    'ELSxGlobal cybersecurity hub maps shipped desks: WAF policy inventory, portal session MFA and org IAM, incident tickets, and retainers. There is no pentest catalog SKU and no 24/7 SOC. Checkout is INR plus GST. Adapter status stays later.',
+    `ELSxGlobal cybersecurity hub maps shipped desks: WAF policy inventory, portal session MFA and org IAM, incident tickets, and retainers. There is no pentest catalog SKU and no 24/7 SOC. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Adapter status stays later.`,
     'enterprise',
     {
       keywords: ['cybersecurity desks India', 'WAF policy inventory', 'incident tickets', 'no 24/7 SOC'],
@@ -1100,7 +1102,7 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/cloud',
     'Cloud hub — hosting, inventory desks, tickets, and retainers',
-    'ELSxGlobal Cloud and DevOps hub maps shipped VaultHost hosting SKUs, managed-database inventory, storage with a 10 MB object cap, DNS inventory, WAF and CDN policy, container namespaces, Portal Support tickets, and staff retainers. Checkout is INR plus GST. A live global fleet is not claimed.',
+    `ELSxGlobal Cloud and DevOps hub maps shipped VaultHost hosting SKUs, managed-database inventory, storage with a 10 MB object cap, DNS inventory, WAF and CDN policy, container namespaces, Portal Support tickets, and staff retainers. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. A live global fleet is not claimed.`,
     'enterprise',
     {
       keywords: ['VaultHost cloud hub India', 'INR GST hosting inventory', 'managed database inventory', 'WAF CDN policy desks'],

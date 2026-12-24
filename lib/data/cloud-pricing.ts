@@ -411,7 +411,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
     productId: 'database',
     productName: 'Managed Databases',
     tagline: 'PostgreSQL and MySQL inventory on the account. Host details appear after assignment.',
-    billingNote: 'INR from the plan registry. GST extra. Creates need a paid plan on the same login.',
+    billingNote: 'INR from the plan registry. Tax follows buyer country at checkout. Creates need a paid plan on the same login.',
     vsCompetitors: [],
     tiers: [
       {
@@ -741,7 +741,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
     productId: 'dns',
     productName: 'VaultDNS',
     tagline: 'Authoritative zone inventory. Public resolution needs registrar delegation.',
-    billingNote: 'INR from the plan registry. GST extra. Public resolution still needs registrar delegation.',
+    billingNote: 'INR from the plan registry. Tax follows buyer country at checkout. Public resolution still needs registrar delegation.',
     vsCompetitors: [],
     tiers: [
       {

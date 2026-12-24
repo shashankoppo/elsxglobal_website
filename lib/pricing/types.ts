@@ -32,6 +32,4 @@ export interface PricingPlan {
   sortOrder: number;
 }
 
-export const GST_RATE = 0.18;
-export const GST_RATE_PERCENT = 18;
 export const SETTLEMENT_CURRENCY: Currency = 'INR';

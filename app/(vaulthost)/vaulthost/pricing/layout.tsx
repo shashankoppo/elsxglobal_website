@@ -5,7 +5,7 @@ import { JsonLd } from '@/components/seo/JsonLd';
 export const metadata: Metadata = buildMetadata({
   title: 'Pricing — Plan registry SKUs, INR + GST',
   description:
-    'VaultHost catalog prices from the plan registry. INR list prices, GST at checkout, local engineering support, and data sovereignty. Staff fulfillment until a node adapter is assigned.',
+    'VaultHost catalog prices from the plan registry. INR list prices, tax at checkout follows the buyer billing country, local engineering support, and data sovereignty. Staff fulfillment until a node adapter is assigned.',
   path: '/vaulthost/pricing',
   keywords: [
     'VaultHost pricing',
@@ -20,12 +20,12 @@ const FAQ = [
   {
     question: 'How is VaultHost pricing structured?',
     answer:
-      'This page lists active paid SKUs from the plan registry. List prices are INR. GST is applied at checkout on the India billing profile. Most SKUs sell monthly and annual cycles. Domain rows are one-year registrations.',
+      'This page lists active paid SKUs from the plan registry. List prices are INR. Tax at checkout follows the buyer billing country. India buyers use the India GST profile. Non-India buyers are export of services at 0% GST. Missing billing country uses the checkout default IN. Most SKUs sell monthly and annual cycles. Domain rows are one-year registrations.',
   },
   {
     question: 'Are VaultHost prices inclusive of GST?',
     answer:
-      'List prices are shown in INR. GST is applied at checkout as required for Indian billing. Export services use the export tax profile and still settle in INR.',
+      'List prices are shown in INR. India GST applies on the India billing profile. Non-India buyers are export of services at 0% GST and still settle in INR. Foreign VAT remittance is not shipped.',
   },
   {
     question: 'Is VaultHost a budget host?',
@@ -63,7 +63,7 @@ export default function VaultHostPricingLayout({ children }: { children: React.R
           buildServiceJsonLd({
             name: 'VaultHost plan catalog',
             description:
-              'Plan-registry SKUs with INR list prices, GST at checkout, local engineering support, and staff fulfillment until a node adapter is assigned.',
+              'Plan-registry SKUs with INR list prices, buyer-country tax at checkout, local engineering support, and staff fulfillment until a node adapter is assigned.',
             path: '/vaulthost/pricing',
             category: 'Web Hosting',
           }),

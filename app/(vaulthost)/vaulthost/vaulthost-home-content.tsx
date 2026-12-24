@@ -17,7 +17,13 @@ import {
 } from 'lucide-react';
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
-import { TAX_PROFILES } from '@/lib/billing/taxProfiles';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+  exportCatalogGstLabel,
+  indiaCatalogGstLabel,
+} from '@/lib/billing/catalogTaxPresentation';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import { listOffices } from '@/lib/locations/registry';
 import {
@@ -30,7 +36,8 @@ import {
 
 const GA_REGIONS = listGaDeployRegions();
 const OFFICES = listOffices();
-const GST_LABEL = TAX_PROFILES.IN_B2C.label;
+const INDIA_GST_LABEL = indiaCatalogGstLabel();
+const EXPORT_GST_LABEL = exportCatalogGstLabel();
 const UPTIME_CLAIM = getClaim('uptime_sla');
 const EDGE_CLAIM = getClaim('edge_locations');
 const VPS_PLANS = getActivePlans('vps')
@@ -193,7 +200,7 @@ const CHECKOUT_STEPS = [
   },
   {
     label: '3. Pay in INR plus GST',
-    detail: `List prices on this page are INR. ${GST_LABEL} is applied on the India billing profile. PCI-DSS compliant payment processing is via Razorpay. An unpaid order does not create a reachable service.`,
+    detail: `List prices on this page are INR. ${INDIA_GST_LABEL} is applied on the India billing profile. ${EXPORT_GST_LABEL} applies to non-India buyers. Missing billing country uses the checkout default IN. PCI-DSS compliant payment processing is via Razorpay. An unpaid order does not create a reachable service.`,
   },
   {
     label: '4. Wait for staff fulfillment',
@@ -311,7 +318,7 @@ export default function VaultHostHomeContent() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 text-center">
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">{GST_LABEL} at checkout</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
@@ -372,9 +379,8 @@ export default function VaultHostHomeContent() {
                 <IndianRupee className="w-8 h-8 text-signal mb-4" />
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">INR plus GST</h3>
                 <p className="text-text-secondary-v4">
-                  Prices are stored as paise in the plan registry and shown here in rupees. Checkout
-                  adds GST for India B2C and India B2B. An Indian GSTIN is optional for B2B invoices.
-                  Export profiles settle in INR. PCI-DSS compliant payment processing is via Razorpay.
+                  Prices are stored as paise in the plan registry and shown here in rupees. {CATALOG_TAX_NOTE}{' '}
+                  An Indian GSTIN is optional for B2B invoices. PCI-DSS compliant payment processing is via Razorpay.
                 </p>
               </PanelCard>
             </ScrollReveal>
@@ -433,7 +439,7 @@ export default function VaultHostHomeContent() {
               Hosting families you can order
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Entry list prices come from the plan registry. GST is extra at checkout. Family
+              Entry list prices come from the plan registry. {CATALOG_TAX_CARD_NOTE}. Family
               landings describe fulfillment. The pricing catalog lists every active paid SKU
               {paidCatalogCount > 0 ? ` (${paidCatalogCount} paid plans in this environment)` : ''}.
             </p>
@@ -455,7 +461,7 @@ export default function VaultHostHomeContent() {
                     <p className="text-sm text-text-secondary-v4 leading-relaxed flex-1">{family.runtime}</p>
                     {entry ? (
                       <p className="mt-3 text-xs text-text-muted-v4 font-mono">
-                        entry plan {entry.id} · GST extra
+                        entry plan {entry.id} · {CATALOG_TAX_CARD_NOTE}
                       </p>
                     ) : null}
                     <span className="mt-4 inline-flex items-center gap-1 text-sm text-signal">
@@ -511,7 +517,7 @@ export default function VaultHostHomeContent() {
                         {paiseToRupees(plan.price_monthly_paise)}
                         <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                       </div>
-                      <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                      <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                     </div>
                     <div>
                       <div className="text-xl font-semibold text-text-primary-v4">
@@ -565,7 +571,7 @@ export default function VaultHostHomeContent() {
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
               Cloud SKUs sell account inventory. Runtime appears when an adapter reports it. Entry
-              prices below are registry list prices for the matching starter SKU. GST is extra.
+              prices below are registry list prices for the matching starter SKU. {CATALOG_TAX_CARD_NOTE}.
             </p>
           </ScrollReveal>
           <div className="overflow-x-auto rounded-2xl border border-hairline bg-ink">

@@ -14,7 +14,11 @@ import {
 } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
 import { getClaim, renderClaimValue } from '@/lib/claims';
-import { TAX_PROFILES } from '@/lib/billing/taxProfiles';
+import {
+  CATALOG_TAX_STAT_LABEL,
+  exportCatalogGstLabel,
+  indiaCatalogGstLabel,
+} from '@/lib/billing/catalogTaxPresentation';
 import { DEPLOY_REGIONS } from '@/lib/international/deploy-regions';
 import { listOffices } from '@/lib/locations/registry';
 import {
@@ -261,7 +265,7 @@ export default function ComparePage() {
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
               <div className="text-xs sm:text-sm text-text-muted-v4">
-                {TAX_PROFILES.IN_B2C.label} at checkout
+                {CATALOG_TAX_STAT_LABEL}
               </div>
             </div>
             <div>
@@ -323,7 +327,8 @@ export default function ComparePage() {
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">INR plus GST</h3>
                 <p className="text-text-secondary-v4 text-sm leading-relaxed">
                   List prices are registry paise converted to rupees. India B2C and B2B use{' '}
-                  {TAX_PROFILES.IN_B2C.label}. Export services use {TAX_PROFILES.EXPORT_SERVICES.label}.
+                  {indiaCatalogGstLabel()}. Export services use {exportCatalogGstLabel()}.
+                  Missing billing country uses the checkout default IN. Settlement stays INR.
                   PCI-DSS compliant payment processing is via Razorpay.
                 </p>
               </PanelCard>
@@ -361,8 +366,8 @@ export default function ComparePage() {
               Hosting families you can order
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Starting prices are the lowest active monthly SKU in that family. GST is extra
-              on the India profiles. Default fulfillment is staff-managed until a node adapter
+              Starting prices are the lowest active monthly SKU in that family. Tax at checkout
+              follows the buyer billing country. Default fulfillment is staff-managed until a node adapter
               is live.
             </p>
           </ScrollReveal>

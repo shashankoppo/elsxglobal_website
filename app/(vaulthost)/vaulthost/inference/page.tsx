@@ -231,7 +231,7 @@ export default function InferencePage() {
                 Checkout {STARTER?.name ?? 'AI Gateway Starter'}
                 {STARTER ? ` at ${paiseToRupees(STARTER.price_monthly_paise)}/mo` : ''} or{' '}
                 {PRO?.name ?? 'AI Gateway Pro'}
-                {PRO ? ` at ${paiseToRupees(PRO.price_monthly_paise)}/mo` : ''} in INR. GST is extra.
+                {PRO ? ` at ${paiseToRupees(PRO.price_monthly_paise)}/mo` : ''} in INR. Tax follows buyer country at checkout.
                 Both SKUs are beta in the plan registry.
               </li>
               <li>Open the portal AI desk and mint a key. Store the secret immediately.</li>
@@ -293,7 +293,7 @@ export default function InferencePage() {
         productId="ai-gateway"
         hideComparison
         title="AI Gateway plans in INR"
-        subtitle="These registry SKUs sell the account AI desk. There is no separate inference plan. Completions still require a successful gateway probe. GST extra."
+        subtitle="These registry SKUs sell the account AI desk. There is no separate inference plan. Completions still require a successful gateway probe. Tax follows buyer country at checkout."
       />
     </div>
   );

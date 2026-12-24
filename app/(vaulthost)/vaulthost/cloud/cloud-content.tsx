@@ -14,7 +14,13 @@ import {
 } from 'lucide-react';
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
-import { TAX_PROFILES } from '@/lib/billing/taxProfiles';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+  exportCatalogGstLabel,
+  indiaCatalogGstLabel,
+} from '@/lib/billing/catalogTaxPresentation';
 import { MAX_AI_KEYS } from '@/lib/ai/gatewayDesk';
 import { MAX_CACHE_TTL, MAX_POLICY_ROWS as MAX_CDN_POLICIES, MIN_CACHE_TTL } from '@/lib/cdn/inventory';
 import { MAX_WORKLOAD_ROWS } from '@/lib/containers/inventory';
@@ -38,7 +44,8 @@ import {
   type PlanDefinition,
 } from '@/lib/platform/plan-registry';
 
-const GST_LABEL = TAX_PROFILES.IN_B2C.label;
+const INDIA_GST_LABEL = indiaCatalogGstLabel();
+const EXPORT_GST_LABEL = exportCatalogGstLabel();
 const UPTIME_CLAIM = getClaim('uptime_sla');
 const EDGE_CLAIM = getClaim('edge_locations');
 const MAX_OBJECT_MB = Math.round(MAX_OBJECT_BYTES / (1024 * 1024));
@@ -182,11 +189,11 @@ const CHECKOUT_STEPS = [
   {
     label: '1. Pick a registry cloud-desk SKU',
     detail:
-      'Checkout accepts plan ids from the plan registry. Each desk below lists its entry SKU and monthly rupee price. GST is extra at checkout. A number that is absent from the registry is not a VaultHost price.',
+      'Checkout accepts plan ids from the plan registry. Each desk below lists its entry SKU and monthly rupee price. Tax at checkout follows the buyer billing country. A number that is absent from the registry is not a VaultHost price.',
   },
   {
     label: '2. Pay in INR plus GST',
-    detail: `List prices on this page are INR. ${GST_LABEL} is applied on the India billing profile. PCI-DSS compliant payment processing is via Razorpay. An unpaid order does not open the desk.`,
+    detail: `List prices on this page are INR. ${INDIA_GST_LABEL} is applied on the India billing profile. ${EXPORT_GST_LABEL} applies to non-India buyers. Missing billing country uses the checkout default IN. PCI-DSS compliant payment processing is via Razorpay. An unpaid order does not open the desk.`,
   },
   {
     label: '3. Open the signed-in portal desk',
@@ -276,7 +283,7 @@ export default function CloudContent() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 text-center">
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">{GST_LABEL} at checkout</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
@@ -333,9 +340,8 @@ export default function CloudContent() {
               <IndianRupee className="w-8 h-8 text-signal mb-4" />
               <h3 className="text-xl font-medium text-text-primary-v4 mb-2">INR plus GST</h3>
               <p className="text-text-secondary-v4">
-                Prices are stored as paise in the plan registry and shown here in rupees. Checkout
-                adds GST for India B2C and India B2B. An Indian GSTIN is optional for B2B invoices.
-                PCI-DSS compliant payment processing is via Razorpay.
+                Prices are stored as paise in the plan registry and shown here in rupees. {CATALOG_TAX_NOTE}{' '}
+                An Indian GSTIN is optional for B2B invoices. PCI-DSS compliant payment processing is via Razorpay.
               </p>
             </PanelCard>
             <PanelCard className="v4-panel h-full flex flex-col p-6">
@@ -407,7 +413,7 @@ export default function CloudContent() {
               Shipped cloud desks
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Entry list prices come from the plan registry. GST is extra at checkout. Family
+              Entry list prices come from the plan registry. {CATALOG_TAX_CARD_NOTE}. Family
               landings describe each desk. Portal paths require a signed-in session.
             </p>
           </ScrollReveal>
@@ -429,7 +435,7 @@ export default function CloudContent() {
                   {entry ? (
                     <p className="text-xs text-text-muted-v4 font-mono mb-3">
                       entry plan {entry.id}
-                      {entry.maturity ? ` · ${entry.maturity}` : ''} · GST extra
+                      {entry.maturity ? ` · ${entry.maturity}` : ''} · {CATALOG_TAX_CARD_NOTE}
                     </p>
                   ) : (
                     <p className="text-xs text-text-muted-v4 mb-3">

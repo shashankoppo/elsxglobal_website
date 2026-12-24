@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Cpu, Database, HardDrive, ArrowRight, Activity } from 'lucide-react';
 import Link from 'next/link';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { calculateCustomComputeMonthly } from '@/lib/billing/pricingMath';
 
 export function CloudCalculator() {
@@ -28,8 +29,8 @@ export function CloudCalculator() {
         </h2>
         <p className="text-muted-foreground text-sm max-w-xl mx-auto">
           This estimator prices a custom vCPU, RAM, and storage request with the published monthly
-          formula: ₹1,488 per vCPU, ₹211 per GB RAM, and ₹6.70 per GB storage. GST is extra at
-          checkout. Named hardware is a sales quote. Catalog VPS sizes stay on the VPS family tab.
+          formula: ₹1,488 per vCPU, ₹211 per GB RAM, and ₹6.70 per GB storage. {CATALOG_TAX_CARD_NOTE}.
+          Named hardware is a sales quote. Catalog VPS sizes stay on the VPS family tab.
         </p>
       </div>
 
@@ -107,7 +108,7 @@ export function CloudCalculator() {
             <div className="flex items-center justify-between mb-4">
               <span className="text-sm font-medium text-muted-foreground">Monthly estimate</span>
               <span className="px-2.5 py-1 rounded-full bg-signal/10 text-signal text-xs font-bold border border-signal/20">
-                GST extra
+                {CATALOG_TAX_CARD_NOTE}
               </span>
             </div>
 

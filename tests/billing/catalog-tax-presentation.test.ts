@@ -1,0 +1,119 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+  CHECKOUT_DEFAULT_COUNTRY,
+  catalogPriceWithBuyerTaxPaise,
+  exportCatalogGstLabel,
+  indiaCatalogGstLabel,
+  presentCatalogTax,
+} from '@/lib/billing/catalogTaxPresentation';
+import { presentCheckoutTax } from '@/lib/billing/checkoutTaxPresentation';
+import { getPriceWithGST } from '@/lib/pricing/registry';
+import { getPlan } from '@/lib/platform/plan-registry';
+import { TAX_PROFILES } from '@/lib/billing/taxProfiles';
+
+const CATALOG_SOURCES = [
+  'lib/billing/catalogTaxPresentation.ts',
+  'lib/pricing/types.ts',
+  'lib/pricing/registry.ts',
+  'lib/hosting-types.ts',
+  'app/(vaulthost)/vaulthost/pricing/page.tsx',
+  'app/(vaulthost)/vaulthost/pricing/pricing-client.tsx',
+  'app/(vaulthost)/vaulthost/pricing/layout.tsx',
+  'app/(vaulthost)/vaulthost/compare/page.tsx',
+  'app/(vaulthost)/vaulthost/vaulthost-home-content.tsx',
+  'app/(vaulthost)/vaulthost/cloud/cloud-content.tsx',
+  'components/hosting/cloud-calculator.tsx',
+  'components/hosting/ProductPricingSection.tsx',
+].map((rel) => resolve(process.cwd(), rel));
+
+function read(rel: string): string {
+  return readFileSync(resolve(process.cwd(), rel), 'utf8');
+}
+
+describe('catalog GST_RATE honesty', () => {
+  it('keeps catalog list prices on registry paise and applies India GST only on the India profile', () => {
+    const plan = getPlan('vps-standard');
+    expect(plan).toBeTruthy();
+    const listPaise = Number(plan!.price_monthly_paise);
+    const india = presentCatalogTax({ billingCountry: 'IN' });
+    const checkoutIndia = presentCheckoutTax({ billingCountry: 'IN' });
+
+    expect(india.taxProfileId).toBe(checkoutIndia.taxProfileId);
+    expect(india.taxRate).toBe(TAX_PROFILES.IN_B2C.rate);
+    expect(india.taxRate).toBe(0.18);
+    expect(catalogPriceWithBuyerTaxPaise(listPaise, 'IN')).toBe(
+      Math.round(listPaise * (1 + india.taxRate))
+    );
+    expect(getPriceWithGST(listPaise, 'IN')).toBe(catalogPriceWithBuyerTaxPaise(listPaise, 'IN'));
+    expect(indiaCatalogGstLabel()).toBe(TAX_PROFILES.IN_B2C.label);
+    expect(indiaCatalogGstLabel()).toMatch(/India B2C/);
+  });
+
+  it('quotes export 0% GST for a non-India buyer on the same registry list price', () => {
+    const plan = getPlan('vps-standard');
+    expect(plan).toBeTruthy();
+    const listPaise = Number(plan!.price_monthly_paise);
+    const uae = presentCatalogTax({ billingCountry: 'AE' });
+    const checkoutExport = presentCheckoutTax({ billingCountry: 'AE' });
+
+    expect(uae.taxProfileId).toBe(checkoutExport.taxProfileId);
+    expect(uae.taxProfileId).toBe('EXPORT_SERVICES');
+    expect(uae.taxRate).toBe(0);
+    expect(catalogPriceWithBuyerTaxPaise(listPaise, 'AE')).toBe(listPaise);
+    expect(getPriceWithGST(listPaise, 'AE')).toBe(listPaise);
+    expect(exportCatalogGstLabel()).toBe(TAX_PROFILES.EXPORT_SERVICES.label);
+    expect(uae.invoiceNote).toMatch(/0% GST/);
+    expect(uae.invoiceNote).toMatch(/Not foreign VAT remittance/);
+    expect(uae.settlementCurrency).toBe('INR');
+  });
+
+  it('defaults a missing buyer country to the documented checkout default IN', () => {
+    const missing = presentCatalogTax({});
+    const india = presentCatalogTax({ billingCountry: 'IN' });
+    const plan = getPlan('vps-standard');
+    const listPaise = Number(plan!.price_monthly_paise);
+
+    expect(CHECKOUT_DEFAULT_COUNTRY).toBe('IN');
+    expect(missing.billingCountry).toBe('IN');
+    expect(missing.taxProfileId).toBe(india.taxProfileId);
+    expect(missing.taxRate).toBe(india.taxRate);
+    expect(getPriceWithGST(listPaise)).toBe(getPriceWithGST(listPaise, 'IN'));
+  });
+
+  it('does not quote India 18% GST as the catalog tax for every buyer', () => {
+    const blob = CATALOG_SOURCES.map((file) => readFileSync(file, 'utf8')).join('\n');
+    expect(CATALOG_TAX_STAT_LABEL).toBe('Tax follows buyer country');
+    expect(CATALOG_TAX_CARD_NOTE).toMatch(/buyer country/i);
+    expect(CATALOG_TAX_NOTE).toMatch(/Non-India buyers are export of services at 0% GST/);
+    expect(CATALOG_TAX_NOTE).toMatch(/checkout default IN/);
+    expect(CATALOG_TAX_NOTE).toMatch(/Settlement stays INR/);
+    expect(blob).not.toMatch(/GST_RATE/);
+    expect(blob).not.toMatch(/GST_RATE_PERCENT/);
+    expect(blob).not.toMatch(/India B2C \(GST 18%\) at checkout/);
+    expect(read('app/(vaulthost)/vaulthost/pricing/page.tsx')).toMatch(/CATALOG_TAX_STAT_LABEL/);
+    expect(read('app/(vaulthost)/vaulthost/compare/page.tsx')).toMatch(/CATALOG_TAX_STAT_LABEL/);
+    expect(read('app/(vaulthost)/vaulthost/vaulthost-home-content.tsx')).toMatch(/CATALOG_TAX_STAT_LABEL/);
+    expect(read('app/(vaulthost)/vaulthost/cloud/cloud-content.tsx')).toMatch(/CATALOG_TAX_STAT_LABEL/);
+    expect(read('app/(vaulthost)/vaulthost/pricing/pricing-client.tsx')).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(read('components/hosting/cloud-calculator.tsx')).toMatch(/CATALOG_TAX_CARD_NOTE/);
+  });
+
+  it('keeps catalog tax presentation off next/headers and lib/supabase/server', () => {
+    const helper = read('lib/billing/catalogTaxPresentation.ts');
+    const client = read('app/(vaulthost)/vaulthost/pricing/pricing-client.tsx');
+    const calculator = read('components/hosting/cloud-calculator.tsx');
+    const section = read('components/hosting/ProductPricingSection.tsx');
+    expect(helper).toMatch(/presentCheckoutTax/);
+    expect(helper).not.toMatch(/next\/headers/);
+    expect(helper).not.toMatch(/lib\/supabase\/server/);
+    expect(client).not.toMatch(/next\/headers/);
+    expect(client).not.toMatch(/lib\/supabase\/server/);
+    expect(calculator).not.toMatch(/next\/headers/);
+    expect(section).not.toMatch(/next\/headers/);
+  });
+});

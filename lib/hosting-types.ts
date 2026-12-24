@@ -238,4 +238,3 @@ export const TIER_PATHS: Record<HostingTier, string> = {
   ssl: '/vaulthost/ssl',
 };
 
-export const GST_RATE = 0.18;

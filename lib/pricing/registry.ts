@@ -3,8 +3,8 @@ import {
   SEMI_ANNUAL_DISCOUNT,
   isFixedAnnualProductTier,
 } from '@/lib/billing/pricingMath';
+import { catalogPriceWithBuyerTaxPaise } from '@/lib/billing/catalogTaxPresentation';
 import {
-  GST_RATE,
   type BillingCycle,
   type PricingPlan,
 } from './types';
@@ -397,12 +397,13 @@ export function formatPrice(paise: number): string {
   })}`;
 }
 
-/** Returns integer paise including 18% GST (`GST_RATE`). */
-export function getPriceWithGST(paise: number): number {
-  if (!Number.isFinite(paise) || paise <= 0) {
-    return 0;
-  }
-  return Math.round(paise * (1 + GST_RATE));
+/**
+ * Returns integer paise including the buyer-country tax profile.
+ * Missing country uses the checkout default IN. Non-India buyers are export 0% GST.
+ * Catalog list prices stay registry INR paise.
+ */
+export function getPriceWithGST(paise: number, billingCountry?: string | null): number {
+  return catalogPriceWithBuyerTaxPaise(paise, billingCountry);
 }
 
 /** Returns all plans for a given product key sorted by `sortOrder`. */

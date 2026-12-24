@@ -11,7 +11,12 @@ import {
   Shield,
 } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
-import { TAX_PROFILES } from '@/lib/billing/taxProfiles';
+import {
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+  exportCatalogGstLabel,
+  indiaCatalogGstLabel,
+} from '@/lib/billing/catalogTaxPresentation';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import {
   getActivePlans,
@@ -25,7 +30,8 @@ import {
 } from './pricing-client';
 
 const GA_REGIONS = listGaDeployRegions();
-const GST_LABEL = TAX_PROFILES.IN_B2C.label;
+const INDIA_GST_LABEL = indiaCatalogGstLabel();
+const EXPORT_GST_LABEL = exportCatalogGstLabel();
 
 const FAMILIES: PricingFamily[] = [
   {
@@ -136,7 +142,7 @@ const CHECKOUT_STEPS = [
   },
   {
     label: '3. Pay in INR plus GST',
-    detail: `List prices on this page are INR. ${GST_LABEL} is applied on the India billing profile. Export services use the export tax profile. PCI-DSS compliant payment processing is via Razorpay. UPI and bank transfer stay available when checkout shows them.`,
+    detail: `List prices on this page are INR. ${INDIA_GST_LABEL} is applied on the India billing profile. ${EXPORT_GST_LABEL} applies to non-India buyers. Missing billing country uses the checkout default IN. PCI-DSS compliant payment processing is via Razorpay. UPI and bank transfer stay available when checkout shows them.`,
   },
   {
     label: '4. Wait for fulfillment',
@@ -188,7 +194,7 @@ export default function PricingPage({
             <span className="text-signal">INR invoices, local engineering support.</span>
           </>
         }
-        description="VaultHost is premium India-first hosting and cloud desks. This catalog lists plan-registry prices in INR. GST is added at checkout. Lead reasons are data sovereignty, INR plus GST billing, and local engineering support. After payment, staff fulfill the order until a node adapter is assigned."
+        description="VaultHost is premium India-first hosting and cloud desks. This catalog lists plan-registry prices in INR. Tax at checkout follows the buyer billing country. Lead reasons are data sovereignty, INR plus GST billing, and local engineering support. After payment, staff fulfill the order until a node adapter is assigned."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -223,7 +229,7 @@ export default function PricingPage({
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">{GST_LABEL} at checkout</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
@@ -253,9 +259,8 @@ export default function PricingPage({
               <IndianRupee className="w-8 h-8 text-signal mb-4" />
               <h3 className="text-xl font-medium text-text-primary-v4 mb-2">INR plus GST</h3>
               <p className="text-text-secondary-v4">
-                Prices are stored as paise in the plan registry and shown here in rupees. Checkout
-                adds GST for India B2C and India B2B. An Indian GSTIN is optional for B2B invoices.
-                Export profiles settle in INR.
+                Prices are stored as paise in the plan registry and shown here in rupees. {CATALOG_TAX_NOTE}{' '}
+                An Indian GSTIN is optional for B2B invoices.
               </p>
             </PanelCard>
             <PanelCard className="v4-panel h-full flex flex-col p-6">

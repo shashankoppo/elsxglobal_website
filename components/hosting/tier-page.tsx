@@ -163,7 +163,7 @@ export function TierPageClient({ tier, tierName }: { tier: string; tierName: str
           })}
         </div>
         <p className="text-xs text-text-muted-v4">
-          {plans.length} plans available · Transparent INR billing · GST extra
+          {plans.length} plans available · Transparent INR billing · Tax follows buyer country at checkout
         </p>
       </div>
 

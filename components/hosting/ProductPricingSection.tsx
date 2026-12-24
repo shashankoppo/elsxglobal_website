@@ -10,6 +10,7 @@ import {
   calculateHourlyRate,
   getAnnualPricing,
 } from '@/lib/billing/pricingMath';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { getPlan } from '@/lib/platform/plan-registry';
 import { inrToIndicativeLabel } from '@/lib/billing/fxRates';
 
@@ -25,7 +26,7 @@ interface ProductPricingSectionProps {
 export function ProductPricingSection({
   productId,
   title = 'Simple, Transparent Pricing',
-  subtitle = 'Transparent INR Pricing · GST extra · Pay As You Go or 1 / 6 / 12-Month Cycles',
+  subtitle = `Transparent INR Pricing · ${CATALOG_TAX_CARD_NOTE} · Pay As You Go or 1 / 6 / 12-Month Cycles`,
   hideComparison = false,
 }: ProductPricingSectionProps) {
   const [billingCycle, setBillingCycle] = useState<CanonicalBillingCycle>('monthly');
@@ -109,7 +110,7 @@ export function ProductPricingSection({
                 suffix = '/mo';
                 cycleNote = `₹${annualTotal.toLocaleString('en-IN')} billed annually (2 months free)`;
               } else {
-                cycleNote = 'Standard 1-month rate · GST extra';
+                cycleNote = `Standard 1-month rate · ${CATALOG_TAX_CARD_NOTE}`;
               }
             }
 
@@ -201,7 +202,7 @@ export function ProductPricingSection({
                       ₹{product.tiers[1].monthlyPrice.toLocaleString('en-IN')}/mo
                     </td>
                     <td className="py-3 px-5 text-text-secondary-v4">
-                      Predictable INR billing · GST extra
+                      Predictable INR billing · {CATALOG_TAX_CARD_NOTE}
                     </td>
                   </tr>
                 )}

@@ -193,7 +193,7 @@ export function AddonPage({ data }: { data: { title: string; eyebrow: string; he
       <section className="relative py-16">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
           <h2 className="text-2xl font-semibold tracking-tight mb-4 text-text-primary-v4">Buy {data.title} from the plan registry</h2>
-          <p className="text-text-secondary-v4 mb-8">Checkout uses registry prices in INR. GST is extra. If this product has no catalog SKU, sales will scope it instead of quoting a page price.</p>
+          <p className="text-text-secondary-v4 mb-8">Checkout uses registry prices in INR. Tax follows buyer country at checkout. If this product has no catalog SKU, sales will scope it instead of quoting a page price.</p>
           <a href="/vaulthost/pricing/" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium">
             View pricing <ArrowRight className="h-4 w-4" />
           </a>

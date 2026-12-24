@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
 import { CloudCalculator } from '@/components/hosting/cloud-calculator';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { paiseToRupees, type BillingCycle, type PlanCategory, type PlanMaturity } from '@/lib/platform/plan-registry';
 
 export type PricingPlanRow = {
@@ -120,7 +121,7 @@ function displayPrice(plan: PricingPlanRow, cycle: CatalogCycle): {
     return {
       amountPaise: plan.price_annual_paise || plan.price_monthly_paise,
       suffix: '/yr',
-      note: 'One-year registration from the plan registry. GST extra at checkout.',
+      note: `One-year registration from the plan registry. ${CATALOG_TAX_CARD_NOTE}.`,
       checkoutBilling: 'annual',
     };
   }
@@ -128,7 +129,7 @@ function displayPrice(plan: PricingPlanRow, cycle: CatalogCycle): {
     return {
       amountPaise: plan.price_annual_paise,
       suffix: '/mo',
-      note: `Billed ${paiseToRupees(plan.price_annual_paise * 12)} for 12 months. GST extra.`,
+      note: `Billed ${paiseToRupees(plan.price_annual_paise * 12)} for 12 months. ${CATALOG_TAX_CARD_NOTE}.`,
       checkoutBilling: 'annual',
     };
   }
@@ -144,8 +145,8 @@ function displayPrice(plan: PricingPlanRow, cycle: CatalogCycle): {
     amountPaise: plan.price_monthly_paise,
     suffix: '/mo',
     note: cycles.includes('annual')
-      ? 'Monthly cycle, GST extra at checkout.'
-      : 'Monthly cycle only on this SKU. GST extra at checkout.',
+      ? `Monthly cycle. ${CATALOG_TAX_CARD_NOTE}.`
+      : `Monthly cycle only on this SKU. ${CATALOG_TAX_CARD_NOTE}.`,
     checkoutBilling: 'monthly',
   };
 }

@@ -322,6 +322,20 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'vectorize-no-vector-sku',
+    problem: 'A public Vectorize page used to promise a production vector database, invented latency, a counted vector ceiling, an index algorithm, retrieval pipelines, visual search, and invented SKU prices. The shipped path is AI Gateway chat keys and managed-database inventory.',
+    steps: [
+      'Confirm there is no Vectorize plan id in the registry. Do not check out a vector SKU that is not published.',
+      'If you need chat completions, buy plan id ai-gateway-starter or ai-gateway-pro. Open /portal/cloud/ai, mint a key, and copy the secret once. Completions stay closed until the live probe succeeds.',
+      'Public chat is POST /api/v1/ai/chat/completions with that key. Keys use the chat scope. There is no public embeddings path and no public vector query path.',
+      'If you need a database record, buy plan id db-starter, db-pro, or db-enterprise and open /portal/cloud/database. Choose PostgreSQL 17 or MySQL 8. Host and connection fields appear only after a host is recorded.',
+      'Do not send SQL from that desk. The query runner returns 501. A database inventory row is not a vector index.',
+      'There is no /portal/cloud/vectorize desk, no upsert API, and no published search hostname.',
+      'If a paid service has a problem, open Portal → Support with the service id.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not open a Vectorize desk.',
+    ],
+  },
+  {
     slug: 'open-ai-gateway-desk',
     problem: 'A public AI Pipelines page used to promise a visual builder. The shipped path is the AI Gateway desk: keys, a live probe, and a playground that stays closed until that probe succeeds.',
     steps: [
@@ -619,8 +633,13 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
   },
   {
     slug: 'vector-search-vaultvectorize',
-    problem: 'A vector index is not a self-serve product.',
-    steps: NOT_SELF_SERVE('Vector search'),
+    problem: 'A vector index is not a self-serve product. There is no Vectorize SKU and no signed-in vector desk.',
+    steps: [
+      'Confirm there is no Vectorize plan id. Do not check out a vector SKU that is not published.',
+      'Use the guide “Vectorize maps to AI Gateway chat and managed-db inventory. There is no vector SKU”.',
+      'AI Gateway chat keys and managed-database inventory are the adjacent shipped paths. Neither path stores or queries vectors.',
+      'If you need staff help, open a support ticket or ask sales about a retainer. Do not follow an index procedure from this title.',
+    ],
   },
   {
     slug: 'r2-object-lifecycle-tiering',

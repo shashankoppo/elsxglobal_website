@@ -91,7 +91,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Object Storage', href: '/vaulthost/storage', desc: 'S3-compatible namespaces', icon: HardDrive },
         { label: 'KV Store', href: '/vaulthost/kv', desc: 'Key-value for apps', icon: Database },
         { label: 'Database SQL', href: '/vaulthost/database', desc: 'Connection fields and query status', icon: Database },
-        { label: 'Vector DB', href: '/vaulthost/vectorize', desc: 'AI embeddings', icon: Brain },
+        { label: 'Vectorize', href: '/vaulthost/vectorize', desc: 'No vector SKU; AI Gateway and DB inventory', icon: Brain },
         { label: 'Queues', href: '/vaulthost/queues', desc: 'Message queue', icon: Layers },
         { label: 'Managed DB', href: '/vaulthost/managed-databases', desc: 'Postgres and MySQL inventory', icon: Database },
       ],

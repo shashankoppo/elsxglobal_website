@@ -25,6 +25,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
   'app/(vaulthost)/vaulthost/load-balancer/page.tsx',
   'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
+  'app/(vaulthost)/vaulthost/vectorize/page.tsx',
   'app/(vaulthost)/vaulthost/bot-management/page.tsx',
   'app/(vaulthost)/vaulthost/data-centers/page.tsx',
   'app/(vaulthost)/vaulthost/addons/page.tsx',
@@ -572,6 +573,51 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/No ZT SKU; session, MFA, and org IAM/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/zero-trust-session-and-org-iam/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/zero-trust/);
+  });
+
+  it('describes Vectorize as AI Gateway chat and managed-db inventory, not a live vector plane', () => {
+    const source = read('app/(vaulthost)/vaulthost/vectorize/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/ai-gateway-starter/);
+    expect(source).toMatch(/ai-gateway-pro/);
+    expect(source).toMatch(/db-starter/);
+    expect(source).toMatch(/db-pro/);
+    expect(source).toMatch(/db-enterprise/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/AI_PORTAL_PATH/);
+    expect(source).toMatch(/AI_PUBLIC_CHAT_PATH/);
+    expect(source).toMatch(/AI_SESSION_API/);
+    expect(source).toMatch(/AI_KEY_SCOPE/);
+    expect(source).toMatch(/\/portal\/cloud\/database/);
+    expect(source).toMatch(/QUERY_RUNNER_ABSENT/);
+    expect(source).toMatch(/501/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/no Vectorize catalog SKU|No Vectorize catalog SKU/i);
+    expect(source).not.toMatch(/<5ms/);
+    expect(source).not.toMatch(/100M\+/);
+    expect(source).not.toMatch(/HNSW/);
+    expect(source).not.toMatch(/CLIP/);
+    expect(source).not.toMatch(/RAG Pipelines/i);
+    expect(source).not.toMatch(/vectorize\.upsert/);
+    expect(source).not.toMatch(/VaultVectorize/);
+    expect(source).not.toMatch(/₹299/);
+    expect(source).not.toMatch(/₹5,650/);
+    expect(source).not.toMatch(/₹14,900/);
+    expect(source).not.toMatch(/Pinecone/i);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/pgvector/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no vector SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vectorize has no Vectorize catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No vector SKU; AI Gateway and DB inventory/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/vectorize-no-vector-sku/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vectorize/);
   });
 
 

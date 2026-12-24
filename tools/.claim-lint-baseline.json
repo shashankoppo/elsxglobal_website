@@ -2301,12 +2301,6 @@
       "category": "plus_count"
     },
     {
-      "file": "app/(vaulthost)/vaulthost/vectorize/page.tsx",
-      "line": 73,
-      "value": "100M+",
-      "category": "plus_count"
-    },
-    {
       "file": "app/(vaulthost)/vaulthost/vps/layout.tsx",
       "line": 5,
       "value": "₹1,480",

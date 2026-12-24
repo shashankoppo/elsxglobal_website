@@ -23,6 +23,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/cdn/page.tsx',
   'app/(vaulthost)/vaulthost/waf/page.tsx',
   'app/(vaulthost)/vaulthost/onion/page.tsx',
+  'app/(vaulthost)/vaulthost/backup/page.tsx',
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
   'app/(vaulthost)/vaulthost/load-balancer/page.tsx',
   'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
@@ -573,6 +574,39 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-steps.ts')).toMatch(/onion-hostname-inventory/);
     expect(read('lib/nav-config.ts')).toMatch(/Staff-recorded hostname inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/onion/);
+  });
+
+  it('describes Daily Backup Retainer as staff-scoped inventory, not a snapshot fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/backup/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/backup-daily/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/support/);
+    expect(source).toMatch(/\/api\/cloud\/vps/);
+    expect(source).toMatch(/\/api\/portal\/server-action/);
+    expect(source).toMatch(/backup_snapshots/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/staff-scoped/i);
+    expect(source).toMatch(/platform database dump|nightly platform/i);
+    expect(source).not.toMatch(/CatalogPage/);
+    expect(source).not.toMatch(/₹499/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/daily snapshot fleet is live/i);
+    expect(read('app/(vaulthost)/vaulthost/backup/layout.tsx')).toMatch(/metadataForServicePath\('\/vaulthost\/backup'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Daily Backup Retainer — staff-scoped account product/);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/backup sells backup-daily/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/backup-retainer-inventory/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/backup-retainer-inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Staff-scoped retainer; no snapshot fleet/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/backup/);
+    expect(read('app/(vaulthost)/vaulthost/addons/backups/page.tsx')).not.toMatch(/PLAN\?\.features/);
   });
 
   it('describes Bot Management as WAF policy inventory, not a live bot fleet', () => {

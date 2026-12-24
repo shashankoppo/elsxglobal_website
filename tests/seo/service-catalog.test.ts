@@ -15,9 +15,11 @@ describe('service catalog SEO', () => {
     expect(getServiceLanding('/vaulthost/reseller')?.path).toBe('/vaulthost/reseller');
     expect(getServiceLanding('/sops')?.slug).toBe('sops');
     expect(getServiceLanding('/manuals')?.slug).toBe('manuals');
-    expect(listCatalogPages().length).toBeGreaterThanOrEqual(7);
+    expect(listCatalogPages().length).toBeGreaterThanOrEqual(6);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/onion')).toBe(false);
+    expect(listCatalogPages().some((page) => page.path === '/vaulthost/backup')).toBe(false);
     expect(getServiceLanding('/vaulthost/onion')?.title).toMatch(/staff-recorded hostname inventory/i);
+    expect(getServiceLanding('/vaulthost/backup')?.title).toMatch(/staff-scoped account product/i);
   });
 
   it('keeps titles unique across public service landings', () => {
@@ -36,6 +38,7 @@ describe('service catalog SEO', () => {
       '/vaulthost/cdn',
       '/vaulthost/waf',
       '/vaulthost/onion',
+      '/vaulthost/backup',
       '/sops',
       '/manuals',
       '/services/ai-ml/generative-ai',

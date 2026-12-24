@@ -89,6 +89,7 @@ export const VAULTHOST_MENU: NavMenu = {
       items: [
         { label: 'VaultBase', href: '/vaulthost/managed-supabase', desc: 'No VaultBase SKU; managed-db inventory', icon: Database },
         { label: 'Object Storage', href: '/vaulthost/storage', desc: 'Account file store on this deployment', icon: HardDrive },
+        { label: 'Backup retainer', href: '/vaulthost/backup', desc: 'Staff-scoped retainer; no snapshot fleet', icon: HardDrive },
         { label: 'KV Store', href: '/vaulthost/kv', desc: 'Account key-value; not edge KV', icon: Database },
         { label: 'Database SQL', href: '/vaulthost/database', desc: 'Connection fields and query status', icon: Database },
         { label: 'Vectorize', href: '/vaulthost/vectorize', desc: 'No vector SKU; AI Gateway and DB inventory', icon: Brain },

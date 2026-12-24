@@ -253,36 +253,41 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     slug: 'backup',
     path: '/vaulthost/backup',
     group: 'platform',
-    title: 'Daily Backup Retainer',
+    title: 'Daily Backup Retainer — staff-scoped account product',
     description:
-      'A VaultHost daily backup retainer for customer services. Scope is agreed with support and billed in INR with GST.',
-    keywords: ['daily backup retainer', 'VPS backup India', 'managed backup hosting'],
+      'Daily Backup Retainer sells backup-daily from the plan registry. Support confirms coverage. Restore requests go through portal support. A daily snapshot fleet, retention clock, and one-click restore are not published.',
+    keywords: ['daily backup retainer', 'VaultHost backup', 'backup-daily', 'staff-scoped backup', 'INR backup India'],
     eyebrow: 'Backup',
-    headline: 'Daily backups for the services you run on VaultHost',
+    headline: 'Staff-scoped backup retainer for your VaultHost account',
     intro:
-      'Buy a Daily Backup Retainer for the services on your account. Support confirms what is covered, and the retainer sits next to hosting on your invoice.',
+      'Buy backup-daily, sign in, and confirm coverage on /portal/support. Checkout writes a paid service row. Daily offsite snapshots, a retention clock, and one-click restore are not published. The nightly platform database dump is operator ops, not this SKU.',
     maturity: 'ga',
+    honesty:
+      'The backup SKU is a staff-scoped retainer. There is no signed-in backup desk, no customer restore API, and no published RPO or RTO. Registry bullets that mention snapshots or retention are catalog copy, not live capabilities.',
     features: [
-      { title: 'Tied to your services', body: 'The retainer covers the VaultHost services named in the agreed scope.' },
-      { title: 'Clear scope', body: 'Support records what is backed up so there is no guesswork later.' },
-      { title: 'INR + GST', body: 'The retainer checks out on the same billing flow as hosting.' },
+      { title: 'Staff-scoped coverage', body: 'Support records which services are covered. Checkout does not start a daily snapshot job.' },
+      { title: 'Restore through support', body: 'Open /portal/support with the service id. There is no portal restore calendar.' },
+      { title: 'Paid backup-daily SKU', body: 'Checkout is INR plus GST. Staff hours are retainers. Platform database dumps stay operator ops.' },
     ],
     steps: [
-      { name: 'Buy the retainer', text: 'Checkout Daily Backup from pricing.' },
-      { name: 'Confirm scope', text: 'Support records which services and data are covered.' },
-      { name: 'Keep it on the account', text: 'The retainer stays visible with your other VaultHost products.' },
+      { name: 'Buy backup-daily', text: 'Checkout the registry SKU. GST is extra.' },
+      { name: 'Confirm coverage', text: 'Open /portal/support and name the services in scope.' },
+      { name: 'Request restore on a ticket', text: 'Restore is a staff thread. One-click restore is not published.' },
     ],
     faqs: [
       {
-        question: 'Is this the same as a full disaster-recovery contract?',
-        answer: 'No. This retainer is the customer backup product. Ask sales if you need a wider recovery scope.',
+        question: 'Does buying Daily Backup Retainer start daily snapshots?',
+        answer: 'No. backup-daily is a staff-scoped retainer. A daily snapshot fleet, retention clock, and restore API are not published.',
+      },
+      {
+        question: 'Which backup plan can I buy?',
+        answer: 'The plan registry publishes backup-daily. Prices are INR plus GST. There is no free backup tier.',
       },
     ],
-    primaryCta: { href: '/vaulthost/checkout/?plan=backup-daily', label: 'Buy backup retainer' },
-    secondaryCta: { href: '/vaulthost/pricing/?category=backup', label: 'See backup pricing' },
-    related: ['/vaulthost/vps', '/vaulthost/retainers'],
+    primaryCta: { href: '/vaulthost/checkout/?plan=backup-daily', label: 'Start with Daily Backup Retainer' },
+    secondaryCta: { href: '/portal/support/', label: 'Open portal support' },
+    related: ['/vaulthost/vps', '/vaulthost/addons/backups', '/vaulthost/retainers', '/vaulthost/storage'],
     planId: 'backup-daily',
-    catalogPage: true,
   }),
   landing({
     slug: 'retainers',
@@ -937,8 +942,8 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/addons/backups',
-    'Backup add-on — Daily Backup Retainer',
-    'backup-daily from the plan registry. Scope confirmed with support. INR plus GST.',
+    'Backup add-on — backup-daily staff-scoped retainer',
+    'backup-daily from the plan registry. Support confirms coverage. Restore is a ticket. A daily snapshot fleet is not published.',
     'platform'
   ),
   seoExisting(

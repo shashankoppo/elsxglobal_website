@@ -93,7 +93,7 @@ export default function Page() {
                 <HardDrive className="h-8 w-8 text-signal mb-4" />
                 <h3 className="text-base font-semibold text-text-primary-v4 mb-2">What you buy</h3>
                 <p className="text-sm text-text-secondary-v4 leading-relaxed">
-                  {PLAN?.short_description} Registry features: {(PLAN?.features || []).join(', ')}.
+                  {PLAN?.short_description} Catalog bullets on that SKU still mention snapshots, retention, and restores. Those strings are registry copy. This add-on URL does not publish them as live capabilities.
                 </p>
               </PanelCardBody>
             </PanelCard>

@@ -290,6 +290,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'backup-retainer-inventory',
+    title: 'Daily Backup Retainer is staff-scoped. A snapshot fleet is not published',
+    category: 'storage',
+    categoryLabel: 'Storage',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Buy backup-daily, sign in, and confirm coverage on /portal/support. Checkout writes a paid service row. Daily snapshots, a retention clock, and one-click restore are not published. The nightly platform database dump is operator ops.',
+    tags: ['Backup', 'backup-daily', 'Portal', 'Support'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'onion-hostname-inventory',
     title: 'Onion hosting stores a staff-recorded hostname. Live reachability is not published',
     category: 'security',

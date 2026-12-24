@@ -309,6 +309,21 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'backup-retainer-inventory',
+    problem:
+      'A public backup page used to be a short catalog stub that implied daily backups for customer services. The shipped path is paid backup-daily inventory. Support confirms coverage. Restore is a ticket. A snapshot fleet is not published.',
+    steps: [
+      'Confirm backup-daily is the backup plan id in the registry. Do not check out a backup SKU that is not published.',
+      'Buy backup-daily at checkout. Checkout is INR plus GST.',
+      'Sign in and open /portal. Confirm the paid service row is on this account. There is no /portal/cloud/backup desk.',
+      'Open /portal/support. Name the services and data that should be covered.',
+      'Request a restore on that ticket. There is no restore API and no portal restore calendar.',
+      'A compute snapshot on /portal/service is a separate service action. Manual hosts record a request. That action is not backup-daily.',
+      'The nightly platform database dump is operator ops for this control plane. It is not a customer product.',
+      'If you need staff hours, ask about a support or DevOps retainer. A ticket does not publish an RPO or a retention clock.',
+    ],
+  },
+  {
     slug: 'onion-hostname-inventory',
     problem:
       'A public onion hosting page used to be a short catalog stub that implied credentials appear when ready. The shipped path is paid onion-hosting-starter inventory. Staff record the hostname. Live reachability is not published.',

@@ -290,6 +290,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'onion-hostname-inventory',
+    title: 'Onion hosting stores a staff-recorded hostname. Live reachability is not published',
+    category: 'security',
+    categoryLabel: 'Edge Security',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Buy onion-hosting-starter, sign in, and file a request on /portal/cloud/onion. Status starts pending_manual. A hostname appears only after staff record it. This desk does not deliver private keys. Staff hours are retainers.',
+    tags: ['Onion hosting', 'Privacy', 'Security', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'bot-management-waf-inventory',
     title: 'Bot Management maps to WAF policy inventory. There is no bot SKU',
     category: 'security',

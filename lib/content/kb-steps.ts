@@ -309,6 +309,20 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'onion-hostname-inventory',
+    problem:
+      'A public onion hosting page used to be a short catalog stub that implied credentials appear when ready. The shipped path is paid onion-hosting-starter inventory. Staff record the hostname. Live reachability is not published.',
+    steps: [
+      'Confirm onion-hosting-starter is the privacy plan id in the registry. Do not check out an onion SKU that is not published.',
+      'Buy onion-hosting-starter at checkout. Checkout is INR plus GST. Confirm beta scope before paying.',
+      'Sign in and open /portal/cloud/onion. File a request with a label and an optional target service UUID. Status starts pending_manual.',
+      'Customers cannot submit a hostname. A .onion hostname appears on the owning signed-in session only after staff record it.',
+      'This desk does not deliver SSH passwords or hidden-service private keys. Staff lists omit secrets because no private keys are stored.',
+      'GET /api/cloud/onion returns account inventory. Live reachability, circuit counts, and request volume stay unpublished.',
+      'If a hostname is missing after payment, open Portal → Support with the request id. Staff hours are retainers.',
+    ],
+  },
+  {
     slug: 'bot-management-waf-inventory',
     problem: 'A public Bot Management page used to promise machine-learning detection, JavaScript challenges, CAPTCHA fallback, crawler allowlists, and invented bot pricing. The shipped path is WAF policy inventory, control-plane rate limits, and quoted staff retainers.',
     steps: [

@@ -101,6 +101,7 @@ export const VAULTHOST_MENU: NavMenu = {
       items: [
         { label: 'VaultCDN', href: '/vaulthost/cdn', desc: 'Origin, domain, and cache TTL inventory', icon: Globe },
         { label: 'VaultWAF', href: '/vaulthost/waf', desc: 'Detect or block policy inventory', icon: ShieldCheck },
+        { label: 'Onion hosting', href: '/vaulthost/onion', desc: 'Staff-recorded hostname inventory', icon: Lock },
         { label: 'DNS', href: '/vaulthost/dns', desc: 'Zone inventory; registrar delegation', icon: Network },
         { label: 'DDoS Protection', href: '/vaulthost/ddos', desc: 'Incident tickets, no published capacity', icon: ShieldCheck },
         { label: 'Load Balancer', href: '/vaulthost/load-balancer', desc: 'No LB SKU; hosting and CDN inventory', icon: Network },

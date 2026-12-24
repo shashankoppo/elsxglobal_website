@@ -22,6 +22,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/domains/page.tsx',
   'app/(vaulthost)/vaulthost/cdn/page.tsx',
   'app/(vaulthost)/vaulthost/waf/page.tsx',
+  'app/(vaulthost)/vaulthost/onion/page.tsx',
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
   'app/(vaulthost)/vaulthost/load-balancer/page.tsx',
   'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
@@ -536,6 +537,42 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-articles.ts')).toMatch(/waf-policy-inventory/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/waf-policy-inventory/);
     expect(read('lib/nav-config.ts')).toMatch(/Detect or block policy inventory/);
+  });
+
+  it('describes onion hosting as staff-recorded hostname inventory, not a live hidden-service network', () => {
+    const source = read('app/(vaulthost)/vaulthost/onion/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/onion-hosting-starter/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/cloud\/onion/);
+    expect(source).toMatch(/\/api\/cloud\/onion/);
+    expect(source).toMatch(/\/admin\/onion/);
+    expect(source).toMatch(/MAX_OPEN_MAPPINGS/);
+    expect(source).toMatch(/MAX_LIST_ROWS/);
+    expect(source).toMatch(/pending_manual/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/hostname inventory/i);
+    expect(source).toMatch(/staff record/i);
+    expect(source).not.toMatch(/CatalogPage/);
+    expect(source).not.toMatch(/credentials appear/i);
+    expect(source).not.toMatch(/₹999/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/live hidden-service network is live/i);
+    expect(read('app/(vaulthost)/vaulthost/onion/layout.tsx')).toMatch(/path="\/vaulthost\/onion"|path: '\/vaulthost\/onion'|metadataForServicePath\('\/vaulthost\/onion'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Onion hosting — staff-recorded hostname inventory/);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/Status and credentials appear on the account when ready/);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/onion sells onion-hosting-starter/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/onion-hostname-inventory/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/onion-hostname-inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Staff-recorded hostname inventory/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/onion/);
   });
 
   it('describes Bot Management as WAF policy inventory, not a live bot fleet', () => {

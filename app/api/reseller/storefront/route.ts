@@ -1,16 +1,25 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { getPublicStorefrontBySlug, RESELLER_SLUG_COOKIE } from '@/lib/modules/reseller/storefront';
+import {
+  lookupPublicStorefrontBySlug,
+  publicStorefrontErrorMessage,
+  publicStorefrontHttpStatus,
+  RESELLER_SLUG_COOKIE,
+} from '@/lib/modules/reseller/storefront';
 
 export async function GET(request: Request) {
   const slug = new URL(request.url).searchParams.get('slug') || '';
-  const storefront = await getPublicStorefrontBySlug(slug);
-  if (!storefront) {
-    return NextResponse.json({ error: 'Storefront not found' }, { status: 404 });
+  const lookup = await lookupPublicStorefrontBySlug(slug);
+  const status = publicStorefrontHttpStatus(lookup.gate);
+  if (status !== 200 || !lookup.storefront) {
+    return NextResponse.json(
+      { data: null, error: publicStorefrontErrorMessage(lookup.gate), code: lookup.gate },
+      { status }
+    );
   }
-  const res = NextResponse.json({ data: storefront, error: null });
-  res.cookies.set(RESELLER_SLUG_COOKIE, storefront.slug, {
+  const res = NextResponse.json({ data: lookup.storefront, error: null, code: lookup.gate });
+  res.cookies.set(RESELLER_SLUG_COOKIE, lookup.storefront.slug, {
     path: '/',
     sameSite: 'lax',
     httpOnly: false,

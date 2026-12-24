@@ -6,6 +6,22 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/modules/errors';
 import { getActivePlans } from '@/lib/platform/plan-registry';
+import type {
+  PublicStorefront,
+  PublicStorefrontLookup,
+  PublicStorefrontPlan,
+  PublicStorefrontRow,
+} from './storefront-types';
+import { STOREFRONT_VAULTHOST_CHECKOUT } from './storefront-types';
+
+export type {
+  PublicStorefront,
+  PublicStorefrontGate,
+  PublicStorefrontLookup,
+  PublicStorefrontPlan,
+  PublicStorefrontRow,
+} from './storefront-types';
+export { STOREFRONT_VAULTHOST_CHECKOUT } from './storefront-types';
 
 export const RESELLER_SLUG_COOKIE = 'vh_reseller_slug';
 
@@ -25,26 +41,6 @@ const RESERVED_SLUGS = new Set([
   'checkout',
   'partners',
 ]);
-
-export type PublicStorefront = {
-  slug: string;
-  company_name: string;
-  brand_logo_url: string | null;
-  brand_support_email: string | null;
-  brand_primary_color: string | null;
-  brand_tagline: string | null;
-  brand_website_url: string | null;
-  catalog: Array<{
-    id: string;
-    name: string;
-    category: string;
-    price_monthly_paise: number;
-    price_annual_paise: number | null;
-    short_description: string;
-    maturity: string;
-    checkout_href: string;
-  }>;
-};
 
 export function slugifyStorefront(input: string): string {
   return input
@@ -69,10 +65,22 @@ export function assertStorefrontSlug(raw: string): string {
   return slug;
 }
 
-export function publicCatalogForStorefront(slug: string): PublicStorefront['catalog'] {
+export function isPublicStorefrontSlug(raw: string): boolean {
+  try {
+    assertStorefrontSlug(raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function storefrontCheckoutHref(planId: string, slug: string): string {
+  return `${STOREFRONT_VAULTHOST_CHECKOUT}?plan=${encodeURIComponent(planId)}&reseller=${encodeURIComponent(slug)}`;
+}
+
+export function publicCatalogForStorefront(slug: string): PublicStorefrontPlan[] {
   return getActivePlans()
     .filter((p) => (p.price_monthly_paise ?? 0) > 0 || (p.price_annual_paise ?? 0) > 0)
-    .slice(0, 48)
     .map((p) => ({
       id: p.id,
       name: p.name,
@@ -80,52 +88,98 @@ export function publicCatalogForStorefront(slug: string): PublicStorefront['cata
       price_monthly_paise: p.price_monthly_paise,
       price_annual_paise: p.price_annual_paise ?? null,
       short_description: p.short_description || '',
+      features: (p.features || []).slice(0, 4),
       maturity: p.maturity || 'ga',
-      checkout_href: `/vaulthost/checkout/?plan=${encodeURIComponent(p.id)}&reseller=${encodeURIComponent(slug)}`,
+      checkout_href: storefrontCheckoutHref(p.id, slug),
     }));
 }
 
-export async function getPublicStorefrontBySlug(slugRaw: string): Promise<PublicStorefront | null> {
-  const slug = slugifyStorefront(slugRaw);
-  if (!slug) return null;
-  const { withPgClient } = await import('@/lib/db/pgFallback');
-  try {
-    const row = await withPgClient(async (client) => {
-      const res = await client.query(
-        `SELECT storefront_slug, company_name, brand_logo_url, brand_support_email,
-                brand_primary_color, brand_tagline, brand_website_url, status
-           FROM public.resellers
-          WHERE storefront_slug = $1
-          LIMIT 1`,
-        [slug]
-      );
-      return res.rows?.[0] as
-        | {
-            storefront_slug: string;
-            company_name: string;
-            brand_logo_url: string | null;
-            brand_support_email: string | null;
-            brand_primary_color: string | null;
-            brand_tagline: string | null;
-            brand_website_url: string | null;
-            status: string;
-          }
-        | undefined;
-    });
-    if (!row || row.status !== 'active' || !row.storefront_slug) return null;
-    return {
-      slug: row.storefront_slug,
-      company_name: row.company_name,
-      brand_logo_url: row.brand_logo_url,
-      brand_support_email: row.brand_support_email,
-      brand_primary_color: row.brand_primary_color,
-      brand_tagline: row.brand_tagline,
-      brand_website_url: row.brand_website_url,
-      catalog: publicCatalogForStorefront(row.storefront_slug),
-    };
-  } catch {
-    return null;
+export function classifyPublicStorefrontLookup(opts: {
+  slugRaw: string;
+  row: PublicStorefrontRow | null;
+  unavailable?: boolean;
+}): PublicStorefrontLookup {
+  const slug = slugifyStorefront(opts.slugRaw);
+  if (opts.unavailable) {
+    return { gate: 'unavailable', slug, storefront: null };
   }
+  if (!isPublicStorefrontSlug(opts.slugRaw) && !isPublicStorefrontSlug(slug)) {
+    return { gate: 'invalid', slug, storefront: null };
+  }
+  if (!opts.row || !opts.row.storefront_slug) {
+    return { gate: 'unknown', slug, storefront: null };
+  }
+  if (opts.row.status !== 'active') {
+    return { gate: 'blocked', slug: opts.row.storefront_slug, storefront: null };
+  }
+
+  const catalog = publicCatalogForStorefront(opts.row.storefront_slug);
+  const storefront: PublicStorefront = {
+    slug: opts.row.storefront_slug,
+    company_name: opts.row.company_name,
+    brand_logo_url: opts.row.brand_logo_url,
+    brand_support_email: opts.row.brand_support_email,
+    brand_primary_color: opts.row.brand_primary_color,
+    brand_tagline: opts.row.brand_tagline,
+    brand_website_url: opts.row.brand_website_url,
+    catalog,
+  };
+  return {
+    gate: catalog.length ? 'ready' : 'empty',
+    slug: opts.row.storefront_slug,
+    storefront,
+  };
+}
+
+export function publicStorefrontHttpStatus(gate: PublicStorefrontLookup['gate']): number {
+  if (gate === 'ready' || gate === 'empty') return 200;
+  if (gate === 'invalid') return 400;
+  if (gate === 'blocked') return 403;
+  if (gate === 'unavailable') return 503;
+  return 404;
+}
+
+export function publicStorefrontErrorMessage(gate: PublicStorefrontLookup['gate']): string {
+  if (gate === 'invalid') return 'This storefront address is not valid.';
+  if (gate === 'blocked') return 'This reseller office is not selling on the public catalog.';
+  if (gate === 'unavailable') return 'The catalog could not be loaded.';
+  if (gate === 'unknown') return 'No reseller storefront uses this slug.';
+  return 'Storefront not found';
+}
+
+async function readStorefrontRow(slug: string): Promise<PublicStorefrontRow | null> {
+  const { withPgClient } = await import('@/lib/db/pgFallback');
+  const row = await withPgClient(async (client) => {
+    const res = await client.query(
+      `SELECT storefront_slug, company_name, brand_logo_url, brand_support_email,
+              brand_primary_color, brand_tagline, brand_website_url, status
+         FROM public.resellers
+        WHERE storefront_slug = $1
+        LIMIT 1`,
+      [slug]
+    );
+    return (res.rows?.[0] as PublicStorefrontRow | undefined) ?? null;
+  });
+  return row;
+}
+
+export async function lookupPublicStorefrontBySlug(slugRaw: string): Promise<PublicStorefrontLookup> {
+  const slug = slugifyStorefront(slugRaw);
+  if (!isPublicStorefrontSlug(slugRaw) && !isPublicStorefrontSlug(slug)) {
+    return classifyPublicStorefrontLookup({ slugRaw, row: null });
+  }
+  try {
+    const row = await readStorefrontRow(slug);
+    return classifyPublicStorefrontLookup({ slugRaw: slug, row });
+  } catch {
+    return classifyPublicStorefrontLookup({ slugRaw: slug, row: null, unavailable: true });
+  }
+}
+
+export async function getPublicStorefrontBySlug(slugRaw: string): Promise<PublicStorefront | null> {
+  const lookup = await lookupPublicStorefrontBySlug(slugRaw);
+  if (lookup.gate !== 'ready' && lookup.gate !== 'empty') return null;
+  return lookup.storefront;
 }
 
 export async function resolveActiveResellerBySlug(

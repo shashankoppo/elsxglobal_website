@@ -539,8 +539,9 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
       {tab === 'storefront' && (
         <section className="space-y-4 max-w-xl">
           <p className="text-sm text-muted-foreground">
-            Customer-facing catalog at <code className="text-foreground">/r/[slug]</code>. List prices come from the
-            plan registry. Wholesale margin stays on this office — it is not shown on the public page.
+            Customer-facing catalog desk at <code className="text-foreground">/r/[slug]</code>. List prices come from
+            the plan registry. Checkout stays on VaultHost. Wholesale margin stays on this office — it is not shown
+            on the public page.
           </p>
           {snap.storefront?.href ? (
             <p className="text-sm">

@@ -231,8 +231,10 @@ Content-Type: application/json`}
               <h3 className="text-lg font-medium text-text-primary-v4">order_create</h3>
               <p className="text-sm text-text-secondary-v4 leading-relaxed">
                 Body needs action order_create, plan_id, billing_cycle, and customer_user_id or
-                customer_email. Optional domain, location, and os are fulfillment labels. Optional
-                use_credit draws wholesale credit when that settlement mode is on the reseller.
+                customer_email. Optional billing_country selects the buyer tax profile; a missing
+                country uses the checkout India default. Settlement stays INR. Optional domain,
+                location, and os are fulfillment labels. Optional use_credit draws wholesale credit
+                when that settlement mode is on the reseller.
               </p>
             </PanelCard>
           </div>

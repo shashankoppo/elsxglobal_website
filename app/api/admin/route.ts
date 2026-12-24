@@ -2469,6 +2469,32 @@ export async function POST(request: Request) {
       return NextResponse.json({ data });
     }
 
+    if (action === 'list-module-licenses') {
+      const { data, error: listErr } = await supabaseAdmin
+        .from('module_licenses')
+        .select(
+          'id, product_id, holder_type, holder_id, tier, status, expires_at, grace_until, seats, sku_id, white_label_enabled, hide_platform_brand'
+        )
+        .order('expires_at', { ascending: true })
+        .limit(200);
+      if (listErr) {
+        return NextResponse.json({ licenses: [], error: 'License inventory unavailable' }, { status: 503 });
+      }
+      return NextResponse.json({ licenses: data || [] });
+    }
+
+    if (action === 'list-vdr-rooms') {
+      const { data, error: listErr } = await supabaseAdmin
+        .from('vdr_rooms')
+        .select('id, owner_user_id, title, nda_required, watermark, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (listErr) {
+        return NextResponse.json({ rooms: [], error: 'VaultVDR inventory unavailable' }, { status: 503 });
+      }
+      return NextResponse.json({ rooms: data || [] });
+    }
+
     if (action === 'create-deal-room') {
       const { createDealRoom } = await import('@/lib/deal-room');
       const title = String(payload.title || '').trim();

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { BrandChromePreview } from '@/components/portal/BrandChromePreview';
+import { LicenseStrip } from '@/components/console/LicenseStrip';
 import { RESELLER_CONSOLE_TABS, isResellerConsoleTab } from '@/lib/modules/reseller/console-nav';
 import {
   classifyResellerConsoleResponse,
@@ -199,6 +200,19 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             </ul>
           </div>
         )}
+        <LicenseStrip
+          license={
+            r.license
+              ? {
+                  product: 'Reseller panel',
+                  status: r.license.status,
+                  tier: r.license.tier,
+                  expiresAt: r.license.expires_at,
+                  allowed: r.license.allowed,
+                }
+              : null
+          }
+        />
         <p className="text-sm flex flex-wrap gap-3">
           {!office && (
             <Link href="/reseller/" className="text-signal">

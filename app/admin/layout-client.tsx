@@ -10,13 +10,14 @@ import {
   LayoutDashboard, Server, Receipt, LifeBuoy, LogOut, Menu, Loader2,
   Users, CreditCard, Package, Wallet, Plus, ShieldCheck, Globe,
   X as XIcon, RefreshCw, Send, Database as DbIcon, Settings,
-  ChevronRight, Search, Tag, Sparkles, ShieldAlert, Zap, HardDrive, Network,
-  IndianRupee, BarChart3, Lock, Gauge
+  ChevronRight, ChevronDown, Search, Tag, Sparkles, ShieldAlert, Zap, HardDrive, Network,
+  IndianRupee, BarChart3, Lock, Gauge, KeyRound, FolderLock
 } from 'lucide-react';
 import Link from 'next/link';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { CONTACT } from '@/lib/contact';
 import { ADMIN_NAV } from '@/lib/admin/nav';
+import { searchAdminNavItems } from '@/lib/console/product-desks';
 import { AdminAssistant } from '@/components/admin/admin-assistant';
 
 export type Tab =
@@ -27,7 +28,7 @@ export type Tab =
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
   | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'quotes' | 'marketplace' | 'opensource' | 'deal-rooms' | 'apps' | 'referrals' | 'retainers' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
   | 'hosting-power' | 'orchestration' | 'usage' | 'cdn' | 'waf' | 'onion'
-    | 'staff' | 'macros' | 'credit-notes' | 'brand' | 'sync';
+    | 'staff' | 'macros' | 'credit-notes' | 'brand' | 'sync' | 'licenses' | 'vdr';
 
 interface AdminInfo { email: string; name: string; }
 
@@ -76,6 +77,8 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   subdomains: Globe,
   'ai-governance': Sparkles,
   analytics: BarChart3,
+  licenses: KeyRound,
+  vdr: FolderLock,
   security: ShieldAlert,
   cloud: Globe,
   plans: Package,
@@ -113,13 +116,14 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
 /** Built from lib/admin/nav.ts — do not hand-edit item lists here. */
 export const navSections: {
   label: string;
-  items: { id: Tab; link: string; label: string; icon: typeof LayoutDashboard; badge?: number }[];
+  items: { id: Tab; link: string; label: string; manages: string; icon: typeof LayoutDashboard; badge?: number }[];
 }[] = ADMIN_NAV.map((section) => ({
   label: section.title,
   items: section.items.map((item) => ({
     id: item.id as Tab,
     link: item.href,
     label: item.label,
+    manages: item.manages,
     icon: NAV_ICONS[item.id] || LayoutDashboard,
     badge: item.badgeable ? 0 : undefined,
   })),
@@ -156,6 +160,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   } | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [menuFilter, setMenuFilter] = useState('');
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -468,6 +474,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const lastSegment = cleanPath.split('/').pop() || 'overview';
   const activeTabId = (lastSegment && lastSegment !== 'admin') ? (lastSegment as Tab) : 'overview';
   const activeLabel = navSections.flatMap((s) => s.items).find((i) => i.id === activeTabId)?.label || 'Overview';
+  const visibleNav = searchAdminNavItems(menuFilter, navSections);
 
   const contextValue = {
     admin, loading, stats, orders, plans, addons, tickets, invoices, users, leads,
@@ -508,7 +515,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             <div className="fixed inset-0 bg-black/40 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
           )}
 
-          <aside className={`admin-sidebar console-rail !w-[min(220px,85vw)] lg:!w-[220px] fixed top-12 bottom-0 left-0 z-40 flex flex-col transition-transform duration-200 ease-out lg:static lg:inset-y-0 lg:z-auto lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+          <aside className={`admin-sidebar console-rail !w-[min(248px,88vw)] lg:!w-[248px] fixed top-12 bottom-0 left-0 z-40 flex flex-col transition-transform duration-200 ease-out lg:static lg:inset-y-0 lg:z-auto lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
             <div className="h-12 flex items-center px-3 shrink-0 border-b border-hairline">
               <Link href="/admin/overview/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
                 <div className="h-5 w-5 rounded border border-signal/40 bg-signal/15 flex items-center justify-center">
@@ -520,10 +527,32 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
 
+            <div className="console-toolbar px-2 pt-2 shrink-0">
+              <label className="console-search">
+                <Search aria-hidden />
+                <input
+                  value={menuFilter}
+                  onChange={(e) => setMenuFilter(e.target.value)}
+                  placeholder="Filter menu"
+                  aria-label="Filter admin menu"
+                />
+              </label>
+            </div>
+
             <nav className="px-1 py-2 flex-1 overflow-y-auto admin-scroll">
-              {navSections.map((section) => (
+              {visibleNav.map((section) => {
+                const collapsed = !menuFilter && Boolean(collapsedSections[section.label]);
+                return (
                 <div key={section.label} className="mb-3">
-                  <p className="console-section-label">{section.label}</p>
+                  <button
+                    type="button"
+                    className="console-section-label flex w-full items-center justify-between"
+                    onClick={() => setCollapsedSections((prev) => ({ ...prev, [section.label]: !prev[section.label] }))}
+                  >
+                    <span>{section.label}</span>
+                    <ChevronDown className={`h-3 w-3 opacity-60 transition-transform ${collapsed ? '-rotate-90' : ''}`} />
+                  </button>
+                  {collapsed ? null : (
                   <div>
                     {section.items.map((item) => (
                       <Link
@@ -542,8 +571,13 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                       </Link>
                     ))}
                   </div>
+                  )}
                 </div>
-              ))}
+                );
+              })}
+              {visibleNav.length === 0 ? (
+                <p className="px-2 py-3 text-[11px] text-text-muted-v4">No menu items match this filter.</p>
+              ) : null}
             </nav>
 
             {/* Footer */}

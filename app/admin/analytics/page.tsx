@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { AdminProductHeader } from '@/components/console/ProductConsole';
+import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip } from '@/components/console/ConsoleKit';
 
 type Site = {
   id: string;
@@ -74,72 +76,61 @@ export default function AdminAnalyticsPage() {
 
   return (
     <div className="space-y-4 p-4 md:p-6">
-      <div>
-        <h1 className="text-lg font-semibold">VaultAnalytics</h1>
-        <p className="text-xs text-muted-foreground mt-1">
-          First-party product analytics. Mixpanel is a competitor and is not integrated. Empty counts mean no events yet.
-        </p>
-        <Link href="/vaulthost/kb/vaultanalytics-first-party" className="text-xs text-signal underline">
-          KB guide →
-        </Link>
-      </div>
+      <AdminProductHeader
+        title="VaultAnalytics"
+        description="First-party product analytics. Empty counts mean no events yet."
+      />
+      <Link href="/vaulthost/kb/vaultanalytics-first-party" className="text-xs text-signal underline">
+        Knowledge base
+      </Link>
 
-      {msg && <p className="text-xs font-mono text-amber-400 break-all">{msg}</p>}
+      {msg ? <p className="break-all font-mono text-xs text-warn">{msg}</p> : null}
 
-      <form onSubmit={createSite} className="grid sm:grid-cols-3 gap-2 rounded border border-border p-3">
-        <input name="name" required placeholder="Site name" className="rounded border border-border bg-background px-2 py-1.5 text-sm" />
-        <input name="domain" placeholder="domain.com (optional)" className="rounded border border-border bg-background px-2 py-1.5 text-sm" />
-        <button type="submit" className="rounded bg-signal px-3 py-1.5 text-sm font-semibold text-black">
+      <form onSubmit={createSite} className="grid gap-2 rounded border border-hairline p-3 sm:grid-cols-3">
+        <input name="name" required placeholder="Site name" className="rounded border border-hairline bg-background px-2 py-1.5 text-sm" />
+        <input name="domain" placeholder="domain.com (optional)" className="rounded border border-hairline bg-background px-2 py-1.5 text-sm" />
+        <ConsoleBtn type="submit" variant="primary">
           Create site
-        </button>
+        </ConsoleBtn>
       </form>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p className="text-sm text-text-muted-v4">Loading…</p>
       ) : !sites.length ? (
-        <p className="text-sm text-muted-foreground rounded border border-dashed p-8 text-center">
-          No analytics sites yet — create one to mint a write key.
-        </p>
+        <ConsoleEmpty title="No analytics sites yet" hint="Create one to mint a write key." />
       ) : (
-        <div className="grid lg:grid-cols-[1fr_1.2fr] gap-4">
-          <div className="rounded border border-border divide-y divide-border">
+        <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+          <div className="divide-y divide-hairline rounded border border-hairline">
             {sites.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => setSelected(s.id)}
-                className={`w-full text-left px-3 py-2 text-sm ${selected === s.id ? 'bg-muted' : ''}`}
+                className={`w-full px-3 py-2 text-left text-sm ${selected === s.id ? 'bg-muted/40' : ''}`}
               >
                 <div className="font-medium">{s.name}</div>
-                <div className="text-[11px] text-muted-foreground font-mono">
+                <div className="font-mono text-[11px] text-text-muted-v4">
                   {s.domain || '—'} · key {s.write_key_prefix}…
                 </div>
               </button>
             ))}
           </div>
-          <div className="rounded border border-border p-4 space-y-3">
+          <div className="space-y-3 rounded border border-hairline p-4">
             {summary ? (
               <>
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <p className="text-[10px] uppercase text-muted-foreground">Events ({summary.sinceHours}h)</p>
-                    <p className="text-xl font-semibold">{summary.eventCount}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase text-muted-foreground">Pageviews</p>
-                    <p className="text-xl font-semibold">{summary.pageviews}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase text-muted-foreground">Visitors</p>
-                    <p className="text-xl font-semibold">{summary.uniqueVisitors}</p>
-                  </div>
-                </div>
+                <ConsoleStatStrip
+                  items={[
+                    { label: `Events (${summary.sinceHours}h)`, value: summary.eventCount },
+                    { label: 'Pageviews', value: summary.pageviews },
+                    { label: 'Visitors', value: summary.uniqueVisitors },
+                  ]}
+                />
                 <div>
-                  <p className="text-xs font-semibold mb-1">Top paths</p>
-                  {!summary.topPaths.length && (
-                    <p className="text-xs text-muted-foreground">No paths yet — POST to /api/v1/analytics/ingest</p>
-                  )}
-                  <ul className="text-xs font-mono space-y-1">
+                  <p className="mb-1 text-xs font-semibold">Top paths</p>
+                  {!summary.topPaths.length ? (
+                    <p className="text-xs text-text-muted-v4">No paths yet.</p>
+                  ) : null}
+                  <ul className="space-y-1 font-mono text-xs">
                     {summary.topPaths.map((p) => (
                       <li key={p.path} className="flex justify-between gap-2">
                         <span className="truncate">{p.path}</span>
@@ -150,7 +141,7 @@ export default function AdminAnalyticsPage() {
                 </div>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">Select a site</p>
+              <p className="text-sm text-text-muted-v4">Select a site</p>
             )}
           </div>
         </div>

@@ -317,9 +317,10 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
     maturity: 'beta',
     defaultEnabled: true,
     dependsOn: ['deal_room'],
+    portalNav: [{ href: '/portal/vdr', label: 'VaultVDR', persona: 'customer' }],
     apiPrefixes: ['/api/vdr'],
     planCategories: ['marketplace'],
-    manageHref: '/portal/deal-room',
+    manageHref: '/portal/vdr',
   },
   {
     id: 'referrals',

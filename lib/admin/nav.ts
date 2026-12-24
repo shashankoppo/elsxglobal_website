@@ -106,12 +106,6 @@ export const ADMIN_NAV: AdminNavSection[] = [
         manages: 'Staff inventory of AI providers with masked keys, stored model ids, and honest LiteLLM probe status',
       },
       {
-        id: 'analytics',
-        href: '/admin/analytics/',
-        label: 'VaultAnalytics',
-        manages: 'First-party product analytics sites and event counts',
-      },
-      {
         id: 'security',
         href: '/admin/security/',
         label: 'Security rules',
@@ -126,6 +120,35 @@ export const ADMIN_NAV: AdminNavSection[] = [
       { id: 'plans', href: '/admin/plans/', label: 'Hosting Plans', manages: 'Catalog prices and features' },
       { id: 'addons', href: '/admin/addons/', label: 'Add-ons', manages: 'Optional products' },
       { id: 'coupons', href: '/admin/coupons/', label: 'Coupons', manages: 'Discount codes' },
+    ],
+  },
+  {
+    title: 'Licensed products',
+    items: [
+      {
+        id: 'analytics',
+        href: '/admin/analytics/',
+        label: 'VaultAnalytics',
+        manages: 'First-party product analytics sites and event counts',
+      },
+      {
+        id: 'vdr',
+        href: '/admin/vdr/',
+        label: 'VaultVDR',
+        manages: 'First-party data-room inventory, watermark, and NDA status',
+      },
+      {
+        id: 'deal-rooms',
+        href: '/admin/deal-rooms/',
+        label: 'Deal rooms',
+        manages: 'Create / close / archive deal rooms (inventory + status)',
+      },
+      {
+        id: 'licenses',
+        href: '/admin/licenses/',
+        label: 'Module licenses',
+        manages: 'Expiry, tier, seats, and white-label flags for every licensed product',
+      },
     ],
   },
   {
@@ -184,13 +207,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         id: 'opensource',
         href: '/admin/opensource/',
         label: 'OSS integrations',
-        manages: 'ConeShare VDR, Nextcloud, MinIO, collaboration slots',
-      },
-      {
-        id: 'deal-rooms',
-        href: '/admin/deal-rooms/',
-        label: 'Deal rooms',
-        manages: 'Create / close / archive deal rooms (inventory + status)',
+        manages: 'VaultVDR adapters and collaboration slots',
       },
       { id: 'retainers', href: '/admin/retainers/', label: 'Retainer hours', manages: 'Burn engineering hours on retainer ledgers' },
       { id: 'payments', href: '/admin/payments/', label: 'Transactions', manages: 'Payment records' },

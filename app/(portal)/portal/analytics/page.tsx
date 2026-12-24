@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { ProductConsole } from '@/components/console/ProductConsole';
+import { ConsoleBtn, ConsoleEmpty } from '@/components/console/ConsoleKit';
+import { useAccountLicense } from '@/components/console/useAccountLicense';
 
 type Site = { id: string; name: string; domain: string | null; write_key_prefix: string };
 type Summary = { eventCount: number; pageviews: number; uniqueVisitors: number; sinceHours: number };
@@ -11,6 +13,7 @@ export default function PortalAnalyticsPage() {
   const [selected, setSelected] = useState('');
   const [summary, setSummary] = useState<Summary | null>(null);
   const [writeKeyOnce, setWriteKeyOnce] = useState('');
+  const license = useAccountLicense('analytics');
 
   const load = useCallback(async () => {
     const res = await fetch('/api/v1/analytics/sites');
@@ -49,56 +52,56 @@ export default function PortalAnalyticsPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto p-6 space-y-4">
-      <h1 className="text-xl font-semibold">VaultAnalytics</h1>
-      <p className="text-sm text-muted-foreground">
-        First-party analytics for your sites. Not Mixpanel. See{' '}
-        <Link className="text-signal underline" href="/vaulthost/kb/vaultanalytics-first-party">
-          the guide
-        </Link>
-        .
-      </p>
-
+    <ProductConsole
+      deskId="analytics"
+      license={license === undefined ? undefined : license}
+      metrics={[
+        { label: 'Sites', value: sites.length },
+        { label: 'Events 24h', value: summary?.eventCount ?? 0 },
+        { label: 'Pageviews', value: summary?.pageviews ?? 0 },
+        { label: 'Visitors', value: summary?.uniqueVisitors ?? 0 },
+      ]}
+    >
       <form onSubmit={onCreate} className="flex flex-wrap gap-2">
-        <input name="name" required placeholder="Site name" className="rounded border px-2 py-1.5 text-sm" />
-        <input name="domain" placeholder="domain" className="rounded border px-2 py-1.5 text-sm" />
-        <button type="submit" className="rounded bg-signal text-black px-3 py-1.5 text-sm font-semibold">
+        <input name="name" required placeholder="Site name" className="rounded border border-hairline bg-background px-3 py-2 text-sm" />
+        <input name="domain" placeholder="domain" className="rounded border border-hairline bg-background px-3 py-2 text-sm" />
+        <ConsoleBtn type="submit" variant="primary">
           New site
-        </button>
+        </ConsoleBtn>
       </form>
-      {writeKeyOnce && (
-        <p className="text-xs font-mono break-all bg-muted p-2 rounded">Write key (save once): {writeKeyOnce}</p>
-      )}
+      {writeKeyOnce ? (
+        <p className="break-all rounded border border-hairline bg-muted/20 p-2 font-mono text-xs">
+          Write key (save once): {writeKeyOnce}
+        </p>
+      ) : null}
 
-      <select
-        value={selected}
-        onChange={(e) => setSelected(e.target.value)}
-        className="rounded border px-2 py-1.5 text-sm w-full"
-      >
-        {!sites.length && <option value="">No sites</option>}
-        {sites.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-      </select>
-
-      {summary && (
-        <div className="grid grid-cols-3 gap-3 text-center">
-          <div className="rounded border p-3">
-            <p className="text-[10px] uppercase text-muted-foreground">Events</p>
-            <p className="text-lg font-semibold">{summary.eventCount}</p>
-          </div>
-          <div className="rounded border p-3">
-            <p className="text-[10px] uppercase text-muted-foreground">Pageviews</p>
-            <p className="text-lg font-semibold">{summary.pageviews}</p>
-          </div>
-          <div className="rounded border p-3">
-            <p className="text-[10px] uppercase text-muted-foreground">Visitors</p>
-            <p className="text-lg font-semibold">{summary.uniqueVisitors}</p>
+      {sites.length === 0 ? (
+        <ConsoleEmpty title="No analytics sites yet" hint="Create a site to mint a write key. Empty totals mean no stored events." />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,16rem)_1fr]">
+          <ul className="divide-y divide-hairline rounded border border-hairline">
+            {sites.map((site) => (
+              <li key={site.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelected(site.id)}
+                  className={`w-full px-3 py-2 text-left text-sm ${selected === site.id ? 'bg-muted/40' : ''}`}
+                >
+                  <p className="font-medium">{site.name}</p>
+                  <p className="font-mono text-[11px] text-text-muted-v4">
+                    {site.domain || '—'} · {site.write_key_prefix}…
+                  </p>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="rounded border border-hairline p-4 text-sm text-text-muted-v4">
+            {summary
+              ? `Last ${summary.sinceHours}h · ${summary.eventCount} events · ${summary.pageviews} pageviews · ${summary.uniqueVisitors} visitors`
+              : 'Select a site to load stored counts.'}
           </div>
         </div>
       )}
-    </div>
+    </ProductConsole>
   );
 }

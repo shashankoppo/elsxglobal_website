@@ -31,7 +31,12 @@ describe('portal nav app gating', () => {
     expect(filterPortalNav(null, 'hosting').some((i) => i.href === '/portal/service')).toBe(true);
     expect(filterPortalNav(null, 'billing').some((i) => i.href === '/portal/invoice')).toBe(true);
     expect(filterPortalNav(null, 'work').some((i) => i.href === '/portal/deal-room')).toBe(true);
+    expect(filterPortalNav(null, 'work').some((i) => i.href === '/portal/vdr')).toBe(true);
+    expect(filterPortalNav(null, 'billing').some((i) => i.href === '/portal/licenses')).toBe(true);
     expect(portalNavGroupForPath('/portal/deal-room/abc')).toBe('work');
+    expect(portalNavGroupForPath('/portal/vdr')).toBe('work');
+    expect(portalNavGroupForPath('/portal/licenses')).toBe('billing');
     expect(searchPortalNav('invoice', null).some((i) => i.href === '/portal/invoice')).toBe(true);
+    expect(searchPortalNav('vaultvdr', null).some((i) => i.href === '/portal/vdr')).toBe(true);
   });
 });

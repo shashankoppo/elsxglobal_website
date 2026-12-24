@@ -12,7 +12,7 @@ import {
   LayoutDashboard, Server, Globe, Receipt, Bell, Menu, X,
   Search, User, LogOut, ChevronDown, Shield, Database, Mail,
   CreditCard, Zap, HardDrive, Bot, Lock, Layers, Handshake, Building2,
-  BarChart3,
+  BarChart3, FolderLock, KeyRound,
 } from 'lucide-react';
 
 const NAV_ICONS: Record<string, LucideIcon> = {
@@ -27,6 +27,8 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/portal/cloud/dns': Globe,
   '/portal/cloud/ai': Bot,
   '/portal/analytics': BarChart3,
+  '/portal/vdr': FolderLock,
+  '/portal/licenses': KeyRound,
   '/portal/cloud/tunnels': Lock,
   '/portal/cloud/containers': Server,
   '/portal/cloud/queues': Layers,

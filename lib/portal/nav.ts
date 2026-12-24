@@ -36,6 +36,8 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal/cloud/dns', label: 'Managed DNS', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/ai', label: 'VaultAI Gateway', group: 'cloud', appId: 'ai' },
   { href: '/portal/analytics', label: 'VaultAnalytics', group: 'cloud', appId: 'analytics' },
+  { href: '/portal/vdr', label: 'VaultVDR', group: 'work', appId: 'vdr' },
+  { href: '/portal/licenses', label: 'Licenses', group: 'billing' },
   { href: '/portal/cloud/tunnels', label: 'VaultTunnels', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/containers', label: 'Containers', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/queues', label: 'Queues', group: 'cloud', appId: 'cloud' },
@@ -95,6 +97,13 @@ export function portalNavGroupForPath(pathname: string): PortalNavGroup {
   const match = PORTAL_NAV.find((item) => item.href !== '/portal' && pathname.startsWith(item.href));
   if (match) return match.group;
   if (pathname.startsWith('/portal/cloud') || pathname.startsWith('/portal/analytics')) return 'cloud';
-  if (pathname.startsWith('/portal/deal-room') || pathname.startsWith('/portal/data-room')) return 'work';
+  if (pathname.startsWith('/portal/licenses')) return 'billing';
+  if (
+    pathname.startsWith('/portal/deal-room') ||
+    pathname.startsWith('/portal/data-room') ||
+    pathname.startsWith('/portal/vdr')
+  ) {
+    return 'work';
+  }
   return 'home';
 }

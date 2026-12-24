@@ -198,6 +198,8 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'create-deal-room': 'admin.invoices.write',
   'update-deal-room-status': 'admin.invoices.write',
   'list-deal-rooms': 'admin.read',
+  'list-module-licenses': 'admin.read',
+  'list-vdr-rooms': 'admin.read',
   'list-organizations': 'admin.users.read',
   'create-organization': 'admin.users.write',
   'invite-org-member': 'admin.users.write',

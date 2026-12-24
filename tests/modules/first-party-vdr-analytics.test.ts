@@ -21,6 +21,10 @@ describe('first-party VaultAnalytics and VaultVDR', () => {
     expect(productLicenseTier('vdr', 'starter').skuId).toBe('vdr-coneshare-starter');
     expect(fs.existsSync(path.join(process.cwd(), 'lib/modules/vdr/service.ts'))).toBe(true);
     expect(fs.existsSync(path.join(process.cwd(), 'app/api/vdr/route.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(process.cwd(), 'app/(portal)/portal/vdr/page.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(process.cwd(), 'app/(portal)/portal/licenses/page.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(process.cwd(), 'app/admin/vdr/page.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(process.cwd(), 'app/admin/licenses/page.tsx'))).toBe(true);
     expect(fs.existsSync(path.join(process.cwd(), 'deploy/docker-compose.vaultanalytics.yml'))).toBe(true);
     expect(fs.existsSync(path.join(process.cwd(), 'deploy/docker-compose.vaultvdr.yml'))).toBe(true);
     const vdr = fs.readFileSync(path.join(process.cwd(), 'lib/modules/vdr/service.ts'), 'utf8');

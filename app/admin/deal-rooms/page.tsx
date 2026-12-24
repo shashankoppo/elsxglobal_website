@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
+import { AdminProductHeader } from '@/components/console/ProductConsole';
+import { ConsoleBtn, ConsoleEmpty } from '@/components/console/ConsoleKit';
 
 type Room = Record<string, unknown>;
 
@@ -60,14 +62,11 @@ export default function AdminDealRoomsPage() {
   }
 
   return (
-    <div className="p-6 max-w-4xl space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Deal rooms</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Staff inventory of partner / reseller / quote / marketplace rooms. Customers create rooms in the portal;
-          close/archive here when needed.
-        </p>
-      </div>
+    <div className="space-y-4 p-4 md:p-6">
+      <AdminProductHeader
+        title="Deal rooms"
+        description="Staff inventory of partner, reseller, quote, and marketplace rooms. Customers create rooms in the portal; close or archive here when needed."
+      />
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
 
       <form onSubmit={createRoom} className="rounded-xl border border-border p-4 space-y-2">
@@ -99,15 +98,14 @@ export default function AdminDealRoomsPage() {
           value={form.summary}
           onChange={(e) => setForm({ ...form, summary: e.target.value })}
         />
-        <button
-          type="submit"
-          disabled={Boolean(busy)}
-          className="rounded bg-signal text-black px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
-        >
+        <ConsoleBtn type="submit" variant="primary" disabled={Boolean(busy)}>
           {busy === 'create' ? '…' : 'Create'}
-        </button>
+        </ConsoleBtn>
       </form>
 
+      {!rooms.length && !msg ? (
+        <ConsoleEmpty title="No deal rooms yet" hint="Customer-created rooms appear here after the first portal create." />
+      ) : (
       <ul className="space-y-2 text-sm">
         {rooms.map((r) => (
           <li key={String(r.id)} className="rounded border border-border px-3 py-2 space-y-1">
@@ -130,10 +128,8 @@ export default function AdminDealRoomsPage() {
             </div>
           </li>
         ))}
-        {!rooms.length && !msg && (
-          <li className="text-muted-foreground">No rooms yet.</li>
-        )}
       </ul>
+      )}
     </div>
   );
 }

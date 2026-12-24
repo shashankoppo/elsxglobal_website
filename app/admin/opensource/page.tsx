@@ -62,7 +62,7 @@ export default function AdminOpensourcePage() {
       <div>
         <h1 className="text-xl font-semibold">Open-source integrations</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          ConeShare VDR, Nextcloud, MinIO, and collaboration slots. Secrets never echo back.
+          VaultVDR adapters, Nextcloud, MinIO, and collaboration slots. Secrets never echo back.
         </p>
       </div>
 

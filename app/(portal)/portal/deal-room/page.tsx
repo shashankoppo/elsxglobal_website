@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { DEAL_ROOM_KINDS, dealRoomKindLabel, dealRoomStatusLabel } from '@/lib/deal-room/labels';
 import type { DealRoomKind } from '@/lib/deal-room/types';
+import { ProductConsole } from '@/components/console/ProductConsole';
+import { ConsoleBtn, ConsoleEmpty } from '@/components/console/ConsoleKit';
+import { useAccountLicense } from '@/components/console/useAccountLicense';
 
 type Room = {
   id: string;
@@ -33,6 +36,7 @@ export default function DealRoomListPage() {
     invites: '',
     seedClaims: false,
   });
+  const license = useAccountLicense('deal_room');
 
   async function load() {
     const res = await fetch('/api/deal-room');
@@ -89,22 +93,19 @@ export default function DealRoomListPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Deal rooms</h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-            Private rooms for partner, reseller, quote, procurement, and investor work. Invite people by email, record NDA acceptance, and keep documents with the deal.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setCreating((v) => !v)}
-          className="rounded bg-signal text-black px-3 py-2 text-sm font-semibold"
-        >
+    <ProductConsole
+      deskId="deal_room"
+      license={license === undefined ? undefined : license}
+      metrics={[
+        { label: 'Rooms', value: rooms.length },
+        { label: 'Pending invites', value: pending.length, tone: pending.length ? 'warn' : 'default' },
+      ]}
+      actions={
+        <ConsoleBtn type="button" variant="primary" onClick={() => setCreating((v) => !v)}>
           {creating ? 'Close' : 'Open a room'}
-        </button>
-      </div>
+        </ConsoleBtn>
+      }
+    >
 
       <div className="flex flex-wrap gap-3 text-xs">
         <Link href="/portal/partners/" className="text-signal underline">Partners</Link>
@@ -174,13 +175,9 @@ export default function DealRoomListPage() {
           <p className="text-xs text-muted-foreground">
             NDA acceptance is recorded in the room. This does not send a separate e-sign envelope.
           </p>
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded bg-signal text-black px-3 py-2 text-sm font-semibold disabled:opacity-50"
-          >
+          <ConsoleBtn type="submit" variant="primary" disabled={busy}>
             {busy ? 'Creating…' : 'Create room'}
-          </button>
+          </ConsoleBtn>
         </form>
       )}
 
@@ -207,16 +204,21 @@ export default function DealRoomListPage() {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border p-10 text-center space-y-3">
-          <p className="text-sm text-muted-foreground">
-            {rooms.length === 0 ? 'No deal rooms yet. Open one when you need a private place to share terms and files.' : 'No rooms match this filter.'}
-          </p>
-          {rooms.length === 0 && (
-            <button type="button" onClick={() => setCreating(true)} className="rounded border px-3 py-1.5 text-sm">
-              Open the first room
-            </button>
-          )}
-        </div>
+        <ConsoleEmpty
+          title={rooms.length === 0 ? 'No deal rooms yet' : 'No rooms match this filter'}
+          hint={
+            rooms.length === 0
+              ? 'Open one when you need a private place to share terms and files.'
+              : 'Clear search or purpose to see the rest of the inventory.'
+          }
+          action={
+            rooms.length === 0 ? (
+              <ConsoleBtn type="button" onClick={() => setCreating(true)}>
+                Open the first room
+              </ConsoleBtn>
+            ) : undefined
+          }
+        />
       ) : (
         <ul className="grid md:grid-cols-2 gap-3">
           {filtered.map((room) => (
@@ -241,6 +243,6 @@ export default function DealRoomListPage() {
           ))}
         </ul>
       )}
-    </div>
+    </ProductConsole>
   );
 }

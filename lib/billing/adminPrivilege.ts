@@ -249,6 +249,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'save-integrations': 'admin.integrations',
   'get-nodes': 'admin.read',
   'save-node': 'admin.nodes.write',
+  'set-node-api-key': 'admin.nodes.write',
   'delete-node': 'admin.nodes.write',
   'test-node-connection': 'admin.nodes.write',
   'bulk-update-orders': 'admin.orders.write',

@@ -1263,7 +1263,22 @@ export async function POST(request: Request) {
       let activeNodes = 0;
       let onlineNodes = 0;
       try {
-        const nodes = await resilientList(supabaseAdmin, 'infrastructure_nodes', 'created_at', false);
+        const { INFRA_NODE_STATUS_SELECT } = await import('@/lib/admin/nodesDesk');
+        const listed = await supabaseAdmin
+          .from('infrastructure_nodes')
+          .select(INFRA_NODE_STATUS_SELECT);
+        let nodes = listed.data || [];
+        if (listed.error && (isPostgrestUnavailable(listed.error) || isMissingRelationError(listed.error))) {
+          healPostgrestSchema().catch(() => {});
+          try {
+            nodes = await withPgClient(async (client) => {
+              const res = await client.query('SELECT id, status FROM public.infrastructure_nodes');
+              return res.rows || [];
+            });
+          } catch {
+            nodes = [];
+          }
+        }
         activeNodes = (nodes || []).filter((n: { status?: string }) =>
           ['active', 'online'].includes(String(n.status || '').toLowerCase())
         ).length;
@@ -5105,21 +5120,90 @@ export async function POST(request: Request) {
     }
 
     if (action === 'get-nodes') {
-      const data = await resilientList(supabaseAdmin, 'infrastructure_nodes', 'created_at', true);
-      return NextResponse.json({ data });
+      const {
+        INFRA_NODE_KEY_PRESENCE_SELECT,
+        INFRA_NODE_STAFF_SELECT,
+        INFRA_NODE_STAFF_SELECT_CORE,
+        isMissingNodeColumn,
+        staffSafeNodeRow,
+      } = await import('@/lib/admin/nodesDesk');
+
+      const listStaffNodes = (selectCols: string) =>
+        supabaseAdmin.from('infrastructure_nodes').select(selectCols).order('created_at', { ascending: true });
+
+      let { data, error } = await listStaffNodes(INFRA_NODE_STAFF_SELECT);
+      if (error && isMissingNodeColumn(error)) {
+        ({ data, error } = await listStaffNodes(INFRA_NODE_STAFF_SELECT_CORE));
+      }
+      if (error && (isPostgrestUnavailable(error) || isMissingRelationError(error))) {
+        healPostgrestSchema().catch(() => {});
+        try {
+          data = await pgListTable('infrastructure_nodes', 'created_at', true);
+          error = null;
+        } catch {
+          data = [];
+        }
+      }
+
+      const listedRows = (Array.isArray(data) ? data : []) as unknown as Record<string, unknown>[];
+      const keyById = new Map<string, unknown>();
+      const presence = await supabaseAdmin.from('infrastructure_nodes').select(INFRA_NODE_KEY_PRESENCE_SELECT);
+      const presenceRows = (Array.isArray(presence.data) ? presence.data : []) as unknown as Record<string, unknown>[];
+      if (presenceRows.length > 0) {
+        for (const row of presenceRows) {
+          if (row?.id) keyById.set(String(row.id), row.api_key);
+        }
+      } else {
+        for (const row of listedRows) {
+          if (row?.id && row.api_key != null) keyById.set(String(row.id), row.api_key);
+        }
+      }
+
+      const safe = listedRows.map((row) =>
+        staffSafeNodeRow(row, keyById.has(String(row.id || '')) ? keyById.get(String(row.id)) : row.api_key),
+      );
+      return NextResponse.json({ data: safe });
     }
 
     if (action === 'save-node') {
-      const { node } = payload;
+      const { sanitizeStaffNodeWrite } = await import('@/lib/admin/nodesDesk');
+      const node = sanitizeStaffNodeWrite(payload.node);
+      if (!node.id) node.id = payload.node?.id || crypto.randomUUID();
+      if (!node.api_key && !payload.node?.id) node.api_key = '';
       const { error } = await supabaseAdmin.from('infrastructure_nodes').upsert(node);
       if (error) {
         if (isPostgrestUnavailable(error)) {
-          await pgUpsertRow('infrastructure_nodes', { id: node.id || crypto.randomUUID(), ...node }, 'id');
+          await pgUpsertRow('infrastructure_nodes', node, 'id');
         } else {
           throw error;
         }
       }
       return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'set-node-api-key') {
+      const { maskNodeSecret, readNodeSecretWrite } = await import('@/lib/admin/nodesDesk');
+      const id = String(payload.id || payload.nodeId || '').trim();
+      const nextKey = readNodeSecretWrite(payload);
+      if (!id) return NextResponse.json({ error: 'Node id is required' }, { status: 400 });
+      if (!nextKey) return NextResponse.json({ error: 'A new node key is required' }, { status: 400 });
+      const { error } = await supabaseAdmin.from('infrastructure_nodes').update({ api_key: nextKey }).eq('id', id);
+      if (error) {
+        if (isPostgrestUnavailable(error)) {
+          await pgUpdateWhere('infrastructure_nodes', { api_key: nextKey }, 'id', id);
+        } else {
+          throw error;
+        }
+      }
+      return NextResponse.json({
+        ok: true,
+        data: {
+          id,
+          api_key_configured: true,
+          api_key_label: 'Configured',
+          api_key_masked: maskNodeSecret(nextKey),
+        },
+      });
     }
 
     if (action === 'delete-node') {
@@ -5137,7 +5221,16 @@ export async function POST(request: Request) {
 
     if (action === 'test-node-connection') {
       const { id } = payload;
-      const { data: node } = await supabaseAdmin.from('infrastructure_nodes').select('*').eq('id', id).single();
+      const {
+        INFRA_NODE_PROBE_SELECT,
+        INFRA_NODE_PROBE_SELECT_CORE,
+        isMissingNodeColumn,
+      } = await import('@/lib/admin/nodesDesk');
+      let probe = await supabaseAdmin.from('infrastructure_nodes').select(INFRA_NODE_PROBE_SELECT).eq('id', id).maybeSingle();
+      if (probe.error && isMissingNodeColumn(probe.error)) {
+        probe = await supabaseAdmin.from('infrastructure_nodes').select(INFRA_NODE_PROBE_SELECT_CORE).eq('id', id).maybeSingle();
+      }
+      const node = probe.data;
       if (!node) return NextResponse.json({ error: 'Node not found' }, { status: 404 });
 
       const targetHost = (node.ip_address || node.hostname || '').trim();

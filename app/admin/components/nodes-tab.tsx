@@ -39,8 +39,33 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
   const handleSave = async () => {
     if (!editing) return;
     setSaving(true);
-    const res = await adminFetch('save-node', { node: editing });
+    const nextKey = String(editing.api_key || '').trim();
+    const nodeMeta = {
+      id: editing.id,
+      name: editing.name,
+      provider_type: editing.provider_type,
+      hostname: editing.hostname,
+      ip_address: editing.ip_address,
+      ssh_port: editing.ssh_port,
+      region: editing.region,
+      cpu_cores: editing.cpu_cores,
+      ram_gb: editing.ram_gb,
+      status: editing.status,
+    };
+    const res = await adminFetch('save-node', {
+      node: !editing.id && nextKey ? { ...nodeMeta, api_key: nextKey } : nodeMeta,
+    });
     if (res.ok) {
+      if (nextKey && editing.id) {
+        const keyRes = await adminFetch('set-node-api-key', { id: editing.id, api_key: nextKey });
+        if (!keyRes.ok) {
+          const err = await keyRes.json().catch(() => ({}));
+          showToast('error', err.error || 'Node saved, but the key could not be updated');
+          setSaving(false);
+          fetchNodes();
+          return;
+        }
+      }
       showToast('success', 'Node saved successfully');
       setEditing(null);
       fetchNodes();
@@ -111,6 +136,8 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
                 cpu_cores: 32,
                 ram_gb: 128,
                 api_key: '',
+                api_key_configured: false,
+                api_key_label: 'Not configured',
                 status: 'online',
               })
             }
@@ -181,9 +208,13 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
             </Field>
             <div className="sm:col-span-2 lg:col-span-3">
               <Field label="API Key / Token (Optional for Manual Nodes)">
+                <p className="text-[12px] text-muted-foreground mb-2">
+                  Stored key: {editing.api_key_configured ? 'Configured' : 'Not configured'}
+                  {editing.api_key_masked ? ` (${editing.api_key_masked})` : ''}
+                </p>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                  <input type="password" value={editing.api_key || ''} onChange={(e) => setEditing({ ...editing, api_key: e.target.value })} placeholder="PVEAPIToken=root@pam!token=..." className="input-base text-[13px] py-1.5 pl-9" />
+                  <input type="password" value={editing.api_key || ''} onChange={(e) => setEditing({ ...editing, api_key: e.target.value })} placeholder={editing.id ? 'Leave blank to keep the stored key' : 'PVEAPIToken=root@pam!token=...'} className="input-base text-[13px] py-1.5 pl-9" autoComplete="new-password" />
                 </div>
               </Field>
             </div>
@@ -212,6 +243,7 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
                     <th className="px-4 py-2 text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">Endpoint / IP</th>
                     <th className="px-4 py-2 text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">Capacity</th>
                     <th className="px-4 py-2 text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">Status</th>
+                    <th className="px-4 py-2 text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">API key</th>
                     <th className="px-4 py-2 text-[10px] uppercase tracking-wider font-semibold text-muted-foreground text-right">Actions</th>
                   </tr>
                 </thead>
@@ -235,12 +267,15 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
                           {node.status}
                         </span>
                       </td>
+                      <td className="px-4 py-2 text-muted-foreground whitespace-nowrap">
+                        {node.api_key_configured ? 'Configured' : 'Not configured'}
+                      </td>
                       <td className="px-4 py-2 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
                           <button onClick={() => testConnection(node.id)} disabled={testing === node.id} className="px-2 py-1 rounded-md bg-muted/50 hover:bg-muted text-foreground text-[11px] inline-flex items-center gap-1" title="Live Health Probe">
                             {testing === node.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle className="h-3 w-3 text-signal" />} Probe
                           </button>
-                          <button onClick={() => setEditing(node)} className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground" title="Edit">
+                          <button onClick={() => setEditing({ ...node, api_key: '' })} className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground" title="Edit">
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
                           <button onClick={() => handleDelete(node.id)} className="p-1 rounded-md text-destructive hover:bg-destructive/10" title="Delete">

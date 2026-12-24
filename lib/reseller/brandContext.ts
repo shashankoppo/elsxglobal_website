@@ -1,6 +1,7 @@
 /**
  * Portal white-label brand resolution.
  * Customers under a reseller see that reseller's brand kit in portal chrome.
+ * Reads use the signed-in or anon client against brand-only views.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -64,19 +65,21 @@ function fromResellerRow(
   };
 }
 
-const BRAND_SELECT =
+export const BRAND_SELECT =
   'id, company_name, brand_logo_url, brand_support_email, brand_primary_color, brand_tagline, brand_website_url';
+
+const PUBLIC_BRAND_SELECT = `${BRAND_SELECT}, storefront_slug`;
 
 /**
  * Resolve portal chrome brand for a signed-in user.
- * Prefer linked reseller_customers → reseller kit; else own reseller row; else platform.
- * Uses service-role client (customers cannot SELECT parent reseller brand via RLS).
+ * Prefer linked reseller_customers → session brand view; else own reseller kit; else platform.
+ * The session view returns brand-kit columns only and is scoped to auth.uid().
  */
 export async function resolvePortalBrand(
-  admin: SupabaseClient,
+  client: SupabaseClient,
   userId: string
 ): Promise<PortalBrandContext> {
-  const { data: link } = await admin
+  const { data: link } = await client
     .from('reseller_customers')
     .select('reseller_id')
     .eq('customer_user_id', userId)
@@ -84,8 +87,8 @@ export async function resolvePortalBrand(
     .maybeSingle();
 
   if (link?.reseller_id) {
-    const { data: reseller } = await admin
-      .from('resellers')
+    const { data: reseller } = await client
+      .from('reseller_brand_for_session')
       .select(BRAND_SELECT)
       .eq('id', link.reseller_id)
       .maybeSingle();
@@ -94,7 +97,7 @@ export async function resolvePortalBrand(
     }
   }
 
-  const { data: owned } = await admin
+  const { data: owned } = await client
     .from('resellers')
     .select(BRAND_SELECT)
     .eq('user_id', userId)
@@ -105,6 +108,44 @@ export async function resolvePortalBrand(
   }
 
   return { ...PLATFORM_PORTAL_BRAND };
+}
+
+/**
+ * Public white-label brand for an active storefront slug.
+ * Returns brand-kit columns only. reseller_id is omitted from the public card.
+ */
+export async function resolvePublicBrandBySlug(
+  client: SupabaseClient,
+  slugRaw: string
+): Promise<PortalBrandContext | null> {
+  const slug = String(slugRaw || '')
+    .trim()
+    .toLowerCase();
+  if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
+
+  const { data } = await client
+    .from('reseller_public_storefront_brand')
+    .select(PUBLIC_BRAND_SELECT)
+    .eq('storefront_slug', slug)
+    .maybeSingle();
+
+  if (!data) return null;
+  const brand = fromResellerRow(data as ResellerBrandRow, 'reseller_customer');
+  return { ...brand, reseller_id: null };
+}
+
+/** Strip secrets and internal ids from a brand payload. */
+export function publicBrandPayload(brand: PortalBrandContext): PortalBrandContext {
+  return {
+    source: brand.source,
+    reseller_id: brand.source === 'platform' ? null : brand.reseller_id,
+    display_name: brand.display_name,
+    logo_url: brand.logo_url,
+    primary_color: brand.primary_color,
+    support_email: brand.support_email,
+    tagline: brand.tagline,
+    website_url: brand.website_url,
+  };
 }
 
 /** Pure helper for tests — map a raw reseller row without DB. */

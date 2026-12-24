@@ -106,7 +106,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'As an authorized reseller, open Portal → Reseller console → Brand kit (or Partner settings → brand fields).',
       'Use the live chrome preview while editing. Set https logo URL, support email, #RRGGBB primary color, optional tagline and https website. Save. Partner settings mirror onto the reseller row when linked.',
       'Link the end customer under Customers (invite or link_customer) so reseller_customers maps customer_user_id → your reseller_id.',
-      'When that customer signs in, portal chrome calls GET /api/portal/brand. resolvePortalBrand loads your kit (service role — customers cannot SELECT parent reseller brand via RLS).',
+      'When that customer signs in, portal chrome calls GET /api/portal/brand. resolvePortalBrand loads your kit through the signed-in client and a brand-only view (commercial reseller columns stay closed).',
       'Chrome applies logo, display name, accent on active nav, tagline, and mailto support email. Reseller owners preview their own kit when no customer link applies.',
       'Custom domain, SSL on partner hostname, and merchant-of-record checkout remain a separate legal / MoR track — brand chrome alone is not white-label MoR.',
     ],

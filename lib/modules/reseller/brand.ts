@@ -11,7 +11,7 @@ export type ResellerBrandKit = {
 
 export async function updateResellerBrand(
   admin: SupabaseClient,
-  opts: { resellerId: string } & Partial<ResellerBrandKit>
+  opts: { resellerId: string; userId?: string } & Partial<ResellerBrandKit>
 ): Promise<ResellerBrandKit> {
   const patch: Record<string, unknown> = {};
   if (opts.brand_logo_url !== undefined) {
@@ -49,10 +49,9 @@ export async function updateResellerBrand(
     throw new DomainError('validation', 'No brand fields to update', 400);
   }
 
-  const { data, error } = await admin
-    .from('resellers')
-    .update(patch)
-    .eq('id', opts.resellerId)
+  let query = admin.from('resellers').update(patch).eq('id', opts.resellerId);
+  if (opts.userId) query = query.eq('user_id', opts.userId);
+  const { data, error } = await query
     .select(
       'brand_logo_url, brand_support_email, brand_primary_color, brand_tagline, brand_website_url'
     )
@@ -60,4 +59,26 @@ export async function updateResellerBrand(
 
   if (error || !data) throw new DomainError('validation', 'Brand kit was not saved', 503);
   return data as ResellerBrandKit;
+}
+
+/** Owner write: resolve the caller's reseller row, ignore any other reseller id. */
+export async function updateOwnResellerBrand(
+  client: SupabaseClient,
+  userId: string,
+  patch: Partial<ResellerBrandKit>
+): Promise<ResellerBrandKit> {
+  const { data: owned } = await client
+    .from('resellers')
+    .select('id')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (!owned?.id) {
+    throw new DomainError('scope_denied', 'Brand kit is only available to the reseller owner', 403);
+  }
+
+  return updateResellerBrand(client, {
+    resellerId: String(owned.id),
+    userId,
+    ...patch,
+  });
 }

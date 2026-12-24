@@ -19,6 +19,7 @@ const FULLY_CONVERTED_ROUTES = [
   'app/api/portal/apps/route.ts',
   'app/api/portal/lifecycle/route.ts',
   'app/api/portal/partner-settings/route.ts',
+  'app/api/portal/brand/route.ts',
   'app/api/portal/referrals/route.ts',
   'app/api/portal/retainers/route.ts',
   'app/api/portal/subscription/route.ts',

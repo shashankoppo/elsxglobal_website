@@ -26,7 +26,7 @@
 
 1. Reseller saves brand kit (https logo, `#RRGGBB`, support email, tagline).
 2. Customer is linked via `reseller_customers`.
-3. Customer session → `GET /api/portal/brand` → `resolvePortalBrand` (service role; RLS blocks customer SELECT on parent reseller).
+3. Customer session → `GET /api/portal/brand` → `resolvePortalBrand` (signed-in client; brand-only view; commercial reseller columns stay closed).
 4. Portal layout applies logo / name / accent / support email.
 5. Custom domain + MoR remain out of scope until legal addendum.
 

@@ -20,6 +20,7 @@ import {
   type CanonicalBillingCycle as BillingCycle,
   type MonthlyTermMonths,
 } from '@/lib/billing/pricingMath';
+import { presentCheckoutTax } from '@/lib/billing/checkoutTaxPresentation';
 import { CONTACT } from '@/lib/contact';
 import { getPlan, isBetaPurchasablePlan } from '@/lib/platform/plan-registry';
 
@@ -117,8 +118,12 @@ export function CheckoutClient() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [hostname, setHostname] = useState('');
   const [sshPublicKey, setSshPublicKey] = useState('');
-  // Founder rule: INR+GST billing — always included (not optional).
+  // Founder rule: INR settlement. Tax rate comes from the buyer billing-country profile.
   const includeGst = true;
+  const taxPresentation = presentCheckoutTax({
+    billingCountry,
+    buyerGstin,
+  });
   const [useCredits, setUseCredits] = useState(false);
   const [walletBalanceInr, setWalletBalanceInr] = useState(0);
 
@@ -269,6 +274,7 @@ export function CheckoutClient() {
     availableCreditInr: walletBalanceInr,
     applyWalletCredit: useCredits,
     includeGst,
+    taxRate: taxPresentation.taxRate,
   });
 
   const subtotal = math.subtotalBeforeCoupon;
@@ -302,7 +308,7 @@ export function CheckoutClient() {
   useEffect(() => {
     setOrderId(null);
     setFulfilledImmediately(false);
-  }, [planId, billingCycle, termMonths, panel, includeGst, useCredits, coupon?.code, addonsKey]);
+  }, [planId, billingCycle, termMonths, panel, includeGst, useCredits, coupon?.code, addonsKey, billingCountry, buyerGstin]);
 
   const handleCreateOrder = async () => {
     if (!user) {
@@ -313,6 +319,10 @@ export function CheckoutClient() {
     if (!plan) return null;
     if (planIsBeta && !betaAcknowledged) {
       setError('Confirm the beta control-plane scope before paying.');
+      return null;
+    }
+    if (taxPresentation.gstinError) {
+      setError(taxPresentation.gstinError);
       return null;
     }
     const supabase = createClient();
@@ -335,14 +345,10 @@ export function CheckoutClient() {
           os,
           panel,
           location,
-          billing_country: billingCountry.length === 2 ? billingCountry : 'XX',
-          tax_profile:
-            billingCountry === 'IN'
-              ? buyerGstin.trim().length >= 15
-                ? 'IN_B2B'
-                : 'IN_B2C'
-              : 'EXPORT_SERVICES',
-          buyer_gstin: billingCountry === 'IN' ? buyerGstin.trim() || null : null,
+          billing_country: taxPresentation.billingCountry,
+          tax_profile: taxPresentation.taxProfileId,
+          buyer_gstin:
+            taxPresentation.billingCountry === 'IN' ? buyerGstin.trim() || null : null,
           hostname: hostname.trim(),
           ssh_public_key: sshPublicKey.trim(),
           addons,
@@ -743,8 +749,7 @@ export function CheckoutClient() {
                 </>
               )}
 
-              {!math.isFixedAnnualProduct && (
-                <>
+              <>
                   <div>
                     <label className="text-sm font-medium mb-2 block">Billing country</label>
                     <select
@@ -759,12 +764,13 @@ export function CheckoutClient() {
                       ))}
                     </select>
                     <p className="text-xs text-muted-foreground mt-2">
-                      Settlement is always INR via Razorpay. Non-India buyers get export-of-services tax
-                      profile (0% GST). Card FX is on your issuer — we do not settle USD/AED/EUR.
+                      Settlement is always INR. Missing country uses the checkout default of India.
+                      Non-India buyers get export of services at 0% GST. Foreign VAT remittance is not
+                      shipped. Card FX is on your issuer — we do not settle USD/AED/EUR.
                     </p>
                   </div>
 
-                  {billingCountry === 'IN' ? (
+                  {taxPresentation.billingCountry === 'IN' ? (
                     <div>
                       <label className="text-sm font-medium mb-2 block">GSTIN (optional · B2B)</label>
                       <input
@@ -774,10 +780,12 @@ export function CheckoutClient() {
                         placeholder="15-character GSTIN"
                         className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm font-mono"
                       />
+                      {taxPresentation.gstinError ? (
+                        <p className="text-xs text-destructive mt-1">{taxPresentation.gstinError}</p>
+                      ) : null}
                     </div>
                   ) : null}
-                </>
-              )}
+              </>
 
               <div>
                 <label className="text-sm font-medium mb-4 block text-lg">Optional Add-ons & Licensing</label>
@@ -965,7 +973,7 @@ export function CheckoutClient() {
               <button
                 type="button"
                 onClick={handlePaymentSubmit}
-                disabled={submitting || purchasesPaused || (planIsBeta && !betaAcknowledged)}
+                disabled={submitting || purchasesPaused || (planIsBeta && !betaAcknowledged) || Boolean(taxPresentation.gstinError)}
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-good text-black font-semibold disabled:opacity-50"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
@@ -981,6 +989,7 @@ export function CheckoutClient() {
                   !paymentMethod ||
                   submitting ||
                   (planIsBeta && !betaAcknowledged) ||
+                  Boolean(taxPresentation.gstinError) ||
                   ((paymentMethod === 'upi_manual' || paymentMethod === 'bank_transfer') && !proofUrl)
                 }
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary text-primary-foreground font-medium disabled:opacity-50"
@@ -1046,7 +1055,7 @@ export function CheckoutClient() {
                 <div className="mb-4">
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-sm font-medium">Billing Cycle</label>
-                    <span className="text-[11px] text-muted-foreground font-mono">Transparent INR · GST at checkout</span>
+                    <span className="text-[11px] text-muted-foreground font-mono">Transparent INR · tax from billing country</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {(Object.keys(cycleConfig) as BillingCycle[]).map((c) => (
@@ -1139,12 +1148,10 @@ export function CheckoutClient() {
                     <span className="text-good">- ₹{couponDiscount.toLocaleString('en-IN')}</span>
                   </div>
                 )}
-                {math.taxAmount > 0 && (
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">IGST / GST (18%)</span>
-                    <span>+ ₹{math.taxAmount.toLocaleString('en-IN')}</span>
-                  </div>
-                )}
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">{taxPresentation.taxLineLabel}</span>
+                  <span>+ ₹{math.taxAmount.toLocaleString('en-IN')}</span>
+                </div>
                 {math.creditApplied > 0 && (
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-good">Wallet Credit Applied</span>
@@ -1153,11 +1160,11 @@ export function CheckoutClient() {
                 )}
               </div>
 
-              {/* Tax (always on) & Wallet Options */}
+              {/* Tax follows buyer billing country & Wallet Options */}
               <div className="space-y-2 mb-4">
                 <div className="flex items-center justify-between text-xs p-2 rounded-lg bg-muted/20">
-                  <span className="text-muted-foreground">18% GST tax invoice (INR billing — always included)</span>
-                  <span className="text-foreground font-medium">Required</span>
+                  <span className="text-muted-foreground">{taxPresentation.invoiceNote}</span>
+                  <span className="text-foreground font-medium">INR</span>
                 </div>
                 {walletBalanceInr > 0 && (
                   <label className="flex items-center justify-between text-xs cursor-pointer p-2 rounded-lg bg-good/5 border border-good/20">

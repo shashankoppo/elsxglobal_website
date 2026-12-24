@@ -1,242 +1,307 @@
-'use client';
-
 import Link from 'next/link';
-import { 
-  Bot, Code2, ShieldAlert, Building2, Handshake, ArrowRight, 
-  Terminal, Lock, Cpu, Globe, CheckCircle2, BookOpen, Sparkles 
-} from 'lucide-react';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { ArrowRight } from 'lucide-react';
+import { CONTACT } from '@/lib/contact';
+import { buildItemListJsonLd } from '@/lib/metadata';
+
+type Audience = 'Customer' | 'Authorized partner' | 'Developer' | 'Staff-safe';
+type DocCard = { title: string; audience: Audience; badge: string; covers: string; href: string; linkLabel: string };
+type DocGroup = { id: string; heading: string; lead: string; cards: DocCard[] };
+
+const GROUPS: DocGroup[] = [
+  {
+    id: 'customer',
+    heading: 'Customer notes',
+    lead: 'These pages describe billing, portal work, and support for a paying account. Checkout uses plan-registry prices in INR plus GST. Default fulfillment is staff-managed until a node adapter is assigned.',
+    cards: [
+      {
+        title: 'Customer SLA, billing, and isolation notes',
+        audience: 'Customer',
+        badge: 'SLA target',
+        covers:
+          'Portal billing, tenant isolation, and the published SLA target from the claims registry. The SLA figure is a target, not measured history. Compliance wording is ISO 27001-aligned. Payments use PCI-DSS compliant payment processing via Razorpay.',
+        href: '/docs/customer/',
+        linkLabel: 'Customer docs',
+      },
+      {
+        title: 'How to use shipped product desks',
+        audience: 'Customer',
+        badge: 'Product manuals',
+        covers:
+          'The manuals index lists checkout, credentials, DNS, storage, tickets, and signed-in desks. Manuals explain how to use products. This docs hub does not provision a server.',
+        href: '/manuals/',
+        linkLabel: 'Manuals index',
+      },
+    ],
+  },
+  {
+    id: 'developer',
+    heading: 'Developer and API notes',
+    lead: 'These pages are public notes for the TypeScript client and HTTP routes that exist. Leftover architecture copy on child pages is not a live fleet, a complete downloadable playground, or a published multi-language kit.',
+    cards: [
+      {
+        title: 'Developer notes and the TypeScript client',
+        audience: 'Developer',
+        badge: 'TypeScript client',
+        covers:
+          'Architecture notes and the published TypeScript client path. Other language kits are not published yet. Treat leftover architecture copy as notes until those child pages match shipped desks.',
+        href: '/docs/developer/',
+        linkLabel: 'Developer docs',
+      },
+      {
+        title: 'Public HTTP notes with shipped limits',
+        audience: 'Developer',
+        badge: 'HTTP notes',
+        covers:
+          'The API docs page lists public endpoints. GET /api/openapi publishes the catalog. Secrets and live customer data stay off that page. Leftover interactive copy is not a live playground with real keys.',
+        href: '/docs/api/',
+        linkLabel: 'API docs',
+      },
+    ],
+  },
+  {
+    id: 'partner',
+    heading: 'Authorized partner HTTP notes',
+    lead: 'Reseller desks open only after staff authorize the office. Storefront checkout stays on VaultHost at list prices. Buying the reseller SKU does not mint keys.',
+    cards: [
+      {
+        title: 'Reseller HTTP API after staff authorize',
+        audience: 'Authorized partner',
+        badge: 'Hashed keys',
+        covers:
+          'Authorized partners call GET and POST /api/v1/reseller with hashed read, provision, or billing keys. POST mutations require Idempotency-Key. order_create needs a linked portal user and uses plan-registry list prices plus GST. Spend caps apply on the key.',
+        href: '/docs/partner/',
+        linkLabel: 'Partner HTTP notes',
+      },
+    ],
+  },
+  {
+    id: 'assistant',
+    heading: 'Assistants, AI Gateway, and dual-control',
+    lead: 'Website chat, portal chat, and the paid AI Gateway desk are three surfaces. Ticket, lead, and memory writes are allowlisted. Irreversible work stays on Action Gateway confirmation, step-up, or two-staff approval.',
+    cards: [
+      {
+        title: 'Assistants, AI Gateway keys, and dual-control',
+        audience: 'Developer',
+        badge: 'Shipped desks',
+        covers:
+          'How the website assistant, portal assistant, and paid AI Gateway desk actually ship. Completions stay closed until the configured gateway probe succeeds. There is no unsupervised ops fleet.',
+        href: '/docs/ai-agent/',
+        linkLabel: 'Assistant docs',
+      },
+    ],
+  },
+  {
+    id: 'indexes',
+    heading: 'Procedures and related indexes',
+    lead: 'Manuals explain how to use shipped products. /sops names who runs each procedure. Staff notes stay at a public-safe level. Secrets and internal hostnames stay off this hub.',
+    cards: [
+      {
+        title: 'Who runs each operating procedure',
+        audience: 'Staff-safe',
+        badge: 'SOP index',
+        covers:
+          'Customer, authorized-partner, and staff procedures that exist. Checkout and the portal are where customer work happens. A 24/7 operations floor is not published.',
+        href: '/sops/',
+        linkLabel: 'Operating procedures',
+      },
+      {
+        title: 'Staff notes at a public-safe level',
+        audience: 'Staff-safe',
+        badge: 'Not indexed',
+        covers:
+          'Staff operating notes live on a noIndex URL. This public hub does not publish dump files, host passwords, or operator secrets. Who runs deploy verification and credential delivery is named on /sops.',
+        href: '/docs/admin/',
+        linkLabel: 'Staff notes',
+      },
+    ],
+  },
+];
+
+const FAQS = [
+  {
+    question: 'Does this hub run checkout or open a console?',
+    answer:
+      'No. This index points at shipped docs pages. Customers pay at checkout and work in the signed-in portal. Default fulfillment is staff-managed until a node adapter is assigned.',
+  },
+  {
+    question: 'What does the partner card describe?',
+    answer:
+      'The partner docs page is the shipped reseller HTTP manual: hashed keys, staff authorization, list-price orders, spend caps, and Idempotency-Key. Apply at /partners. The office opens after staff authorize.',
+  },
+  {
+    question: 'Are the API notes a live playground?',
+    answer:
+      'No. /docs/api is public HTTP notes. GET /api/openapi publishes the catalog. Leftover interactive copy is not a live playground with real keys. Secrets stay off public docs.',
+  },
+  {
+    question: 'What compliance wording do you use?',
+    answer:
+      'VaultHost uses ISO 27001-aligned controls. Payments use PCI-DSS compliant payment processing via Razorpay.',
+  },
+];
+
+const ALL_CARDS = GROUPS.flatMap((group) => group.cards);
 
 export default function DocsHubPage() {
-  const personas = [
-    {
-      role: 'Assistants, AI Gateway, and dual-control',
-      href: '/docs/ai-agent',
-      icon: Bot,
-      color: 'text-cyan-400',
-      badge: 'Shipped desks',
-      description:
-        'How the website assistant, portal assistant, and paid AI Gateway desk actually ship. Action Gateway dual-control stays on. There is no unsupervised ops fleet.',
-      topics: ['Website vs portal assistant', 'AI Gateway keys and probe', 'Tier 1 allowlist vs DNS confirmation', 'What agents cannot do unsupervised'],
-    },
-    {
-      role: 'Developers & Platform Engineers',
-      href: '/docs/developer',
-      icon: Code2,
-      color: 'text-signal',
-      badge: 'Architecture & SDKs',
-      description:
-        'Architecture Decision Records (ADRs), Post-Quantum Cryptography integration, REST/JSON-RPC specs, and language SDKs.',
-      topics: ['ADR-001 Decoupled Planes', 'PQC Hybrid Crypto (NIST)', 'MCP Client Connector', 'Edge Workers SDK'],
-    },
-    {
-      role: 'Security & Staff Administrators',
-      href: '/docs/admin',
-      icon: ShieldAlert,
-      color: 'text-red-400',
-      badge: 'Runbooks & SOPs',
-      description:
-        'Operational procedures for managing Tier 3 Dual-Authorization Approval Queues, immutable audit verification, and emergency rollbacks.',
-      topics: ['SOP-101 Tier 3 Approvals', 'Immutable Audit Verification', 'Emergency Policy Overrides', 'Node Attestation'],
-    },
-    {
-      role: 'Enterprise Customers',
-      href: '/docs/customer',
-      icon: Building2,
-      color: 'text-green-400',
-      badge: 'Compliance & SLA',
-      description:
-        'SLA targets from the claims registry, ISO 27001-aligned controls, PCI-DSS via Razorpay, and tenant isolation.',
-      topics: ['SLA targets (claims registry)', 'Tenant Isolation Model', 'INR + GST billing', 'ISO 27001-aligned'],
-    },
-    {
-      role: 'Partners & SaaS Vendors',
-      href: '/docs/partner',
-      icon: Handshake,
-      color: 'text-purple-400',
-      badge: 'Zero-Scrape Integration',
-      description:
-        'Standards for integrating SaaS tools via Model Context Protocol (MCP) using delegated user OAuth tokens. Zero web-scraping policy.',
-      topics: ['OAuth Delegation Flow', 'Zero-Scrape Guarantee', 'MCP Tool Packaging', 'Peering & Interconnect'],
-    },
-    {
-      role: 'API Reference & OpenAPI 3.1',
-      href: '/docs/api',
-      icon: Terminal,
-      color: 'text-signal',
-      badge: 'Interactive Spec',
-      description:
-        'Complete REST & JSON-RPC API reference, downloadable OpenAPI 3.1 specification, and multi-language client code generator.',
-      topics: ['OpenAPI 3.1 JSON Spec', 'REST Cloud Endpoints', 'Idempotency Replay SLA', 'Multi-Language SDK'],
-    },
-  ];
-
   return (
-    <div className="v4-page">
+    <div className="v4-page bg-ink min-h-screen pb-24">
+      <JsonLd
+        data={buildItemListJsonLd({
+          name: 'ELSxGlobal documentation hub',
+          path: '/docs',
+          items: ALL_CARDS.map((card) => ({
+            name: card.title,
+            path: card.href.replace(/\/+$/, '') || '/',
+          })),
+        })}
+      />
       <PageHeroV4
-        eyebrow="VaultHost System Documentation"
+        eyebrow="Documentation"
+        eyebrowIcon="file-text"
         title={
           <>
-            Role-Segmented <span className="text-signal">Knowledge Architecture</span>
+            Shipped docs, grouped.{' '}
+            <span className="text-signal">Each card opens a live page.</span>
           </>
         }
-        description="Customer, developer, assistant, and staff notes for the desks that actually ship. Dual-control stays on for irreversible work."
-      />
-
-      {/* Core Principle Alert */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 mb-12">
-        <div className="p-6 rounded-2xl bg-ink-surface border border-hairline flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-signal/10 border border-signal/30 text-signal shrink-0">
-              <Cpu className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-text-primary-v4">
-                Dual-control, not an unsupervised assistant
-              </h3>
-              <p className="text-xs text-text-muted-v4 mt-1 max-w-3xl leading-relaxed">
-                Website chat and portal chat answer from tools. Ticket, lead, and memory writes are allowlisted and audit-logged. Cloud mutations stay on Action Gateway confirmation, step-up, or two-staff approval. The assistants do not reboot production on their own.
-              </p>
-            </div>
-          </div>
+        description="This hub indexes customer notes, developer and API notes with shipped limits, authorized partner HTTP notes, assistant and dual-control notes, product manuals, and operating procedures. Secrets and internal hostnames stay off this page."
+      >
+        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
-            href="/docs/developer#adr-001"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-ink-surface-2 hover:bg-ink-surface-2/80 text-text-secondary-v4 border border-hairline whitespace-nowrap transition-colors"
+            href="/manuals/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
           >
-            Read ADR-001 <ArrowRight className="w-3.5 h-3.5" />
+            Product manuals <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/sops/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
+          >
+            Operating procedures
           </Link>
         </div>
+      </PageHeroV4>
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-2 mb-4">
+        <div className="p-6 rounded-2xl bg-ink-surface border border-hairline">
+          <h2 className="text-base font-semibold text-text-primary-v4">Dual-control stays on</h2>
+          <p className="text-sm text-text-secondary-v4 mt-2 max-w-3xl leading-relaxed">
+            Website chat and portal chat answer from tools. Ticket, lead, and memory writes are
+            allowlisted and audit-logged. Cloud mutations stay on Action Gateway confirmation,
+            step-up, or two-staff approval. The assistants do not reboot production on their own.
+          </p>
+        </div>
       </section>
 
-      {/* Persona Hub Grid */}
-      <section className="v4-section">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12 space-y-2">
-            <h2 className="v4-display text-3xl font-bold text-text-primary-v4">
-              Select Your Operational Persona
-            </h2>
-            <p className="text-sm text-text-secondary-v4">
-              Documentation tailored precisely to your authorization context, tooling, and system plane.
-            </p>
+      <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
+          <div>
+            <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">{GROUPS.length}</div>
+            <div className="text-xs sm:text-sm text-text-muted-v4">Doc groups</div>
           </div>
+          <div>
+            <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">{ALL_CARDS.length}</div>
+            <div className="text-xs sm:text-sm text-text-muted-v4">Indexed pages</div>
+          </div>
+          <div>
+            <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Staff</div>
+            <div className="text-xs sm:text-sm text-text-muted-v4">Default fulfillment</div>
+          </div>
+          <div>
+            <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">No secrets</div>
+            <div className="text-xs sm:text-sm text-text-muted-v4">On this public hub</div>
+          </div>
+        </div>
+      </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {personas.map((persona) => {
-              const Icon = persona.icon;
-              return (
-                <PanelCard key={persona.role} className="flex flex-col justify-between group hover:border-signal/40 transition-colors">
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className={`p-3 rounded-xl bg-ink-surface-2 border border-hairline ${persona.color}`}>
-                        <Icon className="w-6 h-6" />
+      {GROUPS.map((group) => (
+        <div key={group.id} className="py-12 sm:py-16 border-b border-hairline">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <ScrollReveal>
+              <div className="mb-8 sm:mb-10">
+                <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-3">{group.heading}</h2>
+                <p className="text-text-secondary-v4 max-w-3xl text-base sm:text-lg">{group.lead}</p>
+              </div>
+            </ScrollReveal>
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {group.cards.map((card) => (
+                <li key={card.title}>
+                  <Link href={card.href} className="block h-full">
+                    <PanelCard className="v4-panel h-full flex flex-col p-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-[11px] uppercase tracking-[0.16em] text-signal">{card.audience}</p>
+                        <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-ink-surface-2 border border-hairline text-text-muted-v4">
+                          {card.badge}
+                        </span>
                       </div>
-                      <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-ink-surface-2 border border-hairline text-text-muted-v4">
-                        {persona.badge}
+                      <h3 className="mt-2 text-lg font-semibold text-text-primary-v4">{card.title}</h3>
+                      <p className="mt-2 flex-1 text-sm leading-relaxed text-text-secondary-v4">{card.covers}</p>
+                      <span className="mt-4 inline-flex items-center gap-1 text-sm text-signal">
+                        {card.linkLabel}
+                        <ArrowRight className="h-4 w-4" />
                       </span>
-                    </div>
-
-                    <div>
-                      <h3 className="text-lg font-bold text-text-primary-v4 mb-1">
-                        {persona.role}
-                      </h3>
-                      <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                        {persona.description}
-                      </p>
-                    </div>
-
-                    <div className="space-y-1.5 pt-2 border-t border-hairline">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted-v4 block">
-                        Included Topics:
-                      </span>
-                      {persona.topics.map((t) => (
-                        <div key={t} className="flex items-center gap-2 text-xs text-text-muted-v4 font-mono">
-                          <span className="w-1 h-1 rounded-full bg-signal" />
-                          {t}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-6">
-                    <Link
-                      href={persona.href}
-                      className="w-full inline-flex items-center justify-between px-4 py-2.5 rounded-xl text-xs font-semibold bg-ink-surface-2 group-hover:bg-signal group-hover:text-black border border-hairline transition-all"
-                    >
-                      <span>Explore Documentation</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </PanelCard>
-              );
-            })}
+                    </PanelCard>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
-      </section>
+      ))}
 
-      {/* Docs as Code Section */}
-      <section className="v4-section-sm border-t border-hairline">
+      <div className="py-12 sm:py-16 bg-ink-surface border-y border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="p-8 rounded-2xl bg-ink-surface border border-hairline flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="flex items-start gap-4">
-              <div className="p-3 rounded-xl bg-ink-surface-2 border border-hairline text-signal shrink-0">
-                <Code2 className="w-6 h-6" />
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="text-xl font-bold text-text-primary-v4">
-                  Docs as Code Infrastructure
-                </h3>
-                <p className="text-sm text-text-muted-v4 max-w-2xl leading-relaxed">
-                  All VaultHost documentation lives directly in our repository under the <code>/docs/</code> directory. We maintain Architecture Decision Records (ADRs), Runbooks, and auto-generated API references alongside our source code.
-                </p>
-                <div className="flex gap-4 text-xs font-mono text-text-secondary-v4 mt-3">
-                  <span className="flex items-center gap-1"><BookOpen className="w-3.5 h-3.5"/> /docs/adr</span>
-                  <span className="flex items-center gap-1"><Terminal className="w-3.5 h-3.5"/> /docs/runbooks</span>
-                  <span className="flex items-center gap-1"><Cpu className="w-3.5 h-3.5"/> /docs/api</span>
-                </div>
-              </div>
-            </div>
-            <a
-              href="https://github.com/elsxglobal/vaulthost"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-semibold bg-ink-surface-2 text-text-secondary-v4 border border-hairline hover:bg-signal hover:text-black transition-all shrink-0"
-            >
-              View Repository <ArrowRight className="w-4 h-4" />
-            </a>
+          <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+            Questions before you treat this hub as a live console
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-12">
+            {FAQS.map((item) => (
+              <PanelCard key={item.question} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.question}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.answer}</p>
+              </PanelCard>
+            ))}
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* Interactive MCP Discovery Callout */}
-      <section className="v4-section-sm border-t border-hairline">
+      <div className="py-12 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="p-8 rounded-2xl border border-hairline relative overflow-hidden" style={{ background: 'linear-gradient(135deg, rgba(10,18,36,0.98), rgba(6,12,24,1))' }}>
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div className="space-y-2 max-w-2xl">
-                <span className="text-xs font-mono text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <Terminal className="w-4 h-4" />
-                  Live Machine-Readable Protocol Endpoint
-                </span>
-                <h3 className="text-2xl font-bold text-white">
-                  Authenticated MCP, gated mutations
-                </h3>
-                <p className="text-xs text-gray-300 leading-relaxed">
-                  POST /api/action-gateway/mcp tools/list and tools/call require a verified session or staff secret. Mutations still enter the Action Gateway. This hub does not publish an unsupervised MCP ops fleet.
-                </p>
-              </div>
-
-              <Link
-                href="/docs/ai-agent/"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-semibold bg-signal text-black hover:opacity-95 transition-opacity shrink-0"
-              >
-                Read the assistant manual <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
+          <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-4">Limits on this hub</h2>
+          <ul className="space-y-2 text-sm text-text-secondary-v4 max-w-3xl">
+            <li>This page indexes shipped docs. It does not provision a server or restore a database.</li>
+            <li>Manuals explain how to use products. /sops names who runs each procedure.</li>
+            <li>Partner HTTP notes describe hashed reseller keys after staff authorize. Checkout stays on VaultHost.</li>
+            <li>API notes list public endpoints. Leftover interactive copy is not a live playground with real keys.</li>
+            <li>Default fulfillment is staff-managed until a node adapter is assigned.</li>
+            <li>A 24/7 operations floor is not published.</li>
+            <li>Passwords, keys, and internal hostnames stay off this page.</li>
+            <li>ISO 27001-aligned is the compliance phrase used here. A facility certification is not claimed.</li>
+            <li>Payments use PCI-DSS compliant payment processing via Razorpay.</li>
+          </ul>
+          <p className="mt-6 text-sm text-text-muted-v4">
+            Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary} · {CONTACT.phone.secondary}
+          </p>
+          <div className="flex flex-wrap gap-4 mt-6">
+            <Link href="/portal/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Open the portal <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/vaulthost/kb/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Knowledge base <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/docs/partner/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Partner HTTP notes <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/contact/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Contact sales <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

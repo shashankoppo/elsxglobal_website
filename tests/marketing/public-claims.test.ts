@@ -1764,6 +1764,45 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/\/docs\/ai-agent describes the website assistant/i);
   });
 
+  it('describes /docs as a shipped documentation index, not a vendor integration spec', () => {
+    const hub = read('app/(marketing)/docs/docs-client.tsx');
+    const page = read('app/(marketing)/docs/page.tsx');
+    expect(hub).toMatch(/Shipped docs, grouped/);
+    expect(hub).toMatch(/\/docs\/customer\//);
+    expect(hub).toMatch(/\/docs\/developer\//);
+    expect(hub).toMatch(/\/docs\/api\//);
+    expect(hub).toMatch(/\/docs\/partner\//);
+    expect(hub).toMatch(/\/docs\/ai-agent\//);
+    expect(hub).toMatch(/\/manuals\//);
+    expect(hub).toMatch(/\/sops\//);
+    expect(hub).toMatch(/hashed/i);
+    expect(hub).toMatch(/Idempotency-Key/);
+    expect(hub).toMatch(/staff authorize/i);
+    expect(hub).toMatch(/list.price|list prices/i);
+    expect(hub).toMatch(/GET \/api\/openapi/);
+    expect(hub).toMatch(/not a live playground/i);
+    expect(hub).toMatch(/CONTACT/);
+    expect(hub).toMatch(/ISO 27001-aligned/);
+    expect(hub).toMatch(/PCI-DSS compliant payment processing via Razorpay/);
+    expect(hub).toMatch(/staff-managed/i);
+    expect(hub).not.toMatch(/Zero-Scrape/);
+    expect(hub).not.toMatch(/zero-scrap/i);
+    expect(hub).not.toMatch(/OAuth/);
+    expect(hub).not.toMatch(/Model Context Protocol/);
+    expect(hub).not.toMatch(/\bMCP\b/);
+    expect(hub).not.toMatch(/Interactive Spec/);
+    expect(hub).not.toMatch(/github.com\/elsxglobal\/vaulthost/);
+    expect(hub).not.toMatch(/Node Attestation/);
+    expect(hub).not.toMatch(/Peering & Interconnect/);
+    expect(hub).not.toMatch(/ISO 27001 Certified/);
+    expect(hub).not.toMatch(/\bAWS\b/);
+    expect(hub).not.toMatch(/GoTrue/);
+    expect(hub).not.toMatch(/PostgREST/);
+    expect(page).toMatch(/metadataForServicePath\('\/docs'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Documentation hub — shipped manuals, partner HTTP notes, and procedures/);
+    expect(read('public/llms.txt')).toMatch(/Docs hub: \/docs indexes shipped customer notes/i);
+  });
+
   it('describes /docs/partner as the shipped reseller HTTP API, not an MCP vendor spec', () => {
     const source = read('app/(marketing)/docs/partner/page.tsx');
     expect(source).toMatch(/\/api\/v1\/reseller/);

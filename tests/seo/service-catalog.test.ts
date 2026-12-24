@@ -17,6 +17,8 @@ describe('service catalog SEO', () => {
     expect(getServiceLanding('/sops')?.title).toMatch(/customer, partner, and staff runbooks/i);
     expect(getServiceLanding('/manuals')?.slug).toBe('manuals');
     expect(getServiceLanding('/manuals')?.title).toMatch(/how to use shipped/i);
+    expect(getServiceLanding('/docs')?.slug).toBe('docs');
+    expect(getServiceLanding('/docs')?.title).toMatch(/shipped manuals, partner HTTP notes/i);
     expect(getServiceLanding('/partners')?.slug).toBe('partners');
     expect(getServiceLanding('/partners')?.title).toMatch(/apply, then staff authorize/i);
     expect(listCatalogPages().length).toBe(0);
@@ -56,6 +58,7 @@ describe('service catalog SEO', () => {
       '/vaulthost/backup',
       '/sops',
       '/manuals',
+      '/docs',
       '/partners',
       '/services/ai-ml/generative-ai',
       '/docs/api',

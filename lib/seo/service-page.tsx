@@ -46,6 +46,11 @@ export function ServiceSeo({ path }: { path: string }) {
           { name: 'Services', path: '/services' },
           { name: service.title, path: service.path },
         ]
+      : path === '/docs'
+        ? [
+            { name: 'Home', path: '/' },
+            { name: service.title, path: service.path },
+          ]
       : path.startsWith('/docs')
         ? [
             { name: 'Home', path: '/' },

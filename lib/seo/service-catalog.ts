@@ -1217,6 +1217,50 @@ function seoExisting(
 
 export const KNOWLEDGE_HUBS: readonly ServiceLanding[] = [
   landing({
+    slug: 'docs',
+    path: '/docs',
+    group: 'knowledge',
+    title: 'Documentation hub — shipped manuals, partner HTTP notes, and procedures',
+    description:
+      'Public index of shipped ELSxGlobal and VaultHost docs. Customer notes, developer and API notes with limits, authorized partner HTTP notes, assistant dual-control, manuals, and SOPs. Secrets stay off this hub.',
+    keywords: [
+      'VaultHost documentation',
+      'customer docs',
+      'reseller HTTP notes',
+      'API notes',
+      'ELSxGlobal docs hub',
+    ],
+    eyebrow: 'Documentation',
+    headline: 'Shipped docs, grouped. Each card opens a live page.',
+    intro:
+      'This hub indexes customer notes, developer and API notes with shipped limits, authorized partner HTTP notes, assistant and dual-control notes, product manuals, and operating procedures. Secrets and internal hostnames stay off this page.',
+    maturity: 'ga',
+    honesty:
+      'This page indexes shipped docs. It does not provision a server. Partner notes describe hashed reseller keys after staff authorize. API notes are not a live playground with real keys.',
+    features: [
+      { title: 'Customer and assistant notes', body: 'SLA target, ISO 27001-aligned wording, PCI-DSS via Razorpay, and dual-control for assistants.' },
+      { title: 'Partner HTTP notes', body: 'Hashed keys, Idempotency-Key, spend caps, and list-price orders after staff authorize.' },
+      { title: 'Manuals and procedures', body: 'Manuals explain how to use products. /sops names who runs each procedure.' },
+    ],
+    steps: [
+      { name: 'Pick the card', text: 'Open the docs page that matches the work.' },
+      { name: 'Use the live path', text: 'Customers use checkout and the portal. Partners wait until staff authorize the office.' },
+    ],
+    faqs: [
+      {
+        question: 'Does this hub run checkout?',
+        answer: 'No. This index points at shipped docs. Checkout and the portal are where the work happens.',
+      },
+      {
+        question: 'What compliance wording do you use?',
+        answer: 'VaultHost uses ISO 27001-aligned controls. Payments use PCI-DSS compliant payment processing via Razorpay.',
+      },
+    ],
+    primaryCta: { href: '/manuals/', label: 'Product manuals' },
+    secondaryCta: { href: '/sops/', label: 'Operating procedures' },
+    related: ['/manuals', '/sops', '/docs/customer', '/docs/partner'],
+  }),
+  landing({
     slug: 'partners',
     path: '/partners',
     group: 'channel',

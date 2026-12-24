@@ -1151,10 +1151,13 @@ export const DOCS_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/docs/partner',
-    'Partner Manual — reseller and agency desks',
-    'Partner operating notes for reseller office, storefront, and API keys.',
+    'Partner Manual — reseller HTTP API after staff authorize',
+    'Authorized partners call /api/v1/reseller with hashed keys, Idempotency-Key, spend caps, and plan-registry list prices. The office opens after staff authorize. Checkout stays on VaultHost.',
     'knowledge',
-    { keywords: ['VaultHost partner manual', 'reseller documentation'], related: ['/docs', '/vaulthost/reseller', '/sops'] }
+    {
+      keywords: ['VaultHost partner manual', 'reseller API documentation', 'Idempotency-Key reseller'],
+      related: ['/docs', '/partners', '/vaulthost/reseller', '/vaulthost/partner-api'],
+    }
   ),
   seoExisting(
     '/docs/customer',

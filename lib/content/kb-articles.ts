@@ -139,8 +139,8 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '7 min',
     difficulty: 'Advanced',
     excerpt:
-      'Mint read, provision, or billing keys under the reseller console. Mutations to /api/v1/reseller require Idempotency-Key and respect max_order and daily spend caps.',
-    tags: ['Reseller', 'API', 'MCP', 'Idempotency'],
+      'Mint read, provision, or billing keys under the reseller console. Mutations to /api/v1/reseller require Idempotency-Key and respect max_order and daily spend caps. Public notes: /docs/partner/.',
+    tags: ['Reseller', 'API', 'Idempotency'],
     date: 'Dec 16, 2026',
   },
   {

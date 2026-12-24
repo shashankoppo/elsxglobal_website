@@ -1764,6 +1764,39 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/\/docs\/ai-agent describes the website assistant/i);
   });
 
+  it('describes /docs/partner as the shipped reseller HTTP API, not an MCP vendor spec', () => {
+    const source = read('app/(marketing)/docs/partner/page.tsx');
+    expect(source).toMatch(/\/api\/v1\/reseller/);
+    expect(source).toMatch(/Idempotency-Key/);
+    expect(source).toMatch(/spend cap/i);
+    expect(source).toMatch(/staff authorize/i);
+    expect(source).toMatch(/list.price|list prices/i);
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/reseller-hosting-starter/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/getPlan/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/\/partners/);
+    expect(source).toMatch(/\/vaulthost\/reseller/);
+    expect(source).toMatch(/\/vaulthost\/partner-api/);
+    expect(source).toMatch(/link_customer/);
+    expect(source).toMatch(/order_create/);
+    expect(source).toMatch(/hashed/i);
+    expect(source).toMatch(/ISO 27001-aligned/);
+    expect(source).toMatch(/PCI-DSS compliant payment processing via Razorpay/);
+    expect(source).not.toMatch(/zero-scraping/i);
+    expect(source).not.toMatch(/Zero-Scraping/);
+    expect(source).not.toMatch(/Delegated OAuth/);
+    expect(source).not.toMatch(/cryptographic audit ledger/);
+    expect(source).not.toMatch(/Model Context Protocol/);
+    expect(source).not.toMatch(/MCP client/);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(read('app/(marketing)/docs/partner/layout.tsx')).toMatch(/metadataForServicePath\('\/docs\/partner'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Partner Manual — reseller HTTP API after staff authorize/);
+    expect(read('public/llms.txt')).toMatch(/\/docs\/partner describes the shipped reseller HTTP API/i);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/\/docs\/partner/);
+  });
+
   it('keeps nav, home tiles, and footer chrome aligned with shipped desks', () => {
     const nav = read('lib/nav-config.ts');
     const home = read('app/(marketing)/home-client.tsx');

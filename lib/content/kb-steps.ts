@@ -134,7 +134,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'Call GET /api/v1/reseller with Authorization: Bearer <key> or x-api-key for a snapshot.',
       'POST /api/v1/reseller with JSON action invite | link_customer | order_create and a unique Idempotency-Key header (8–128 chars). Missing key returns 400; reused key with different body returns 409.',
       'Spend over the key cap returns spend_cap_exceeded. Destructive or high amount_paise intents escalate Action Gateway tiers for human approval.',
-      'MCP tool vaulthost_reseller_console routes the same verbs through the gateway; prefer HTTP with Idempotency-Key for money mutations.',
+      'Public notes for this HTTP path live at /docs/partner/. Prefer HTTP with Idempotency-Key for money mutations. Session CSV export stays on GET /api/reseller/console after sign-in.',
     ],
   },
   {

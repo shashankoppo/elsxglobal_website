@@ -34,7 +34,7 @@ export function getResellerCatalog(marginPercent: number): {
   return {
     margin_percent: marginPercent,
     note:
-      'List prices are customer-facing INR (paise). Your commission is margin_percent of attributed paid orders under commission_payout settlement. Do not market as cheaper than hyperscalers.',
+      'List prices are customer-facing INR (paise) from the plan registry. Tax on a placed order follows the buyer billing country tax profile, same as VaultHost checkout. Settlement stays INR. Your commission is margin_percent of attributed paid orders under commission_payout settlement. Staff record payouts. Automatic bank transfer is not shipped. Do not market as cheaper than hyperscalers.',
     plans,
   };
 }

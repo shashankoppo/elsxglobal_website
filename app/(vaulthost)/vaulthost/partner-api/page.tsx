@@ -51,13 +51,13 @@ const FAQS = [
   {
     question: 'Does buying the reseller SKU unlock the API?',
     answer: RESELLER_PLAN
-      ? `No. ${RESELLER_PLAN.name} (${RESELLER_PLAN.id}) is ${paiseToRupees(RESELLER_PLAN.price_monthly_paise)} per month from the plan registry. GST is extra at checkout. Checkout writes a paid service row. Staff still authorize an active reseller before keys can call /api/v1/reseller.`
+      ? `No. ${RESELLER_PLAN.name} (${RESELLER_PLAN.id}) is ${paiseToRupees(RESELLER_PLAN.price_monthly_paise)} per month from the plan registry. Tax at checkout follows the buyer billing country. Settlement stays INR. Checkout writes a paid service row. Staff still authorize an active reseller before keys can call /api/v1/reseller.`
       : 'No. Checkout writes a paid service row. Staff authorize an active reseller before keys can call the partner API.',
   },
   {
     question: 'Can order_create invent a customer or a private price?',
     answer:
-      'No. The customer must already be a portal user and linked to this reseller. plan_id must exist in the plan registry. The order uses registry list prices plus GST. A storefront slug still checks out on VaultHost.',
+      'No. The customer must already be a portal user and linked to this reseller. plan_id must exist in the plan registry. The order uses registry list prices plus the buyer billing country tax profile. Settlement stays INR. A storefront slug still checks out on VaultHost.',
   },
   {
     question: 'When does credit drawdown run?',
@@ -122,7 +122,7 @@ export default function PartnerApiPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">List prices</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Plan registry plus GST at checkout</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Registry prices; tax follows buyer country</div>
             </div>
           </div>
         </div>
@@ -195,8 +195,9 @@ Content-Type: application/json`}
               <h3 className="text-lg font-medium text-text-primary-v4">List-price orders</h3>
               <p className="text-sm text-text-secondary-v4 leading-relaxed">
                 order_create writes a hosting order with reseller_id. Amounts come from the plan
-                registry plus GST. Default path is pending_payment until the customer pays on
-                VaultHost. Fulfillment waits for atomic claim after payment.
+                registry plus the buyer billing country tax profile. Settlement stays INR. Default
+                path is pending_payment until the customer pays on VaultHost. Fulfillment waits for
+                atomic claim after payment.
               </p>
             </PanelCard>
           </div>
@@ -269,9 +270,10 @@ Content-Type: application/json`}
             <h3 className="text-lg font-medium text-text-primary-v4">Spend caps on order_create</h3>
             <p className="text-sm text-text-secondary-v4 leading-relaxed">
               A key may carry max_order_paise and daily_spend_cap_paise. The pre-check estimates
-              registry price plus GST. An order over the per-order cap, or a daily total that
-              would exceed the daily cap, returns spend_cap_exceeded. Daily used increments after
-              a successful create. Caps left empty stay unlimited on that key.
+              registry price plus the buyer billing country tax profile. Settlement stays INR. An
+              order over the per-order cap, or a daily total that would exceed the daily cap,
+              returns spend_cap_exceeded. Daily used increments after a successful create. Caps
+              left empty stay unlimited on that key.
             </p>
           </PanelCard>
           <PanelCard className="v4-panel p-6 space-y-3">

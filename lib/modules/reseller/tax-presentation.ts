@@ -1,12 +1,23 @@
 /**
  * Honest INR / tax presentation for the reseller office.
  * Does not invent multi-currency settlement, foreign VAT remittance, or bank payouts.
+ * Customer tax follows the buyer billing country via checkout tax profiles.
  */
 
+import {
+  presentCheckoutTax,
+  type CheckoutTaxInput,
+  type CheckoutTaxPresentation,
+} from '@/lib/billing/checkoutTaxPresentation';
 import type { ResellerAccount, ResellerCommercePresentation } from './types';
 
 export function formatInrFromPaise(paise: number): string {
   return `₹${(Number(paise || 0) / 100).toLocaleString('en-IN')}`;
+}
+
+/** Buyer-country tax preview for reseller-placed orders. Reuses VaultHost checkout profiles. */
+export function presentResellerBuyerTax(input: CheckoutTaxInput = {}): CheckoutTaxPresentation {
+  return presentCheckoutTax(input);
 }
 
 export function presentResellerCommerce(
@@ -22,7 +33,7 @@ export function presentResellerCommerce(
     'Customer checkout stays on VaultHost. Storefront prices are registry list prices plus the buyer tax profile.',
     'Staff record GST and TDS payouts with an optional UTR. Automatic bank transfer is not shipped.',
     indiaGst
-      ? 'India reseller records require GSTIN. India invoices use GST 18%.'
+      ? 'India reseller records require GSTIN. That GSTIN is the reseller tax identity. It does not set a flat GST rate on every customer invoice.'
       : 'This jurisdiction stores a local tax identity. Platform settlement remains INR. Foreign VAT remittance is not shipped.',
     'Reseller-placed orders use the buyer billing country tax profile, same as VaultHost checkout. Missing billing country uses the checkout default of India. Settlement stays INR.',
   ];
@@ -35,10 +46,9 @@ export function presentResellerCommerce(
     taxIdentity,
     taxIdentityMissing: !taxIdentity,
     indiaGst,
-    gstRate: indiaGst ? 0.18 : 0,
-    invoiceNote: indiaGst
-      ? 'India B2B records keep GSTIN on the reseller row. Customer invoices follow the buyer tax profile.'
-      : 'Export of services — 0% GST on invoice. Settled in INR. Foreign VAT remittance is not shipped.',
+    gstRate: 0,
+    invoiceNote:
+      'Customer invoices follow the buyer billing country tax profile. India buyers use India GST profiles. Non-India buyers use export of services at 0% GST. Settled in INR. Foreign VAT remittance is not shipped.',
     limits,
   };
 }

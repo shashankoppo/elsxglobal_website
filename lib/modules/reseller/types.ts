@@ -156,6 +156,7 @@ export interface ResellerCommercePresentation {
   taxIdentity: string | null;
   taxIdentityMissing: boolean;
   indiaGst: boolean;
+  /** Office snapshot does not quote a buyer GST rate. Order tax follows the buyer country profile. */
   gstRate: number;
   invoiceNote: string;
   limits: string[];

@@ -134,7 +134,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'Copy the vh_rs_… secret once. Only the hash is stored. Revoke from the same screen when rotating.',
       'Call GET /api/v1/reseller with Authorization: Bearer <key> or x-api-key for a snapshot.',
       'POST /api/v1/reseller with JSON action invite | link_customer | order_create and a unique Idempotency-Key header (8–128 chars). Missing key returns 400; reused key with different body returns 409.',
-      'order_create needs a linked existing portal user. Prices come from the plan registry plus GST. Spend over the key cap returns spend_cap_exceeded.',
+      'order_create needs a linked existing portal user. Prices come from the plan registry plus the buyer billing country tax profile. Settlement stays INR. Spend over the key cap returns spend_cap_exceeded.',
       'Public notes for this HTTP path live at /vaulthost/partner-api/ and /docs/partner/. Session CSV export stays on GET /api/reseller/console after sign-in.',
     ],
   },
@@ -314,7 +314,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     problem:
       'A public reseller page used to be a short catalog stub that implied brand checkout and private wholesale terms. The shipped path is paid reseller-hosting-starter plus a staff-authorized office. The storefront slug is list-price inventory. A public commission table is not published.',
     steps: [
-      'Confirm reseller-hosting-starter is the reseller plan id in the registry. Do not check out a reseller SKU that is not published. Checkout is INR plus GST.',
+      'Confirm reseller-hosting-starter is the reseller plan id in the registry. Do not check out a reseller SKU that is not published. Checkout is INR. Tax follows the buyer billing country.',
       'Apply at /partners with jurisdiction tax identity. India reseller records require GSTIN.',
       'Wait for staff to authorize an active reseller on a registered portal user. Buying the SKU writes a service row. It does not unlock /portal/reseller.',
       'Sign in and open /portal/reseller. Link customers before creating orders. Catalog prices come from the plan registry.',

@@ -131,8 +131,8 @@ const FAQS = [
   {
     question: 'How is the reseller plan billed?',
     answer: RESELLER_PLAN
-      ? `${RESELLER_PLAN.name} (${RESELLER_PLAN.id}) is ${paiseToRupees(RESELLER_PLAN.price_monthly_paise)} per month. GST is extra at checkout. PCI-DSS compliant payment processing via Razorpay. That SKU sells a staff-fulfilled agency pack. It is not a live reseller panel fleet.`
-      : 'Reseller prices come from the plan registry. GST extra.',
+      ? `${RESELLER_PLAN.name} (${RESELLER_PLAN.id}) is ${paiseToRupees(RESELLER_PLAN.price_monthly_paise)} per month. Tax at checkout follows the buyer billing country. Settlement stays INR. PCI-DSS compliant payment processing via Razorpay. That SKU sells a staff-fulfilled agency pack. It is not a live reseller panel fleet.`
+      : 'Reseller prices come from the plan registry. Tax at checkout follows the buyer billing country. Settlement stays INR.',
   },
   {
     question: 'Is there a published partner SLA on this page?',
@@ -193,7 +193,7 @@ export default function VaultResellerPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Tax follows buyer country, local support</div>
             </div>
           </div>
         </div>
@@ -293,8 +293,9 @@ export default function VaultResellerPage() {
               Catalog rows from the plan registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. The reseller SKU sells a
-              staff-fulfilled agency pack. Retainers sell staff hours.
+              Prices are read from the plan registry. Tax at checkout follows the buyer billing country.
+              Settlement stays INR. The reseller SKU sells a staff-fulfilled agency pack. Retainers sell
+              staff hours.
             </p>
           </ScrollReveal>
 
@@ -312,7 +313,7 @@ export default function VaultResellerPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, tax follows buyer country</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -356,7 +357,7 @@ export default function VaultResellerPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, tax follows buyer country</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">

@@ -9,7 +9,7 @@ import {
   classifyResellerConsoleResponse,
   newResellerIdempotencyKey,
 } from '@/lib/modules/reseller/console-session';
-import { formatInrFromPaise } from '@/lib/modules/reseller/tax-presentation';
+import { formatInrFromPaise, presentResellerBuyerTax } from '@/lib/modules/reseller/tax-presentation';
 import type {
   ResellerConsoleGate,
   ResellerConsoleSnapshot,
@@ -172,6 +172,10 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   const blocked = gate === 'blocked' || Boolean(snap.blocked);
   const inr = formatInrFromPaise;
   const commerce = snap.commerce;
+  const orderTax = presentResellerBuyerTax({
+    billingCountry: orderBillingCountry.trim().toUpperCase() || 'IN',
+    buyerGstin: orderBillingCountry.trim().toUpperCase() === 'IN' ? orderBuyerGstin.trim() : '',
+  });
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -401,6 +405,10 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             className="grid gap-2 sm:grid-cols-2 rounded border border-border p-4"
             onSubmit={async (e) => {
               e.preventDefault();
+              if (orderTax.gstinError) {
+                setMsg(orderTax.gstinError);
+                return;
+              }
               const json = await post({
                 action: 'order_create',
                 planId: orderPlanId,
@@ -491,6 +499,10 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                 aria-label="Buyer GSTIN"
               />
             )}
+            <p className="sm:col-span-2 text-xs text-muted-foreground">
+              {orderTax.taxLineLabel}. {orderTax.invoiceNote} Settlement {orderTax.settlementCurrency}.
+              {orderTax.gstinError ? ` ${orderTax.gstinError}` : ''}
+            </p>
             <label className="sm:col-span-2 flex items-center gap-2 text-xs text-muted-foreground">
               <input
                 type="checkbox"
@@ -702,6 +714,10 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             {!snap.ledger?.length && <li className="text-muted-foreground font-sans">Empty ledger.</li>}
           </ul>
           <h3 className="text-sm font-medium">Payouts (GST / TDS)</h3>
+          <p className="text-xs text-muted-foreground">
+            Staff record these rows in INR. An optional UTR is stored after a manual transfer. Automatic bank payout is
+            not shipped.
+          </p>
           <ul className="text-sm space-y-2">
             {(snap.payouts || []).map((p) => (
               <li key={p.id} className="border-b border-border/50 pb-2">

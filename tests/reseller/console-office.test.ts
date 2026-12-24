@@ -104,6 +104,9 @@ describe('reseller commerce presentation', () => {
     expect(commerce.limits.join(' ')).toMatch(/Multi-currency/);
     expect(commerce.limits.join(' ')).toMatch(/Automatic bank transfer is not shipped/);
     expect(commerce.limits.join(' ')).toMatch(/buyer billing country tax profile/);
+    expect(commerce.invoiceNote).toMatch(/buyer billing country tax profile/);
+    expect(commerce.invoiceNote).not.toMatch(/India invoices use GST 18%/);
+    expect(commerce.gstRate).toBe(0);
     expect(formatInrFromPaise(148000)).toMatch(/1,480/);
   });
 
@@ -117,6 +120,8 @@ describe('reseller commerce presentation', () => {
     expect(commerce.taxIdentityLabel).toBe('Local tax identity');
     expect(commerce.taxIdentity).toBe('TRN12345');
     expect(commerce.invoiceNote).toMatch(/INR/);
+    expect(commerce.invoiceNote).toMatch(/buyer billing country tax profile/);
+    expect(commerce.invoiceNote).not.toMatch(/Export of services — 0% GST on invoice/);
     expect(commerce.limits.join(' ')).toMatch(/Foreign VAT remittance is not shipped/);
   });
 });

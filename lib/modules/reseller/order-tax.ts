@@ -6,8 +6,8 @@
  * Non-IN buyer countries resolve to EXPORT_SERVICES (0% GST).
  */
 
+import { presentCheckoutTax } from '@/lib/billing/checkoutTaxPresentation';
 import {
-  normalizeCountry,
   resolveTaxProfile,
   taxAmountForProfile,
   type TaxProfileId,
@@ -47,18 +47,22 @@ export function quoteResellerBuyerTax(
   subtotalInr: number,
   input: ResellerBuyerTaxInput = {}
 ): ResellerBuyerTaxQuote {
-  const rawCountry = String(input.billingCountry || '').trim();
-  const billingCountry = normalizeCountry(rawCountry || RESELLER_CHECKOUT_DEFAULT_COUNTRY);
+  const presentation = presentCheckoutTax({
+    billingCountry: input.billingCountry,
+    buyerGstin: input.buyerGstin,
+    taxProfile: input.taxProfile,
+  });
+  if (presentation.gstinError) {
+    throw new DomainError('validation', presentation.gstinError, 400);
+  }
+
+  const billingCountry = presentation.billingCountry;
   const buyerGstin = String(input.buyerGstin || '').trim();
   const profile = resolveTaxProfile({
     billingCountry,
     gstin: buyerGstin,
-    taxProfile: input.taxProfile,
+    taxProfile: presentation.taxProfileId,
   });
-
-  if (profile.requiresGstin && buyerGstin.length < 15) {
-    throw new DomainError('validation', 'GSTIN is required for India B2B tax profile.', 400);
-  }
 
   const taxable = Math.max(0, Number(subtotalInr) || 0);
   const taxInr = taxAmountForProfile(taxable, profile);

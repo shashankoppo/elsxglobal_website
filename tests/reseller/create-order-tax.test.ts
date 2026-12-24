@@ -71,6 +71,12 @@ describe('reseller createOrder buyer-country tax', () => {
     ).toThrow(DomainError);
   });
 
+  it('fails closed when an India buyer types an incomplete GSTIN', () => {
+    expect(() =>
+      quoteResellerBuyerTax(2960, { billingCountry: 'IN', buyerGstin: '27AAAAA0000A1Z' })
+    ).toThrow(DomainError);
+  });
+
   it('does not claim a flat 18% GST on every reseller-placed order', () => {
     const commerce = presentResellerCommerce({
       jurisdiction: 'IN',
@@ -79,7 +85,9 @@ describe('reseller createOrder buyer-country tax', () => {
     });
     const limits = commerce.limits.join(' ');
     expect(limits).not.toMatch(/currently add 18% GST on registry list prices/i);
+    expect(limits).not.toMatch(/India invoices use GST 18%/i);
     expect(limits).toMatch(/buyer billing country tax profile/i);
     expect(limits).toMatch(/Settlement stays INR/);
+    expect(commerce.invoiceNote).not.toMatch(/India invoices use GST 18%/i);
   });
 });

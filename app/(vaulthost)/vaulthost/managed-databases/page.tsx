@@ -18,6 +18,11 @@ import {
 import { ProductPricingSection } from '@/components/hosting/ProductPricingSection';
 import { CONTACT } from '@/lib/contact';
 import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
+import {
   DATABASE_ENGINES,
   DATABASE_REGIONS,
   MAX_DATABASE_NAME,
@@ -90,7 +95,7 @@ export default function ManagedDatabasesPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST extra at checkout</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}</div>
             </div>
           </div>
         </div>
@@ -258,8 +263,8 @@ export default function ManagedDatabasesPage() {
                 <ol className="space-y-4 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
                   <li>Sign in on elsxglobal.com. Creates require the same login that owns the plan.</li>
                   <li>
-                    Checkout a managed database plan in INR. GST is extra. Catalog prices below come
-                    from the plan registry.
+                    Checkout a managed database plan in INR. {CATALOG_TAX_CARD_NOTE}. Catalog prices
+                    below come from the plan registry.
                   </li>
                   <li>
                     Open the portal database desk and request a name, PostgreSQL or MySQL, a plan, and
@@ -306,7 +311,10 @@ export default function ManagedDatabasesPage() {
                   <li>No read replicas, geo failover timer, or multi-AZ topology diagram as a live product.</li>
                   <li>Catalog vCPU, RAM, and storage figures are plan labels, not a live hypervisor report.</li>
                   <li>Passwords are not generated or displayed on the public landing or the desk.</li>
-                  <li>INR billing and GST follow the plan registry at checkout. Data stays on this operator plane.</li>
+                  <li>
+                    List prices stay registry INR. {CATALOG_TAX_NOTE} Data stays on this operator
+                    plane.
+                  </li>
                 </ul>
               </PanelCard>
             </ScrollReveal>
@@ -316,18 +324,22 @@ export default function ManagedDatabasesPage() {
 
       <div className="py-12 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="v4-display text-2xl sm:text-3xl font-bold text-text-primary-v4 text-center mb-8">
+          <h2 className="v4-display text-2xl sm:text-3xl font-bold text-text-primary-v4 text-center mb-4">
             Catalog plans on the desk
           </h2>
+          <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-8 text-sm sm:text-base">
+            Prices are read from the plan registry. {CATALOG_TAX_NOTE}
+          </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {PLANS.map((plan) => (
               <PanelCard key={plan.id} className="v4-panel p-6">
                 <p className="text-xs uppercase tracking-wider text-text-muted-v4 mb-2">{plan.id}</p>
                 <h3 className="text-lg font-medium text-text-primary-v4 mb-1">{plan.name}</h3>
-                <p className="text-2xl font-semibold text-text-primary-v4 mb-3">
+                <p className="text-2xl font-semibold text-text-primary-v4 mb-1">
                   {formatInr(plan.monthlyPaise)}
                   <span className="text-sm font-normal text-text-muted-v4">/mo</span>
                 </p>
+                <p className="text-xs text-text-muted-v4 mb-3">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                 <p className="text-sm text-text-secondary-v4 mb-4">{plan.storageGb} GB storage label</p>
                 <ul className="space-y-2 text-sm text-text-secondary-v4">
                   {plan.features.map((feature) => (
@@ -344,7 +356,7 @@ export default function ManagedDatabasesPage() {
         productId="database"
         hideComparison
         title="Managed database plans"
-        subtitle="INR from the plan registry. These SKUs sell the account database inventory. A live replica fleet, PITR window, and Redis cache are not claimed."
+        subtitle={`INR from the plan registry. ${CATALOG_TAX_NOTE} These SKUs sell the account database inventory. A live replica fleet, PITR window, and Redis cache are not claimed.`}
       />
     </div>
   );

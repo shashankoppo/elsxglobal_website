@@ -2,8 +2,9 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
-import { createDealRoom, listDealRoomsForUser } from '@/lib/deal-room';
-import type { DealRoomKind } from '@/lib/deal-room';
+import { createDealRoom, listDealRoomsForUser } from '@/lib/modules/deal-room';
+import type { DealRoomKind } from '@/lib/modules/deal-room';
+import { moduleLicenseBlocks } from '@/lib/licensing/gate';
 
 export async function GET() {
   const supabase = createUserScopedClient();
@@ -70,6 +71,9 @@ export async function POST(request: Request) {
   const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
   const blocked = await blockUnpaidCloudCreate(auth.user, { category: 'marketplace' });
   if (blocked) return blocked;
+  if (await moduleLicenseBlocks({ productId: 'deal_room', holderType: 'user', holderId: auth.user.id })) {
+    return NextResponse.json({ error: 'Deal room license is not active' }, { status: 403 });
+  }
 
   try {
     const room = await createDealRoom(supabase, {
@@ -89,7 +93,7 @@ export async function POST(request: Request) {
     });
 
     if (body.seed_claims || body.kind === 'investor') {
-      const { seedClaimsPack } = await import('@/lib/deal-room');
+      const { seedClaimsPack } = await import('@/lib/modules/deal-room');
       await seedClaimsPack(supabase, room.id, auth.user.id);
     }
 

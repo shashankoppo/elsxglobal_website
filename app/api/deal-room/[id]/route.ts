@@ -13,9 +13,10 @@ import {
   inviteParticipant,
   acceptInvite,
   addDocument,
-} from '@/lib/deal-room';
+} from '@/lib/modules/deal-room';
 import { bindDealRoomToOss, listRoomBindings } from '@/lib/opensource';
-import type { DealRoomStatus, DocKind, ParticipantRole } from '@/lib/deal-room';
+import type { DealRoomStatus, DocKind, ParticipantRole } from '@/lib/modules/deal-room';
+import { moduleLicenseBlocks } from '@/lib/licensing/gate';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -89,6 +90,12 @@ export async function POST(req: Request, ctx: Ctx) {
     if (!room) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const action = String(body.action || '');
+    if (
+      room.owner_user_id === auth.user.id &&
+      (await moduleLicenseBlocks({ productId: 'deal_room', holderType: 'user', holderId: auth.user.id }))
+    ) {
+      return NextResponse.json({ error: 'Deal room license is not active' }, { status: 403 });
+    }
 
     if (action === 'accept_invite') {
       const part = await acceptInvite(admin, {
@@ -162,8 +169,7 @@ export async function POST(req: Request, ctx: Ctx) {
 
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : 'Failed';
-    console.error('[deal-room/:id]', msg);
-    return NextResponse.json({ error: msg }, { status: 400 });
+    console.error('[deal-room/:id]', e instanceof Error ? e.message : 'Failed');
+    return NextResponse.json({ error: 'Unable to update deal room' }, { status: 400 });
   }
 }

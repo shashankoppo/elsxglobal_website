@@ -257,7 +257,7 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
   {
     id: 'deal_room',
     name: 'Deal rooms',
-    description: 'Universal collaboration rooms',
+    description: 'Licensable collaboration rooms with NDA, invites, and VDR bind',
     category: 'collaboration',
     maturity: 'ga',
     defaultEnabled: true,

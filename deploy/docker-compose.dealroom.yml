@@ -1,0 +1,19 @@
+# Dedicated deal-room instance — separately deployable and licensable.
+# Usage: docker compose -f deploy/docker-compose.dealroom.yml up -d
+
+services:
+  dealroom:
+    image: ${DEALROOM_IMAGE:-elsxglobal-app:latest}
+    container_name: vaultdealroom
+    restart: unless-stopped
+    environment:
+      VAULT_MODULE: deal_room
+      VAULT_MODULE_LICENSE_PRODUCT: deal_room
+      NEXT_PUBLIC_SITE_URL: ${DEALROOM_PUBLIC_URL:-http://localhost:3012}
+    ports:
+      - "${DEALROOM_PORT:-3012}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5

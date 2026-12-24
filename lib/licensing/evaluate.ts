@@ -5,6 +5,7 @@
 
 import type { LicenseStatus, LicenseTier } from '@vaulthost/contracts';
 import { licenseHasFeature, resellerPanelTier, type LicenseFeature } from './tiers';
+import { productLicenseTier } from './products';
 
 export const LICENSE_GRACE_DAYS = 7;
 
@@ -68,7 +69,10 @@ export function evaluateLicense(
     };
   }
 
-  const tierDef = resellerPanelTier(license.tier);
+  const tierDef =
+    license.productId === 'reseller_panel'
+      ? resellerPanelTier(license.tier)
+      : productLicenseTier(license.productId, String(license.tier || 'starter'));
   const features = { ...tierDef.features, ...(license.featureFlags || {}) };
   const whiteLabel = {
     enabled: Boolean(license.whiteLabelEnabled ?? features.white_label),

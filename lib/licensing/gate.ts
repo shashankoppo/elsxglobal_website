@@ -1,0 +1,62 @@
+/**
+ * License gate for sellable modules. Missing table keeps older deploys open.
+ * An issued license that is expired, suspended, or revoked blocks the product.
+ */
+
+import { evaluateLicense, type LicenseRecord } from './evaluate';
+
+export async function loadHolderLicense(opts: {
+  productId: string;
+  holderType: string;
+  holderId: string;
+}): Promise<{ license: LicenseRecord | null; tableReady: boolean }> {
+  try {
+    const { withPgClient } = await import('@/lib/db/pgFallback');
+    const row = await withPgClient(async (client) => {
+      const res = await client.query(
+        `SELECT id::text AS id, product_id, holder_type, holder_id, tier, status,
+                issued_at, expires_at, grace_until, seats, feature_flags,
+                white_label_enabled, white_label_domain, hide_platform_brand
+           FROM public.module_licenses
+          WHERE product_id = $1 AND holder_type = $2 AND holder_id = $3
+          LIMIT 1`,
+        [opts.productId, opts.holderType, opts.holderId]
+      );
+      return res.rows?.[0] as Record<string, unknown> | undefined;
+    });
+    if (!row) return { license: null, tableReady: true };
+    return {
+      tableReady: true,
+      license: {
+        id: String(row.id),
+        productId: String(row.product_id),
+        holderType: String(row.holder_type),
+        holderId: String(row.holder_id),
+        tier: String(row.tier || 'starter'),
+        status: String(row.status || 'active'),
+        issuedAt: row.issued_at ? String(row.issued_at) : null,
+        expiresAt: row.expires_at ? String(row.expires_at) : null,
+        graceUntil: row.grace_until ? String(row.grace_until) : null,
+        seats: Number(row.seats || 0),
+        featureFlags: (row.feature_flags as Record<string, boolean> | null) ?? null,
+        whiteLabelEnabled: Boolean(row.white_label_enabled),
+        whiteLabelDomain: row.white_label_domain ? String(row.white_label_domain) : null,
+        hidePlatformBrand: Boolean(row.hide_platform_brand),
+      },
+    };
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : '';
+    const missing = /module_licenses|does not exist/i.test(message);
+    return { license: null, tableReady: missing ? false : false };
+  }
+}
+
+export async function moduleLicenseBlocks(opts: {
+  productId: string;
+  holderType: string;
+  holderId: string;
+}): Promise<boolean> {
+  const loaded = await loadHolderLicense(opts);
+  if (!loaded.tableReady || !loaded.license) return false;
+  return evaluateLicense(loaded.license).allowed !== true;
+}

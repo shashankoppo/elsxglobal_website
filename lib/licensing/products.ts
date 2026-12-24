@@ -23,6 +23,16 @@ const ANALYTICS_STARTER = {
   dedicated_instance: false,
 };
 
+const DEAL_ROOM_STARTER = {
+  rooms: true,
+  invites: true,
+  documents: true,
+  nda_gate: true,
+  oss_bind: false,
+  white_label: false,
+  dedicated_instance: false,
+};
+
 const VDR_STARTER = {
   rooms: true,
   watermark: true,
@@ -63,6 +73,30 @@ export const PRODUCT_LICENSE_TIERS: ProductLicenseTier[] = [
       white_label: true,
       dedicated_instance: true,
     },
+  },
+  {
+    productId: 'deal_room',
+    tier: 'starter',
+    seats: 3,
+    skuId: 'deal-room-license-starter',
+    meterProduct: 'deal_room_seats',
+    features: DEAL_ROOM_STARTER,
+  },
+  {
+    productId: 'deal_room',
+    tier: 'pro',
+    seats: 15,
+    skuId: 'deal-room-license-pro',
+    meterProduct: 'deal_room_seats',
+    features: { ...DEAL_ROOM_STARTER, oss_bind: true, white_label: true },
+  },
+  {
+    productId: 'deal_room',
+    tier: 'business',
+    seats: 50,
+    skuId: 'deal-room-license-business',
+    meterProduct: 'deal_room_seats',
+    features: { ...DEAL_ROOM_STARTER, oss_bind: true, white_label: true, dedicated_instance: true },
   },
   {
     productId: 'vdr',

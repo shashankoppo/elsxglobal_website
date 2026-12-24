@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import { listOffices } from '@/lib/locations/registry';
 import {
@@ -134,8 +139,8 @@ const FAQS = [
   {
     question: 'How is Pages inventory billed?',
     answer: PAGES_PLAN
-      ? `${PAGES_PLAN.name} is ${paiseToRupees(PAGES_PLAN.price_monthly_paise)} per month, or ${paiseToRupees(PAGES_PLAN.price_annual_paise)} per month billed annually. GST is extra at checkout. That SKU sells Pages project inventory. Git hosting is not claimed.`
-      : 'Pages prices come from the plan registry. GST extra.',
+      ? `${PAGES_PLAN.name} is ${paiseToRupees(PAGES_PLAN.price_monthly_paise)} per month, or ${paiseToRupees(PAGES_PLAN.price_annual_paise)} per month billed annually. ${CATALOG_TAX_NOTE} That SKU sells Pages project inventory. Git hosting is not claimed.`
+      : `Pages prices come from the plan registry. ${CATALOG_TAX_NOTE}`,
   },
   {
     question: 'Is there a published git SLA or clone clock on this page?',
@@ -161,7 +166,7 @@ export default function VaultGitPage() {
             <span className="text-signal">Pages inventory stores the remote.</span>
           </>
         }
-        description="VaultHost does not sell a VaultGit catalog product, does not run a customer git host, and does not ship built-in Actions or runners. Customers can store an HTTPS git remote on Pages inventory. Pipeline questions belong on the CI/CD landing. Staff hours belong on a quoted retainer. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+        description={`VaultHost does not sell a VaultGit catalog product, does not run a customer git host, and does not ship built-in Actions or runners. Customers can store an HTTPS git remote on Pages inventory. Pipeline questions belong on the CI/CD landing. Staff hours belong on a quoted retainer. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -196,7 +201,7 @@ export default function VaultGitPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -243,8 +248,8 @@ export default function VaultGitPage() {
               Related catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices and feature bullets are read from the plan registry. GST is extra at checkout.
-              These SKUs are not a VaultGit product. They are the paid paths adjacent to a stored
+              Prices and feature bullets are read from the plan registry. {CATALOG_TAX_NOTE} These
+              SKUs are not a VaultGit product. They are the paid paths adjacent to a stored
               git remote and staff hours.
             </p>
           </ScrollReveal>
@@ -263,7 +268,7 @@ export default function VaultGitPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">{CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -311,7 +316,7 @@ export default function VaultGitPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <ul className="mt-6 space-y-2">
                     {plan.features.map((feature) => (
@@ -371,7 +376,7 @@ export default function VaultGitPage() {
               <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
               <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
                 <li>Confirm there is no VaultGit plan id. Do not check out a git SKU that is not published.</li>
-                <li>Checkout a Pages plan in INR plus GST if you need project inventory.</li>
+                <li>Checkout a Pages plan in INR plus GST if you need project inventory. {CATALOG_TAX_CARD_NOTE}.</li>
                 <li>Open the portal Pages desk and save the HTTPS git remote, branch, and build notes.</li>
                 <li>Read builder status before you treat any hostname as live.</li>
                 <li>Keep the repository on your existing remote. VaultHost does not clone it for you.</li>

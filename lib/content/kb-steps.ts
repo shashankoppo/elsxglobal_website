@@ -307,6 +307,21 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'zero-trust-session-and-org-iam',
+    problem: 'A public Zero Trust page used to promise VPN replacement, device posture, a device agent, invented free and per-user pricing, and third-party directory names. The shipped path is portal session, optional authenticator TOTP, organization membership, company seats, WAF policy inventory, and a staff-recorded onion hostname.',
+    steps: [
+      'Confirm there is no Zero Trust plan id in the registry. Do not check out an access SKU that is not published.',
+      'Create a portal account at /portal/signup and confirm email when the auth service asks for it. Sign in at /portal/login with a password, an email code when mail is configured, or a passkey when the auth service has passkeys enabled.',
+      'To add a second factor, open Portal → Profile → Security and enroll an authenticator. The factor is on only after the six-digit code verifies. Hardware security keys are not a published enrollment flow.',
+      'If more than one person needs account access, open /portal/organization or /portal/company. Invitees must already have a portal account. Org roles do not grant staff admin.',
+      'If you need WAF policy records, buy plan id waf-starter and open /portal/cloud/waf. Save detect or block mode. Read adapter status on the desk. Stored policy is not SSO in front of an internal app.',
+      'If you need an onion hostname, buy plan id onion-hosting-starter and open /portal/cloud/onion. Status starts pending_manual. The hostname appears only after staff record it. That mapping is not a VPN replacement.',
+      'There is no /portal/cloud/zero-trust desk, no identity-proxy API, and no published access hostname.',
+      'If a paid service has an access problem, open Portal → Support with the service id, hostname, start time, and what you observed.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not open a Zero Trust desk.',
+    ],
+  },
+  {
     slug: 'open-ai-gateway-desk',
     problem: 'A public AI Pipelines page used to promise a visual builder. The shipped path is the AI Gateway desk: keys, a live probe, and a playground that stays closed until that probe succeeds.',
     steps: [

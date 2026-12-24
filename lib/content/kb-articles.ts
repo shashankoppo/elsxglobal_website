@@ -288,6 +288,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'zero-trust-session-and-org-iam',
+    title: 'Zero Trust maps to portal session and org IAM. There is no access SKU',
+    category: 'security',
+    categoryLabel: 'Account Security',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no Zero Trust catalog SKU, no identity-proxy desk, and no device-posture agent. Sign in, enroll optional TOTP, and use organization membership. WAF policy and a staff-recorded onion hostname are adjacent inventory. Staff hours are retainers.',
+    tags: ['Zero Trust', 'MFA', 'IAM', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'open-ai-gateway-desk',
     title: 'Open the AI Gateway desk. There is no pipeline SKU',
     category: 'ai-gateway',

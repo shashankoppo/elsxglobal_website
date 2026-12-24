@@ -24,6 +24,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/waf/page.tsx',
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
   'app/(vaulthost)/vaulthost/load-balancer/page.tsx',
+  'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
   'app/(vaulthost)/vaulthost/bot-management/page.tsx',
   'app/(vaulthost)/vaulthost/data-centers/page.tsx',
   'app/(vaulthost)/vaulthost/addons/page.tsx',
@@ -532,6 +533,45 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/No LB SKU; hosting and CDN inventory/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/load-balancer-cdn-and-hosting-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/load-balancer/);
+  });
+
+  it('describes Zero Trust as session and org IAM, not a live identity proxy', () => {
+    const source = read('app/(vaulthost)/vaulthost/zero-trust/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/waf-starter/);
+    expect(source).toMatch(/onion-hosting-starter/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/login/);
+    expect(source).toMatch(/\/portal\/profile/);
+    expect(source).toMatch(/\/portal\/organization/);
+    expect(source).toMatch(/\/api\/portal\/organizations/);
+    expect(source).toMatch(/\/portal\/cloud\/waf/);
+    expect(source).toMatch(/\/portal\/cloud\/onion/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/no Zero Trust catalog SKU|No Zero Trust catalog SKU/i);
+    expect(source).not.toMatch(/Replace Your VPN/i);
+    expect(source).not.toMatch(/VaultWARP/);
+    expect(source).not.toMatch(/VaultAccess/);
+    expect(source).not.toMatch(/VaultGateway/);
+    expect(source).not.toMatch(/device posture/i);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/₹149/);
+    expect(source).not.toMatch(/\bOkta\b/);
+    expect(source).not.toMatch(/Google Workspace/);
+    expect(source).not.toMatch(/Azure AD/);
+    expect(source).not.toMatch(/100%/);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no access SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/zero-trust has no Zero Trust catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No ZT SKU; session, MFA, and org IAM/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/zero-trust-session-and-org-iam/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/zero-trust/);
   });
 
 

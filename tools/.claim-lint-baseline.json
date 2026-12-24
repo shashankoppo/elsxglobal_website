@@ -2517,18 +2517,6 @@
       "category": "plus_count"
     },
     {
-      "file": "app/(vaulthost)/vaulthost/zero-trust/page.tsx",
-      "line": 129,
-      "value": "₹0",
-      "category": "currency"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/zero-trust/page.tsx",
-      "line": 143,
-      "value": "₹149",
-      "category": "currency"
-    },
-    {
       "file": "app/admin/approval-queue/page.tsx",
       "line": 138,
       "value": "94%",

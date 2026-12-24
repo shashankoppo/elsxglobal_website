@@ -580,7 +580,16 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
       related: ['/vaulthost/waf', '/vaulthost/ddos', '/vaulthost/retainers', '/vaulthost/kb'],
     }
   ),
-  seoExisting('/vaulthost/zero-trust', 'Zero Trust Access', 'Zero-trust access patterns for VaultHost customers.', 'network'),
+  seoExisting(
+    '/vaulthost/zero-trust',
+    'Zero Trust — no access SKU; session, MFA, and org IAM',
+    'VaultHost has no Zero Trust catalog SKU, no signed-in access desk, no identity-proxy hostname, no device-posture agent, and no VPN-replacement fleet. Portal access uses a verified session, optional authenticator TOTP, organization membership, and company seats. WAF plans store policy inventory. An onion hostname appears only after staff record it. Staff hours are retainers.',
+    'network',
+    {
+      keywords: ['VaultHost Zero Trust', 'no access SKU', 'portal session MFA', 'organization IAM'],
+      related: ['/vaulthost/security', '/vaulthost/waf', '/vaulthost/onion', '/vaulthost/retainers'],
+    }
+  ),
   seoExisting('/vaulthost/security', 'Security', 'VaultHost security overview, VaultWAF, and ISO 27001-aligned controls.', 'network'),
   seoExisting('/vaulthost/edge', 'VaultEdge', 'VaultHost edge products, including VaultCDN and related network services.', 'network'),
   seoExisting(

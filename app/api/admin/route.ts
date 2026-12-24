@@ -2703,6 +2703,18 @@ export async function POST(request: Request) {
           if (error) return NextResponse.json({ data: [] });
           return NextResponse.json({ data: data || [] });
         }
+        if (resource === 'tunnels') {
+          const { TUNNEL_STAFF_SELECT, staffSafeTunnelRow } = await import('@/lib/admin/tunnelsDesk');
+          const { data, error } = await supabaseAdmin
+            .from('cloud_tunnels')
+            .select(TUNNEL_STAFF_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (error) return NextResponse.json({ data: [] });
+          return NextResponse.json({
+            data: (data || []).map((row: Record<string, unknown>) => staffSafeTunnelRow(row)),
+          });
+        }
         const data = await resilientList(supabaseAdmin, table, 'created_at', false, 200);
         return NextResponse.json({ data: data || [] });
       } catch {
@@ -3154,6 +3166,87 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'list-tunnels-inventory') {
+      const { isUuid } = await import('@/lib/tunnel/inventory');
+      const { probeTunnelIngress } = await import('@/lib/tunnel/probe');
+      const {
+        TUNNELS_INVENTORY_LIMIT,
+        TUNNEL_STAFF_SELECT,
+        mapAdminTunnel,
+        ownerLookupId,
+        staffTunnelsBackendCopy,
+        summarizeTunnels,
+      } = await import('@/lib/admin/tunnelsDesk');
+      const probe = await probeTunnelIngress();
+      const backend = staffTunnelsBackendCopy(probe);
+      const tunnelId = typeof payload.tunnelId === 'string' ? payload.tunnelId.trim() : '';
+
+      if (tunnelId) {
+        if (!isUuid(tunnelId)) {
+          return err('INVALID_TUNNEL', 'Tunnel id is not valid.', { status: 400 });
+        }
+        const { data: row, error: rowError } = await supabaseAdmin
+          .from('cloud_tunnels')
+          .select(TUNNEL_STAFF_SELECT)
+          .eq('id', tunnelId)
+          .maybeSingle();
+        if (rowError) return err('TUNNELS_INVENTORY_FAILED', 'Tunnel inventory could not be loaded.', { status: 503 });
+        if (!row) return err('NOT_FOUND', 'Tunnel not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(row as { user_id?: string; tenant_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+
+        return ok({
+          tunnel: mapAdminTunnel(row as Record<string, unknown>, probe, ownerEmail),
+          adapterTitle: backend.title,
+          adapterDetail: backend.detail,
+          ingress: { configured: backend.configured, reachable: backend.reachable, fleet: false },
+        });
+      }
+
+      const { data: tunnelRows, error: tunnelsError } = await supabaseAdmin
+        .from('cloud_tunnels')
+        .select(TUNNEL_STAFF_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(TUNNELS_INVENTORY_LIMIT);
+      if (tunnelsError) {
+        return err('TUNNELS_INVENTORY_FAILED', 'Tunnel inventory could not be loaded.', { status: 503 });
+      }
+
+      const rows = tunnelRows || [];
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((row: { user_id?: string; tenant_id?: string }) => ownerLookupId(row)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const tunnels = rows.map((row: Record<string, unknown>) =>
+        mapAdminTunnel(row, probe, emails.get(ownerLookupId(row)) || ''),
+      );
+      return ok({
+        tunnels,
+        stats: summarizeTunnels(tunnels),
+        adapterTitle: backend.title,
+        adapterDetail: backend.detail,
+        ingress: { configured: backend.configured, reachable: backend.reachable, fleet: false },
+      });
+    }
+
     if (action === 'update-cloud-resource') {
       const resource = String(payload.resource || '');
       const table = CLOUD_RESOURCE_TABLES[resource];
@@ -3216,7 +3309,11 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'No allowed fields to update' }, { status: 400 });
       }
       safe.updated_at = new Date().toISOString();
-      const { data, error } = await supabaseAdmin.from(table).update(safe).eq('id', id).select('*').maybeSingle();
+      const updateSelect =
+        resource === 'tunnels'
+          ? (await import('@/lib/admin/tunnelsDesk')).TUNNEL_STAFF_SELECT
+          : '*';
+      const { data, error } = await supabaseAdmin.from(table).update(safe).eq('id', id).select(updateSelect).maybeSingle();
       if (error) {
         return NextResponse.json({ error: publicDbErrorMessage(error) }, { status: 500 });
       }
@@ -3259,6 +3356,10 @@ export async function POST(request: Request) {
               .eq('id', id);
           }
         }
+      }
+      if (resource === 'tunnels' && data && typeof data === 'object') {
+        const { staffSafeTunnelRow } = await import('@/lib/admin/tunnelsDesk');
+        return NextResponse.json({ ok: true, data: staffSafeTunnelRow(data as Record<string, unknown>) });
       }
       return NextResponse.json({ ok: true, data });
     }

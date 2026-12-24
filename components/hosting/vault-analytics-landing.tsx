@@ -13,6 +13,11 @@ import {
 } from 'lucide-react';
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
 
 const ANALYTICS_PLANS = getActivePlans('analytics')
@@ -25,7 +30,7 @@ const SHIPPED_PATHS = [
   {
     title: 'One catalog SKU',
     detail:
-      'The plan registry publishes analytics-starter only. Checkout rejects ids that are not in the registry. This landing reads monthly and annual prices from that row. GST is extra at checkout.',
+      `The plan registry publishes analytics-starter only. Checkout rejects ids that are not in the registry. This landing reads monthly and annual prices from that row. ${CATALOG_TAX_NOTE}`,
   },
   {
     title: 'Site registry and a write key shown once',
@@ -127,7 +132,7 @@ const FAQS = [
   {
     question: 'Which analytics plan can I buy?',
     answer: ANALYTICS_STARTER
-      ? `The plan registry publishes ${ANALYTICS_STARTER.id} (${ANALYTICS_STARTER.name}) at ${paiseToRupees(ANALYTICS_STARTER.price_monthly_paise)} per month, or ${paiseToRupees(ANALYTICS_STARTER.price_annual_paise)} per month billed annually. GST is extra. Checkout rejects any other analytics id.`
+      ? `The plan registry publishes ${ANALYTICS_STARTER.id} (${ANALYTICS_STARTER.name}) at ${paiseToRupees(ANALYTICS_STARTER.price_monthly_paise)} per month, or ${paiseToRupees(ANALYTICS_STARTER.price_annual_paise)} per month billed annually. ${CATALOG_TAX_NOTE} Checkout rejects any other analytics id.`
       : 'The plan registry is the only price source. Checkout rejects analytics ids that are not published there.',
   },
   {
@@ -189,7 +194,7 @@ export default function VaultAnalyticsLanding() {
             <span className="text-signal">Counts only from rows you send.</span>
           </>
         }
-        description="VaultAnalytics stores product events for sites on your account. Buy analytics-starter from the plan registry, create a site, keep the write key shown once, and POST events to the ingest API. Query and the portal desk return stored counts. This landing does not ship a browser script, a real-user performance collector, or a business-intelligence suite. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+        description={`VaultAnalytics stores product events for sites on your account. Buy analytics-starter from the plan registry, create a site, keep the write key shown once, and POST events to the ingest API. Query and the portal desk return stored counts. This landing does not ship a browser script, a real-user performance collector, or a business-intelligence suite. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -224,7 +229,7 @@ export default function VaultAnalyticsLanding() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -369,7 +374,7 @@ X-VaultAnalytics-Key: <write_key shown once>
               Catalog price from the plan registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices come from the plan registry. GST is extra at checkout. The catalog
+              Prices come from the plan registry. {CATALOG_TAX_NOTE} The catalog
               site count is a label. Ingest and query still wait for events your
               application sends.
             </p>
@@ -389,7 +394,7 @@ X-VaultAnalytics-Key: <write_key shown once>
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">{CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -458,7 +463,7 @@ X-VaultAnalytics-Key: <write_key shown once>
               <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
               <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
                 <li>Confirm analytics-starter is the published analytics plan id.</li>
-                <li>Complete checkout in INR. GST is added on the invoice.</li>
+                <li>Complete checkout in INR. {CATALOG_TAX_CARD_NOTE}.</li>
                 <li>Open /portal/analytics, create a site, and store the write key shown once.</li>
                 <li>POST events from your application to /api/v1/analytics/ingest.</li>
                 <li>Read GET /api/v1/analytics/query or refresh the portal counts.</li>

@@ -3,136 +3,218 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
-import { createClient as createCookieServerClient } from '@/lib/supabase/server';
+import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { PowerDNSClient } from '@/lib/dns/powerdns';
 import { provisionMailbox } from '@/lib/provisioning/mail';
 import { publicPanelError } from '@/lib/http/public-error';
+import { metricsPayloadLeaksSecret } from '@/lib/provisioning/metricsSelect';
 import {
+  asText,
+  isUuid,
+  liveHypervisorAdapter,
+  staffManagedService,
+  type ServiceRow,
+} from '@/lib/portal/serviceDetail';
+import {
+  CUSTOMER_SERVER_ACTION_SELECT,
   CUSTOMER_SERVICE_LIST_SELECT,
+  customerMayReceiveCredentials,
+  customerOwnsService,
   customerSafeServiceRow,
+  customerServicesPayloadLeaksSecret,
 } from '@/lib/portal/customerServices';
 
-function getSupabaseAdmin() {
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
-  if (!url || !key) {
-    throw new Error('Server Supabase configuration missing');
-  }
-  return createClient(url, key, { auth: { persistSession: false } });
+/**
+ * Customer server-action uses the signed-in session client. RLS already
+ * lets the owner read and write their hosting_services row. Credential
+ * columns stay on the server for delivery checks. List/GET JSON never
+ * echoes stored hosting passwords.
+ */
+
+type SessionClient = {
+  auth: { getUser: (jwt?: string) => Promise<{ data: { user: { id: string } | null }; error: unknown }> };
+  from: (table: string) => any; /* PostgREST query builder is untyped at this boundary */
+};
+
+function jsonError(error: string, status: number, extra?: Record<string, unknown>) {
+  return NextResponse.json({ error, ...extra }, { status });
 }
 
-async function resolveAuthenticatedUser(request: Request, supabaseAdmin: ReturnType<typeof getSupabaseAdmin>) {
-  const authHeader = request.headers.get('Authorization');
-  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
-
-  if (bearerToken) {
-    const { data, error } = await supabaseAdmin.auth.getUser(bearerToken);
-    if (!error && data?.user) return data.user;
+function leakOrOk(payload: unknown, allowOneTimePassword = false) {
+  if (allowOneTimePassword) {
+    const clone = payload && typeof payload === 'object' ? { ...(payload as Record<string, unknown>) } : {};
+    delete clone.password;
+    if (customerServicesPayloadLeaksSecret(clone) || metricsPayloadLeaksSecret(clone)) {
+      return jsonError('The action could not be completed.', 500);
+    }
+    return null;
   }
-
-  try {
-    const cookieSupabase = createCookieServerClient();
-    const { data, error } = await cookieSupabase.auth.getUser();
-    if (!error && data?.user) return data.user;
-  } catch {
-    // Fallback cleanly if cookies unavailable
+  if (customerServicesPayloadLeaksSecret(payload) || metricsPayloadLeaksSecret(payload)) {
+    return jsonError('The action could not be completed.', 500);
   }
-
   return null;
+}
+
+function recordedServiceHost(service: ServiceRow): string {
+  return asText(service.ip_address) || asText(service.hostname) || asText(service.domain);
+}
+
+function clientRequestedHost(body: Record<string, unknown>): string {
+  return asText(body.host) || asText(body.hostname) || asText(body.ip) || asText(body.ip_address);
+}
+
+function mailboxPublicRow(row: Record<string, unknown> | null) {
+  if (!row) return null;
+  const { password_hash: _hash, password: _password, ...safe } = row;
+  return safe;
+}
+
+async function resolveOwner(request: Request): Promise<
+  | { ok: true; supabase: SessionClient; userId: string }
+  | { ok: false; response: NextResponse }
+> {
+  const cookieAuth = await requireAuth();
+  if (cookieAuth.ok) {
+    return { ok: true, supabase: cookieAuth.supabase as unknown as SessionClient, userId: cookieAuth.userId };
+  }
+
+  const header = request.headers.get('Authorization');
+  const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token) {
+    return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+  }
+
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.ANON_KEY;
+  if (!url || !anon) {
+    return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+  }
+
+  const supabase = createClient(url, anon, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) {
+    return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+  }
+  return { ok: true, supabase: supabase as unknown as SessionClient, userId: data.user.id };
+}
+
+async function loadOwnedService(
+  supabase: SessionClient,
+  serviceId: string,
+  userId: string,
+  columns: string,
+): Promise<{ service: ServiceRow } | { response: NextResponse }> {
+  if (!isUuid(serviceId)) {
+    return { response: jsonError('Service not found', 404) };
+  }
+
+  const { data: service, error } = await supabase
+    .from('hosting_services')
+    .select(columns)
+    .eq('id', serviceId)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    return { response: jsonError('This service could not be loaded.', 500) };
+  }
+  if (!service || !customerOwnsService(service as ServiceRow, userId)) {
+    return { response: jsonError('Service not found', 404) };
+  }
+  return { service: service as ServiceRow };
 }
 
 export async function GET(request: Request) {
   try {
-    const supabaseAdmin = getSupabaseAdmin();
-    const user = await resolveAuthenticatedUser(request, supabaseAdmin);
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const auth = await resolveOwner(request);
+    if (!auth.ok) return auth.response;
 
     const { searchParams } = new URL(request.url);
-    const serviceId = searchParams.get('serviceId');
-
+    const serviceId = searchParams.get('serviceId')?.trim() || '';
     if (!serviceId) {
-      return NextResponse.json({ error: 'serviceId is required' }, { status: 400 });
+      return jsonError('serviceId is required', 400);
     }
 
-    const { data: service, error } = await supabaseAdmin
-      .from('hosting_services')
-      .select(CUSTOMER_SERVICE_LIST_SELECT)
-      .eq('id', serviceId)
-      .eq('user_id', user.id)
-      .single();
-
-    if (error || !service) {
-      return NextResponse.json({ error: 'Service not found' }, { status: 404 });
-    }
+    const loaded = await loadOwnedService(auth.supabase, serviceId, auth.userId, CUSTOMER_SERVICE_LIST_SELECT);
+    if ('response' in loaded) return loaded.response;
 
     const metrics = await ProvisioningEngine.getLiveServiceMetrics(serviceId);
-
-    return NextResponse.json({ ok: true, service: customerSafeServiceRow(service), metrics });
-  } catch (err: any) {
-    console.error('[server-action GET] Error:', err);
-    return NextResponse.json({ error: publicPanelError(err, 'The service could not be loaded.') }, { status: 500 });
+    const payload = {
+      ok: true,
+      service: customerSafeServiceRow(loaded.service),
+      metrics,
+    };
+    const leaked = leakOrOk(payload);
+    if (leaked) return leaked;
+    return NextResponse.json(payload);
+  } catch (err: unknown) {
+    console.error('[server-action GET] Error:', err instanceof Error ? err.message : err);
+    return jsonError(publicPanelError(err, 'The service could not be loaded.'), 500);
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { serviceId, action } = body;
+    const auth = await resolveOwner(request);
+    if (!auth.ok) return auth.response;
 
-    const supabaseAdmin = getSupabaseAdmin();
-    const user = await resolveAuthenticatedUser(request, supabaseAdmin);
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    let body: Record<string, unknown> = {};
+    try {
+      const parsed = await request.json();
+      body = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return jsonError('Invalid JSON', 400);
     }
 
-    // Create / register a BYO / manual dedicated server directly from the user portal
-    if (action === 'register_manual_server') {
-      const {
-        plan_name = 'Custom BYO Dedicated Server',
-        tier = 'dedicated',
-        hostname,
-        domain,
-        ip_address,
-        ipv6_address,
-        ssh_port = 22,
-        username = 'root',
-        ssh_public_key,
-        web_console_url,
-        control_panel_url,
-        os_template = 'ubuntu-22.04',
-        location = 'Mumbai (ap-west-in)',
-        vcpu = 4,
-        ram_gb = 8,
-        disk_gb = 160,
-        manual_setup_notes,
-      } = body;
+    const action = String(body.action || '');
+    const serviceId = String(body.serviceId || '');
 
-      const cleanHost = (hostname || domain || '').trim();
+    if (action === 'register_manual_server') {
+      const plan_name = asText(body.plan_name) || 'Custom BYO Dedicated Server';
+      const tier = asText(body.tier) || 'dedicated';
+      const hostname = asText(body.hostname);
+      const domain = asText(body.domain);
+      const ip_address = asText(body.ip_address);
+      const ipv6_address = asText(body.ipv6_address);
+      const ssh_port = Number(body.ssh_port) || 22;
+      const username = asText(body.username) || 'root';
+      const ssh_public_key = asText(body.ssh_public_key);
+      const web_console_url = asText(body.web_console_url);
+      const control_panel_url = asText(body.control_panel_url);
+      const os_template = asText(body.os_template) || 'ubuntu-22.04';
+      const location = asText(body.location) || 'Mumbai (ap-west-in)';
+      const vcpu = Number(body.vcpu) || 4;
+      const ram_gb = Number(body.ram_gb) || 8;
+      const disk_gb = Number(body.disk_gb) || 160;
+      const manual_setup_notes = asText(body.manual_setup_notes);
+
+      const cleanHost = (hostname || domain).trim();
       if (!cleanHost && !ip_address) {
-        return NextResponse.json({ error: 'Hostname or IPv4 address is required' }, { status: 400 });
+        return jsonError('Hostname or IPv4 address is required', 400);
       }
 
       const accessEndpoints: Record<string, string> = {};
       if (ip_address) {
-        accessEndpoints.ssh = `ssh ${username}@${ip_address} -p ${Number(ssh_port) || 22}`;
+        accessEndpoints.ssh = `ssh ${username}@${ip_address} -p ${ssh_port}`;
       }
       if (web_console_url) accessEndpoints.web_console = web_console_url;
       if (control_panel_url) accessEndpoints.control_panel = control_panel_url;
 
-      const { data: created, error: createErr } = await supabaseAdmin
+      const { data: created, error: createErr } = await auth.supabase
         .from('hosting_services')
         .insert({
-          user_id: user.id,
+          user_id: auth.userId,
           plan_name,
           tier,
           domain: domain || cleanHost || null,
           hostname: cleanHost || null,
           ip_address: ip_address || null,
           ipv6_address: ipv6_address || null,
-          ssh_port: Number(ssh_port) || 22,
+          ssh_port,
           username,
           ssh_public_key: ssh_public_key || null,
           web_console_url: web_console_url || null,
@@ -143,11 +225,7 @@ export async function POST(request: Request) {
           setup_status: ip_address ? 'ready' : 'awaiting_setup',
           adapter: 'manual',
           status: 'active',
-          specs_json: {
-            vcpu: Number(vcpu) || 4,
-            ram_gb: Number(ram_gb) || 8,
-            disk_gb: Number(disk_gb) || 160,
-          },
+          specs_json: { vcpu, ram_gb, disk_gb },
           access_endpoints: accessEndpoints,
           manual_setup_notes: manual_setup_notes || 'Registered manually by customer via Dedicated Access Portal.',
           next_renewal_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
@@ -156,49 +234,43 @@ export async function POST(request: Request) {
         .single();
 
       if (createErr) {
-        console.error('[server-action create]', createErr.message);
-        return NextResponse.json({ error: 'The service was not saved.' }, { status: 500 });
+        console.error('[server-action create] insert failed');
+        return jsonError('The service was not saved.', 500);
       }
 
-      return NextResponse.json({
+      const payload = {
         ok: true,
-        service: customerSafeServiceRow(created),
+        service: customerSafeServiceRow(created as Record<string, unknown>),
         message: 'Manual / BYO dedicated server registered cleanly.',
-      });
+      };
+      const leaked = leakOrOk(payload);
+      if (leaked) return leaked;
+      return NextResponse.json(payload);
     }
 
     if (!serviceId || !action) {
-      return NextResponse.json({ error: 'serviceId and action are required' }, { status: 400 });
+      return jsonError('serviceId and action are required', 400);
     }
 
-    // Verify service belongs to user
-    const { data: service, error: svcError } = await supabaseAdmin
-      .from('hosting_services')
-      .select(`${CUSTOMER_SERVICE_LIST_SELECT}, username`)
-      .eq('id', serviceId)
-      .eq('user_id', user.id)
-      .single();
+    const loaded = await loadOwnedService(
+      auth.supabase,
+      serviceId,
+      auth.userId,
+      CUSTOMER_SERVER_ACTION_SELECT,
+    );
+    if ('response' in loaded) return loaded.response;
+    const service = loaded.service;
 
-    if (svcError || !service) {
-      return NextResponse.json({ error: 'Service not found or access denied' }, { status: 404 });
-    }
-
-    const isManual =
-      service.provisioning_mode === 'manual' ||
-      service.adapter === 'manual' ||
-      !service.adapter;
+    const isManual = staffManagedService(service);
 
     switch (action) {
       case 'start':
       case 'unsuspend': {
         if (isManual) {
-          return NextResponse.json(
-            {
-              error:
-                'Power-on is staff-managed while this server has no hypervisor adapter. Open a support ticket to request start.',
-              status: 'pending_manual',
-            },
-            { status: 409 }
+          return jsonError(
+            'Power-on is staff-managed while this server has no hypervisor adapter. Open a support ticket to request start.',
+            409,
+            { status: 'pending_manual' },
           );
         }
         try {
@@ -206,48 +278,37 @@ export async function POST(request: Request) {
           if (ctx.adapter.startService) {
             const started = await ctx.adapter.startService(ctx.externalId);
             if (!started.success) {
-              return NextResponse.json(
-                { error: publicPanelError(started.error, 'The hypervisor did not start this server.') },
-                { status: 502 }
-              );
+              return jsonError(publicPanelError(started.error, 'The hypervisor did not start this server.'), 502);
             }
           } else {
             await ProvisioningEngine.restartService(serviceId);
           }
         } catch (e: unknown) {
           console.warn('[server-action start]', e instanceof Error ? e.message : e);
-          return NextResponse.json(
-            { error: publicPanelError(e, 'The hypervisor did not start this server.') },
-            { status: 502 }
-          );
+          return jsonError(publicPanelError(e, 'The hypervisor did not start this server.'), 502);
         }
-        await supabaseAdmin
+        await auth.supabase
           .from('hosting_services')
           .update({ status: 'active', updated_at: new Date().toISOString() })
-          .eq('id', serviceId);
+          .eq('id', serviceId)
+          .eq('user_id', auth.userId);
         return NextResponse.json({ ok: true, status: 'active', message: 'Instance power-on applied.' });
       }
 
       case 'stop':
       case 'suspend': {
         if (isManual) {
-          return NextResponse.json(
-            {
-              error:
-                'Stop is staff-managed while this server has no hypervisor adapter. Open a support ticket to request stop.',
-              status: 'pending_manual',
-            },
-            { status: 409 }
+          return jsonError(
+            'Stop is staff-managed while this server has no hypervisor adapter. Open a support ticket to request stop.',
+            409,
+            { status: 'pending_manual' },
           );
         }
         try {
           await ProvisioningEngine.suspendService(serviceId);
         } catch (e: unknown) {
           console.warn('[server-action stop]', e instanceof Error ? e.message : e);
-          return NextResponse.json(
-            { error: publicPanelError(e, 'The hypervisor did not stop this server.') },
-            { status: 502 }
-          );
+          return jsonError(publicPanelError(e, 'The hypervisor did not stop this server.'), 502);
         }
         return NextResponse.json({ ok: true, status: 'stopped', message: 'Instance stopped cleanly.' });
       }
@@ -255,23 +316,17 @@ export async function POST(request: Request) {
       case 'restart':
       case 'reboot': {
         if (isManual) {
-          return NextResponse.json(
-            {
-              error:
-                'Reboot is staff-managed while this server has no hypervisor adapter. Open a support ticket to request restart.',
-              status: 'pending_manual',
-            },
-            { status: 409 }
+          return jsonError(
+            'Reboot is staff-managed while this server has no hypervisor adapter. Open a support ticket to request restart.',
+            409,
+            { status: 'pending_manual' },
           );
         }
         try {
           await ProvisioningEngine.restartService(serviceId);
         } catch (e: unknown) {
           console.warn('[server-action restart]', e instanceof Error ? e.message : e);
-          return NextResponse.json(
-            { error: publicPanelError(e, 'The hypervisor did not restart this server.') },
-            { status: 502 }
-          );
+          return jsonError(publicPanelError(e, 'The hypervisor did not restart this server.'), 502);
         }
         return NextResponse.json({ ok: true, status: 'active', message: 'Reboot command dispatched.' });
       }
@@ -282,7 +337,7 @@ export async function POST(request: Request) {
         const rawName = String(body.snapshotName || body.name || `backup-${new Date().toISOString().slice(0, 10)}`);
         const name = rawName.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || `backup-${Date.now()}`;
         try {
-          const result = await ProvisioningEngine.snapshotService(service.id, name);
+          const result = await ProvisioningEngine.snapshotService(serviceId, name);
           const completed = result.status === 'completed';
           return NextResponse.json({
             ok: true,
@@ -293,20 +348,17 @@ export async function POST(request: Request) {
           });
         } catch (error: unknown) {
           console.error('[server-action backup]', error instanceof Error ? error.message : error);
-          return NextResponse.json(
-            { error: publicPanelError(error, 'The panel did not take a snapshot.'), status: 'error' },
-            { status: 502 }
-          );
+          return jsonError(publicPanelError(error, 'The panel did not take a snapshot.'), 502, { status: 'error' });
         }
       }
 
       case 'update_ssh_key': {
         if (!body.sshPublicKey || typeof body.sshPublicKey !== 'string') {
-          return NextResponse.json({ error: 'Valid SSH public key is required' }, { status: 400 });
+          return jsonError('Valid SSH public key is required', 400);
         }
         const res = await ProvisioningEngine.updateSshKey(serviceId, body.sshPublicKey);
         if (!res.success) {
-          return NextResponse.json({ error: res.error || 'Failed to update SSH key' }, { status: 500 });
+          return jsonError(publicPanelError(res.error, 'Failed to update SSH key'), 500);
         }
         return NextResponse.json({
           ok: true,
@@ -318,27 +370,51 @@ export async function POST(request: Request) {
       }
 
       case 'reset_password': {
-        const res = await ProvisioningEngine.resetPassword(serviceId, body.newPassword);
-        if (!res.success) {
-          return NextResponse.json({ error: res.error || 'Failed to reset password' }, { status: 500 });
+        if (!customerMayReceiveCredentials(service, auth.userId)) {
+          return jsonError('Credentials for this server have not been delivered yet.', 409);
         }
-        return NextResponse.json({
+        if (!liveHypervisorAdapter(service)) {
+          return jsonError(
+            'Password reset is staff-managed while this server has no hosting panel adapter.',
+            409,
+            { status: 'pending_manual' },
+          );
+        }
+        const recordedHost = recordedServiceHost(service);
+        const requestedHost = clientRequestedHost(body);
+        if (requestedHost && recordedHost && requestedHost.toLowerCase() !== recordedHost.toLowerCase()) {
+          return jsonError('Password reset runs only on the address recorded for this server.', 400);
+        }
+
+        const provided = typeof body.newPassword === 'string' ? body.newPassword : undefined;
+        const res = await ProvisioningEngine.resetPassword(serviceId, provided);
+        if (!res.success || !res.password) {
+          return jsonError(publicPanelError(res.error, 'The panel did not reset the password.'), 502);
+        }
+        const payload = {
           ok: true,
           password: res.password,
           syncedToBackend: res.syncedToBackend,
           message: res.syncedToBackend
-            ? 'Password updated cleanly on Cloud-Init backend.'
-            : 'New password generated and saved. Apply via passwd or next Cloud-Init boot.',
-        });
+            ? 'Password updated on the hosting panel. Copy it now; it is shown only on this response.'
+            : 'A new password was saved for this server. Copy it now; it is shown only on this response.',
+        };
+        const leaked = leakOrOk(payload, true);
+        if (leaked) return leaked;
+        const storedPassword = asText(service.password);
+        if (storedPassword && storedPassword !== res.password && JSON.stringify(payload).includes(storedPassword)) {
+          return jsonError('The action could not be completed.', 500);
+        }
+        return NextResponse.json(payload);
       }
 
       case 'update_hostname': {
         if (!body.hostname || typeof body.hostname !== 'string') {
-          return NextResponse.json({ error: 'Hostname is required' }, { status: 400 });
+          return jsonError('Hostname is required', 400);
         }
         const res = await ProvisioningEngine.updateHostname(serviceId, body.hostname);
         if (!res.success) {
-          return NextResponse.json({ error: res.error || 'Failed to update hostname' }, { status: 500 });
+          return jsonError(publicPanelError(res.error, 'Failed to update hostname'), 500);
         }
         return NextResponse.json({
           ok: true,
@@ -348,32 +424,23 @@ export async function POST(request: Request) {
       }
 
       case 'reinstall_os': {
-        const osTemplate = body.osTemplate || 'ubuntu-22.04';
-        const res = await ProvisioningEngine.reinstallOS(serviceId, osTemplate);
-        return NextResponse.json({
-          ok: res.success,
-          osTemplate,
-          message: res.success
-            ? `OS reinstall initiated with ${osTemplate}.`
-            : res.error || 'OS reinstall request queued.',
-        });
+        return jsonError(
+          'OS reinstall is staff-managed. This desk does not reinstall the operating system.',
+          409,
+          { osReinstallLive: false, status: 'pending_manual' },
+        );
       }
 
       case 'save_firewall_rules': {
-        const rules = Array.isArray(body.rules) ? body.rules : [];
-        const res = await ProvisioningEngine.updateFirewallRules(serviceId, rules);
-        if (!res.success) {
-          return NextResponse.json({ error: res.error || 'Failed to save firewall rules' }, { status: 500 });
-        }
-        return NextResponse.json({
-          ok: true,
-          rules,
-          message: `${rules.length} firewall rule(s) saved.`,
-        });
+        return jsonError(
+          'Firewall changes are staff-managed. Live firewall control is not available on this service.',
+          409,
+          { firewallLive: false, status: 'pending_manual' },
+        );
       }
 
       case 'save_manual_config': {
-        const updates: Record<string, any> = {
+        const updates: Record<string, unknown> = {
           updated_at: new Date().toISOString(),
         };
         if (body.hostname !== undefined) updates.hostname = body.hostname;
@@ -387,7 +454,6 @@ export async function POST(request: Request) {
         if (body.control_panel_url !== undefined) updates.control_panel_url = body.control_panel_url;
         if (body.manual_setup_notes !== undefined) updates.manual_setup_notes = body.manual_setup_notes;
         if (body.access_endpoints !== undefined) updates.access_endpoints = body.access_endpoints;
-        // Day-1 fulfillment uses awaiting_credentials; BYO registration uses awaiting_setup
         const pendingSetup =
           service.setup_status === 'awaiting_setup' ||
           service.setup_status === 'awaiting_credentials';
@@ -395,85 +461,93 @@ export async function POST(request: Request) {
           updates.setup_status = 'ready';
         }
 
-        const { data: updatedService, error: updErr } = await supabaseAdmin
+        const { data: updatedService, error: updErr } = await auth.supabase
           .from('hosting_services')
           .update(updates)
           .eq('id', serviceId)
+          .eq('user_id', auth.userId)
           .select(CUSTOMER_SERVICE_LIST_SELECT)
           .single();
 
         if (updErr) {
-          console.error('[server-action update]', updErr.message);
-          return NextResponse.json({ error: 'The service was not updated.' }, { status: 500 });
+          console.error('[server-action update] update failed');
+          return jsonError('The service was not updated.', 500);
         }
-        return NextResponse.json({
+        const payload = {
           ok: true,
-          service: customerSafeServiceRow(updatedService),
+          service: customerSafeServiceRow(updatedService as Record<string, unknown>),
           message: 'Dedicated server configuration saved.',
-        });
+        };
+        const leaked = leakOrOk(payload);
+        if (leaked) return leaked;
+        return NextResponse.json(payload);
       }
 
       case 'add_dns_record': {
-        const { type = 'A', name = '@', value, ttl = 3600, prio, priority } = body;
+        const type = asText(body.type) || 'A';
+        const name = asText(body.name) || '@';
+        const value = asText(body.value);
+        const ttl = Number(body.ttl) || 3600;
+        const prio = body.prio ?? body.priority;
         if (!value) {
-          return NextResponse.json({ error: 'Record value is required' }, { status: 400 });
+          return jsonError('Record value is required', 400);
         }
 
-        const zoneDomain = (service.domain || service.hostname || 'example.com').trim();
+        const zoneDomain = asText(service.domain) || asText(service.hostname) || 'example.com';
         let syncedPowerDns = false;
         try {
           const pdns = new PowerDNSClient();
           const fullName = name === '@' ? zoneDomain : `${name}.${zoneDomain}`;
           const pdnsRes = await pdns.addRecord(zoneDomain, {
             zoneId: zoneDomain,
-            type,
+            type: type as 'A',
             name: fullName,
             content: value,
-            ttl: Number(ttl) || 3600,
-            prio: (prio || priority) ? Number(prio || priority) : undefined,
+            ttl,
+            prio: prio ? Number(prio) : undefined,
           });
           if (pdnsRes.success) syncedPowerDns = true;
-        } catch (e: any) {
-          console.warn('[server-action add_dns_record] PowerDNS notice:', e.message);
+        } catch (e: unknown) {
+          console.warn('[server-action add_dns_record] PowerDNS notice:', e instanceof Error ? e.message : e);
         }
 
-        let { data: zoneRow } = await supabaseAdmin
+        let { data: zoneRow } = await auth.supabase
           .from('dns_zones')
           .select('id')
-          .eq('user_id', user.id)
+          .eq('user_id', auth.userId)
           .eq('domain', zoneDomain)
           .maybeSingle();
 
         if (!zoneRow) {
-          const { data: createdZone, error: zoneErr } = await supabaseAdmin
+          const { data: createdZone, error: zoneErr } = await auth.supabase
             .from('dns_zones')
-            .insert({ user_id: user.id, domain: zoneDomain, status: 'active' })
+            .insert({ user_id: auth.userId, domain: zoneDomain, status: 'active' })
             .select('id')
             .single();
           if (zoneErr) {
-            console.error('[server-action dns zone]', zoneErr.message);
-            return NextResponse.json({ error: 'The DNS zone was not saved.' }, { status: 500 });
+            console.error('[server-action dns zone] insert failed');
+            return jsonError('The DNS zone was not saved.', 500);
           }
           zoneRow = createdZone;
         }
 
-        const { data: dnsRow, error: dnsErr } = await supabaseAdmin
+        const { data: dnsRow, error: dnsErr } = await auth.supabase
           .from('dns_records')
           .insert({
             zone_id: zoneRow.id,
-            user_id: user.id,
+            user_id: auth.userId,
             type,
             name,
             value,
-            ttl: Number(ttl) || 3600,
-            priority: (prio || priority) ? Number(prio || priority) : null,
+            ttl,
+            priority: prio ? Number(prio) : null,
           })
-          .select('*')
+          .select('id, zone_id, user_id, type, name, value, ttl, priority, created_at')
           .single();
 
         if (dnsErr) {
-          console.error('[server-action dns]', dnsErr.message);
-          return NextResponse.json({ error: 'The DNS record was not saved.' }, { status: 500 });
+          console.error('[server-action dns] insert failed');
+          return jsonError('The DNS record was not saved.', 500);
         }
 
         return NextResponse.json({
@@ -485,18 +559,18 @@ export async function POST(request: Request) {
       }
 
       case 'delete_dns_record': {
-        const { recordId } = body;
-        if (!recordId) return NextResponse.json({ error: 'recordId required' }, { status: 400 });
+        const recordId = asText(body.recordId);
+        if (!recordId) return jsonError('recordId required', 400);
 
-        const { data: existing } = await supabaseAdmin
+        const { data: existing } = await auth.supabase
           .from('dns_records')
-          .select('*')
+          .select('id, type, name, value, ttl')
           .eq('id', recordId)
-          .eq('user_id', user.id)
+          .eq('user_id', auth.userId)
           .maybeSingle();
 
-        if (existing && (service.domain || service.hostname)) {
-          const zoneDomain = service.domain || service.hostname;
+        const zoneDomain = asText(service.domain) || asText(service.hostname);
+        if (existing && zoneDomain) {
           try {
             const pdns = new PowerDNSClient();
             const fullName = existing.name === '@' ? zoneDomain : `${existing.name}.${zoneDomain}`;
@@ -513,25 +587,31 @@ export async function POST(request: Request) {
           }
         }
 
-        await supabaseAdmin
+        await auth.supabase
           .from('dns_records')
           .delete()
           .eq('id', recordId)
-          .eq('user_id', user.id);
+          .eq('user_id', auth.userId);
 
         return NextResponse.json({ ok: true, message: 'DNS record deleted.' });
       }
 
       case 'create_email_account': {
-        const { localPart, password, quota_mb = 1024, forward_to } = body;
-        if (!localPart) {
-          return NextResponse.json({ error: 'Mailbox address is required' }, { status: 400 });
+        if (!customerMayReceiveCredentials(service, auth.userId)) {
+          return jsonError('Credentials for this server have not been delivered yet.', 409);
         }
-        const domainName = service.domain || service.hostname;
+        const localPartRaw = asText(body.localPart);
+        const password = typeof body.password === 'string' ? body.password : '';
+        const quota_mb = Number(body.quota_mb) || 1024;
+        const forward_to = asText(body.forward_to);
+        if (!localPartRaw) {
+          return jsonError('Mailbox address is required', 400);
+        }
+        const domainName = asText(service.domain) || asText(service.hostname);
         if (!domainName) {
-          return NextResponse.json({ error: 'This server has no domain for a mailbox' }, { status: 400 });
+          return jsonError('This server has no domain for a mailbox', 400);
         }
-        const cleanLocal = localPart.split('@')[0].trim().toLowerCase();
+        const cleanLocal = localPartRaw.split('@')[0].trim().toLowerCase();
         const fullEmail = `${cleanLocal}@${domainName}`;
 
         let passwordHash: string | null = null;
@@ -543,67 +623,75 @@ export async function POST(request: Request) {
         const mailAdapterResult = await provisionMailbox(
           domainName,
           cleanLocal,
-          password,
-          forward_to,
-          service.username || undefined
+          password || undefined,
+          forward_to || undefined,
+          asText(service.username) || undefined,
         );
         if (!mailAdapterResult.success) {
-          return NextResponse.json(
-            { error: mailAdapterResult.error || 'The mail panel did not create the mailbox' },
-            { status: 502 }
-          );
+          return jsonError(mailAdapterResult.error || 'The mail panel did not create the mailbox', 502);
         }
 
-        const { data: mailRow, error: mailErr } = await supabaseAdmin
+        const { data: mailRow, error: mailErr } = await auth.supabase
           .from('email_accounts')
           .insert({
-            user_id: user.id,
+            user_id: auth.userId,
             domain: domainName,
             local_part: cleanLocal,
             password_hash: passwordHash,
             forward_to: forward_to || null,
-            storage_quota_mb: Number(quota_mb) || 1024,
+            storage_quota_mb: quota_mb,
             storage_used_mb: 0,
             status: 'active',
           })
-          .select('*')
+          .select('id, user_id, domain, local_part, forward_to, storage_quota_mb, storage_used_mb, status, created_at')
           .single();
 
         if (mailErr) {
-          console.error('[server-action mailbox]', mailErr.message);
-          return NextResponse.json({ error: 'The mailbox was not saved.' }, { status: 500 });
+          console.error('[server-action mailbox] insert failed');
+          return jsonError('The mailbox was not saved.', 500);
         }
 
-        return NextResponse.json({
+        const payload = {
           ok: true,
-          account: mailRow,
+          account: mailboxPublicRow(mailRow as Record<string, unknown>),
           adapterSynced: true,
           message: `Mailbox ${fullEmail} created on the mail panel.`,
-        });
+        };
+        const leaked = leakOrOk(payload);
+        if (leaked) return leaked;
+        return NextResponse.json(payload);
       }
 
       case 'request_certificate': {
-        const domainName = service.domain || service.hostname;
+        const domainName = asText(service.domain) || asText(service.hostname);
         if (!domainName) {
-          return NextResponse.json({ error: 'This server has no domain for a certificate' }, { status: 400 });
+          return jsonError('This server has no domain for a certificate', 400);
         }
-        const { data: settings } = await supabaseAdmin.from('provisioning_settings').select('*').eq('id', 1).maybeSingle();
-        const config = (settings || {}) as Record<string, unknown>;
-        const panelUser = String(service.username || config.hestiacp_username || config.hestiacp_user || '');
-        const { HestiaCPAdapter } = await import('@/lib/provisioning/hestiacp');
-        const issued = await new HestiaCPAdapter(config).issueCertificate(panelUser, domainName);
+        let issued: { success: boolean; error?: string };
+        try {
+          const ctx = await ProvisioningEngine.getServiceContext(serviceId);
+          const config = (ctx.config || {}) as Record<string, unknown>;
+          const panelUser = asText(service.username) || asText(config.hestiacp_username) || asText(config.hestiacp_user);
+          const { HestiaCPAdapter } = await import('@/lib/provisioning/hestiacp');
+          issued = await new HestiaCPAdapter(config).issueCertificate(panelUser, domainName);
+        } catch (error: unknown) {
+          issued = { success: false, error: publicPanelError(error, 'The panel did not issue a certificate.') };
+        }
         const safeDetail = issued.success
           ? null
           : publicPanelError(issued.error, 'The panel did not issue a certificate.');
-        await supabaseAdmin.from('certificate_requests').insert({
-          user_id: user.id,
+        const { error: certErr } = await auth.supabase.from('certificate_requests').insert({
+          user_id: auth.userId,
           service_id: service.id,
           domain: domainName,
           status: issued.success ? 'issued' : 'failed',
           detail: safeDetail,
         });
+        if (certErr) {
+          console.error('[server-action certificate] request row was not saved');
+        }
         if (!issued.success) {
-          return NextResponse.json({ error: safeDetail, status: 'failed' }, { status: 502 });
+          return jsonError(safeDetail || 'The panel did not issue a certificate.', 502, { status: 'failed' });
         }
         return NextResponse.json({
           ok: true,
@@ -613,13 +701,10 @@ export async function POST(request: Request) {
       }
 
       default:
-        return NextResponse.json({ error: `Unsupported action: ${action}` }, { status: 400 });
+        return jsonError(`Unsupported action: ${action}`, 400);
     }
   } catch (err: unknown) {
     console.error('Action API Error:', err instanceof Error ? err.message : err);
-    return NextResponse.json(
-      { error: publicPanelError(err, 'The action could not be completed.') },
-      { status: 500 }
-    );
+    return jsonError(publicPanelError(err, 'The action could not be completed.'), 500);
   }
 }

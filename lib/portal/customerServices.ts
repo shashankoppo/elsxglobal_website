@@ -47,6 +47,15 @@ export const CUSTOMER_ONE_CLICK_LIST_SELECT =
 export const CUSTOMER_ONE_CLICK_INSTALL_SELECT =
   `${CUSTOMER_ONE_CLICK_LIST_SELECT}, domain, specs_json, ssh_port, username, password, manual_setup_notes`;
 
+/**
+ * Server-action owner row. Credential columns are loaded only so the route
+ * can compute delivery state and, after that gate, apply a password reset
+ * on the recorded service. List/GET/action JSON must never serialize them.
+ * A successful owner reset may return the new password once.
+ */
+export const CUSTOMER_SERVER_ACTION_SELECT =
+  `${CUSTOMER_SERVICE_LIST_SELECT}, username, password, manual_setup_notes, access_endpoints`;
+
 export type CustomerConsolePayload = {
   url: string | null;
   mode: 'link' | 'embed' | 'none';

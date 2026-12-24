@@ -2715,6 +2715,18 @@ export async function POST(request: Request) {
             data: (data || []).map((row: Record<string, unknown>) => staffSafeTunnelRow(row)),
           });
         }
+        if (resource === 'containers') {
+          const { CONTAINER_STAFF_SELECT, staffSafeContainerRow } = await import('@/lib/admin/containersDesk');
+          const { data, error } = await supabaseAdmin
+            .from('cloud_containers')
+            .select(CONTAINER_STAFF_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (error) return NextResponse.json({ data: [] });
+          return NextResponse.json({
+            data: (data || []).map((row: Record<string, unknown>) => staffSafeContainerRow(row)),
+          });
+        }
         const data = await resilientList(supabaseAdmin, table, 'created_at', false, 200);
         return NextResponse.json({ data: data || [] });
       } catch {
@@ -3244,6 +3256,137 @@ export async function POST(request: Request) {
         adapterTitle: backend.title,
         adapterDetail: backend.detail,
         ingress: { configured: backend.configured, reachable: backend.reachable, fleet: false },
+      });
+    }
+
+    if (action === 'list-containers-inventory') {
+      const { isUuid, MAX_WORKLOAD_ROWS, WORKLOAD_TABLE, probeOrchestrator } = await import('@/lib/containers/inventory');
+      const {
+        CONTAINERS_INVENTORY_LIMIT,
+        CONTAINERS_WORKLOAD_SCAN_LIMIT,
+        CONTAINER_STAFF_SELECT,
+        CONTAINER_WORKLOAD_STAFF_SELECT,
+        countWorkloadsByNamespace,
+        groupImagesByNamespace,
+        mapAdminNamespace,
+        mapAdminWorkload,
+        ownerLookupId,
+        staffContainersBackendCopy,
+        staffContainersDetailCopy,
+        summarizeNamespaces,
+      } = await import('@/lib/admin/containersDesk');
+      const probe = await probeOrchestrator();
+      const backend = staffContainersBackendCopy(probe);
+      const namespaceId = typeof payload.namespaceId === 'string' ? payload.namespaceId.trim() : '';
+
+      if (namespaceId) {
+        if (!isUuid(namespaceId)) {
+          return err('INVALID_NAMESPACE', 'Namespace id is not valid.', { status: 400 });
+        }
+        const { data: row, error: rowError } = await supabaseAdmin
+          .from('cloud_containers')
+          .select(CONTAINER_STAFF_SELECT)
+          .eq('id', namespaceId)
+          .maybeSingle();
+        if (rowError) return err('CONTAINERS_INVENTORY_FAILED', 'Container inventory could not be loaded.', { status: 503 });
+        if (!row) return err('NOT_FOUND', 'Namespace not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(row as { user_id?: string; tenant_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+
+        const { data: workloadRows, error: workloadError } = await supabaseAdmin
+          .from(WORKLOAD_TABLE)
+          .select(CONTAINER_WORKLOAD_STAFF_SELECT)
+          .eq('namespace_id', namespaceId)
+          .order('created_at', { ascending: false })
+          .limit(MAX_WORKLOAD_ROWS);
+        const workloadsAvailable = !workloadError;
+        const workloads = workloadsAvailable
+          ? (workloadRows || []).map((item: Record<string, unknown>) => mapAdminWorkload(item, probe))
+          : [];
+        const images = workloads.map((item) => item.image).filter(Boolean);
+        const copy = staffContainersDetailCopy(workloadsAvailable, workloads.length);
+        return ok({
+          namespace: mapAdminNamespace(
+            row as Record<string, unknown>,
+            probe,
+            ownerEmail,
+            images,
+            workloadsAvailable ? workloads.length : null,
+          ),
+          workloads,
+          workloadsMeta: copy.workloads,
+          logsMeta: copy.logs,
+          meters: copy.meters,
+          adapterTitle: backend.title,
+          adapterDetail: backend.detail,
+          orchestrator: { configured: backend.configured, reachable: backend.reachable, loopback: backend.loopback, fleet: false },
+        });
+      }
+
+      const { data: namespaceRows, error: namespacesError } = await supabaseAdmin
+        .from('cloud_containers')
+        .select(CONTAINER_STAFF_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(CONTAINERS_INVENTORY_LIMIT);
+      if (namespacesError) {
+        return err('CONTAINERS_INVENTORY_FAILED', 'Container inventory could not be loaded.', { status: 503 });
+      }
+
+      const rows = namespaceRows || [];
+      const ids = rows.map((item: { id?: string }) => String(item.id || '')).filter(Boolean);
+      let imagesByNs = new Map<string, string[]>();
+      let countsByNs = new Map<string, number>();
+      let workloadsAvailable = true;
+      if (ids.length) {
+        const { data: workloadRows, error: workloadError } = await supabaseAdmin
+          .from(WORKLOAD_TABLE)
+          .select('namespace_id, image')
+          .in('namespace_id', ids)
+          .limit(CONTAINERS_WORKLOAD_SCAN_LIMIT);
+        if (workloadError) workloadsAvailable = false;
+        else {
+          imagesByNs = groupImagesByNamespace(workloadRows || []);
+          countsByNs = countWorkloadsByNamespace(workloadRows || []);
+        }
+      }
+
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((item: { user_id?: string; tenant_id?: string }) => ownerLookupId(item)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const namespaces = rows.map((item: Record<string, unknown>) =>
+        mapAdminNamespace(
+          item,
+          probe,
+          emails.get(ownerLookupId(item)) || '',
+          imagesByNs.get(String(item.id || '')) || [],
+          workloadsAvailable ? countsByNs.get(String(item.id || '')) || 0 : null,
+        ),
+      );
+      return ok({
+        namespaces,
+        stats: summarizeNamespaces(namespaces),
+        adapterTitle: backend.title,
+        adapterDetail: backend.detail,
+        orchestrator: { configured: backend.configured, reachable: backend.reachable, loopback: backend.loopback, fleet: false },
       });
     }
 

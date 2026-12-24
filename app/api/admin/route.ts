@@ -1883,6 +1883,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, service: updated || { id: serviceId, ...updates } });
     }
 
+    if (action === 'reveal-service-credentials') {
+      const { isUuid, mapRevealedCredentials, SERVICES_REVEAL_SELECT } = await import('@/lib/admin/servicesDesk');
+      const serviceId = String(payload.serviceId || payload.service_id || '').trim();
+      if (!serviceId || !isUuid(serviceId)) {
+        return NextResponse.json({ error: 'Valid serviceId required' }, { status: 400 });
+      }
+      const { data: row, error } = await supabaseAdmin
+        .from('hosting_services')
+        .select(SERVICES_REVEAL_SELECT)
+        .eq('id', serviceId)
+        .maybeSingle();
+      if (error) {
+        return NextResponse.json({ error: 'Credentials could not be loaded.' }, { status: 503 });
+      }
+      if (!row) return NextResponse.json({ error: 'Service not found' }, { status: 404 });
+      await logActivity('credential_reveal', `Credentials revealed for service ${serviceId}`, {
+        service_id: serviceId,
+      });
+      return NextResponse.json({ data: mapRevealedCredentials(row as Record<string, unknown>) });
+    }
+
     if (action === 'get-user-detail') {
       const userId = String(payload.userId || '');
       if (!userId) return NextResponse.json({ error: 'userId is required' }, { status: 400 });
@@ -2634,9 +2655,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
-    // Services
+    // Services — list/search never returns credential columns.
     if (action === 'list-services') {
-      const data = await resilientList(supabaseAdmin, 'hosting_services', 'created_at', false);
+      const { SERVICES_STAFF_SELECT, mapStaffServiceListRow, stripServicesSecrets } = await import(
+        '@/lib/admin/servicesDesk'
+      );
+      let data: Record<string, unknown>[] = [];
+      const listed = await supabaseAdmin
+        .from('hosting_services')
+        .select(SERVICES_STAFF_SELECT)
+        .order('created_at', { ascending: false });
+      if (listed.error) {
+        if (isPostgrestUnavailable(listed.error)) {
+          healPostgrestSchema().catch(() => {});
+          data = ((await pgListTable('hosting_services', 'created_at', false)) || []).map((row) =>
+            stripServicesSecrets(row as Record<string, unknown>),
+          );
+        } else {
+          return NextResponse.json({ error: 'Services could not be loaded.' }, { status: 503 });
+        }
+      } else {
+        data = (listed.data || []) as Record<string, unknown>[];
+      }
       const orders = await resilientList(supabaseAdmin, 'hosting_orders', 'created_at', false);
       const orderById = new Map<string, Record<string, unknown>>(
         (orders || []).map((order: Record<string, unknown>) => [String(order.id), order])
@@ -2650,8 +2690,7 @@ export async function POST(request: Request) {
       const enriched = (data || []).map((service: Record<string, unknown>) => {
         const order = orderById.get(String(service.order_id || ''));
         const userId = String(service.user_id || order?.user_id || '');
-        return {
-          ...service,
+        return mapStaffServiceListRow(service, {
           customer_user_id: userId,
           customer_email:
             (order && String(order['user_email'] || '')) ||
@@ -2665,7 +2704,7 @@ export async function POST(request: Request) {
           order_payment: order ? String(order['payment_method'] || '') : '',
           order_domain: order ? String(order['domain'] || '') : '',
           order_created: order ? String(order['created_at'] || '') : '',
-        };
+        });
       });
       return NextResponse.json({ data: enriched });
     }

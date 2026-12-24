@@ -1,0 +1,80 @@
+/**
+ * Staff services / credential-desk helpers.
+ * List and search payloads never include customer passwords, usernames,
+ * setup notes, or other credential columns. Reveal is a separate staff action.
+ */
+
+import {
+  asText,
+  credentialState,
+  credentialStateLabel,
+  isUuid,
+} from '@/lib/portal/serviceDetail';
+
+export { isUuid };
+
+const SECRET_KEYS =
+  /secret|password|token|credential|manual_setup_notes|ssh_public_key|username|api_key|access_endpoints|specs_json|firewall_rules/i;
+
+/** Explicit staff columns. Credential fields stay out of list and search payloads. */
+export const SERVICES_STAFF_SELECT =
+  'id, user_id, org_id, reseller_id, order_id, plan_id, plan_name, hostname, domain, status, setup_status, provisioning_mode, adapter, location, ip_address, ipv6_address, os_template, billing_cycle, tier, web_console_url, control_panel_url, ssh_port, external_id, node_id, created_at, updated_at, next_renewal_at, renewal_date';
+
+/** On-demand reveal columns. Used only by the dedicated staff reveal action. */
+export const SERVICES_REVEAL_SELECT =
+  'id, username, password, ssh_public_key, manual_setup_notes, ssh_port, web_console_url, control_panel_url';
+
+export function stripServicesSecrets<T extends Record<string, unknown>>(row: T): T {
+  const out: Record<string, unknown> = { ...row };
+  for (const key of Object.keys(out)) {
+    if (SECRET_KEYS.test(key)) delete out[key];
+  }
+  return out as T;
+}
+
+export function credentialFlags(row: Record<string, unknown>) {
+  const state = credentialState(row);
+  const pending = state === 'awaiting_credentials' || state === 'awaiting_payment';
+  const delivered = state === 'delivered';
+  return {
+    credential_state: state,
+    credential_label: credentialStateLabel(state),
+    credential_pending: pending,
+    credential_delivered: delivered,
+  };
+}
+
+export function mapStaffServiceListRow(
+  row: Record<string, unknown>,
+  extras: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const safe = stripServicesSecrets(row);
+  return {
+    ...safe,
+    ...credentialFlags(row),
+    ...extras,
+  };
+}
+
+export function mapRevealedCredentials(row: Record<string, unknown>) {
+  return {
+    id: asText(row.id),
+    username: asText(row.username),
+    password: typeof row.password === 'string' ? row.password : '',
+    ssh_public_key: asText(row.ssh_public_key),
+    manual_setup_notes: asText(row.manual_setup_notes),
+    ssh_port: row.ssh_port ?? 22,
+    web_console_url: asText(row.web_console_url),
+    control_panel_url: asText(row.control_panel_url),
+  };
+}
+
+export function staffServicesPayloadLeaksSecret(payload: unknown): boolean {
+  const text = JSON.stringify(payload ?? {});
+  return (
+    /"password"\s*:/i.test(text) ||
+    /"manual_setup_notes"\s*:/i.test(text) ||
+    /"username"\s*:/i.test(text) ||
+    /"ssh_public_key"\s*:/i.test(text)
+  );
+}

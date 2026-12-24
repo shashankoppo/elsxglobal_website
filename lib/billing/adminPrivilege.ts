@@ -201,6 +201,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'create-organization': 'admin.users.write',
   'invite-org-member': 'admin.users.write',
   'deliver-credentials': 'admin.provision',
+  'reveal-service-credentials': 'admin.provision',
   'list-support-macros': 'admin.read',
   'save-support-macro': 'admin.users.write',
   'approve-order': 'admin.orders.write',

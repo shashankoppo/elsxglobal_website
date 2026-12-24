@@ -41,6 +41,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [editingService, setEditingService] = useState<Record<string, unknown> | null>(null);
+  const [credentialsRevealed, setCredentialsRevealed] = useState(false);
+  const [revealLoading, setRevealLoading] = useState(false);
   const [serviceQuery, setServiceQuery] = useState('');
   const [serviceStatus, setServiceStatus] = useState('all');
   const [saving, setSaving] = useState(false);
@@ -61,6 +63,32 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
     let out = '';
     for (let i = 0; i < 18; i++) out += chars[Math.floor(Math.random() * chars.length)];
     return out;
+  };
+
+  const closeEditor = () => {
+    setEditingService(null);
+    setCredentialsRevealed(false);
+  };
+
+  const openService = async (service: Record<string, unknown>) => {
+    setEditingService({
+      ...service,
+      username: '',
+      password: '',
+      ssh_public_key: '',
+      manual_setup_notes: '',
+    });
+    setCredentialsRevealed(false);
+    setRevealLoading(true);
+    const res = await adminFetch('reveal-service-credentials', { serviceId: service.id });
+    const body = await res.json().catch(() => ({} as { data?: Record<string, unknown>; error?: string }));
+    if (res.ok && body.data) {
+      setEditingService((prev) => (prev ? { ...prev, ...body.data } : prev));
+      setCredentialsRevealed(true);
+    } else if (!res.ok) {
+      showToast('error', body.error || 'Credentials stay hidden until a provision-capable staff reveal');
+    }
+    setRevealLoading(false);
   };
 
   const updateService = async (serviceId: string, updates: Record<string, unknown>) => {
@@ -134,7 +162,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   const saveServiceEdit = async () => {
     if (!editingService) return;
     setSaving(true);
-    await updateService(editingService.id as string, {
+    const updates: Record<string, unknown> = {
       status: editingService.status,
       renewal_date: editingService.renewal_date,
       next_renewal_at: editingService.renewal_date,
@@ -145,13 +173,20 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
       provisioning_mode: editingService.provisioning_mode,
       setup_status: editingService.setup_status,
       control_panel_url: editingService.control_panel_url,
-      username: editingService.username,
-      password: editingService.password,
       ssh_port: editingService.ssh_port,
       web_console_url: editingService.web_console_url,
-      manual_setup_notes: editingService.manual_setup_notes,
-    });
-    setEditingService(null);
+    };
+    if (credentialsRevealed || String(editingService.username || '').trim()) {
+      updates.username = editingService.username;
+    }
+    if (credentialsRevealed || String(editingService.password || '').trim()) {
+      updates.password = editingService.password;
+    }
+    if (credentialsRevealed || String(editingService.manual_setup_notes || '').trim()) {
+      updates.manual_setup_notes = editingService.manual_setup_notes;
+    }
+    await updateService(editingService.id as string, updates);
+    closeEditor();
     setSaving(false);
   };
 
@@ -175,7 +210,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
     });
     if (res.ok) {
       showToast('success', 'Credentials delivered — customer emailed + notified');
-      setEditingService(null);
+      closeEditor();
       fetchServices();
       onRefresh();
     } else {
@@ -201,7 +236,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
     const hay = [
       service.plan_name, service.hostname, service.domain, service.ip_address, service.customer_email,
       service.customer_user_id, service.user_id, service.order_id, service.id, service.status,
-      service.os_template, service.order_os, service.location, service.order_region, service.username,
+      service.os_template, service.order_os, service.location, service.order_region, service.credential_label,
     ].map((part) => String(part || '').toLowerCase()).join(' ');
     return hay.includes(needle);
   });
@@ -369,7 +404,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
         <div className="rounded-lg bg-background border border-border shadow-sm animate-fade-in">
           <div className="flex items-center justify-between p-4 border-b border-border/50 bg-muted/10">
             <h3 className="text-[14px] font-semibold text-foreground">Review and maintain this server</h3>
-            <button onClick={() => setEditingService(null)} className="px-3 py-1.5 rounded-md bg-muted text-muted-foreground hover:text-foreground text-[12px] font-medium transition-colors">
+            <button onClick={closeEditor} className="px-3 py-1.5 rounded-md bg-muted text-muted-foreground hover:text-foreground text-[12px] font-medium transition-colors">
               &larr; Back
             </button>
           </div>
@@ -397,7 +432,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                     ['Hostname', String(editingService.hostname || editingService.domain || editingService.order_domain || 'Not saved')],
                     ['Static IPv4', String(editingService.ip_address || 'Not included — optional add-on')],
                     ['IPv6', String(editingService.ipv6_address || 'Not saved')],
-                    ['SSH', [editingService.username || 'root', editingService.ssh_port || 22].join(' · port ')],
+                    ['SSH', [credentialsRevealed ? (editingService.username || 'root') : 'Reveal to view login', editingService.ssh_port || 22].join(' · port ')],
+                    ['Credentials', String(editingService.credential_label || (editingService.credential_pending ? 'Pending delivery' : editingService.credential_delivered ? 'Delivered' : ''))],
                     ['Guacamole', String(editingService.web_console_url || 'lab.elsxglobal.com/guacamole')],
                     [
                       'Mode',
@@ -413,7 +449,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   </div>
                 ))}
               </div>
-              {editingService.manual_setup_notes ? (
+              {credentialsRevealed && editingService.manual_setup_notes ? (
                 <p className="mt-3 text-muted-foreground whitespace-pre-wrap">{String(editingService.manual_setup_notes)}</p>
               ) : null}
             </div>
@@ -469,6 +505,13 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
 
             <div className="mt-4 pt-4 border-t border-border/50">
               <h4 className="text-[12px] font-semibold text-foreground mb-3 uppercase tracking-wider">Connection Credentials &amp; Notes</h4>
+              <p className="text-[12px] text-muted-foreground mb-3">
+                {revealLoading
+                  ? 'Loading stored credentials for this service…'
+                  : credentialsRevealed
+                    ? 'Stored credentials loaded for this service only. List and search never include passwords.'
+                    : 'Passwords are not in the list payload. Reveal is staff-only and audited. You can still type new credentials to deliver.'}
+              </p>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Username</label>
@@ -555,7 +598,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   return (
                     <tr key={id} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
                       <td className="px-4 py-2.5">
-                        <button type="button" onClick={() => setEditingService(service)} className="text-left">
+                        <button type="button" onClick={() => { void openService(service); }} className="text-left">
                           <p className="font-medium text-foreground hover:underline">{service.plan_name as string}</p>
                           <p className="text-[11px] text-muted-foreground font-mono">
                             {(service.hostname as string) || (service.domain as string) || 'Hostname not saved'}
@@ -579,6 +622,13 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                         <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${svcStatusColors[service.status as string] || svcStatusColors.active}`}>
                           {service.status as string}
                         </span>
+                        <p className="text-[10px] text-muted-foreground mt-1">
+                          {service.credential_pending
+                            ? 'Credentials pending'
+                            : service.credential_delivered
+                              ? 'Credentials delivered'
+                              : String(service.credential_label || '')}
+                        </p>
                       </td>
                       <td className="px-4 py-2.5 text-muted-foreground">
                         {service.renewal_date ? new Date(service.renewal_date as string).toLocaleDateString() : '—'}
@@ -588,7 +638,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                       </td>
                       <td className="px-4 py-2.5">
                         <div className="flex items-center justify-center gap-1">
-                          <button onClick={() => setEditingService(service)} className="p-1 rounded bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Configure &amp; Edit Credentials">
+                          <button onClick={() => { void openService(service); }} className="p-1 rounded bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Configure &amp; Edit Credentials">
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
                           <button onClick={() => handleServicePower(id, 'start')} disabled={actionLoading === `start-${id}`} className="p-1 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 transition-colors" title="Start / Power On">

@@ -299,6 +299,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'migration-no-sku',
+    title: 'Migration maps to destination hosting and a staff conversation. There is no migration SKU',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no migration catalog SKU, no signed-in migration desk, and no live copy or cutover plane. Buy a destination hosting SKU, wait for staff credentials, then move content yourself or scope staff hours. DNS, mail, and certificates are separate. A contact lead is not a job.',
+    tags: ['Migration', 'Hosting', 'DNS', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'vaultbase-no-baas-sku',
     title: 'VaultBase maps to managed-db inventory. There is no VaultBase SKU',
     category: 'storage',

@@ -82,6 +82,7 @@ export const VAULTHOST_ROUTES: SeoRoute[] = [
   { path: '/vaulthost/database', changeFrequency: 'weekly', priority: 0.8 },
   { path: '/vaulthost/managed-databases', changeFrequency: 'weekly', priority: 0.8 },
   { path: '/vaulthost/managed-supabase', changeFrequency: 'weekly', priority: 0.65 },
+  { path: '/vaulthost/migration', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/vaulthost/pages', changeFrequency: 'weekly', priority: 0.75 },
   { path: '/vaulthost/edge', changeFrequency: 'weekly', priority: 0.75 },
   { path: '/vaulthost/services', changeFrequency: 'weekly', priority: 0.9 },

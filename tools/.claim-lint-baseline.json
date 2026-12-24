@@ -1545,24 +1545,6 @@
       "category": "percentage"
     },
     {
-      "file": "app/(vaulthost)/vaulthost/migration/migration-client.tsx",
-      "line": 70,
-      "value": "500+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/migration/migration-client.tsx",
-      "line": 71,
-      "value": "100%",
-      "category": "percentage"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/migration/page.tsx",
-      "line": 7,
-      "value": "500+",
-      "category": "plus_count"
-    },
-    {
       "file": "app/(vaulthost)/vaulthost/monitoring/page.tsx",
       "line": 26,
       "value": "50+",

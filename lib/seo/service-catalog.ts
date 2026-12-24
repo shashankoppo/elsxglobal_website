@@ -860,10 +860,13 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting('/vaulthost/kb', 'Knowledge Base', 'Customer guides for VaultHost.', 'knowledge'),
   seoExisting(
     '/vaulthost/migration',
-    'Hosting Migration onto VaultHost',
-    'Assisted migration of sites, databases, DNS, and mail onto VaultHost. Scope and any included transfer are confirmed on the plan and by sales.',
+    'Migration — no migration SKU; destination hosting and staff conversation',
+    'VaultHost has no migration catalog SKU, no signed-in migration desk, and no live copy or cutover plane. Buy a destination hosting SKU, wait for staff credentials, then move content yourself or scope staff hours. DNS inventory, mail, and certificates are separate. A contact lead is not a job.',
     'platform',
-    { keywords: ['website migration India', 'migrate to VaultHost', 'cPanel migration', 'WordPress migration India'] }
+    {
+      keywords: ['VaultHost migration', 'no migration SKU', 'move hosting India', 'INR GST hosting India'],
+      related: ['/vaulthost/pricing', '/vaulthost/vps', '/vaulthost/dns', '/vaulthost/retainers'],
+    }
   ),
   seoExisting(
     '/vaulthost/compare',

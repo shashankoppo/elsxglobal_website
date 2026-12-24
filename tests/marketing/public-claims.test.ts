@@ -27,6 +27,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
   'app/(vaulthost)/vaulthost/vectorize/page.tsx',
   'app/(vaulthost)/vaulthost/managed-supabase/page.tsx',
+  'app/(vaulthost)/vaulthost/migration/page.tsx',
   'app/(vaulthost)/vaulthost/bot-management/page.tsx',
   'app/(vaulthost)/vaulthost/data-centers/page.tsx',
   'app/(vaulthost)/vaulthost/addons/page.tsx',
@@ -659,6 +660,40 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/No VaultBase SKU; managed-db inventory/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/vaultbase-no-baas-sku/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/managed-supabase/);
+  });
+
+  it('describes Migration as destination hosting and a staff conversation, not a copy plane', () => {
+    const source = read('app/(vaulthost)/vaulthost/migration/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/shared-starter/);
+    expect(source).toMatch(/wordpress-managed/);
+    expect(source).toMatch(/vps-standard/);
+    expect(source).toMatch(/dns-starter/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/api\/portal\/contact/);
+    expect(source).toMatch(/\/portal\/cloud\/dns/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/no migration catalog SKU|No Migration catalog SKU|No migration SKU/i);
+    expect(source).not.toMatch(/Free White-Glove/i);
+    expect(source).not.toMatch(/zero downtime/i);
+    expect(source).not.toMatch(/500\+/);
+    expect(source).not.toMatch(/100%/);
+    expect(source).not.toMatch(/24-48/);
+    expect(source).not.toMatch(/dual-DNS strategy/i);
+    expect(source).not.toMatch(/cPanel/i);
+    expect(source).not.toMatch(/Hostinger/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/within 2 hours/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no migration SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/migration has no migration catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No migration SKU; host then staff conversation/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/migration-no-sku/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/migration/);
   });
 
 

@@ -322,6 +322,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'migration-no-sku',
+    problem: 'A public Migration page used to promise a free staff transfer, a published turnaround, a counted site total, and a dual-DNS cutover. The shipped path is destination hosting, credential delivery, and a contact or retainer conversation.',
+    steps: [
+      'Confirm there is no migration plan id in the registry. Do not check out a migration SKU that is not published.',
+      'Buy a destination hosting plan such as shared-starter, wordpress-managed, or vps-standard. Checkout is INR plus GST with India GA ids pune, mumbai, and delhi.',
+      'Wait for staff or the adapter to deliver credentials. Open the portal service desk and keep the service id. Payment does not copy a foreign site.',
+      'Place files and data you already have, or ask sales to scope staff hours on retainer-support-starter, retainer-support-pro, or retainer-devops. A retainer does not start a copy job.',
+      'If you bought dns-starter, store records on /portal/cloud/dns. Public resolution still needs registrar nameserver delegation and a configured DNS backend. There is no dual-DNS cutover product.',
+      'Mailboxes wait for a paid email SKU and delivered credentials. Request a certificate on the paid service after a hostname exists. Portal Deploy can install WordPress only after credentials and an address exist.',
+      'Use the contact page or POST /api/portal/contact for a public lead. After a host exists, signed-in customers open Portal → Support with the service id. A lead or ticket is not a migration job.',
+    ],
+  },
+  {
     slug: 'vaultbase-no-baas-sku',
     problem: 'A public VaultBase page used to promise a complete customer backend: Postgres, auth, realtime, storage, functions, invented prices, and a free developer pack. The shipped path is managed-database inventory.',
     steps: [

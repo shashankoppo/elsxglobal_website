@@ -12,11 +12,28 @@ function genCode(): string {
   return `VH-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 }
 
+export const REFERRAL_REWARD_SELECT =
+  'id, attribution_id, referrer_user_id, order_id, amount_paise, status, created_at, settled_at';
+
+export function publicReferralReward(row: Record<string, unknown> | null | undefined) {
+  if (!row) return null;
+  return {
+    id: row.id ?? null,
+    attribution_id: row.attribution_id ?? null,
+    referrer_user_id: row.referrer_user_id ?? null,
+    order_id: row.order_id ?? null,
+    amount_paise: row.amount_paise ?? 0,
+    status: row.status ?? null,
+    created_at: row.created_at ?? null,
+    settled_at: row.settled_at ?? null,
+  };
+}
+
 export async function ensureReferralCode(
-  admin: SupabaseClient,
+  client: SupabaseClient,
   userId: string
 ): Promise<{ code: string; id: string }> {
-  const { data: existing } = await admin
+  const { data: existing } = await client
     .from('referral_codes')
     .select('id, code')
     .eq('user_id', userId)
@@ -25,7 +42,7 @@ export async function ensureReferralCode(
 
   for (let i = 0; i < 5; i++) {
     const code = genCode();
-    const { data, error } = await admin
+    const { data, error } = await client
       .from('referral_codes')
       .insert({ user_id: userId, code, active: true })
       .select('id, code')
@@ -151,10 +168,10 @@ export async function commitReferralRewardAfterClaim(
   });
 }
 
-export async function listReferrerRewards(admin: SupabaseClient, userId: string) {
-  const { data } = await admin
+export async function listReferrerRewards(client: SupabaseClient, userId: string) {
+  const { data } = await client
     .from('referral_rewards')
-    .select('*')
+    .select(REFERRAL_REWARD_SELECT)
     .eq('referrer_user_id', userId)
     .order('created_at', { ascending: false })
     .limit(100);

@@ -1,14 +1,20 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
 import { assertAppEnabled } from '@/lib/apps';
 import {
   ensureReferralCode,
   listReferrerRewards,
+  publicReferralReward,
   referralRewardPaise,
 } from '@/lib/growth/referrals';
 
+/**
+ * Signed-in customer referral facts use getUser() and the user-scoped client.
+ * Code and reward queries always filter to the caller; RLS keeps rows on
+ * that account. GET does not accept another user's id.
+ */
 export async function GET() {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
@@ -16,12 +22,11 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    const admin = createServiceClient();
-    const blocked = await assertAppEnabled(admin, 'referrals');
+    const blocked = await assertAppEnabled(supabase, 'referrals');
     if (blocked) return blocked;
 
-    const code = await ensureReferralCode(admin, auth.user.id);
-    const rewards = await listReferrerRewards(admin, auth.user.id);
+    const code = await ensureReferralCode(supabase, auth.user.id);
+    const rewards = (await listReferrerRewards(supabase, auth.user.id)).map(publicReferralReward);
     const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
     return NextResponse.json({
       data: {

@@ -187,6 +187,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'open-shared-hosting-after-credentials',
+    problem: 'A paid shared SKU is a hosting service. The website, certificate, and mail wait for fulfillment.',
+    steps: [
+      'Buy plan id shared-starter, shared-business, or shared-pro at /vaulthost/checkout/. Checkout is INR plus GST.',
+      'Enter the domain that will sit on the service. Wait until staff or an adapter save hostname, address, and login on the service desk.',
+      'Open /portal/service/ and the service id. An empty credential state means delivery is still pending.',
+      'Catalog website, disk, and bandwidth figures are labels on the registry row. They are not a live quota applied at payment.',
+      'Request a certificate on that paid service after DNS points at the saved address. There is no catalog SSL SKU.',
+      'Mailboxes need a paid email SKU. create_email_account waits for delivered credentials and a domain. Daily backups are backup-daily.',
+      'If the host is not reachable, open Portal → Support with the service id. A ticket does not invent a published site.',
+    ],
+  },
+  {
     slug: 'manual-server-and-console',
     problem: 'A paid order does not have an IP or a browser console until staff write them.',
     steps: [

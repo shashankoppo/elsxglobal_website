@@ -78,7 +78,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Dedicated Metal', href: '/vaulthost/dedicated', desc: 'Catalog SKU, staff fulfillment', icon: Server },
         { label: 'Pages (Jamstack)', href: '/vaulthost/pages', desc: 'Git-deploy in seconds', icon: Layout },
         { label: 'Cloud Hosting', href: '/vaulthost/cloud', desc: 'Signed-in inventory desks', icon: Cloud },
-        { label: 'Shared Hosting', href: '/vaulthost/shared', desc: 'From ₹99/mo', icon: Globe },
+        { label: 'Shared Hosting', href: '/vaulthost/shared', desc: 'Catalog SKUs, staff fulfillment', icon: Globe },
         { label: 'WordPress', href: '/vaulthost/wordpress', desc: 'Catalog SKU, staff fulfillment', icon: Database },
         { label: 'Email Hosting', href: '/vaulthost/email', desc: 'Registry SKUs, mailboxes after credentials', icon: Mail },
       ],

@@ -362,10 +362,10 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/shared',
-    'Shared Hosting India — managed plans in INR',
-    'Shared hosting plans with INR+GST checkout, SSL, and portal management.',
+    'Shared hosting — catalog SKUs, INR+GST checkout',
+    'Shared hosting SKUs shared-starter, shared-business, and shared-pro from the plan registry. INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Certificates are requested on a paid service. Mailboxes and daily backups are separate SKUs.',
     'compute',
-    { keywords: ['shared hosting India', 'cPanel hosting India', 'NVMe hosting plans', 'managed shared hosting'] }
+    { keywords: ['shared hosting India', 'INR GST shared hosting', 'VaultHost shared hosting', 'managed shared hosting', 'shared hosting portal credentials'] }
   ),
   seoExisting(
     '/vaulthost/cloud',

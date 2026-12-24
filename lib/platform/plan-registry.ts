@@ -242,7 +242,8 @@ export function validatePlanForOrder(
 const CORE_PLAN_REGISTRY: PlanDefinition[] = [
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // SHARED HOSTING
+  // SHARED HOSTING — website/storage/bandwidth figures are catalog labels.
+  // Certificates, mail, domains, and daily backups are not bundled SKUs.
   // ═══════════════════════════════════════════════════════════════════════════
   {
     id: 'shared-starter',
@@ -251,8 +252,15 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'shared_hosting',
     price_monthly_paise: 9900,
     price_annual_paise:  7900,
-    features: ['1 Website', '5 GB SSD Storage', '10 GB Bandwidth', 'Free SSL Certificate', '1 Email Account', 'cPanel Access'],
-    short_description: 'Perfect entry point for personal sites and blogs.',
+    features: [
+      '1 website catalog label',
+      '5 GB SSD catalog label',
+      '10 GB bandwidth catalog label',
+      'Certificate requested after hostname',
+      'Mailboxes are a separate email SKU',
+      'Portal desk after credentials',
+    ],
+    short_description: 'Shared website SKU. Staff deliver credentials after INR+GST checkout.',
     is_active: true,
     is_popular: false,
     sort_order: 10,
@@ -265,8 +273,15 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'shared_hosting',
     price_monthly_paise: 19900,
     price_annual_paise:  15900,
-    features: ['5 Websites', '30 GB SSD Storage', 'Unlimited Bandwidth', 'Free SSL + Domain', '10 Email Accounts', 'Daily Backups'],
-    short_description: 'Ideal for small businesses running multiple properties.',
+    features: [
+      '5 websites catalog label',
+      '30 GB SSD catalog label',
+      'Bandwidth catalog label',
+      'Certificate requested after hostname',
+      'Daily backups are a separate SKU',
+      'Portal desk after credentials',
+    ],
+    short_description: 'Shared website SKU for more catalog sites. Staff fulfillment until a node is assigned.',
     is_active: true,
     is_popular: true,
     sort_order: 20,
@@ -279,8 +294,15 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'shared_hosting',
     price_monthly_paise: 39900,
     price_annual_paise:  31900,
-    features: ['Unlimited Websites', '100 GB SSD Storage', 'Unlimited Bandwidth', 'Free SSL + Domain', 'Unlimited Email', 'Priority Support'],
-    short_description: 'For agencies managing many client sites at once.',
+    features: [
+      'Website catalog label',
+      '100 GB SSD catalog label',
+      'Bandwidth catalog label',
+      'Certificate requested after hostname',
+      'Mailboxes are a separate email SKU',
+      'Portal desk after credentials',
+    ],
+    short_description: 'Shared website SKU with a larger catalog disk label. Domains and mail stay separate.',
     is_active: true,
     is_popular: false,
     sort_order: 30,

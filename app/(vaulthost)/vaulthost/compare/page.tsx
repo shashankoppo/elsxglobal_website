@@ -87,7 +87,7 @@ const FAMILY_CARDS: Array<{
     category: 'shared_hosting',
     href: '/vaulthost/shared/',
     title: 'Shared hosting',
-    runtime: 'Paid website hosting. Credentials arrive after payment and fulfillment.',
+    runtime: 'Shared SKUs shared-starter, shared-business, and shared-pro. Catalog labels. Staff deliver credentials. Certificates, mail, and daily backups are separate.',
   },
   {
     category: 'wordpress',

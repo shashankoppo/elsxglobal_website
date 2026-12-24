@@ -35,6 +35,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/dedicated/page.tsx',
   'app/(vaulthost)/vaulthost/vps/page.tsx',
   'app/(vaulthost)/vaulthost/wordpress/page.tsx',
+  'app/(vaulthost)/vaulthost/shared/page.tsx',
   'app/(vaulthost)/vaulthost/email/page.tsx',
   'app/(vaulthost)/vaulthost/email-routing/page.tsx',
   'app/(vaulthost)/vaulthost/email/titan/page.tsx',
@@ -188,6 +189,37 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost VPS SKUs from the plan registry/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vps sells vps-nano/i);
     expect(read('lib/platform/plan-registry.ts')).not.toMatch(/DDoS Protection \+ Snapshots/);
+  });
+
+  it('describes shared hosting as registry SKUs with staff fulfillment, not a bundled fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/shared/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/shared-starter/);
+    expect(source).toMatch(/shared-business/);
+    expect(source).toMatch(/shared-pro/);
+    expect(source).toMatch(/staff-managed/i);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/catalog label/i);
+    expect(source).toMatch(/separate email SKU|Mailboxes are/i);
+    expect(source).not.toMatch(/Affordable/i);
+    expect(source).not.toMatch(/cPanel/i);
+    expect(source).not.toMatch(/Imunify/i);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/Unmetered NVMe/i);
+    expect(source).not.toMatch(/Free Domain/i);
+    expect(source).not.toMatch(/free wildcard/i);
+    expect(source).not.toMatch(/99\.99%/);
+    expect(source).not.toMatch(/1-click WordPress/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Shared hosting SKUs shared-starter/i);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/cPanel hosting India/);
+    expect(read('lib/nav-config.ts')).not.toMatch(/From ₹99\/mo/);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/shared sells shared-starter/i);
+    expect(read('lib/platform/plan-registry.ts')).not.toMatch(/cPanel Access/);
+    expect(read('lib/platform/plan-registry.ts')).not.toMatch(/Free SSL \+ Domain/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/open-shared-hosting-after-credentials/);
   });
 
   it('describes WordPress as a registry SKU with staff fulfillment, not a managed fleet', () => {

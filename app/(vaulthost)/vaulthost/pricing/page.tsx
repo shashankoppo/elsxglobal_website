@@ -32,7 +32,7 @@ const FAMILIES: PricingFamily[] = [
     id: 'shared_hosting',
     label: 'Shared hosting',
     href: '/vaulthost/shared/',
-    note: 'Shared SKUs are published in the plan registry. Feature bullets on the cards are that catalog copy. Checkout creates a hosting order. Staff fulfillment follows until a node adapter is assigned.',
+    note: 'Shared SKUs are shared-starter, shared-business, and shared-pro. Website, disk, and bandwidth bullets are catalog labels. Checkout creates a hosting order. Staff fulfillment follows until a node adapter is assigned. Certificates, mailboxes, and daily backups are not bundled.',
     categories: ['shared_hosting'],
   },
   {

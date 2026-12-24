@@ -189,6 +189,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'open-shared-hosting-after-credentials',
+    title: 'Open the shared hosting you purchased',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'Buy shared-starter, shared-business, or shared-pro, wait for staff credentials, then open the service desk. Payment does not publish a live site, issue a certificate, or create mailboxes.',
+    tags: ['Shared hosting', 'Portal', 'Credentials', 'Checkout'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'manual-server-and-console',
     title: 'How staff activate a server and the browser console',
     category: 'getting-started',

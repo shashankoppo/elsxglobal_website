@@ -167,6 +167,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 11, 2026',
   },
   {
+    slug: 'install-wordpress-after-credentials',
+    title: 'Install WordPress after credentials are delivered',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'Buy wordpress-managed, wait for staff credentials, then queue the portal WordPress install on that service. The install does not add a WAF or a certificate.',
+    tags: ['WordPress', 'Portal', 'Deploy', 'SSH'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'manual-server-and-console',
     title: 'How staff activate a server and the browser console',
     category: 'getting-started',

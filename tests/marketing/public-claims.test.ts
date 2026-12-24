@@ -34,6 +34,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/compare/compare-client.tsx',
   'app/(vaulthost)/vaulthost/dedicated/page.tsx',
   'app/(vaulthost)/vaulthost/vps/page.tsx',
+  'app/(vaulthost)/vaulthost/wordpress/page.tsx',
   'app/(vaulthost)/vaulthost/pricing/page.tsx',
   'app/(vaulthost)/vaulthost/pricing/pricing-client.tsx',
   'app/(vaulthost)/vaulthost/pricing/layout.tsx',
@@ -183,6 +184,29 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost VPS SKUs from the plan registry/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vps sells vps-nano/i);
     expect(read('lib/platform/plan-registry.ts')).not.toMatch(/DDoS Protection \+ Snapshots/);
+  });
+
+  it('describes WordPress as a registry SKU with staff fulfillment, not a managed fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/wordpress/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/wordpress-managed/);
+    expect(source).toMatch(/staff-managed/i);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/Portal → Deploy/);
+    expect(source).not.toMatch(/99\.99%/);
+    expect(source).not.toMatch(/Lightsail/i);
+    expect(source).not.toMatch(/LiteSpeed/i);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/AWS/i);
+    expect(source).not.toMatch(/10x Faster/i);
+    expect(source).not.toMatch(/₹199/);
+    expect(source).not.toMatch(/₹1,490/);
+    expect(source).not.toMatch(/Launch in minutes/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Managed WordPress SKU wordpress-managed from the plan registry/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/wordpress sells wordpress-managed/i);
   });
 
   it('describes pricing as registry SKUs with INR+GST, not a competitor undercut table', () => {

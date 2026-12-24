@@ -93,7 +93,7 @@ const FAMILY_CARDS: Array<{
     category: 'wordpress',
     href: '/vaulthost/wordpress/',
     title: 'Managed WordPress',
-    runtime: 'WordPress SKU from the registry. Staging and backups follow the plan.',
+    runtime: 'WordPress SKU wordpress-managed. Catalog bullets are labels. Staff deliver credentials, then the portal can install WordPress.',
   },
   {
     category: 'vps',

@@ -383,10 +383,10 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/wordpress',
-    'Managed WordPress Hosting — INR billing',
-    'Managed WordPress hosting on VaultHost with staging, backups, and INR+GST checkout.',
+    'Managed WordPress — catalog SKU, INR+GST checkout',
+    'Managed WordPress SKU wordpress-managed from the plan registry. INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Portal WordPress install after credentials. Catalog staging and backup bullets are labels until fulfillment records them.',
     'compute',
-    { keywords: ['managed WordPress hosting India', 'WooCommerce hosting India', 'WordPress hosting INR'] }
+    { keywords: ['managed WordPress hosting India', 'WordPress hosting INR', 'VaultHost WordPress', 'WordPress portal credentials'] }
   ),
   seoExisting(
     '/vaulthost/workers',

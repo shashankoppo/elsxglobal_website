@@ -1,362 +1,547 @@
-'use client';
-
+import Link from 'next/link';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import Link from 'next/link';
 import {
-  Zap,
-  RefreshCw,
-  Copy,
-  Terminal,
-  ShoppingBag,
-  ShieldCheck,
-  Check,
   ArrowRight,
-  Sparkles,
-  Server,
+  Check,
   Database,
-  Gauge,
-  X,
+  Headphones,
+  KeyRound,
+  MapPin,
+  Server,
+  Shield,
 } from 'lucide-react';
-import { TierPageClient } from '@/components/hosting/tier-page';
+import { getClaim, renderClaimValue } from '@/lib/claims';
+import { CONTACT } from '@/lib/contact';
+import { listGaDeployRegions } from '@/lib/international/deploy-regions';
+import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+
+const PLAN = getPlan('wordpress-managed');
+const WP_PLANS = getActivePlans('wordpress')
+  .slice()
+  .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+const BACKUP_PLAN = getPlan('backup-daily');
+const GA_REGIONS = listGaDeployRegions();
+const UPTIME_CLAIM = getClaim('uptime_sla');
+const ENTRY_PLAN = WP_PLANS[0] ?? PLAN;
+
+const CHECKOUT_OS_LABELS = [
+  'Ubuntu 22.04 LTS',
+  'Ubuntu 24.04 LTS',
+  'Debian 12 (Bookworm)',
+  'AlmaLinux 9',
+  'Windows Server 2022',
+];
+
+const CHECKOUT_STEPS = [
+  {
+    label: '1. Order the registry WordPress SKU',
+    detail:
+      'Checkout accepts plan id wordpress-managed. Monthly and annual cycles come from the plan registry. Prices are INR. GST is added on the India billing profile.',
+  },
+  {
+    label: '2. Record the host request',
+    detail:
+      'Checkout stores domain, optional hostname, an OS label, optional panel selection, optional SSH public key, and an India GA location id. Those fields are fulfillment labels. They do not install WordPress by themselves.',
+  },
+  {
+    label: '3. Pay in INR plus GST',
+    detail:
+      'PCI-DSS compliant payment processing is via Razorpay. UPI and bank transfer stay available when checkout shows them. An unpaid order does not create a reachable site.',
+  },
+  {
+    label: '4. Wait for fulfillment',
+    detail:
+      'After the order is claimed, a hosting_services row is written. Default fulfillment is staff-managed until an infrastructure node adapter is assigned. Staff deliver credentials. The portal service desk then shows what was recorded.',
+  },
+];
+
+const PORTAL_FACTS = [
+  {
+    title: 'Service identity',
+    detail:
+      'The signed-in service page lists plan name, hostname, status, billing cycle, location, OS template, and fulfillment mode. Hostname reads Assigned after staff delivery until a name is saved.',
+  },
+  {
+    title: 'Credentials',
+    detail:
+      'Login and password appear after staff or an adapter write them. An empty credential state means delivery is still pending. Sample passwords are not invented on this landing.',
+  },
+  {
+    title: 'WordPress install after credentials',
+    detail:
+      'Portal → Deploy can queue a WordPress stack on a server you already own. The install runs over SSH only after credentials exist and an address is recorded. Otherwise the command is saved for you to run. The install does not finish the site wizard, add a certificate, or mark the hostname live.',
+  },
+  {
+    title: 'Console, power, and certificates',
+    detail:
+      'A browser console link appears only when a console URL is bound to the service. Power actions run only when the adapter reports they are live. A domain certificate is requested against a paid service that already has a hostname. Staff issue it when the panel is not configured.',
+  },
+];
+
+const FAQS = [
+  {
+    question: 'Which WordPress SKU can I buy?',
+    answer: PLAN
+      ? `${PLAN.name} (plan id ${PLAN.id}) is the active WordPress SKU in the plan registry. ${PLAN.short_description} Checkout rejects ids that are not in the registry. Starter, Business, Pro, and Agency WordPress sizes are not active catalog rows.`
+      : 'WordPress SKUs come from the plan registry. Ask sales if the catalog row is missing in this environment.',
+  },
+  {
+    question: 'Does payment install WordPress live?',
+    answer:
+      'No. Payment creates the order and, after claim, a hosting service. Default fulfillment is staff-managed until a node adapter is assigned. Credentials appear after they are recorded. A paid order is not an instant WordPress deploy.',
+  },
+  {
+    question: 'When can I install WordPress from the portal?',
+    answer:
+      'Open Portal → Deploy after the service has delivered credentials. The catalog install targets the address recorded on that service. If SSH login is missing, the command is saved. The stack is a Debian-family install of a web server, PHP, a database, and WordPress files. Staff can install a different stack when they deliver the host.',
+  },
+  {
+    question: 'Are staging, automated updates, daily backups, and malware scan live buttons?',
+    answer:
+      'Those strings are catalog copy on the wordpress-managed registry row. The service desk shows what fulfillment recorded. This landing does not publish a staging clone button, a visual-rollback updater, a malware cleaner, or a 30-day restore clock. Daily Backup Retainer is a separate registry SKU.',
+  },
+  {
+    question: 'Is a CDN, WAF, or free certificate bundled with this plan?',
+    answer:
+      'No. CDN and WAF desks store policy inventory until an adapter is live. There is no catalog SSL SKU. Certificates are requested on a paid service after a hostname exists. The WordPress install does not add a WAF.',
+  },
+  {
+    question: 'Which cities can I pick at checkout?',
+    answer:
+      'Self-serve checkout accepts Pune, Mumbai, and Delhi NCR. Dubai is advisory. Singapore, Eindhoven, and Chicago are roadmap quote-only. Those ids are not self-serve WordPress PoPs.',
+  },
+  {
+    question: 'Is there a published WordPress uptime SLA on this page?',
+    answer: UPTIME_CLAIM
+      ? `This landing does not publish a WordPress TTFB, a request-per-second score, or a financial credit clock. ${UPTIME_CLAIM.label} in the claims registry is ${renderClaimValue('uptime_sla')} with status ${UPTIME_CLAIM.status}. That is a platform control-plane target, not a WordPress site guarantee.`
+      : 'This landing does not publish a WordPress TTFB, a request-per-second score, or a financial credit clock. Availability figures stay in the claims registry.',
+  },
+  {
+    question: 'How do I ask for a WordPress setup that is not in the catalog?',
+    answer: `Use the contact page, ${CONTACT.email.sales}, or ${CONTACT.phone.primary}. A quoted setup is scoped by sales. It is not a catalog SKU until it is added to the plan registry.`,
+  },
+];
 
 export default function WordPressHostingPage() {
-  const plans = [
-    {
-      name: 'Starter',
-      price: '₹199',
-      unit: '/mo',
-      popular: false,
-      sites: '1 WordPress Site',
-      storage: '25 GB NVMe Storage',
-      traffic: '~25,000 Visits/mo',
-      features: [
-        '1 WordPress Installation',
-        '25 GB NVMe High-Speed Storage',
-        'LiteSpeed Web Server + LSCache',
-        'Automated Daily Offsite Backups',
-        'Free SSL & Cloudflare CDN',
-        'WP-CLI & SSH Terminal Access',
-        'Standard 24/7 Support',
-      ],
-      ctaText: 'Get Starter',
-    },
-    {
-      name: 'Business',
-      price: '₹499',
-      unit: '/mo',
-      popular: true,
-      sites: '5 WordPress Sites',
-      storage: '60 GB NVMe Storage',
-      traffic: '~100,000 Visits/mo',
-      features: [
-        'Up to 5 WordPress Sites',
-        '60 GB NVMe High-Speed Storage',
-        '1-Click Staging & Sync Engine',
-        'Free Custom Domain Name (1st Year)',
-        'Smart Plugin Updates with Rollback',
-        'Redis Object Cache Acceleration',
-        'Unlimited Business Mailboxes',
-        'Priority 24/7 WordPress Support',
-      ],
-      ctaText: 'Get Business',
-    },
-    {
-      name: 'Pro',
-      price: '₹999',
-      unit: '/mo',
-      popular: false,
-      sites: '25 WordPress Sites',
-      storage: '150 GB NVMe Storage',
-      traffic: '~400,000 Visits/mo',
-      features: [
-        'Up to 25 WordPress Sites',
-        '150 GB NVMe High-Speed Storage',
-        'WooCommerce High-Load Optimizations',
-        'Dedicated PHP Workers (512MB RAM)',
-        'Automated Malware Scanner & Auto-Clean',
-        'Git Integration & CI/CD Push Deploy',
-        'White-Glove Priority Migration',
-      ],
-      ctaText: 'Get Pro',
-    },
-    {
-      name: 'Agency',
-      price: '₹2,499',
-      unit: '/mo',
-      popular: false,
-      sites: '100 WordPress Sites',
-      storage: '500 GB NVMe Storage',
-      traffic: '~1,500,000 Visits/mo',
-      features: [
-        'Up to 100 WordPress Sites',
-        '500 GB NVMe High-Speed Storage',
-        'WordPress Multisite (WPMU) Support',
-        'White-Label Client Account Portal',
-        'Custom PHP.ini & Redis Tuning',
-        '99.99% Financial Uptime SLA',
-        'Dedicated Technical Account Manager',
-      ],
-      ctaText: 'Get Agency',
-    },
-  ];
-
-  const features = [
-    {
-      title: 'LiteSpeed Enterprise Cache',
-      description: 'Native server-level LiteSpeed cache pre-compiles static pages, serving HTML payloads in under 18ms with zero PHP overhead.',
-      icon: <Zap className="h-5 w-5" />,
-    },
-    {
-      title: 'Automated Smart Updates',
-      description: 'Core, theme, and plugin updates are tested via AI visual comparison. If a plugin breaks your layout, changes rollback instantly.',
-      icon: <RefreshCw className="h-5 w-5" />,
-    },
-    {
-      title: '1-Click Staging Sandbox',
-      description: 'Clone production environments into private test sandboxes in seconds. Experiment with designs or plugins, then push live smoothly.',
-      icon: <Copy className="h-5 w-5" />,
-    },
-    {
-      title: 'WP-CLI & SSH Access',
-      description: 'Execute bulk WordPress commands, database migrations, plugin installations, and Git pushes directly from your secure terminal.',
-      icon: <Terminal className="h-5 w-5" />,
-    },
-    {
-      title: 'WooCommerce Accelerated',
-      description: 'High-concurrency checkout scaling with server-side Redis object caching, custom cart fragments bypass, and 512MB PHP memory limits.',
-      icon: <ShoppingBag className="h-5 w-5" />,
-    },
-    {
-      title: 'Automated Daily Backups',
-      description: 'Nightly incremental snapshots stored in geographically redundant object storage with 30-day retention and one-click point-in-time restore.',
-      icon: <ShieldCheck className="h-5 w-5" />,
-    },
-  ];
-
-  const comparisonRows = [
-    {
-      metric: 'Time to First Byte (TTFB)',
-      vaulthost: '18 ms (LiteSpeed NVMe)',
-      shared: '420 ms (Overloaded Apache)',
-      aws: '180 ms (Uncached Nginx)',
-    },
-    {
-      metric: 'Concurrent Throughput',
-      vaulthost: '2,400 req/sec',
-      shared: '120 req/sec',
-      aws: '450 req/sec',
-    },
-    {
-      metric: 'Uptime SLA',
-      vaulthost: '99.99% Financial SLA',
-      shared: '99.5% Best Effort',
-      aws: '99.9% Standard',
-    },
-    {
-      metric: 'Web Server & Caching',
-      vaulthost: 'LiteSpeed Enterprise + LSCache',
-      shared: 'Standard Apache + Plugin',
-      aws: 'Nginx (Manual Config)',
-    },
-    {
-      metric: '1-Click Staging Environment',
-      vaulthost: 'Included Free',
-      shared: 'Not Available',
-      aws: 'Manual EBS Snapshot',
-    },
-    {
-      metric: 'WordPress Smart Updates',
-      vaulthost: 'AI Visual Rollback Guard',
-      shared: 'Manual / Risky',
-      aws: 'Self-Managed CLI',
-    },
-    {
-      metric: '24/7 Human WordPress Support',
-      vaulthost: 'Included (Core Experts)',
-      shared: 'Generic Ticket Queue',
-      aws: 'Paid Add-on ($29/mo+)',
-    },
-  ];
-
   return (
-    <div className="v4-page bg-ink min-h-screen">
+    <div className="v4-page bg-ink min-h-screen pb-24">
       <PageHeroV4
-        eyebrow="Managed WordPress"
-        title={<>WordPress Hosting <span className="text-signal">That Scales.</span></>}
-        description="Fully managed WordPress with auto-updates, Litespeed cache, staging, WP CLI, and Cloudflare CDN. 10x faster. Plans from ₹1,490/mo with transparent INR billing."
-      />
+        eyebrow="VaultHost WordPress"
+        eyebrowIcon="server"
+        title={
+          <>
+            Catalog WordPress SKU.{' '}
+            <span className="text-signal">INR checkout, then staff fulfillment.</span>
+          </>
+        }
+        description="VaultHost sells Managed WordPress from the plan registry. Checkout is INR plus GST. India GA location ids are Pune, Mumbai, and Delhi NCR. After payment, a hosting service is created and staff deliver credentials until a node adapter is assigned. WordPress installs from the portal after those credentials exist. Lead reasons are data sovereignty, INR invoices, and local engineering support."
+      >
+        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
+          <Link
+            href={
+              ENTRY_PLAN
+                ? `/vaulthost/checkout/?plan=${ENTRY_PLAN.id}&billing=monthly`
+                : '/vaulthost/pricing/'
+            }
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
+          >
+            Checkout Managed WordPress <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/contact/?intent=quote&product=wordpress"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
+          >
+            Request a custom setup
+          </Link>
+        </div>
+      </PageHeroV4>
 
-      {/* Stats Bar */}
-      <div className="v4-section-sm border-y border-hairline bg-ink-surface">
+      <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
             <div>
-              <div className="text-3xl font-medium text-text-primary-v4 mb-1">10x Faster</div>
-              <div className="text-sm text-text-muted-v4">LiteSpeed Enterprise</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
+                {WP_PLANS.length} SKU
+              </div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Active WordPress plans in the registry</div>
             </div>
             <div>
-              <div className="text-3xl font-medium text-text-primary-v4 mb-1">Auto</div>
-              <div className="text-sm text-text-muted-v4">Updates with Rollback</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
+                {ENTRY_PLAN ? paiseToRupees(ENTRY_PLAN.price_monthly_paise) : 'Registry'}
+              </div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Monthly list price, GST extra</div>
             </div>
             <div>
-              <div className="text-3xl font-medium text-text-primary-v4 mb-1">1-Click</div>
-              <div className="text-sm text-text-muted-v4">Staging Sandbox</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
+                {GA_REGIONS.length} GA
+              </div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">India self-serve checkout ids</div>
             </div>
             <div>
-              <div className="text-3xl font-medium text-text-primary-v4 mb-1">100% Free</div>
-              <div className="text-sm text-text-muted-v4">White-Glove Migration</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Plans Section */}
-      <div className="v4-section bg-ink">
+      <div className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <div className="text-center mb-12">
-              <span className="v4-readout text-[11px] font-semibold uppercase tracking-widest text-signal px-3 py-1 rounded-full border border-signal/30 bg-signal/5">
-                High-Performance WP Infrastructure
-              </span>
-              <h2 className="mt-4 text-3xl sm:text-4xl v4-display text-text-primary-v4">
-                Managed WordPress Hosting Plans
+            <div className="text-center mb-12 sm:mb-16">
+              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">
+                What ships for WordPress today
               </h2>
-              <p className="mt-3 text-text-secondary-v4 max-w-2xl mx-auto text-base">
-                Engineered for bloggers, agencies, and high-volume WooCommerce merchants demanding unyielding performance.
-              </p>
-            </div>
-          </ScrollReveal>
-
-          <TierPageClient tier="wordpress" tierName="Managed WordPress" />
-        </div>
-      </div>
-
-      {/* Feature Cards Grid */}
-      <div className="v4-section bg-ink-surface-2 border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-16">
-              <h2 className="v4-display text-text-primary-v4 text-3xl sm:text-4xl mb-4">
-                Engineered for Maximum Speed and Security
-              </h2>
-              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base">
-                Stop wrestling with server configurations. We optimize the entire stack so your WordPress site runs at top speeds.
+              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">
+                WordPress is a catalog hosting family you can order, then a fulfillment record on
+                the account. After credentials, the portal can install WordPress on that server.
+                This landing is not a live managed-WordPress fleet claim.
               </p>
             </div>
           </ScrollReveal>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {features.map((feat, i) => (
-              <ScrollReveal key={feat.title} delay={i * 0.1}>
-                <PanelCard
-                  title={feat.title}
-                  description={feat.description}
-                  icon={feat.icon}
-                  className="h-full"
-                />
-              </ScrollReveal>
+            <ScrollReveal>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Database className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">One registry SKU</h3>
+                <p className="text-text-secondary-v4">
+                  The plan registry publishes Managed WordPress as wordpress-managed. Feature
+                  bullets on that row are the customer-facing catalog. Checkout rejects ids that
+                  are not in the registry. There is no four-tier WordPress ladder in the catalog.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.1}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Server className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Catalog labels, then delivery</h3>
+                <p className="text-text-secondary-v4">
+                  Staging, automated updates, daily backups, malware scan, and priority support
+                  are catalog bullets on the registry row. This landing does not name a cache
+                  product, a PHP memory figure, a visit quota, or a public benchmark score. Named
+                  stacks and extra sites go through sales.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.2}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Shield className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">India-first billing</h3>
+                <p className="text-text-secondary-v4">
+                  VaultHost is premium India-first hosting. Lead reasons are data sovereignty, INR
+                  plus GST invoices, and local engineering support. PCI-DSS compliant payment
+                  processing is via Razorpay. An Indian GSTIN is optional at checkout for B2B
+                  invoices.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.3}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <MapPin className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">India GA checkout ids</h3>
+                <p className="text-text-secondary-v4">
+                  Self-serve checkout offers Pune, Mumbai, and Delhi NCR. The chosen id is stored as
+                  the order server_location. Default when omitted is pune. That string is a
+                  fulfillment label. It is not a looking-glass result or a facility rating.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.4}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <KeyRound className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Staff until an adapter is live</h3>
+                <p className="text-text-secondary-v4">
+                  Default fulfillment mode is manual. Auto mode still needs a healthy infrastructure
+                  node. Until that adapter is assigned, staff provision the host and deliver
+                  credentials. The portal marks that path as Manual / staff delivery.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+            <ScrollReveal delay={0.5}>
+              <PanelCard className="v4-panel h-full flex flex-col p-6">
+                <Headphones className="w-8 h-8 text-signal mb-4" />
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Local engineering support</h3>
+                <p className="text-text-secondary-v4">
+                  After the service exists, keep the service id and open Portal Support,{' '}
+                  {CONTACT.email.support}, or {CONTACT.phone.primary}. Sales for a custom WordPress
+                  setup is {CONTACT.email.sales}. Office cities live in the locations registry and
+                  are separate from checkout ids.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Catalog plan from the registry
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Price and feature bullets are read from the plan registry. GST is extra at checkout.
+              Annual billing uses the registry annual monthly equivalent. Cycles on this SKU are
+              monthly and annual.
+            </p>
+          </ScrollReveal>
+
+          {WP_PLANS.length > 0 ? (
+            <div className="grid grid-cols-1 max-w-3xl mx-auto gap-6">
+              {WP_PLANS.map((plan) => (
+                <PanelCard key={plan.id} className="v4-panel p-6 sm:p-8">
+                  <p className="text-xs uppercase tracking-wider text-signal font-mono">
+                    plan id {plan.id} · {plan.maturity ?? 'ga'}
+                    {plan.is_popular ? ' · popular' : ''}
+                  </p>
+                  <h3 className="text-2xl font-semibold text-text-primary-v4 mt-2">{plan.name}</h3>
+                  <p className="text-sm text-text-secondary-v4 mt-2">{plan.short_description}</p>
+                  <div className="mt-6 flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-10">
+                    <div>
+                      <div className="text-3xl font-semibold text-text-primary-v4">
+                        {paiseToRupees(plan.price_monthly_paise)}
+                        <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
+                      </div>
+                      <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    </div>
+                    <div>
+                      <div className="text-xl font-semibold text-text-primary-v4">
+                        {paiseToRupees(plan.price_annual_paise)}
+                        <span className="text-sm font-normal text-text-muted-v4"> /mo billed annually</span>
+                      </div>
+                      <p className="text-xs text-text-muted-v4 mt-1">Annual cycle from the registry</p>
+                    </div>
+                  </div>
+                  <ul className="mt-6 space-y-2">
+                    {plan.features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-2 text-sm text-text-secondary-v4">
+                        <Check className="h-4 w-4 text-signal mt-0.5 flex-shrink-0" />
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-text-muted-v4 mt-4">
+                    Catalog bullets are labels on the registry row. The service desk shows what
+                    fulfillment recorded after credentials are delivered.
+                  </p>
+                  <div className="mt-8 flex flex-col sm:flex-row gap-3">
+                    <Link
+                      href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
+                    >
+                      Order monthly <ArrowRight className="h-4 w-4" />
+                    </Link>
+                    <Link
+                      href={`/vaulthost/checkout/?plan=${plan.id}&billing=annual`}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-secondary text-sm font-medium"
+                    >
+                      Order annual
+                    </Link>
+                  </div>
+                </PanelCard>
+              ))}
+            </div>
+          ) : (
+            <PanelCard className="v4-panel p-6 max-w-3xl mx-auto">
+              <p className="text-sm text-text-secondary-v4">
+                No active WordPress plans are published in this environment. Ask sales before you
+                treat a public price as current.
+              </p>
+            </PanelCard>
+          )}
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              What checkout records
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              WordPress uses the same hosting checkout as other compute plans. The form collects a
+              host request. Fulfillment applies it.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+            {CHECKOUT_STEPS.map((item) => (
+              <PanelCard key={item.label} className="v4-panel p-6">
+                <h4 className="text-lg font-medium text-text-primary-v4 mb-2">{item.label}</h4>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.detail}</p>
+              </PanelCard>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">India GA locations</h3>
+              <ul className="space-y-3 text-sm text-text-secondary-v4">
+                {GA_REGIONS.map((region) => (
+                  <li key={region.id}>
+                    <span className="font-mono text-text-primary-v4">{region.id}</span> — {region.label}
+                    <span className="block text-xs text-text-muted-v4 mt-0.5">{region.description}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-text-secondary-v4 mt-4">
+                Dubai, Singapore, Eindhoven, and Chicago are rejected at self-serve checkout and
+                routed to a quote. Location notes live on the data-centers landing.
+              </p>
+              <Link
+                href="/vaulthost/data-centers/"
+                className="text-sm text-signal inline-flex items-center gap-1 mt-4"
+              >
+                Location landing <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </PanelCard>
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Fields on the order</h3>
+              <ul className="space-y-3 text-sm text-text-secondary-v4">
+                <li>Plan id wordpress-managed, with monthly or annual billing.</li>
+                <li>Primary domain and an optional hostname. Hostname is stored on the service after fulfillment.</li>
+                <li>
+                  OS selection. Checkout offers {CHECKOUT_OS_LABELS.join(', ')}. The order stores the
+                  chosen label. Staff or the adapter apply it when the host is saved. The portal
+                  WordPress install command is written for a Debian-family host.
+                </li>
+                <li>Optional control-panel selection. Panel extras, when priced, are collected at checkout. They are not a WordPress add-on SKU on this page.</li>
+                <li>Optional SSH public key. Injection happens when fulfillment writes the host. A key on the order is not proof the host is already reachable.</li>
+                <li>India GA location id. Billing country is a separate GST or export profile.</li>
+              </ul>
+            </PanelCard>
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              After payment: portal service desk
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              WordPress orders share the hosting service record used by other paid compute. Open
+              /portal/service/ and the service id. The desk shows what fulfillment recorded.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {PORTAL_FACTS.map((item) => (
+              <PanelCard key={item.title} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.detail}</p>
+              </PanelCard>
+            ))}
+          </div>
+          <p className="text-sm text-text-muted-v4 mt-8 text-center">
+            The portal shows an address only after fulfillment records one. SSH and the WordPress
+            install need that saved address. Until then, use the service desk and support.
+            {BACKUP_PLAN
+              ? ` ${BACKUP_PLAN.name} (${BACKUP_PLAN.id}) is a separate catalog SKU for daily snapshots.`
+              : ''}
+          </p>
+          <div className="flex flex-wrap justify-center gap-4 mt-6">
+            <Link href="/portal/deploy/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Portal Deploy <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/vaulthost/ssl/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Certificates on a paid service <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/vaulthost/kb/install-wordpress-after-credentials/" className="inline-flex items-center gap-2 text-sm text-signal">
+              How to install WordPress after credentials <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/vaulthost/kb/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Knowledge base <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Questions before you order
+            </h2>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-12">
+            {FAQS.map((item) => (
+              <PanelCard key={item.question} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.question}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.answer}</p>
+              </PanelCard>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Performance Comparison Table */}
-      <div className="v4-section bg-ink">
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface-2 border-y border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-14">
-              <span className="v4-readout text-[11px] font-semibold uppercase tracking-widest text-signal px-3 py-1 rounded-full border border-signal/30 bg-signal/5">
-                Benchmark Results
-              </span>
-              <h2 className="mt-4 text-3xl sm:text-4xl v4-display text-text-primary-v4">
-                VaultHost vs. The Industry
-              </h2>
-              <p className="mt-3 text-text-secondary-v4 max-w-2xl mx-auto text-base">
-                Real-world benchmark telemetry comparing our LiteSpeed managed architecture against shared hosting and AWS Lightsail.
-              </p>
-            </div>
-          </ScrollReveal>
-
-          <div className="v4-panel rounded-2xl border border-hairline overflow-hidden bg-ink-surface/50">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-hairline bg-ink-surface-2/80">
-                    <th className="p-4 sm:p-5 text-sm font-semibold text-text-primary-v4">Performance &amp; Features</th>
-                    <th className="p-4 sm:p-5 text-sm font-bold text-signal bg-signal/5 border-x border-signal/20">
-                      VaultHost Managed WP
-                    </th>
-                    <th className="p-4 sm:p-5 text-sm font-medium text-text-secondary-v4">Traditional Shared Hosting</th>
-                    <th className="p-4 sm:p-5 text-sm font-medium text-text-secondary-v4">AWS Lightsail</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline text-sm">
-                  {comparisonRows.map((row, idx) => (
-                    <tr key={row.metric} className={idx % 2 === 0 ? 'bg-ink/30' : 'bg-ink-surface/30'}>
-                      <td className="p-4 sm:p-5 font-medium text-text-primary-v4">{row.metric}</td>
-                      <td className="p-4 sm:p-5 font-semibold text-signal bg-signal/5 border-x border-signal/20">
-                        {row.vaulthost}
-                      </td>
-                      <td className="p-4 sm:p-5 text-text-secondary-v4">{row.shared}</td>
-                      <td className="p-4 sm:p-5 text-text-secondary-v4">{row.aws}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Free Migration Callout */}
-      <div className="v4-section-sm bg-ink-surface border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="v4-panel p-8 sm:p-10 rounded-2xl border border-signal/40 bg-gradient-to-r from-ink-surface to-ink-surface-2 flex flex-col lg:flex-row items-center justify-between gap-8">
-            <div className="flex-1">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-signal/10 border border-signal/30 text-signal text-xs font-semibold uppercase tracking-wider mb-4">
-                <Sparkles className="h-3.5 w-3.5" />
-                Zero-Downtime Migration
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+            <ScrollReveal>
+              <div>
+                <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">
+                  Next steps
+                </h2>
+                <ol className="space-y-3 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
+                  <li>Confirm wordpress-managed on this page. Price and features come from the plan registry.</li>
+                  <li>Open checkout with that plan id. Choose monthly or annual, then an India GA city.</li>
+                  <li>Pay in INR plus GST. Keep the order id until the service row appears.</li>
+                  <li>Open the portal service desk. Wait for staff or the adapter to deliver credentials.</li>
+                  <li>Install WordPress from Portal → Deploy, or ask staff to install it on that service.</li>
+                  <li>Point DNS at the saved address, then request a certificate on the paid service.</li>
+                  <li>Ask sales if you need a setup outside the catalog, a backup retainer, or a quote-only city.</li>
+                  <li>A migration request is a staff conversation. Open the contact page with the service id once the host exists.</li>
+                </ol>
+                <p className="mt-6 text-sm text-text-muted-v4">
+                  Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary} ·{' '}
+                  {CONTACT.phone.secondary}
+                </p>
+                <div className="flex flex-wrap gap-4 mt-6">
+                  <Link href="/vaulthost/pricing/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Hosting plans <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href={
+                      ENTRY_PLAN
+                        ? `/vaulthost/checkout/?plan=${ENTRY_PLAN.id}&billing=monthly`
+                        : '/vaulthost/checkout/'
+                    }
+                    className="inline-flex items-center gap-2 text-sm text-signal"
+                  >
+                    Checkout <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/vps/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    VPS catalog <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/compare/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Compare plans <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/contact/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Contact sales <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
               </div>
-              <h2 className="v4-display text-2xl sm:text-3xl text-text-primary-v4 mb-3">
-                Switching to VaultHost? We Migrate Your WordPress Sites for Free
-              </h2>
-              <p className="text-text-secondary-v4 text-sm sm:text-base leading-relaxed max-w-2xl">
-                Our in-house WordPress engineers handle database migration, wp-content uploads, media libraries, and DNS cutover with zero downtime. Keep serving customers without missing a single order.
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-4 shrink-0">
-              <Link
-                href="/vaulthost/migration"
-                className="v4-btn-primary inline-flex items-center justify-center px-6 py-3 rounded-btn text-sm font-medium"
-              >
-                Claim Free Migration <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </div>
+            </ScrollReveal>
+            <ScrollReveal delay={0.2}>
+              <PanelCard className="v4-panel p-6">
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this landing</h3>
+                <ul className="space-y-3 text-sm text-text-secondary-v4">
+                  <li>No instant WordPress deploy from this page. Payment creates a service row. Staff deliver credentials.</li>
+                  <li>No four-tier Starter, Business, Pro, or Agency WordPress catalog. One active SKU is published.</li>
+                  <li>No visit quota, PHP worker size, cache-hit time, or request-per-second figure published here.</li>
+                  <li>No bundled CDN, WAF, malware cleaner, visual-rollback updater, or 1-click staging sandbox.</li>
+                  <li>No free white-glove migration clock and no zero-downtime cutover claim on this landing.</li>
+                  <li>No catalog SSL SKU. Certificates are requested on a paid service after a hostname exists.</li>
+                  <li>No self-serve checkout for Dubai, Singapore, Eindhoven, or Chicago.</li>
+                  <li>The portal WordPress install does not finish wp-admin setup and does not add a firewall.</li>
+                  <li>ISO 27001-aligned is the compliance phrase used here. A facility certification is not claimed.</li>
+                </ul>
+              </PanelCard>
+            </ScrollReveal>
           </div>
-        </div>
-      </div>
-
-      {/* CTA Section */}
-      <div className="v4-section" style={{ background: 'linear-gradient(135deg, rgba(10,18,36,0.98), rgba(6,12,24,1))' }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center py-16">
-          <ScrollReveal>
-            <h2 className="v4-display text-white text-3xl sm:text-4xl mb-6">
-              Give Your WordPress Sites the Speed They Deserve
-            </h2>
-            <p className="text-text-secondary-v4 max-w-2xl mx-auto mb-10 text-base sm:text-lg">
-              Launch in minutes with pre-configured LiteSpeed caching, staging environments, and automatic updates.
-            </p>
-            <div className="flex flex-col sm:flex-row justify-center gap-4">
-              <Link href="/portal/signup" className="v4-btn-primary inline-flex items-center justify-center rounded-btn px-8 py-3.5 text-base font-semibold">
-                Get Started with WordPress <ArrowRight className="ml-2 w-5 h-5" />
-              </Link>
-              <Link href="/vaulthost/compare" className="v4-btn-secondary inline-flex items-center justify-center rounded-btn px-8 py-3.5 text-base font-semibold">
-                Compare All Plans
-              </Link>
-            </div>
-          </ScrollReveal>
         </div>
       </div>
     </div>

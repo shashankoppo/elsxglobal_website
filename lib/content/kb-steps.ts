@@ -161,6 +161,18 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'install-wordpress-after-credentials',
+    problem: 'A paid WordPress SKU is a hosting service. WordPress files are installed after credentials exist.',
+    steps: [
+      'Buy plan id wordpress-managed at /vaulthost/checkout/?plan=wordpress-managed. Checkout is INR plus GST.',
+      'Wait until staff or an adapter save hostname, address, and login on the service desk.',
+      'Open Portal → Deploy. Choose that server and WordPress.',
+      'The install runs over SSH only when credentials and an address are recorded. Otherwise the command is saved for you to run.',
+      'The install does not finish the WordPress setup wizard, add a certificate, or add a WAF. Request a certificate on the paid service after DNS points at the saved address.',
+      'If the install fails, open Portal → Support with the service id. Staff can install the stack when they deliver the host.',
+    ],
+  },
+  {
     slug: 'manual-server-and-console',
     problem: 'A paid order does not have an IP or a browser console until staff write them.',
     steps: [

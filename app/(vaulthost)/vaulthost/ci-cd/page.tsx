@@ -15,6 +15,11 @@ import {
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
+import {
   MAX_BRANCH,
   MAX_BUILD_COMMAND,
   MAX_DEPLOYMENTS,
@@ -147,8 +152,8 @@ const FAQS = [
   {
     question: 'How is Pages inventory billed?',
     answer: PAGES_PLAN
-      ? `${PAGES_PLAN.name} is ${paiseToRupees(PAGES_PLAN.price_monthly_paise)} per month, or ${paiseToRupees(PAGES_PLAN.price_annual_paise)} per month billed annually. GST is extra at checkout. That SKU sells Pages project inventory. A global CDN deploy is not claimed.`
-      : 'Pages prices come from the plan registry. GST extra.',
+      ? `${PAGES_PLAN.name} is ${paiseToRupees(PAGES_PLAN.price_monthly_paise)} per month, or ${paiseToRupees(PAGES_PLAN.price_annual_paise)} per month billed annually. ${CATALOG_TAX_NOTE} That SKU sells Pages project inventory. A global CDN deploy is not claimed.`
+      : `Pages prices come from the plan registry. ${CATALOG_TAX_NOTE}`,
   },
   {
     question: 'Is there a published pipeline SLA or deploy clock on this page?',
@@ -174,7 +179,7 @@ export default function VaultCICDPage() {
             <span className="text-signal">Git inventory, staff deploy, quoted DevOps.</span>
           </>
         }
-        description="VaultHost does not sell a CI/CD catalog product and does not run a public builder fleet. Customers can store a git remote on Pages inventory, record a deploy request, and read builder status from a probe. Live application deploys today go through a paid server after staff credentials, or through a quoted DevOps retainer. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+        description={`VaultHost does not sell a CI/CD catalog product and does not run a public builder fleet. Customers can store a git remote on Pages inventory, record a deploy request, and read builder status from a probe. Live application deploys today go through a paid server after staff credentials, or through a quoted DevOps retainer. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -209,7 +214,7 @@ export default function VaultCICDPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -256,8 +261,8 @@ export default function VaultCICDPage() {
               Related catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices and feature bullets are read from the plan registry. GST is extra at checkout.
-              These SKUs are not a CI/CD product. They are the paid paths adjacent to git inventory
+              Prices and feature bullets are read from the plan registry. {CATALOG_TAX_NOTE} These
+              SKUs are not a CI/CD product. They are the paid paths adjacent to git inventory
               and staff pipeline work.
             </p>
           </ScrollReveal>
@@ -276,7 +281,7 @@ export default function VaultCICDPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">{CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -323,7 +328,7 @@ export default function VaultCICDPage() {
                     {paiseToRupees(DEVOPS_PLAN.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 <ul className="mt-6 space-y-2">
                   {DEVOPS_PLAN.features.map((feature) => (
@@ -380,7 +385,7 @@ export default function VaultCICDPage() {
             <PanelCard className="v4-panel p-6">
               <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
               <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
-                <li>Checkout a Pages plan in INR plus GST if you need project inventory.</li>
+                <li>Checkout a Pages plan in INR plus GST if you need project inventory. {CATALOG_TAX_CARD_NOTE}.</li>
                 <li>Open the portal Pages desk and save the HTTPS git remote, branch, and build notes.</li>
                 <li>Read builder status before you treat any hostname as live.</li>
                 <li>Record a deploy request only if you need a queued row. That request is not a finished build.</li>

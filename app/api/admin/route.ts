@@ -2727,6 +2727,30 @@ export async function POST(request: Request) {
             data: (data || []).map((row: Record<string, unknown>) => staffSafeContainerRow(row)),
           });
         }
+        if (resource === 'dns_zones') {
+          const { DNS_ZONE_STAFF_SELECT, staffSafeDnsRow } = await import('@/lib/admin/dnsDesk');
+          const { data, error } = await supabaseAdmin
+            .from('cloud_dns_zones')
+            .select(DNS_ZONE_STAFF_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (error) return NextResponse.json({ data: [] });
+          return NextResponse.json({
+            data: (data || []).map((row: Record<string, unknown>) => staffSafeDnsRow(row)),
+          });
+        }
+        if (resource === 'dns_records') {
+          const { DNS_RECORD_STAFF_SELECT, staffSafeDnsRow } = await import('@/lib/admin/dnsDesk');
+          const { data, error } = await supabaseAdmin
+            .from('cloud_dns_records')
+            .select(DNS_RECORD_STAFF_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(500);
+          if (error) return NextResponse.json({ data: [] });
+          return NextResponse.json({
+            data: (data || []).map((row: Record<string, unknown>) => staffSafeDnsRow(row)),
+          });
+        }
         const data = await resilientList(supabaseAdmin, table, 'created_at', false, 200);
         return NextResponse.json({ data: data || [] });
       } catch {
@@ -3387,6 +3411,140 @@ export async function POST(request: Request) {
         adapterTitle: backend.title,
         adapterDetail: backend.detail,
         orchestrator: { configured: backend.configured, reachable: backend.reachable, loopback: backend.loopback, fleet: false },
+      });
+    }
+
+    if (action === 'list-dns-inventory') {
+      const {
+        DNS_INVENTORY_LIMIT,
+        DNS_RECORD_SCAN_LIMIT,
+        DNS_RECORD_STAFF_SELECT,
+        DNS_ZONE_STAFF_SELECT,
+        countRecordsByZone,
+        isUuid,
+        mapAdminRecord,
+        mapAdminZone,
+        ownerLookupId,
+        probePowerDns,
+        staffDnsBackendCopy,
+        staffNameserverNote,
+        staffRecordsCopy,
+        summarizeZones,
+      } = await import('@/lib/admin/dnsDesk');
+      const probe = await probePowerDns();
+      const backend = staffDnsBackendCopy(probe);
+      const zoneId = typeof payload.zoneId === 'string' ? payload.zoneId.trim() : '';
+      const includeRecords = payload.includeRecords === true;
+
+      if (zoneId) {
+        if (!isUuid(zoneId)) {
+          return err('INVALID_ZONE', 'Zone id is not valid.', { status: 400 });
+        }
+        const { data: row, error: rowError } = await supabaseAdmin
+          .from('cloud_dns_zones')
+          .select(DNS_ZONE_STAFF_SELECT)
+          .eq('id', zoneId)
+          .maybeSingle();
+        if (rowError) return err('DNS_INVENTORY_FAILED', 'DNS inventory could not be loaded.', { status: 503 });
+        if (!row) return err('NOT_FOUND', 'DNS zone not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(row as { tenant_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+
+        const { data: recordRows, error: recordError } = await supabaseAdmin
+          .from('cloud_dns_records')
+          .select(DNS_RECORD_STAFF_SELECT)
+          .eq('zone_id', zoneId)
+          .order('created_at', { ascending: true })
+          .limit(DNS_RECORD_SCAN_LIMIT);
+        const recordsAvailable = !recordError;
+        const zone = mapAdminZone(
+          row as Record<string, unknown>,
+          probe,
+          ownerEmail,
+          recordsAvailable ? (recordRows || []).length : null,
+        );
+        const records = recordsAvailable
+          ? (recordRows || []).map((item: Record<string, unknown>) => mapAdminRecord(item, zone.domain, probe))
+          : [];
+        return ok({
+          zone,
+          records,
+          recordsMeta: staffRecordsCopy(recordsAvailable, records.length),
+          nameserverNote: staffNameserverNote(zone),
+          adapterTitle: backend.title,
+          adapterDetail: backend.detail,
+          powerdns: { configured: backend.configured, reachable: backend.reachable, fleet: false, anycast: false },
+        });
+      }
+
+      const { data: zoneRows, error: zonesError } = await supabaseAdmin
+        .from('cloud_dns_zones')
+        .select(DNS_ZONE_STAFF_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(DNS_INVENTORY_LIMIT);
+      if (zonesError) {
+        return err('DNS_INVENTORY_FAILED', 'DNS inventory could not be loaded.', { status: 503 });
+      }
+
+      const rows = zoneRows || [];
+      const ids = rows.map((item: { id?: string }) => String(item.id || '')).filter(Boolean);
+      let countsByZone = new Map<string, number>();
+      let recordsAvailable = true;
+      let scannedRecords: Record<string, unknown>[] = [];
+      if (ids.length) {
+        const { data: recordRows, error: recordError } = await supabaseAdmin
+          .from('cloud_dns_records')
+          .select(DNS_RECORD_STAFF_SELECT)
+          .in('zone_id', ids)
+          .limit(DNS_RECORD_SCAN_LIMIT);
+        if (recordError) recordsAvailable = false;
+        else {
+          scannedRecords = recordRows || [];
+          countsByZone = countRecordsByZone(scannedRecords);
+        }
+      }
+
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((item: { tenant_id?: string }) => ownerLookupId(item)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const zones = rows.map((item: Record<string, unknown>) =>
+        mapAdminZone(
+          item,
+          probe,
+          emails.get(ownerLookupId(item)) || '',
+          recordsAvailable ? countsByZone.get(String(item.id || '')) || 0 : null,
+        ),
+      );
+      const domainById = new Map(zones.map((zone) => [zone.id, zone.domain]));
+      const records = includeRecords && recordsAvailable
+        ? scannedRecords.map((item) => mapAdminRecord(item, domainById.get(String(item.zone_id || '')) || '', probe))
+        : [];
+      return ok({
+        zones,
+        records,
+        stats: summarizeZones(zones),
+        adapterTitle: backend.title,
+        adapterDetail: backend.detail,
+        powerdns: { configured: backend.configured, reachable: backend.reachable, fleet: false, anycast: false },
       });
     }
 

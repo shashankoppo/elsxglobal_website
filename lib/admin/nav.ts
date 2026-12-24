@@ -86,8 +86,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
       { id: 'databases', href: '/admin/databases/', label: 'Managed DB', manages: 'Staff inventory of customer databases, pending hosts, and issued connection metadata without passwords' },
       { id: 'kv', href: '/admin/kv/', label: 'VaultKV', manages: 'Inventory of key-value namespaces' },
       { id: 'queues', href: '/admin/queues/', label: 'VaultQueues', manages: 'Inventory of message queues' },
-      { id: 'dns', href: '/admin/dns/', label: 'DNS Zones', manages: 'Inventory of DNS zones' },
-      { id: 'dns-records', href: '/admin/dns-records/', label: 'DNS Records', manages: 'Inventory of DNS records' },
+      { id: 'dns', href: '/admin/dns/', label: 'DNS Zones', manages: 'Staff inventory of customer zones, stored records, and PowerDNS probe status without API keys' },
+      { id: 'dns-records', href: '/admin/dns-records/', label: 'DNS Records', manages: 'Same DNS inventory desk, records view of stored customer rows' },
       {
         id: 'subdomains',
         href: '/admin/subdomains/',

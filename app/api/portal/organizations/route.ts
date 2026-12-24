@@ -1,102 +1,132 @@
-export const dynamic = 'force-dynamic'
+export const dynamic = 'force-dynamic';
 
-import { requireAuth } from '@/lib/supabase/auth-helpers'
-import { createClient } from '@supabase/supabase-js'
-import { ok, err } from '@/lib/core/api-response'
+import { createUserScopedClient } from '@/lib/supabase/server';
+import { ok, err } from '@/lib/core/api-response';
 import {
+  canInviteToOrg,
+  canManageOrg,
   createOrganization,
+  getOrgMembership,
   inviteOrgMember,
-  listUserOrganizations,
   listOrgMembers,
-  updateOrgMemberRole,
+  listUserOrganizations,
   removeOrgMember,
-} from '@/lib/orgs'
+  updateOrgMemberRole,
+} from '@/lib/orgs';
 
-function service() {
-  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !key) return null
-  return createClient(url, key, { auth: { persistSession: false } })
+/**
+ * Agency IAM uses getUser() and the user-scoped client. Membership is read
+ * from organization_members under RLS, so another org id cannot be loaded.
+ * Staff privilege stays on app_metadata; org roles never grant admin.
+ */
+const SAFE_ORG_ERRORS = new Set([
+  'Organization name required',
+  'Valid email required',
+  'Invalid role',
+  'Invitee must already have a portal account',
+  'Member not found',
+  'Cannot demote the last owner',
+  'Cannot remove the last owner',
+  'Failed to create organization',
+  'Invite failed',
+  'Unable to load members',
+  'Role update failed',
+  'Remove failed',
+  'monthlyLimitPaise must be positive',
+  'Budget upsert failed',
+]);
+
+function publicOrgError(error: unknown): string {
+  const message = error instanceof Error ? error.message : '';
+  return SAFE_ORG_ERRORS.has(message) ? message : 'Organization action failed';
+}
+
+async function requireUser() {
+  const session = createUserScopedClient();
+  const { data, error } = await session.auth.getUser();
+  if (error || !data.user) {
+    return { ok: false as const, response: err('UNAUTHORIZED', 'Unauthorized', { status: 401 }) };
+  }
+  return { ok: true as const, session, user: data.user, userId: data.user.id };
 }
 
 export async function GET() {
-  const auth = await requireAuth()
-  if (!auth.ok) return auth.response
-  const admin = service()
-  if (!admin) return err('CONFIG', 'Server configuration error', { status: 500 })
-  const memberships = await listUserOrganizations(admin, auth.userId)
-  return ok({ memberships })
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+  const memberships = await listUserOrganizations(auth.session, auth.userId);
+  return ok({ memberships });
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAuth()
-  if (!auth.ok) return auth.response
-  const admin = service()
-  if (!admin) return err('CONFIG', 'Server configuration error', { status: 500 })
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
 
-  let body: Record<string, unknown> = {}
+  let body: Record<string, unknown> = {};
   try {
-    body = await request.json()
+    body = await request.json();
   } catch {
-    return err('BAD_REQUEST', 'Invalid JSON', { status: 400 })
+    return err('BAD_REQUEST', 'Invalid JSON', { status: 400 });
   }
 
-  const action = String(body.action || 'create')
+  const action = String(body.action || 'create');
 
   try {
     if (action === 'set_budget') {
-      const orgId = String(body.org_id || '')
-      const { canManageOrg } = await import('@/lib/orgs')
-      const allowed = await canManageOrg(admin, orgId, auth.userId)
+      const orgId = String(body.org_id || '');
+      const allowed = await canManageOrg(auth.session, orgId, auth.userId);
       if (!allowed) {
-        return err('FORBIDDEN', 'Only org owners/operators can set budgets', { status: 403 })
+        return err('FORBIDDEN', 'Only org owners/operators can set budgets', { status: 403 });
       }
-      const { upsertOrgBudget, evaluateOrgBudget } = await import('@/lib/billing/orgBudgets')
-      const budget = await upsertOrgBudget(admin, {
+      const { upsertOrgBudget, evaluateOrgBudget } = await import('@/lib/billing/orgBudgets');
+      const budget = await upsertOrgBudget(auth.session, {
         orgId,
         monthlyLimitPaise: Math.round(Number(body.monthly_limit_inr || 0) * 100),
-        alertThresholdPercent: body.alert_threshold_percent != null
-          ? Number(body.alert_threshold_percent)
-          : 80,
+        alertThresholdPercent:
+          body.alert_threshold_percent != null ? Number(body.alert_threshold_percent) : 80,
         softBlock: Boolean(body.soft_block),
         createdBy: auth.userId,
-      })
-      const usage = await evaluateOrgBudget(admin, orgId)
-      return ok({ budget, usage })
+      });
+      const usage = await evaluateOrgBudget(auth.session, orgId);
+      return ok({ budget, usage });
     }
 
     if (action === 'get_budget') {
-      const orgId = String(body.org_id || '')
-      const { getOrgBudget, evaluateOrgBudget } = await import('@/lib/billing/orgBudgets')
-      const budget = await getOrgBudget(admin, orgId)
-      const usage = orgId ? await evaluateOrgBudget(admin, orgId) : null
-      return ok({ budget, usage })
+      const orgId = String(body.org_id || '');
+      const membership = await getOrgMembership(auth.session, orgId, auth.userId);
+      if (!membership) {
+        return err('NOT_FOUND', 'Organization not found', { status: 404 });
+      }
+      const { getOrgBudget, evaluateOrgBudget } = await import('@/lib/billing/orgBudgets');
+      const budget = await getOrgBudget(auth.session, orgId);
+      const usage = orgId ? await evaluateOrgBudget(auth.session, orgId) : null;
+      return ok({ budget, usage });
     }
 
     if (action === 'invite') {
-      const orgId = String(body.org_id || '')
-      const { canInviteToOrg } = await import('@/lib/orgs')
-      const allowed = await canInviteToOrg(admin, orgId, auth.userId)
+      const orgId = String(body.org_id || '');
+      const allowed = await canInviteToOrg(auth.session, orgId, auth.userId);
       if (!allowed) {
-        return err('FORBIDDEN', 'Only org owners/operators/billing can invite', { status: 403 })
+        return err('FORBIDDEN', 'Only org owners/operators/billing can invite', { status: 403 });
       }
-      const member = await inviteOrgMember(admin, {
+      const member = await inviteOrgMember(auth.session, {
         orgId,
         email: String(body.email || ''),
         role: String(body.role || 'viewer') as 'owner' | 'operator' | 'billing' | 'viewer',
         invitedBy: auth.userId,
-      })
-      const inviteEmail = String(body.email || '').trim().toLowerCase()
+      });
+      const inviteEmail = String(body.email || '')
+        .trim()
+        .toLowerCase();
       if (inviteEmail) {
-        const { emitMailEvent } = await import('@/lib/mail')
+        const { emitMailEvent } = await import('@/lib/mail');
         void emitMailEvent('org_invite', {
           to: inviteEmail,
           subject: 'You were added to an ELSxGlobal organization',
           message:
             'A teammate invited you to an agency organization. Sign in to Portal → Agency / Org to see shared seats.',
           href: '/portal/organization',
-        })
-        const { notifyUser } = await import('@/lib/notifications')
+        });
+        const { notifyUser } = await import('@/lib/notifications');
         if (member?.user_id) {
           void notifyUser({
             userId: String(member.user_id),
@@ -105,63 +135,58 @@ export async function POST(request: Request) {
             message: 'You were added to an agency organization.',
             href: '/portal/organization',
             severity: 'info',
-          })
+          });
         }
       }
-      return ok({ member })
+      return ok({ member });
     }
 
     if (action === 'list_members') {
-      const orgId = String(body.org_id || '')
-      const { getOrgMembership } = await import('@/lib/orgs')
-      const membership = await getOrgMembership(admin, orgId, auth.userId)
+      const orgId = String(body.org_id || '');
+      const membership = await getOrgMembership(auth.session, orgId, auth.userId);
       if (!membership) {
-        return err('FORBIDDEN', 'Not a member of this organization', { status: 403 })
+        return err('NOT_FOUND', 'Organization not found', { status: 404 });
       }
-      const members = await listOrgMembers(admin, orgId)
-      return ok({ members })
+      const members = await listOrgMembers(auth.session, orgId);
+      return ok({ members });
     }
 
     if (action === 'update_member_role') {
-      const orgId = String(body.org_id || '')
-      const { getOrgMembership } = await import('@/lib/orgs')
-      const actor = await getOrgMembership(admin, orgId, auth.userId)
+      const orgId = String(body.org_id || '');
+      const actor = await getOrgMembership(auth.session, orgId, auth.userId);
       if (!actor || actor.role !== 'owner') {
-        return err('FORBIDDEN', 'Only org owners can change roles', { status: 403 })
+        return err('FORBIDDEN', 'Only org owners can change roles', { status: 403 });
       }
-      const member = await updateOrgMemberRole(admin, {
+      const member = await updateOrgMemberRole(auth.session, {
         orgId,
         memberId: String(body.member_id || ''),
         role: String(body.role || 'viewer') as 'owner' | 'operator' | 'billing' | 'viewer',
         actorUserId: auth.userId,
-      })
-      return ok({ member })
+      });
+      return ok({ member });
     }
 
     if (action === 'remove_member') {
-      const orgId = String(body.org_id || '')
-      const { getOrgMembership } = await import('@/lib/orgs')
-      const actor = await getOrgMembership(admin, orgId, auth.userId)
+      const orgId = String(body.org_id || '');
+      const actor = await getOrgMembership(auth.session, orgId, auth.userId);
       if (!actor || actor.role !== 'owner') {
-        return err('FORBIDDEN', 'Only org owners can remove members', { status: 403 })
+        return err('FORBIDDEN', 'Only org owners can remove members', { status: 403 });
       }
-      const result = await removeOrgMember(admin, {
+      const result = await removeOrgMember(auth.session, {
         orgId,
         memberId: String(body.member_id || ''),
-      })
-      return ok(result)
+      });
+      return ok(result);
     }
 
-    const org = await createOrganization(admin, {
+    const org = await createOrganization(auth.session, {
       name: String(body.name || ''),
       billingEmail: (body.billing_email as string) || auth.user.email || null,
       gstNumber: (body.gst_number as string) || null,
       createdBy: auth.userId,
-    })
-    return ok({ organization: org })
+    });
+    return ok({ organization: org });
   } catch (e) {
-    return err('ORG_ERROR', e instanceof Error ? e.message : 'Organization action failed', {
-      status: 400,
-    })
+    return err('ORG_ERROR', publicOrgError(e), { status: 400 });
   }
 }

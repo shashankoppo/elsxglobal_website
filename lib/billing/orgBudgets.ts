@@ -48,7 +48,7 @@ export async function upsertOrgBudget(
     .select('*')
     .maybeSingle();
 
-  if (error || !data) throw new Error(error?.message || 'Budget upsert failed');
+  if (error || !data) throw new Error('Budget upsert failed');
   return data;
 }
 
@@ -70,6 +70,13 @@ export async function sumOrgUsagePaise(
   const bounds = monthBounds();
   const start = opts?.start || bounds.start;
   const end = opts?.end || bounds.end;
+
+  const { data: rpcSum, error: rpcError } = await admin.rpc('org_month_usage_paise', {
+    p_org_id: orgId,
+    p_start: start,
+    p_end: end,
+  });
+  if (!rpcError && rpcSum != null) return Number(rpcSum) || 0;
 
   // usage_records may be user-scoped; attribute via hosting_orders.org_id when present
   const { data: orders } = await admin

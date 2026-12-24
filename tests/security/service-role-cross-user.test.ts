@@ -22,6 +22,7 @@ const FULLY_CONVERTED_ROUTES = [
   'app/api/portal/referrals/route.ts',
   'app/api/portal/retainers/route.ts',
   'app/api/portal/subscription/route.ts',
+  'app/api/portal/organizations/route.ts',
   'app/api/deal-room/route.ts',
   'app/api/marketplace/listings/route.ts',
 ];

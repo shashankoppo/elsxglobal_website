@@ -122,14 +122,14 @@ export async function burnRetainerHours(
   };
 }
 
-export async function listUserRetainerLedgers(admin: SupabaseClient, userId: string) {
-  const { data, error } = await admin
+export async function listUserRetainerLedgers(client: SupabaseClient, userId: string) {
+  const { data, error } = await client
     .from('retainer_hour_ledgers')
     .select('id, plan_id, period_start, period_end, hours_included, hours_used, status, service_id')
     .eq('user_id', userId)
     .order('period_start', { ascending: false })
     .limit(24);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error('Unable to load retainer hours');
   return data || [];
 }
 

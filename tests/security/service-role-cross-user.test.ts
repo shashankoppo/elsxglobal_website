@@ -18,6 +18,7 @@ const FULLY_CONVERTED_ROUTES = [
   'app/api/cloud/billing/route.ts',
   'app/api/portal/apps/route.ts',
   'app/api/portal/lifecycle/route.ts',
+  'app/api/portal/retainers/route.ts',
   'app/api/deal-room/route.ts',
   'app/api/marketplace/listings/route.ts',
 ];

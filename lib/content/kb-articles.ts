@@ -139,7 +139,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '7 min',
     difficulty: 'Advanced',
     excerpt:
-      'Mint read, provision, or billing keys under the reseller console. Mutations to /api/v1/reseller require Idempotency-Key and respect max_order and daily spend caps. Public notes: /docs/partner/.',
+      'Staff authorize an active reseller first. Then mint hashed read, provision, or billing keys on /portal/reseller. POST /api/v1/reseller requires Idempotency-Key and respects spend caps. Orders use plan-registry list prices. Public notes: /vaulthost/partner-api/ and /docs/partner/.',
     tags: ['Reseller', 'API', 'Idempotency'],
     date: 'Dec 16, 2026',
   },

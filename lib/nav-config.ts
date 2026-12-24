@@ -144,6 +144,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'All services', href: '/vaulthost/services', desc: 'Grouped shipped landings', icon: Layers },
         { label: 'Deal rooms', href: '/vaulthost/deal-room', desc: 'Signed-in notes; files on storage', icon: Lock },
         { label: 'Reseller', href: '/vaulthost/reseller', desc: 'Staff-authorized office; list-price storefront', icon: Users },
+        { label: 'Partner API', href: '/vaulthost/partner-api', desc: 'Hashed keys after staff authorize', icon: KeyRound },
         { label: 'Partners', href: '/partners', desc: 'Apply, then staff authorize', icon: Handshake },
         { label: 'Retainers', href: '/vaulthost/retainers', desc: 'Staff-hour SKUs; portal ledger', icon: Headphones },
         { label: 'Knowledge Base', href: '/vaulthost/kb', desc: 'Guides', icon: BookOpen },

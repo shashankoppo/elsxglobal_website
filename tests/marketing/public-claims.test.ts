@@ -50,6 +50,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/wordpress/page.tsx',
   'app/(vaulthost)/vaulthost/shared/page.tsx',
   'app/(vaulthost)/vaulthost/website-builder/page.tsx',
+  'app/(vaulthost)/vaulthost/partner-api/page.tsx',
   'app/(vaulthost)/vaulthost/ci-cd/page.tsx',
   'app/(vaulthost)/vaulthost/vaultgit/page.tsx',
   'app/(vaulthost)/vaulthost/vaultautomation/page.tsx',
@@ -648,6 +649,41 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-steps.ts')).toMatch(/reseller-office-inventory/);
     expect(read('lib/nav-config.ts')).toMatch(/Staff-authorized office/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/reseller/);
+  });
+
+  it('describes /vaulthost/partner-api as hashed reseller HTTP after staff authorize', () => {
+    const source = read('app/(vaulthost)/vaulthost/partner-api/page.tsx');
+    expect(source).toMatch(/\/api\/v1\/reseller/);
+    expect(source).toMatch(/Idempotency-Key/);
+    expect(source).toMatch(/spend cap/i);
+    expect(source).toMatch(/staff authorize/i);
+    expect(source).toMatch(/list.price|list prices/i);
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/reseller-hosting-starter/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/getPlan/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/\/partners/);
+    expect(source).toMatch(/\/vaulthost\/reseller/);
+    expect(source).toMatch(/\/docs\/partner/);
+    expect(source).toMatch(/link_customer/);
+    expect(source).toMatch(/order_create/);
+    expect(source).toMatch(/hashed/i);
+    expect(source).toMatch(/ISO 27001-aligned/);
+    expect(source).toMatch(/PCI-DSS compliant payment processing via Razorpay/);
+    expect(source).not.toMatch(/Industry-grade/);
+    expect(source).not.toMatch(/partner control plane/i);
+    expect(source).not.toMatch(/dual-track ledger/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/ISO 27001 Certified/);
+    expect(read('app/(vaulthost)/vaulthost/partner-api/layout.tsx')).toMatch(/metadataForServicePath\('\/vaulthost\/partner-api'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Partner API — reseller HTTP after staff authorize/);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/Reseller and partner HTTP API reference/);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/partner-api is the short public HTTP landing/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/reseller-api-keys/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/\/vaulthost\/partner-api/);
+    expect(read('lib/nav-config.ts')).toMatch(/Hashed keys after staff authorize/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/partner-api/);
   });
 
   it('describes retainers as staff-hour SKUs and a portal ledger, not a 24/7 desk', () => {

@@ -92,6 +92,7 @@ export const VAULTHOST_ROUTES: SeoRoute[] = [
   { path: '/vaulthost/waf', changeFrequency: 'weekly', priority: 0.75 },
   { path: '/vaulthost/onion', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/vaulthost/reseller', changeFrequency: 'weekly', priority: 0.8 },
+  { path: '/vaulthost/partner-api', changeFrequency: 'weekly', priority: 0.75 },
   { path: '/vaulthost/backup', changeFrequency: 'weekly', priority: 0.7 },
   { path: '/vaulthost/retainers', changeFrequency: 'weekly', priority: 0.7 },
   { path: '/vaulthost/addons', changeFrequency: 'weekly', priority: 0.7 },

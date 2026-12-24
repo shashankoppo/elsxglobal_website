@@ -127,14 +127,15 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
   },
   {
     slug: 'reseller-api-keys',
-    problem: 'Agents and partner scripts need scoped keys that cannot drain a credit line in a retry loop.',
+    problem: 'Partner scripts need hashed reseller keys after staff authorize. Buying reseller-hosting-starter does not mint a key. POST mutations need Idempotency-Key so a retry cannot create a second order.',
     steps: [
+      'Apply at /partners and wait for staff to authorize an active reseller on a registered portal user. Buying the reseller SKU writes a paid service row. It does not mint a key.',
       'In Reseller console → API keys, mint a key as read, provision, or billing. Optionally set max order ₹ and daily spend cap ₹.',
       'Copy the vh_rs_… secret once. Only the hash is stored. Revoke from the same screen when rotating.',
       'Call GET /api/v1/reseller with Authorization: Bearer <key> or x-api-key for a snapshot.',
       'POST /api/v1/reseller with JSON action invite | link_customer | order_create and a unique Idempotency-Key header (8–128 chars). Missing key returns 400; reused key with different body returns 409.',
-      'Spend over the key cap returns spend_cap_exceeded. Destructive or high amount_paise intents escalate Action Gateway tiers for human approval.',
-      'Public notes for this HTTP path live at /docs/partner/. Prefer HTTP with Idempotency-Key for money mutations. Session CSV export stays on GET /api/reseller/console after sign-in.',
+      'order_create needs a linked existing portal user. Prices come from the plan registry plus GST. Spend over the key cap returns spend_cap_exceeded.',
+      'Public notes for this HTTP path live at /vaulthost/partner-api/ and /docs/partner/. Session CSV export stays on GET /api/reseller/console after sign-in.',
     ],
   },
   {

@@ -35,6 +35,8 @@ describe('service catalog SEO', () => {
     expect(getServiceLanding('/vaulthost/onion')?.title).toMatch(/staff-recorded hostname inventory/i);
     expect(getServiceLanding('/vaulthost/backup')?.title).toMatch(/staff-scoped account product/i);
     expect(getServiceLanding('/vaulthost/reseller')?.title).toMatch(/authorized partner inventory/i);
+    expect(getServiceLanding('/vaulthost/partner-api')?.title).toMatch(/reseller HTTP after staff authorize/i);
+    expect(listCatalogPages().some((page) => page.path === '/vaulthost/partner-api')).toBe(false);
     expect(getServiceLanding('/vaulthost/retainers')?.title).toMatch(/staff-hour retainers/i);
     expect(getServiceLanding('/vaulthost/deal-room')?.title).toMatch(/signed-in notes/i);
   });

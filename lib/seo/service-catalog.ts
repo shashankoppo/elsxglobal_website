@@ -255,6 +255,52 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     planId: 'reseller-hosting-starter',
   }),
   landing({
+    slug: 'partner-api',
+    path: '/vaulthost/partner-api',
+    group: 'channel',
+    title: 'Partner API — reseller HTTP after staff authorize',
+    description:
+      'Authorized partners call /api/v1/reseller with hashed keys, Idempotency-Key, spend caps, and plan-registry list prices. Staff authorize an active reseller first. Checkout stays on VaultHost. Buying reseller-hosting-starter does not mint keys.',
+    keywords: [
+      'VaultHost partner API',
+      'reseller API',
+      'Idempotency-Key reseller',
+      'hashed reseller keys',
+      'reseller spend caps',
+    ],
+    eyebrow: 'Partner API',
+    headline: 'Reseller HTTP after staff authorize. Hashed keys, list prices, spend caps.',
+    intro:
+      'Staff authorize an active reseller first. Authorized partners mint hashed read, provision, or billing keys. GET /api/v1/reseller returns this reseller’s snapshot. POST mutations require Idempotency-Key. order_create needs a linked existing portal user and uses plan-registry list prices plus GST.',
+    maturity: 'ga',
+    honesty:
+      'Buying reseller-hosting-starter writes a paid service row. It does not mint keys. Custom-domain merchant-of-record checkout, automatic bank payouts, and per-SKU wholesale price overrides are not published.',
+    features: [
+      { title: 'Hashed keys after staff authorize', body: 'Mint read, provision, or billing keys on /portal/reseller after staff authorize. The secret is shown once. The store keeps a hash and a prefix.' },
+      { title: 'Idempotency-Key and spend caps', body: 'POST mutations require Idempotency-Key with 8 to 128 characters. order_create respects max_order_paise and daily_spend_cap_paise on the key.' },
+      { title: 'List-price orders', body: 'order_create uses plan-registry list prices plus GST. Default payment is customer checkout on VaultHost. use_credit works only when settlement_mode is wholesale_invoice.' },
+    ],
+    steps: [
+      { name: 'Get authorized', text: 'Apply at /partners. Staff authorize an active reseller on a registered portal user.' },
+      { name: 'Mint a hashed key', text: 'Open /portal/reseller, mint a read, provision, or billing key, and copy the secret once.' },
+      { name: 'Call the shipped HTTP API', text: 'GET the snapshot. POST invite, link_customer, or order_create with Idempotency-Key. Link customers before creating orders.' },
+    ],
+    faqs: [
+      {
+        question: 'Does buying reseller-hosting-starter unlock the partner API?',
+        answer: 'No. Checkout writes a paid service row. Staff authorize an active reseller before keys can call /api/v1/reseller.',
+      },
+      {
+        question: 'Do POST mutations need Idempotency-Key?',
+        answer: 'Yes. invite, link_customer, and order_create require Idempotency-Key. A missing or short key returns 400. The same key with a different body returns 409.',
+      },
+    ],
+    primaryCta: { href: '/partners/', label: 'Apply as a partner' },
+    secondaryCta: { href: '/docs/partner/', label: 'Full partner HTTP notes' },
+    related: ['/docs/partner', '/vaulthost/reseller', '/partners'],
+    planId: 'reseller-hosting-starter',
+  }),
+  landing({
     slug: 'backup',
     path: '/vaulthost/backup',
     group: 'platform',
@@ -903,7 +949,6 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     'platform',
     { keywords: ['website builder starter', 'VaultHost website builder', 'INR website builder India', 'website-builder-starter'] }
   ),
-  seoExisting('/vaulthost/partner-api', 'Partner API', 'Reseller and partner HTTP API reference.', 'channel'),
   seoExisting(
     '/vaulthost/pricing',
     'Pricing — plan registry SKUs, INR+GST',

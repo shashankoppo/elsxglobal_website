@@ -1594,6 +1594,12 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/plan registry/i);
     expect(source).toMatch(/no monitoring/i);
     expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(source).toMatch(/CATALOG_TAX_NOTE/);
+    expect(source).toMatch(/CATALOG_TAX_STAT_LABEL/);
+    expect(source).not.toMatch(/GST extra/i);
+    expect(source).not.toMatch(/GST is extra/i);
+    expect(source).not.toMatch(/GST at checkout/i);
     expect(source).toMatch(/getActivePlans/);
     expect(source).toMatch(/CONTACT/);
     expect(source).toMatch(/\/vaulthost\/status/);

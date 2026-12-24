@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
 import { USAGE_PERIOD_DAYS, USAGE_PRODUCT_CATALOG } from '@/lib/usage/explorer';
 
@@ -189,7 +194,7 @@ export default function MonitoringPage() {
             <span className="text-signal">Telemetry only when a hypervisor reports it.</span>
           </>
         }
-        description="VaultHost does not sell a monitoring SKU and does not run a public observability fleet. /vaulthost/status probes this website’s control plane. The portal service desk publishes CPU, memory, disk, and network only when a hypervisor returns a live sample. Unpublished samples stay null. The usage explorer stores billing meters, not fake zero traffic. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+        description={`VaultHost does not sell a monitoring SKU and does not run a public observability fleet. /vaulthost/status probes this website’s control plane. The portal service desk publishes CPU, memory, disk, and network only when a hypervisor returns a live sample. Unpublished samples stay null. The usage explorer stores billing meters, not fake zero traffic. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -224,7 +229,7 @@ export default function MonitoringPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -349,7 +354,7 @@ export default function MonitoringPage() {
               Related catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices come from the plan registry. GST is extra at checkout. These SKUs
+              Prices come from the plan registry. {CATALOG_TAX_NOTE} These SKUs
               are not a monitoring product. They are hosting services whose desks can
               show telemetry after a hypervisor reports, and staff hours when you need
               incident follow-up.
@@ -370,7 +375,7 @@ export default function MonitoringPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">{CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -422,7 +427,7 @@ export default function MonitoringPage() {
                     {paiseToRupees(plan!.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan!.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">
@@ -472,7 +477,7 @@ export default function MonitoringPage() {
               <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
                 <li>Confirm there is no monitoring plan id. Do not check out a SKU that is not in the registry.</li>
                 <li>Open /vaulthost/status for live control-plane probes of this website.</li>
-                <li>If you need a server desk, order a VPS SKU, wait for credentials, then open /portal/service/.</li>
+                <li>If you need a server desk, order a VPS SKU, wait for credentials, then open /portal/service/. {CATALOG_TAX_CARD_NOTE}.</li>
                 <li>Read telemetry only when the desk reports a live sample. Treat null as unpublished.</li>
                 <li>Open /portal/usage for stored meters. Do not read an empty unmetered product as zero traffic.</li>
                 <li>If you need incident follow-up, open Portal Support with the service id, or ask sales about a retainer.</li>

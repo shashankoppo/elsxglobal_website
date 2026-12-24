@@ -42,6 +42,8 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   const [orderCycle, setOrderCycle] = useState<'monthly' | 'annual'>('monthly');
   const [orderCustomerId, setOrderCustomerId] = useState('');
   const [orderDomain, setOrderDomain] = useState('');
+  const [orderBillingCountry, setOrderBillingCountry] = useState('IN');
+  const [orderBuyerGstin, setOrderBuyerGstin] = useState('');
   const [useCredit, setUseCredit] = useState(false);
   const [brandForm, setBrandForm] = useState({
     brand_logo_url: '',
@@ -405,6 +407,8 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                 billingCycle: orderCycle,
                 customerUserId: orderCustomerId,
                 domain: orderDomain || undefined,
+                billingCountry: orderBillingCountry.trim().toUpperCase() || 'IN',
+                buyerGstin: orderBillingCountry.trim().toUpperCase() === 'IN' ? orderBuyerGstin.trim() || undefined : undefined,
                 useCredit,
               });
               if (json?.orderId) {
@@ -421,7 +425,8 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             <h2 className="sm:col-span-2 text-sm font-semibold">Place order for linked customer</h2>
             <p className="sm:col-span-2 text-xs text-muted-foreground">
               Creates a real hosting_orders row with your reseller_id. Default: customer Razorpay. Wholesale credit
-              drawdown requires settlement_mode wholesale_invoice. List prices from plan registry.
+              drawdown requires settlement_mode wholesale_invoice. List prices from plan registry. Tax follows the
+              buyer billing country, same as VaultHost checkout. Missing country uses India. Settlement stays INR.
             </p>
             <select
               required
@@ -467,6 +472,25 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               placeholder="Domain (optional)"
               className="rounded border border-border bg-background px-3 py-2 text-sm"
             />
+            <input
+              disabled={blocked}
+              value={orderBillingCountry}
+              onChange={(e) => setOrderBillingCountry(e.target.value.toUpperCase().slice(0, 2))}
+              placeholder="Buyer country (IN)"
+              maxLength={2}
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+              aria-label="Buyer billing country"
+            />
+            {orderBillingCountry.trim().toUpperCase() === 'IN' && (
+              <input
+                disabled={blocked}
+                value={orderBuyerGstin}
+                onChange={(e) => setOrderBuyerGstin(e.target.value)}
+                placeholder="Buyer GSTIN (optional)"
+                className="rounded border border-border bg-background px-3 py-2 text-sm"
+                aria-label="Buyer GSTIN"
+              />
+            )}
             <label className="sm:col-span-2 flex items-center gap-2 text-xs text-muted-foreground">
               <input
                 type="checkbox"

@@ -167,22 +167,27 @@ export async function POST(req: NextRequest) {
       assertApiKeyScope(auth.scopes, 'reseller.order.create');
       const { createResellerCustomerOrder } = await import('@/lib/modules/reseller/createOrder');
       // Pre-check spend cap with plan-derived estimate before insert (do not burn cap on failure).
-      const { getPlan, validatePlanForOrder } = await import('@/lib/platform/plan-registry');
+      const { validatePlanForOrder } = await import('@/lib/platform/plan-registry');
       const planId = String(body.plan_id || body.planId || '');
       const cycle = body.billing_cycle === 'annual' || body.billingCycle === 'annual' ? 'annual' : 'monthly';
       const pre = validatePlanForOrder(planId, cycle);
       if (!pre.valid) throw new DomainError('validation', pre.error || 'Invalid plan', 400);
-      const plan = getPlan(planId)!;
-      const estimatePaise =
-        cycle === 'annual'
-          ? Number(plan.price_annual_paise || 0) || plan.price_monthly_paise * 12
-          : plan.price_monthly_paise;
-      const estimateWithGst = Math.round(estimatePaise * 1.18);
+      const { quoteResellerOrderTax } = await import('@/lib/modules/reseller/order-tax');
+      const billingCountry = body.billing_country || body.billingCountry;
+      const buyerGstin = body.buyer_gstin || body.buyerGstin;
+      const taxProfile = body.tax_profile || body.taxProfile;
+      const taxQuote = quoteResellerOrderTax({
+        planId,
+        billingCycle: cycle,
+        billingCountry: billingCountry ? String(billingCountry) : undefined,
+        buyerGstin: buyerGstin ? String(buyerGstin) : undefined,
+        taxProfile: taxProfile ? String(taxProfile) : undefined,
+      });
       assertSpendCap({
         maxOrderPaise: auth.maxOrderPaise,
         dailyCapPaise: auth.dailySpendCapPaise,
         dailyUsedPaise: auth.dailySpendUsedPaise,
-        orderPaise: estimateWithGst,
+        orderPaise: taxQuote.totalPaise,
       });
 
       const created = await createResellerCustomerOrder(admin, {
@@ -194,6 +199,9 @@ export async function POST(req: NextRequest) {
         domain: body.domain,
         location: body.location || body.server_location,
         os: body.os || body.os_selection,
+        billingCountry: billingCountry ? String(billingCountry) : undefined,
+        buyerGstin: buyerGstin ? String(buyerGstin) : undefined,
+        taxProfile: taxProfile ? String(taxProfile) : undefined,
         useCredit: Boolean(body.use_credit || body.useCredit),
       });
 
@@ -215,6 +223,8 @@ export async function POST(req: NextRequest) {
           total_inr: created.totalInr,
           tax_inr: created.taxInr,
           subtotal_inr: created.subtotalInr,
+          billing_country: created.billingCountry,
+          tax_profile: created.taxProfile,
           amount_paise: created.totalPaise,
           customer_user_id: created.customerUserId,
           customer_email: created.customerEmail,

@@ -6,8 +6,9 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError, InsufficientCreditError } from '@/lib/modules/errors';
-import { getPlan, validatePlanForOrder } from '@/lib/platform/plan-registry';
+import { getPlan } from '@/lib/platform/plan-registry';
 import { drawdownCredit } from './ledger';
+import { quoteResellerOrderTax } from './order-tax';
 import { getResellerById } from './service';
 import { dispatchResellerWebhook } from './webhooks';
 
@@ -20,6 +21,10 @@ export type ResellerOrderCreateInput = {
   domain?: string;
   location?: string;
   os?: string;
+  /** Buyer billing country (ISO-2). Missing uses checkout default IN. */
+  billingCountry?: string;
+  buyerGstin?: string;
+  taxProfile?: string;
   /** When settlement_mode is wholesale_invoice, draw credit and claim immediately */
   useCredit?: boolean;
 };
@@ -33,18 +38,14 @@ export type ResellerOrderCreateResult = {
   taxInr: number;
   subtotalInr: number;
   totalPaise: number;
+  billingCountry: string;
+  taxProfile: string;
   customerUserId: string;
   customerEmail: string;
   status: string;
   paymentPath: 'razorpay' | 'wholesale_credit';
   claimed?: boolean;
 };
-
-function gstOn(subtotalInr: number): { tax: number; total: number } {
-  const tax = Math.round(subtotalInr * 0.18 * 100) / 100;
-  const total = Math.round((subtotalInr + tax) * 100) / 100;
-  return { tax, total };
-}
 
 async function resolveUserIdByEmail(email: string): Promise<string | undefined> {
   const { withPgClient } = await import('@/lib/db/pgFallback');
@@ -62,25 +63,20 @@ export async function createResellerCustomerOrder(
   input: ResellerOrderCreateInput
 ): Promise<ResellerOrderCreateResult> {
   const cycle = input.billingCycle === 'annual' ? 'annual' : 'monthly';
-  const planCheck = validatePlanForOrder(input.planId, cycle);
-  if (!planCheck.valid) {
-    throw new DomainError('validation', planCheck.error || 'Invalid plan for order', 400);
-  }
-
   const plan = getPlan(input.planId);
   if (!plan) throw new DomainError('not_found', `Plan ${input.planId} not found`, 404);
 
-  const pricePaise =
-    cycle === 'annual'
-      ? Number(plan.price_annual_paise || 0) || plan.price_monthly_paise * 12
-      : plan.price_monthly_paise;
-  if (!pricePaise || pricePaise <= 0) {
-    throw new DomainError('validation', 'Plan is not available for purchase', 400);
-  }
-
-  const subtotalInr = pricePaise / 100;
-  const { tax: taxInr, total: totalInr } = gstOn(subtotalInr);
-  const totalPaise = Math.round(totalInr * 100);
+  const taxQuote = quoteResellerOrderTax({
+    planId: input.planId,
+    billingCycle: cycle,
+    billingCountry: input.billingCountry,
+    buyerGstin: input.buyerGstin,
+    taxProfile: input.taxProfile,
+  });
+  const subtotalInr = taxQuote.subtotalInr;
+  const taxInr = taxQuote.taxInr;
+  const totalInr = taxQuote.totalInr;
+  const totalPaise = taxQuote.totalPaise;
 
   const reseller = await getResellerById(admin, input.resellerId);
   if (!reseller || reseller.status !== 'active') {
@@ -151,6 +147,10 @@ export async function createResellerCustomerOrder(
     server_location: input.location || 'pune',
     billing_cycle: cycle,
     payment_path: wantCredit ? 'wholesale_credit' : 'razorpay',
+    tax_profile: taxQuote.taxProfileId,
+    tax_rate: taxQuote.taxRate,
+    billing_country: taxQuote.billingCountry,
+    settlement_currency: 'INR',
   };
 
   const payload: Record<string, unknown> = {
@@ -163,6 +163,11 @@ export async function createResellerCustomerOrder(
     discount_amount: 0,
     tax_amount: taxInr,
     total: totalInr,
+    currency: 'INR',
+    billing_country: taxQuote.billingCountry,
+    tax_profile: taxQuote.taxProfileId,
+    buyer_gstin: String(input.buyerGstin || '').trim() || null,
+    place_of_supply: taxQuote.billingCountry === 'IN' ? 'IN' : taxQuote.billingCountry,
     domain: input.domain || null,
     os_selection: input.os || 'ubuntu-22.04',
     server_location: input.location || 'pune',
@@ -269,6 +274,8 @@ export async function createResellerCustomerOrder(
     taxInr: Number(orderRow.tax_amount || taxInr),
     subtotalInr: Number(orderRow.subtotal || subtotalInr),
     totalPaise,
+    billingCountry: taxQuote.billingCountry,
+    taxProfile: taxQuote.taxProfileId,
     customerUserId,
     customerEmail,
     status,

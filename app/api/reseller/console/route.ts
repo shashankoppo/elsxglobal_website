@@ -229,6 +229,21 @@ export async function POST(request: Request) {
             domain: body.domain ? String(body.domain) : undefined,
             location: body.location ? String(body.location) : undefined,
             os: body.os ? String(body.os) : undefined,
+            billingCountry: body.billingCountry
+              ? String(body.billingCountry)
+              : body.billing_country
+                ? String(body.billing_country)
+                : undefined,
+            buyerGstin: body.buyerGstin
+              ? String(body.buyerGstin)
+              : body.buyer_gstin
+                ? String(body.buyer_gstin)
+                : undefined,
+            taxProfile: body.taxProfile
+              ? String(body.taxProfile)
+              : body.tax_profile
+                ? String(body.tax_profile)
+                : undefined,
             useCredit: Boolean(body.useCredit),
           });
           return {

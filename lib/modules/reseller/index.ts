@@ -7,6 +7,7 @@ export * from './webhooks';
 export * from './brand';
 export * from './statements';
 export * from './createOrder';
+export * from './order-tax';
 export * from './storefront';
 export * from './console-nav';
 export * from './tax-presentation';

@@ -103,6 +103,7 @@ describe('reseller commerce presentation', () => {
     expect(commerce.taxIdentity).toBe('27AAAAA0000A1Z5');
     expect(commerce.limits.join(' ')).toMatch(/Multi-currency/);
     expect(commerce.limits.join(' ')).toMatch(/Automatic bank transfer is not shipped/);
+    expect(commerce.limits.join(' ')).toMatch(/buyer billing country tax profile/);
     expect(formatInrFromPaise(148000)).toMatch(/1,480/);
   });
 

@@ -24,7 +24,7 @@ export function presentResellerCommerce(
     indiaGst
       ? 'India reseller records require GSTIN. India invoices use GST 18%.'
       : 'This jurisdiction stores a local tax identity. Platform settlement remains INR. Foreign VAT remittance is not shipped.',
-    'Reseller-placed orders currently add 18% GST on registry list prices. Buyer checkout tax still follows the customer billing country.',
+    'Reseller-placed orders use the buyer billing country tax profile, same as VaultHost checkout. Missing billing country uses the checkout default of India. Settlement stays INR.',
   ];
 
   return {

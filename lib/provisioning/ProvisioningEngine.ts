@@ -7,6 +7,10 @@ import { HestiaCPAdapter } from './hestiacp';
 import { CyberPanelAdapter } from './cyberpanel';
 import { resolvePlan } from '@/lib/data/all-plans';
 import { CONTACT } from '@/lib/contact';
+import {
+  ENGINE_METRICS_CONTEXT_SELECT,
+  ENGINE_SERVICE_CONTEXT_JOIN,
+} from '@/lib/provisioning/metricsSelect';
 
 export interface ServiceMetrics {
   cpuPercent: number;
@@ -23,9 +27,9 @@ export interface ServiceMetrics {
 export interface InfrastructureNode {
   id: string;
   hostname: string;
-  api_key: string;
   provider_type: string;
-  [key: string]: any;
+  name?: string;
+  status?: string;
 }
 
 export interface MetricsResult {
@@ -67,10 +71,8 @@ export class ProvisioningEngine {
     return adapters[sharedAdapterId] || adapters.hestiacp;
   }
 
-  /**
-   * Helper: Retrieve database client, service record, configuration, and resolved adapter
-   */
-  public static async getServiceContext(serviceId: string) {
+  /** One service-role client for engine work. Metrics never attach this client to JSON. */
+  private static engineAdminClient() {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -78,11 +80,18 @@ export class ProvisioningEngine {
       throw new Error('Supabase server configuration error (missing URL or SERVICE_ROLE_KEY)');
     }
 
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+    return createClient(supabaseUrl, supabaseServiceKey);
+  }
+
+  /**
+   * Helper: Retrieve database client, service record, configuration, and resolved adapter
+   */
+  public static async getServiceContext(serviceId: string) {
+    const supabaseAdmin = ProvisioningEngine.engineAdminClient();
 
     const { data: service, error } = await supabaseAdmin
       .from('hosting_services')
-      .select('*, hosting_orders(*)')
+      .select(ENGINE_SERVICE_CONTEXT_JOIN)
       .eq('id', serviceId)
       .single();
 
@@ -98,25 +107,30 @@ export class ProvisioningEngine {
 
     const config = settings || {};
 
+    const joinedOrders = service.hosting_orders as
+      | Record<string, unknown>
+      | Record<string, unknown>[]
+      | null
+      | undefined;
+    const order: any = (Array.isArray(joinedOrders) ? joinedOrders[0] : joinedOrders) || null;
+
     let orderNotes: any = {};
-    if (service.hosting_orders?.notes) {
+    if (order?.notes) {
       try {
-        orderNotes = typeof service.hosting_orders.notes === 'string'
-          ? JSON.parse(service.hosting_orders.notes)
-          : service.hosting_orders.notes;
+        orderNotes = typeof order.notes === 'string' ? JSON.parse(order.notes) : order.notes;
       } catch (e) {
         console.error('Failed to parse order notes:', e);
       }
     }
 
-    const tier = service.tier || service.hosting_orders?.plan_tier || 'vps';
+    const tier = service.tier || order?.plan_tier || 'vps';
     const requestedPanel = service.adapter || orderNotes.panel_selection;
-    const adapter = ProvisioningEngine.getAdapter(tier, requestedPanel, config);
+    const adapter = ProvisioningEngine.getAdapter(String(tier), requestedPanel, config);
 
     return {
       supabaseAdmin,
       service,
-      order: service.hosting_orders,
+      order,
       orderNotes,
       config,
       adapter,
@@ -235,7 +249,7 @@ export class ProvisioningEngine {
       const ipAddress = staticIp ? (result.data?.ip || service.ip_address || null) : null;
       const sshPort = result.data?.ssh_port || service.ssh_port || 22;
       const username = result.data?.username || service.username || (adapter.id === 'proxmox' ? 'vaultuser' : 'root');
-      const password = result.data?.password || service.password || null;
+      const password = result.data?.password || null;
       const webConsoleUrl = result.data?.webConsoleUrl || result.data?.controlPanelUrl || service.web_console_url || null;
       const controlPanelUrl = result.data?.controlPanelUrl || service.control_panel_url || null;
 
@@ -260,7 +274,7 @@ export class ProvisioningEngine {
         ssh_port: sshPort,
         ssh_public_key: sshKey || null,
         username,
-        password,
+        ...(password ? { password } : {}),
         specs_json: {
           vcpu,
           ram_gb: specs.ramGb,
@@ -403,10 +417,51 @@ export class ProvisioningEngine {
   }
 
   /**
+   * Metrics-only context: service mode/adapter/status without password columns.
+   * Adapter settings stay on the server-side adapter instance.
+   */
+  static async getMetricsServiceContext(serviceId: string) {
+    const supabaseAdmin = ProvisioningEngine.engineAdminClient();
+
+    const { data: service, error } = await supabaseAdmin
+      .from('hosting_services')
+      .select(ENGINE_METRICS_CONTEXT_SELECT)
+      .eq('id', serviceId)
+      .single();
+
+    if (error || !service) {
+      throw new Error(`Service not found: ${serviceId}`);
+    }
+
+    const { data: settings } = await supabaseAdmin
+      .from('provisioning_settings')
+      .select('*')
+      .eq('id', 1)
+      .single();
+
+    const config = settings || {};
+    const tier = String(service.tier || 'vps');
+    const adapter = ProvisioningEngine.getAdapter(tier, service.adapter || undefined, config);
+
+    return {
+      adapter,
+      externalId: service.external_id || serviceId,
+      service: {
+        id: service.id,
+        user_id: service.user_id,
+        status: service.status,
+        provisioning_mode: service.provisioning_mode,
+        adapter: service.adapter,
+        external_id: service.external_id,
+      },
+    };
+  }
+
+  /**
    * Live service metrics query
    */
   static async getServiceMetrics(serviceId: string): Promise<ServiceMetrics> {
-    const { adapter, externalId, service } = await ProvisioningEngine.getServiceContext(serviceId);
+    const { adapter, externalId, service } = await ProvisioningEngine.getMetricsServiceContext(serviceId);
 
     if (adapter.getMetrics) {
       const res = await adapter.getMetrics(externalId);
@@ -438,7 +493,7 @@ export class ProvisioningEngine {
     | { available: false; source: 'none'; reason: string; status: string }
   > {
     try {
-      const { adapter, service } = await ProvisioningEngine.getServiceContext(serviceId);
+      const { adapter, service } = await ProvisioningEngine.getMetricsServiceContext(serviceId);
       const mode = String(service.provisioning_mode || '').toLowerCase();
       const adapterId = String(service.adapter || adapter.id || '').toLowerCase();
       if (mode === 'manual' || adapterId === 'manual' || !service.adapter) {

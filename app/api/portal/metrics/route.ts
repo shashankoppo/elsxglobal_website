@@ -5,6 +5,11 @@ import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { ok, err } from '@/lib/core/api-response';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { isUuid } from '@/lib/portal/serviceDetail';
+import { customerOwnsService } from '@/lib/portal/customerServices';
+import {
+  METRICS_SERVICE_SELECT,
+  metricsPayloadLeaksSecret,
+} from '@/lib/provisioning/metricsSelect';
 
 /**
  * Portal metrics — live hypervisor sample when the adapter reports one;
@@ -56,16 +61,18 @@ async function handle(request: Request) {
 
   const { data: service, error } = await auth.supabase
     .from('hosting_services')
-    .select('id,user_id,status,provisioning_mode,adapter')
+    .select(METRICS_SERVICE_SELECT)
     .eq('id', serviceId)
     .maybeSingle();
 
   if (error) return err('SERVICE_LOAD_FAILED', 'This service could not be loaded.', { status: 500 });
-  if (!service) return err('NOT_FOUND', 'Service not found', { status: 404 });
+  if (!service || !customerOwnsService(service as Record<string, unknown>, auth.userId)) {
+    return err('NOT_FOUND', 'Service not found', { status: 404 });
+  }
 
   const live = await ProvisioningEngine.getLiveServiceMetrics(serviceId);
   if (!live.available) {
-    return ok({
+    const payload = {
       available: false,
       source: 'none',
       reason: live.reason,
@@ -75,10 +82,14 @@ async function handle(request: Request) {
       network: null,
       status: live.status || service.status,
       last_updated: new Date().toISOString(),
-    });
+    };
+    if (metricsPayloadLeaksSecret(payload)) {
+      return err('SERVICE_LOAD_FAILED', 'This service could not be loaded.', { status: 500 });
+    }
+    return ok(payload);
   }
 
-  return ok({
+  const payload = {
     available: true,
     source: live.source,
     cpu: live.cpuPercent,
@@ -93,7 +104,11 @@ async function handle(request: Request) {
     uptime: live.uptime,
     status: live.status || service.status,
     last_updated: new Date().toISOString(),
-  });
+  };
+  if (metricsPayloadLeaksSecret(payload)) {
+    return err('SERVICE_LOAD_FAILED', 'This service could not be loaded.', { status: 500 });
+  }
+  return ok(payload);
 }
 
 export async function GET(request: Request) {

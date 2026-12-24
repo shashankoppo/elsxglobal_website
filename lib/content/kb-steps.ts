@@ -279,6 +279,21 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'cdn-policy-inventory',
+    problem:
+      'A public VaultCDN page used to be a short catalog stub. The shipped path is paid cdn-starter and cdn-pro policy inventory on a signed-in desk. A live global CDN is not published.',
+    steps: [
+      'Confirm cdn-starter or cdn-pro is the CDN plan id in the registry. Do not check out a CDN SKU that is not published.',
+      'Buy cdn-starter or cdn-pro at checkout. Checkout is INR plus GST. Confirm beta scope before paying.',
+      'Sign in and open /portal/cloud/cdn. Create a policy with an optional hostname, an optional origin URL, and a cache TTL.',
+      'Read adapter status on the desk. Cache hit rates, a PoP map, and bandwidth stay unpublished while the adapter is later.',
+      'Analytics, metrics, pops, purge, invalidate, push, and deploy actions on /api/cloud/cdn report that a live CDN adapter is not attached.',
+      'Create, update, and delete go through Action Gateway. A confirmation does not attach a live CDN.',
+      'Staff can list stored policies on /admin/cdn. That desk does not publish cache hit rates or a PoP map.',
+      'If a paid service is slow or unreachable, open Portal → Support with the service id. Staff hours are retainers.',
+    ],
+  },
+  {
     slug: 'waf-policy-inventory',
     problem:
       'A public VaultWAF page used to be a short catalog stub. The shipped path is paid waf-starter policy inventory on a signed-in desk. Live blocking is not published.',

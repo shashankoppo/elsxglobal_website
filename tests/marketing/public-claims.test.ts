@@ -467,6 +467,43 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/images/);
   });
 
+  it('describes VaultCDN as registry policy inventory, not a live global CDN', () => {
+    const source = read('app/(vaulthost)/vaulthost/cdn/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/cdn-starter/);
+    expect(source).toMatch(/cdn-pro/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/cloud\/cdn/);
+    expect(source).toMatch(/\/api\/cloud\/cdn/);
+    expect(source).toMatch(/\/admin\/cdn/);
+    expect(source).toMatch(/MAX_POLICY_ROWS/);
+    expect(source).toMatch(/MAX_ORIGIN_URL/);
+    expect(source).toMatch(/MIN_CACHE_TTL/);
+    expect(source).toMatch(/MAX_CACHE_TTL/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/policy inventory/i);
+    expect(source).toMatch(/adapter status later|Adapter later/i);
+    expect(source).not.toMatch(/CatalogPage/);
+    expect(source).not.toMatch(/₹1,499/);
+    expect(source).not.toMatch(/₹4,999/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/CloudFront/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/live global CDN is live/i);
+    expect(read('app/(vaulthost)/vaulthost/cdn/layout.tsx')).toMatch(/path="\/vaulthost\/cdn"|path: '\/vaulthost\/cdn'|metadataForServicePath\('\/vaulthost\/cdn'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultCDN — origin, domain, and cache TTL inventory/);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/cdn sells cdn-starter and cdn-pro/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/cdn-policy-inventory/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/cdn-policy-inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Origin, domain, and cache TTL inventory/);
+  });
+
   it('describes VaultWAF as registry policy inventory, not a live WAF fleet', () => {
     const source = read('app/(vaulthost)/vaulthost/waf/page.tsx');
     expect(source).toMatch(/plan registry/i);

@@ -266,6 +266,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'cdn-policy-inventory',
+    title: 'VaultCDN stores origin, domain, and TTL. A live global CDN is not published',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Buy cdn-starter or cdn-pro, sign in, and store policy on /portal/cloud/cdn. The desk keeps origin, domain, and cache TTL. Adapter status stays later. Cache hit rates and a PoP map stay unpublished. Staff hours are retainers.',
+    tags: ['CDN', 'VaultCDN', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'waf-policy-inventory',
     title: 'VaultWAF stores detect or block policy. Live blocking is not published',
     category: 'security',

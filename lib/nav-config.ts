@@ -99,7 +99,7 @@ export const VAULTHOST_MENU: NavMenu = {
     {
       heading: 'Network & Security',
       items: [
-        { label: 'VaultCDN', href: '/vaulthost/cdn', desc: 'Origin, domain, and cache TTL', icon: Globe },
+        { label: 'VaultCDN', href: '/vaulthost/cdn', desc: 'Origin, domain, and cache TTL inventory', icon: Globe },
         { label: 'VaultWAF', href: '/vaulthost/waf', desc: 'Detect or block policy inventory', icon: ShieldCheck },
         { label: 'DNS', href: '/vaulthost/dns', desc: 'Zone inventory; registrar delegation', icon: Network },
         { label: 'DDoS Protection', href: '/vaulthost/ddos', desc: 'Incident tickets, no published capacity', icon: ShieldCheck },

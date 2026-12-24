@@ -12,6 +12,11 @@ import {
   Shield,
 } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const REQUEST_STATUSES = [
   {
@@ -101,7 +106,7 @@ export default function SslPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Hosting plans, GST at checkout</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -129,8 +134,8 @@ export default function SslPage() {
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Tied to a paid service</h3>
                 <p className="text-text-secondary-v4">
                   A request needs a hosting service on the signed-in account and a domain or
-                  hostname on that row. Checkout for shared, VPS, or other catalog plans is INR
-                  plus GST from the plan registry. Buying a plan does not mint a certificate by
+                  hostname on that row. Checkout for shared, VPS, or other catalog plans is INR plus GST
+                  from the plan registry. {CATALOG_TAX_NOTE} Buying a plan does not mint a certificate by
                   itself. PCI-DSS compliant payment processing is via Razorpay.
                 </p>
               </PanelCard>
@@ -280,7 +285,7 @@ export default function SslPage() {
                   Next steps
                 </h2>
                 <ol className="space-y-4 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
-                  <li>Buy a hosting plan from the plan registry if the account has no service yet.</li>
+                  <li>Buy a hosting plan from the plan registry if the account has no service yet. {CATALOG_TAX_CARD_NOTE}.</li>
                   <li>Wait for staff or the adapter to deliver the service. Keep the service id.</li>
                   <li>Attach the domain and finish DNS, including registrar delegation if VaultDNS holds the zone.</li>
                   <li>Open a support ticket for issuance, wildcard coverage, or an organization-validated certificate.</li>

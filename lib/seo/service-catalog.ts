@@ -726,7 +726,13 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     'platform',
     { keywords: ['team email hosting India', 'VaultHost email-business', 'business mailboxes INR GST'] }
   ),
-  seoExisting('/vaulthost/monitoring', 'Monitoring', 'Metrics, logs, and traces.', 'platform'),
+  seoExisting(
+    '/vaulthost/monitoring',
+    'Monitoring — control-plane probes and honest telemetry',
+    'VaultHost has no monitoring catalog SKU. /vaulthost/status probes this website’s control plane, not customer attack traffic. Portal metrics publish CPU, memory, disk, and network only when a hypervisor reports a live sample. Unpublished samples stay null. The usage explorer stores billing meters and does not paint unmetered products as zero.',
+    'platform',
+    { keywords: ['VaultHost monitoring', 'control plane status probes', 'hypervisor telemetry', 'unpublished metrics stay null'] }
+  ),
   seoExisting(
     '/vaulthost/ci-cd',
     'CI/CD — no pipeline SKU; Pages git inventory and staff deploy',

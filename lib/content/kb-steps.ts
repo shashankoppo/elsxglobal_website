@@ -225,6 +225,18 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'read-control-plane-status-and-telemetry',
+    problem: 'A public Monitoring page used to promise logs, traces, and alert routing. The shipped path is the status page, portal metrics when a hypervisor reports, and the usage explorer for stored billing meters.',
+    steps: [
+      'Confirm there is no monitoring plan id in the registry. Do not check out a SKU that is not published.',
+      'Open /vaulthost/status. That page probes this website’s control plane. It does not sample customer attack traffic and it does not publish a 90-day uptime chart.',
+      'If you own a hosting service, open /portal/service/ and the service id. Refresh telemetry. CPU, memory, disk, and network appear only when a hypervisor adapter reports a live sample.',
+      'If the desk says live telemetry is unavailable, treat the samples as unpublished. Null is not a healthy zero.',
+      'Open /portal/usage for stored usage_records. Metered writers today are object storage, tunnels, and AI tokens. Unmetered products stay labeled.',
+      'If you need incident follow-up, open Portal Support with the service id, or ask sales about retainer-support-starter, retainer-support-pro, or retainer-devops. A retainer does not open a log desk or an alert router.',
+    ],
+  },
+  {
     slug: 'ai-ops-is-gateway-and-dual-control',
     problem: 'A public AI Ops page used to promise predictive scaling and a native ops fleet. The shipped path is the AI Gateway desk, Action Gateway dual-control, and quoted staff retainers.',
     steps: [

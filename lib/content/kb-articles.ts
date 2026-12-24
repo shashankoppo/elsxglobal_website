@@ -222,6 +222,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'read-control-plane-status-and-telemetry',
+    title: 'Read control-plane status. Telemetry waits for a hypervisor sample',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no monitoring catalog SKU. Open /vaulthost/status for this website’s probes. A server desk shows CPU, memory, and disk only when a hypervisor reports. Unpublished samples stay null.',
+    tags: ['Monitoring', 'Status', 'Telemetry', 'Usage explorer'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'ai-ops-is-gateway-and-dual-control',
     title: 'AI ops is the Gateway desk and dual-control. There is no ops SKU',
     category: 'ai-gateway',

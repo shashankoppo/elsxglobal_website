@@ -40,6 +40,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/ci-cd/page.tsx',
   'app/(vaulthost)/vaulthost/ai-pipelines/page.tsx',
   'app/(vaulthost)/vaulthost/ai-ops/page.tsx',
+  'app/(vaulthost)/vaulthost/monitoring/page.tsx',
   'app/(vaulthost)/vaulthost/email/page.tsx',
   'app/(vaulthost)/vaulthost/email-routing/page.tsx',
   'app/(vaulthost)/vaulthost/email/titan/page.tsx',
@@ -308,6 +309,42 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/No pipeline SKU; AI Gateway desk/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/open-ai-gateway-desk/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/ai-pipelines/);
+  });
+
+  it('describes monitoring as control-plane probes and honest telemetry, not an observability fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/monitoring/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/no monitoring/i);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/vaulthost\/status/);
+    expect(source).toMatch(/\/api\/portal\/metrics/);
+    expect(source).toMatch(/unpublished/i);
+    expect(source).toMatch(/null/);
+    expect(source).toMatch(/usage explorer/i);
+    expect(source).toMatch(/customer attack traffic/i);
+    expect(source).toMatch(/renderClaimValue\('uptime_sla'\)/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).not.toMatch(/Full-Stack Observability/i);
+    expect(source).not.toMatch(/Grafana/i);
+    expect(source).not.toMatch(/Prometheus/i);
+    expect(source).not.toMatch(/Datadog/i);
+    expect(source).not.toMatch(/PagerDuty/i);
+    expect(source).not.toMatch(/OpenTelemetry/i);
+    expect(source).not.toMatch(/Jaeger/i);
+    expect(source).not.toMatch(/50\+/);
+    expect(source).not.toMatch(/₹499/);
+    expect(source).not.toMatch(/₹1,999/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/15s/);
+    expect(source).not.toMatch(/PagerDuty \+ Slack/i);
+    expect(source).not.toMatch(/threshold, anomaly, and composite/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/control-plane probes and honest telemetry/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/monitoring has no monitoring catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/Status probes and honest telemetry/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/read-control-plane-status-and-telemetry/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/monitoring/);
   });
 
   it('describes AI ops as Gateway keys, dual-control, and retainers, not a native ops fleet', () => {

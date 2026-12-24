@@ -26,6 +26,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/backup/page.tsx',
   'app/(vaulthost)/vaulthost/retainers/page.tsx',
   'app/(vaulthost)/vaulthost/deal-room/page.tsx',
+  'app/(vaulthost)/vaulthost/services/page.tsx',
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
   'app/(vaulthost)/vaulthost/load-balancer/page.tsx',
   'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
@@ -714,6 +715,50 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-steps.ts')).toMatch(/deal-room-notes-and-storage/);
     expect(read('lib/nav-config.ts')).toMatch(/Signed-in notes; files on storage/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/deal-room/);
+  });
+
+  it('describes the VaultHost /vaulthost/services hub as grouped shipped landings, not a catalog stub', () => {
+    const source = read('app/(vaulthost)/vaulthost/services/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/vps-nano/);
+    expect(source).toMatch(/workers-starter/);
+    expect(source).toMatch(/storage-starter/);
+    expect(source).toMatch(/waf-starter/);
+    expect(source).toMatch(/vdr-coneshare-starter/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/INR|GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/\/vaulthost\/vps\//);
+    expect(source).toMatch(/\/vaulthost\/workers\//);
+    expect(source).toMatch(/\/vaulthost\/pages\//);
+    expect(source).toMatch(/\/vaulthost\/storage\//);
+    expect(source).toMatch(/\/vaulthost\/cdn\//);
+    expect(source).toMatch(/\/vaulthost\/waf\//);
+    expect(source).toMatch(/\/vaulthost\/deal-room\//);
+    expect(source).toMatch(/\/vaulthost\/retainers\//);
+    expect(source).toMatch(/Worker inventory; runtime on the desk/);
+    expect(source).toMatch(/Project inventory; queued deploy/);
+    expect(source).toMatch(/Account file store on this deployment/);
+    expect(source).toMatch(/Origin, domain, and cache TTL inventory/);
+    expect(source).toMatch(/Detect or block policy inventory/);
+    expect(source).toMatch(/Signed-in notes; files on storage/);
+    expect(source).toMatch(/Staff-hour SKUs; portal ledger/);
+    expect(source).toMatch(/ISO 27001-aligned/);
+    expect(source).toMatch(/PCI-DSS compliant payment processing via Razorpay/);
+    expect(source).not.toMatch(/CatalogPage/);
+    expect(source).not.toMatch(/Every VaultHost product, in one catalog/);
+    expect(source).not.toMatch(/ISO 27001 Certified/);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(read('app/(vaulthost)/vaulthost/services/layout.tsx')).toMatch(/metadataForServicePath\('\/vaulthost\/services'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost services — shipped landings, INR\+GST, inventory desks/);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/Every VaultHost product, in one catalog/);
+    expect(read('public/llms.txt')).toMatch(/Services hub: \/vaulthost\/services is the public catalog of shipped VaultHost landings/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/vaulthost-services-hub-shipped-landings/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/vaulthost-services-hub-shipped-landings/);
+    expect(read('lib/nav-config.ts')).toMatch(/Grouped shipped landings/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/services/);
   });
 
   it('describes Bot Management as WAF policy inventory, not a live bot fleet', () => {

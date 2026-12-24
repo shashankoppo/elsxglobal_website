@@ -15,7 +15,9 @@ describe('service catalog SEO', () => {
     expect(getServiceLanding('/vaulthost/reseller')?.path).toBe('/vaulthost/reseller');
     expect(getServiceLanding('/sops')?.slug).toBe('sops');
     expect(getServiceLanding('/manuals')?.slug).toBe('manuals');
-    expect(listCatalogPages().length).toBeGreaterThanOrEqual(3);
+    expect(listCatalogPages().length).toBeGreaterThanOrEqual(2);
+    expect(listCatalogPages().some((page) => page.path === '/vaulthost/services')).toBe(false);
+    expect(getServiceLanding('/vaulthost/services')?.title).toMatch(/shipped landings/i);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/onion')).toBe(false);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/backup')).toBe(false);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/reseller')).toBe(false);

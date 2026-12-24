@@ -141,7 +141,7 @@ export const VAULTHOST_MENU: NavMenu = {
       items: [
         { label: 'Compare Plans', href: '/vaulthost/compare', desc: 'Catalog and shipped desks', icon: Server },
         { label: 'Pricing', href: '/vaulthost/pricing', desc: 'All plans', icon: Zap },
-        { label: 'All services', href: '/vaulthost/services', desc: 'Every product landing', icon: Layers },
+        { label: 'All services', href: '/vaulthost/services', desc: 'Grouped shipped landings', icon: Layers },
         { label: 'Deal rooms', href: '/vaulthost/deal-room', desc: 'Signed-in notes; files on storage', icon: Lock },
         { label: 'Reseller', href: '/vaulthost/reseller', desc: 'Staff-authorized office; list-price storefront', icon: Users },
         { label: 'Retainers', href: '/vaulthost/retainers', desc: 'Staff-hour SKUs; portal ledger', icon: Headphones },

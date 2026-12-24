@@ -339,6 +339,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'vaulthost-services-hub-shipped-landings',
+    problem:
+      'A public VaultHost services page used to be a catalog stub that listed every URL, including leftover wording. The shipped path is a grouped index of honesty landings. Prices come from the plan registry. Cloud desks are inventory until an adapter reports runtime.',
+    steps: [
+      'Open /vaulthost/services. Confirm cards are grouped as compute and hosting, storage and data, developer inventory, network and security, account and partner, and staff hours.',
+      'Open the child landing before you buy. Hosting SKUs check out INR plus GST and wait for staff fulfillment. Inventory desks stay signed-in until an adapter reports runtime.',
+      'Paid cards show a registry plan id and a monthly rupee amount converted from paise. GST is extra. A card without a plan id does not invent a price.',
+      'Deal rooms are signed-in notes and invites. Put files on account storage. VaultVDR bind needs a configured adapter.',
+      'Retainers sell staff hours. Remaining hours can appear on /portal/retainers. A 24/7 operations floor is not published.',
+      'If a paid service fails to match its landing, open Portal → Support with the service id. Staff hours are retainers.',
+    ],
+  },
+  {
     slug: 'deal-room-notes-and-storage',
     problem:
       'A public deal-room page used to be a catalog stub that implied watermarks, NDA gates, and a virtual data room. The shipped path is signed-in rooms with titled notes, email invites, and account storage for files.',

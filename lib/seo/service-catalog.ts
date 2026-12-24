@@ -343,39 +343,40 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     slug: 'services-hub',
     path: '/vaulthost/services',
     group: 'platform',
-    title: 'All VaultHost Services',
+    title: 'VaultHost services — shipped landings, INR+GST, inventory desks',
     description:
-      'The full VaultHost catalog: compute, data, network, AI, deal rooms, reseller, backups, SOPs, and manuals. Each service has its own page.',
+      'VaultHost services hub lists shipped landings grouped as compute and hosting, storage and data, developer inventory, network and security, account and partner desks, and staff hours. Prices, where shown, come from the plan registry. Cloud desks are tenant inventory until an adapter reports runtime. Deal rooms are signed-in notes. Retainers sell staff hours.',
     keywords: [
       'VaultHost services',
-      'all cloud products India',
+      'INR GST hosting India',
       'VPS DNS storage AI gateway',
       'deal room hosting reseller',
     ],
     eyebrow: 'Catalog',
-    headline: 'Every VaultHost product, in one catalog',
+    headline: 'Shipped VaultHost products, grouped. Each card opens the matching landing.',
     intro:
-      'Browse compute, data, network, AI, partner, and knowledge products. Each service has a dedicated page, INR pricing where it is sold, and a clear path into checkout or the portal.',
+      'Open compute, data, developer inventory, security, partner, and retainer landings from one index. Paid cards read plan-registry prices. Cloud desks stay inventory until an adapter reports runtime.',
     maturity: 'ga',
+    honesty:
+      'This hub indexes dedicated landings. It does not attach a live CDN, WAF, isolate, or cluster fleet. Deal rooms are signed-in notes. Retainers are staff hours.',
     features: [
-      { title: 'One page per product', body: 'Open the service you need and see what it does, how to start, and where to buy.' },
-      { title: 'Same account', body: 'Hosting, deal rooms, backups, and partner tools live on one VaultHost login.' },
-      { title: 'INR + GST', body: 'Paid plans check out in rupees with GST invoices.' },
+      { title: 'Grouped shipped landings', body: 'Each card opens the honesty landing for that product. Copy matches the child page and nav blurbs.' },
+      { title: 'Registry prices where shown', body: 'Paid cards read monthly paise from the plan registry. GST is extra at checkout.' },
+      { title: 'Inventory until runtime', body: 'Cloud desks store signed-in inventory. Runtime adapters report on the desk.' },
     ],
     steps: [
-      { name: 'Pick a service', text: 'Open the product page from the catalog below.' },
-      { name: 'Buy or apply', text: 'Checkout a paid plan, or apply for the reseller program.' },
+      { name: 'Pick a landing', text: 'Open the product page from the grouped catalog.' },
+      { name: 'Checkout or sign in', text: 'Buy a published plan id, then use the portal for inventory and support.' },
     ],
     faqs: [
       {
         question: 'Where do I manage what I bought?',
-        answer: 'Sign in to the portal. Services, invoices, deal rooms, and support stay on that account.',
+        answer: 'Sign in to the portal. Services, invoices, deal rooms, retainer hours, and support stay on that account.',
       },
     ],
     primaryCta: { href: '/vaulthost/pricing/', label: 'See pricing' },
-    secondaryCta: { href: '/vaulthost/deal-room/', label: 'Deal rooms' },
-    related: ['/services', '/sops', '/manuals', '/docs'],
-    catalogPage: true,
+    secondaryCta: { href: '/portal/', label: 'Open the portal' },
+    related: ['/vaulthost/pricing', '/vaulthost/cloud', '/vaulthost/security', '/vaulthost/retainers'],
   }),
 ]
 

@@ -314,6 +314,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'vaulthost-services-hub-shipped-landings',
+    title: 'The /vaulthost/services hub groups shipped VaultHost landings',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'The catalog at /vaulthost/services lists shipped landings in six groups: compute and hosting, storage and data, developer inventory, network and security, account and partner, and staff hours. Each card opens the matching landing. Prices, where shown, come from the plan registry. Cloud desks are tenant inventory until an adapter reports runtime.',
+    tags: ['Catalog', 'VaultHost', 'INR GST', 'Inventory'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'deal-room-notes-and-storage',
     title: 'Deal rooms store signed-in notes. Files sit on account storage',
     category: 'getting-started',

@@ -335,7 +335,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
   },
   {
     slug: 'migration-no-sku',
-    problem: 'A public Migration page used to promise a free staff transfer, a published turnaround, a counted site total, and a dual-DNS cutover. The shipped path is destination hosting, credential delivery, and a contact or retainer conversation.',
+    problem: 'Public Migration pages at /vaulthost/migration and /services/cloud-devops/migration used to promise a free staff transfer, a published turnaround, a counted site total, and a dual-DNS cutover. The shipped path is destination hosting, credential delivery, and a contact or retainer conversation.',
     steps: [
       'Confirm there is no migration plan id in the registry. Do not check out a migration SKU that is not published.',
       'Buy a destination hosting plan such as shared-starter, wordpress-managed, or vps-standard. Checkout is INR plus GST with India GA ids pune, mumbai, and delhi.',

@@ -316,7 +316,7 @@ export const KB_ARTICLES: KBArticle[] = [
     categoryLabel: 'Getting Started',
     readTime: '6 min',
     difficulty: 'Beginner',
-    excerpt: 'VaultHost has no migration catalog SKU, no signed-in migration desk, and no live copy or cutover plane. Buy a destination hosting SKU, wait for staff credentials, then move content yourself or scope staff hours. DNS, mail, and certificates are separate. A contact lead is not a job.',
+    excerpt: 'VaultHost and the ELSxGlobal services landing at /services/cloud-devops/migration have no migration catalog SKU, no signed-in migration desk, and no live copy or cutover plane. Buy a destination hosting SKU, wait for staff credentials, then move content yourself or scope staff hours. DNS, mail, and certificates are separate. A contact lead is not a job.',
     tags: ['Migration', 'Hosting', 'DNS', 'Portal'],
     date: 'Dec 24, 2026',
   },

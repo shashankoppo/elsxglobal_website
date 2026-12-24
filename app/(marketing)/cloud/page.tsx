@@ -10,7 +10,7 @@ const services = [
   {
     icon: <Cloud className="w-6 h-6 text-signal" />,
     title: 'Cloud Migration',
-    description: 'Seamless transition of legacy systems to modern cloud infrastructure with zero downtime strategies.',
+    description: 'No migration SKU. Buy a destination host, wait for credentials, then move content yourself or scope staff hours.',
   },
   {
     icon: <Container className="w-6 h-6 text-signal" />,

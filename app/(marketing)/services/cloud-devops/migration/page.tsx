@@ -1,123 +1,525 @@
-'use client';
-
+import Link from 'next/link';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import Link from 'next/link';
-import { CloudOff, Cloud, RefreshCcw, ServerCog, Rocket, ArrowRight, CheckSquare } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  Globe,
+  Headphones,
+  KeyRound,
+  MessageSquare,
+  Server,
+  Ticket,
+} from 'lucide-react';
+import { CONTACT } from '@/lib/contact';
+import { listGaDeployRegions } from '@/lib/international/deploy-regions';
+import { listOffices } from '@/lib/locations/registry';
+import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+
+const SHARED_STARTER = getPlan('shared-starter');
+const WORDPRESS = getPlan('wordpress-managed');
+const VPS_STANDARD = getPlan('vps-standard');
+const DNS_PLAN = getPlan('dns-starter');
+const EMAIL_STARTER = getPlan('email-starter');
+const DEVOPS_PLAN = getPlan('retainer-devops');
+const HOST_PLANS = [SHARED_STARTER, WORDPRESS, VPS_STANDARD].filter(
+  (plan): plan is NonNullable<typeof plan> => Boolean(plan)
+);
+const ADJACENT_PLANS = [DNS_PLAN, EMAIL_STARTER].filter(
+  (plan): plan is NonNullable<typeof plan> => Boolean(plan)
+);
+const RETAINERS = getActivePlans('retainer');
+const GA_REGIONS = listGaDeployRegions();
+const OFFICES = listOffices();
+const PAGE_PATH = '/services/cloud-devops/migration';
+const CONTACT_API = '/api/portal/contact';
+const DNS_PORTAL_PATH = '/portal/cloud/dns';
+
+const SHIPPED_PATHS = [
+  {
+    title: 'No Migration catalog SKU',
+    detail:
+      'The plan registry has no migration category and no migration plan id. Checkout rejects ids that are not in the registry. This services landing does not invent a free transfer pack, a published rupee tariff for moving a site, or a complimentary staff fleet.',
+  },
+  {
+    title: 'No signed-in migration desk',
+    detail: `The cloud hub lists storage, managed databases, DNS, KV, workers, pages, queues, tunnels, containers, CDN policy, WAF policy, and the AI Gateway. There is no ${PAGE_PATH} portal desk, no copy job, and no customer migration API.`,
+  },
+  {
+    title: 'Destination hosting is a registry SKU',
+    detail:
+      'Buy a published hosting plan such as shared-starter, wordpress-managed, or vps-standard. Checkout is INR plus GST. India GA location ids are pune, mumbai, and delhi. Payment creates a hosting_services row. It does not copy files from a foreign host.',
+  },
+  {
+    title: 'Credentials arrive after staff delivery',
+    detail:
+      'Default fulfillment is staff-managed until an infrastructure node adapter is assigned. Login and password appear on the portal service desk after they are recorded. An empty credential state means delivery is still pending.',
+  },
+  {
+    title: 'DNS inventory is a separate desk',
+    detail: `Paid dns-starter stores zones and records on ${DNS_PORTAL_PATH}. Public resolution depends on registrar nameserver delegation and a configured DNS backend. Saving a record does not run a dual-DNS cutover and does not flip traffic for you.`,
+  },
+  {
+    title: 'Mail and certificates wait for the host',
+    detail:
+      'Mailboxes need a paid email SKU and wait for delivered credentials plus a domain. A certificate is requested on a paid service after a hostname exists. Neither step imports a foreign mailbox or a foreign database.',
+  },
+  {
+    title: 'The public form is a lead, not a job',
+    detail: `POST ${CONTACT_API} stores a contact lead. An unsigned lead is not a migration ticket, not a provisioned server, and not a published response clock. Signed-in customers open Portal Support with a service id after the host exists.`,
+  },
+  {
+    title: 'Hands-on move-in is a retainer conversation',
+    detail:
+      'If you want staff hours around a move, buy a support or DevOps retainer or ask sales. Catalog hours are engineering capacity. Buying a retainer does not start a copy job, does not promise a cutover window, and does not include a free fleet of migration engineers.',
+  },
+];
+
+const HOST_FACTS = [
+  {
+    title: 'Order the destination first',
+    detail:
+      'Choose a published hosting SKU. Checkout stores domain, optional hostname, an OS label, optional panel selection, optional SSH public key, and an India GA location id. Those fields are fulfillment labels. They do not import a foreign site.',
+  },
+  {
+    title: 'Wait for the service desk',
+    detail:
+      'After the order is claimed, the portal lists plan name, hostname, status, billing cycle, location, and fulfillment mode. Hostname reads Assigned after staff delivery until a name is saved. Credentials appear only after delivery to the owning session.',
+  },
+  {
+    title: 'You or scoped staff move the bytes',
+    detail:
+      'Once credentials and an address exist, you can upload files, import a database dump you already have, and point DNS. If you want staff to help, scope that work with sales or a retainer. This landing does not publish a checksum pipeline or a staging URL product.',
+  },
+  {
+    title: 'Keep the current origin until you verify',
+    detail:
+      'There is no published failover clock and no claim that the current host stays live while a copy plane runs. Keep the current host running until you have confirmed the new service yourself, then point DNS.',
+  },
+];
+
+const NOT_SHIPPED = [
+  {
+    title: 'No zero-downtime cutover product',
+    detail:
+      'This landing does not guarantee uninterrupted traffic during a move. There is no dual-DNS automation, no published failover clock, and no claim that a foreign origin stays live while files are copied.',
+  },
+  {
+    title: 'No free readiness assessment clock',
+    detail:
+      'A contact lead is a conversation. This page does not sell a complimentary scan of a foreign estate, an automated dependency map, or a published assessment window.',
+  },
+  {
+    title: 'No published turnaround or site count',
+    detail:
+      'This landing does not publish a completion window, a counted workload total, a success-rate percentage, or a cost-reduction figure. Those numbers are not in the claims registry as migration measurements.',
+  },
+  {
+    title: 'No annual-plan inclusion of a staff transfer',
+    detail:
+      'Annual cycles on hosting SKUs are billed from the plan registry. They do not include a migration SKU, a complimentary copy of a foreign host, or a published inclusion of staff move-in hours.',
+  },
+];
+
+const FAQS = [
+  {
+    question: 'Is there a Migration SKU I can buy from this services page?',
+    answer:
+      'No. The plan registry has no migration category and no migration plan id. This landing does not sell a free transfer pack. Checkout rejects ids that are not published.',
+  },
+  {
+    question: 'Will ELSxGlobal copy my current site with no downtime?',
+    answer:
+      'No. There is no migration job and no dual-DNS cutover product. Keep the current host online until the destination service has credentials, an address, and content you have verified.',
+  },
+  {
+    question: 'How long does a move take?',
+    answer:
+      'This landing does not publish a turnaround. Time depends on the destination host, staff credential delivery, the content you move, and registrar DNS. A sales conversation can scope staff hours. It is not a catalog clock.',
+  },
+  {
+    question: 'What should I buy first?',
+    answer:
+      'Buy a destination hosting SKU from the plan registry. Wait for staff credentials. Then move content yourself or scope staff hours. DNS, mail, and certificates are separate steps after the host exists.',
+  },
+  {
+    question: 'How do I ask staff about a move?',
+    answer: `Use the contact page, ${CONTACT.email.sales}, or ${CONTACT.phone.primary}. After a host exists, signed-in customers open Portal Support with the service id. A lead or ticket is a conversation. It is not a copy job.`,
+  },
+  {
+    question: 'What do the adjacent hosting plans cost?',
+    answer: HOST_PLANS.length
+      ? HOST_PLANS.map(
+          (plan) =>
+            `${plan.name} (${plan.id}) is ${paiseToRupees(plan.price_monthly_paise)} per month`
+        ).join('. ') +
+        '. GST is extra at checkout. Those SKUs sell destination hosting. They are not a migration product.'
+      : 'Hosting prices come from the plan registry. GST extra. They are not a migration SKU.',
+  },
+  {
+    question: 'Can staff help move a site?',
+    answer: DEVOPS_PLAN
+      ? `${DEVOPS_PLAN.name} (${DEVOPS_PLAN.id}) is a monthly engineering retainer. Catalog bullets describe staff hours. Buying the retainer does not start a migration job or attach a cutover plane.`
+      : 'Staff hours are a quoted retainer. They do not start a migration job.',
+  },
+  {
+    question: 'Where is the VaultHost move-in landing?',
+    answer:
+      'The product landing at /vaulthost/migration describes the same shipped path: no migration SKU, destination hosting, credential delivery, and a staff conversation. This services page is the ELSxGlobal bookmark for that conversation.',
+  },
+];
+
+function PlanCard({
+  plan,
+  note,
+}: {
+  plan: NonNullable<ReturnType<typeof getPlan>>;
+  note: string;
+}) {
+  const monthlyOnly = plan.available_billing_cycles?.length === 1 && plan.available_billing_cycles[0] === 'monthly';
+  return (
+    <PanelCard className="v4-panel p-6 sm:p-8">
+      <p className="text-xs uppercase tracking-wider text-signal font-mono">
+        plan id {plan.id} · {plan.maturity ?? 'ga'}
+      </p>
+      <h3 className="text-2xl font-semibold text-text-primary-v4 mt-2">{plan.name}</h3>
+      <p className="text-sm text-text-secondary-v4 mt-2">{plan.short_description}</p>
+      <div className="mt-6 flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-10">
+        <div>
+          <div className="text-3xl font-semibold text-text-primary-v4">
+            {paiseToRupees(plan.price_monthly_paise)}
+            <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
+          </div>
+          <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+        </div>
+        {!monthlyOnly ? (
+          <div>
+            <div className="text-xl font-semibold text-text-primary-v4">
+              {paiseToRupees(plan.price_annual_paise)}
+              <span className="text-sm font-normal text-text-muted-v4"> /mo billed annually</span>
+            </div>
+            <p className="text-xs text-text-muted-v4 mt-1">Annual cycle from the registry</p>
+          </div>
+        ) : null}
+      </div>
+      {plan.retainer_hours_monthly ? (
+        <p className="mt-4 text-sm text-text-secondary-v4">
+          Catalog hours: {plan.retainer_hours_monthly} engineering hours per month.
+        </p>
+      ) : null}
+      <ul className="mt-6 space-y-2">
+        {plan.features.map((feature) => (
+          <li key={feature} className="flex items-start gap-2 text-sm text-text-secondary-v4">
+            <Check className="h-4 w-4 text-signal mt-0.5 flex-shrink-0" />
+            <span>{feature}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-text-muted-v4 mt-4">{note}</p>
+      <div className="mt-8 flex flex-col sm:flex-row gap-3">
+        <Link
+          href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm font-medium"
+        >
+          Order monthly <ArrowRight className="h-4 w-4" />
+        </Link>
+        <Link
+          href="/vaulthost/pricing/"
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-secondary text-sm font-medium"
+        >
+          Pricing catalog
+        </Link>
+      </div>
+    </PanelCard>
+  );
+}
 
 export default function CloudMigrationPage() {
   return (
-    <main className="v4-page">
-      <PageHeroV4 
+    <div className="v4-page bg-ink min-h-screen pb-24">
+      <PageHeroV4
         eyebrow="Cloud Migration"
-        title={<>Legacy to Cloud — <span className="text-signal">Zero Downtime Guaranteed</span></>}
-        description="Seamlessly migrate your infrastructure, applications, and data to the cloud. We minimize risk, ensure data integrity, and modernize your architecture for maximum ROI."
-      />
+        title={
+          <>
+            No migration SKU.{' '}
+            <span className="text-signal">Buy a host, then scope the move.</span>
+          </>
+        }
+        description="ELSxGlobal does not sell a migration catalog product and does not run a live copy or cutover plane. Destination hosting, DNS inventory, mail, and certificates are separate registry SKUs. Staff deliver credentials after payment. A move-in is a contact or retainer conversation after the host exists. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+      >
+        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
+          <Link
+            href="/contact/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium"
+          >
+            Ask sales about a move <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/vaulthost/pricing/"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium"
+          >
+            Hosting plans
+          </Link>
+        </div>
+      </PageHeroV4>
 
-      <section className="v4-section">
-        <div className="container mx-auto px-4 md:px-8">
+      <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">No SKU</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Migration plans in the registry</div>
+            </div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Host</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Credentials after staff delivery</div>
+            </div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Ticket</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Lead or support conversation</div>
+            </div>
+            <div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <div className="text-center max-w-3xl mx-auto mb-16">
-              <h2 className="text-3xl md:text-4xl font-bold text-text-primary-v4 mb-6">Migration Strategies (The 4 R's)</h2>
-              <p className="text-text-secondary-v4 text-lg">We don't believe in a one-size-fits-all approach. We select the right strategy for each application in your portfolio.</p>
+            <div className="text-center mb-12 sm:mb-16">
+              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">
+                What ships for move-in today
+              </h2>
+              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">
+                There is no signed-in migration desk, no migration SKU, and no published copy
+                hostname. This landing maps the paths that do exist: destination hosting,
+                credential delivery, DNS inventory, a contact lead, portal support, and quoted
+                retainers.
+              </p>
             </div>
           </ScrollReveal>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {[
-              { title: 'Rehost (Lift & Shift)', desc: 'Fastest migration path. Move applications to cloud VMs without code changes. Ideal for rapid data center exits.', icon: Cloud },
-              { title: 'Refactor', desc: 'Tweak applications to leverage cloud PaaS capabilities (like managed databases) for better performance and lower management overhead.', icon: RefreshCcw },
-              { title: 'Rearchitect', desc: 'Materially alter the application architecture to be cloud-native (e.g., monolith to microservices, serverless). Highest ROI.', icon: ServerCog },
-              { title: 'Replace', desc: 'Decommission legacy applications entirely and migrate data to modern SaaS equivalents (e.g., moving to Salesforce).', icon: Rocket }
-            ].map((strategy, i) => (
-              <ScrollReveal key={i} delay={i * 0.1}>
-                <PanelCard className="p-8 h-full border-t-2 border-t-signal/20 hover:border-t-signal transition-colors">
-                  <div className="flex items-center gap-4 mb-4">
-                    <strategy.icon className="w-8 h-8 text-signal" />
-                    <h3 className="text-2xl font-bold text-text-primary-v4">{strategy.title}</h3>
-                  </div>
-                  <p className="text-text-secondary-v4">{strategy.desc}</p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {SHIPPED_PATHS.map((item, index) => (
+              <ScrollReveal key={item.title} delay={index * 0.05}>
+                <PanelCard className="v4-panel h-full flex flex-col p-6">
+                  {index < 3 ? <Server className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 3 || index === 5 ? <KeyRound className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 4 ? <Globe className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 6 ? <Ticket className="w-8 h-8 text-signal mb-4" /> : null}
+                  {index === 7 ? <Headphones className="w-8 h-8 text-signal mb-4" /> : null}
+                  <h3 className="text-xl font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                  <p className="text-text-secondary-v4">{item.detail}</p>
                 </PanelCard>
               </ScrollReveal>
             ))}
           </div>
         </div>
-      </section>
+      </div>
 
-      <section className="v4-section bg-ink-surface">
-        <div className="container mx-auto px-4 md:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-            <ScrollReveal>
-              <h2 className="text-3xl md:text-4xl font-bold text-text-primary-v4 mb-6">Our Assessment Process</h2>
-              <p className="text-text-secondary-v4 text-lg mb-8">Before moving a single byte, we conduct a rigorous audit to eliminate surprises and guarantee a smooth transition.</p>
-              
-              <div className="space-y-6">
-                {[
-                  { step: 'Phase 1: Discovery', desc: 'Automated scanning of your infrastructure to map dependencies and assets.' },
-                  { step: 'Phase 2: TCO Analysis', desc: 'Calculating current costs vs projected cloud costs to prove ROI.' },
-                  { step: 'Phase 3: Migration Plan', desc: 'Detailed roadmap with wave planning, rollback strategies, and cutover schedules.' },
-                  { step: 'Phase 4: Pilot Migration', desc: 'Moving non-critical workloads first to validate the pipeline and security posture.' }
-                ].map((item, i) => (
-                  <div key={i} className="flex gap-4">
-                    <div className="mt-1"><CheckSquare className="w-6 h-6 text-signal" /></div>
-                    <div>
-                      <h4 className="text-text-primary-v4 font-semibold text-lg mb-1">{item.step}</h4>
-                      <p className="text-text-secondary-v4">{item.desc}</p>
-                    </div>
-                  </div>
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Destination host: order, credentials, then you move content
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Sign in after checkout and open the portal service desk. That is the shipped
+              destination path. It is not a migration console.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+            {HOST_FACTS.map((item) => (
+              <PanelCard key={item.title} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.detail}</p>
+              </PanelCard>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
+              <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
+                <li>Confirm there is no migration plan id. Do not check out a migration SKU that is not published.</li>
+                <li>Buy a destination hosting plan. Checkout is INR plus GST with an India GA location id.</li>
+                <li>Wait for staff or the adapter to deliver credentials. Keep the service id.</li>
+                <li>Place files and data you already have, or ask sales to scope staff hours.</li>
+                <li>Store DNS records if you bought dns-starter, then delegate nameservers at the registrar.</li>
+                <li>Request a certificate on the paid service after the hostname exists.</li>
+                <li>Open Portal Support with the service id if the destination host has a problem.</li>
+              </ol>
+              <Link href="/portal/services/" className="text-sm text-signal inline-flex items-center gap-1 mt-4">
+                Open the service desk <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </PanelCard>
+            <PanelCard className="v4-panel p-6">
+              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">India GA checkout and offices</h3>
+              <ul className="space-y-3 text-sm text-text-secondary-v4">
+                {GA_REGIONS.map((region) => (
+                  <li key={region.id}>
+                    <span className="font-mono text-text-primary-v4">{region.id}</span> — {region.label}
+                  </li>
                 ))}
-              </div>
-            </ScrollReveal>
-            
-            <ScrollReveal delay={0.2}>
-              <div className="v4-panel p-8 border-l-4 border-l-signal">
-                <h3 className="text-2xl font-bold text-text-primary-v4 mb-6">Timeline & Pricing Tiers</h3>
-                
-                <div className="space-y-6">
-                  <div className="bg-ink p-4 rounded-xl border border-hairline">
-                    <div className="flex justify-between items-center mb-2">
-                      <h4 className="font-bold text-text-primary-v4">Small Scale (Lift & Shift)</h4>
-                      <span className="text-signal text-sm font-mono">2-4 Weeks</span>
-                    </div>
-                    <p className="text-sm text-text-secondary-v4">Basic web apps, 1-5 servers, straightforward database migration.</p>
-                  </div>
-                  
-                  <div className="bg-ink p-4 rounded-xl border border-hairline">
-                    <div className="flex justify-between items-center mb-2">
-                      <h4 className="font-bold text-text-primary-v4">Mid-Market (Refactor)</h4>
-                      <span className="text-signal text-sm font-mono">1-3 Months</span>
-                    </div>
-                    <p className="text-sm text-text-secondary-v4">Multiple environments, transitioning to managed DBs and load balancers.</p>
-                  </div>
+              </ul>
+              <p className="text-sm text-text-secondary-v4 leading-relaxed mt-4">
+                Published offices: {OFFICES.map((office) => office.city).join(', ')}. Those cities are
+                office records. Checkout location ids are fulfillment labels. This landing does not
+                claim a migration datacenter or a counted engineer fleet.
+              </p>
+              <Link href={`${DNS_PORTAL_PATH}/`} className="text-sm text-signal inline-flex items-center gap-1 mt-4">
+                DNS desk <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </PanelCard>
+          </div>
+        </div>
+      </div>
 
-                  <div className="bg-ink p-4 rounded-xl border border-hairline">
-                    <div className="flex justify-between items-center mb-2">
-                      <h4 className="font-bold text-text-primary-v4">Enterprise (Rearchitect)</h4>
-                      <span className="text-signal text-sm font-mono">3-6+ Months</span>
-                    </div>
-                    <p className="text-sm text-text-secondary-v4">Monolith decomposition, containerization, complex compliance requirements.</p>
-                  </div>
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              What this services landing does not sell
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              A public Cloud Migration page used to promise uninterrupted cutover, a free
+              assessment, and published timelines. Those surfaces are not catalog products on
+              this deployment.
+            </p>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {NOT_SHIPPED.map((item) => (
+              <PanelCard key={item.title} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.title}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.detail}</p>
+              </PanelCard>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Adjacent catalog rows from the registry
+            </h2>
+            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
+              Prices are read from the plan registry. GST is extra at checkout. These SKUs are not a
+              migration product. They sell destination hosting, DNS or mail inventory, or staff hours.
+            </p>
+          </ScrollReveal>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-12">
+            {HOST_PLANS.map((plan) => (
+              <PlanCard
+                key={plan.id}
+                plan={plan}
+                note="This SKU is destination hosting. Staff deliver credentials. Payment does not copy a foreign site."
+              />
+            ))}
+            {ADJACENT_PLANS.map((plan) => (
+              <PlanCard
+                key={plan.id}
+                plan={plan}
+                note="This SKU is adjacent inventory. It does not import a foreign estate."
+              />
+            ))}
+            {RETAINERS.map((plan) => (
+              <PlanCard
+                key={plan.id}
+                plan={plan}
+                note="Retainer hours are staff work. They do not start a migration job or attach a cutover plane."
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
+              Questions before you treat this as a migration product
+            </h2>
+          </ScrollReveal>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-12">
+            {FAQS.map((item) => (
+              <PanelCard key={item.question} className="v4-panel p-6">
+                <h3 className="text-lg font-medium text-text-primary-v4 mb-2">{item.question}</h3>
+                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.answer}</p>
+              </PanelCard>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+            <ScrollReveal>
+              <div>
+                <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">
+                  Next steps
+                </h2>
+                <ol className="space-y-3 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
+                  <li>Confirm there is no migration SKU on this page. Do not check out a migration id that is not in the registry.</li>
+                  <li>Buy a destination hosting plan and wait for staff to deliver credentials.</li>
+                  <li>Keep the current host online until you have verified the new service.</li>
+                  <li>Point DNS only after an address or nameservers are recorded.</li>
+                  <li>Ask sales if you want staff hours scoped on a support or DevOps retainer.</li>
+                  <li>Keep {CONTACT.email.support} and the service or ticket id when you write to staff.</li>
+                </ol>
+                <p className="mt-6 text-sm text-text-muted-v4">
+                  Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary} ·{' '}
+                  {CONTACT.phone.secondary}
+                </p>
+                <div className="flex flex-wrap gap-4 mt-6">
+                  <Link href="/vaulthost/pricing/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Hosting plans <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/migration/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    VaultHost move-in landing <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/retainers/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Retainers <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/vaulthost/kb/migration-no-sku/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    How move-in maps to hosting <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link href="/contact/" className="inline-flex items-center gap-2 text-sm text-signal">
+                    Contact sales <ArrowRight className="h-4 w-4" />
+                  </Link>
                 </div>
               </div>
             </ScrollReveal>
+            <ScrollReveal delay={0.2}>
+              <PanelCard className="v4-panel p-6">
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this landing</h3>
+                <ul className="space-y-3 text-sm text-text-secondary-v4">
+                  <li>No migration SKU, free transfer pack, or invented move-in tariff is published.</li>
+                  <li>No signed-in migration desk, copy job, or customer migration API.</li>
+                  <li>No complimentary staff transfer included with annual hosting.</li>
+                  <li>No dual-DNS cutover, published downtime clock, or published turnaround.</li>
+                  <li>No counted site total and no success-rate percentage.</li>
+                  <li>A contact lead is a conversation. It is not a provisioned server.</li>
+                  <li>DNS records stay inventory until registrar delegation and a configured backend.</li>
+                  <li>Retainers are staff hours. They do not start a migration job.</li>
+                  <li>ISO 27001-aligned is the compliance phrase used here. A facility certification is not claimed.</li>
+                  <li>PCI-DSS compliant payment processing via Razorpay is the payments phrase used at checkout.</li>
+                </ul>
+                <p className="text-xs text-text-muted-v4 mt-4">
+                  <MessageSquare className="inline h-3.5 w-3.5" /> This bookmark stays at {PAGE_PATH}.
+                  The shipped purchase path is a destination hosting SKU.
+                </p>
+              </PanelCard>
+            </ScrollReveal>
           </div>
         </div>
-      </section>
-
-      <section className="v4-section-sm text-center">
-        <div className="container mx-auto px-4 md:px-8">
-          <ScrollReveal>
-            <h2 className="text-3xl font-bold text-text-primary-v4 mb-6">Ready to exit the data center?</h2>
-            <div className="flex justify-center">
-              <Link href="/contact" className="v4-btn-primary">
-                Request a Free Cloud Readiness Assessment
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Link>
-            </div>
-          </ScrollReveal>
-        </div>
-      </section>
-    </main>
+      </div>
+    </div>
   );
 }

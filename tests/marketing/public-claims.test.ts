@@ -697,6 +697,42 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/migration/);
   });
 
+  it('describes the ELSxGlobal services migration landing as destination hosting, not a downtime guarantee', () => {
+    const source = read('app/(marketing)/services/cloud-devops/migration/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/shared-starter/);
+    expect(source).toMatch(/wordpress-managed/);
+    expect(source).toMatch(/vps-standard/);
+    expect(source).toMatch(/dns-starter/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/api\/portal\/contact/);
+    expect(source).toMatch(/\/portal\/cloud\/dns/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/no migration catalog SKU|No Migration catalog SKU|No migration SKU/i);
+    expect(source).not.toMatch(/Zero Downtime/i);
+    expect(source).not.toMatch(/Free Cloud Readiness/i);
+    expect(source).not.toMatch(/Salesforce/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/\bAzure\b/);
+    expect(source).not.toMatch(/\bGCP\b/);
+    expect(source).not.toMatch(/2-4 Weeks/);
+    expect(source).not.toMatch(/automated scanning/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/\/services\/cloud-devops\/migration/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no migration SKU; host then staff conversation/i);
+    expect(read('public/llms.txt')).toMatch(/\/services\/cloud-devops\/migration is the ELSxGlobal bookmark/i);
+    expect(read('lib/nav-config.ts')).toMatch(/href: '\/services\/cloud-devops\/migration', desc: 'No migration SKU; host then staff conversation'/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/\/services\/cloud-devops\/migration/);
+    expect(read('app/(marketing)/cloud/page.tsx')).not.toMatch(/zero downtime strategies/i);
+    expect(
+      (read('lib/data/service-deep.ts').split("'migration':")[1] || '').split("'cybersecurity':")[0]
+    ).not.toMatch(/zero downtime/i);
+  });
+
   it('describes Edge as a hub of child inventory desks, not a live global fabric', () => {
     const source = read('app/(vaulthost)/vaulthost/edge/page.tsx');
     expect(source).toMatch(/plan registry/i);

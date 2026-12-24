@@ -1009,12 +1009,12 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/services/cloud-devops/migration',
-    'Cloud Migration — applications and data',
-    'Migrate infrastructure, applications, and data to cloud platforms with a documented cutover plan.',
+    'Cloud Migration — no migration SKU; host then staff conversation',
+    'ELSxGlobal has no migration catalog SKU, no signed-in migration desk, and no live copy or cutover plane. Buy a destination hosting SKU, wait for staff credentials, then move content yourself or scope staff hours. DNS inventory, mail, and certificates are separate. A contact lead is not a job.',
     'enterprise',
     {
-      keywords: ['cloud migration India', 'legacy to cloud', 'application migration'],
-      related: ['/services', '/cloud', '/vaulthost/migration'],
+      keywords: ['cloud migration India', 'no migration SKU', 'destination hosting INR GST', 'move hosting India'],
+      related: ['/services', '/cloud', '/vaulthost/migration', '/vaulthost/pricing'],
     }
   ),
   seoExisting(

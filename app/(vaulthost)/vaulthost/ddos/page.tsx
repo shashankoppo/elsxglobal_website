@@ -12,6 +12,11 @@ import {
   Ticket,
 } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const REPORT_ITEMS = [
   {
@@ -101,7 +106,7 @@ export default function VaultDDoSPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Hosting plans, GST at checkout</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -142,10 +147,10 @@ export default function VaultDDoSPage() {
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Paid hosting service</h3>
                 <p className="text-text-secondary-v4">
                   Customer sites run on a hosting service after checkout in INR plus GST from the
-                  plan registry. PCI-DSS compliant payment processing is via Razorpay. Fulfillment
-                  is staff-managed until a live node adapter is assigned. Availability of a
-                  customer hostname is a hosting and DNS question. Buying a plan does not attach a
-                  published mitigation capacity.
+                  plan registry. {CATALOG_TAX_NOTE} PCI-DSS compliant payment processing is via
+                  Razorpay. Fulfillment is staff-managed until a live node adapter is assigned.
+                  Availability of a customer hostname is a hosting and DNS question. Buying a plan
+                  does not attach a published mitigation capacity.
                 </p>
               </PanelCard>
             </ScrollReveal>
@@ -279,7 +284,7 @@ export default function VaultDDoSPage() {
                   Next steps
                 </h2>
                 <ol className="space-y-4 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
-                  <li>Buy a hosting plan from the plan registry if the account has no service yet.</li>
+                  <li>Buy a hosting plan from the plan registry if the account has no service yet. {CATALOG_TAX_CARD_NOTE}.</li>
                   <li>Wait for staff or the adapter to deliver the service. Keep the service id.</li>
                   <li>Point DNS at the service. VaultDNS records still need registrar delegation.</li>
                   <li>If you bought WAF Starter, store detect or block policy and read the adapter status on the desk.</li>

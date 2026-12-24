@@ -12,6 +12,11 @@ import {
   Users,
 } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 import { listOffices } from '@/lib/locations/registry';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
 import { MAX_OBJECT_BYTES } from '@/lib/storage/objectKeys';
@@ -106,7 +111,7 @@ const FAQS = [
   {
     question: 'Which plan can I buy for VaultVDR?',
     answer: VDR_PLAN
-      ? `${VDR_PLAN.name} (${VDR_PLAN.id}) is ${paiseToRupees(VDR_PLAN.price_monthly_paise)} per month. GST is extra. Checkout asks you to confirm beta scope. Buying the SKU writes a paid service row. It does not, by itself, configure the adapter or watermark files.`
+      ? `${VDR_PLAN.name} (${VDR_PLAN.id}) is ${paiseToRupees(VDR_PLAN.price_monthly_paise)} per month. ${CATALOG_TAX_NOTE} Checkout asks you to confirm beta scope. Buying the SKU writes a paid service row. It does not, by itself, configure the adapter or watermark files.`
       : 'The plan registry is the source of VaultVDR pricing. This landing does not invent a data-room SKU.',
   },
   {
@@ -151,7 +156,7 @@ export default function VaultDealRoomPage() {
             <span className="text-signal">No virtual data room fleet is published.</span>
           </>
         }
-        description={`Deal rooms are a signed-in collaboration desk. Owners invite people by email, store titled notes, and record NDA acceptance. VaultVDR bind needs a configured adapter that the default stack does not ship. Account files sit on storage with a ${MAX_MB} MB portal upload cap. Catalog watermark bullets are registry copy. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support.`}
+        description={`Deal rooms are a signed-in collaboration desk. Owners invite people by email, store titled notes, and record NDA acceptance. VaultVDR bind needs a configured adapter that the default stack does not ship. Account files sit on storage with a ${MAX_MB} MB portal upload cap. Catalog watermark bullets are registry copy. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -186,7 +191,7 @@ export default function VaultDealRoomPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -252,7 +257,7 @@ export default function VaultDealRoomPage() {
                 <li>Invitees sign in with the invited email and accept. Notes stay hidden until accept.</li>
                 <li>Add titled notes. Do not expect a file upload on this desk.</li>
                 <li>Put actual files on /portal/cloud/storage after a storage plan. Portal uploads stop at {MAX_MB} MB.</li>
-                <li>If you buy vdr-coneshare-starter, confirm beta scope. The paid row does not deploy watermarks.</li>
+                <li>If you buy vdr-coneshare-starter, confirm beta scope. The paid row does not deploy watermarks. {CATALOG_TAX_CARD_NOTE}.</li>
                 <li>If a room or bind fails, open /portal/support with the room id.</li>
               </ol>
               <Link href="/portal/deal-room/" className="text-sm text-signal inline-flex items-center gap-1 mt-4">
@@ -287,7 +292,7 @@ export default function VaultDealRoomPage() {
               Catalog rows from the plan registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. The marketplace SKU
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} The marketplace SKU
               is beta. Storage SKUs sell account files, not a deal-room file vault.
             </p>
           </ScrollReveal>
@@ -306,7 +311,7 @@ export default function VaultDealRoomPage() {
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
                   <p className="text-xs text-text-muted-v4 mt-1">
-                    {paiseToRupees(VDR_PLAN.price_annual_paise)} /mo billed annually, GST extra
+                    {paiseToRupees(VDR_PLAN.price_annual_paise)} /mo billed annually. {CATALOG_TAX_CARD_NOTE}
                   </p>
                 </div>
                 <p className="text-xs text-text-muted-v4 mt-6">
@@ -343,7 +348,7 @@ export default function VaultDealRoomPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 <p className="text-xs text-text-muted-v4 mt-6">
                   Adjacent file path for deal work. Portal uploads stop at {MAX_MB} MB. Downloads stay

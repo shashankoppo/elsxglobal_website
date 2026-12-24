@@ -23,6 +23,7 @@ const FULLY_CONVERTED_ROUTES = [
   'app/api/portal/retainers/route.ts',
   'app/api/portal/subscription/route.ts',
   'app/api/portal/organizations/route.ts',
+  'app/api/portal/company/route.ts',
   'app/api/deal-room/route.ts',
   'app/api/marketplace/listings/route.ts',
 ];
@@ -116,7 +117,7 @@ describe('W1.3 cross-user list helpers', () => {
   it('portal company GET scopes iam_bindings to caller entity_id', () => {
     const src = fs.readFileSync(path.join(ROOT, 'app/api/portal/company/route.ts'), 'utf8');
     const getFn = src.slice(src.indexOf('export async function GET'), src.indexOf('export async function POST'));
-    expect(getFn).toMatch(/\.eq\(['"]entity_id['"],\s*data\.user\.id\)/);
+    expect(getFn).toMatch(/\.eq\(['"]entity_id['"],\s*auth\.userId\)/);
     expect(getFn).not.toMatch(/createServiceClient/);
   });
 });

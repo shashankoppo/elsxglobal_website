@@ -1,44 +1,81 @@
 import { NextResponse } from 'next/server';
-import { createServiceClient, createUserScopedClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 const ROLES = ['operator', 'billing', 'viewer'] as const;
+const SEAT_SELECT = 'id, user_id, role, created_at';
 
-export async function GET() {
+/**
+ * Company seats are customer IAM on the signed-in account (entity_id = caller).
+ * GET/POST/PUT use getUser() and the user-scoped client so RLS keeps another
+ * company's roster unread and unwritable. Staff privilege stays on app_metadata.
+ *
+ * Invitee email lookup uses a parameterized auth.users id query. GoTrue does
+ * not expose email-to-id on the user JWT, and that lookup returns only the id.
+ * Membership is the authenticated caller; seat writes still go through the
+ * user client after getUser().
+ */
+
+type SeatRow = Record<string, unknown>;
+
+function publicSeat(row: SeatRow) {
+  return {
+    id: row.id,
+    user_id: row.user_id,
+    role: row.role,
+    created_at: row.created_at ?? null,
+  };
+}
+
+async function requireUser() {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
-  if (error || !data.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (error || !data.user) {
+    return { ok: false as const, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+  }
+  return { ok: true as const, session, userId: data.user.id };
+}
 
-  // W1.3: own-account seats via user-scoped client (entity_id = caller)
-  const { data: seats } = await session
+function isSeatRole(role: string): role is (typeof ROLES)[number] {
+  return (ROLES as readonly string[]).includes(role);
+}
+
+export async function GET() {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
+  const { data: seats, error } = await auth.session
     .from('iam_bindings')
-    .select('id, user_id, role, created_at')
+    .select(SEAT_SELECT)
     .eq('entity_type', 'customer')
-    .eq('entity_id', data.user.id)
+    .eq('entity_id', auth.userId)
     .order('created_at', { ascending: false });
+  if (error) {
+    return NextResponse.json({ error: 'Unable to load company seats' }, { status: 500 });
+  }
 
   return NextResponse.json({
-    accountId: data.user.id,
-    seats: seats || [],
+    accountId: auth.userId,
+    seats: (seats || []).map((row: SeatRow) => publicSeat(row)),
   });
 }
 
 export async function POST(request: Request) {
-  const session = createUserScopedClient();
-  const { data, error } = await session.auth.getUser();
-  if (error || !data.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
 
   const body = await request.json().catch(() => ({}));
   const email = String(body.email || '').trim().toLowerCase();
   const role = String(body.role || '');
-  if (!ROLES.includes(role as (typeof ROLES)[number])) {
+  if (!isSeatRole(role)) {
     return NextResponse.json({ error: 'Choose operator, billing, or viewer' }, { status: 400 });
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: 'A portal email is required' }, { status: 400 });
   }
 
+  // Privileged id lookup only. Returns the user id and no secrets.
   const { withPgClient } = await import('@/lib/db/pgFallback');
   const memberId = await withPgClient(async (client) => {
     const res = await client.query(
@@ -49,18 +86,17 @@ export async function POST(request: Request) {
   }).catch(() => undefined);
 
   if (!memberId) return NextResponse.json({ error: 'That email is not a portal user yet' }, { status: 404 });
-  if (memberId === data.user.id) {
+  if (memberId === auth.userId) {
     return NextResponse.json({ error: 'You already own this account' }, { status: 400 });
   }
 
-  const admin = createServiceClient();
-  const { error: insertError } = await admin.from('iam_bindings').upsert(
+  const { error: insertError } = await auth.session.from('iam_bindings').upsert(
     {
       user_id: memberId,
       entity_type: 'customer',
-      entity_id: data.user.id,
+      entity_id: auth.userId,
       role,
-      granted_by: data.user.id,
+      granted_by: auth.userId,
     },
     { onConflict: 'user_id,entity_type,entity_id,role' }
   );
@@ -69,4 +105,31 @@ export async function POST(request: Request) {
     ok: true,
     message: 'Seat saved. It lets that login read or operate this account. It does not create a separate bill.',
   });
+}
+
+export async function PUT(request: Request) {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
+  const body = await request.json().catch(() => ({}));
+  const seatId = String(body.id || body.seat_id || '').trim();
+  const role = String(body.role || '');
+  if (!seatId) {
+    return NextResponse.json({ error: 'Seat id is required' }, { status: 400 });
+  }
+  if (!isSeatRole(role)) {
+    return NextResponse.json({ error: 'Choose operator, billing, or viewer' }, { status: 400 });
+  }
+
+  const { data: seat, error } = await auth.session
+    .from('iam_bindings')
+    .update({ role, granted_by: auth.userId })
+    .eq('id', seatId)
+    .eq('entity_type', 'customer')
+    .eq('entity_id', auth.userId)
+    .select(SEAT_SELECT)
+    .maybeSingle();
+  if (error) return NextResponse.json({ error: 'The seat could not be saved' }, { status: 503 });
+  if (!seat) return NextResponse.json({ error: 'Seat not found' }, { status: 404 });
+  return NextResponse.json({ ok: true, seat: publicSeat(seat as SeatRow) });
 }

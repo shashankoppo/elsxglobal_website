@@ -132,7 +132,7 @@ export const defaultOrganization = {
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'AI & Machine Learning Solutions', url: `${BASE_URL}/ai-solutions/` } },
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Cloud hub — hosting and inventory desks', url: `${BASE_URL}/cloud/` } },
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'ERP & CRM Implementation', url: `${BASE_URL}/erp-crm/` } },
-      { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Cybersecurity Solutions', url: `${BASE_URL}/cybersecurity/` } },
+      { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Cybersecurity hub — WAF policy, session IAM, and incident tickets', url: `${BASE_URL}/cybersecurity/` } },
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Digital Marketing', url: `${BASE_URL}/digital-marketing/` } },
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Business Process Outsourcing', url: `${BASE_URL}/bpo-kpo/` } },
       { '@type': 'Offer', itemOffered: { '@type': 'Service', name: 'Managed Hosting - VaultHost', url: `${BASE_URL}/vaulthost/` } },
@@ -446,10 +446,17 @@ export const services = {
     path: '/erp-crm',
   },
   cybersecurity: {
-    name: 'Cybersecurity Solutions',
-    title: 'Cybersecurity Solutions | ELSxGlobal',
-    description: 'Security audits, penetration testing, SOC services, and compliance consulting for enterprise workloads.',
-    keywords: ['cybersecurity services India', 'penetration testing Mumbai', 'security audit services', 'compliance consulting India', 'SOC services', 'cybersecurity consulting Bangalore'],
+    name: 'Cybersecurity hub — WAF policy, session IAM, and incident tickets',
+    title: 'Cybersecurity hub — WAF policy, session IAM, and incident tickets | ELSxGlobal',
+    description:
+      'ELSxGlobal cybersecurity hub maps shipped desks: WAF policy inventory, portal session MFA and org IAM, incident tickets, and retainers. There is no pentest catalog SKU and no 24/7 SOC. Checkout is INR plus GST. Adapter status stays later.',
+    keywords: [
+      'cybersecurity desks India',
+      'WAF policy inventory',
+      'incident tickets',
+      'session MFA org IAM',
+      'no 24/7 SOC',
+    ],
     path: '/cybersecurity',
   },
   digitalMarketing: {

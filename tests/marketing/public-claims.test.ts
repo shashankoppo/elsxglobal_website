@@ -823,6 +823,51 @@ describe('public VaultHost marketing claims', () => {
     ).not.toMatch(/Penetration Testing/);
   });
 
+  it('describes the ELSxGlobal /cybersecurity hub as shipped security desks, not pentest or SOC', () => {
+    const source = read('app/(marketing)/cybersecurity/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/waf-starter/);
+    expect(source).toMatch(/onion-hosting-starter/);
+    expect(source).toMatch(/retainer-devops|getActivePlans\('retainer'\)/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getPlan/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/api\/portal\/contact/);
+    expect(source).toMatch(/\/portal\/cloud\/waf/);
+    expect(source).toMatch(/\/api\/cloud\/waf/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/no 24\/7 SOC|No 24\/7 SOC/i);
+    expect(source).toMatch(/policy inventory/i);
+    expect(source).toMatch(/ISO 27001-aligned/);
+    expect(source).toMatch(/\/services\/cloud-devops\/cybersecurity/);
+    expect(source).toMatch(/\/vaulthost\/waf/);
+    expect(source).toMatch(/\/vaulthost\/ddos/);
+    expect(source).toMatch(/\/vaulthost\/zero-trust/);
+    expect(source).toMatch(/\/vaulthost\/security/);
+    expect(source).not.toMatch(/penetration testing Mumbai/i);
+    expect(source).not.toMatch(/SOC services/i);
+    expect(source).not.toMatch(/Schedule a Security Audit/i);
+    expect(source).not.toMatch(/SOC 2 Type I\/II/);
+    expect(source).not.toMatch(/ISO 27001 Certified/);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/\bAzure\b/);
+    expect(source).not.toMatch(/\bGCP\b/);
+    expect(source).not.toMatch(/500\+/);
+    expect(source).not.toMatch(/98%/);
+    expect(read('app/(marketing)/cybersecurity/layout.tsx')).toMatch(/path: '\/cybersecurity'/);
+    expect(read('lib/seo.ts')).toMatch(/Cybersecurity hub — WAF policy, session IAM, and incident tickets/);
+    expect(read('lib/seo.ts')).not.toMatch(/penetration testing Mumbai/);
+    expect(read('lib/seo.ts')).not.toMatch(/SOC services/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Cybersecurity hub — WAF policy, session IAM, and incident tickets/);
+    expect(read('public/llms.txt')).toMatch(/ELSxGlobal cybersecurity hub: \/cybersecurity maps the same shipped desks/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/cybersecurity-hub-shipped-desks/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/hub at \/cybersecurity maps shipped security desks/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/cybersecurity-hub-shipped-desks/);
+    expect(read('app/(marketing)/[...slug]/page.tsx')).not.toMatch(/'cybersecurity':/);
+  });
+
   it('describes the ELSxGlobal /cloud hub as shipped hosting and inventory, not a hyperscaler catalog', () => {
     const source = read('app/(marketing)/cloud/page.tsx');
     expect(source).toMatch(/plan registry/i);

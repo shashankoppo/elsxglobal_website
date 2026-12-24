@@ -375,6 +375,20 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'cybersecurity-hub-shipped-desks',
+    problem:
+      'A public cybersecurity hub at /cybersecurity used to promise security audits, penetration testing, SOC services, and compliance consulting. The shipped path is WAF policy inventory, session MFA, org IAM, incident tickets, and retainers.',
+    steps: [
+      'Open /cybersecurity and confirm there is no pentest, SOC, VAPT, or DDoS plan id in the registry. Do not check out a security SKU that is not published.',
+      'Use /services/cloud-devops/cybersecurity as the services bookmark for the same shipped desks.',
+      'Buy waf-starter if you need policy records. Checkout is INR plus GST. Then sign in and open /portal/cloud/waf. Read adapter status. Saving a policy does not attach live blocking.',
+      'Enroll optional authenticator TOTP on /portal/profile. Organization membership is at /portal/organization. Those roles never grant staff admin.',
+      'If a paid service has an incident, open Portal → Support with the service id. The landing at /vaulthost/ddos describes that ticket path. A ticket is not a 24/7 SOC alert.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not staff a 24/7 SOC or start a pentest.',
+      'Use the contact page or POST /api/portal/contact for a public lead. A lead is not a SOC alert and not a pentest job.',
+    ],
+  },
+  {
     slug: 'cybersecurity-policy-tickets',
     problem: 'A public cybersecurity page at /services/cloud-devops/cybersecurity used to promise pentests, third-party cloud audits, compliance packets, and a 24/7 SOC. The shipped path is WAF policy inventory, session MFA, org IAM, incident tickets, and a contact or retainer conversation.',
     steps: [

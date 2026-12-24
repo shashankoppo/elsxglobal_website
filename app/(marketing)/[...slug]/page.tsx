@@ -76,15 +76,6 @@ const VALID_SLUGS: Record<string, CatchAllEntry> = {
   },
 
   // Top-level service slugs defined in sitemap & SEO catalog
-  'cybersecurity': {
-    category: 'Solutions',
-    eyebrowTitle: 'Cybersecurity',
-    displayTitle: 'Cybersecurity Solutions',
-    metaTitle: seoServices.cybersecurity.title,
-    description: seoServices.cybersecurity.description,
-    topicLabel: 'enterprise cybersecurity',
-    keywords: seoServices.cybersecurity.keywords,
-  },
   'digital-marketing': {
     category: 'Solutions',
     eyebrowTitle: 'Digital Marketing',

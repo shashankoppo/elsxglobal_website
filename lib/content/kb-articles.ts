@@ -344,6 +344,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'cybersecurity-hub-shipped-desks',
+    title: 'The /cybersecurity hub maps WAF policy, session IAM, and incident tickets',
+    category: 'security',
+    categoryLabel: 'Security',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'The ELSxGlobal hub at /cybersecurity maps shipped security desks: WAF policy inventory, portal session MFA and org IAM, incident tickets, and retainers. There is no pentest catalog SKU and no 24/7 SOC. Child landings are /services/cloud-devops/cybersecurity, /vaulthost/waf, /vaulthost/ddos, /vaulthost/zero-trust, and /vaulthost/security.',
+    tags: ['Cybersecurity', 'WAF', 'Support', 'INR GST'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'cybersecurity-policy-tickets',
     title: 'Cybersecurity landing maps to WAF policy and incident tickets. There is no 24/7 SOC SKU',
     category: 'security',

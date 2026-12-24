@@ -998,6 +998,16 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
     }
   ),
   seoExisting(
+    '/cybersecurity',
+    'Cybersecurity hub — WAF policy, session IAM, and incident tickets',
+    'ELSxGlobal cybersecurity hub maps shipped desks: WAF policy inventory, portal session MFA and org IAM, incident tickets, and retainers. There is no pentest catalog SKU and no 24/7 SOC. Checkout is INR plus GST. Adapter status stays later.',
+    'enterprise',
+    {
+      keywords: ['cybersecurity desks India', 'WAF policy inventory', 'incident tickets', 'no 24/7 SOC'],
+      related: ['/services/cloud-devops/cybersecurity', '/vaulthost/waf', '/vaulthost/ddos', '/vaulthost/zero-trust', '/vaulthost/pricing'],
+    }
+  ),
+  seoExisting(
     '/cloud',
     'Cloud hub — hosting, inventory desks, tickets, and retainers',
     'ELSxGlobal Cloud and DevOps hub maps shipped VaultHost hosting SKUs, managed-database inventory, storage with a 10 MB object cap, DNS inventory, WAF and CDN policy, container namespaces, Portal Support tickets, and staff retainers. Checkout is INR plus GST. A live global fleet is not claimed.',

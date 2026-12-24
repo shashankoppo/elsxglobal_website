@@ -33,6 +33,7 @@ export const DIVISION_ROUTES: SeoRoute[] = [
   { path: '/website-development', changeFrequency: 'weekly', priority: 0.85 },
   { path: '/ai-solutions', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/cloud', changeFrequency: 'weekly', priority: 0.9 },
+  { path: '/cybersecurity', changeFrequency: 'weekly', priority: 0.85 },
   { path: '/erp-crm', changeFrequency: 'weekly', priority: 0.85 },
   { path: '/elsxtech', changeFrequency: 'weekly', priority: 0.8 },
   { path: '/elsxbpo', changeFrequency: 'weekly', priority: 0.8 },

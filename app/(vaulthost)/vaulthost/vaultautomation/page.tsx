@@ -13,6 +13,11 @@ import {
 } from 'lucide-react';
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 import { listOffices } from '@/lib/locations/registry';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
 
@@ -151,8 +156,8 @@ const FAQS = [
   {
     question: 'How are support retainers billed?',
     answer: SUPPORT_STARTER
-      ? `${SUPPORT_STARTER.name} (${SUPPORT_STARTER.id}) is ${paiseToRupees(SUPPORT_STARTER.price_monthly_paise)} per month. ${SUPPORT_PRO ? `${SUPPORT_PRO.name} (${SUPPORT_PRO.id}) is ${paiseToRupees(SUPPORT_PRO.price_monthly_paise)} per month.` : ''} GST is extra at checkout. Those SKUs sell staff hours. They are not an automation SKU.`
-      : 'Support retainer prices come from the plan registry. GST extra. They are staff hours, not an automation SKU.',
+      ? `${SUPPORT_STARTER.name} (${SUPPORT_STARTER.id}) is ${paiseToRupees(SUPPORT_STARTER.price_monthly_paise)} per month. ${SUPPORT_PRO ? `${SUPPORT_PRO.name} (${SUPPORT_PRO.id}) is ${paiseToRupees(SUPPORT_PRO.price_monthly_paise)} per month.` : ''} ${CATALOG_TAX_NOTE} Those SKUs sell staff hours. They are not an automation SKU.`
+      : `Support retainer prices come from the plan registry. ${CATALOG_TAX_NOTE} They are staff hours, not an automation SKU.`,
   },
   {
     question: 'Is there a published automation SLA or execution clock on this page?',
@@ -178,7 +183,7 @@ export default function VaultAutomationPage() {
             <span className="text-signal">Dual-control, inventory desks, and retainers.</span>
           </>
         }
-        description="VaultHost does not sell a VaultAutomation catalog product and does not run a live workflow fleet. There is no visual canvas and no signed-in automation desk. Irreversible mutations stay on the Action Gateway. Adjacent shipped paths are inventory desks such as queues and pages, plus quoted staff hours. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+        description={`VaultHost does not sell a VaultAutomation catalog product and does not run a live workflow fleet. There is no visual canvas and no signed-in automation desk. Irreversible mutations stay on the Action Gateway. Adjacent shipped paths are inventory desks such as queues and pages, plus quoted staff hours. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -213,7 +218,7 @@ export default function VaultAutomationPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -316,7 +321,7 @@ export default function VaultAutomationPage() {
               Shipped desks and registry rows
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs are not
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} These SKUs are not
               a VaultAutomation product. They are adjacent inventory and staff-hour paths.
             </p>
           </ScrollReveal>
@@ -343,7 +348,7 @@ export default function VaultAutomationPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">{CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -394,7 +399,7 @@ export default function VaultAutomationPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">

@@ -691,8 +691,20 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     related: ['/vaulthost/ai-gateway', '/vaulthost/retainers', '/vaulthost/kb'],
     planId: 'ai-gateway-starter',
   }),
-  seoExisting('/vaulthost/vaultanalytics', 'VaultAnalytics', 'First-party product analytics on VaultHost.', 'platform'),
-  seoExisting('/vaulthost/analytics', 'Analytics', 'Analytics product overview.', 'platform'),
+  seoExisting(
+    '/vaulthost/vaultanalytics',
+    'VaultAnalytics — first-party event ingest and stored counts',
+    'VaultAnalytics Starter from the plan registry. Create a site, store the write key shown once, POST events to the ingest API, and query stored counts. No browser script, no real-user LCP/FID/CLS collector, and no usage-explorer substitute.',
+    'platform',
+    { keywords: ['VaultAnalytics', 'first-party event ingest', 'analytics-starter', 'VaultHost analytics INR'] }
+  ),
+  seoExisting(
+    '/vaulthost/analytics',
+    'Analytics — VaultAnalytics ingest, query, and portal desks',
+    'The /vaulthost/analytics landing is the same VaultAnalytics product as /vaulthost/vaultanalytics. Plan id analytics-starter. Event ingest with a write key. Query returns stored counts. Status, hypervisor metrics, and the usage explorer stay on their own desks.',
+    'platform',
+    { keywords: ['VaultHost analytics', 'analytics-starter', 'event ingest write key', 'stored event counts'] }
+  ),
   seoExisting('/vaulthost/vaultgit', 'VaultGit', 'Self-hosted Git, review, and Actions on VaultHost.', 'platform'),
   seoExisting('/vaulthost/vaultautomation', 'VaultAutomation', 'Visual workflow automation on VaultHost.', 'platform'),
   seoExisting('/vaulthost/vaultchat', 'VaultChat', 'Team chat for VaultHost customers.', 'platform'),

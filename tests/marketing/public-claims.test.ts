@@ -41,6 +41,9 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/ai-pipelines/page.tsx',
   'app/(vaulthost)/vaulthost/ai-ops/page.tsx',
   'app/(vaulthost)/vaulthost/monitoring/page.tsx',
+  'app/(vaulthost)/vaulthost/analytics/page.tsx',
+  'app/(vaulthost)/vaulthost/vaultanalytics/page.tsx',
+  'components/hosting/vault-analytics-landing.tsx',
   'app/(vaulthost)/vaulthost/email/page.tsx',
   'app/(vaulthost)/vaulthost/email-routing/page.tsx',
   'app/(vaulthost)/vaulthost/email/titan/page.tsx',
@@ -345,6 +348,45 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/Status probes and honest telemetry/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/read-control-plane-status-and-telemetry/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/monitoring/);
+  });
+
+  it('describes VaultAnalytics as first-party ingest and stored counts, not a RUM fleet', () => {
+    const source = read('components/hosting/vault-analytics-landing.tsx');
+    expect(read('app/(vaulthost)/vaulthost/vaultanalytics/page.tsx')).toMatch(/VaultAnalyticsLanding/);
+    expect(read('app/(vaulthost)/vaulthost/analytics/page.tsx')).toMatch(/VaultAnalyticsLanding/);
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/analytics-starter/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/api\/v1\/analytics\/ingest/);
+    expect(source).toMatch(/\/api\/v1\/analytics\/query/);
+    expect(source).toMatch(/write key/i);
+    expect(source).toMatch(/5,000/);
+    expect(source).toMatch(/usage explorer/i);
+    expect(source).toMatch(/billing meters/i);
+    expect(source).toMatch(/LCP/);
+    expect(source).toMatch(/unpublished/i);
+    expect(source).toMatch(/renderClaimValue\('uptime_sla'\)/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).not.toMatch(/Google Analytics/i);
+    expect(source).not.toMatch(/Plausible/i);
+    expect(source).not.toMatch(/Metabase/i);
+    expect(source).not.toMatch(/Mixpanel/i);
+    expect(source).not.toMatch(/Cookieless/i);
+    expect(source).not.toMatch(/GDPR Compliant/i);
+    expect(source).not.toMatch(/Core Web Vitals/);
+    expect(source).not.toMatch(/₹299/);
+    expect(source).not.toMatch(/₹999/);
+    expect(source).not.toMatch(/₹2,999/);
+    expect(source).not.toMatch(/analytics-business/);
+    expect(source).not.toMatch(/124,592/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/first-party event ingest and stored counts/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vaultanalytics and \/vaulthost\/analytics describe VaultAnalytics/i);
+    expect(read('lib/nav-config.ts')).toMatch(/First-party event ingest and stored counts/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/vaultanalytics-first-party/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vaultanalytics/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/analytics/);
   });
 
   it('describes AI ops as Gateway keys, dual-control, and retainers, not a native ops fleet', () => {

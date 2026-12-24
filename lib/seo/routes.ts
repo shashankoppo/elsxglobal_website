@@ -97,6 +97,8 @@ export const VAULTHOST_ROUTES: SeoRoute[] = [
   { path: '/vaulthost/addons/backups', changeFrequency: 'weekly', priority: 0.6 },
   { path: '/vaulthost/addons/dedicated-ip', changeFrequency: 'weekly', priority: 0.6 },
   { path: '/vaulthost/monitoring', changeFrequency: 'weekly', priority: 0.65 },
+  { path: '/vaulthost/vaultanalytics', changeFrequency: 'weekly', priority: 0.7 },
+  { path: '/vaulthost/analytics', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/vaulthost/ci-cd', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/vaulthost/ai-pipelines', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/vaulthost/ai-ops', changeFrequency: 'weekly', priority: 0.65 },

@@ -24,13 +24,14 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
   },
   {
     slug: 'vaultanalytics-first-party',
-    problem: 'Customers need product analytics without sending data to Mixpanel (a competitor) or inventing dashboards.',
+    problem: 'A public Analytics page used to promise cookieless web analytics, Core Web Vitals, funnels, and invented SKUs. The shipped path is analytics-starter, a site write key, ingest, and stored counts.',
     steps: [
-      'Open Portal → Analytics (or Admin → VaultAnalytics) and create a site with a name and optional domain.',
-      'Copy the write key shown once. Store it in your app secrets — it cannot be retrieved again.',
-      'POST JSON to /api/v1/analytics/ingest with header X-VaultAnalytics-Key. Body: { "events": [ { "event_name": "pageview", "path": "/", "visitor_id": "…" } ] }.',
-      'GET /api/v1/analytics/query?site_id=<uuid>&since_hours=24 while signed in to see live counts. Empty means no events yet — never fabricated.',
-      'Optional: keep Plausible/Metabase as BYO website/BI tools. Do not configure Mixpanel anywhere in this product.',
+      'Confirm analytics-starter is the published analytics plan id. Do not check out an id that is not in the registry. Checkout is INR plus GST.',
+      'After the order is paid, open /portal/analytics and create a site with a name and optional domain label. Staff can also create from Admin → VaultAnalytics.',
+      'Copy the write key shown once. Later lists show a prefix only. Store the raw key in your application secrets.',
+      'POST JSON to /api/v1/analytics/ingest with header X-VaultAnalytics-Key. Body: { "events": [ { "event_name": "pageview", "path": "/", "visitor_id": "…" } ] }. A batch may hold up to 50 events. This product does not ship a browser script.',
+      'GET /api/v1/analytics/query?site_id=<uuid>&since_hours=24 while signed in. The summary returns eventCount, pageviews, uniqueVisitors, and topPaths. Empty means no events yet. Visitor counts need a caller-supplied visitor_id.',
+      'Use /vaulthost/status for this website’s probes, the service desk for hypervisor samples, and /portal/usage for billing meters. Those surfaces are not VaultAnalytics. Real-user LCP, FID, CLS, FCP, and TTFB are not collected.',
     ],
   },
   {

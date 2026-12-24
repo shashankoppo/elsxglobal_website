@@ -25,15 +25,15 @@ export const KB_ARTICLES: KBArticle[] = [
   },
   {
     slug: 'vaultanalytics-first-party',
-    title: 'VaultAnalytics: first-party sites, write keys, and ingest',
+    title: 'VaultAnalytics: buy analytics-starter, mint a write key, ingest events',
     category: 'getting-started',
     categoryLabel: 'Getting Started',
     readTime: '6 min',
     difficulty: 'Beginner',
     excerpt:
-      'Create an analytics site, store the write key once, send events to the ingest API, and query summaries from the portal.',
-    tags: ['Analytics', 'API', 'Privacy', 'VaultAnalytics'],
-    date: 'Dec 16, 2026',
+      'Buy analytics-starter, create a site on /portal/analytics, store the write key once, POST events to the ingest API, and query stored counts. Empty counts mean no events yet. There is no browser script and no real-user performance collector.',
+    tags: ['Analytics', 'API', 'VaultAnalytics', 'Write key'],
+    date: 'Dec 24, 2026',
   },
   {
     slug: 'typescript-sdk-quickstart',

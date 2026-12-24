@@ -173,6 +173,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'update-reseller': 'admin.invoices.write',
   'list-partner-applications': 'admin.read',
   'review-partner-application': 'admin.invoices.write',
+  'authorize-partner-application': 'admin.invoices.write',
   'get-fulfillment-plane': 'admin.read',
   'run-meter-collectors': 'admin.diagnostics',
   'list-usage-summary': 'admin.invoices.write',

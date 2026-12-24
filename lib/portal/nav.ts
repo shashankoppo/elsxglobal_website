@@ -48,7 +48,7 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal/retainers', label: 'Retainer hours', group: 'billing', appId: 'commerce' },
   { href: '/portal/deal-room', label: 'Deal rooms', group: 'work', appId: 'deal_room' },
   { href: '/portal/data-room', label: 'Published claims', group: 'work', appId: 'deal_room' },
-  { href: '/portal/partners', label: 'Partner programs', group: 'work', appId: 'partners' },
+  { href: '/portal/partners', label: 'Partner apply desk', group: 'work', appId: 'partners' },
   { href: '/portal/partners/settings', label: 'Partner settings', group: 'work', appId: 'partners' },
   { href: '/portal/reseller', label: 'Reseller console', group: 'work', appId: 'reseller' },
   { href: '/reseller', label: 'Reseller office', group: 'work', appId: 'reseller' },

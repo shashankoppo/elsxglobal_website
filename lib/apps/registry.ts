@@ -93,7 +93,7 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
       { href: '/portal/partners', label: 'Partner programs', persona: 'partner' },
       { href: '/portal/partners/settings', label: 'Partner settings', persona: 'partner' },
     ],
-    apiPrefixes: ['/api/partners', '/api/portal/partner-settings'],
+    apiPrefixes: ['/api/partners', '/api/partners/applications', '/api/portal/partner-settings'],
     manageHref: '/portal/partners',
     settingsHref: '/portal/partners/settings',
   },

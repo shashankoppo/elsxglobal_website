@@ -1177,7 +1177,7 @@ export async function POST(request: Request) {
       const status = String(payload.status || '');
       const note = String(payload.review_note || payload.note || '').slice(0, 2000);
       if (!id || !['review', 'approved', 'rejected', 'pending'].includes(status)) {
-        return NextResponse.json({ error: 'id and a valid status are required' }, { status: 400 });
+        return NextResponse.json({ error: 'id and a valid review status are required' }, { status: 400 });
       }
       const patch = {
         status,
@@ -1195,6 +1195,23 @@ export async function POST(request: Request) {
       }
       await logActivity('partner_review', `Partner application ${id} → ${status}`, { id, status });
       return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'authorize-partner-application') {
+      const { authorizePartnerApplication } = await import('@/lib/modules/partner-apply/authorize');
+      const result = await authorizePartnerApplication(supabaseAdmin, {
+        applicationId: String(payload.id || payload.application_id || ''),
+        marginPercent: payload.margin_percent != null ? Number(payload.margin_percent) : undefined,
+        creditLimitInr: payload.credit_limit_inr != null ? Number(payload.credit_limit_inr) : undefined,
+      });
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: result.status });
+      }
+      await logActivity('partner_authorize', `Authorized partner application ${result.applicationId}`, {
+        application_id: result.applicationId,
+        reseller_id: result.reseller?.id,
+      });
+      return NextResponse.json({ ok: true, reseller: result.reseller });
     }
 
     if (action === 'export-gstr1') {

@@ -3,7 +3,6 @@
  * Does not invent multi-currency settlement, foreign VAT remittance, or bank payouts.
  */
 
-import { resolveTaxProfile } from '@/lib/billing/taxProfiles';
 import type { ResellerAccount, ResellerCommercePresentation } from './types';
 
 export function formatInrFromPaise(paise: number): string {
@@ -18,11 +17,6 @@ export function presentResellerCommerce(
   const taxIdentity = indiaGst
     ? account.gst_number || null
     : account.tax_id || account.gst_number || null;
-  const profile = resolveTaxProfile({
-    billingCountry: indiaGst ? 'IN' : jurisdiction.length === 2 ? jurisdiction : 'US',
-    gstin: account.gst_number,
-  });
-
   const limits = [
     'Settlement currency is INR. Multi-currency wallets and FX conversion are not shipped.',
     'Customer checkout stays on VaultHost. Storefront prices are registry list prices plus the buyer tax profile.',
@@ -41,10 +35,10 @@ export function presentResellerCommerce(
     taxIdentity,
     taxIdentityMissing: !taxIdentity,
     indiaGst,
-    gstRate: indiaGst ? 0.18 : profile.rate,
+    gstRate: indiaGst ? 0.18 : 0,
     invoiceNote: indiaGst
       ? 'India B2B records keep GSTIN on the reseller row. Customer invoices follow the buyer tax profile.'
-      : profile.invoiceNote,
+      : 'Export of services — 0% GST on invoice. Settled in INR. Foreign VAT remittance is not shipped.',
     limits,
   };
 }

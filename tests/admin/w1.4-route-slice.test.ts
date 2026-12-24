@@ -44,13 +44,13 @@ describe('W1.4 parity fixture', () => {
     expect(src).toMatch(/dispatchSlicedAdminAction/);
   });
 
-  it('total admin actions remain 141 (route cases + sliced)', () => {
+  it('total admin actions remain 142 (route cases + sliced)', () => {
     const routeSrc = fs.readFileSync(ROUTE, 'utf8');
     const routeActions = [
       ...routeSrc.matchAll(/if\s*\(\s*action\s*===\s*['"]([^'"]+)['"]\s*\)/g),
     ].map((m) => m[1]);
     const union = new Set([...routeActions, ...SLICED_ADMIN_ACTIONS]);
-    expect(union.size).toBe(141);
+    expect(union.size).toBe(142);
   });
 });
 

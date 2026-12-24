@@ -77,7 +77,7 @@ const SHIPPED_PATHS = [
   {
     title: 'Apply, then staff authorize',
     detail:
-      'POST /api/partners/apply stores a pending application with jurisdiction tax identity. India reseller records require GSTIN. Staff create the reseller on the admin billing desk. The contact email must already belong to a portal user.',
+      'POST /api/partners/apply stores a pending application with jurisdiction tax identity. India reseller records require GSTIN. Staff review the application, then authorize the reseller as a separate action. The contact email must already belong to a portal user.',
   },
   {
     title: 'Adjacent desks: org IAM, partner settings, referrals',

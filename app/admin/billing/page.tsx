@@ -1289,7 +1289,7 @@ export default function AdminBillingPage() {
                 Reseller & White-Label Partner Network
               </h2>
               <p className="text-xs text-text-secondary-v4 mt-0.5">
-                Manage reseller wholesale margins, sub-accounts, credit lines, and commission payouts.
+                Manage reseller margins, sub-accounts, credit lines, and commission payouts. Review applications and authorize the office on the partner desk.
               </p>
             </div>
             <button

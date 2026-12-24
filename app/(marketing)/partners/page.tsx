@@ -299,8 +299,9 @@ export default function PartnersPage() {
           <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-4">Apply</h2>
           <p className="text-sm text-text-secondary-v4 mb-6">
             Submit the program, company, contact email, and tax identity. Staff review the pending row.
-            A signed-in portal user can also apply from /portal/partners. The contact email must already
-            be a portal user before staff can authorize a reseller.
+            A signed-in portal user can also apply from /portal/partners and track pending, approved,
+            authorized, or rejected states. The contact email must already be a portal user before staff
+            can authorize a reseller.
           </p>
           <PanelCard className="v4-panel p-6">
             <PartnerApplyForm />

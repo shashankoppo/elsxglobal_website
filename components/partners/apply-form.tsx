@@ -1,9 +1,25 @@
 'use client';
 
 import { useState } from 'react';
-import { PARTNER_JURISDICTIONS, PARTNER_PROGRAMS, type PartnerProgramId } from '@/lib/partners/programs';
+import { PARTNER_PROGRAMS, type PartnerProgramId } from '@/lib/partners/programs';
+import {
+  PUBLIC_APPLY_RECEIVED,
+  publicApplyClientError,
+} from '@/lib/modules/partner-apply/public-errors';
+import {
+  partnerJurisdictionOptions,
+  partnerTaxFieldLabel,
+} from '@/lib/modules/partner-apply/tax-labels';
 
-export function PartnerApplyForm({ defaultProgram = 'reseller' }: { defaultProgram?: PartnerProgramId }) {
+export function PartnerApplyForm({
+  defaultProgram = 'reseller',
+  signedInEmail,
+  onSubmitted,
+}: {
+  defaultProgram?: PartnerProgramId;
+  signedInEmail?: string;
+  onSubmitted?: () => void;
+}) {
   const [program, setProgram] = useState<PartnerProgramId>(defaultProgram);
   const [jurisdiction, setJurisdiction] = useState('IN');
   const [status, setStatus] = useState<string | null>(null);
@@ -23,7 +39,7 @@ export function PartnerApplyForm({ defaultProgram = 'reseller' }: { defaultProgr
         program,
         company_name: form.get('company_name'),
         contact_name: form.get('contact_name'),
-        contact_email: form.get('contact_email'),
+        contact_email: signedInEmail || form.get('contact_email'),
         jurisdiction,
         tax_id: form.get('tax_id'),
         website: form.get('website'),
@@ -35,14 +51,16 @@ export function PartnerApplyForm({ defaultProgram = 'reseller' }: { defaultProgr
     const json = await res.json().catch(() => ({}));
     setPending(false);
     if (!res.ok) {
-      setError((json as { error?: string }).error || 'Application failed');
+      setError((json as { error?: string }).error || publicApplyClientError(res.status));
       return;
     }
-    setStatus('Application received. Staff will review the pending row. An approved application does not by itself open the reseller office.');
+    setStatus(PUBLIC_APPLY_RECEIVED);
     e.currentTarget.reset();
+    setJurisdiction('IN');
+    onSubmitted?.();
   }
 
-  const taxLabel = jurisdiction === 'IN' ? 'GSTIN (required)' : 'Local tax identity (required)';
+  const taxLabel = partnerTaxFieldLabel(jurisdiction);
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
@@ -61,7 +79,15 @@ export function PartnerApplyForm({ defaultProgram = 'reseller' }: { defaultProgr
       <div className="grid gap-3 sm:grid-cols-2">
         <input name="company_name" required placeholder="Company" className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
         <input name="contact_name" placeholder="Contact name" className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
-        <input name="contact_email" type="email" required placeholder="Work email" className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
+        <input
+          name="contact_email"
+          type="email"
+          required
+          defaultValue={signedInEmail || ''}
+          readOnly={Boolean(signedInEmail)}
+          placeholder="Work email"
+          className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm"
+        />
         <input name="website" placeholder="Website" className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -70,7 +96,7 @@ export function PartnerApplyForm({ defaultProgram = 'reseller' }: { defaultProgr
           onChange={(e) => setJurisdiction(e.target.value)}
           className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm"
         >
-          {PARTNER_JURISDICTIONS.map((j) => (
+          {partnerJurisdictionOptions().map((j) => (
             <option key={j.code} value={j.code}>{j.label}</option>
           ))}
         </select>
@@ -80,7 +106,7 @@ export function PartnerApplyForm({ defaultProgram = 'reseller' }: { defaultProgr
       <textarea name="capacity_summary" placeholder="Capacity, team, or what you will sell" rows={3} className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
       <textarea name="message" placeholder="Why this program" rows={3} className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
       <p className="text-[11px] text-text-muted-v4">
-        Submitting stores a pending application for staff review. India uses GSTIN. Other countries use their local tax id. Applying does not unlock the reseller office. Checkout stays on VaultHost at registry list prices.
+        Submitting stores a pending application for staff review. India uses GSTIN. Other countries use their local tax id (TRN, EIN, VAT, ABN, UEN). Applying does not unlock the reseller office. Checkout stays on VaultHost at registry list prices.
       </p>
       {error && <p className="text-sm text-red-400">{error}</p>}
       {status && <p className="text-sm text-green-400">{status}</p>}

@@ -2,18 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
-
-type AppRow = {
-  id: string;
-  program: string;
-  company_name: string;
-  contact_email: string;
-  jurisdiction: string;
-  tax_id: string;
-  status: string;
-  regions?: string | null;
-  message?: string | null;
-};
+import { canStaffAuthorize } from '@/lib/modules/partner-apply/states';
+import { partnerTaxIdentityLabel } from '@/lib/modules/partner-apply/tax-labels';
+import type { PartnerApplicationRecord } from '@/lib/modules/partner-apply/types';
 
 type ResellerRow = {
   id: string;
@@ -22,12 +13,13 @@ type ResellerRow = {
   status?: string;
   gst_number?: string | null;
   tax_id?: string | null;
+  jurisdiction?: string | null;
   commission_payable_paise?: number;
   margin_percent?: number;
 };
 
 export default function AdminPartnersPage() {
-  const [rows, setRows] = useState<AppRow[]>([]);
+  const [rows, setRows] = useState<PartnerApplicationRecord[]>([]);
   const [resellers, setResellers] = useState<ResellerRow[]>([]);
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState('');
@@ -41,7 +33,7 @@ export default function AdminPartnersPage() {
     ]);
     const appsJson = await appsRes.json().catch(() => ({}));
     const resJson = await resRes.json().catch(() => ({}));
-    setRows((appsJson as { applications?: AppRow[] }).applications || []);
+    setRows((appsJson as { applications?: PartnerApplicationRecord[] }).applications || []);
     setResellers((resJson as { resellers?: ResellerRow[] }).resellers || []);
   }
 
@@ -58,20 +50,13 @@ export default function AdminPartnersPage() {
       setMsg((json as { error?: string }).error || 'Update failed');
       return;
     }
-    setMsg(`Marked ${status}`);
+    setMsg(`Marked ${status}. Authorization remains a separate action.`);
     await load();
   }
 
-  async function authorizeReseller(row: AppRow) {
+  async function authorizeReseller(row: PartnerApplicationRecord) {
     setBusy(`auth-${row.id}`);
-    const res = await adminFetch('create-reseller', {
-      company_name: row.company_name,
-      contact_email: row.contact_email,
-      jurisdiction: row.jurisdiction || 'IN',
-      tax_id: row.tax_id,
-      margin_percent: 20,
-      credit_limit_inr: 10000,
-    });
+    const res = await adminFetch('authorize-partner-application', { id: row.id });
     const json = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) {
@@ -79,24 +64,22 @@ export default function AdminPartnersPage() {
       return;
     }
     setMsg(`Reseller authorized for ${row.contact_email}. Margins live in Billing → Resellers.`);
-    if (row.status !== 'approved') {
-      await review(row.id, 'approved');
-    } else {
-      await load();
-    }
+    await load();
   }
 
   const pending = rows.filter((r) => r.status === 'pending' || r.status === 'review');
-  const decided = rows.filter((r) => r.status === 'approved' || r.status === 'rejected');
+  const approved = rows.filter((r) => r.status === 'approved');
+  const decided = rows.filter((r) => r.status === 'authorized' || r.status === 'rejected');
 
   return (
     <div className="p-6 space-y-6 max-w-5xl">
       <div>
-        <h1 className="text-xl font-semibold">Partner applications</h1>
+        <h1 className="text-xl font-semibold">Partner authorize desk</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Review reseller / infrastructure / delivery applications. Approving records the decision;{' '}
-          <strong className="font-medium text-foreground">Authorize reseller</strong> creates the live
-          ledger account (contact must already be a portal user). Day-to-day margins, credit, and customers:{' '}
+          Review reseller, infrastructure, and delivery applications first. Approving records the
+          decision. <strong className="font-medium text-foreground">Authorize reseller</strong> is a
+          separate action that opens the office. The contact email must already be a portal user.
+          India records require GSTIN. Day-to-day margins, credit, and customers:{' '}
           <a href="/admin/billing/?tab=resellers" className="text-signal underline">
             Billing → Resellers
           </a>
@@ -107,7 +90,7 @@ export default function AdminPartnersPage() {
       <textarea
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        placeholder="Review note (optional, applied to the next decision)"
+        placeholder="Review note (optional, applied to the next review decision)"
         className="w-full rounded border border-border bg-background px-3 py-2 text-sm"
         rows={2}
       />
@@ -116,7 +99,7 @@ export default function AdminPartnersPage() {
         <h2 className="text-sm font-semibold">Active resellers ({resellers.length})</h2>
         {resellers.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            None yet. Approve an application, then Authorize reseller — or create from Billing.
+            None yet. Approve a reseller application, then Authorize reseller.
           </p>
         ) : (
           <ul className="space-y-2 text-sm">
@@ -127,7 +110,8 @@ export default function AdminPartnersPage() {
                 <span className="font-mono text-xs text-muted-foreground">{r.id}</span>
                 <span className="text-xs uppercase">{r.status}</span>
                 <span className="text-xs text-muted-foreground">
-                  GST {r.gst_number || r.tax_id || '—'} · margin {r.margin_percent ?? '—'}% · payable ₹
+                  {partnerTaxIdentityLabel(r.jurisdiction || 'IN')} {r.gst_number || r.tax_id || '—'} · margin{' '}
+                  {r.margin_percent ?? '—'}% · payable ₹
                   {((Number(r.commission_payable_paise) || 0) / 100).toFixed(2)}
                 </span>
               </li>
@@ -135,6 +119,34 @@ export default function AdminPartnersPage() {
           </ul>
         )}
       </section>
+
+      {msg && <p className="text-sm">{msg}</p>}
+
+      <ApplicationList
+        title="Needs review"
+        rows={pending}
+        busy={busy}
+        onReview={review}
+        onAuthorize={authorizeReseller}
+        showAuthorize={false}
+      />
+      <ApplicationList
+        title="Approved — authorize separately"
+        rows={approved}
+        busy={busy}
+        onReview={review}
+        onAuthorize={authorizeReseller}
+        showAuthorize
+      />
+      <ApplicationList
+        title="Authorized or rejected"
+        rows={decided}
+        busy={busy}
+        onReview={review}
+        onAuthorize={authorizeReseller}
+        showAuthorize={false}
+      />
+      {rows.length === 0 && <p className="text-sm text-muted-foreground">No applications yet.</p>}
 
       <form
         className="grid gap-2 sm:grid-cols-3 rounded border border-border p-4"
@@ -167,7 +179,8 @@ export default function AdminPartnersPage() {
       >
         <h2 className="sm:col-span-3 text-sm font-semibold">Record a reseller payout</h2>
         <p className="sm:col-span-3 text-xs text-muted-foreground">
-          Use the reseller UUID (dropdown). GSTIN on the application card is tax identity, not the payout key.
+          Use the reseller UUID (dropdown). Tax identity on the application card is not the payout key.
+          Automatic bank transfer is not shipped.
         </p>
         <select
           required
@@ -201,24 +214,6 @@ export default function AdminPartnersPage() {
           Record payout
         </button>
       </form>
-
-      {msg && <p className="text-sm">{msg}</p>}
-
-      <ApplicationList
-        title="Needs review"
-        rows={pending}
-        busy={busy}
-        onReview={review}
-        onAuthorize={authorizeReseller}
-      />
-      <ApplicationList
-        title="Decided"
-        rows={decided}
-        busy={busy}
-        onReview={review}
-        onAuthorize={authorizeReseller}
-      />
-      {rows.length === 0 && <p className="text-sm text-muted-foreground">No applications yet.</p>}
     </div>
   );
 }
@@ -229,12 +224,14 @@ function ApplicationList({
   busy,
   onReview,
   onAuthorize,
+  showAuthorize,
 }: {
   title: string;
-  rows: AppRow[];
+  rows: PartnerApplicationRecord[];
   busy: string | null;
   onReview: (id: string, status: 'approved' | 'rejected' | 'review') => void;
-  onAuthorize: (row: AppRow) => void;
+  onAuthorize: (row: PartnerApplicationRecord) => void;
+  showAuthorize: boolean;
 }) {
   if (rows.length === 0) return null;
   return (
@@ -247,7 +244,8 @@ function ApplicationList({
             <span className="text-xs font-mono uppercase">{row.status}</span>
           </div>
           <p className="text-xs text-muted-foreground">
-            {row.program} · {row.jurisdiction} · tax {row.tax_id} · {row.contact_email}
+            {row.program} · {row.jurisdiction} · {partnerTaxIdentityLabel(row.jurisdiction)} {row.tax_id} ·{' '}
+            {row.contact_email}
           </p>
           {row.regions && <p className="text-sm">{row.regions}</p>}
           {row.message && <p className="text-sm text-muted-foreground">{row.message}</p>}
@@ -276,7 +274,7 @@ function ApplicationList({
             >
               Reject
             </button>
-            {(row.program === 'reseller' || !row.program) && (
+            {showAuthorize && canStaffAuthorize(row) && (
               <button
                 type="button"
                 disabled={busy != null}

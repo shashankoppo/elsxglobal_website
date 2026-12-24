@@ -27,6 +27,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/retainers/page.tsx',
   'app/(vaulthost)/vaulthost/deal-room/page.tsx',
   'app/(vaulthost)/vaulthost/images/page.tsx',
+  'app/(vaulthost)/vaulthost/stream/page.tsx',
   'app/(vaulthost)/vaulthost/services/page.tsx',
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
   'app/(vaulthost)/vaulthost/load-balancer/page.tsx',
@@ -485,6 +486,12 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/cdn-pro/);
     expect(source).toMatch(/retainer-support-starter/);
     expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(source).toMatch(/CATALOG_TAX_NOTE/);
+    expect(source).toMatch(/CATALOG_TAX_STAT_LABEL/);
+    expect(source).not.toMatch(/GST extra/i);
+    expect(source).not.toMatch(/GST is extra/i);
+    expect(source).not.toMatch(/GST at checkout/i);
     expect(source).toMatch(/CONTACT/);
     expect(source).toMatch(/\/portal\/cloud\/storage/);
     expect(source).toMatch(/\/vaulthost\/cdn/);

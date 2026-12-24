@@ -368,6 +368,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'vaulthost-security-hub-shipped-desks',
+    title: 'The /vaulthost/security hub maps WAF policy, session IAM, and incident tickets',
+    category: 'security',
+    categoryLabel: 'Security',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'The VaultHost hub at /vaulthost/security maps shipped desks: WAF policy inventory, portal session MFA and org IAM, incident tickets, bot-management honesty, staff-recorded onion hostnames, and retainers. There is no 24/7 SOC and no live WAF fleet. ISO 27001-aligned is the compliance phrase used here.',
+    tags: ['Security', 'WAF', 'IAM', 'INR GST'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'cybersecurity-hub-shipped-desks',
     title: 'The /cybersecurity hub maps WAF policy, session IAM, and incident tickets',
     category: 'security',

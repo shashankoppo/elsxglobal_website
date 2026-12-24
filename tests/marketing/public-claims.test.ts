@@ -25,6 +25,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
   'app/(vaulthost)/vaulthost/load-balancer/page.tsx',
   'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
+  'app/(vaulthost)/vaulthost/security/page.tsx',
   'app/(vaulthost)/vaulthost/vectorize/page.tsx',
   'app/(vaulthost)/vaulthost/managed-supabase/page.tsx',
   'app/(vaulthost)/vaulthost/migration/page.tsx',
@@ -936,6 +937,51 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-articles.ts')).toMatch(/hub at \/cybersecurity maps shipped security desks/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/cybersecurity-hub-shipped-desks/);
     expect(read('app/(marketing)/[...slug]/page.tsx')).not.toMatch(/'cybersecurity':/);
+  });
+
+  it('describes the VaultHost /vaulthost/security hub as shipped desks, not a SOC or WAF fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/security/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/waf-starter/);
+    expect(source).toMatch(/onion-hosting-starter/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/api\/portal\/contact/);
+    expect(source).toMatch(/\/portal\/cloud\/waf/);
+    expect(source).toMatch(/\/api\/cloud\/waf/);
+    expect(source).toMatch(/\/admin\/waf/);
+    expect(source).toMatch(/\/portal\/profile/);
+    expect(source).toMatch(/\/portal\/organization/);
+    expect(source).toMatch(/\/portal\/support/);
+    expect(source).toMatch(/\/portal\/cloud\/onion/);
+    expect(source).toMatch(/\/vaulthost\/waf/);
+    expect(source).toMatch(/\/vaulthost\/zero-trust/);
+    expect(source).toMatch(/\/vaulthost\/ddos/);
+    expect(source).toMatch(/\/vaulthost\/bot-management/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/ISO 27001-aligned/);
+    expect(source).toMatch(/PCI-DSS compliant payment processing via Razorpay/);
+    expect(source).toMatch(/no 24\/7 SOC|No SOC/i);
+    expect(source).toMatch(/policy inventory/i);
+    expect(source).not.toMatch(/CatalogPage/);
+    expect(source).not.toMatch(/ProductPricingSection/);
+    expect(source).not.toMatch(/ISO 27001 Certified/);
+    expect(source).not.toMatch(/1\.2B\+/);
+    expect(source).not.toMatch(/99\.97%/);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/managed WAF fleet is live/i);
+    expect(read('app/(vaulthost)/vaulthost/security/layout.tsx')).toMatch(/metadataForServicePath\('\/vaulthost\/security'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Security hub — shipped desks; ISO 27001-aligned/);
+    expect(read('public/llms.txt')).toMatch(/VaultHost security hub: \/vaulthost\/security maps shipped desks/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/vaulthost-security-hub-shipped-desks/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/vaulthost-security-hub-shipped-desks/);
+    expect(read('lib/nav-config.ts')).toMatch(/Shipped desks; ISO 27001-aligned/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/security/);
   });
 
   it('describes the ELSxGlobal /cloud hub as shipped hosting and inventory, not a hyperscaler catalog', () => {

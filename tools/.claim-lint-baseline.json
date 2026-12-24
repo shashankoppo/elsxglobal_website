@@ -1545,18 +1545,6 @@
       "category": "percentage"
     },
     {
-      "file": "app/(vaulthost)/vaulthost/security/page.tsx",
-      "line": 91,
-      "value": "1.2B+",
-      "category": "plus_count"
-    },
-    {
-      "file": "app/(vaulthost)/vaulthost/security/page.tsx",
-      "line": 92,
-      "value": "99.97%",
-      "category": "percentage"
-    },
-    {
       "file": "app/(vaulthost)/vaulthost/serverless/page.tsx",
       "line": 102,
       "value": "300+",

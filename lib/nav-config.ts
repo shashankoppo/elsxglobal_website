@@ -148,7 +148,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Data Centers', href: '/vaulthost/data-centers', desc: 'India GA checkout and labels', icon: MapPin },
         { label: 'Status', href: '/vaulthost/status', desc: 'Live probes', icon: Zap },
         { label: 'Migration', href: '/vaulthost/migration', desc: 'No migration SKU; host then staff conversation', icon: RefreshCw },
-        { label: 'Security', href: '/vaulthost/security', desc: 'WAF policy; ISO 27001-aligned', icon: ShieldCheck },
+        { label: 'Security', href: '/vaulthost/security', desc: 'Shipped desks; ISO 27001-aligned', icon: ShieldCheck },
         { label: 'SLA', href: '/vaulthost/legal/sla', desc: '99.9% target', icon: Scale },
       ],
     },

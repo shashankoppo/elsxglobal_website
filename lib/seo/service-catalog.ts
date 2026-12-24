@@ -616,7 +616,16 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
       related: ['/vaulthost/security', '/vaulthost/waf', '/vaulthost/onion', '/vaulthost/retainers'],
     }
   ),
-  seoExisting('/vaulthost/security', 'Security', 'VaultHost security overview, VaultWAF, and ISO 27001-aligned controls.', 'network'),
+  seoExisting(
+    '/vaulthost/security',
+    'Security hub — shipped desks; ISO 27001-aligned',
+    'VaultHost security hub maps WAF policy inventory, portal session MFA and org IAM, incident tickets, bot-management honesty, staff-recorded onion hostnames, and retainers. There is no 24/7 SOC, no pentest SKU, and no live WAF fleet. ISO 27001-aligned is the compliance phrase used here. Payments use PCI-DSS compliant payment processing via Razorpay.',
+    'network',
+    {
+      keywords: ['VaultHost security hub', 'WAF policy inventory', 'ISO 27001-aligned', 'incident tickets'],
+      related: ['/vaulthost/waf', '/vaulthost/zero-trust', '/vaulthost/ddos', '/vaulthost/bot-management', '/cybersecurity'],
+    }
+  ),
   seoExisting(
     '/vaulthost/edge',
     'VaultEdge — no Edge SKU; regional inventory desks',

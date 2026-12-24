@@ -405,6 +405,21 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'vaulthost-security-hub-shipped-desks',
+    problem:
+      'A public VaultHost security overview used to be a short WAF stub. The shipped path is a hub of WAF policy inventory, portal session MFA, org IAM, incident tickets, bot-management honesty, onion hostname inventory, and retainers.',
+    steps: [
+      'Open /vaulthost/security and confirm there is no SOC, pentest, DDoS, Bot Management, or Zero Trust plan id in the registry. Do not check out a security SKU that is not published.',
+      'Buy waf-starter if you need policy records. Checkout is INR plus GST. Then sign in and open /portal/cloud/waf. Read adapter status. Saving a policy does not attach live blocking.',
+      'Enroll optional authenticator TOTP on /portal/profile. Organization membership is at /portal/organization. Those roles never grant staff admin.',
+      'If a paid service has an incident, open Portal → Support with the service id. The landing at /vaulthost/ddos describes that ticket path. A ticket is not a 24/7 SOC alert.',
+      'Bot Management has no catalog SKU. Adjacent paths are WAF policy inventory and this website’s API gateway rate limits on auth, REST, and storage.',
+      'If you need an onion hostname, buy onion-hosting-starter and wait for staff to record it on /portal/cloud/onion.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not staff a 24/7 SOC or attach a live WAF adapter.',
+      'Compliance wording on this hub is ISO 27001-aligned. Payments use PCI-DSS compliant payment processing via Razorpay.',
+    ],
+  },
+  {
     slug: 'cybersecurity-hub-shipped-desks',
     problem:
       'A public cybersecurity hub at /cybersecurity used to promise security audits, penetration testing, SOC services, and compliance consulting. The shipped path is WAF policy inventory, session MFA, org IAM, incident tickets, and retainers.',

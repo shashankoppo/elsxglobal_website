@@ -130,7 +130,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Images', href: '/vaulthost/images', desc: 'WebP/AVIF optimization', icon: Eye },
         { label: 'Email forwarding', href: '/vaulthost/email-routing', desc: 'Mailbox forwards after credentials', icon: Mail },
         { label: 'Monitoring', href: '/vaulthost/monitoring', desc: 'Metrics, logs, traces', icon: Monitor },
-        { label: 'CI/CD', href: '/vaulthost/ci-cd', desc: 'Build & deploy pipelines', icon: RefreshCw },
+        { label: 'CI/CD', href: '/vaulthost/ci-cd', desc: 'No pipeline SKU; Pages git inventory', icon: RefreshCw },
         { label: 'Domains', href: '/vaulthost/domains', desc: 'Catalog TLD checkout', icon: ShoppingCart },
       ],
     },

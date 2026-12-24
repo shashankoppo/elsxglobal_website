@@ -37,6 +37,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/wordpress/page.tsx',
   'app/(vaulthost)/vaulthost/shared/page.tsx',
   'app/(vaulthost)/vaulthost/website-builder/page.tsx',
+  'app/(vaulthost)/vaulthost/ci-cd/page.tsx',
   'app/(vaulthost)/vaulthost/email/page.tsx',
   'app/(vaulthost)/vaulthost/email-routing/page.tsx',
   'app/(vaulthost)/vaulthost/email/titan/page.tsx',
@@ -249,6 +250,33 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-articles.ts')).toMatch(/open-website-builder-after-credentials/);
     expect(read('app/(vaulthost)/vaulthost/addons/website-builder/page.tsx')).toMatch(/website-builder-starter/);
     expect(read('app/(vaulthost)/vaulthost/addons/website-builder/page.tsx')).toMatch(/builder plane/i);
+  });
+
+  it('describes CI/CD as Pages git inventory and staff deploy, not a live pipeline', () => {
+    const source = read('app/(vaulthost)/vaulthost/ci-cd/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/pages-starter/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/builder status/i);
+    expect(source).toMatch(/queued/i);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).not.toMatch(/60 Seconds/i);
+    expect(source).not.toMatch(/60s/);
+    expect(source).not.toMatch(/8\.2s/);
+    expect(source).not.toMatch(/Connect GitHub/i);
+    expect(source).not.toMatch(/GitHub Actions/i);
+    expect(source).not.toMatch(/Bitbucket/i);
+    expect(source).not.toMatch(/vh deploy/);
+    expect(source).not.toMatch(/preview URL instantly/i);
+    expect(source).not.toMatch(/zero downtime/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no CI\/CD catalog SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/ci-cd has no CI\/CD catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No pipeline SKU; Pages git inventory/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/store-pages-git-inventory/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/ci-cd/);
   });
 
   it('describes WordPress as a registry SKU with staff fulfillment, not a managed fleet', () => {

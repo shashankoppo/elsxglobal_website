@@ -666,7 +666,13 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     { keywords: ['team email hosting India', 'VaultHost email-business', 'business mailboxes INR GST'] }
   ),
   seoExisting('/vaulthost/monitoring', 'Monitoring', 'Metrics, logs, and traces.', 'platform'),
-  seoExisting('/vaulthost/ci-cd', 'CI/CD', 'Build and deploy pipelines.', 'platform'),
+  seoExisting(
+    '/vaulthost/ci-cd',
+    'CI/CD — no pipeline SKU; Pages git inventory and staff deploy',
+    'VaultHost has no CI/CD catalog SKU and no live pipeline fleet. Pages inventory stores a git remote. A deploy request is a queued row. Builder status is a probe. Live apps use a paid server after credentials, or a quoted DevOps retainer.',
+    'platform',
+    { keywords: ['VaultHost CI/CD', 'Pages git inventory', 'no pipeline SKU', 'staff deploy'] }
+  ),
   seoExisting(
     '/vaulthost/website-builder',
     'Website Builder Starter — catalog SKU, INR+GST checkout',

@@ -200,6 +200,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'store-pages-git-inventory',
+    title: 'Store Pages git inventory. There is no CI/CD SKU',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no CI/CD catalog SKU. Buy pages-starter, store a git remote on the Pages desk, and read builder status. A deploy request is a queued row, not a live pipeline.',
+    tags: ['CI/CD', 'VaultPages', 'Git inventory', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'open-website-builder-after-credentials',
     title: 'Open the website builder service you purchased',
     category: 'getting-started',

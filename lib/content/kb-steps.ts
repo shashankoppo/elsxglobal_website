@@ -200,6 +200,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'store-pages-git-inventory',
+    problem: 'A public CI/CD page used to promise a live pipeline. The shipped path is Pages inventory, a queued deploy request, and staff or SSH deploy.',
+    steps: [
+      'Confirm there is no CI/CD plan id in the registry. Do not check out a pipeline SKU that is not published.',
+      'If you need git-backed project records, buy plan id pages-starter at /vaulthost/checkout/?plan=pages-starter. Checkout is INR plus GST.',
+      'Open /portal/cloud/pages and save a project name, HTTPS git remote, branch, build command, and optional hostname.',
+      'Read builder status on the desk. A probe is not a live builder fleet. Empty hostname stays empty. Preview URLs are not invented.',
+      'A deploy request writes a queued row. No builder attached means no build ran and no preview URL was issued.',
+      'If the app must run today, use a paid server after staff credentials. SSH from the service desk, or Portal Deploy for a catalog stack.',
+      'Staff pipeline ownership is retainer-devops or a sales quote. It is not a self-serve CI/CD desk.',
+    ],
+  },
+  {
     slug: 'open-website-builder-after-credentials',
     problem: 'A paid website-builder SKU is a hosting service. The published site waits for staff provision until the builder plane is GA.',
     steps: [

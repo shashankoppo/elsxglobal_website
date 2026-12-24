@@ -125,6 +125,9 @@ describe('audit fix pass — authz, entitlements, tax, SKUs', () => {
     const compose = read('docker-compose.yml');
     expect(compose).toMatch(/POSTGRES_PASSWORD:\?/);
     expect(compose).toMatch(/JWT_SECRET:\?/);
+    expect(compose).toMatch(/SERVICE_KEY:-\$\{SERVICE_ROLE_KEY/);
+    expect(compose).toMatch(/NEXT_PUBLIC_RAZORPAY_KEY_ID:-\$\{RAZORPAY_KEY_ID:-\}/);
+    expect(compose).not.toMatch(/rzp_test_placeholder/);
     expect(compose).not.toMatch(/eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9/);
     expect(read('scripts/migrate.mjs')).toMatch(/SKIP_MIGRATIONS=true is refused/);
     expect(read('middleware.ts')).toMatch(/\/api\/checkout/);

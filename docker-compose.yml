@@ -163,8 +163,8 @@ services:
       rest:
         condition: service_started
     environment:
-      ANON_KEY: ${ANON_KEY:?ANON_KEY is required}
-      SERVICE_KEY: ${SERVICE_KEY:?SERVICE_KEY is required}
+      ANON_KEY: ${ANON_KEY:-${NEXT_PUBLIC_SUPABASE_ANON_KEY:?ANON_KEY or NEXT_PUBLIC_SUPABASE_ANON_KEY is required}}
+      SERVICE_KEY: ${SERVICE_KEY:-${SERVICE_ROLE_KEY:-${SUPABASE_SERVICE_ROLE_KEY:?SERVICE_KEY, SERVICE_ROLE_KEY, or SUPABASE_SERVICE_ROLE_KEY is required}}}
       POSTGREST_URL: http://rest:3000
       PGRST_JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/postgres
@@ -228,8 +228,8 @@ services:
       DEFAULT_ORGANIZATION_NAME: "ELSxGlobal"
       DEFAULT_PROJECT_NAME: "VaultHost"
       SUPABASE_URL: http://api-gw:8000
-      SUPABASE_ANON_KEY: ${ANON_KEY:?ANON_KEY is required}
-      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY:?SERVICE_ROLE_KEY is required}
+      SUPABASE_ANON_KEY: ${ANON_KEY:-${NEXT_PUBLIC_SUPABASE_ANON_KEY:?ANON_KEY or NEXT_PUBLIC_SUPABASE_ANON_KEY is required}}
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY:-${SUPABASE_SERVICE_ROLE_KEY:?SERVICE_ROLE_KEY or SUPABASE_SERVICE_ROLE_KEY is required}}
       AUTH_JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
     expose:
       - "3000"
@@ -283,8 +283,9 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-http://api-gw:8000}
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?NEXT_PUBLIC_SUPABASE_ANON_KEY is required}
-        NEXT_PUBLIC_RAZORPAY_KEY_ID: ${NEXT_PUBLIC_RAZORPAY_KEY_ID:?NEXT_PUBLIC_RAZORPAY_KEY_ID is required}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-${ANON_KEY:?NEXT_PUBLIC_SUPABASE_ANON_KEY or ANON_KEY is required}}
+        # Public key. Live checkout reads key_id from payment_settings; Coolify may omit this env.
+        NEXT_PUBLIC_RAZORPAY_KEY_ID: ${NEXT_PUBLIC_RAZORPAY_KEY_ID:-${RAZORPAY_KEY_ID:-}}
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://www.elsxglobal.com}
     restart: unless-stopped
     expose:
@@ -302,10 +303,10 @@ services:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@db:5432/postgres
       # Browser build-arg (public HTTPS in prod). Server code must NOT use this for service clients.
       NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-http://api-gw:8000}
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?NEXT_PUBLIC_SUPABASE_ANON_KEY is required}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-${ANON_KEY:?NEXT_PUBLIC_SUPABASE_ANON_KEY or ANON_KEY is required}}
       # Internal Docker DNS for admin/API/service-role clients (never the public domain).
       SUPABASE_URL: http://api-gw:8000
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY is required}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-${SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY or SERVICE_ROLE_KEY is required}}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://www.elsxglobal.com}
       # Same SMTP as GoTrue — used for order/support/credential transactional mail.
       SMTP_HOST: ${SMTP_HOST:-}

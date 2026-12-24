@@ -2775,6 +2775,18 @@ export async function POST(request: Request) {
             data: (data || []).map((row: Record<string, unknown>) => staffSafeQueueRow(row)),
           });
         }
+        if (resource === 'cdn') {
+          const { CDN_STAFF_SELECT, staffSafeCdnRow } = await import('@/lib/admin/cdnDesk');
+          const { data, error } = await supabaseAdmin
+            .from('edge_cdn_policies')
+            .select(CDN_STAFF_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (error) return NextResponse.json({ data: [] });
+          return NextResponse.json({
+            data: (data || []).map((row: Record<string, unknown>) => staffSafeCdnRow(row)),
+          });
+        }
         const data = await resilientList(supabaseAdmin, table, 'created_at', false, 200);
         return NextResponse.json({ data: data || [] });
       } catch {
@@ -3929,6 +3941,101 @@ export async function POST(request: Request) {
           fleet: false,
           exactlyOnce: false,
         },
+      });
+    }
+
+    if (action === 'list-cdn-inventory') {
+      const { isUuid } = await import('@/lib/cdn/inventory');
+      const {
+        CDN_INVENTORY_LIMIT,
+        CDN_STAFF_SELECT,
+        mapAdminCdnPolicy,
+        ownerLookupId,
+        staffCdnBackendCopy,
+        summarizePolicies,
+      } = await import('@/lib/admin/cdnDesk');
+      const backend = staffCdnBackendCopy();
+      const policyId = typeof payload.policyId === 'string' ? payload.policyId.trim() : '';
+
+      if (policyId) {
+        if (!isUuid(policyId)) {
+          return err('INVALID_POLICY', 'CDN policy id is not valid.', { status: 400 });
+        }
+        const { data: row, error: rowError } = await supabaseAdmin
+          .from('edge_cdn_policies')
+          .select(CDN_STAFF_SELECT)
+          .eq('id', policyId)
+          .maybeSingle();
+        if (rowError) return err('CDN_INVENTORY_FAILED', 'CDN inventory could not be loaded.', { status: 503 });
+        if (!row) return err('NOT_FOUND', 'CDN policy not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(row as { user_id?: string; org_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+
+        return ok({
+          policy: mapAdminCdnPolicy(row as Record<string, unknown>, ownerEmail),
+          adapterTitle: backend.title,
+          adapterDetail: backend.detail,
+          adapter: {
+            configured: backend.configured,
+            reachable: backend.reachable,
+            fleet: false,
+            cacheHits: false,
+            popMap: false,
+          },
+          meters: backend.meters,
+          honesty: backend.honesty,
+        });
+      }
+
+      const { data: policyRows, error: policiesError } = await supabaseAdmin
+        .from('edge_cdn_policies')
+        .select(CDN_STAFF_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(CDN_INVENTORY_LIMIT);
+      if (policiesError) {
+        return err('CDN_INVENTORY_FAILED', 'CDN inventory could not be loaded.', { status: 503 });
+      }
+
+      const rows = policyRows || [];
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((item: { user_id?: string; org_id?: string }) => ownerLookupId(item)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const policies = rows.map((item: Record<string, unknown>) =>
+        mapAdminCdnPolicy(item, emails.get(ownerLookupId(item)) || ''),
+      );
+      return ok({
+        policies,
+        stats: summarizePolicies(policies),
+        adapterTitle: backend.title,
+        adapterDetail: backend.detail,
+        adapter: {
+          configured: backend.configured,
+          reachable: backend.reachable,
+          fleet: false,
+          cacheHits: false,
+          popMap: false,
+        },
+        meters: backend.meters,
+        honesty: backend.honesty,
       });
     }
 

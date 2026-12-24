@@ -63,7 +63,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         id: 'cdn',
         href: '/admin/cdn/',
         label: 'VaultCDN',
-        manages: 'CDN policy inventory — edge push later until connector live',
+        manages: 'Staff inventory of customer CDN policies, stored cache TTL, and adapter status without a live edge push',
       },
       {
         id: 'waf',

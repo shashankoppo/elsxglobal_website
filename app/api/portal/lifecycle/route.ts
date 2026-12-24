@@ -1,11 +1,16 @@
 import { NextResponse } from 'next/server';
-import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
 import { resolveAdminRoleFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import { JOURNEYS, positionsFromFacts } from '@/lib/lifecycle/journeys';
 import { loadLifecycleFacts } from '@/lib/lifecycle/load';
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Customer lifecycle uses getUser() and the user-scoped client.
+ * Each fact query is scoped to the signed-in user_id; RLS keeps rows on
+ * that account. Selects load status and journey fields only.
+ */
 export async function GET() {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
@@ -13,15 +18,12 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  let db: { from: (table: string) => any } = session;
-  try {
-    db = createServiceClient();
-  } catch {
-    db = session;
-  }
-
-  const facts = await loadLifecycleFacts(db, data.user.id, resolveAdminRoleFromAppMetadata(data.user));
-  const { data: events } = await db
+  const facts = await loadLifecycleFacts(
+    session,
+    data.user.id,
+    resolveAdminRoleFromAppMetadata(data.user)
+  );
+  const { data: events } = await session
     .from('account_lifecycle_events')
     .select('id, journey, stage, actor, note, created_at')
     .eq('user_id', data.user.id)

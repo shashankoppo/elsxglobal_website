@@ -266,6 +266,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'waf-policy-inventory',
+    title: 'VaultWAF stores detect or block policy. Live blocking is not published',
+    category: 'security',
+    categoryLabel: 'Edge Security',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Buy waf-starter, sign in, and store policy on /portal/cloud/waf. The desk keeps detect or block mode and owasp_core metadata. Adapter status stays later. Hits and blocked counts stay unpublished. Staff hours are retainers.',
+    tags: ['WAF', 'VaultWAF', 'Security', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'bot-management-waf-inventory',
     title: 'Bot Management maps to WAF policy inventory. There is no bot SKU',
     category: 'security',
@@ -660,14 +672,14 @@ export const KB_ARTICLES: KBArticle[] = [
   },
   {
     slug: 'waf-rules-wordpress-nextjs',
-    title: 'No managed WAF is deployed',
+    title: 'WordPress and Next.js sites do not get a live WAF from a saved policy',
     category: 'security',
     categoryLabel: 'Edge Security',
     readTime: '7 min',
     difficulty: 'Intermediate',
-    excerpt: 'A saved firewall row is an account record. It is not an edge ruleset.',
+    excerpt: 'A saved WAF policy is an account record on /portal/cloud/waf. It is not an edge ruleset. WordPress install from Portal Deploy does not add live blocking.',
     tags: ['WAF', 'Security', 'OWASP', 'WordPress'],
-    date: 'Nov 07, 2026',
+    date: 'Dec 24, 2026',
   },
   {
     slug: 'totp-step-up-auth',

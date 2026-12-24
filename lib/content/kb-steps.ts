@@ -279,6 +279,21 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'waf-policy-inventory',
+    problem:
+      'A public VaultWAF page used to be a short catalog stub. The shipped path is paid waf-starter policy inventory on a signed-in desk. Live blocking is not published.',
+    steps: [
+      'Confirm waf-starter is the WAF plan id in the registry. Do not check out a WAF SKU that is not published.',
+      'Buy waf-starter at checkout. Checkout is INR plus GST.',
+      'Sign in and open /portal/cloud/waf. Create a policy with detect or block mode, owasp_core metadata, and an optional hostname.',
+      'Read adapter status on the desk. Hits and blocked counts stay unpublished while the adapter is later.',
+      'Analytics, hits, attacks, push, deploy, and enforce actions on /api/cloud/waf report that a live WAF adapter is not attached.',
+      'Create, update, and delete go through Action Gateway. A confirmation does not attach live enforcement.',
+      'Staff can list stored policies on /admin/waf. That desk does not publish hits or blocked-attack counts.',
+      'If a paid service is under suspicious traffic, open Portal → Support with the service id. Staff hours are retainers.',
+    ],
+  },
+  {
     slug: 'bot-management-waf-inventory',
     problem: 'A public Bot Management page used to promise machine-learning detection, JavaScript challenges, CAPTCHA fallback, crawler allowlists, and invented bot pricing. The shipped path is WAF policy inventory, control-plane rate limits, and quoted staff retainers.',
     steps: [
@@ -674,8 +689,9 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     slug: 'waf-rules-wordpress-nextjs',
     problem: 'There is no managed OWASP ruleset deployed in front of sites.',
     steps: [
-      'Admin → Security can save a firewall record for the signed-in account.',
-      'That record is not a live edge firewall and hit counts are not published.',
+      'Buy waf-starter if you need a policy record. Checkout is INR plus GST.',
+      'Sign in and open /portal/cloud/waf. Store detect or block mode and owasp_core metadata. That record is not a live edge firewall.',
+      'Hit counts stay unpublished. Adapter status stays later until the connector is real.',
       'WordPress on a paid server is installed from Portal → Deploy when SSH credentials exist. The install does not add a WAF.',
       'If you need filtering on that server, open a support ticket with the service id.',
     ],

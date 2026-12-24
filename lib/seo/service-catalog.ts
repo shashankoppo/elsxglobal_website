@@ -129,24 +129,25 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     slug: 'waf',
     path: '/vaulthost/waf',
     group: 'network',
-    title: 'VaultWAF',
+    title: 'VaultWAF — detect or block policy inventory',
     description:
-      'VaultWAF stores detect or block policy on your VaultHost account. Live blocking, rule hits, and a managed WAF fleet are not published.',
-    keywords: ['VaultWAF', 'WAF policy India', 'firewall policy console', 'VaultHost security'],
+      'VaultWAF sells waf-starter policy inventory on a signed-in account. Detect or block mode and owasp_core metadata are stored. Live blocking, rule hits, and a managed WAF fleet are not published.',
+    keywords: ['VaultWAF', 'WAF policy India', 'firewall policy console', 'VaultHost security', 'waf-starter'],
     eyebrow: 'VaultWAF',
     headline: 'Firewall policy inventory for your VaultHost account',
     intro:
-      'Define detect or block intent for domains on your account. Policy lives in the portal. Stored rules are not live enforcement.',
+      'Buy waf-starter, sign in, and store detect or block intent on /portal/cloud/waf. Stored rules are not live enforcement. Adapter status stays later until the connector is real.',
     maturity: 'beta',
-    honesty: 'The WAF desk is account policy inventory. Live rule hits and blocked-attack counts are not published. Security wording stays ISO 27001-aligned.',
+    honesty:
+      'The WAF desk is account policy inventory. Live rule hits and blocked-attack counts are not published. Security wording stays ISO 27001-aligned.',
     features: [
       { title: 'Detect or block intent', body: 'Record whether a rule should watch or stop traffic. Saving a rule does not attach a live WAF.' },
-      { title: 'Account inventory', body: 'Every policy stays attached to the signed-in VaultHost account.' },
-      { title: 'Same control plane', body: 'Keep WAF policy next to CDN policy and DNS on the account.' },
+      { title: 'Account inventory', body: 'Every policy stays attached to the signed-in VaultHost account. Hits and blocked counts stay unpublished.' },
+      { title: 'Paid waf-starter SKU', body: 'Checkout is INR plus GST. The plan registry publishes one WAF plan. Staff hours are retainers.' },
     ],
     steps: [
-      { name: 'Start a WAF plan', text: 'Checkout WAF Starter and confirm the beta scope.' },
-      { name: 'Write policy', text: 'Create detect or block rules in the portal.' },
+      { name: 'Start a WAF plan', text: 'Checkout waf-starter. GST is extra.' },
+      { name: 'Write policy', text: 'Create detect or block policy on /portal/cloud/waf after sign-in.' },
       { name: 'Read adapter status', text: 'The desk reports when no live WAF adapter is attached.' },
     ],
     faqs: [
@@ -154,12 +155,15 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
         question: 'Is VaultWAF a global scrubbing network?',
         answer: 'No. VaultWAF on this site is policy inventory. Live enforcement is not published.',
       },
+      {
+        question: 'Which WAF plan can I buy?',
+        answer: 'The plan registry publishes waf-starter. Prices are INR plus GST. There is no free WAF tier.',
+      },
     ],
     primaryCta: { href: '/vaulthost/checkout/?plan=waf-starter', label: 'Start with WAF Starter' },
-    secondaryCta: { href: '/vaulthost/security/', label: 'Security overview' },
-    related: ['/vaulthost/cdn', '/vaulthost/security', '/vaulthost/zero-trust'],
+    secondaryCta: { href: '/portal/cloud/waf/', label: 'Open the WAF desk' },
+    related: ['/vaulthost/cdn', '/vaulthost/security', '/vaulthost/zero-trust', '/vaulthost/ddos'],
     planId: 'waf-starter',
-    catalogPage: true,
   }),
   landing({
     slug: 'onion',

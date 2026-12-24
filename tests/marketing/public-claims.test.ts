@@ -467,6 +467,39 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/images/);
   });
 
+  it('describes VaultWAF as registry policy inventory, not a live WAF fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/waf/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/waf-starter/);
+    expect(source).toMatch(/retainer-support-starter/);
+    expect(source).toMatch(/retainer-support-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/cloud\/waf/);
+    expect(source).toMatch(/\/api\/cloud\/waf/);
+    expect(source).toMatch(/\/admin\/waf/);
+    expect(source).toMatch(/MAX_POLICY_ROWS/);
+    expect(source).toMatch(/owasp_core/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/policy inventory/i);
+    expect(source).toMatch(/adapter status later|Adapter later/i);
+    expect(source).not.toMatch(/CatalogPage/);
+    expect(source).not.toMatch(/99\.7%/);
+    expect(source).not.toMatch(/₹1,999/);
+    expect(source).not.toMatch(/₹0/);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/managed WAF fleet is live/i);
+    expect(read('app/(vaulthost)/vaulthost/waf/layout.tsx')).toMatch(/path="\/vaulthost\/waf"|path: '\/vaulthost\/waf'|metadataForServicePath\('\/vaulthost\/waf'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultWAF — detect or block policy inventory/);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/waf sells waf-starter/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/waf-policy-inventory/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/waf-policy-inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Detect or block policy inventory/);
+  });
+
   it('describes Bot Management as WAF policy inventory, not a live bot fleet', () => {
     const source = read('app/(vaulthost)/vaulthost/bot-management/page.tsx');
     expect(source).toMatch(/plan registry/i);

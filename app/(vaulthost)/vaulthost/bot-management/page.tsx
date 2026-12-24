@@ -15,6 +15,11 @@ import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import { listOffices } from '@/lib/locations/registry';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 import { MAX_POLICY_ROWS } from '@/lib/waf/inventory';
 
 const WAF_STARTER = getPlan('waf-starter');
@@ -127,8 +132,8 @@ const FAQS = [
   {
     question: 'How is the adjacent WAF plan billed?',
     answer: WAF_STARTER
-      ? `${WAF_STARTER.name} (${WAF_STARTER.id}) is ${paiseToRupees(WAF_STARTER.price_monthly_paise)} per month. GST is extra at checkout. That SKU sells WAF policy inventory. It is not a Bot Management product.`
-      : 'WAF prices come from the plan registry. GST extra. They are not a Bot Management SKU.',
+      ? `${WAF_STARTER.name} (${WAF_STARTER.id}) is ${paiseToRupees(WAF_STARTER.price_monthly_paise)} per month. ${CATALOG_TAX_NOTE} That SKU sells WAF policy inventory. It is not a Bot Management product.`
+      : `WAF prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}. They are not a Bot Management SKU.`,
   },
   {
     question: 'Is there a published bot-detection SLA on this page?',
@@ -189,7 +194,7 @@ export default function VaultBotManagementPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -253,7 +258,7 @@ export default function VaultBotManagementPage() {
               <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
               <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
                 <li>Confirm there is no Bot Management plan id. Do not check out a bot SKU that is not published.</li>
-                <li>If you need to store firewall intent, buy the WAF plan in INR and open the WAF desk after sign-in.</li>
+                <li>If you need to store firewall intent, buy the WAF plan in INR. {CATALOG_TAX_CARD_NOTE}. Open the WAF desk after sign-in.</li>
                 <li>Create a policy with detect or block mode and optional hostname. Read adapter status on the desk.</li>
                 <li>Do not treat a saved policy as live bot blocking, a crawler allowlist, or a challenge page.</li>
                 <li>If a paid service is slow or unreachable, open portal support with the service id.</li>
@@ -290,7 +295,7 @@ export default function VaultBotManagementPage() {
               Adjacent catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs are not a
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} These SKUs are not a
               Bot Management product. They sell WAF policy inventory or staff hours.
             </p>
           </ScrollReveal>
@@ -309,7 +314,7 @@ export default function VaultBotManagementPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -359,7 +364,7 @@ export default function VaultBotManagementPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">

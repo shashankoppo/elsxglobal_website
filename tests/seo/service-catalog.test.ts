@@ -14,8 +14,11 @@ describe('service catalog SEO', () => {
     expect(getServiceLanding('/vaulthost/deal-room')?.title).toMatch(/Deal rooms/i);
     expect(getServiceLanding('/vaulthost/reseller')?.path).toBe('/vaulthost/reseller');
     expect(getServiceLanding('/sops')?.slug).toBe('sops');
+    expect(getServiceLanding('/sops')?.title).toMatch(/customer, partner, and staff runbooks/i);
     expect(getServiceLanding('/manuals')?.slug).toBe('manuals');
-    expect(listCatalogPages().length).toBeGreaterThanOrEqual(2);
+    expect(listCatalogPages().length).toBeGreaterThanOrEqual(1);
+    expect(listCatalogPages().some((page) => page.path === '/sops')).toBe(false);
+    expect(listCatalogPages().some((page) => page.path === '/manuals')).toBe(true);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/services')).toBe(false);
     expect(getServiceLanding('/vaulthost/services')?.title).toMatch(/shipped landings/i);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/onion')).toBe(false);

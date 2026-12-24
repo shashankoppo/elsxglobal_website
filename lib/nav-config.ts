@@ -146,7 +146,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'Reseller', href: '/vaulthost/reseller', desc: 'Staff-authorized office; list-price storefront', icon: Users },
         { label: 'Retainers', href: '/vaulthost/retainers', desc: 'Staff-hour SKUs; portal ledger', icon: Headphones },
         { label: 'Knowledge Base', href: '/vaulthost/kb', desc: 'Guides', icon: BookOpen },
-        { label: 'SOPs', href: '/sops', desc: 'Operating procedures', icon: FileText },
+        { label: 'SOPs', href: '/sops', desc: 'Customer, partner, and staff procedures', icon: FileText },
         { label: 'Manuals', href: '/manuals', desc: 'Product and API manuals', icon: BookOpen },
         { label: 'Data Centers', href: '/vaulthost/data-centers', desc: 'India GA checkout and labels', icon: MapPin },
         { label: 'Status', href: '/vaulthost/status', desc: 'Live probes', icon: Zap },

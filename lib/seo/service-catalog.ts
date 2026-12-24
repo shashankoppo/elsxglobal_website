@@ -1217,34 +1217,35 @@ export const KNOWLEDGE_HUBS: readonly ServiceLanding[] = [
     slug: 'sops',
     path: '/sops',
     group: 'knowledge',
-    title: 'Operating Procedures and SOPs',
+    title: 'Operating procedures — customer, partner, and staff runbooks',
     description:
-      'Public index of ELSxGlobal and VaultHost operating procedures for buying, onboarding, reseller work, and customer access.',
-    keywords: ['VaultHost SOP', 'hosting runbooks', 'reseller operating procedures', 'ELSxGlobal manuals'],
+      'Public index of shipped ELSxGlobal and VaultHost procedures. Customers pay, wait for credentials, and open tickets. Partners use authorized desks. Staff verify deploys, keep a nightly dump, and deliver credentials. Default fulfillment is staff-managed.',
+    keywords: ['VaultHost SOP', 'hosting runbooks', 'reseller operating procedures', 'ELSxGlobal operating procedures'],
     eyebrow: 'SOPs',
-    headline: 'Clear procedures for buying, onboarding, and running VaultHost',
+    headline: 'Shipped operating procedures, grouped. Each card names who runs the work.',
     intro:
-      'Read the operating procedures for buying, onboarding, reseller work, and customer access. Secrets and credentials never appear on this page.',
+      'This index lists customer, authorized-partner, and staff procedures that exist in the product and operator docs. Customer work is checkout and the portal. Secrets stay off this page.',
     maturity: 'ga',
+    honesty:
+      'This page indexes procedures. It does not restore a database or open a 24/7 operations floor. Default fulfillment is staff-managed until a node adapter is assigned.',
     features: [
-      { title: 'Customer steps', body: 'Each procedure tells you what you do in the portal and what our team handles.' },
-      { title: 'Partner steps', body: 'Reseller and fulfillment procedures stay written for the people who run them.' },
-      { title: 'No secrets', body: 'Passwords, keys, and internal hostnames stay off the public SOP index.' },
+      { title: 'Customer and partner steps', body: 'Checkout, credentials, DNS delegation, tickets, backup restore requests, retainer hours, and authorized reseller desks.' },
+      { title: 'Staff and operator steps', body: 'Deploy verification, health order, nightly dump, credential delivery, dual-control, and incident response stay with staff.' },
+      { title: 'No secrets', body: 'Passwords, keys, dump files, and internal hostnames stay off the public SOP index.' },
     ],
     steps: [
-      { name: 'Read the procedure', text: 'Open the guide that matches the work you are about to do.' },
-      { name: 'Use the portal', text: 'Complete your side from the signed-in account.' },
+      { name: 'Pick the card', text: 'Open the procedure that matches the work and confirm who runs it.' },
+      { name: 'Use the live path', text: 'Customers use checkout and the portal. Staff use operator and admin desks.' },
     ],
     faqs: [
       {
         question: 'Are SOPs a substitute for the portal?',
-        answer: 'No. SOPs explain the procedure. The portal is where the work happens.',
+        answer: 'No. This index names the procedure. Checkout, the portal, and staff desks are where the work happens.',
       },
     ],
-    primaryCta: { href: '/manuals/', label: 'Open manuals' },
+    primaryCta: { href: '/portal/sops/', label: 'Signed-in guides' },
     secondaryCta: { href: '/vaulthost/kb/', label: 'Knowledge base' },
     related: ['/manuals', '/docs', '/vaulthost/services'],
-    catalogPage: true,
   }),
   landing({
     slug: 'manuals',

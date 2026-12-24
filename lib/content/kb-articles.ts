@@ -314,6 +314,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'public-sops-operating-index',
+    title: 'The /sops index lists shipped customer, partner, and staff procedures',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Open /sops for procedures that exist in the product. Customers pay, wait for credentials, and open tickets. Partners use authorized desks. Staff verify deploys, keep a nightly dump, and deliver credentials. Default fulfillment is staff-managed.',
+    tags: ['SOP', 'Portal', 'Support', 'Operations'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'vaulthost-services-hub-shipped-landings',
     title: 'The /vaulthost/services hub groups shipped VaultHost landings',
     category: 'getting-started',

@@ -339,6 +339,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'public-sops-operating-index',
+    problem:
+      'A public /sops page used to be a catalog stub plus registry cards. The shipped path is a grouped index of customer, authorized-partner, and staff procedures. Secrets stay off the public page. Default fulfillment is staff-managed.',
+    steps: [
+      'Open /sops. Confirm cards are grouped as customer, authorized partner, and staff or operator.',
+      'Customers pay at checkout, wait until credentials appear on the signed-in service, delegate DNS at the registrar, and open Portal → Support with a service id.',
+      'backup-daily coverage and restore go through support. The nightly platform database dump is operator work, not that SKU.',
+      'Retainers sell staff hours. Remaining hours can appear on /portal/retainers. A 24/7 operations floor is not published.',
+      'Staff verify deploys, wait for the health chain, deliver credentials, and dual-control destructive actions. Signed-in guides also live at /portal/sops.',
+      'If a paid service fails to match its landing, open Portal → Support with the service id. Staff hours are retainers.',
+    ],
+  },
+  {
     slug: 'vaulthost-services-hub-shipped-landings',
     problem:
       'A public VaultHost services page used to be a catalog stub that listed every URL, including leftover wording. The shipped path is a grouped index of honesty landings. Prices come from the plan registry. Cloud desks are inventory until an adapter reports runtime.',

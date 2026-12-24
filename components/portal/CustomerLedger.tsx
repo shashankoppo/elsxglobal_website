@@ -15,6 +15,7 @@ import {
 } from '@/lib/billing/customerLedger';
 import { PLAN_REGISTRY } from '@/lib/platform/plan-registry';
 import { PayOrderButton } from '@/components/portal/PayOrderButton';
+import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
 
 type Row = Record<string, unknown>;
 
@@ -171,7 +172,7 @@ export function CustomerLedger() {
         <p className="text-sm text-text-muted-v4 mb-1">Portal → Billing</p>
         <h1 className="text-2xl sm:text-3xl font-bold text-text-primary-v4">Orders, invoices, and credit notes</h1>
         <p className="text-sm text-text-secondary-v4 mt-2 max-w-2xl">
-          These lists are the rows stored for your account, including unpaid and refunded ones. Tax is shown only when that row stored a tax amount.
+          These lists are the rows stored for your account, including unpaid and refunded ones. Tax follows the stored tax profile and amount. Missing tax is shown as unavailable.
         </p>
       </div>
 
@@ -242,7 +243,8 @@ export function CustomerLedger() {
             ) : (
               visibleOrders.map((order) => {
                 const status = rowStatus(order);
-                const tax = storedRupees(order.tax_amount);
+                const taxPresentation = presentInvoiceTax(order);
+                const tax = taxPresentation.taxKnown ? taxPresentation.taxAmount : null;
                 return (
                   <article key={String(order.id)} className="rounded-lg border border-hairline bg-ink p-4 space-y-2 min-w-0">
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
@@ -258,7 +260,11 @@ export function CustomerLedger() {
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-secondary-v4">
                       <Money value={storedRupees(order.total)} />
-                      {tax != null && <span>Tax stored: {formatInr(tax)}</span>}
+                      {tax != null ? (
+                        <span>{taxPresentation.taxLineLabel}: {formatInr(tax)}</span>
+                      ) : (
+                        <span>Tax unavailable</span>
+                      )}
                       <span>{typeof order.billing_cycle === 'string' ? order.billing_cycle : 'Cycle not stored'}</span>
                       <span>{formatWhen(order.created_at)}</span>
                     </div>
@@ -288,7 +294,9 @@ export function CustomerLedger() {
             ) : (
               visibleInvoices.map((invoice) => {
                 const status = rowStatus(invoice);
-                const tax = storedRupees(invoice.tax_amount);
+                const order = typeof invoice.order_id === 'string' ? ordersById.get(invoice.order_id) : undefined;
+                const taxPresentation = presentInvoiceTax(invoice, order);
+                const tax = taxPresentation.taxKnown ? taxPresentation.taxAmount : null;
                 return (
                   <article key={String(invoice.id)} className="rounded-lg border border-hairline bg-ink p-4 space-y-2 min-w-0">
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
@@ -306,7 +314,11 @@ export function CustomerLedger() {
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-secondary-v4">
                       <Money value={invoiceRupees(invoice)} />
-                      {tax != null && <span>Tax stored: {formatInr(tax)}</span>}
+                      {tax != null ? (
+                        <span>{taxPresentation.taxLineLabel}: {formatInr(tax)}</span>
+                      ) : (
+                        <span>Tax unavailable</span>
+                      )}
                       <span>{formatWhen(invoice.created_at)}</span>
                     </div>
                     <Link href={`/portal/invoice/${invoice.id}`} className="text-sm text-signal hover:underline">

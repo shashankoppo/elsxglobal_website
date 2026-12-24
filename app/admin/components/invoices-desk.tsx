@@ -41,6 +41,11 @@ function escapeHtml(value: unknown) {
     .replace(/>/g, '&gt;');
 }
 
+function invoiceTaxText(inv: Invoice) {
+  if (inv.tax_unavailable) return 'Tax unavailable';
+  return formatInvoiceInr(inv.display_tax ?? inv.tax_amount);
+}
+
 export function InvoicesDesk({
   invoices,
   summary,
@@ -199,8 +204,10 @@ export function InvoicesDesk({
         <tr><td>Plan</td><td>${escapeHtml(inv.plan_name || '—')}</td></tr>
         <tr><td>Order</td><td>${escapeHtml(inv.order_id || '—')}</td></tr>
         <tr><td>GSTIN</td><td>${escapeHtml(inv.buyer_gstin || '—')}</td></tr>
+        <tr><td>Country</td><td>${escapeHtml(inv.billing_country || '—')}</td></tr>
+        <tr><td>Tax profile</td><td>${escapeHtml(inv.tax_line_label || inv.tax_profile || 'Tax unavailable')}</td></tr>
         <tr><td>Amount</td><td>${escapeHtml(formatInvoiceInr(inv.display_amount ?? inv.amount))}</td></tr>
-        <tr><td>Tax</td><td>${escapeHtml(formatInvoiceInr(inv.display_tax ?? inv.tax_amount))}</td></tr>
+        <tr><td>Tax</td><td>${escapeHtml(invoiceTaxText(inv))}</td></tr>
         <tr><td>Total</td><td>${escapeHtml(formatInvoiceInr(inv.display_total ?? inv.total))}</td></tr>
         <tr><td>Status</td><td>${escapeHtml(inv.status)}</td></tr>
       </table>
@@ -228,7 +235,7 @@ export function InvoicesDesk({
         <div>
           <h1 className="text-xl font-semibold text-foreground">Billing &amp; Invoices</h1>
           <p className="text-[13px] text-muted-foreground mt-1">
-            Open any invoice or credit note, filter by customer or status, repair missing GST, and send a copy.
+            Open any invoice or credit note, filter by customer or status, copy stored tax when it is missing, and send a copy.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -321,8 +328,9 @@ export function InvoicesDesk({
                       <td className="px-3 py-2">{String(inv.plan_name || '—')}</td>
                       <td className="px-3 py-2 text-right">{formatInvoiceInr(inv.display_amount ?? inv.amount)}</td>
                       <td className="px-3 py-2 text-right">
-                        {formatInvoiceInr(inv.display_tax ?? inv.tax_amount)}
-                        {inv.tax_missing ? <span className="block text-[10px] text-amber-400">GST not recorded</span> : null}
+                        {invoiceTaxText(inv)}
+                        {inv.tax_line_label ? <span className="block text-[10px] text-muted-foreground">{String(inv.tax_line_label)}</span> : null}
+                        {inv.tax_missing ? <span className="block text-[10px] text-amber-400">Tax not recorded on invoice</span> : null}
                       </td>
                       <td className="px-3 py-2 text-right font-medium">{formatInvoiceInr(inv.display_total ?? inv.total)}</td>
                       <td className="px-3 py-2">
@@ -369,23 +377,30 @@ export function InvoicesDesk({
               <div><dt className="text-muted-foreground">Order</dt><dd className="font-mono text-[11px]">{String(open.order_id || '—')}</dd></div>
               <div><dt className="text-muted-foreground">GSTIN</dt><dd>{String(open.buyer_gstin || '—')}</dd></div>
               <div><dt className="text-muted-foreground">Amount</dt><dd>{formatInvoiceInr(open.display_amount ?? open.amount)}</dd></div>
-              <div><dt className="text-muted-foreground">Tax</dt><dd>{formatInvoiceInr(open.display_tax ?? open.tax_amount)}</dd></div>
+              <div><dt className="text-muted-foreground">Tax</dt><dd>{invoiceTaxText(open)}</dd></div>
+              <div><dt className="text-muted-foreground">Tax profile</dt><dd>{String(open.tax_line_label || open.tax_profile || 'Tax unavailable')}</dd></div>
               <div><dt className="text-muted-foreground">Total</dt><dd>{formatInvoiceInr(open.display_total ?? open.total)}</dd></div>
               <div><dt className="text-muted-foreground">Status</dt><dd className="uppercase">{String(open.status)}</dd></div>
               <div><dt className="text-muted-foreground">Payment</dt><dd>{String(open.payment_status || order?.payment_status || '—')}</dd></div>
               <div><dt className="text-muted-foreground">Country</dt><dd>{String(open.billing_country || '—')}</dd></div>
             </dl>
+            {open.invoice_note ? (
+              <p className="text-[12px] text-muted-foreground">{String(open.invoice_note)}</p>
+            ) : null}
             {open.tax_missing ? (
               <p className="text-[12px] text-amber-300">
-                GST is missing on this invoice. Repair copies tax from the order when present, otherwise reconstructs 18% GST and keeps the paid total unchanged.
+                Tax is missing on this invoice. Repair copies stored tax from the order, or the stored amount/total split. It does not invent 18% GST.
               </p>
+            ) : null}
+            {open.tax_unavailable ? (
+              <p className="text-[12px] text-amber-300">Tax unavailable. Stored tax amount and tax profile are missing.</p>
             ) : null}
             <div className="flex flex-wrap gap-2">
               <button type="button" className="rounded bg-muted px-3 py-1.5 text-[12px]" onClick={() => printInvoice(open)}>Print</button>
               <button type="button" className="rounded bg-muted px-3 py-1.5 text-[12px]" disabled={busyId === open.id} onClick={() => void sendCopy(String(open.id))}>Email customer</button>
               {open.gst_repairable ? (
                 <button type="button" className="rounded bg-signal text-black px-3 py-1.5 text-[12px] font-semibold" disabled={busyId === open.id} onClick={() => void repairTax(String(open.id))}>
-                  Repair GST
+                  Copy stored tax
                 </button>
               ) : null}
               {['unpaid', 'draft'].includes(invoiceSegment(open.status)) ? (
@@ -402,7 +417,7 @@ export function InvoicesDesk({
                 <p>Status: {String(order.status || '—')} · Payment: {String(order.payment_status || '—')}</p>
                 <p>Plan: {String(order.plan_name || order.plan_id || '—')}</p>
                 <p>Customer: {String(order.user_email || '—')}</p>
-                <p>Order total: {formatInvoiceInr(order.total)} · Tax: {formatInvoiceInr(order.tax_amount)}</p>
+                <p>Order total: {formatInvoiceInr(order.total)} · Tax: {formatInvoiceInr(order.tax_amount)} · Profile: {String(order.tax_profile || '—')}</p>
               </div>
             ) : null}
             {creditNotes.length ? (

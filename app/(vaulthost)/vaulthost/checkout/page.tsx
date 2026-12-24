@@ -5,7 +5,7 @@ import { CheckoutClient } from './checkout-client';
 
 export const metadata: Metadata = createMetadata({
   title: 'Checkout — Secure Hosting Order | VaultHost',
-  description: 'Securely complete your hosting order with UPI, bank transfer, or card payment. GST invoice included.',
+  description: 'Securely complete your hosting order with UPI, bank transfer, or card payment. Tax invoice follows the buyer billing country. Settlement stays INR.',
   keywords: ['hosting checkout India', 'buy hosting plan', 'secure hosting payment', 'UPI hosting payment', 'hosting order India'],
   canonical: 'https://elsxglobal.com/vaulthost/checkout/',
   breadcrumb: [

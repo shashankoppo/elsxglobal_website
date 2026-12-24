@@ -26,11 +26,9 @@ describe('admin invoice desk', () => {
     expect(row.gst_repairable).toBe(true);
   });
 
-  it('reconstructs inclusive GST when the invoice and order both omit tax', () => {
+  it('does not reconstruct 18% GST when the invoice and order both omit tax', () => {
     const gst = reconstructInvoiceGst({ amount: 2960, tax_amount: 0, total: 2960, currency: 'INR', billing_country: 'IN' });
-    expect(gst?.source).toBe('inclusive-18');
-    expect(gst?.total).toBe(2960);
-    expect(gst?.tax).toBeGreaterThan(400);
+    expect(gst).toBeNull();
   });
 
   it('does not flag credit notes as missing GST', () => {

@@ -657,7 +657,7 @@ export async function POST(request: Request) {
         : { data: null };
       const { reconstructInvoiceGst } = await import('@/lib/admin/invoiceDesk');
       const gst = reconstructInvoiceGst(invoice, order);
-      if (!gst) return NextResponse.json({ error: 'GST could not be reconstructed for this invoice' }, { status: 400 });
+      if (!gst) return NextResponse.json({ error: 'Stored tax is missing on this invoice and the linked order. Tax was not invented.' }, { status: 400 });
       const { error } = await supabaseAdmin
         .from('hosting_invoices')
         .update({ amount: gst.amount, tax_amount: gst.tax, total: gst.total, updated_at: new Date().toISOString() })

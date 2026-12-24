@@ -7,6 +7,7 @@ import { Logo } from '@/components/ui/logo';
 import { Download, ArrowLeft, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { CONTACT } from '@/lib/contact';
+import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
 
 export default function InvoicePage() {
   const params = useParams();
@@ -70,8 +71,8 @@ export default function InvoicePage() {
       ? Number(invoice.amount)
       : null;
   const discountAmount = order.discount_amount != null && order.discount_amount !== '' ? Number(order.discount_amount) : null;
-  const taxKnown = (invoice.tax_amount != null && invoice.tax_amount !== '') || (order.tax_amount != null && order.tax_amount !== '');
-  const taxAmount = taxKnown ? Number(invoice.tax_amount ?? order.tax_amount) : null;
+  const taxPresentation = presentInvoiceTax(invoice, order);
+  const taxAmount = taxPresentation.taxKnown ? taxPresentation.taxAmount : null;
   const totalAmount = invoice.total != null && invoice.total !== ''
     ? Number(invoice.total)
     : order.total != null && order.total !== ''
@@ -138,6 +139,12 @@ export default function InvoicePage() {
           {order.server_location && (
             <p className="text-gray-500 text-xs mt-1 uppercase">Region: {order.server_location}</p>
           )}
+          {taxPresentation.billingCountry && (
+            <p className="text-gray-500 text-xs mt-1">Billing country: {taxPresentation.billingCountry}</p>
+          )}
+          {taxPresentation.gstin && (
+            <p className="text-gray-500 text-xs mt-1">GSTIN: {taxPresentation.gstin}</p>
+          )}
         </div>
 
         {/* Line Items */}
@@ -186,11 +193,16 @@ export default function InvoicePage() {
                 <span className="font-mono">- {symbol}{discountAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
             )}
-            {taxAmount != null && Number.isFinite(taxAmount) && (
-              <div className="flex justify-between py-2 text-sm text-gray-500">
-                <span>Tax stored</span>
-                <span className="font-mono">{symbol}{taxAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-              </div>
+            <div className="flex justify-between py-2 text-sm text-gray-500">
+              <span>{taxPresentation.taxLineLabel}</span>
+              <span className="font-mono">
+                {taxAmount == null || !Number.isFinite(taxAmount)
+                  ? 'Tax unavailable'
+                  : `${symbol}${taxAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              </span>
+            </div>
+            {taxPresentation.invoiceNote && (
+              <p className="py-2 text-xs text-gray-400">{taxPresentation.invoiceNote}</p>
             )}
             <div className="flex justify-between py-3 border-t border-gray-200 text-lg font-semibold">
               <span>Total</span>

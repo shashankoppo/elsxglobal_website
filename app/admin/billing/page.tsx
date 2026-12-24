@@ -417,9 +417,7 @@ export default function AdminBillingPage() {
         cgst += taxInr / 2;
         sgst += taxInr / 2;
       } else if (totalInr > 0) {
-        const base = totalInr / 1.18;
-        taxable += base;
-        igst += totalInr - base;
+        taxable += totalInr;
       }
     }
     return { taxable, cgst, sgst, igst, count: liveInvoices.length };

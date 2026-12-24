@@ -125,7 +125,7 @@ const USAGE_FACTS = [
   {
     title: 'Usage is not server telemetry',
     detail:
-      'GB-hours, tunnel-hours, and token counts are billing records. They are not CPU graphs, not request traces, and not a substitute for the status page. GST on the explorer is indicative until a usage invoice stores tax.',
+      'GB-hours, tunnel-hours, and token counts are billing records. They are not CPU graphs, not request traces, and not a substitute for the status page. Uninvoiced explorer tax is quoted from the stored buyer country until a usage invoice stores tax.',
   },
 ];
 

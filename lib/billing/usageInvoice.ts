@@ -54,7 +54,7 @@ type UsageRow = {
   billing_period_end: string;
 };
 
-type StoredBuyerTaxRow = {
+export type StoredBuyerTaxRow = {
   billing_country?: string | null;
   tax_profile?: string | null;
   buyer_gstin?: string | null;
@@ -108,6 +108,19 @@ function buyerTaxFromStoredRow(row: StoredBuyerTaxRow | null | undefined): Usage
 }
 
 /**
+ * Same pick order as the usage invoice writer: last order, then last invoice.
+ * Missing country/profile stays empty so quoteUsageInvoiceTax can apply the checkout default.
+ */
+export function resolveUsageInvoiceBuyerTax(
+  order: StoredBuyerTaxRow | null | undefined,
+  invoice: StoredBuyerTaxRow | null | undefined
+): UsageInvoiceBuyerTax {
+  const fromOrder = buyerTaxFromStoredRow(order);
+  if (fromOrder?.billingCountry || fromOrder?.taxProfile) return fromOrder;
+  return buyerTaxFromStoredRow(invoice) || {};
+}
+
+/**
  * Buyer tax lives on the last hosting_order, then the last hosting_invoice.
  * Account profile country is free text and is not a tax profile.
  */
@@ -123,8 +136,8 @@ export async function loadUsageInvoiceBuyerTax(
     .limit(1)
     .maybeSingle();
 
-  const fromOrder = buyerTaxFromStoredRow(order as StoredBuyerTaxRow | null);
-  if (fromOrder?.billingCountry || fromOrder?.taxProfile) return fromOrder;
+  const fromOrder = resolveUsageInvoiceBuyerTax(order as StoredBuyerTaxRow | null, null);
+  if (fromOrder.billingCountry || fromOrder.taxProfile) return fromOrder;
 
   const { data: invoice } = await admin
     .from('hosting_invoices')
@@ -134,7 +147,7 @@ export async function loadUsageInvoiceBuyerTax(
     .limit(1)
     .maybeSingle();
 
-  return buyerTaxFromStoredRow(invoice as StoredBuyerTaxRow | null) || {};
+  return resolveUsageInvoiceBuyerTax(null, invoice as StoredBuyerTaxRow | null);
 }
 
 /**

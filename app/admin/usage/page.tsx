@@ -105,7 +105,7 @@ export default function AdminUsagePage() {
     setMsg(
       `${j.dryRun ? 'Dry-run' : 'Committed'}: ${j.recordsInvoiced ?? 0} rows / ${j.users ?? 0} users / ${formatPaise(
         j.totalPaise || 0
-      )} ex-GST · invoices ${j.invoiceIds?.length ?? 0}. GST 18% is stored on the invoice. Does not charge Razorpay.`
+      )} ex-tax · invoices ${j.invoiceIds?.length ?? 0}. Tax is stored on the invoice from the buyer country / tax profile. Does not charge Razorpay.`
     );
     if (!dryRun) await load();
   }

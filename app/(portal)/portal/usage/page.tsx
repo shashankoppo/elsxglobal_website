@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
 import { CONTACT } from '@/lib/contact';
-import { formatDateTime, formatPaise } from '@/lib/i18n';
+import { formatDateTime, formatInr, formatPaise } from '@/lib/i18n';
 import { USAGE_PERIOD_DAYS, USAGE_PRODUCT_CATALOG } from '@/lib/usage/explorer';
 
 type ProductRow = {
@@ -43,10 +44,26 @@ type InvoiceLink = {
   id: string;
   invoice_number: string | null;
   status: string | null;
+  amount: number | null;
   total: number | null;
   tax_amount: number | null;
+  billing_country: string | null;
+  tax_profile: string | null;
+  buyer_gstin: string | null;
   created_at: string | null;
   usage_invoice: boolean;
+};
+
+type ExplorerTax = {
+  taxable_paise: number;
+  tax_paise: number | null;
+  tax_known: boolean;
+  tax_rate_percent: number | null;
+  source: string;
+  tax_line_label: string;
+  note: string;
+  billing_country: string | null;
+  tax_profile_id: string | null;
 };
 
 type Explorer = {
@@ -54,7 +71,7 @@ type Explorer = {
   total_paise: number;
   uninvoiced_paise: number;
   invoiced_paise: number;
-  gst: { taxable_paise: number; gst_paise: number; gst_rate_percent: number; total_with_gst_paise: number };
+  tax: ExplorerTax;
   products: ProductRow[];
   records: UsageRow[];
   record_count: number;
@@ -138,9 +155,12 @@ export default function PortalUsageExplorerPage() {
         metrics={
           data && !loading
             ? [
-                { label: 'Metered total (ex-GST)', value: formatPaise(data.total_paise) },
+                { label: 'Metered total (ex-tax)', value: formatPaise(data.total_paise) },
                 { label: 'Uninvoiced', value: formatPaise(data.uninvoiced_paise), tone: data.uninvoiced_paise ? 'warn' : 'default' },
-                { label: `GST ${data.gst.gst_rate_percent}% indicative`, value: formatPaise(data.gst.gst_paise) },
+                {
+                  label: data.tax.tax_line_label,
+                  value: data.tax.tax_known && data.tax.tax_paise != null ? formatPaise(data.tax.tax_paise) : 'Tax not yet stored',
+                },
                 { label: 'Records', value: data.record_count },
               ]
             : undefined
@@ -203,8 +223,7 @@ export default function PortalUsageExplorerPage() {
       {!loading && data ? (
         <>
           <p className="text-xs text-text-muted-v4">
-            Settlement is INR. Meter totals are ex-GST. GST {data.gst.gst_rate_percent}% is applied when staff
-            issue a usage invoice. Uninvoiced usage is not auto-charged.{' '}
+            {data.tax.note} Uninvoiced usage is not auto-charged.{' '}
             <Link href="/portal/billing" className="text-signal underline">
               Open invoices
             </Link>
@@ -358,21 +377,26 @@ export default function PortalUsageExplorerPage() {
                     </Link>
                   </p>
                 ) : (
-                  usageInvoices.map((inv) => (
-                    <article key={inv.id} className="rounded-lg border border-hairline p-3 text-sm flex flex-wrap justify-between gap-2">
-                      <div>
-                        <p className="font-medium">{inv.invoice_number || `Invoice ${inv.id.slice(0, 8)}`}</p>
-                        <p className="text-xs text-text-muted-v4">
-                          {inv.status || 'status not stored'}
-                          {inv.created_at ? ` · ${formatDateTime(inv.created_at)}` : ''}
-                          {inv.tax_amount != null ? ` · tax stored ${inv.tax_amount}` : ''}
-                        </p>
-                      </div>
-                      <Link href={`/portal/invoice/${inv.id}`} className="text-signal underline">
-                        Open invoice
-                      </Link>
-                    </article>
-                  ))
+                  usageInvoices.map((inv) => {
+                    const storedTax = presentInvoiceTax(inv);
+                    return (
+                      <article key={inv.id} className="rounded-lg border border-hairline p-3 text-sm flex flex-wrap justify-between gap-2">
+                        <div>
+                          <p className="font-medium">{inv.invoice_number || `Invoice ${inv.id.slice(0, 8)}`}</p>
+                          <p className="text-xs text-text-muted-v4">
+                            {inv.status || 'status not stored'}
+                            {inv.created_at ? ` · ${formatDateTime(inv.created_at)}` : ''}
+                            {storedTax.taxKnown && storedTax.taxAmount != null
+                              ? ` · ${storedTax.taxLineLabel} · tax stored ${formatInr(storedTax.taxAmount)}`
+                              : ' · tax not yet stored'}
+                          </p>
+                        </div>
+                        <Link href={`/portal/invoice/${inv.id}`} className="text-signal underline">
+                          Open invoice
+                        </Link>
+                      </article>
+                    );
+                  })
                 )}
                 {otherInvoices.length > 0 ? (
                   <p className="text-xs text-text-muted-v4">

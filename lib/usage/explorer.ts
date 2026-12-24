@@ -1,11 +1,11 @@
 /**
  * Usage / cost explorer — roll up stored usage_records only.
  * Never invents quantities, never paints unmetered products as ₹0 telemetry.
- * Amounts stay integer paise. GST 18% is indicative until a usage invoice stores tax.
+ * Amounts stay integer paise. Tax presentation lives in explorerTax.ts so this
+ * catalog stays safe for client desks.
  */
 
 import { METER_RATE_CARD, type MeterRateProduct } from '@/lib/orchestration/meterRates';
-import { GST_RATE, GST_RATE_PERCENT } from '@/lib/pricing/types';
 
 export const USAGE_PERIOD_DAYS = [7, 30, 90] as const;
 export const USAGE_ROW_LIMIT = 2000;
@@ -182,8 +182,12 @@ export type InvoiceLink = {
   id: string;
   invoice_number: string | null;
   status: string | null;
+  amount: number | null;
   total: number | null;
   tax_amount: number | null;
+  billing_country: string | null;
+  tax_profile: string | null;
+  buyer_gstin: string | null;
   created_at: string | null;
   payment_method: string | null;
   usage_invoice: boolean;
@@ -239,22 +243,6 @@ export function currentRateCard(): RateCardRow[] {
     unit_price_paise: METER_RATE_CARD[p.rateProduct as MeterRateProduct],
     coverage: p.coverage,
   }));
-}
-
-export function gstSplitPaise(taxablePaise: number): {
-  taxable_paise: number;
-  gst_paise: number;
-  gst_rate_percent: number;
-  total_with_gst_paise: number;
-} {
-  const taxable = Math.max(0, Math.round(taxablePaise));
-  const gst = Math.round(taxable * GST_RATE);
-  return {
-    taxable_paise: taxable,
-    gst_paise: gst,
-    gst_rate_percent: GST_RATE_PERCENT,
-    total_with_gst_paise: taxable + gst,
-  };
 }
 
 export function normalizeUsageRow(row: StoredUsageRow): ExplorerUsageRow | null {

@@ -4,16 +4,20 @@ export const dynamic = 'force-dynamic';
  * GET /api/portal/usage/explorer
  * Signed-in usage_records only (RLS). Totals are stored amount_paise.
  * Unmetered products are labeled; empty meters stay empty.
+ * Tax is quoted from the stored buyer country / profile, or read from usage invoices.
  */
 
 import { createUserScopedClient } from '@/lib/supabase/server';
 import { ok, err } from '@/lib/core/api-response';
 import {
+  resolveUsageInvoiceBuyerTax,
+  type StoredBuyerTaxRow,
+} from '@/lib/billing/usageInvoice';
+import {
   USAGE_ROW_LIMIT,
   clampUsageDays,
   currentRateCard,
   filterUsageRows,
-  gstSplitPaise,
   isUsageInvoice,
   normalizeUsageRow,
   rollupUsage,
@@ -23,6 +27,13 @@ import {
   USAGE_PRODUCT_CATALOG,
   type InvoiceLink,
 } from '@/lib/usage/explorer';
+import { presentUsageExplorerTax } from '@/lib/usage/explorerTax';
+
+function storedNumber(value: unknown): number | null {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
 
 export async function GET(request: Request) {
   const supabase = createUserScopedClient();
@@ -51,15 +62,26 @@ export async function GET(request: Request) {
 
     const invoiceQuery = supabase
       .from('hosting_invoices')
-      .select('id, invoice_number, status, total, tax_amount, created_at, payment_method, plan')
+      .select(
+        'id, invoice_number, status, amount, total, tax_amount, billing_country, tax_profile, buyer_gstin, created_at, payment_method, plan'
+      )
       .eq('user_id', auth.user.id)
       .order('created_at', { ascending: false })
       .limit(40);
 
-    const [{ data: rawRows, error: usageErr }, { data: rawInvoices, error: invoiceErr }] = await Promise.all([
-      usageQuery,
-      invoiceQuery,
-    ]);
+    const orderQuery = supabase
+      .from('hosting_orders')
+      .select('billing_country, tax_profile, buyer_gstin')
+      .eq('user_id', auth.user.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const [
+      { data: rawRows, error: usageErr },
+      { data: rawInvoices, error: invoiceErr },
+      { data: lastOrder },
+    ] = await Promise.all([usageQuery, invoiceQuery, orderQuery]);
 
     if (usageErr) {
       console.warn('[portal/usage/explorer] usage query failed');
@@ -71,7 +93,6 @@ export async function GET(request: Request) {
       .filter((row): row is NonNullable<typeof row> => Boolean(row));
     const rows = filterUsageRows(normalized, { product, search });
     const rolled = rollupUsage(rows);
-    const gst = gstSplitPaise(rolled.total_paise);
 
     const invoices: InvoiceLink[] = invoiceErr
       ? []
@@ -79,12 +100,28 @@ export async function GET(request: Request) {
           id: String(inv.id),
           invoice_number: typeof inv.invoice_number === 'string' ? inv.invoice_number : null,
           status: typeof inv.status === 'string' ? inv.status : null,
-          total: inv.total == null || inv.total === '' ? null : Number(inv.total),
-          tax_amount: inv.tax_amount == null || inv.tax_amount === '' ? null : Number(inv.tax_amount),
+          amount: storedNumber(inv.amount),
+          total: storedNumber(inv.total),
+          tax_amount: storedNumber(inv.tax_amount),
+          billing_country: typeof inv.billing_country === 'string' ? inv.billing_country : null,
+          tax_profile: typeof inv.tax_profile === 'string' ? inv.tax_profile : null,
+          buyer_gstin: typeof inv.buyer_gstin === 'string' ? inv.buyer_gstin : null,
           created_at: typeof inv.created_at === 'string' ? inv.created_at : null,
           payment_method: typeof inv.payment_method === 'string' ? inv.payment_method : null,
           usage_invoice: isUsageInvoice(inv),
         }));
+
+    const lastInvoiceTax = (rawInvoices || [])[0] as StoredBuyerTaxRow | undefined;
+    const buyer = resolveUsageInvoiceBuyerTax(
+      (lastOrder as StoredBuyerTaxRow | null) || null,
+      lastInvoiceTax || null
+    );
+    const tax = presentUsageExplorerTax({
+      uninvoicedPaise: rolled.uninvoiced_paise,
+      invoicedPaise: rolled.invoiced_paise,
+      buyer,
+      invoices,
+    });
 
     return ok({
       days,
@@ -94,7 +131,7 @@ export async function GET(request: Request) {
       total_paise: rolled.total_paise,
       uninvoiced_paise: rolled.uninvoiced_paise,
       invoiced_paise: rolled.invoiced_paise,
-      gst,
+      tax,
       products: rolled.products,
       records: rows,
       record_count: rolled.record_count,

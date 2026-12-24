@@ -222,6 +222,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'ai-ops-is-gateway-and-dual-control',
+    title: 'AI ops is the Gateway desk and dual-control. There is no ops SKU',
+    category: 'ai-gateway',
+    categoryLabel: 'AI Gateway',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'VaultHost has no AI ops catalog SKU and no predictive scaler. Buy an AI Gateway plan for completions. Irreversible mutations use Action Gateway dual-control. Hands-on ops is a quoted retainer.',
+    tags: ['AI Ops', 'AI Gateway', 'Action Gateway', 'Retainers'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'open-website-builder-after-credentials',
     title: 'Open the website builder service you purchased',
     category: 'getting-started',

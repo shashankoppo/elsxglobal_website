@@ -635,7 +635,62 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
     'ai',
     { keywords: ['VaultHost AI Pipelines', 'no pipeline SKU', 'AI Gateway keys', 'AI Gateway probe'] }
   ),
-  seoExisting('/vaulthost/ai-ops', 'AI Ops', 'AI operations on the VaultHost control plane.', 'ai'),
+  landing({
+    slug: 'vaulthost-ai-ops',
+    path: '/vaulthost/ai-ops',
+    group: 'ai',
+    title: 'AI Ops — no ops SKU; AI Gateway, dual-control, and retainers',
+    description:
+      'VaultHost has no AI ops catalog SKU and no signed-in ops desk. Paid AI Gateway plans sell account keys, a live adapter probe, and a playground that stays closed until the probe succeeds. Irreversible mutations use Action Gateway dual-control. Hands-on ops is a quoted retainer.',
+    keywords: ['VaultHost AI Ops', 'no AI ops SKU', 'AI Gateway keys', 'Action Gateway dual-control'],
+    eyebrow: 'VaultAI',
+    headline: 'No native AI operations product. Gateway completions and dual-control for irreversible ops.',
+    intro:
+      'Buy an AI Gateway plan for completions. Irreversible staff operations need Action Gateway dual-control. Capacity and incident work is a quoted retainer. A predictive scaler and a live GPU ops fleet are not published.',
+    maturity: 'beta',
+    honesty:
+      'There is no AI ops plan id, no 15-minute forecast loop, and no unsupervised autopilot. Completions still need a successful gateway probe.',
+    features: [
+      {
+        title: 'No AI ops SKU',
+        body: 'The plan registry has no AI ops category. Checkout rejects ids that are not published.',
+      },
+      {
+        title: 'AI Gateway desk',
+        body: 'Paid AI Gateway plans sell account keys, a live probe, and a playground that stays closed until that probe succeeds.',
+      },
+      {
+        title: 'Action Gateway dual-control',
+        body: 'Critical mutations need two separate staff approvals. An assistant proposal does not execute a delete on its own.',
+      },
+    ],
+    steps: [
+      { name: 'Confirm there is no ops SKU', text: 'Do not check out an AI ops plan id that is not in the registry.' },
+      { name: 'Buy an AI Gateway plan', text: 'Starter and Pro live in the plan registry and bill in INR plus GST.' },
+      { name: 'Use dual-control and retainers', text: 'Irreversible ops stay on the Action Gateway. Hands-on work is a quoted retainer.' },
+    ],
+    faqs: [
+      {
+        question: 'Is there a VaultHost AI Ops SKU?',
+        answer:
+          'No. The plan registry has no AI ops category. The paid AI path is the AI Gateway desk. Hands-on ops is a support or DevOps retainer.',
+      },
+      {
+        question: 'Does VaultHost ship native AI operations or auto-scaling?',
+        answer:
+          'No. This landing does not publish a predictive scaler, an anomaly product, or an unsupervised autopilot. Completions use the AI Gateway after a live probe.',
+      },
+      {
+        question: 'Can an AI agent mutate infrastructure without a human?',
+        answer:
+          'No. Irreversible operations use Action Gateway dual-control. Critical deletes need two distinct staff approvals.',
+      },
+    ],
+    primaryCta: { href: '/portal/cloud/ai/', label: 'Open the AI desk' },
+    secondaryCta: { href: '/vaulthost/ai-gateway/', label: 'AI Gateway landing' },
+    related: ['/vaulthost/ai-gateway', '/vaulthost/retainers', '/vaulthost/kb'],
+    planId: 'ai-gateway-starter',
+  }),
   seoExisting('/vaulthost/vaultanalytics', 'VaultAnalytics', 'First-party product analytics on VaultHost.', 'platform'),
   seoExisting('/vaulthost/analytics', 'Analytics', 'Analytics product overview.', 'platform'),
   seoExisting('/vaulthost/vaultgit', 'VaultGit', 'Self-hosted Git, review, and Actions on VaultHost.', 'platform'),

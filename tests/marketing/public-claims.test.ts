@@ -39,6 +39,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/website-builder/page.tsx',
   'app/(vaulthost)/vaulthost/ci-cd/page.tsx',
   'app/(vaulthost)/vaulthost/ai-pipelines/page.tsx',
+  'app/(vaulthost)/vaulthost/ai-ops/page.tsx',
   'app/(vaulthost)/vaulthost/email/page.tsx',
   'app/(vaulthost)/vaulthost/email-routing/page.tsx',
   'app/(vaulthost)/vaulthost/email/titan/page.tsx',
@@ -307,6 +308,36 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/nav-config.ts')).toMatch(/No pipeline SKU; AI Gateway desk/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/open-ai-gateway-desk/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/ai-pipelines/);
+  });
+
+  it('describes AI ops as Gateway keys, dual-control, and retainers, not a native ops fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/ai-ops/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/ai-gateway-starter/);
+    expect(source).toMatch(/ai-gateway-pro/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/probe/i);
+    expect(source).toMatch(/dual-control/i);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/AI_PUBLIC_CHAT_PATH/);
+    expect(source).not.toMatch(/AI-Operated/i);
+    expect(source).not.toMatch(/15 Minutes Ahead/i);
+    expect(source).not.toMatch(/Save 34%/i);
+    expect(source).not.toMatch(/0ms of performance/i);
+    expect(source).not.toMatch(/first cloud platform with native AI/i);
+    expect(source).not.toMatch(/Enable AIOps/i);
+    expect(source).not.toMatch(/D1 query/i);
+    expect(source).not.toMatch(/R2 storage/i);
+    expect(source).not.toMatch(/AWS/i);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/no AI ops catalog SKU/i);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/ai-ops has no AI ops catalog SKU/i);
+    expect(read('lib/nav-config.ts')).toMatch(/No ops SKU; Gateway and dual-control/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/ai-ops-is-gateway-and-dual-control/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/ai-ops/);
   });
 
   it('describes WordPress as a registry SKU with staff fulfillment, not a managed fleet', () => {

@@ -225,6 +225,18 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'ai-ops-is-gateway-and-dual-control',
+    problem: 'A public AI Ops page used to promise predictive scaling and a native ops fleet. The shipped path is the AI Gateway desk, Action Gateway dual-control, and quoted staff retainers.',
+    steps: [
+      'Confirm there is no AI ops plan id in the registry. Do not check out an ops SKU that is not published.',
+      'If you need completions, buy plan id ai-gateway-starter or ai-gateway-pro at checkout. Checkout is INR plus GST. Both SKUs are beta.',
+      'Open /portal/cloud/ai and mint a key. Store the secret immediately. Later lists show a prefix only.',
+      'Read the live probe. Unconfigured, unreachable, and rejected states keep completions closed. The optional gateway URL may be unset.',
+      'Treat irreversible mutations as Action Gateway work. Medium-risk steps need an admin approval. Critical steps need two distinct staff approvals.',
+      'If you need capacity review, incident follow-up, or a change window, ask sales about retainer-support-starter, retainer-support-pro, or retainer-devops. A retainer does not open an AI ops desk or an auto-scale loop.',
+    ],
+  },
+  {
     slug: 'open-website-builder-after-credentials',
     problem: 'A paid website-builder SKU is a hosting service. The published site waits for staff provision until the builder plane is GA.',
     steps: [

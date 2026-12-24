@@ -116,7 +116,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'AI Gateway', href: '/vaulthost/ai-gateway', desc: 'Multi-model API gateway', icon: Brain },
         { label: 'AI Inference', href: '/vaulthost/inference', desc: 'Completions after a live probe', icon: Cpu },
         { label: 'AI Pipelines', href: '/vaulthost/ai-pipelines', desc: 'No pipeline SKU; AI Gateway desk', icon: Bot },
-        { label: 'AI Ops', href: '/vaulthost/ai-ops', desc: 'Auto-scaling infra', icon: Zap },
+        { label: 'AI Ops', href: '/vaulthost/ai-ops', desc: 'No ops SKU; Gateway and dual-control', icon: Zap },
       ],
     },
     {

@@ -24,8 +24,8 @@ const services = [
   },
   {
     icon: <ShieldCheck className="w-6 h-6 text-signal" />,
-    title: 'Security & Compliance',
-    description: 'DevSecOps implementation ensuring robust infrastructure security and regulatory compliance.',
+    title: 'Security desks',
+    description: 'WAF policy inventory, session MFA, org IAM, and incident tickets. No 24/7 SOC SKU. Staff hours are retainers.',
   }
 ];
 

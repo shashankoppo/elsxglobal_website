@@ -332,6 +332,17 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'cybersecurity-policy-tickets',
+    title: 'Cybersecurity landing maps to WAF policy and incident tickets. There is no 24/7 SOC SKU',
+    category: 'security',
+    categoryLabel: 'Security',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt: 'The ELSxGlobal services landing at /services/cloud-devops/cybersecurity has no pentest catalog SKU and no 24/7 SOC. Buy waf-starter, store detect or block policy on /portal/cloud/waf, and read adapter status on the desk. Portal access uses session MFA and organization roles. Incidents go to Portal Support. Staff hours are retainers. A contact lead is not a SOC alert.',
+    tags: ['Cybersecurity', 'WAF', 'Support', 'INR GST'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'vaultbase-no-baas-sku',
     title: 'VaultBase maps to managed-db inventory. There is no VaultBase SKU',
     category: 'storage',

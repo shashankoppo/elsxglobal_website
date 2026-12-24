@@ -360,6 +360,19 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'cybersecurity-policy-tickets',
+    problem: 'A public cybersecurity page at /services/cloud-devops/cybersecurity used to promise pentests, third-party cloud audits, compliance packets, and a 24/7 SOC. The shipped path is WAF policy inventory, session MFA, org IAM, incident tickets, and a contact or retainer conversation.',
+    steps: [
+      'Confirm there is no pentest or SOC plan id in the registry. Do not check out a security SKU that is not published.',
+      'Buy waf-starter if you need policy records. Checkout is INR plus GST. Then sign in and open /portal/cloud/waf.',
+      'Create a policy name. Store detect or block mode and owasp_core metadata. Read adapter status on the desk. Saving a policy does not attach live blocking.',
+      'Enroll optional authenticator TOTP on /portal/profile. Organization membership is at /portal/organization. Those roles never grant staff admin.',
+      'If a paid service has an incident, open Portal → Support with the service id, what you observed, and when it started. A ticket is not a 24/7 SOC alert.',
+      'Staff hours are retainer-support-starter, retainer-support-pro, retainer-devops, or a sales quote. A retainer does not staff a 24/7 SOC or start a pentest.',
+      'Use the contact page or POST /api/portal/contact for a public lead. A lead is not a SOC alert and not a pentest job.',
+    ],
+  },
+  {
     slug: 'vaultbase-no-baas-sku',
     problem: 'A public VaultBase page used to promise a complete customer backend: Postgres, auth, realtime, storage, functions, invented prices, and a free developer pack. The shipped path is managed-database inventory.',
     steps: [

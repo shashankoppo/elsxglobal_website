@@ -49,7 +49,7 @@ export const ENTERPRISE_MENU: NavMenu = {
         { label: 'Cloud Infrastructure', href: '/cloud', desc: 'AWS, Azure, GCP', icon: Cloud },
         { label: 'Kubernetes', href: '/services/cloud-devops/kubernetes', desc: 'Namespace inventory; no live cluster', icon: Boxes },
         { label: 'Cloud Migration', href: '/services/cloud-devops/migration', desc: 'No migration SKU; host then staff conversation', icon: RefreshCw },
-        { label: 'Pen Testing', href: '/services/cloud-devops/cybersecurity', desc: 'Security audits', icon: ShieldCheck },
+        { label: 'Cybersecurity', href: '/services/cloud-devops/cybersecurity', desc: 'WAF policy and tickets; no 24/7 SOC', icon: ShieldCheck },
       ],
     },
     {

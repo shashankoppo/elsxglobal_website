@@ -1019,12 +1019,12 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/services/cloud-devops/cybersecurity',
-    'Cybersecurity and penetration testing',
-    'Vulnerability assessment, penetration testing, and security engineering. A staffed SOC is scoped in the contract when you need it.',
+    'Cybersecurity landing — WAF policy and incident tickets; no 24/7 SOC',
+    'ELSxGlobal has no pentest catalog SKU and no 24/7 SOC. VaultWAF sells detect or block policy inventory on waf-starter. Adapter status stays later. Portal access uses a verified session, optional authenticator TOTP, and organization roles. Incidents go to Portal Support. Staff hours are retainers. A contact lead is not a SOC alert.',
     'enterprise',
     {
-      keywords: ['penetration testing India', 'vulnerability assessment', 'cybersecurity consulting'],
-      related: ['/services', '/vaulthost/security', '/sops'],
+      keywords: ['cybersecurity desks India', 'WAF policy inventory', 'incident tickets', 'no 24/7 SOC'],
+      related: ['/services', '/cloud', '/vaulthost/waf', '/vaulthost/zero-trust', '/vaulthost/pricing'],
     }
   ),
   seoExisting(

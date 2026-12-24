@@ -777,6 +777,52 @@ describe('public VaultHost marketing claims', () => {
     ).not.toMatch(/\bEKS\b/);
   });
 
+  it('describes the ELSxGlobal services cybersecurity landing as WAF policy and tickets, not a 24/7 SOC', () => {
+    const source = read('app/(marketing)/services/cloud-devops/cybersecurity/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/waf-starter/);
+    expect(source).toMatch(/onion-hosting-starter/);
+    expect(source).toMatch(/retainer-devops/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/getActivePlans/);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/api\/portal\/contact/);
+    expect(source).toMatch(/\/portal\/cloud\/waf/);
+    expect(source).toMatch(/\/api\/cloud\/waf/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listGaDeployRegions/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/no 24\/7 SOC|No 24\/7 SOC/i);
+    expect(source).toMatch(/policy inventory/i);
+    expect(source).toMatch(/ISO 27001-aligned/);
+    expect(source).not.toMatch(/24\/7 SOC, we safeguard/i);
+    expect(source).not.toMatch(/Schedule a Security Audit/i);
+    expect(source).not.toMatch(/penetration testing for web/i);
+    expect(source).not.toMatch(/SOC 2 Type I\/II/);
+    expect(source).not.toMatch(/ISO 27001 Certified/);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/\bAzure\b/);
+    expect(source).not.toMatch(/\bGCP\b/);
+    expect(source).not.toMatch(/500\+/);
+    expect(source).not.toMatch(/98%/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/\/services\/cloud-devops\/cybersecurity/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/WAF policy and incident tickets; no 24\/7 SOC/i);
+    expect(read('public/llms.txt')).toMatch(/\/services\/cloud-devops\/cybersecurity is the ELSxGlobal bookmark/i);
+    expect(read('lib/nav-config.ts')).toMatch(/href: '\/services\/cloud-devops\/cybersecurity', desc: 'WAF policy and tickets; no 24\/7 SOC'/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/cybersecurity-policy-tickets/);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/\/services\/cloud-devops\/cybersecurity/);
+    expect(read('app/(marketing)/cloud/page.tsx')).toMatch(/No 24\/7 SOC SKU/);
+    expect(
+      (read('lib/data/service-deep.ts').split("'cybersecurity':")[1] || '').split("'sap-integration':")[0]
+    ).not.toMatch(/500\+/);
+    expect(
+      (read('lib/data/service-deep.ts').split("'cybersecurity':")[1] || '').split("'sap-integration':")[0]
+    ).not.toMatch(/\bAWS\b/);
+    expect(
+      (read('lib/data/service-deep.ts').split("'cybersecurity':")[1] || '').split("'sap-integration':")[0]
+    ).not.toMatch(/Penetration Testing/);
+  });
+
   it('describes Edge as a hub of child inventory desks, not a live global fabric', () => {
     const source = read('app/(vaulthost)/vaulthost/edge/page.tsx');
     expect(source).toMatch(/plan registry/i);

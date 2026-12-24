@@ -314,6 +314,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'deal-room-notes-and-storage',
+    title: 'Deal rooms store signed-in notes. Files sit on account storage',
+    category: 'getting-started',
+    categoryLabel: 'Getting Started',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Sign in and open /portal/deal-room. Rooms store titled notes and email invites. VaultVDR bind needs a configured adapter. Account files sit on storage with a 10 MB portal upload cap. A virtual data room fleet is not published.',
+    tags: ['Deal rooms', 'VaultVDR', 'Storage', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'retainer-hour-inventory',
     title: 'Retainers sell staff hours. Remaining time appears on the portal ledger',
     category: 'billing',

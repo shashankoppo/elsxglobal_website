@@ -25,6 +25,7 @@ const LANDINGS = [
   'app/(vaulthost)/vaulthost/onion/page.tsx',
   'app/(vaulthost)/vaulthost/backup/page.tsx',
   'app/(vaulthost)/vaulthost/retainers/page.tsx',
+  'app/(vaulthost)/vaulthost/deal-room/page.tsx',
   'app/(vaulthost)/vaulthost/ddos/page.tsx',
   'app/(vaulthost)/vaulthost/load-balancer/page.tsx',
   'app/(vaulthost)/vaulthost/zero-trust/page.tsx',
@@ -682,6 +683,37 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-steps.ts')).toMatch(/retainer-hour-inventory/);
     expect(read('lib/nav-config.ts')).toMatch(/Staff-hour SKUs; portal ledger/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/retainers/);
+  });
+
+  it('describes deal rooms as signed-in notes and storage files, not a VDR fleet', () => {
+    const source = read('app/(vaulthost)/vaulthost/deal-room/page.tsx');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/vdr-coneshare-starter/);
+    expect(source).toMatch(/storage-starter/);
+    expect(source).toMatch(/INR|GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/portal\/deal-room/);
+    expect(source).toMatch(/\/api\/deal-room/);
+    expect(source).toMatch(/\/portal\/cloud\/storage/);
+    expect(source).toMatch(/\/portal\/support/);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/MAX_OBJECT_BYTES|MAX_MB/);
+    expect(source).toMatch(/watermark/i);
+    expect(source).not.toMatch(/CatalogPage/);
+    expect(source).not.toMatch(/₹2,499/);
+    expect(source.replace(/vdr-coneshare-starter/g, '')).not.toMatch(/coneshare/i);
+    expect(source).not.toMatch(/DocSend/i);
+    expect(source).not.toMatch(/Cloudflare/i);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(read('app/(vaulthost)/vaulthost/deal-room/layout.tsx')).toMatch(/metadataForServicePath\('\/vaulthost\/deal-room'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Deal rooms — signed-in notes, invites, and account files/);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/Add VaultVDR when needed/);
+    expect(read('public/llms.txt')).toMatch(/\/vaulthost\/deal-room describes signed-in rooms/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/deal-room-notes-and-storage/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/deal-room-notes-and-storage/);
+    expect(read('lib/nav-config.ts')).toMatch(/Signed-in notes; files on storage/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/deal-room/);
   });
 
   it('describes Bot Management as WAF policy inventory, not a live bot fleet', () => {

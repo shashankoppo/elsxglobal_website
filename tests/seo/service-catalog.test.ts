@@ -11,19 +11,21 @@ import { allIndexableRoutes } from '@/lib/seo/routes';
 
 describe('service catalog SEO', () => {
   it('gives deal room, reseller, and hubs dedicated landings', () => {
-    expect(getServiceLanding('/vaulthost/deal-room')?.title).toMatch(/Deal Room/i);
+    expect(getServiceLanding('/vaulthost/deal-room')?.title).toMatch(/Deal rooms/i);
     expect(getServiceLanding('/vaulthost/reseller')?.path).toBe('/vaulthost/reseller');
     expect(getServiceLanding('/sops')?.slug).toBe('sops');
     expect(getServiceLanding('/manuals')?.slug).toBe('manuals');
-    expect(listCatalogPages().length).toBeGreaterThanOrEqual(4);
+    expect(listCatalogPages().length).toBeGreaterThanOrEqual(3);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/onion')).toBe(false);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/backup')).toBe(false);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/reseller')).toBe(false);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/retainers')).toBe(false);
+    expect(listCatalogPages().some((page) => page.path === '/vaulthost/deal-room')).toBe(false);
     expect(getServiceLanding('/vaulthost/onion')?.title).toMatch(/staff-recorded hostname inventory/i);
     expect(getServiceLanding('/vaulthost/backup')?.title).toMatch(/staff-scoped account product/i);
     expect(getServiceLanding('/vaulthost/reseller')?.title).toMatch(/authorized partner inventory/i);
     expect(getServiceLanding('/vaulthost/retainers')?.title).toMatch(/staff-hour retainers/i);
+    expect(getServiceLanding('/vaulthost/deal-room')?.title).toMatch(/signed-in notes/i);
   });
 
   it('keeps titles unique across public service landings', () => {

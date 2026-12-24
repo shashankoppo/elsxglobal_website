@@ -339,6 +339,21 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'deal-room-notes-and-storage',
+    problem:
+      'A public deal-room page used to be a catalog stub that implied watermarks, NDA gates, and a virtual data room. The shipped path is signed-in rooms with titled notes, email invites, and account storage for files.',
+    steps: [
+      'Sign in and open /portal/deal-room. Create a room with a title. Opening a room does not require vdr-coneshare-starter.',
+      'Invite people by email. Invitees sign in with that email and accept. Notes stay hidden until accept.',
+      'Add titled notes on the room. The room desk does not upload files.',
+      'NDA acceptance is a timestamp on the participant row. It is not a separate e-sign envelope.',
+      'Put actual files on /portal/cloud/storage after a storage plan. Portal uploads stop at 10 MB. Downloads stay authenticated attachments.',
+      'vdr-coneshare-starter is the marketplace SKU. Checkout is INR plus GST and asks you to confirm beta scope. Buying it writes a paid service row. Bind still needs a configured adapter.',
+      'The default stack does not publish watermarked viewing or page-level analytics.',
+      'If a room or bind fails, open Portal → Support with the room id. Staff hours are retainers.',
+    ],
+  },
+  {
     slug: 'retainer-hour-inventory',
     problem:
       'A public retainers page used to be a short catalog stub that implied hours are ready on demand. The shipped path is three monthly staff-hour SKUs, a signed-in hour ledger, and staff burns. A 24/7 operations floor is not published.',

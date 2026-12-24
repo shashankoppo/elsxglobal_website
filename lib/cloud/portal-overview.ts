@@ -15,7 +15,7 @@ import { BROKER_ABSENT, MAX_MAX_LENGTH } from '@/lib/queues/inventory';
 import { MAX_OBJECT_BYTES } from '@/lib/storage/objectKeys';
 import { MAX_SCRIPT_BYTES } from '@/lib/workers/inventory';
 import { ADAPTER_ABSENT as WAF_ADAPTER_ABSENT, MAX_POLICY_ROWS as MAX_WAF_POLICIES } from '@/lib/waf/inventory';
-import { adapterFromProbe as onionAdapterFromProbe, MAX_OPEN_MAPPINGS } from '@/lib/onion/inventory';
+import { adapterFromProbe as onionAdapterFromProbe, MAX_OPEN_MAPPINGS } from '@/lib/onion/inventory-shared';
 import { USAGE_PRODUCT_CATALOG } from '@/lib/usage/explorer';
 
 export const PORTAL_CLOUD_OVERVIEW_PATH = '/portal/cloud';

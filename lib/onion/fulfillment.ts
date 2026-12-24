@@ -12,7 +12,7 @@ import {
   isUuid,
   sanitizeRecordedHostname,
   type OnionInventoryStatus,
-} from '@/lib/onion/inventory';
+} from '@/lib/onion/inventory-shared';
 import {
   classifyOutboxMailStatus,
   isOnionMailStatus,
@@ -20,7 +20,7 @@ import {
   resolveOnionNoticeForResend,
   type OnionMailStatus,
   type OnionNoticeKind,
-} from '@/lib/onion/notify';
+} from '@/lib/onion/notify-shared';
 
 export const ONION_ADMIN_SELECT_CORE =
   'id, user_id, name, onion_hostname, target_service_id, status, provider, created_at, updated_at';

@@ -6,7 +6,7 @@ import { Copy, Loader2, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { CONTACT } from '@/lib/contact';
-import { sanitizeServiceName, sanitizeTargetServiceId } from '@/lib/onion/inventory';
+import { sanitizeServiceName, sanitizeTargetServiceId } from '@/lib/onion/inventory-shared';
 
 type CatalogPlan = {
   id: string;

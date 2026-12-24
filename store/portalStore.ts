@@ -9,7 +9,7 @@
  */
 
 import { createClient } from '@/lib/supabase';
-import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServices';
+import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect';
 
 export interface UserSession {
   id: string;

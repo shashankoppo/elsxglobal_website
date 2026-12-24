@@ -43,16 +43,6 @@ export function getGuacamolePublicUrl(): string {
   )
 }
 
-export async function resolveGuacamolePublicUrl(): Promise<string> {
-  try {
-    const { loadPlatformControls } = await import('@/lib/platform/controls');
-    const controls = await loadPlatformControls();
-    if (controls.guacamole_public_url.trim()) return normalizeGuacamoleUrl(controls.guacamole_public_url);
-  } catch {
-    /* env fallback */
-  }
-  return getGuacamolePublicUrl();
-}
 
 export function guacamoleConfigured(): boolean {
   return guacamoleExplicitlyConfigured()

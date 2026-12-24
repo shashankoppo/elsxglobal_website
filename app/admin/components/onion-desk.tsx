@@ -8,8 +8,8 @@ import {
   summarizeAdminOnionRequests,
   type AdminOnionRequest,
 } from '@/lib/onion/fulfillment';
-import { ONION_STATUSES, type OnionInventoryStatus } from '@/lib/onion/inventory';
-import { staffOnionMailStatusLabel } from '@/lib/onion/notify';
+import { ONION_STATUSES, type OnionInventoryStatus } from '@/lib/onion/inventory-shared';
+import { staffOnionMailStatusLabel } from '@/lib/onion/notify-shared';
 
 function adminApiError(payload: unknown, fallback: string) {
   if (!payload || typeof payload !== 'object') return fallback;

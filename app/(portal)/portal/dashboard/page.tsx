@@ -12,7 +12,7 @@ import {
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { fadeUp, stagger, useScrollReveal } from '@/lib/animations';
-import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServices';
+import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect';
 
 function statusLabel(status: string | undefined) {
   if (!status) return 'Not started';

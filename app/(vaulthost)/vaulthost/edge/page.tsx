@@ -17,6 +17,11 @@ import { CONTACT } from '@/lib/contact';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import { listOffices } from '@/lib/locations/registry';
 import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 
 const CDN_STARTER = getPlan('cdn-starter');
 const CDN_PRO = getPlan('cdn-pro');
@@ -155,7 +160,7 @@ const NOT_SHIPPED = [
   {
     title: 'No invented Edge pricing or free pack',
     detail:
-      'Prices on this landing come from the plan registry in paise, shown as INR. GST is extra at checkout. Retired free SKUs stay inactive. This hub does not sell a bundled Edge tariff.',
+      `Prices on this landing come from the plan registry in paise, shown as INR. ${CATALOG_TAX_NOTE} Retired free SKUs stay inactive. This hub does not sell a bundled Edge tariff.`,
   },
   {
     title: 'No hyperscaler undercut table',
@@ -193,8 +198,8 @@ const FAQS = [
           (plan) =>
             `${plan.name} (${plan.id}) is ${paiseToRupees(plan.price_monthly_paise)} per month`
         ).join('. ') +
-        '. GST is extra at checkout. Those SKUs sell inventory desks. They are not an Edge fabric.'
-      : 'Child prices come from the plan registry. GST extra. They are not an Edge SKU.',
+        `. ${CATALOG_TAX_NOTE} Those SKUs sell inventory desks. They are not an Edge fabric.`
+      : `Child prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}. They are not an Edge SKU.`,
   },
   {
     question: 'How do I ask staff about edge-adjacent work?',
@@ -224,8 +229,9 @@ function PlanRow({
       <p className="text-sm text-text-secondary-v4 mt-2">{plan.short_description}</p>
       <p className="text-xl font-semibold text-text-primary-v4 mt-4">
         {paiseToRupees(plan.price_monthly_paise)}
-        <span className="text-sm font-normal text-text-muted-v4"> /mo · GST extra</span>
+        <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
       </p>
+      <p className="text-xs text-text-muted-v4 mt-1">{CATALOG_TAX_CARD_NOTE}</p>
       <p className="text-xs text-text-muted-v4 mt-2">{note}</p>
       <Link
         href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
@@ -287,7 +293,7 @@ export default function VaultEdgePage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -411,7 +417,7 @@ export default function VaultEdgePage() {
               Adjacent catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs sell
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} These SKUs sell
               child inventory desks or staff hours. They are not an Edge fabric.
             </p>
           </ScrollReveal>

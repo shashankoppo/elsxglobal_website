@@ -158,6 +158,7 @@ describe('catalog GST_RATE honesty', () => {
       'app/(vaulthost)/vaulthost/managed-databases/page.tsx',
       'app/(vaulthost)/vaulthost/managed-supabase/page.tsx',
       'app/(vaulthost)/vaulthost/migration/page.tsx',
+      'app/(vaulthost)/vaulthost/edge/page.tsx',
     ]) {
       const source = read(rel);
       expect(source, rel).toMatch(/CATALOG_TAX_CARD_NOTE|CATALOG_TAX_NOTE|CATALOG_TAX_STAT_LABEL/);
@@ -197,6 +198,7 @@ describe('catalog GST_RATE honesty', () => {
       'app/(vaulthost)/vaulthost/managed-databases/page.tsx',
       'app/(vaulthost)/vaulthost/managed-supabase/page.tsx',
       'app/(vaulthost)/vaulthost/migration/page.tsx',
+      'app/(vaulthost)/vaulthost/edge/page.tsx',
     ]) {
       const source = read(rel);
       expect(source, rel).not.toMatch(/next\/headers/);

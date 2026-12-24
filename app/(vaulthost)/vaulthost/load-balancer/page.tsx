@@ -16,6 +16,11 @@ import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import { listOffices } from '@/lib/locations/registry';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 import { MAX_ORIGIN_URL, MAX_POLICY_ROWS } from '@/lib/cdn/inventory';
 
 const CDN_STARTER = getPlan('cdn-starter');
@@ -156,8 +161,8 @@ const FAQS = [
   {
     question: 'How are the adjacent CDN plans billed?',
     answer: CDN_STARTER && CDN_PRO
-      ? `${CDN_STARTER.name} (${CDN_STARTER.id}) is ${paiseToRupees(CDN_STARTER.price_monthly_paise)} per month. ${CDN_PRO.name} (${CDN_PRO.id}) is ${paiseToRupees(CDN_PRO.price_monthly_paise)} per month. GST is extra at checkout. Those SKUs sell CDN policy inventory. They are not a Load Balancer product.`
-      : 'CDN prices come from the plan registry. GST extra. They are not a Load Balancer SKU.',
+      ? `${CDN_STARTER.name} (${CDN_STARTER.id}) is ${paiseToRupees(CDN_STARTER.price_monthly_paise)} per month. ${CDN_PRO.name} (${CDN_PRO.id}) is ${paiseToRupees(CDN_PRO.price_monthly_paise)} per month. ${CATALOG_TAX_NOTE} Those SKUs sell CDN policy inventory. They are not a Load Balancer product.`
+      : `CDN prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}. They are not a Load Balancer SKU.`,
   },
   {
     question: 'Is there a published failover SLA on this page?',
@@ -218,7 +223,7 @@ export default function VaultLoadBalancerPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -324,7 +329,7 @@ export default function VaultLoadBalancerPage() {
               Adjacent catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs are not a
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} These SKUs are not a
               Load Balancer product. They sell CDN policy inventory, catalog compute, tunnel
               inventory, or staff hours.
             </p>
@@ -344,7 +349,7 @@ export default function VaultLoadBalancerPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -395,7 +400,7 @@ export default function VaultLoadBalancerPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle. {CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -445,7 +450,7 @@ export default function VaultLoadBalancerPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">

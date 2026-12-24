@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { createServiceClient, createUserScopedClient } from '@/lib/supabase/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
+import {
+  CUSTOMER_SERVICE_LIST_SELECT,
+  customerSafeServiceRows,
+} from '@/lib/portal/customerServices';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +18,13 @@ function mergeById(rows: Row[]): Row[] {
   return Array.from(map.values());
 }
 
+/**
+ * Purchases lists the caller's orders and services.
+ * Reads use the user-scoped client so RLS keeps rows on the signed-in account
+ * (own user_id, email-matched orders, and org membership). Service-role is
+ * not required: customers can SELECT their hosting_services rows, and org
+ * members can SELECT org-stamped rows after the org-member policy restore.
+ */
 export async function GET() {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
@@ -23,14 +34,8 @@ export async function GET() {
 
   const userId = data.user.id;
   const email = (data.user.email || '').trim().toLowerCase();
-  let admin;
-  try {
-    admin = createServiceClient();
-  } catch {
-    return NextResponse.json({ orders: [], services: [], invoices: [], warning: 'Database client is not configured.' });
-  }
 
-  const { data: memberships } = await admin
+  const { data: memberships } = await session
     .from('organization_members')
     .select('org_id, role, organizations(id, name, slug)')
     .eq('user_id', userId)
@@ -39,26 +44,28 @@ export async function GET() {
 
   try {
     const { syncUserSubscriptions } = await import('@/lib/billing/subscriptionLifecycle');
-    await syncUserSubscriptions(admin, userId);
+    await syncUserSubscriptions(session, userId);
   } catch {
     /* subscription table may be mid-migration */
   }
 
   const [byId, byEmail, servicesRes, orgServicesRes, invoicesRes, subscriptionsRes] = await Promise.all([
-    admin.from('hosting_orders').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    session.from('hosting_orders').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
     email
-      ? admin.from('hosting_orders').select('*').ilike('user_email', email).order('created_at', { ascending: false }).limit(50)
+      ? session.from('hosting_orders').select('*').ilike('user_email', email).order('created_at', { ascending: false }).limit(50)
       : Promise.resolve({ data: [] as Row[], error: null }),
-    admin.from('hosting_services').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    session.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
     orgIds.length
-      ? admin.from('hosting_services').select('*').in('org_id', orgIds).order('created_at', { ascending: false }).limit(50)
+      ? session.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).in('org_id', orgIds).order('created_at', { ascending: false }).limit(50)
       : Promise.resolve({ data: [] as Row[], error: null }),
-    admin.from('hosting_invoices').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
-    admin.from('hosting_subscriptions').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    session.from('hosting_invoices').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    session.from('hosting_subscriptions').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
   ]);
 
   const orders = mergeById([...(byId.data || []), ...(byEmail.data || [])]);
-  const services = mergeById([...(servicesRes.data || []), ...(orgServicesRes.data || [])]);
+  const services = customerSafeServiceRows(
+    mergeById([...(servicesRes.data || []), ...(orgServicesRes.data || [])]),
+  );
   return NextResponse.json({
     orders,
     services,

@@ -9,6 +9,7 @@
  */
 
 import { createClient } from '@/lib/supabase';
+import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServices';
 
 export interface UserSession {
   id: string;
@@ -106,7 +107,7 @@ class PortalStore {
     };
 
     const [servicesRes] = await Promise.all([
-      supabase.from('hosting_services').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+      supabase.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).eq('user_id', user.id).order('created_at', { ascending: false }),
     ]);
 
     if (servicesRes.error) {

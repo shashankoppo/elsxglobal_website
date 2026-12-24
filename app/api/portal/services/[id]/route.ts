@@ -13,6 +13,11 @@ import {
   asText,
   type ServiceRow,
 } from '@/lib/portal/serviceDetail';
+import {
+  CUSTOMER_SERVICE_DETAIL_SELECT,
+  customerMayReceiveCredentials,
+  customerOwnsService,
+} from '@/lib/portal/customerServices';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +30,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
 
   const { data: service, error: serviceError } = await auth.supabase
     .from('hosting_services')
-    .select('*')
+    .select(CUSTOMER_SERVICE_DETAIL_SELECT)
     .eq('id', id)
     .maybeSingle();
 
@@ -34,7 +39,10 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   }
 
   if (service) {
-    return ok(await assembleServiceDetail(auth.supabase, service as ServiceRow));
+    if (!customerOwnsService(service as ServiceRow, auth.userId)) {
+      return err('NOT_FOUND', 'Service not found', { status: 404 });
+    }
+    return ok(await assembleServiceDetail(auth.supabase, service as ServiceRow, auth.userId));
   }
 
   const { data: order, error: orderError } = await auth.supabase
@@ -83,7 +91,8 @@ export async function GET(_request: Request, { params }: { params: { id: string 
 
 async function assembleServiceDetail(
   supabase: { from: (table: string) => any /* PostgREST builder — TODO: generate types */ },
-  service: ServiceRow
+  service: ServiceRow,
+  callerId: string,
 ) {
   const orderId = asText(service.order_id);
   const [{ data: order }, invoicesRes] = await Promise.all([
@@ -115,6 +124,7 @@ async function assembleServiceDetail(
   });
   const capabilities = serviceCapabilities(service);
   const credentials = credentialState(service);
+  const showSecrets = customerMayReceiveCredentials(service, callerId);
   const launch = resolveServiceConsole({
     web_console_url: asText(service.web_console_url) || null,
     access_endpoints: (service.access_endpoints as Record<string, unknown> | null) || null,
@@ -145,7 +155,7 @@ async function assembleServiceDetail(
       ipAddress: asText(service.ip_address) || null,
       ipv6Address: asText(service.ipv6_address) || null,
       sshPort: Number(service.ssh_port || 22) || 22,
-      sshUser: asText(service.username) || 'root',
+      sshUser: showSecrets ? asText(service.username) || 'root' : 'root',
       sshPublicKeySaved: Boolean(asText(service.ssh_public_key)),
       allocation: {
         vcpu: allocation.vcpu,
@@ -156,9 +166,9 @@ async function assembleServiceDetail(
     credentials: {
       state: credentials,
       label: credentialStateLabel(credentials),
-      login: access.login || asText(service.username) || null,
-      password: access.password || null,
-      notes: access.remainder || null,
+      login: showSecrets ? access.login || asText(service.username) || null : null,
+      password: showSecrets ? access.password || null : null,
+      notes: showSecrets ? access.remainder || null : null,
       deliveredByStaff: credentials === 'delivered',
     },
     console: {

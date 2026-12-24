@@ -12,6 +12,7 @@ import {
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { fadeUp, stagger, useScrollReveal } from '@/lib/animations';
+import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServices';
 
 function statusLabel(status: string | undefined) {
   if (!status) return 'Not started';
@@ -103,7 +104,7 @@ export default function PortalDashboardPage() {
         [s, inv, t] = await Promise.all([
           Array.isArray(purchases.services)
             ? Promise.resolve({ data: purchases.services })
-            : supabase.from('hosting_services').select('*').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(20),
+            : supabase.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(20),
           Array.isArray(purchases.invoices)
             ? Promise.resolve({ data: purchases.invoices })
             : supabase.from('hosting_invoices').select('*').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(5),

@@ -9,6 +9,7 @@ import { ActionIntent } from '@/lib/action-gateway/types';
 import { TenantPolicyOverride } from '@/lib/action-gateway/risk-classifier';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { publicPanelError } from '@/lib/http/public-error';
+import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServices';
 
 function getSupabaseAdmin() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -151,7 +152,7 @@ export async function GET(req: NextRequest) {
     // 3. Default: List user's servers from hosting_services
     let query = supabaseAdmin
       .from('hosting_services')
-      .select('*, hosting_plans(*)')
+      .select(`${CUSTOMER_SERVICE_LIST_SELECT}, hosting_plans(*)`)
       .order('created_at', { ascending: false });
 
     // Allow admins with ?all=true to view all instances, otherwise enforce user_id
@@ -210,8 +211,8 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : 'Unknown error';
-    return NextResponse.json({ success: false, error: errorMsg }, { status: 500 });
+    console.error('[cloud/vps GET]', err instanceof Error ? err.message : err);
+    return NextResponse.json({ success: false, error: 'Failed to retrieve hosting services' }, { status: 500 });
   }
 }
 

@@ -12,6 +12,7 @@ import { PanelCard } from '@/components/ui/panel-card';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { resolveAccessFields, STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
+import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServices';
 
 interface ServiceItem {
   id: string;
@@ -84,6 +85,32 @@ export default function ServicesManagementPage() {
     setTimeout(() => setToastMsg(null), 3500);
   };
 
+  const openAccess = async (svc: ServiceItem) => {
+    setShowAccessPassword(false);
+    setAccessSvc(svc);
+    if (!svc.id || svc.setup_status === 'awaiting_activation') return;
+    try {
+      const res = await fetch(`/api/portal/services/${encodeURIComponent(svc.id)}`);
+      const json = await res.json().catch(() => ({}));
+      const detail = (json.data || json) as {
+        kind?: string;
+        credentials?: { login?: string | null; password?: string | null; notes?: string | null };
+        service?: { sshUser?: string | null; sshPort?: number | null; ipAddress?: string | null };
+      };
+      if (!res.ok || detail.kind !== 'service') return;
+      setAccessSvc({
+        ...svc,
+        username: detail.credentials?.login || detail.service?.sshUser || svc.username || null,
+        password: detail.credentials?.password || null,
+        manual_setup_notes: detail.credentials?.notes || null,
+        ssh_port: detail.service?.sshPort ?? svc.ssh_port,
+        ip_address: detail.service?.ipAddress || svc.ip_address,
+      });
+    } catch {
+      /* list row stays without secrets; owner can open the service desk */
+    }
+  };
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -99,7 +126,7 @@ export default function ServicesManagementPage() {
             ? Promise.resolve({ data: purchases.services })
             : supabase
                 .from('hosting_services')
-                .select('*')
+                .select(CUSTOMER_SERVICE_LIST_SELECT)
                 .eq('user_id', user.id)
                 .order('created_at', { ascending: false }),
           Array.isArray(purchases.orders)
@@ -539,7 +566,9 @@ export default function ServicesManagementPage() {
                     )}
                     <button
                       type="button"
-                      onClick={() => setAccessSvc(svc)}
+                      onClick={() => {
+                        void openAccess(svc);
+                      }}
                       className="px-3 py-1.5 v4-btn-secondary rounded-lg text-xs flex items-center gap-1.5"
                       title="Direct SSH, SFTP & Console Details"
                     >

@@ -8,6 +8,10 @@ import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { PowerDNSClient } from '@/lib/dns/powerdns';
 import { provisionMailbox } from '@/lib/provisioning/mail';
 import { publicPanelError } from '@/lib/http/public-error';
+import {
+  CUSTOMER_SERVICE_LIST_SELECT,
+  customerSafeServiceRow,
+} from '@/lib/portal/customerServices';
 
 function getSupabaseAdmin() {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -55,7 +59,7 @@ export async function GET(request: Request) {
 
     const { data: service, error } = await supabaseAdmin
       .from('hosting_services')
-      .select('*')
+      .select(CUSTOMER_SERVICE_LIST_SELECT)
       .eq('id', serviceId)
       .eq('user_id', user.id)
       .single();
@@ -66,7 +70,7 @@ export async function GET(request: Request) {
 
     const metrics = await ProvisioningEngine.getLiveServiceMetrics(serviceId);
 
-    return NextResponse.json({ ok: true, service, metrics });
+    return NextResponse.json({ ok: true, service: customerSafeServiceRow(service), metrics });
   } catch (err: any) {
     console.error('[server-action GET] Error:', err);
     return NextResponse.json({ error: publicPanelError(err, 'The service could not be loaded.') }, { status: 500 });
@@ -148,7 +152,7 @@ export async function POST(request: Request) {
           manual_setup_notes: manual_setup_notes || 'Registered manually by customer via Dedicated Access Portal.',
           next_renewal_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
         })
-        .select('*')
+        .select(CUSTOMER_SERVICE_LIST_SELECT)
         .single();
 
       if (createErr) {
@@ -158,7 +162,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         ok: true,
-        service: created,
+        service: customerSafeServiceRow(created),
         message: 'Manual / BYO dedicated server registered cleanly.',
       });
     }
@@ -170,7 +174,7 @@ export async function POST(request: Request) {
     // Verify service belongs to user
     const { data: service, error: svcError } = await supabaseAdmin
       .from('hosting_services')
-      .select('*')
+      .select(`${CUSTOMER_SERVICE_LIST_SELECT}, username`)
       .eq('id', serviceId)
       .eq('user_id', user.id)
       .single();
@@ -395,7 +399,7 @@ export async function POST(request: Request) {
           .from('hosting_services')
           .update(updates)
           .eq('id', serviceId)
-          .select('*')
+          .select(CUSTOMER_SERVICE_LIST_SELECT)
           .single();
 
         if (updErr) {
@@ -404,7 +408,7 @@ export async function POST(request: Request) {
         }
         return NextResponse.json({
           ok: true,
-          service: updatedService,
+          service: customerSafeServiceRow(updatedService),
           message: 'Dedicated server configuration saved.',
         });
       }

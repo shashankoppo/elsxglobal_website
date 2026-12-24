@@ -15,6 +15,11 @@ import {
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
 import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
+import {
   AI_KEY_PREFIX,
   AI_PORTAL_PATH,
   AI_PUBLIC_CHAT_PATH,
@@ -141,8 +146,8 @@ const FAQS = [
     question: 'How is the AI Gateway desk billed?',
     answer:
       STARTER && PRO
-        ? `${STARTER.name} is ${paiseToRupees(STARTER.price_monthly_paise)} per month, or ${paiseToRupees(STARTER.price_annual_paise)} per month billed annually. ${PRO.name} is ${paiseToRupees(PRO.price_monthly_paise)} per month, or ${paiseToRupees(PRO.price_annual_paise)} per month billed annually. GST is extra at checkout. Both SKUs are beta. Completions still need a successful probe.`
-        : 'AI Gateway prices come from the plan registry. GST extra. Completions still need a successful probe.',
+        ? `${STARTER.name} is ${paiseToRupees(STARTER.price_monthly_paise)} per month, or ${paiseToRupees(STARTER.price_annual_paise)} per month billed annually. ${PRO.name} is ${paiseToRupees(PRO.price_monthly_paise)} per month, or ${paiseToRupees(PRO.price_annual_paise)} per month billed annually. ${CATALOG_TAX_NOTE} Both SKUs are beta. Completions still need a successful probe.`
+        : `AI Gateway prices come from the plan registry. ${CATALOG_TAX_NOTE} Completions still need a successful probe.`,
   },
   {
     question: 'Can staff run ops work for us?',
@@ -174,7 +179,7 @@ export default function AIOpsPage() {
             <span className="text-signal">Gateway keys, dual-control, and staff hours.</span>
           </>
         }
-        description="VaultHost does not sell a native AI operations product and does not run an unsupervised autopilot. Customers who need AI completions buy an AI Gateway plan, mint account keys, read a live adapter probe, and use the playground only when that probe is operational. Irreversible mutations stay on the Action Gateway. Hands-on capacity and incident work is a quoted retainer. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+        description={`VaultHost does not sell a native AI operations product and does not run an unsupervised autopilot. Customers who need AI completions buy an AI Gateway plan, mint account keys, read a live adapter probe, and use the playground only when that probe is operational. Irreversible mutations stay on the Action Gateway. Hands-on capacity and incident work is a quoted retainer. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -209,7 +214,7 @@ export default function AIOpsPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -256,7 +261,7 @@ export default function AIOpsPage() {
               Related catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices come from the plan registry. GST is extra at checkout. These SKUs are not an
+              Prices come from the plan registry. {CATALOG_TAX_NOTE} These SKUs are not an
               AI ops product. They are the paid AI Gateway desk and, when you need staff hours, a
               support or DevOps retainer.
             </p>
@@ -276,7 +281,7 @@ export default function AIOpsPage() {
                       {paiseToRupees(plan.price_monthly_paise)}
                       <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                     </div>
-                    <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+                    <p className="text-xs text-text-muted-v4 mt-1">{CATALOG_TAX_CARD_NOTE}</p>
                   </div>
                   <div>
                     <div className="text-xl font-semibold text-text-primary-v4">
@@ -327,7 +332,7 @@ export default function AIOpsPage() {
                     {paiseToRupees(plan!.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan!.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">
@@ -384,7 +389,7 @@ export default function AIOpsPage() {
               <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Customer path</h3>
               <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
                 <li>Confirm there is no AI ops plan id. Do not check out an ops SKU that is not in the registry.</li>
-                <li>If you need completions, order ai-gateway-starter or ai-gateway-pro and open the AI desk.</li>
+                <li>If you need completions, order ai-gateway-starter or ai-gateway-pro and open the AI desk. {CATALOG_TAX_CARD_NOTE}.</li>
                 <li>Mint a key, store the secret once, and wait for an operational probe before you send a prompt.</li>
                 <li>Use the playground or the chat path on this deployment. Do not expect a second AI hostname.</li>
                 <li>If you need hands-on ops, ask sales about a retainer. A ticket does not invent an auto-scale loop.</li>

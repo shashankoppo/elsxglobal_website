@@ -225,6 +225,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'list-tunnels-inventory': 'admin.read',
   'list-containers-inventory': 'admin.read',
   'list-dns-inventory': 'admin.read',
+  'list-kv-inventory': 'admin.read',
   'list-platform-subdomains': 'admin.read',
   'upsert-platform-subdomain': 'admin.cloud.write',
   'update-cloud-resource': 'admin.cloud.write',

@@ -2751,6 +2751,18 @@ export async function POST(request: Request) {
             data: (data || []).map((row: Record<string, unknown>) => staffSafeDnsRow(row)),
           });
         }
+        if (resource === 'kv') {
+          const { KV_NAMESPACE_STAFF_SELECT, staffSafeKvRow } = await import('@/lib/admin/kvDesk');
+          const { data, error } = await supabaseAdmin
+            .from('cloud_kv_namespaces')
+            .select(KV_NAMESPACE_STAFF_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (error) return NextResponse.json({ data: [] });
+          return NextResponse.json({
+            data: (data || []).map((row: Record<string, unknown>) => staffSafeKvRow(row)),
+          });
+        }
         const data = await resilientList(supabaseAdmin, table, 'created_at', false, 200);
         return NextResponse.json({ data: data || [] });
       } catch {
@@ -3545,6 +3557,225 @@ export async function POST(request: Request) {
         adapterTitle: backend.title,
         adapterDetail: backend.detail,
         powerdns: { configured: backend.configured, reachable: backend.reachable, fleet: false, anycast: false },
+      });
+    }
+
+    if (action === 'list-kv-inventory') {
+      const {
+        KV_ENTRY_DETAIL_LIMIT,
+        KV_ENTRY_DETAIL_SELECT,
+        KV_ENTRY_LIST_SELECT,
+        KV_ENTRY_SCAN_LIMIT,
+        KV_ENTRY_SIZE_SELECT,
+        KV_INVENTORY_LIMIT,
+        KV_NAMESPACE_STAFF_SELECT,
+        aggregateEntryStats,
+        isUuid,
+        latestUpdatedAt,
+        mapAdminKeyDetail,
+        mapAdminKeyIndex,
+        mapAdminNamespace,
+        ownerLookupId,
+        parseStaffKvKey,
+        staffKeysCopy,
+        staffKvBackendCopy,
+        summarizeNamespaces,
+      } = await import('@/lib/admin/kvDesk');
+      const backend = staffKvBackendCopy();
+      const namespaceId = typeof payload.namespaceId === 'string' ? payload.namespaceId.trim() : '';
+      const includeKeys = payload.includeKeys === true;
+      const requestedKey = parseStaffKvKey(payload.key);
+
+      if (payload.key !== undefined && payload.key !== null && payload.key !== '' && !requestedKey) {
+        return err('INVALID_KEY', 'Key is not valid.', { status: 400 });
+      }
+
+      if (namespaceId) {
+        if (!isUuid(namespaceId)) {
+          return err('INVALID_NAMESPACE', 'Namespace id is not valid.', { status: 400 });
+        }
+        const { data: row, error: rowError } = await supabaseAdmin
+          .from('cloud_kv_namespaces')
+          .select(KV_NAMESPACE_STAFF_SELECT)
+          .eq('id', namespaceId)
+          .maybeSingle();
+        if (rowError) return err('KV_INVENTORY_FAILED', 'KV inventory could not be loaded.', { status: 503 });
+        if (!row) return err('NOT_FOUND', 'KV namespace not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(row as { user_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+        const tenantId = String((row as { user_id?: string }).user_id || '');
+
+        if (requestedKey) {
+          const { data: entryRow, error: entryError } = await supabaseAdmin
+            .from('cloud_kv_entries')
+            .select(KV_ENTRY_DETAIL_SELECT)
+            .eq('namespace_id', namespaceId)
+            .eq('key', requestedKey)
+            .maybeSingle();
+          if (entryError) return err('KV_INVENTORY_FAILED', 'KV inventory could not be loaded.', { status: 503 });
+          if (!entryRow) return err('NOT_FOUND', 'KV key not found.', { status: 404 });
+          const namespace = mapAdminNamespace(row as Record<string, unknown>, ownerEmail);
+          return ok({
+            namespace,
+            entry: mapAdminKeyDetail(entryRow as Record<string, unknown>, namespace.name, ownerEmail, tenantId),
+            adapterTitle: backend.title,
+            adapterDetail: backend.detail,
+            store: { edge: false, replication: false },
+          });
+        }
+
+        const { data: entryRows, error: entryError } = await supabaseAdmin
+          .from('cloud_kv_entries')
+          .select(KV_ENTRY_LIST_SELECT)
+          .eq('namespace_id', namespaceId)
+          .order('key', { ascending: true })
+          .limit(KV_ENTRY_DETAIL_LIMIT);
+        const keysAvailable = !entryError;
+        let sizeByKey = new Map<string, number>();
+        let keyCount: number | null = keysAvailable ? 0 : null;
+        let sizeBytes: number | null = keysAvailable ? 0 : null;
+        let updatedAt = '';
+        if (keysAvailable) {
+          const { data: sizeRows, error: sizeError } = await supabaseAdmin
+            .from('cloud_kv_entries')
+            .select(KV_ENTRY_SIZE_SELECT)
+            .eq('namespace_id', namespaceId)
+            .limit(KV_ENTRY_DETAIL_LIMIT);
+          if (!sizeError) {
+            const stats = aggregateEntryStats(sizeRows || []);
+            sizeByKey = stats.sizeByKey;
+            const counted = stats.counts.get(namespaceId);
+            keyCount = counted?.keyCount || 0;
+            sizeBytes = counted?.sizeBytes || 0;
+          } else {
+            keyCount = null;
+            sizeBytes = null;
+          }
+          updatedAt = latestUpdatedAt(entryRows || []).get(namespaceId) || '';
+        }
+        const namespace = mapAdminNamespace(
+          row as Record<string, unknown>,
+          ownerEmail,
+          keyCount,
+          sizeBytes,
+          updatedAt,
+        );
+        const keys = keysAvailable
+          ? (entryRows || []).map((item: Record<string, unknown>) =>
+              mapAdminKeyIndex(
+                item,
+                namespace.name,
+                ownerEmail,
+                tenantId,
+                sizeByKey.get(`${namespaceId}:${String(item.key || '')}`) || 0,
+              ),
+            )
+          : [];
+        return ok({
+          namespace,
+          keys,
+          keysMeta: staffKeysCopy(keysAvailable, keys.length),
+          adapterTitle: backend.title,
+          adapterDetail: backend.detail,
+          store: { edge: false, replication: false },
+        });
+      }
+
+      const { data: namespaceRows, error: namespacesError } = await supabaseAdmin
+        .from('cloud_kv_namespaces')
+        .select(KV_NAMESPACE_STAFF_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(KV_INVENTORY_LIMIT);
+      if (namespacesError) {
+        return err('KV_INVENTORY_FAILED', 'KV inventory could not be loaded.', { status: 503 });
+      }
+
+      const rows = namespaceRows || [];
+      const ids = rows.map((item: { id?: string }) => String(item.id || '')).filter(Boolean);
+      let keysAvailable = true;
+      let scannedEntries: Record<string, unknown>[] = [];
+      let sizeByKey = new Map<string, number>();
+      let counts = new Map<string, { keyCount: number; sizeBytes: number; updatedAt: string }>();
+      let updatedByNs = new Map<string, string>();
+      if (ids.length) {
+        const { data: entryRows, error: entryError } = await supabaseAdmin
+          .from('cloud_kv_entries')
+          .select(KV_ENTRY_LIST_SELECT)
+          .in('namespace_id', ids)
+          .limit(KV_ENTRY_SCAN_LIMIT);
+        if (entryError) keysAvailable = false;
+        else {
+          scannedEntries = entryRows || [];
+          updatedByNs = latestUpdatedAt(scannedEntries);
+          const { data: sizeRows, error: sizeError } = await supabaseAdmin
+            .from('cloud_kv_entries')
+            .select(KV_ENTRY_SIZE_SELECT)
+            .in('namespace_id', ids)
+            .limit(KV_ENTRY_SCAN_LIMIT);
+          if (sizeError) keysAvailable = false;
+          else {
+            const stats = aggregateEntryStats(sizeRows || []);
+            sizeByKey = stats.sizeByKey;
+            counts = stats.counts;
+          }
+        }
+      }
+
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((item: { user_id?: string }) => ownerLookupId(item)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const namespaces = rows.map((item: Record<string, unknown>) => {
+        const id = String(item.id || '');
+        const counted = counts.get(id);
+        return mapAdminNamespace(
+          item,
+          emails.get(ownerLookupId(item)) || '',
+          keysAvailable ? counted?.keyCount || 0 : null,
+          keysAvailable ? counted?.sizeBytes || 0 : null,
+          updatedByNs.get(id) || '',
+        );
+      });
+      const nameById = new Map(namespaces.map((item) => [item.id, item.name]));
+      const ownerById = new Map(namespaces.map((item) => [item.id, item]));
+      const keys = includeKeys && keysAvailable
+        ? scannedEntries.map((item) => {
+            const nsId = String(item.namespace_id || '');
+            const ns = ownerById.get(nsId);
+            return mapAdminKeyIndex(
+              item,
+              nameById.get(nsId) || '',
+              ns?.ownerEmail || '',
+              ns?.tenantId || String(item.user_id || ''),
+              sizeByKey.get(`${nsId}:${String(item.key || '')}`) || 0,
+            );
+          })
+        : [];
+      return ok({
+        namespaces,
+        keys,
+        stats: summarizeNamespaces(namespaces),
+        adapterTitle: backend.title,
+        adapterDetail: backend.detail,
+        store: { edge: false, replication: false },
       });
     }
 

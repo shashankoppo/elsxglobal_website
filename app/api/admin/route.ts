@@ -2693,6 +2693,16 @@ export async function POST(request: Request) {
       const table = CLOUD_RESOURCE_TABLES[resource];
       if (!table) return NextResponse.json({ error: 'Unknown cloud resource' }, { status: 400 });
       try {
+        if (resource === 'databases') {
+          const { MANAGED_DB_STAFF_SELECT } = await import('@/lib/admin/databasesDesk');
+          const { data, error } = await supabaseAdmin
+            .from('cloud_databases')
+            .select(MANAGED_DB_STAFF_SELECT)
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (error) return NextResponse.json({ data: [] });
+          return NextResponse.json({ data: data || [] });
+        }
         const data = await resilientList(supabaseAdmin, table, 'created_at', false, 200);
         return NextResponse.json({ data: data || [] });
       } catch {
@@ -3062,6 +3072,85 @@ export async function POST(request: Request) {
         adapterTitle: backend.title,
         adapterDetail: backend.detail,
         runtime: backend,
+      });
+    }
+
+    if (action === 'list-managed-db-inventory') {
+      const { isUuid } = await import('@/lib/managed-db/inventory');
+      const {
+        MANAGED_DB_INVENTORY_LIMIT,
+        MANAGED_DB_STAFF_SELECT,
+        mapAdminDatabase,
+        ownerLookupId,
+        staffManagedDbBackendCopy,
+        summarizeManagedDatabases,
+      } = await import('@/lib/admin/databasesDesk');
+      const backend = staffManagedDbBackendCopy();
+      const databaseId = typeof payload.databaseId === 'string' ? payload.databaseId.trim() : '';
+
+      if (databaseId) {
+        if (!isUuid(databaseId)) {
+          return err('INVALID_DATABASE', 'Database id is not valid.', { status: 400 });
+        }
+        const { data: row, error: rowError } = await supabaseAdmin
+          .from('cloud_databases')
+          .select(MANAGED_DB_STAFF_SELECT)
+          .eq('id', databaseId)
+          .maybeSingle();
+        if (rowError) return err('MANAGED_DB_INVENTORY_FAILED', 'Managed database inventory could not be loaded.', { status: 503 });
+        if (!row) return err('NOT_FOUND', 'Database not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(row as { user_id?: string; tenant_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+
+        return ok({
+          database: mapAdminDatabase(row as Record<string, unknown>, ownerEmail),
+          adapterTitle: backend.title,
+          adapterDetail: backend.detail,
+          queryRunner: backend.queryRunner,
+        });
+      }
+
+      const { data: databaseRows, error: databasesError } = await supabaseAdmin
+        .from('cloud_databases')
+        .select(MANAGED_DB_STAFF_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(MANAGED_DB_INVENTORY_LIMIT);
+      if (databasesError) {
+        return err('MANAGED_DB_INVENTORY_FAILED', 'Managed database inventory could not be loaded.', { status: 503 });
+      }
+
+      const rows = databaseRows || [];
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((row: { user_id?: string; tenant_id?: string }) => ownerLookupId(row)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const databases = rows.map((row: Record<string, unknown>) =>
+        mapAdminDatabase(row, emails.get(ownerLookupId(row)) || ''),
+      );
+      return ok({
+        databases,
+        stats: summarizeManagedDatabases(databases),
+        adapterTitle: backend.title,
+        adapterDetail: backend.detail,
+        queryRunner: backend.queryRunner,
       });
     }
 

@@ -4,6 +4,11 @@ import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { ArrowRight, Code2, Inbox, Layout, Shield } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 import { getActivePlans, paiseToRupees } from '@/lib/platform/plan-registry';
 import {
   MAX_SCRIPT_BYTES,
@@ -121,7 +126,7 @@ export default function VaultServerlessPage() {
             <span className="text-signal">Inventory first. Runtime reported separately.</span>
           </>
         }
-        description="This landing is the umbrella for three signed-in desks that ship today: worker source inventory, Pages project inventory, and queue name inventory. There is no separate serverless SKU, no isolate fleet, no Pages CDN deploy, and no live queue broker claimed here. Data stays on this India-first deployment, billed in INR with GST extra, with local engineering support."
+        description={`This landing is the umbrella for three signed-in desks that ship today: worker source inventory, Pages project inventory, and queue name inventory. There is no separate serverless SKU, no isolate fleet, no Pages CDN deploy, and no live queue broker claimed here. Data stays on this India-first deployment, billed in INR plus GST, with local engineering support. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -156,7 +161,7 @@ export default function VaultServerlessPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-medium text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Registry prices, GST extra</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -286,7 +291,7 @@ export default function VaultServerlessPage() {
                 named queue. There is no combined serverless checkout.
               </li>
               <li>
-                Checkout the matching paid plan in INR. GST is extra. Free Workers, Pages, and Queues
+                Checkout the matching paid plan in INR plus GST. {CATALOG_TAX_CARD_NOTE}. Free Workers, Pages, and Queues
                 SKUs are retired.
               </li>
               <li>
@@ -333,7 +338,7 @@ export default function VaultServerlessPage() {
             Registry plans in INR
           </h2>
           <p className="text-text-secondary-v4 text-base sm:text-lg max-w-3xl mb-10">
-            Monthly figures come from the plan registry. GST is extra. Full cycle tables live on each
+            Monthly figures come from the plan registry. {CATALOG_TAX_NOTE} Full cycle tables live on each
             product landing. These SKUs sell inventory. Runtime, builder, and broker availability stay
             on the signed-in desks.
           </p>

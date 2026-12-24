@@ -116,6 +116,13 @@ describe('public VaultHost marketing claims', () => {
     expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).not.toMatch(/absolutely zero cold starts/i);
     expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).not.toMatch(/The End of Cold Starts/i);
     expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).not.toMatch(/V8 Isolate Architecture/i);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).toMatch(/INR plus GST/i);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).toMatch(/CATALOG_TAX_NOTE/);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).toMatch(/CATALOG_TAX_STAT_LABEL/);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).not.toMatch(/GST extra/i);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).not.toMatch(/GST is extra/i);
+    expect(read('app/(vaulthost)/vaulthost/serverless/page.tsx')).not.toMatch(/GST at checkout/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/three signed-in inventory desks/i);
     expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).toMatch(/registrar nameserver delegation/i);
     expect(read('app/(vaulthost)/vaulthost/domains/page.tsx')).toMatch(/CATALOG_TAX_CARD_NOTE/);

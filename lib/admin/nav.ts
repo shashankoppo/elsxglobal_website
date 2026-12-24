@@ -32,7 +32,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         id: 'hosting-power',
         href: '/admin/hosting-power/',
         label: 'Service power ops',
-        manages: 'Adapter-backed start/stop/restart/snapshot/terminate (Proxmox/Hestia/Ptero/Cyber)',
+        manages: 'Staff inventory of hosting services, fulfillment mode, and adapter power status without customer passwords',
       },
     ],
   },

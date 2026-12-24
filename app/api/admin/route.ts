@@ -4278,6 +4278,86 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'list-hosting-power-inventory') {
+      const {
+        HOSTING_POWER_INVENTORY_LIMIT,
+        HOSTING_POWER_STAFF_SELECT,
+        isUuid,
+        mapAdminHostingService,
+        ownerLookupId,
+        staffHostingPowerHonestyCopy,
+        summarizeHostingServices,
+      } = await import('@/lib/admin/hostingPowerDesk');
+
+      const honesty = staffHostingPowerHonestyCopy();
+      const serviceId = typeof payload.serviceId === 'string' ? payload.serviceId.trim() : '';
+
+      if (serviceId) {
+        if (!isUuid(serviceId)) {
+          return err('INVALID_SERVICE', 'Hosting service id is not valid.', { status: 400 });
+        }
+        const { data: row, error: rowError } = await supabaseAdmin
+          .from('hosting_services')
+          .select(HOSTING_POWER_STAFF_SELECT)
+          .eq('id', serviceId)
+          .maybeSingle();
+        if (rowError) {
+          return err('HOSTING_POWER_INVENTORY_FAILED', 'Hosting service inventory could not be loaded.', { status: 503 });
+        }
+        if (!row) return err('NOT_FOUND', 'Hosting service not found.', { status: 404 });
+
+        const ownerId = ownerLookupId(row as { user_id?: string });
+        let ownerEmail = '';
+        if (ownerId) {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) ownerEmail = owner.user.email;
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }
+
+        return ok({
+          service: mapAdminHostingService(row as Record<string, unknown>, ownerEmail),
+          adapterTitle: honesty.title,
+          adapterDetail: honesty.detail,
+        });
+      }
+
+      const { data: serviceRows, error: servicesError } = await supabaseAdmin
+        .from('hosting_services')
+        .select(HOSTING_POWER_STAFF_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(HOSTING_POWER_INVENTORY_LIMIT);
+      if (servicesError) {
+        return err('HOSTING_POWER_INVENTORY_FAILED', 'Hosting service inventory could not be loaded.', { status: 503 });
+      }
+
+      const rows = serviceRows || [];
+      const emails = new Map<string, string>();
+      const ownerIds = [...new Set(rows.map((item: { user_id?: string }) => ownerLookupId(item)).filter(Boolean))].slice(0, 80);
+      await Promise.all(
+        ownerIds.map(async (ownerId) => {
+          try {
+            const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+            if (owner?.user?.email) emails.set(ownerId, owner.user.email);
+          } catch {
+            /* owner email is optional enrichment */
+          }
+        }),
+      );
+
+      const services = rows.map((item: Record<string, unknown>) =>
+        mapAdminHostingService(item, emails.get(ownerLookupId(item)) || ''),
+      );
+      return ok({
+        services,
+        stats: summarizeHostingServices(services),
+        adapterTitle: honesty.title,
+        adapterDetail: honesty.detail,
+      });
+    }
+
     if (action === 'update-cloud-resource') {
       const resource = String(payload.resource || '');
       const table = CLOUD_RESOURCE_TABLES[resource];

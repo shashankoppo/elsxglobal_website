@@ -12,6 +12,11 @@ import {
 } from 'lucide-react';
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CONTACT } from '@/lib/contact';
+import {
+  CATALOG_TAX_CARD_NOTE,
+  CATALOG_TAX_NOTE,
+  CATALOG_TAX_STAT_LABEL,
+} from '@/lib/billing/catalogTaxPresentation';
 import { listOffices } from '@/lib/locations/registry';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
 
@@ -119,8 +124,8 @@ const FAQS = [
   {
     question: 'How are support retainers billed?',
     answer: SUPPORT_STARTER
-      ? `${SUPPORT_STARTER.name} (${SUPPORT_STARTER.id}) is ${paiseToRupees(SUPPORT_STARTER.price_monthly_paise)} per month. ${SUPPORT_PRO ? `${SUPPORT_PRO.name} (${SUPPORT_PRO.id}) is ${paiseToRupees(SUPPORT_PRO.price_monthly_paise)} per month.` : ''} GST is extra at checkout. Those SKUs sell staff hours. They are not a chat product.`
-      : 'Support retainer prices come from the plan registry. GST extra. They are staff hours, not a chat SKU.',
+      ? `${SUPPORT_STARTER.name} (${SUPPORT_STARTER.id}) is ${paiseToRupees(SUPPORT_STARTER.price_monthly_paise)} per month. ${SUPPORT_PRO ? `${SUPPORT_PRO.name} (${SUPPORT_PRO.id}) is ${paiseToRupees(SUPPORT_PRO.price_monthly_paise)} per month.` : ''} ${CATALOG_TAX_NOTE} Those SKUs sell staff hours. They are not a chat product.`
+      : `Support retainer prices come from the plan registry. ${CATALOG_TAX_NOTE} They are staff hours, not a chat SKU.`,
   },
   {
     question: 'Is there a published chat SLA on this page?',
@@ -146,7 +151,7 @@ export default function VaultChatPage() {
             <span className="text-signal">Tickets and assistants are the shipped path.</span>
           </>
         }
-        description="VaultHost does not sell a VaultChat catalog product and does not run a live team messaging fleet. Signed-in customers open support tickets and follow replies. Public pages have a website assistant. After sign-in, the portal assistant can list account rows and open a ticket. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+        description={`VaultHost does not sell a VaultChat catalog product and does not run a live team messaging fleet. Signed-in customers open support tickets and follow replies. Public pages have a website assistant. After sign-in, the portal assistant can list account rows and open a ticket. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -181,7 +186,7 @@ export default function VaultChatPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}, local support</div>
             </div>
           </div>
         </div>
@@ -285,7 +290,7 @@ export default function VaultChatPage() {
               Related catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs are not a
+              Prices are read from the plan registry. {CATALOG_TAX_NOTE} These SKUs are not a
               VaultChat product. They are the paid staff-hour paths adjacent to tickets and
               account support.
             </p>
@@ -304,7 +309,7 @@ export default function VaultChatPage() {
                     {paiseToRupees(plan.price_monthly_paise)}
                     <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
                   </div>
-                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry, GST extra</p>
+                  <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle from the registry. {CATALOG_TAX_CARD_NOTE}</p>
                 </div>
                 {plan.retainer_hours_monthly ? (
                   <p className="mt-4 text-sm text-text-secondary-v4">

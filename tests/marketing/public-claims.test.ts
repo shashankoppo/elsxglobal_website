@@ -441,6 +441,12 @@ describe('public VaultHost marketing claims', () => {
     expect(source).toMatch(/retainer-support-starter/);
     expect(source).toMatch(/retainer-support-pro/);
     expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CATALOG_TAX_CARD_NOTE/);
+    expect(source).toMatch(/CATALOG_TAX_NOTE/);
+    expect(source).toMatch(/CATALOG_TAX_STAT_LABEL/);
+    expect(source).not.toMatch(/GST extra/i);
+    expect(source).not.toMatch(/GST is extra/i);
+    expect(source).not.toMatch(/GST at checkout/i);
     expect(source).toMatch(/CONTACT/);
     expect(source).toMatch(/\/portal\/support/);
     expect(source).toMatch(/\/docs\/ai-agent/);

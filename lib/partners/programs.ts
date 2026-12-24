@@ -1,6 +1,7 @@
 /**
  * Partner program catalog — single source for marketing, portal, and admin.
- * Incentives and SLAs are contractual bands, not public performance claims.
+ * Public copy matches shipped apply → staff review → authorize paths.
+ * No public commission rate, wholesale discount, or unpublished merchant-of-record checkout.
  */
 
 export type PartnerProgramId = 'reseller' | 'infra' | 'delivery';
@@ -20,70 +21,70 @@ export interface PartnerProgram {
 export const PARTNER_PROGRAMS: PartnerProgram[] = [
   {
     id: 'reseller',
-    name: 'Reseller & white-label',
-    audience: 'Agencies, MSPs, and regional sellers who want VaultHost under their own customer relationship.',
+    name: 'Reseller office',
+    audience: 'Agencies and regional sellers who want a staff-authorized VaultHost office after a reviewed application.',
     summary:
-      'Sell VaultHost plans on agreed wholesale terms. You own the customer conversation. ELSxGlobal remains the platform and merchant of record unless a written addendum says otherwise.',
+      'Apply with jurisdiction tax identity. Staff authorize an active reseller on a registered portal user. Buying reseller-hosting-starter writes a paid service row. It does not open the office. After authorization, the storefront slug shows brand kit and registry list prices. Checkout stays on VaultHost.',
     youBring: [
       'A registered business and a valid tax identity in your jurisdiction',
-      'Customer support for first response on your brand',
-      'Accurate order data through the portal or partner API',
+      'A portal account whose email matches the application contact',
+      'Customer first response on the relationship you already own',
     ],
     weProvide: [
-      'Wholesale margin set per account (not a public discount race)',
-      'Dual-track ledger: commission payable vs credit used/limit, GST/TDS payout records',
-      'Portal, reseller API (/api/v1/reseller), invites, and orchestration fulfillment',
-      'Brand kit boundaries for co-branded checkout (custom domain still requires MoR addendum)',
+      'Staff review of the application, then an active reseller row when authorized',
+      'Signed-in office at /portal/reseller: customers, orders, catalog, ledger, keys, brand, storefront, webhooks',
+      'Public storefront /r/[slug] with brand kit and registry list prices',
+      'Dual-track ledger: commission payable vs credit used. Staff record GST/TDS payouts',
     ],
     commercial:
-      'Margin and credit limits are set on the partner record. India accounts: INR+GST with GSTIN. International partners: tax identity (VAT/EIN/TRN/UEN) is captured; platform settlement remains INR via Razorpay unless a separate MoR contract is signed.',
-    sla: 'Customer-facing uptime follows the published VaultHost terms. Reseller-caused misconfiguration is outside platform credits.',
+      'This catalog does not publish a commission rate, a partner count, or a wholesale discount. Margin and credit limits are set on the authorized reseller record. India accounts: INR+GST with GSTIN. International partners supply local tax identity. Platform settlement remains INR via Razorpay. Custom-domain merchant-of-record checkout is not published.',
+    sla: 'Customer-facing availability follows published VaultHost terms. This catalog does not publish a reseller-specific uptime figure. Reseller-caused misconfiguration is outside platform credits.',
     orchestration:
-      'Every paid order is claimed once by the orchestration plane (claim_order_for_fulfillment) and provisioned through the active fulfillment mode. Partners do not bypass that plane.',
+      'Every paid order is claimed once and provisioned through the active fulfillment mode. Default fulfillment is staff-managed until a node adapter is assigned. Partners do not bypass that plane. Brand kit is portal chrome, not a private checkout host.',
   },
   {
     id: 'infra',
     name: 'Infrastructure collaboration',
-    audience: 'Operators with real capacity — compute, network, storage, or colocation — who want to sell through ELSxGlobal.',
+    audience: 'Operators with documented capacity who want staff to review a collaboration application.',
     summary:
-      'List capacity on our commercial terms. We route demand. You operate the metal or facility you attest. Customers buy from ELSxGlobal unless a marketplace addendum assigns merchant-of-record to you.',
+      'Submit capacity notes with jurisdiction tax identity. Staff review the application. Approving a record does not attach a public marketplace listing, a customer-facing node catalog, or a payout rail. Infrastructure nodes stay on the staff registry. Default fulfillment is staff-managed until a node adapter is assigned.',
     youBring: [
       'Documented capacity, region, and a reachable operations contact',
-      'A written commitment to the SLA tier you select',
-      'No customer-data use beyond delivering the contracted resource',
+      'Jurisdiction tax identity',
+      'No customer-data use beyond delivering a contracted resource',
     ],
     weProvide: [
-      'Demand routing through the orchestration and catalog layers',
-      'Commercial wrapper, invoicing, and dispute path',
-      'Removal of listings that miss the contracted SLA',
+      'A pending application row that staff can review',
+      'Staff-managed infrastructure node registry after a separate staff action',
+      'A support path for scoped collaboration. A public capacity marketplace is not published',
     ],
     commercial:
-      'Payout is the contracted share after tax withholding required in the provider’s jurisdiction. ELSxGlobal sets customer price. Providers do not set a public “cheaper than hyperscale” claim.',
-    sla: 'Missed provider SLA becomes a service credit deducted from the next payout, capped by the collaboration agreement.',
+      'This catalog does not publish a provider payout share, a listing price, or a “cheaper than hyperscale” claim. Customer prices stay on the plan registry. ELSxGlobal remains merchant of record on VaultHost checkout.',
+    sla: 'This catalog does not publish a provider SLA credit table. Platform availability figures stay in the claims registry.',
     orchestration:
-      'Capacity is attached as an infrastructure node or partner pool. The orchestration plane chooses the node. Providers do not provision around it.',
+      'Paid orders are claimed once. Staff attach nodes when auto fulfillment is in use. An approved application does not provision around that plane.',
   },
   {
     id: 'delivery',
-    name: 'Delivery & outsourcing partners',
-    audience: 'Engineering, support, and operations firms that want ELSxGlobal work under incentive terms.',
+    name: 'Delivery partners',
+    audience: 'Engineering, support, and operations firms that want staff to review scoped delivery interest.',
     summary:
-      'Take scoped delivery — implementation, migration, support desks, or ops — under ELSxGlobal statements of work. Incentives pay only on accepted work.',
+      'Submit a delivery application with named contacts and jurisdiction tax identity. Staff review the record. Approving it does not open a partner work queue, a public incentive rate, or unsupervised delivery. Customer staff hours remain support and DevOps retainers.',
     youBring: [
       'Named leads, a security contact, and jurisdiction tax identity',
-      'Acceptance of our customer confidentiality and data-handling rules',
-      'Delivery inside the SLA window in the statement of work',
+      'Acceptance of customer confidentiality and data-handling rules',
+      'A portal account if staff later need a signed-in desk',
     ],
     weProvide: [
-      'Scoped work, acceptance criteria, and a single orchestration owner',
-      'Incentive (margin or referral) defined in the SOW, not a blanket public rate',
-      'Co-brand or white-label only when the SOW allows it',
+      'A pending application row that staff can review',
+      'A staff conversation for scoped work. A public delivery marketplace is not published',
+      'Retainer SKUs when the customer buys staff hours from the plan registry',
     ],
     commercial:
-      'Incentives accrue after acceptance, not on introduction alone. Non-accepted work does not earn incentive.',
-    sla: 'Response and restore targets are per SOW. Platform incidents follow VaultHost terms. Partner delay is not a platform credit.',
+      'This catalog does not publish a blanket incentive, referral margin, or delivery rate. Scoped work is quoted by sales. Non-quoted work does not create a public payout.',
+    sla: 'Response and restore targets, if any, stay on a written statement of work. This catalog does not publish a partner response clock.',
     orchestration:
-      'Work items sit on the same control plane as fulfillment and support. Autonomous assistants may draft steps. A human partner remains accountable for customer-facing delivery.',
+      'Customer-facing delivery stays accountable to a named human. Assistants may draft steps. An approved application is not unsupervised autopilot.',
   },
 ];
 

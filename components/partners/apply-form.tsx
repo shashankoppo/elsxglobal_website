@@ -38,7 +38,7 @@ export function PartnerApplyForm({ defaultProgram = 'reseller' }: { defaultProgr
       setError((json as { error?: string }).error || 'Application failed');
       return;
     }
-    setStatus('Application received. A partner lead will review it against the program terms.');
+    setStatus('Application received. Staff will review the pending row. An approved application does not by itself open the reseller office.');
     e.currentTarget.reset();
   }
 
@@ -80,7 +80,7 @@ export function PartnerApplyForm({ defaultProgram = 'reseller' }: { defaultProgr
       <textarea name="capacity_summary" placeholder="Capacity, team, or what you will sell" rows={3} className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
       <textarea name="message" placeholder="Why this program" rows={3} className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
       <p className="text-[11px] text-text-muted-v4">
-        Submitting accepts the partner terms: ELSxGlobal commercial control, orchestration-only fulfillment, and jurisdiction tax identity. India uses GSTIN. Other countries use their local tax id.
+        Submitting stores a pending application for staff review. India uses GSTIN. Other countries use their local tax id. Applying does not unlock the reseller office. Checkout stays on VaultHost at registry list prices.
       </p>
       {error && <p className="text-sm text-red-400">{error}</p>}
       {status && <p className="text-sm text-green-400">{status}</p>}

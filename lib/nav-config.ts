@@ -3,7 +3,7 @@ import {
   ShoppingCart, Plus, Building2, MapPin, BookOpen, FileText, Users,
   Phone, Briefcase, ShieldCheck, Zap, Network, HardDrive, Lock,
   Layers, Boxes, Monitor, Brain, Bot, Eye, Smartphone, RefreshCw,
-  Scale, GitBranch, BarChart3, MessageSquare, Headphones, type LucideIcon,
+  Scale, GitBranch, BarChart3, MessageSquare, Headphones, Handshake, type LucideIcon,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -144,6 +144,7 @@ export const VAULTHOST_MENU: NavMenu = {
         { label: 'All services', href: '/vaulthost/services', desc: 'Grouped shipped landings', icon: Layers },
         { label: 'Deal rooms', href: '/vaulthost/deal-room', desc: 'Signed-in notes; files on storage', icon: Lock },
         { label: 'Reseller', href: '/vaulthost/reseller', desc: 'Staff-authorized office; list-price storefront', icon: Users },
+        { label: 'Partners', href: '/partners', desc: 'Apply, then staff authorize', icon: Handshake },
         { label: 'Retainers', href: '/vaulthost/retainers', desc: 'Staff-hour SKUs; portal ledger', icon: Headphones },
         { label: 'Knowledge Base', href: '/vaulthost/kb', desc: 'Guides', icon: BookOpen },
         { label: 'SOPs', href: '/sops', desc: 'Customer, partner, and staff procedures', icon: FileText },
@@ -221,6 +222,7 @@ export const COMPANY_MENU: NavMenu = {
         { label: 'Blog', href: '/blog', desc: 'Insights & articles', icon: BookOpen },
         { label: 'Resources Hub', href: '/resources', desc: 'Guides & whitepapers', icon: FileText },
         { label: 'Compare Services', href: '/compare', desc: 'Find your fit', icon: Server },
+        { label: 'Partners', href: '/partners', desc: 'Apply, then staff authorize', icon: Handshake },
       ],
     },
   ],

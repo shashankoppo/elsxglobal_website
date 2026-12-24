@@ -339,6 +339,21 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     ],
   },
   {
+    slug: 'partner-apply-staff-authorize',
+    problem:
+      'A public /partners page used to describe wholesale terms, white-label checkout, and unpublished merchant-of-record addenda. The shipped path is apply with tax identity, staff review, then staff authorize an active reseller. Buying the SKU does not unlock the office. A public commission table is not published.',
+    steps: [
+      'Open /partners. Confirm the three tracks are reseller office, infrastructure collaboration, and delivery partners.',
+      'Submit the form with company, contact email, and tax identity. India reseller records require GSTIN. POST /api/partners/apply stores a pending row.',
+      'Create a portal account with the same contact email if you do not already have one. Staff cannot authorize a reseller until that user exists.',
+      'Wait for staff to review the application. Approving a record is not the same as authorizing a reseller.',
+      'Buying reseller-hosting-starter writes a paid service row. It does not unlock /portal/reseller.',
+      'After staff authorize, sign in and open /portal/reseller. Optional: publish /r/[slug]. Checkout stays on VaultHost at registry list prices.',
+      'Infrastructure and delivery applications stay staff-reviewed records. They do not open a public marketplace or a payout rail.',
+      'If you need staff hours, ask about a support or DevOps retainer. A ticket does not invent a commission rate.',
+    ],
+  },
+  {
     slug: 'public-manuals-product-index',
     problem:
       'A public /manuals page used to be a catalog stub that listed every service URL and every public knowledge-base title. The shipped path is a grouped index of how to use products that exist. /sops names who runs each procedure. Default fulfillment is staff-managed.',

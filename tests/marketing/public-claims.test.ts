@@ -796,6 +796,44 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/seo/routes.ts')).toMatch(/\/sops/);
   });
 
+  it('describes /partners as apply-then-staff-authorize, not a public wholesale program', () => {
+    const source = read('app/(marketing)/partners/page.tsx');
+    const programs = read('lib/partners/programs.ts');
+    expect(source).toMatch(/plan registry/i);
+    expect(source).toMatch(/reseller-hosting-starter/);
+    expect(source).toMatch(/INR plus GST|INR \+ GST/i);
+    expect(source).toMatch(/CONTACT/);
+    expect(source).toMatch(/\/api\/partners\/apply/);
+    expect(source).toMatch(/\/portal\/reseller/);
+    expect(source).toMatch(/\/r\/\[slug\]/);
+    expect(source).toMatch(/GSTIN/);
+    expect(source).toMatch(/staff authorize/i);
+    expect(source).toMatch(/list.price|list prices/i);
+    expect(source).toMatch(/paiseToRupees/);
+    expect(source).toMatch(/listOffices/);
+    expect(source).toMatch(/ISO 27001-aligned/);
+    expect(source).toMatch(/PCI-DSS compliant payment processing via Razorpay/);
+    expect(source).not.toMatch(/agreed wholesale terms/);
+    expect(source).not.toMatch(/Reseller & white-label/);
+    expect(source).not.toMatch(/20%/);
+    expect(source).not.toMatch(/CatalogPage/);
+    expect(source).not.toMatch(/\bAWS\b/);
+    expect(source).not.toMatch(/cPanel/i);
+    expect(programs).not.toMatch(/agreed wholesale terms/);
+    expect(programs).not.toMatch(/Wholesale margin set per account/);
+    expect(programs).not.toMatch(/Reseller & white-label/);
+    expect(programs).toMatch(/staff authorize/i);
+    expect(programs).toMatch(/list prices/i);
+    expect(read('app/(marketing)/partners/layout.tsx')).toMatch(/metadataForServicePath\('\/partners'\)/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Partner programs — apply, then staff authorize/);
+    expect(read('lib/seo/service-catalog.ts')).not.toMatch(/agreed wholesale terms/);
+    expect(read('public/llms.txt')).toMatch(/Partners: \/partners takes reseller, infrastructure, and delivery applications/i);
+    expect(read('lib/content/kb-articles.ts')).toMatch(/partner-apply-staff-authorize/);
+    expect(read('lib/content/kb-steps.ts')).toMatch(/partner-apply-staff-authorize/);
+    expect(read('lib/nav-config.ts')).toMatch(/Apply, then staff authorize/);
+    expect(read('lib/seo/routes.ts')).toMatch(/\/partners/);
+  });
+
   it('describes /manuals as a shipped product-manual index, not a catalog stub', () => {
     const source = read('app/(marketing)/manuals/page.tsx');
     expect(source).toMatch(/how to use shipped products/i);

@@ -1214,6 +1214,52 @@ function seoExisting(
 
 export const KNOWLEDGE_HUBS: readonly ServiceLanding[] = [
   landing({
+    slug: 'partners',
+    path: '/partners',
+    group: 'channel',
+    title: 'Partner programs — apply, then staff authorize',
+    description:
+      'Apply as a reseller, infrastructure collaborator, or delivery partner with jurisdiction tax identity. India reseller records need GSTIN. Staff authorize an active reseller on a registered portal user. Buying reseller-hosting-starter does not unlock the office. Storefront checkout stays on VaultHost at list prices.',
+    keywords: [
+      'VaultHost partner apply',
+      'reseller-hosting-starter',
+      'staff authorize reseller',
+      'partner GSTIN',
+      'ELSxGlobal partner programs',
+    ],
+    eyebrow: 'Partners',
+    headline: 'Apply, then staff authorize. No public commission table is published.',
+    intro:
+      'POST /api/partners/apply stores a pending application. Staff review it. A reseller office opens only after staff authorize an active reseller on a registered portal user. The storefront slug shows registry list prices. Checkout stays on VaultHost.',
+    maturity: 'ga',
+    honesty:
+      'Applying does not unlock /portal/reseller. Buying the reseller SKU writes a paid service row and does not mint an office. A public commission rate, wholesale discount, custom-domain merchant-of-record checkout, and automatic bank payouts are not published.',
+    features: [
+      { title: 'Apply with tax identity', body: 'India reseller records require GSTIN. Other jurisdictions need a local tax identity. The form stores a pending row.' },
+      { title: 'Staff authorize the office', body: 'Staff create an active reseller on a registered portal user. The contact email must already belong to that user.' },
+      { title: 'List-price storefront', body: 'After authorization, /r/[slug] shows brand kit and registry list prices. Checkout stays on VaultHost.' },
+    ],
+    steps: [
+      { name: 'Apply', text: 'Submit the partner form with jurisdiction tax identity.' },
+      { name: 'Wait for staff', text: 'Staff review the application and authorize an active reseller when the contact is a portal user.' },
+      { name: 'Open the office', text: 'Sign in at /portal/reseller. A storefront slug is optional. List prices stay on the registry.' },
+    ],
+    faqs: [
+      {
+        question: 'Does applying unlock the reseller office?',
+        answer: 'No. Staff review the application and authorize an active reseller separately. Buying reseller-hosting-starter does not skip that step.',
+      },
+      {
+        question: 'Is there a published commission rate?',
+        answer: 'No. Margin lives on the authorized reseller record. This page does not publish a commission table or a wholesale discount.',
+      },
+    ],
+    primaryCta: { href: '/partners/#apply', label: 'Apply as a partner' },
+    secondaryCta: { href: '/vaulthost/reseller/', label: 'Reseller landing' },
+    related: ['/vaulthost/reseller', '/vaulthost/partner-api', '/manuals'],
+    planId: 'reseller-hosting-starter',
+  }),
+  landing({
     slug: 'sops',
     path: '/sops',
     group: 'knowledge',

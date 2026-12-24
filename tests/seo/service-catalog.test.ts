@@ -17,9 +17,12 @@ describe('service catalog SEO', () => {
     expect(getServiceLanding('/sops')?.title).toMatch(/customer, partner, and staff runbooks/i);
     expect(getServiceLanding('/manuals')?.slug).toBe('manuals');
     expect(getServiceLanding('/manuals')?.title).toMatch(/how to use shipped/i);
+    expect(getServiceLanding('/partners')?.slug).toBe('partners');
+    expect(getServiceLanding('/partners')?.title).toMatch(/apply, then staff authorize/i);
     expect(listCatalogPages().length).toBe(0);
     expect(listCatalogPages().some((page) => page.path === '/sops')).toBe(false);
     expect(listCatalogPages().some((page) => page.path === '/manuals')).toBe(false);
+    expect(listCatalogPages().some((page) => page.path === '/partners')).toBe(false);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/services')).toBe(false);
     expect(getServiceLanding('/vaulthost/services')?.title).toMatch(/shipped landings/i);
     expect(listCatalogPages().some((page) => page.path === '/vaulthost/onion')).toBe(false);
@@ -53,6 +56,7 @@ describe('service catalog SEO', () => {
       '/vaulthost/backup',
       '/sops',
       '/manuals',
+      '/partners',
       '/services/ai-ml/generative-ai',
       '/docs/api',
       '/vaulthost/vps',

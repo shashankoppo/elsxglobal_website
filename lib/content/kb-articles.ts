@@ -314,6 +314,18 @@ export const KB_ARTICLES: KBArticle[] = [
     date: 'Dec 24, 2026',
   },
   {
+    slug: 'partner-apply-staff-authorize',
+    title: 'Partner apply stores a pending row. Staff authorize the reseller office',
+    category: 'billing',
+    categoryLabel: 'Billing & Account',
+    readTime: '6 min',
+    difficulty: 'Beginner',
+    excerpt:
+      'Apply at /partners with jurisdiction tax identity. India reseller records require GSTIN. Staff review the application and authorize an active reseller on a registered portal user. Buying reseller-hosting-starter does not unlock the office. A public commission table is not published.',
+    tags: ['Partners', 'Reseller', 'GSTIN', 'Portal'],
+    date: 'Dec 24, 2026',
+  },
+  {
     slug: 'public-manuals-product-index',
     title: 'The /manuals index lists how to use shipped products',
     category: 'getting-started',

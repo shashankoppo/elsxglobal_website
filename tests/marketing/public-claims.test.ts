@@ -2220,6 +2220,7 @@ describe('public VaultHost marketing claims', () => {
     expect(seo).not.toMatch(/201-500/);
     expect(middleware).toMatch(/status: 410/);
     expect(middleware).toMatch(/www\.elsxglobal\.com/);
+    expect(middleware).not.toMatch(/proto === 'http'/);
     expect(status).toMatch(/collectPublicStatus/);
   });
 });

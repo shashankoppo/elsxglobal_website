@@ -177,10 +177,9 @@ export async function middleware(request: NextRequest) {
     .trim()
     .toLowerCase()
   const host = hostHeader.split(':')[0]
-  const proto = (request.headers.get('x-forwarded-proto') || request.nextUrl.protocol.replace(':', ''))
-    .split(',')[0]
-    .trim()
-  if (host === 'elsxglobal.com' || (host === 'www.elsxglobal.com' && proto === 'http')) {
+  // TLS terminates at Cloudflare/Coolify. The origin often sees HTTP, so never
+  // upgrade www→https here — that 308s https://www.elsxglobal.com to itself.
+  if (host === 'elsxglobal.com') {
     const url = request.nextUrl.clone()
     url.protocol = 'https:'
     url.hostname = 'www.elsxglobal.com'

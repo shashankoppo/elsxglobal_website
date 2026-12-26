@@ -1,47 +1,17 @@
 /**
  * Reseller custom hostname attach + DNS TXT verification.
- * A verified hostname is routed to the public site. TLS still requires the
- * hostname to be attached on the platform edge.
+ * Server only — this module imports Node dns. Client UI uses domain-desk.ts.
  */
 
 import crypto from 'crypto';
 import { promises as dns } from 'dns';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/modules/errors';
-import {
-  DOMAIN_CNAME_TARGET,
-  DOMAIN_TXT_PREFIX,
-  assertCustomDomain,
-} from './hosts';
+import { DOMAIN_TXT_PREFIX, assertCustomDomain } from './hosts';
+import { presentResellerDomain, type ResellerDomainDesk } from './domain-desk';
 
-export type ResellerDomainDesk = {
-  customDomain: string | null;
-  domainStatus: 'none' | 'pending' | 'verified';
-  txtHost: string | null;
-  txtValue: string | null;
-  cnameTarget: string;
-  note: string;
-};
-
-function deskFrom(row: {
-  custom_domain?: string | null;
-  domain_status?: string | null;
-  domain_verify_token?: string | null;
-}): ResellerDomainDesk {
-  const domain = row.custom_domain ? String(row.custom_domain) : null;
-  const statusRaw = String(row.domain_status || 'none');
-  const domainStatus = statusRaw === 'pending' || statusRaw === 'verified' ? statusRaw : 'none';
-  const token = row.domain_verify_token ? String(row.domain_verify_token) : null;
-  return {
-    customDomain: domain,
-    domainStatus,
-    txtHost: domain ? `${DOMAIN_TXT_PREFIX}.${domain}` : null,
-    txtValue: token ? `vh-site-verify=${token}` : null,
-    cnameTarget: DOMAIN_CNAME_TARGET,
-    note:
-      'Point a CNAME from this hostname to the platform, then verify the TXT record. Certificate issuance happens after the hostname is attached on the edge. Apex domains need ALIAS/ANAME at the DNS host. Checkout stays on VaultHost.',
-  };
-}
+export type { ResellerDomainDesk };
+export { presentResellerDomain };
 
 export async function attachResellerDomain(
   admin: SupabaseClient,
@@ -82,7 +52,11 @@ export async function attachResellerDomain(
     .eq('holder_type', 'reseller')
     .eq('holder_id', opts.resellerId);
 
-  return deskFrom({ custom_domain: host, domain_status: 'pending', domain_verify_token: token });
+  return presentResellerDomain({
+    customDomain: host,
+    domainStatus: 'pending',
+    domainVerifyToken: token,
+  });
 }
 
 export async function verifyResellerDomain(
@@ -114,7 +88,11 @@ export async function verifyResellerDomain(
     .update({ domain_status: 'verified' })
     .eq('id', opts.resellerId);
   if (updateError) throw new DomainError('unavailable', 'Hostname could not be marked verified', 503);
-  return deskFrom({ ...data, domain_status: 'verified' });
+  return presentResellerDomain({
+    customDomain: host,
+    domainStatus: 'verified',
+    domainVerifyToken: String(data.domain_verify_token),
+  });
 }
 
 export async function clearResellerDomain(
@@ -136,17 +114,9 @@ export async function clearResellerDomain(
     .eq('product_id', 'reseller_panel')
     .eq('holder_type', 'reseller')
     .eq('holder_id', opts.resellerId);
-  return deskFrom({});
-}
-
-export function presentResellerDomain(row: {
-  customDomain: string | null;
-  domainStatus: 'none' | 'pending' | 'verified';
-  domainVerifyToken: string | null;
-}): ResellerDomainDesk {
-  return deskFrom({
-    custom_domain: row.customDomain,
-    domain_status: row.domainStatus,
-    domain_verify_token: row.domainVerifyToken,
+  return presentResellerDomain({
+    customDomain: null,
+    domainStatus: 'none',
+    domainVerifyToken: null,
   });
 }

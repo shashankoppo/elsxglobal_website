@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { ResellerSiteConfig, ResellerSiteTemplate } from '@/lib/modules/reseller/site';
-import type { ResellerDomainDesk } from '@/lib/modules/reseller/domain';
+import type { ResellerDomainDesk } from '@/lib/modules/reseller/domain-desk';
 
 export function ResellerWebsiteDesk({
   blocked,

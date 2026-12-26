@@ -8,7 +8,7 @@ import { LicenseStrip } from '@/components/console/LicenseStrip';
 import { ConsoleStatStrip } from '@/components/console/ConsoleKit';
 import { ResellerWebsiteDesk } from '@/components/reseller/ResellerWebsiteDesk';
 import { defaultResellerSiteConfig } from '@/lib/modules/reseller/site';
-import { presentResellerDomain } from '@/lib/modules/reseller/domain';
+import { presentResellerDomain } from '@/lib/modules/reseller/domain-desk';
 import { RESELLER_CONSOLE_TABS, isResellerConsoleTab } from '@/lib/modules/reseller/console-nav';
 import {
   classifyResellerConsoleResponse,

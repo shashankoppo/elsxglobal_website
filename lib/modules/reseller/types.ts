@@ -191,7 +191,7 @@ export interface ResellerConsoleSnapshot {
   storefront?: ResellerStorefrontRef;
   site?: {
     config: import('./site').ResellerSiteConfig;
-    domain: import('./domain').ResellerDomainDesk;
+    domain: import('./domain-desk').ResellerDomainDesk;
   };
   webhooks?: {
     endpoints: ResellerWebhookEndpointRow[];

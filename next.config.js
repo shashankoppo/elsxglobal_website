@@ -32,6 +32,14 @@ const nextConfig = {
       { source: '/vaulthost/downloads/', destination: '/docs/developer/', permanent: false },
       { source: '/portal/services', destination: '/portal/service/', permanent: false },
       { source: '/portal/services/', destination: '/portal/service/', permanent: false },
+      { source: '/locations/noida', destination: '/locations/', permanent: false },
+      { source: '/locations/noida/', destination: '/locations/', permanent: false },
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'elsxglobal.com' }],
+        destination: 'https://www.elsxglobal.com/:path*',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

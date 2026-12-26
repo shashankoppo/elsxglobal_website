@@ -6,15 +6,15 @@
  * Rich sections with purpose. Depth without noise.
  */
 
-import { motion, AnimatePresence, useInView } from 'framer-motion';
-import { useRef, useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight, ArrowUpRight,
   Cpu, GitBranch, BarChart3, Briefcase,
-  BrainCircuit, Shield, Globe, Zap, Database, Server, Network,
+  BrainCircuit, Globe, Zap, Database, Server, Network,
   Building2, Heart, Factory, ShoppingCart, Landmark,
-  Users, TrendingUp, Activity, CheckCircle2, Lock,
+  TrendingUp, Activity, CheckCircle2, Lock,
 } from 'lucide-react';
 import { ElsxHero } from '@/components/home/ElsxHero';
 import { getClaim } from '@/lib/claims';
@@ -24,7 +24,6 @@ const C_DEPLOYMENTS = getClaim('deployments')?.value ?? '100+';
 const C_COUNTRIES = getClaim('countries')?.value ?? '40+';
 const C_ENTERPRISE = getClaim('enterprise_clients')?.value ?? '340+';
 const C_UPTIME = getClaim('uptime_sla')?.value ?? '99.9%';
-const C_PRODUCTS = getClaim('products_count')?.value ?? '30+';
 const C_CLIENTS = getClaim('clients')?.value ?? '~150+';
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
@@ -35,25 +34,6 @@ const stagger = (delay = 0) => ({
   hidden: {},
   show:   { transition: { staggerChildren: 0.09, delayChildren: delay } },
 });
-
-/* ── Count-up ──────────────────────────────────────────────────── */
-function useCountUp(target: number, duration = 2000, decimals = 0) {
-  const [count, setCount] = useState(0);
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: '-60px' });
-  useEffect(() => {
-    if (!inView) return;
-    let s = 0;
-    const inc = target / (duration / 16);
-    const t = setInterval(() => {
-      s += inc;
-      if (s >= target) { setCount(target); clearInterval(t); }
-      else setCount(parseFloat(s.toFixed(decimals)));
-    }, 16);
-    return () => clearInterval(t);
-  }, [inView, target, duration, decimals]);
-  return { count, ref };
-}
 
 /* ── Shared section label ──────────────────────────────────────── */
 function SectionLabel({ children }: { children: string }) {
@@ -68,41 +48,29 @@ function SectionLabel({ children }: { children: string }) {
    METRIC BAR
 ═══════════════════════════════════════════════ */
 
-/* Each counter must be its own component — hooks cannot be called inside .map() */
-function MetricItem({ target, suffix, prefix, dec, label }: {
-  target: number; suffix: string; prefix: string; dec: number; label: string;
-}) {
-  const { count, ref } = useCountUp(target, 2000, dec);
-  return (
-    <div className="flex flex-col py-5 sm:py-7 lg:py-10 px-4 sm:px-5 lg:px-10">
-      <span
-        ref={ref}
-        className="font-bold tracking-[-0.04em] leading-none text-text-primary-v4 mb-2 tabular-nums"
-        style={{ fontSize: 'clamp(1.4rem, 4vw, 3.25rem)' }}
-      >
-        {prefix}{count}{suffix}
-      </span>
-      <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.12em] uppercase text-text-muted-v4">
-        {label}
-      </span>
-    </div>
-  );
-}
-
-
 function MetricBar() {
   const items = [
-    { target: 340,   suffix: '+',  prefix: '',  dec: 0, label: 'Enterprise Clients' },
-    { target: 4.2,   suffix: 'B+', prefix: '$', dec: 1, label: 'Revenue Enabled' },
-    { target: 99.99, suffix: '%',  prefix: '',  dec: 2, label: 'Platform Uptime' },
-    { target: 40,    suffix: '+',  prefix: '',  dec: 0, label: 'Countries Served' },
+    { value: C_CLIENTS, label: 'Active clients' },
+    { value: C_ENTERPRISE, label: 'Enterprise projects' },
+    { value: C_UPTIME, label: 'SLA target' },
+    { value: C_COUNTRIES, label: 'Countries served' },
   ];
   return (
     <section className="border-y border-hairline overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-hairline">
           {items.map((item) => (
-            <MetricItem key={item.label} {...item} />
+            <div key={item.label} className="flex flex-col py-5 sm:py-7 lg:py-10 px-4 sm:px-5 lg:px-10">
+              <span
+                className="font-bold tracking-[-0.04em] leading-none text-text-primary-v4 mb-2 tabular-nums"
+                style={{ fontSize: 'clamp(1.4rem, 4vw, 3.25rem)' }}
+              >
+                {item.value}
+              </span>
+              <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.12em] uppercase text-text-muted-v4">
+                {item.label}
+              </span>
+            </div>
           ))}
         </div>
       </div>
@@ -115,10 +83,10 @@ function MetricBar() {
    CLIENT MARQUEE
 ═══════════════════════════════════════════════ */
 const MARQUEE_ITEMS = [
-  'Fortune 500 Manufacturing', 'BFSI Conglomerate', 'Healthcare Network',
-  'E-Commerce Group', 'Government Enterprise', 'Logistics Leader',
-  'EdTech Unicorn', 'Fintech Scale-up', 'Pharma Major',
-  'Energy PSU', 'SaaS Unicorn', 'Real Estate Group',
+  'ELSxTech software', 'ELSxBPO operations', 'ELSxKPO analytics',
+  'ELSxConsultancy', 'VaultHost hosting', 'INR + GST checkout',
+  'ISO 27001-aligned', 'PCI-DSS via Razorpay', 'India delivery',
+  'Portal IAM', 'Support desk', 'Published SLA target',
 ];
 
 function ClientMarquee() {
@@ -296,21 +264,21 @@ function EcosystemSection() {
 ═══════════════════════════════════════════════ */
 const LOG_LINES = [
   { t: 'cmd', v: '> Initialising ELSx Intelligence Engine v2.5...' },
-  { t: 'ok',  v: '✓ 340 enterprise data streams connected' },
-  { t: 'cmd', v: '> Running supply-chain anomaly detection...' },
-  { t: 'ok',  v: '✓ 47 anomalies resolved — ₹2.3Cr saved' },
-  { t: 'cmd', v: '> Generating market-expansion strategy...' },
-  { t: 'ok',  v: '✓ 3 high-signal opportunities identified' },
+  { t: 'ok',  v: '✓ Grounded on claims registry and plan catalog' },
+  { t: 'cmd', v: '> Checking Action Gateway policy...' },
+  { t: 'ok',  v: '✓ Mutations stay pending until staff approval' },
+  { t: 'cmd', v: '> Loading published contact and SLA wording...' },
+  { t: 'ok',  v: '✓ ISO 27001-aligned · PCI-DSS via Razorpay' },
   { t: 'cmd', v: '> Dispatching Action Gateway intent...' },
-  { t: 'ok',  v: '✓ Tier-1 approved · latency 4ms · HMAC verified' },
-  { t: 'cmd', v: '> Updating forecast model (live signals)...' },
-  { t: 'ok',  v: '✓ Accuracy: 94.2% (+1.8% vs baseline)' },
+  { t: 'ok',  v: '✓ HMAC-signed · audit logged' },
+  { t: 'cmd', v: '> Returning assist-mode answer...' },
+  { t: 'ok',  v: '✓ No unsupervised cloud mutation' },
 ];
 
 const AI_FEATURES = [
-  { icon: TrendingUp,   label: 'Predictive Business Intelligence', desc: 'Forecast market shifts 14–90 days ahead with 92%+ accuracy.' },
-  { icon: Activity,     label: 'Real-Time Anomaly Detection',      desc: 'Catch fraud, outages, and supply-chain risks in under 200ms.' },
-  { icon: Network,      label: 'Multi-System Orchestration',       desc: `Unify ${C_ENTERPRISE} enterprise data streams into one intelligence layer.` },
+  { icon: TrendingUp,   label: 'Predictive Business Intelligence', desc: 'Forecasting is scoped per engagement. A published accuracy percentage is not claimed here.' },
+  { icon: Activity,     label: 'Anomaly review',      desc: 'Staff review tickets and logs. A sub-200ms detection SLA is not published.' },
+  { icon: Network,      label: 'Multi-System Orchestration',       desc: `Delivery spans ${C_ENTERPRISE} enterprise projects. Live stream counts are not published.` },
   { icon: CheckCircle2, label: 'Action Gateway Safety Rail',       desc: 'Every AI action is risk-tiered, HMAC-signed, and fully audited.' },
 ];
 
@@ -429,8 +397,8 @@ function AISection() {
 
               {/* Footer */}
               <div className="px-4 sm:px-5 py-2 sm:py-2.5 border-t border-slate-800/60 flex items-center gap-3 sm:gap-6 text-[9px] sm:text-[11px] font-mono text-slate-500 overflow-x-auto" style={{ background: '#161b22' }}>
-                <span className="shrink-0">340 streams</span>
-                <span className="shrink-0">4ms latency</span>
+                <span className="shrink-0">Assist mode</span>
+                <span className="shrink-0">Gateway audit</span>
                 <span className="shrink-0">Tier-1 gateway</span>
                 <span className="ml-auto shrink-0">engine.v2.5.0</span>
               </div>
@@ -539,11 +507,11 @@ function VaultHostSection() {
 ═══════════════════════════════════════════════ */
 const INDUSTRIES = [
   { name: 'BFSI & Fintech',           icon: Building2,    stat: `${C_CLIENTS} clients`,    desc: 'Core banking, payments, fraud detection, KYC/AML',   href: '/industries/fintech-banking',       accent: '#60a5fa' },
-  { name: 'Healthcare & Pharma',      icon: Heart,        stat: '40% wait-time reduction', desc: 'HIPAA/ABDM EHR, telemedicine, clinical AI',          href: '/industries/healthcare-pharma',     accent: '#34d399' },
-  { name: 'Manufacturing & IoT',      icon: Factory,      stat: '35% OEE improvement',     desc: 'Industry 4.0, predictive maintenance, digital twin',  href: '/industries/manufacturing-iot',     accent: '#fbbf24' },
-  { name: 'E-Commerce & Retail',      icon: ShoppingCart, stat: '340% conversion lift',    desc: 'Headless commerce, AI personalization, omnichannel',  href: '/industries/e-commerce-retail',     accent: '#a78bfa' },
+  { name: 'Healthcare & Pharma',      icon: Heart,        stat: 'ABDM patterns', desc: 'HIPAA/ABDM EHR, telemedicine, clinical AI',          href: '/industries/healthcare-pharma',     accent: '#34d399' },
+  { name: 'Manufacturing & IoT',      icon: Factory,      stat: 'OT/IT delivery',     desc: 'Industry 4.0, predictive maintenance, digital twin',  href: '/industries/manufacturing-iot',     accent: '#fbbf24' },
+  { name: 'E-Commerce & Retail',      icon: ShoppingCart, stat: 'INR checkout',    desc: 'Headless commerce, AI personalization, omnichannel',  href: '/industries/e-commerce-retail',     accent: '#a78bfa' },
   { name: 'Government & PSU',         icon: Landmark,     stat: `${C_DEPLOYMENTS} GovTech projects`,   desc: 'E-governance, citizen portals, compliance automation', href: '/industries',                       accent: '#4ade80' },
-  { name: 'Logistics & Supply Chain', icon: Globe,        stat: '28% cost reduction',      desc: 'WMS, TMS, route optimization, vendor portals',        href: '/industries/logistics-supply-chain', accent: '#f87171' },
+  { name: 'Logistics & Supply Chain', icon: Globe,        stat: 'Ops platforms',      desc: 'WMS, TMS, route optimization, vendor portals',        href: '/industries/logistics-supply-chain', accent: '#f87171' },
 ];
 
 function IndustriesSection() {

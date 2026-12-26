@@ -34,9 +34,9 @@ export default function CareersPage() {
 
   const jobs = [
     { title: 'Senior Next.js Developer', dept: 'Engineering', loc: 'Jabalpur / Remote', type: 'Full-time' },
-    { title: 'AI Solutions Architect', dept: 'Engineering', loc: 'Eindhoven, NL', type: 'Full-time' },
+    { title: 'AI Solutions Architect', dept: 'Engineering', loc: 'India', type: 'Full-time' },
     { title: 'BPO Operations Manager', dept: 'Operations', loc: 'Mumbai, IN', type: 'Full-time' },
-    { title: 'Data Science Lead', dept: 'KPO', loc: 'Chicago, USA', type: 'Full-time' },
+    { title: 'Data Science Lead', dept: 'KPO', loc: 'India', type: 'Full-time' },
     { title: 'Enterprise Sales Exec', dept: 'Sales', loc: 'Dubai, UAE', type: 'Full-time' },
     { title: 'Cybersecurity Analyst', dept: 'Security', loc: 'Remote', type: 'Full-time' },
     { title: 'Customer Success Specialist', dept: 'BPO', loc: 'Pune, IN', type: 'Full-time' },

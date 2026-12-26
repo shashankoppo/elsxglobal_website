@@ -22,10 +22,10 @@ export default function ElsxTechPage() {
         { icon: Network, title: 'API Platform Design', desc: 'RESTful and GraphQL API ecosystems at scale.' },
       ],
       stats: [
-        { value: 200, suffix: '+', label: 'Deployments' },
-        { value: 99.99, suffix: '%', label: 'Uptime SLA', decimals: 2 },
-        { value: 87, suffix: '%', label: 'Cost Reduction' },
-        { value: 48, suffix: 'hr', label: 'Migration SLA' },
+        { value: 100, suffix: '+', label: 'Published deployments claim' },
+        { value: 99.9, suffix: '%', label: 'Platform SLA target', decimals: 1 },
+        { value: 40, suffix: '+', label: 'Countries served' },
+        { value: 1, suffix: ' day', label: 'Contact response' },
       ],
       tags: ['AI-Native', 'Cloud-First', 'Zero-Trust', 'Enterprise-Grade'],
       children: (

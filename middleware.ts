@@ -161,6 +161,32 @@ async function lookupResellerSlugForHost(host: string, anonKey: string | undefin
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
+  if (
+    pathname === '/da_DK' ||
+    pathname.startsWith('/da_DK/') ||
+    pathname === '/blog/tech-1' ||
+    pathname.startsWith('/blog/tech-1/')
+  ) {
+    return new NextResponse('Gone', {
+      status: 410,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' },
+    })
+  }
+  const hostHeader = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+  const host = hostHeader.split(':')[0]
+  const proto = (request.headers.get('x-forwarded-proto') || request.nextUrl.protocol.replace(':', ''))
+    .split(',')[0]
+    .trim()
+  if (host === 'elsxglobal.com' || (host === 'www.elsxglobal.com' && proto === 'http')) {
+    const url = request.nextUrl.clone()
+    url.protocol = 'https:'
+    url.hostname = 'www.elsxglobal.com'
+    url.port = ''
+    return NextResponse.redirect(url, 308)
+  }
   const { readVaultModule, moduleApiAllowed } = await import('@/lib/platform/vaultModule')
   const vaultModule = readVaultModule()
   if (vaultModule && pathname.startsWith('/api/') && !moduleApiAllowed(pathname, vaultModule)) {

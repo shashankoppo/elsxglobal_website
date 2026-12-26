@@ -44,7 +44,7 @@ export default function GurgaonOfficePage() {
                 <MapPin className="w-5 h-5 text-signal shrink-0 mt-1" />
                 <div>
                   <p className="font-medium text-text-primary-v4">Address</p>
-                  <p className="text-text-secondary-v4 text-sm mt-1">Cyber City, Sector 24,<br/>Gurgaon 122002, Haryana</p>
+                  <p className="text-text-secondary-v4 text-sm mt-1">Cyber City / Golf Course Road corridor,<br/>Gurugram, Haryana</p>
                 </div>
               </div>
               
@@ -52,7 +52,7 @@ export default function GurgaonOfficePage() {
                 <Users className="w-5 h-5 text-signal shrink-0 mt-1" />
                 <div>
                   <p className="font-medium text-text-primary-v4">Team</p>
-                  <p className="text-text-secondary-v4 text-sm mt-1">30+ Professionals</p>
+                  <p className="text-text-secondary-v4 text-sm mt-1">Meetings by appointment</p>
                 </div>
               </div>
               

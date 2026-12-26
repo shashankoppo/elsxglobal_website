@@ -44,7 +44,7 @@ export default function BangaloreOfficePage() {
                 <MapPin className="w-5 h-5 text-signal shrink-0 mt-1" />
                 <div>
                   <p className="font-medium text-text-primary-v4">Address</p>
-                  <p className="text-text-secondary-v4 text-sm mt-1">Whitefield,<br/>Bangalore 560066, Karnataka</p>
+                  <p className="text-text-secondary-v4 text-sm mt-1">Koramangala / Outer Ring Road corridor,<br/>Bengaluru, Karnataka</p>
                 </div>
               </div>
               
@@ -52,7 +52,7 @@ export default function BangaloreOfficePage() {
                 <Users className="w-5 h-5 text-signal shrink-0 mt-1" />
                 <div>
                   <p className="font-medium text-text-primary-v4">Team</p>
-                  <p className="text-text-secondary-v4 text-sm mt-1">60+ Engineers & Architects</p>
+                  <p className="text-text-secondary-v4 text-sm mt-1">Product and cloud delivery by appointment</p>
                 </div>
               </div>
               

@@ -48,7 +48,6 @@ export const parentOrganization = {
   ],
   areaServed: ['IN', 'US', 'GB', 'AE', 'SG', 'AU', 'CA', 'DE', 'RU'],
   industry: 'Information Technology and Services',
-  numberOfEmployees: { '@type': 'QuantitativeValue', value: '201-500' },
 };
 
 export const defaultOrganization = {
@@ -102,7 +101,6 @@ export const defaultOrganization = {
   },
   areaServed: ['IN', 'US', 'GB', 'AE', 'SG', 'AU', 'CA'],
   industry: 'Software Development',
-  numberOfEmployees: { '@type': 'QuantitativeValue', value: '201-500' },
   subOrganization: [
     {
       '@type': 'Organization',
@@ -112,7 +110,7 @@ export const defaultOrganization = {
     },
     {
       '@type': 'Organization',
-      name: 'ELSxSoftwareoverload',
+      name: 'ELSxSoftware',
       url: `${PARENT_URL}/elsxsoftwareoverload`,
       description: 'Custom software development, SaaS, and cloud solutions division.',
     },
@@ -663,7 +661,6 @@ export const parentCompanyInfo = {
   url: 'https://evolucentsphere.com',
   founded: '2020',
   headquarters: 'Jabalpur, Madhya Pradesh, India',
-  employees: '201-500',
   email: CONTACT.email.general,
   phone1: CONTACT.phone.primary,
   phone2: CONTACT.phone.secondary,

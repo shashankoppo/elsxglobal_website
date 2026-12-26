@@ -15,17 +15,17 @@ export default function ElsxKPOPage() {
       description: 'ELSxKPO transforms raw data into predictive intelligence that changes how you compete.',
       services: [
         { icon: FileSearch, title: 'Market Research', desc: 'Competitive intelligence and market landscape analysis.' },
-        { icon: TrendingUp, title: 'Predictive Analytics', desc: 'Forecasting models with 92% accuracy.' },
+        { icon: TrendingUp, title: 'Predictive Analytics', desc: 'Forecasting models scoped per engagement. A published accuracy percentage is not claimed.' },
         { icon: DollarSign, title: 'Financial Modeling', desc: 'Valuation, M&A support, and financial forecasting.' },
         { icon: MessageSquare, title: 'Consumer Sentiment Analysis', desc: 'Real-time brand and market sentiment tracking.' },
         { icon: Globe, title: 'Industry Benchmarking', desc: '40+ market verticals benchmarked continuously.' },
         { icon: Brain, title: 'Due Diligence Support', desc: 'Data-driven M&A and investment decision support.' },
       ],
       stats: [
-        { value: 92, suffix: '%', label: 'Forecast Accuracy' },
-        { value: 500, suffix: '+', label: 'Reports/Year' },
-        { value: 40, suffix: '+', label: 'Market Verticals' },
-        { value: 3, suffix: 'x', label: 'Faster Insights' },
+        { value: 40, suffix: '+', label: 'Countries served' },
+        { value: 100, suffix: '+', label: 'Published deployments claim' },
+        { value: 1, suffix: ' day', label: 'Contact response' },
+        { value: 99.9, suffix: '%', label: 'Platform SLA target', decimals: 1 },
       ],
       tags: ['AI Analytics', 'Real-Time', 'Multi-Market', 'Predictive'],
       children: (

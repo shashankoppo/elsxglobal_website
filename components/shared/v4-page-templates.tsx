@@ -67,7 +67,7 @@ export function ProductPageV4({ data }: { data: ProductPageDataV4 }) {
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <ScrollReveal>
             <h2 className="text-3xl v4-display text-text-primary-v4">{data.ctaTitle}</h2>
-            <p className="mt-4 text-text-secondary-v4">Start free. No credit card required. Deploy in under 60 seconds.</p>
+            <p className="mt-4 text-text-secondary-v4">Paid catalog plans. INR + GST at checkout. Staff confirm fulfillment after payment.</p>
             <Link href={data.ctaHref} className="mt-8 inline-flex items-center gap-2 px-7 py-3.5 rounded-btn v4-btn-primary text-sm">
               Get Started <ArrowRight className="h-4 w-4" />
             </Link>

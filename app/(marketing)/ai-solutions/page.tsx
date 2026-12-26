@@ -22,7 +22,7 @@ const itemVariants = {
 };
 
 function useCountUp(end: number, duration: number = 2, delay: number = 0) {
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState(end);
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "0px 0px -50px 0px" });
 

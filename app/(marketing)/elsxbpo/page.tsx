@@ -18,16 +18,16 @@ export default function ElsxBPOPage() {
         { icon: Headphones, title: 'AI-Augmented Contact Center', desc: '24/7/365 operations with AI-assisted human agents.' },
         { icon: FileText, title: 'Document Processing & OCR', desc: 'Automated data extraction from any document format.' },
         { icon: Workflow, title: 'Workflow Orchestration', desc: 'End-to-end process automation across systems.' },
-        { icon: ShieldCheck, title: 'Quality Assurance & Compliance', desc: 'Automated QA with 99.2% accuracy rate.' },
+        { icon: ShieldCheck, title: 'Quality Assurance & Compliance', desc: 'QA sampling is scoped per engagement. A published accuracy rate is not claimed.' },
         { icon: Calculator, title: 'Finance & Accounting BPO', desc: 'AP/AR, reconciliation, financial reporting.' },
       ],
       stats: [
-        { value: 70, suffix: '%', label: 'Avg Cost Reduction' },
-        { value: 99.2, suffix: '%', label: 'Accuracy Rate', decimals: 1 },
-        { value: 24, suffix: '/7', label: 'Operations' },
-        { value: 48, suffix: 'hr', label: 'RPA Deployment' },
+        { value: 40, suffix: '+', label: 'Countries served' },
+        { value: 100, suffix: '+', label: 'Published deployments claim' },
+        { value: 1, suffix: ' day', label: 'Contact response' },
+        { value: 99.9, suffix: '%', label: 'Platform SLA target', decimals: 1 },
       ],
-      tags: ['RPA', '24/7 Ops', 'ISO-Certified', 'AI-Augmented'],
+      tags: ['RPA', 'Ops desk', 'ISO 27001-aligned', 'AI-Augmented'],
       children: (
         <>
           <section className="v4-section-sm bg-ink-surface border-b border-hairline">

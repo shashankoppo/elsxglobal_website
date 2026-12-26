@@ -11,8 +11,8 @@ export const metadata: Metadata = createMetadata({
   keywords: data.keywords,
   canonical: data.canonical,
   breadcrumb: [
-    { name: 'Home', url: 'https://elsxglobal.com/' },
-    { name: 'VaultHost', url: 'https://elsxglobal.com/vaulthost/' },
+    { name: 'Home', url: 'https://www.elsxglobal.com/' },
+    { name: 'VaultHost', url: 'https://www.elsxglobal.com/vaulthost/' },
     { name: 'SLA', url: data.canonical },
   ],
 });
@@ -21,8 +21,8 @@ export default function Page() {
   const schemas = createSchemaMarkup({
     canonical: data.canonical,
     breadcrumb: [
-      { name: 'Home', url: 'https://elsxglobal.com/' },
-      { name: 'VaultHost', url: 'https://elsxglobal.com/vaulthost/' },
+      { name: 'Home', url: 'https://www.elsxglobal.com/' },
+      { name: 'VaultHost', url: 'https://www.elsxglobal.com/vaulthost/' },
       { name: 'SLA', url: data.canonical },
     ],
   });

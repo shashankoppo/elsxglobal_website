@@ -23,11 +23,11 @@ const SECTORS: Record<Sector, {
   kpi1: string; kpi1l: string; kpi2: string; kpi2l: string;
   compliance: string;
 }> = {
-  bfsi:          { label: 'BFSI & Banking',      stat: String(HERO_ENTERPRISE?.value ?? '340+'), statSub: 'Enterprise projects delivered',  kpi1: '<2ms',   kpi1l: 'Fraud Telemetry',  kpi2: String(HERO_UPTIME?.value ?? '99.9%'), kpi2l: 'Uptime target',       compliance: 'PCI-DSS compliant payment processing via Razorpay · RBI Cyber Framework · ISO 27001-aligned' },
-  healthcare:    { label: 'Healthcare & Pharma',  stat: '40%',       statSub: 'Wait-time reduction',      kpi1: '100%',   kpi1l: 'Audit Traceability',kpi2: '0',       kpi2l: 'Data Breaches',   compliance: 'HIPAA · ABDM · HL7 FHIR · ISO 27001' },
-  manufacturing: { label: 'Manufacturing & IoT',  stat: '35%',       statSub: 'OEE improvement',          kpi1: '99.8%',  kpi1l: 'Defect Catch Rate', kpi2: '0',       kpi2l: 'Downtime',        compliance: 'ISO 9001 · IEC 62443 · Zero-Downtime SLA' },
-  ecommerce:     { label: 'Retail & E-Commerce',  stat: '340%',      statSub: 'Conversion lift',          kpi1: '<18ms',  kpi1l: 'Global TTFB',       kpi2: '11-nine', kpi2l: 'Durability',      compliance: 'SOC 2 Type II · GDPR · Unmetered DDoS' },
-  govtech:       { label: 'Government & PSU',     stat: '10M+',      statSub: 'Daily transactions',       kpi1: '200+',   kpi1l: 'Portals Powered',   kpi2: '100%',    kpi2l: 'Data Sovereignty',compliance: 'MeitY Empanelled · STQC Certified · GIGW 3.0' },
+  bfsi:          { label: 'BFSI & Banking',      stat: String(HERO_ENTERPRISE?.value ?? '340+'), statSub: 'Enterprise projects delivered',  kpi1: 'Scoped',   kpi1l: 'Fraud review',  kpi2: String(HERO_UPTIME?.value ?? '99.9%'), kpi2l: 'Uptime target',       compliance: 'PCI-DSS compliant payment processing via Razorpay · RBI Cyber Framework · ISO 27001-aligned' },
+  healthcare:    { label: 'Healthcare & Pharma',  stat: 'ABDM',      statSub: 'India health stack',      kpi1: 'Scoped', kpi1l: 'Audit trail', kpi2: 'BAA', kpi2l: 'Per engagement', compliance: 'HIPAA/ABDM patterns · ISO 27001-aligned' },
+  manufacturing: { label: 'Manufacturing & IoT',  stat: 'OT/IT',     statSub: 'Plant integrations',      kpi1: 'Scoped', kpi1l: 'Change control', kpi2: 'Staff', kpi2l: 'Restore path', compliance: 'ISO 27001-aligned · IEC 62443 patterns' },
+  ecommerce:     { label: 'Retail & E-Commerce',  stat: 'INR',       statSub: 'Checkout billing',        kpi1: 'GST',    kpi1l: 'Buyer country tax', kpi2: 'Portal', kpi2l: 'Order desk', compliance: 'PCI-DSS via Razorpay · ISO 27001-aligned' },
+  govtech:       { label: 'Government & PSU',     stat: 'India',     statSub: 'Data residency path',     kpi1: 'Quote',  kpi1l: 'Engagement', kpi2: 'Local', kpi2l: 'Engineering', compliance: 'ISO 27001-aligned · India delivery' },
 };
 
 const DIVISIONS = [
@@ -38,12 +38,12 @@ const DIVISIONS = [
 ];
 
 const TRUST = [
-  { icon: Shield,       label: 'ISO 27001' },
-  { icon: CheckCircle2, label: 'SOC 2 Type II' },
-  { icon: Globe,        label: '40+ Countries' },
-  { icon: Zap,          label: '99.9% SLA target' },
-  { icon: Lock,         label: 'Post-Quantum TLS' },
-  { icon: Activity,     label: 'regional Edge PoPs' },
+  { icon: Shield,       label: 'ISO 27001-aligned' },
+  { icon: CheckCircle2, label: 'PCI-DSS via Razorpay' },
+  { icon: Globe,        label: `${getClaim('countries')?.value ?? '40+'} Countries` },
+  { icon: Zap,          label: `${getClaim('uptime_sla')?.value ?? '99.9%'} SLA target` },
+  { icon: Lock,         label: 'TLS on the public site' },
+  { icon: Activity,     label: 'India GA checkout cities' },
 ];
 
 export function ElsxHero() {
@@ -84,12 +84,12 @@ export function ElsxHero() {
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-signal" />
             </span>
             <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-text-muted-v4">
-              Live · 340+ enterprises operational
+              Live · {HERO_ENTERPRISE?.value ?? '340+'} enterprise projects
             </span>
           </div>
           <span className="hidden sm:block w-px h-3 bg-hairline" />
           <span className="text-[11px] text-text-muted-v4 hidden sm:block">
-            Founded in India · Offices across 4 continents
+            Founded in India · Published offices in the locations registry
           </span>
         </motion.div>
 
@@ -288,7 +288,7 @@ export function ElsxHero() {
                 ))}
               </div>
               <p className="text-[11px] text-text-muted-v4">
-                <span className="font-semibold text-text-secondary-v4">340+ enterprises</span> trust ELSxGlobal globally
+                <span className="font-semibold text-text-secondary-v4">{HERO_CLIENTS?.value ?? '~150+'} active clients</span> across {HERO_ENTERPRISE?.value ?? '340+'} enterprise projects
               </p>
             </motion.div>
           </motion.div>

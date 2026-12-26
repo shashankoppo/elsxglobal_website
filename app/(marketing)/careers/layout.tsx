@@ -4,7 +4,7 @@ import { buildMetadata } from '@/lib/metadata';
 export const metadata: Metadata = buildMetadata({
   title: 'Careers at ELSxGlobal — Engineering, AI, BPO & Consulting Jobs',
   description:
-    'Join ELSxGlobal across Engineering, AI Solutions, KPO Data Science, BPO Operations, Security, and Sales in Jabalpur, Mumbai, Pune, Bangalore, Eindhoven, Chicago, and Dubai.',
+    'Join ELSxGlobal across Engineering, AI Solutions, KPO Data Science, BPO Operations, Security, and Sales. Published offices are listed on /locations.',
   path: '/careers',
   keywords: [
     'ELSxGlobal careers',

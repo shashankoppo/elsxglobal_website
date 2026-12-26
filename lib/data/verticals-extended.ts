@@ -78,7 +78,7 @@ export const verticalsData: Record<string, VerticalData> = {
     eyebrow: 'Fintech & Banking',
     heroTitle: 'PCI-DSS Transaction Architectures',
     heroDescription: 'Secure ledgering systems and payment processing platforms. From core banking to digital wallets — built to PCI-DSS, RBI, and SEBI standards.',
-    compliance: ['PCI-DSS Level 1', 'RBI Guidelines', 'SEBI', 'GDPR', 'ISO 27001', 'SOC 2 Type II'],
+    compliance: ['PCI-DSS via Razorpay', 'RBI Guidelines', 'SEBI', 'GDPR', 'ISO 27001-aligned'],
     challenges: [
       'PCI-DSS compliance for payment processing systems',
       'Real-time fraud detection and prevention',
@@ -140,7 +140,7 @@ export const verticalsData: Record<string, VerticalData> = {
       { metric: '2.5x', label: 'Conversion Increase' },
       { metric: '100ms', label: 'Page Load Time' },
       { metric: '100K/min', label: 'Order Throughput' },
-      { metric: '99.99%', label: 'Uptime' },
+      { metric: '99.9%', label: 'SLA target' },
     ],
     faqs: [
       { question: 'What is headless commerce?', answer: 'Headless commerce separates the frontend (storefront) from the backend (commerce engine). This allows you to build fast, custom storefronts with Next.js, React, or mobile apps while the commerce API handles catalog, cart, checkout, and payments.' },

@@ -11,6 +11,7 @@ import {
   ENTERPRISE_MENU, VAULTHOST_MENU, INDUSTRIES_MENU, COMPANY_MENU,
 } from '@/lib/nav-config';
 import { CONTACT } from '@/lib/contact';
+import { listOffices } from '@/lib/locations/registry';
 import { HashtagRail } from '@/components/seo/HashtagRail';
 import { AnimatedIcon } from '@/components/seo/AnimatedIcon';
 
@@ -166,7 +167,7 @@ export function EnterpriseFooterV4() {
             <div className="mt-4 space-y-1.5">
               <div className="flex items-center gap-2 text-xs text-text-muted-v4">
                 <MapPin className="h-3.5 w-3.5 shrink-0" />
-                <span>Jabalpur (HQ) | Indore | Pune | Eindhoven | Chicago</span>
+                <span>{['Jabalpur (HQ)', ...listOffices().map((office) => office.city)].join(' | ')}</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-text-muted-v4">
                 <Phone className="h-3.5 w-3.5 shrink-0" />
@@ -203,7 +204,7 @@ export function EnterpriseFooterV4() {
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {[
               { label: 'EvolucentSphere Pvt. Ltd.', href: 'https://evolucentsphere.com', external: true, desc: 'Parent Company' },
-              { label: 'ELSxSoftwareoverload', href: 'https://evolucentsphere.com/elsxsoftwareoverload', external: true, desc: 'Software Division' },
+              { label: 'ELSxSoftware', href: 'https://evolucentsphere.com/elsxsoftwareoverload', external: true, desc: 'Software Division' },
               { label: 'ELSxTech', href: 'https://elsxtech.blogspot.com', external: true, desc: 'Tech Consulting' },
               { label: 'VaultHost', href: '/vaulthost', external: false, desc: 'Hosting Infrastructure' },
             ].map((e) => (

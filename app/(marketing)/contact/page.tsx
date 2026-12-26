@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Mail, Phone, MapPin, MessageSquare, ArrowRight, Send, Building2, Loader2 } from 'lucide-react';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
@@ -8,21 +9,16 @@ import { SectionLabelV4 } from '@/components/ui/section-label-v4';
 import { motion } from 'framer-motion';
 import { useScrollReveal, fadeUp, stagger } from '@/lib/animations';
 import { CONTACT } from '@/lib/contact';
+import { listOffices } from '@/lib/locations/registry';
 
 const CONTACT_INFO = [
   { icon: Mail, label: 'Email', value: CONTACT.email.general, href: `mailto:${CONTACT.email.general}` },
-  { icon: MessageSquare, label: 'Response Time', value: 'Within 4 business hours', href: '#' },
-  { icon: MapPin, label: 'HQ', value: 'Jabalpur, Madhya Pradesh, India', href: '#' },
-  { icon: MessageSquare, label: 'Live Chat', value: 'Available 24/7', href: '#' },
+  { icon: Phone, label: 'Phone', value: CONTACT.phone.primary, href: `tel:${CONTACT.phone.primary.replace(/\s/g, '')}` },
+  { icon: MessageSquare, label: 'Response Time', value: 'Within 1 business day', href: '#' },
+  { icon: MapPin, label: 'HQ', value: 'Jabalpur, Madhya Pradesh, India', href: '/locations/jabalpur/' },
 ];
 
-const OFFICES = [
-  { city: 'Jabalpur', country: 'India', desc: 'Global Headquarters', status: 'Operational' },
-  { city: 'Indore', country: 'India', desc: 'Development Center', status: 'Operational' },
-  { city: 'Pune', country: 'India', desc: 'BPO & KPO Operations', status: 'Operational' },
-  { city: 'Eindhoven', country: 'Netherlands', desc: 'European Operations', status: 'Operational' },
-  { city: 'Chicago', country: 'USA', desc: 'North American Operations', status: 'Operational' },
-];
+const OFFICES = listOffices();
 
 const SERVICES = [
   'VaultHost Infrastructure',
@@ -79,7 +75,7 @@ export default function ContactPage() {
         eyebrow="Contact"
         eyebrowIcon={Mail}
         title={<>Let&apos;s Talk About Your Infrastructure</>}
-        description="Whether you need a cloud migration, a custom AI model, or a 24/7 support team — we respond within one business day."
+        description="Whether you need hosting, software, or operations support — we respond within one business day."
       />
 
       <section className="v4-section-sm">
@@ -109,17 +105,27 @@ export default function ContactPage() {
               <SectionLabelV4 icon={Building2}>Our Offices</SectionLabelV4>
               <h2 className="mt-4 text-2xl sm:text-3xl font-bold v4-display text-text-primary-v4 mb-6">Global Locations. One Team.</h2>
               <div className="space-y-3">
+                <PanelCard className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-text-primary-v4">Jabalpur, India</p>
+                      <p className="mt-1 text-xs text-text-secondary-v4">Headquarters for ELSxGlobal and EvolucentSphere delivery</p>
+                    </div>
+                    <Link href="/locations/jabalpur/" className="v4-readout text-[10px] text-signal shrink-0">
+                      DETAILS
+                    </Link>
+                  </div>
+                </PanelCard>
                 {OFFICES.map((o) => (
-                  <PanelCard key={o.city} className="p-4">
-                    <div className="flex items-start justify-between">
+                  <PanelCard key={o.id} className="p-4">
+                    <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="text-sm font-semibold text-text-primary-v4">{o.city}, {o.country}</p>
-                        <p className="mt-1 text-xs text-text-secondary-v4">{o.desc}</p>
+                        <p className="mt-1 text-xs text-text-secondary-v4">{o.focus}</p>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="v4-live-dot" />
-                        <span className="v4-readout text-[10px] text-good">{o.status.toUpperCase()}</span>
-                      </div>
+                      <Link href={`/locations/${o.id}/`} className="v4-readout text-[10px] text-signal shrink-0">
+                        DETAILS
+                      </Link>
                     </div>
                   </PanelCard>
                 ))}

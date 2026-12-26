@@ -5,7 +5,7 @@ import ElsxHomePage from './home-client';
 export const metadata: Metadata = buildMetadata({
   title: 'ELSxGlobal | Enterprise Business Transformation Ecosystem | AI, BPO, KPO, Cloud',
   description:
-    'ELSxGlobal unites custom software engineering (ELSxTech), AI-augmented BPO (ELSxBPO), predictive analytics KPO (ELSxKPO), strategic consultancy, and VaultHost cloud infrastructure for 340+ global enterprises.',
+    'ELSxGlobal unites custom software engineering (ELSxTech), AI-augmented BPO (ELSxBPO), predictive analytics KPO (ELSxKPO), strategic consultancy, and VaultHost cloud infrastructure.',
   path: '/',
   keywords: [
     'ELSxGlobal',

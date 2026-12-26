@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { ArrowRight, Database, Users, TrendingUp, Smartphone, Factory, ShoppingBag, HeartPulse, Truck, Landmark } from 'lucide-react';
 
 function useCountUp(end: number, duration: number = 2) {
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState(end);
   const ref = useRef(null);
   const isInView = useInView(ref, { once: true, margin: "-50px" });
 

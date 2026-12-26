@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { Globe, ShoppingCart, Layers, BarChart3, ArrowRight, CheckCircle2, Zap, Star } from 'lucide-react';
 
 function useCountUp(end: number, duration: number = 2) {
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState(end);
   const nodeRef = useRef<HTMLDivElement>(null);
   const inView = useInView(nodeRef, { once: true, amount: 0.5 });
 

@@ -390,7 +390,7 @@ req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dn
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[11px] text-signal font-mono">Anycast SLA: 100% Uptime</span>
+            <span className="text-[11px] text-signal font-mono">DNS desk · 99.9% platform SLA target</span>
             <button
               onClick={handleCopy}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs bg-ink-surface border border-hairline text-text-secondary-v4 hover:text-signal transition-colors"

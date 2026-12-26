@@ -231,7 +231,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     features: [
       { icon: Layers, title: 'Multi-Tenant Architecture', desc: 'Tenant isolation with shared infrastructure — database-per-tenant or schema-per-tenant strategies.' },
       { icon: Database, title: 'Subscription Billing', desc: 'Stripe, Razorpay, and Chargebee integration with metered billing, trials, and proration.' },
-      { icon: Shield, title: 'Tenant Security', desc: 'Row-level security, encryption per tenant, and compliance with SOC 2, GDPR, and HIPAA.' },
+      { icon: Shield, title: 'Tenant Security', desc: 'Row-level security, encryption per tenant, and ISO 27001-aligned controls with GDPR and HIPAA patterns.' },
       { icon: Workflow, title: 'White-Label & Custom Domains', desc: 'Enable customers to brand the platform with their logo, colors, and custom domain.' },
       { icon: Cloud, title: 'Auto-Scaling Infrastructure', desc: 'Kubernetes-based scaling that handles 10 to 10,000 tenants without architecture changes.' },
       { icon: Boxes, title: 'API & Integration', desc: 'REST/GraphQL APIs, webhooks, Zapier integration, and SDKs for third-party developers.' },
@@ -504,7 +504,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     features: [
       { icon: Brain, title: 'Digital Strategy', desc: 'Define your digital vision, identify high-impact initiatives, and create a 3-year transformation roadmap.' },
       { icon: Layers, title: 'Architecture Review', desc: 'Assess your current architecture, identify gaps, and design the target state architecture.' },
-      { icon: Shield, title: 'Risk & Compliance', desc: 'Identify technology risks, compliance gaps, and create mitigation plans for SOC 2, GDPR, and RBI.' },
+      { icon: Shield, title: 'Risk & Compliance', desc: 'Identify technology risks, compliance gaps, and create mitigation plans for ISO 27001-aligned controls, GDPR, and RBI.' },
       { icon: Database, title: 'Vendor Selection', desc: 'Evaluate and select technology vendors — unbiased RFP, demo, and negotiation support.' },
       { icon: Workflow, title: 'Execution Framework', desc: 'Define agile delivery model, governance, KPIs, and change management for successful execution.' },
       { icon: Eye, title: 'CIO Advisory', desc: 'Fractional CIO services for SMEs — technology leadership without the full-time cost.' },

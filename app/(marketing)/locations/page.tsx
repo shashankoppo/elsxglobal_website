@@ -3,9 +3,9 @@ import { buildMetadata } from '@/lib/metadata';
 import LocationsPageClient from './locations-client';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Global Offices & Delivery Centers — India, UAE, Singapore, Europe & USA',
+  title: 'Offices & Advisory Coverage — India, UAE, Singapore',
   description:
-    'ELSxGlobal operates 24/7 enterprise delivery centers and offices across Jabalpur HQ, Mumbai, Pune, Bangalore, Gurgaon, Noida, Dubai, Singapore, Eindhoven, and Chicago.',
+    'ELSxGlobal offices from the locations registry: Jabalpur HQ, Mumbai, Pune, Bengaluru, Gurugram, Dubai, and Singapore advisory coverage.',
   path: '/locations',
   keywords: [
     'ELSxGlobal offices',

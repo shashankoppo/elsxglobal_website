@@ -190,13 +190,13 @@ export const INDUSTRIES_MENU: NavMenu = {
     {
       heading: 'Locations',
       items: [
+        { label: 'Jabalpur', href: '/locations/jabalpur', desc: 'Headquarters', icon: MapPin },
         { label: 'Mumbai', href: '/locations/mumbai', desc: 'Maharashtra', icon: MapPin },
         { label: 'Bangalore', href: '/locations/bangalore', desc: 'Karnataka', icon: MapPin },
-        { label: 'Pune', href: '/locations/pune', desc: 'Hinjawadi', icon: MapPin },
-        { label: 'Gurgaon', href: '/locations/gurgaon', desc: 'Cyber City', icon: MapPin },
-        { label: 'Noida', href: '/locations/noida', desc: 'Sector 62', icon: MapPin },
-        { label: 'Dubai', href: '/locations/dubai', desc: 'UAE', icon: MapPin },
-        { label: 'Singapore', href: '/locations/singapore', desc: 'APAC hub', icon: MapPin },
+        { label: 'Pune', href: '/locations/pune', desc: 'Engineering', icon: MapPin },
+        { label: 'Gurgaon', href: '/locations/gurgaon', desc: 'North India', icon: MapPin },
+        { label: 'Dubai', href: '/locations/dubai', desc: 'UAE advisory', icon: MapPin },
+        { label: 'Singapore', href: '/locations/singapore', desc: 'APAC advisory', icon: MapPin },
         { label: 'All Locations', href: '/locations', desc: 'Published offices', icon: Globe },
       ],
     },

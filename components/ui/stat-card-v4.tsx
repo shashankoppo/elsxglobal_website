@@ -30,7 +30,7 @@ export function StatCardV4({
 }: StatCardV4Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
-  const [display, setDisplay] = useState(0);
+  const [display, setDisplay] = useState(value);
   const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
@@ -58,6 +58,7 @@ export function StatCardV4({
     }
     const duration = 1800;
     const start = Date.now();
+    setDisplay(0);
     const animate = () => {
       const elapsed = Date.now() - start;
       const progress = Math.min(elapsed / duration, 1);

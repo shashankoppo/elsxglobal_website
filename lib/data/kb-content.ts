@@ -458,7 +458,7 @@ VaultHost is ELSxGlobal's infinite-scale cloud infrastructure platform. This gui
 During checkout you can select:
 - **Operating System:** Ubuntu 22.04, Debian 12, AlmaLinux 9, or Windows Server 2022
 - **Control Panel:** cPanel, Plesk, DirectAdmin, or none (raw server)
-- **Server Location:** Pune, Delhi NCR, or Mumbai (India); Eindhoven (EU); Chicago (US)
+- **Server Location:** Self-serve checkout uses India GA regions (Pune, Mumbai, Delhi NCR). Other cities are quote-only.
 
 ### Step 4: Point Your Domain
 

@@ -52,11 +52,13 @@ export const INDUSTRY_ROUTES: SeoRoute[] = [
 
 export const LOCATION_ROUTES: SeoRoute[] = [
   { path: '/locations', changeFrequency: 'weekly', priority: 0.7 },
+  { path: '/locations/jabalpur', changeFrequency: 'weekly', priority: 0.7 },
   { path: '/locations/mumbai', changeFrequency: 'weekly', priority: 0.7 },
   { path: '/locations/pune', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/locations/bangalore', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/locations/gurgaon', changeFrequency: 'weekly', priority: 0.65 },
   { path: '/locations/dubai', changeFrequency: 'weekly', priority: 0.65 },
+  { path: '/locations/singapore', changeFrequency: 'weekly', priority: 0.65 },
 ]
 
 export const VAULTHOST_ROUTES: SeoRoute[] = [

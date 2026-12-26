@@ -11,7 +11,7 @@ export function SLASection() {
       label: 'Availability target',
       desc: 'Published monthly target for core VaultHost services. Not a measured five-nines history.',
     },
-    { icon: Clock, title: '< 15 min', label: 'Response Time', desc: 'Priority routing for Severity 1 enterprise incidents.' },
+    { icon: Clock, title: '1 business day', label: 'Contact response', desc: 'Public contact and tickets target one business day. A 15-minute clock is not published.' },
     { icon: RefreshCw, title: 'Staff restore', label: 'RTO / RPO', desc: 'Recovery objectives are confirmed per engagement, not a generic near-zero claim.' },
   ];
 

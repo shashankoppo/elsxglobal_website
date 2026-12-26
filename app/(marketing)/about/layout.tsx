@@ -4,7 +4,7 @@ import { buildMetadata } from '@/lib/metadata';
 export const metadata: Metadata = buildMetadata({
   title: 'About ELSxGlobal — The Aethelis Vision | EvolucentSphere Pvt. Ltd.',
   description:
-    'ELSxGlobal is the flagship division of EvolucentSphere Pvt. Ltd. Founded by Harsh Raj Patel & Shashank Patel. Enterprise transformation across AI, BPO, KPO, consultancy, and VaultHost cloud. Offices in Jabalpur, Indore, Pune, Eindhoven, Chicago.',
+    'ELSxGlobal is the flagship division of EvolucentSphere Pvt. Ltd. Founded by Harsh Raj Patel & Shashank Patel. Enterprise transformation across AI, BPO, KPO, consultancy, and VaultHost cloud. Offices from the locations registry.',
   path: '/about',
   keywords: [
     'about ELSxGlobal',

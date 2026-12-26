@@ -29,6 +29,23 @@ export default function LocationsPage() {
               <Globe className="text-signal w-6 h-6" /> Office registry
             </h2>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <PanelCard className="p-6 flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-xl font-bold text-text-primary-v4">Jabalpur, India</h3>
+                  <MapPin className="w-5 h-5 text-signal shrink-0" />
+                </div>
+                <p className="text-sm text-text-secondary-v4">Headquarters for ELSxGlobal and EvolucentSphere delivery</p>
+                <p className="text-xs text-text-muted-v4">{CONTACT.company.legal} · Jabalpur, Madhya Pradesh, India</p>
+                <div className="flex items-center gap-2 text-xs text-text-secondary-v4">
+                  <Phone className="w-3.5 h-3.5" /> {CONTACT.phone.primary}
+                </div>
+                <div className="flex items-center gap-2 text-xs text-text-secondary-v4">
+                  <Mail className="w-3.5 h-3.5" /> {CONTACT.email.general}
+                </div>
+                <Link href="/locations/jabalpur/" className="text-sm text-signal inline-flex items-center gap-1 mt-auto">
+                  Office details <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </PanelCard>
               {offices.map((office) => (
                 <PanelCard key={office.id} className="p-6 flex flex-col gap-4">
                   <div className="flex items-start justify-between gap-2">

@@ -44,7 +44,7 @@ export default function PuneOfficePage() {
                 <MapPin className="w-5 h-5 text-signal shrink-0 mt-1" />
                 <div>
                   <p className="font-medium text-text-primary-v4">Address</p>
-                  <p className="text-text-secondary-v4 text-sm mt-1">Hinjawadi IT Park,<br/>Pune 411057, Maharashtra</p>
+                  <p className="text-text-secondary-v4 text-sm mt-1">Hinjawadi / Baner engineering corridor,<br/>Pune, Maharashtra</p>
                 </div>
               </div>
               
@@ -52,7 +52,7 @@ export default function PuneOfficePage() {
                 <Users className="w-5 h-5 text-signal shrink-0 mt-1" />
                 <div>
                   <p className="font-medium text-text-primary-v4">Team</p>
-                  <p className="text-text-secondary-v4 text-sm mt-1">35+ Engineers & QA Specialists</p>
+                  <p className="text-text-secondary-v4 text-sm mt-1">Engineering and QA by appointment</p>
                 </div>
               </div>
               

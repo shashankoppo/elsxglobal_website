@@ -18,7 +18,7 @@ export default function ResourcesPage() {
   const blogPosts = [
     { title: 'The Future of BPO: Humans and AI Working Together', category: 'Operations', date: 'Oct 15, 2024' },
     { title: 'Optimizing Next.js for Enterprise Scale', category: 'Technology', date: 'Oct 12, 2024' },
-    { title: 'Navigating SOC 2 Compliance in 2024', category: 'Security', date: 'Oct 05, 2024' },
+    { title: 'ISO 27001-aligned control notes', category: 'Security', date: 'Oct 05, 2024' },
     { title: 'Data-Driven Decision Making with KPO', category: 'Analytics', date: 'Sep 28, 2024' },
     { title: 'Top 5 Trends in Digital Transformation', category: 'Consulting', date: 'Sep 20, 2024' },
     { title: 'Building Resilient Supply Chains with Tech', category: 'Logistics', date: 'Sep 15, 2024' }

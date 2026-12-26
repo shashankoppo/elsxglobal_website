@@ -182,6 +182,10 @@ export class LiteLLMClient {
         return { success: false, error: `LiteLLM chat completion error: ${errText}` };
       }
 
+      if (options?.stream) {
+        return { success: false, error: 'Use chatStream for streamed completions' };
+      }
+
       const data: ChatResponse = await res.json();
       return { success: true, data };
     } catch (error: any) {
@@ -226,6 +230,31 @@ export class LiteLLMClient {
       return { success: true, data };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Chat failed';
+      return { success: false, error: message };
+    }
+  }
+
+  async chatStream(
+    model: string,
+    messages: unknown[],
+    options?: { temperature?: number; max_tokens?: number }
+  ): Promise<LiteLLMResponse<Response>> {
+    try {
+      const payload: Record<string, unknown> = {
+        model,
+        messages,
+        temperature: options?.temperature ?? 0.3,
+        max_tokens: options?.max_tokens ?? 1200,
+        stream: true,
+      };
+      const res = await this.fetchLiteLLM('/chat/completions', 'POST', payload, { timeoutMs: 60_000 });
+      if (!res.ok || !res.body) {
+        const errText = await res.text().catch(() => '');
+        return { success: false, error: `LiteLLM stream error: ${errText.slice(0, 400)}` };
+      }
+      return { success: true, data: res };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Stream failed';
       return { success: false, error: message };
     }
   }

@@ -3,13 +3,30 @@ import type { DocKind } from './types';
 import { logDealActivity } from './activity';
 import { getPublishedClaims } from '@/lib/claims';
 
-export async function listDocuments(admin: SupabaseClient, roomId: string) {
+export async function listDocuments(admin: SupabaseClient, roomId: string, viewerEmail?: string | null) {
   const { data } = await admin
     .from('deal_room_documents')
     .select('*')
     .eq('room_id', roomId)
     .order('created_at', { ascending: false });
-  return data || [];
+  const docs = data || [];
+  if (!viewerEmail) return docs;
+  const ids = docs.map((row: { id?: string }) => row.id).filter(Boolean);
+  if (!ids.length) return docs;
+  const { data: acl } = await admin
+    .from('deal_room_document_acl')
+    .select('document_id, email, can_view')
+    .in('document_id', ids);
+  if (!acl?.length) return docs;
+  const email = viewerEmail.trim().toLowerCase();
+  return docs.filter((doc: { id?: string }) => {
+    const rows = acl.filter((row: { document_id?: string }) => row.document_id === doc.id);
+    if (!rows.length) return true;
+    return rows.some(
+      (row: { email?: string; can_view?: boolean }) =>
+        String(row.email || '').toLowerCase() === email && row.can_view !== false
+    );
+  });
 }
 
 export async function addDocument(

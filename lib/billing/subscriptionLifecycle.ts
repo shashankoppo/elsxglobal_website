@@ -125,6 +125,30 @@ export async function extendPaidRenewal(
 
   const cycle = String(input.order.billing_cycle || service.billing_cycle || 'monthly');
   const termMonths = Number(input.order.term_months) || 1;
+
+  try {
+    const { mapPlanToLicenseSku } = await import('@/lib/licensing/skuMap');
+    const licenseSku = mapPlanToLicenseSku(input.order.plan_id ? String(input.order.plan_id) : null);
+    if (licenseSku) {
+      const { issueLicenseForPaidOrder } = await import('@/lib/licensing/fulfillPaid');
+      const licensed = await issueLicenseForPaidOrder(admin as never, {
+        user_id: service.user_id || input.order.user_id,
+        plan_id: input.order.plan_id,
+        billing_cycle: cycle,
+        term_months: termMonths,
+      });
+      if (!licensed.issued) {
+        return { success: false, error: 'Paid license renewal could not extend the module license' };
+      }
+    }
+  } catch (e) {
+    console.error('[extendPaidRenewal] license extend failed', e instanceof Error ? e.message : e);
+    const { mapPlanToLicenseSku } = await import('@/lib/licensing/skuMap');
+    if (mapPlanToLicenseSku(input.order.plan_id ? String(input.order.plan_id) : null)) {
+      return { success: false, error: 'Paid license renewal could not extend the module license' };
+    }
+  }
+
   const currentEnd = service.next_renewal_at || service.renewal_date;
   const base = currentEnd ? new Date(String(currentEnd)) : new Date();
   const start = !Number.isNaN(base.getTime()) && base.getTime() > Date.now() ? base : new Date();
@@ -151,18 +175,6 @@ export async function extendPaidRenewal(
     amountPaise: Math.round(Number(input.order.total || 0) * 100),
     periodEnd,
   });
-
-  try {
-    const { issueLicenseForPaidOrder } = await import('@/lib/licensing/fulfillPaid');
-    await issueLicenseForPaidOrder(admin as never, {
-      user_id: service.user_id || input.order.user_id,
-      plan_id: input.order.plan_id,
-      billing_cycle: cycle,
-      term_months: termMonths,
-    });
-  } catch (e) {
-    console.warn('[extendPaidRenewal] license extend skipped', e instanceof Error ? e.message : e);
-  }
 
   const invoiceNumber = `REN-${Date.now().toString().slice(-8)}`;
   await admin.from('hosting_invoices').insert({

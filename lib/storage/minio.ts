@@ -547,6 +547,55 @@ export class MinIOClient {
     }
   }
 
+  async probeLive(): Promise<boolean> {
+    try {
+      const endpoint = (await this.getConfigValue('minio_endpoint', 'MINIO_ENDPOINT')) || '';
+      if (!endpoint) return false;
+      const useSslVal = await this.getConfigValue('minio_use_ssl', 'MINIO_USE_SSL');
+      const useSsl = useSslVal === 'true' || useSslVal === '1';
+      const clean = endpoint.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      const protocol = useSsl ? 'https' : 'http';
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2000);
+      try {
+        const res = await fetch(`${protocol}://${clean}/minio/health/live`, {
+          method: 'GET',
+          signal: controller.signal,
+        });
+        return res.ok;
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Mint a MinIO user scoped by access key. Returns secrets once.
+   * Fails closed when the admin API rejects the user.
+   */
+  async createScopedUser(accessKey: string, secretKey: string): Promise<MinIOResponse<void>> {
+    try {
+      const payload = JSON.stringify({ secretKey, status: 'enabled' });
+      const { url, headers } = await this.signRequest(
+        'PUT',
+        '/minio/admin/v3/add-user',
+        { accessKey },
+        { 'Content-Type': 'application/json' },
+        payload
+      );
+      const res = await fetch(url, { method: 'PUT', headers, body: payload });
+      if (!res.ok) {
+        return { success: false, error: 'Object store refused the scoped user' };
+      }
+      return { success: true };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Scoped credential mint failed';
+      return { success: false, error: message };
+    }
+  }
+
   /**
    * Calculates metrics for a bucket by summing object counts and sizes.
    * @param bucket Bucket name

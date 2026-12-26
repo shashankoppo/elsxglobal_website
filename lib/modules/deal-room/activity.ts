@@ -19,6 +19,16 @@ export async function logDealActivity(
     message: input.message || null,
     metadata: input.metadata || {},
   });
+  const { appendModuleAuditEvent } = await import('@/lib/audit/hashChain');
+  await appendModuleAuditEvent({
+    productId: 'deal_room',
+    roomId: input.roomId,
+    eventType: input.eventType,
+    payload: {
+      actor_user_id: input.actorUserId || null,
+      message: input.message || null,
+    },
+  });
 }
 
 export async function listDealActivity(admin: SupabaseClient, roomId: string, limit = 50) {

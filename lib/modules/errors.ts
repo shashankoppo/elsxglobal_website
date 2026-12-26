@@ -14,7 +14,9 @@ export type DomainErrorCode =
   | 'not_found'
   | 'validation'
   | 'connector_unsupported'
-  | 'handler_unregistered';
+  | 'handler_unregistered'
+  | 'unavailable'
+  | 'forbidden';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

@@ -511,11 +511,50 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'create_credential') {
-      return err(
-        'NOT_IMPLEMENTED',
-        'Live S3 access keys are issued only after an S3 adapter is published. Use portal upload for objects on this account.',
-        { status: 501 }
-      );
+      const { minioAdapterConfigured } = await import('@/lib/storage/objectStore');
+      if (!minioAdapterConfigured()) {
+        return err(
+          'NOT_IMPLEMENTED',
+          'Live S3 access keys are issued only after an S3 adapter is published. Use portal upload for objects on this account.',
+          { status: 501 }
+        );
+      }
+      const { MinIOClient } = await import('@/lib/storage/minio');
+      const minio = new MinIOClient();
+      if (!(await minio.probeLive())) {
+        return err('UNAVAILABLE', 'The S3 adapter is configured but did not answer a health probe.', { status: 503 });
+      }
+      const accessKey = `vh${crypto.randomBytes(8).toString('hex')}`;
+      const secretKey = crypto.randomBytes(24).toString('hex');
+      const minted = await minio.createScopedUser(accessKey, secretKey);
+      if (!minted.success) {
+        return err('UNAVAILABLE', 'The S3 adapter did not mint scoped credentials.', { status: 503 });
+      }
+      const name = String(body.name || 'scoped-s3').slice(0, 80);
+      const { data: stored, error: keyError } = await supabase
+        .from('api_keys')
+        .insert({
+          user_id: user.id,
+          name,
+          key_prefix: accessKey.slice(0, 10),
+          key_hash: crypto.createHash('sha256').update(secretKey).digest('hex'),
+          scopes: ['storage:read', 'storage:write'],
+        })
+        .select('id')
+        .maybeSingle();
+      if (keyError) {
+        return err('PERSIST_FAILED', 'The credential was minted but inventory was not saved.', { status: 503 });
+      }
+      return ok({
+        credential: {
+          id: stored?.id || null,
+          accessKey,
+          secretKey,
+          name,
+          permissions: 'tenant-scoped',
+        },
+        note: 'Store secretKey now — it is shown once. These keys talk to the configured S3 adapter, not a global CDN.',
+      });
     }
 
     if (action === 'revoke_credential') {

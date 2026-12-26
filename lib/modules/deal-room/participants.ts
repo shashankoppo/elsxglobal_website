@@ -1,6 +1,11 @@
+import crypto from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ParticipantRole } from './types';
 import { logDealActivity } from './activity';
+
+function hashInvite(raw: string): string {
+  return crypto.createHash('sha256').update(raw).digest('hex');
+}
 
 export async function listParticipants(admin: SupabaseClient, roomId: string) {
   const { data } = await admin
@@ -25,6 +30,7 @@ export async function inviteParticipant(
     .toLowerCase();
   if (!email.includes('@')) throw new Error('Valid email required');
 
+  const rawToken = `dri_${crypto.randomBytes(24).toString('hex')}`;
   const { data, error } = await admin
     .from('deal_room_participants')
     .upsert(
@@ -34,12 +40,14 @@ export async function inviteParticipant(
         role: input.role || 'viewer',
         invite_status: 'pending',
         invited_by: input.invitedBy,
+        invite_token_hash: hashInvite(rawToken),
+        invite_token_prefix: rawToken.slice(0, 10),
       },
       { onConflict: 'room_id,email' }
     )
     .select('*')
     .single();
-  if (error || !data) throw new Error(error?.message || 'Invite failed');
+  if (error || !data) throw new Error('Invite failed');
 
   await logDealActivity(admin, {
     roomId: input.roomId,
@@ -47,7 +55,7 @@ export async function inviteParticipant(
     eventType: 'participant.invited',
     message: `Invited ${email} as ${input.role || 'viewer'}`,
   });
-  return data;
+  return { ...data, invite_token: rawToken };
 }
 
 export async function acceptInvite(
@@ -57,6 +65,7 @@ export async function acceptInvite(
     userId: string;
     email: string;
     acceptNda?: boolean;
+    inviteToken?: string;
   }
 ) {
   const email = input.email.trim().toLowerCase();
@@ -76,6 +85,24 @@ export async function acceptInvite(
     patch.nda_accepted_at = new Date().toISOString();
   }
 
+  const { data: pending } = await admin
+    .from('deal_room_participants')
+    .select('id, invite_token_hash')
+    .eq('room_id', input.roomId)
+    .eq('email', email)
+    .maybeSingle();
+  const stored = String(pending?.invite_token_hash || '');
+  if (stored) {
+    const provided = String(input.inviteToken || '').trim();
+    if (!provided) throw new Error('Invite token is required');
+    const hashed = hashInvite(provided);
+    const a = Buffer.from(hashed);
+    const b = Buffer.from(stored);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      throw new Error('Invite token is invalid');
+    }
+  }
+
   const { data, error } = await admin
     .from('deal_room_participants')
     .update(patch)
@@ -84,7 +111,7 @@ export async function acceptInvite(
     .select('*')
     .maybeSingle();
 
-  if (error || !data) throw new Error(error?.message || 'Accept failed');
+  if (error || !data) throw new Error('Accept failed');
 
   await logDealActivity(admin, {
     roomId: input.roomId,

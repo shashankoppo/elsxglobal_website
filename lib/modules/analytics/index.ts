@@ -4,6 +4,7 @@ export {
   resolveSiteByWriteKey,
   ingestEvents,
   querySiteSummary,
+  analyticsRetentionHours,
   mintWriteKey,
   type AnalyticsSite,
 } from './service';

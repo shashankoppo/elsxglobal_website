@@ -197,8 +197,9 @@ export async function middleware(request: NextRequest) {
   // This is the ONLY source of truth for auth decisions.
   // We do NOT fall back to unverified JWT cookie parsing for access control.
   let user: any = null
+  let supabase: ReturnType<typeof createServerClient> | null = null
   if (anonKey) {
-    const supabase = createServerClient(supabaseUrl, anonKey, {
+    supabase = createServerClient(supabaseUrl, anonKey, {
       cookieOptions: authCookieOptions,
       cookies: {
         getAll() {
@@ -283,7 +284,8 @@ export async function middleware(request: NextRequest) {
 
   // Recovery must stay on this page even after the reset link creates a session.
   // Otherwise the new session is bounced to the portal and the form never appears.
-  if (isPortalAuthRoute && user && !pathname.startsWith('/portal/reset-password')) {
+  const portalMfaPending = request.nextUrl.searchParams.get('mfa') === '1'
+  if (isPortalAuthRoute && user && !pathname.startsWith('/portal/reset-password') && !portalMfaPending) {
     const rawTarget = request.nextUrl.searchParams.get('redirect') || '/portal'
     // Guard against redirect loops (e.g. ?redirect=/portal/login)
     const isLoop =
@@ -311,10 +313,36 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (pathname.startsWith('/admin/login') && user && isStaffAdmin(user)) {
+  // MFA-enrolled sessions must complete AAL2 before portal or admin surfaces.
+  if (user && supabase && ((isPortalRoute && !isPortalAuthRoute) || (isAdminRoute && !isAdminPublicRoute))) {
+    try {
+      const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      if (aal.data?.nextLevel === 'aal2' && aal.data?.currentLevel !== 'aal2') {
+        const loginPath = isAdminRoute ? '/admin/login' : '/portal/login'
+        const redirectUrl = buildPublicRedirectUrl(loginPath, request.headers, request.url, loginPath)
+        redirectUrl.searchParams.set('redirect', pathname)
+        redirectUrl.searchParams.set('mfa', '1')
+        return NextResponse.redirect(redirectUrl)
+      }
+    } catch {
+      /* AAL probe failure does not invent a session; existing getUser() gate remains */
+    }
+  }
+
+  if (pathname.startsWith('/admin/login') && user && isStaffAdmin(user) && request.nextUrl.searchParams.get('mfa') !== '1') {
     return NextResponse.redirect(
       buildPublicRedirectUrl('/admin/backend/', request.headers, request.url, '/admin/backend/')
     )
+  }
+
+  const sessionMfaRequired = async () => {
+    if (!user || !supabase) return false
+    try {
+      const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      return aal.data?.nextLevel === 'aal2' && aal.data?.currentLevel !== 'aal2'
+    } catch {
+      return false
+    }
   }
 
   // ── 3. Admin API (/api/admin/*) — /api/admin-setup NOT matched ───
@@ -322,6 +350,9 @@ export async function middleware(request: NextRequest) {
     if (!isValidAdminSecret(request)) {
       if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
       if (!isStaffAdmin(user)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      if (await sessionMfaRequired()) {
+        return NextResponse.json({ error: 'Authenticator verification required' }, { status: 401 })
+      }
     }
   }
 
@@ -330,6 +361,9 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith('/api/cloud')) {
     if (!user && !isValidAdminSecret(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (user && !isValidAdminSecret(request) && (await sessionMfaRequired())) {
+      return NextResponse.json({ error: 'Authenticator verification required' }, { status: 401 })
     }
   }
 
@@ -350,6 +384,23 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith('/api/platform')) {
     if (!user && !isValidAdminSecret(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+  }
+
+  const isShareRedeem = pathname.startsWith('/api/vdr/share')
+  if (
+    user &&
+    !isShareRedeem &&
+    (pathname.startsWith('/api/vdr') || pathname.startsWith('/api/deal-room') || pathname.startsWith('/reseller'))
+  ) {
+    if (await sessionMfaRequired()) {
+      if (pathname.startsWith('/reseller')) {
+        const redirectUrl = buildPublicRedirectUrl('/portal/login', request.headers, request.url, '/portal/login')
+        redirectUrl.searchParams.set('redirect', pathname)
+        redirectUrl.searchParams.set('mfa', '1')
+        return NextResponse.redirect(redirectUrl)
+      }
+      return NextResponse.json({ error: 'Authenticator verification required' }, { status: 401 })
     }
   }
 

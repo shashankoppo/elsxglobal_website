@@ -283,14 +283,28 @@ export async function fulfillOrder(
           if (existingSvc?.id) {
             if (existingOrder) {
               const { issueLicenseForPaidOrder } = await import('@/lib/licensing/fulfillPaid');
-              await issueLicenseForPaidOrder(supabaseAdmin, existingOrder).catch(() => null);
+              const licensed = await issueLicenseForPaidOrder(supabaseAdmin, existingOrder);
+              if (!licensed.skipped && !licensed.issued) {
+                return {
+                  success: false,
+                  failClosed: true,
+                  error: 'Paid order could not issue the module license. Contact support.',
+                  serviceId: existingSvc.id,
+                };
+              }
             }
             return { success: true, message: 'Order already fulfilled', serviceId: existingSvc.id };
           }
-          if (existingOrder && ['provisioning', 'paid'].includes(st)) {
+          // Incomplete claim: active/completed/provisioning/paid without a service
+          // row must retry fulfillment instead of reporting success.
+          if (existingOrder) {
             order = existingOrder;
           } else {
-            return { success: true, message: 'Order already fulfilled' };
+            return {
+              success: false,
+              failClosed: true,
+              error: 'Paid order has no service record. Retry fulfillment.',
+            };
           }
         } else {
           return {
@@ -416,6 +430,8 @@ export async function fulfillOrder(
         const { debitWalletPaise } = await import('@/lib/billing/atomicCommit');
         const debit = await debitWalletPaise(supabaseAdmin, String(order.user_id), deductPaise);
         if (!debit.ok) {
+          // Debit failed after atomic claim. Leave the order in provisioning/paid
+          // so a later retry can complete fulfillment. Do not mark fulfilled.
           console.warn('[fulfillOrder] wallet debit refused', { orderId: order.id });
           return { success: false, failClosed: true, error: 'Wallet debit failed. Contact support.' };
         }
@@ -634,14 +650,26 @@ export async function fulfillOrder(
     const userEmail = config?.user_email || order.user_email || null;
     if (userEmail) {
       const { emitMailEvent, staffOpsInbox } = await import('@/lib/mail');
-      void emitMailEvent('payment_received', {
+      const mailFailures: string[] = [];
+      const recordMail = async (
+        event: Parameters<typeof emitMailEvent>[0],
+        payload: Parameters<typeof emitMailEvent>[1]
+      ) => {
+        const result = await emitMailEvent(event, payload);
+        if (!result.sent && !result.skipped) {
+          mailFailures.push(`${event}:${result.error || 'outbox failed'}`);
+        } else if (!result.sent && result.error) {
+          mailFailures.push(`${event}:${result.error}`);
+        }
+      };
+      await recordMail('payment_received', {
         to: String(userEmail),
         orderId,
         planName: order.plan_name,
         email: String(userEmail),
       });
       if (manualOnly) {
-        void emitMailEvent('awaiting_credentials', {
+        await recordMail('awaiting_credentials', {
           to: String(userEmail),
           orderId,
           planName: order.plan_name,
@@ -649,20 +677,32 @@ export async function fulfillOrder(
         });
       }
       if (invoiceId) {
-        void emitMailEvent('invoice_issued', {
+        await recordMail('invoice_issued', {
           to: String(userEmail),
           orderId,
           invoiceId,
           planName: order.plan_name,
         });
       }
-      void emitMailEvent('admin_payment_alert', {
+      await recordMail('admin_payment_alert', {
         to: staffOpsInbox(),
         orderId,
         planName: order.plan_name,
         email: String(userEmail),
         manualOnly,
       });
+      if (mailFailures.length) {
+        console.warn('[fulfillOrder] mail outbox failure recorded', { orderId, mailFailures });
+        try {
+          const mailNotes = { ...config, mail_outbox_failures: mailFailures };
+          await supabaseAdmin
+            .from('hosting_orders')
+            .update({ notes: JSON.stringify(mailNotes), updated_at: new Date().toISOString() })
+            .eq('id', order.id);
+        } catch {
+          /* fulfillment already succeeded; outbox remains the durable retry source */
+        }
+      }
     }
 
     // 8. In-app notification bus (portal Notifications Center)

@@ -23,6 +23,9 @@ async function requireUser() {
 export async function GET(req: NextRequest) {
   const ctx = await requireUser();
   if ('error' in ctx && ctx.error) return ctx.error;
+  if (await moduleLicenseBlocks({ productId: 'vdr', holderType: 'user', holderId: ctx.user.id })) {
+    return err('FORBIDDEN', 'VaultVDR license is not active', { status: 403 });
+  }
   const roomId = new URL(req.url).searchParams.get('room_id') || '';
   if (roomId) {
     try {

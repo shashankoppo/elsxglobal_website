@@ -123,6 +123,17 @@ export class PowerDNSClient {
     return Boolean(rawUrl && apiKey);
   }
 
+  /** Live probe. Configured-but-unreachable adapters fail closed on publish. */
+  async isHealthy(): Promise<boolean> {
+    if (!(await this.isConfigured())) return false;
+    try {
+      const res = await this.fetchAPI('/api/v1/servers', 'GET');
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Creates a new DNS zone in PowerDNS.
    * @param domain FQDN of the domain to host (e.g. 'example.com')

@@ -321,6 +321,23 @@ export async function POST(req: NextRequest) {
       return ok({ revoked: true, keyId: id, gateway: gate.result });
     }
 
+    if (action === 'retrieve' || action === 'rag') {
+      const query = String(body.query || body.prompt || '').trim();
+      if (!query) return err('BAD_REQUEST', 'A retrieval query is required.', { status: 400 });
+      const { retrieveTenantKnowledge } = await import('@/lib/ai/tenantRag');
+      const docs = Array.isArray(body.documents)
+        ? (body.documents as Array<{ id?: string; title?: string; body?: string }>)
+            .filter((doc) => doc && doc.id && doc.body)
+            .map((doc) => ({ id: String(doc.id), title: String(doc.title || doc.id), body: String(doc.body) }))
+        : [];
+      const retrieved = await retrieveTenantKnowledge({
+        query,
+        tenantId: user.id,
+        documents: docs,
+      });
+      return ok(retrieved);
+    }
+
     if (action === 'test_prompt' || action === 'completion' || action === 'chat') {
       const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
       const blocked = await blockUnpaidCloudCreate(user, { category: 'ai_services' });
@@ -362,6 +379,24 @@ export async function POST(req: NextRequest) {
         Array.isArray(messages) && messages.length
           ? messages
           : [{ role: 'user' as const, content: String(queryPrompt) }];
+
+      if (body.stream === true) {
+        if (!process.env.LITELLM_BASE_URL) {
+          return err('UPSTREAM_UNAVAILABLE', playground.detail, { status: 503 });
+        }
+        const streamed = await litellm.chatStream(requested, chatMessages);
+        if (!streamed.success || !streamed.data?.body) {
+          return err('UPSTREAM_UNAVAILABLE', 'The AI runtime did not start a stream.', { status: 503 });
+        }
+        const { NextResponse } = await import('next/server');
+        return new NextResponse(streamed.data.body, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache, no-transform',
+          },
+        });
+      }
 
       for (const candidate of chain.length ? chain : [requested]) {
         const start = Date.now();

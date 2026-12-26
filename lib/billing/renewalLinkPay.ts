@@ -62,6 +62,39 @@ export async function findRenewalPaymentLink(
     if (data) return data as Record<string, unknown>;
   }
 
+  const invoiceRef =
+    String(input.referenceId || '').trim() ||
+    noteString(input.notes, 'invoice_id') ||
+    noteString(input.notes, 'reference_id');
+  if (invoiceRef) {
+    const { data: invoice } = await admin
+      .from('hosting_invoices')
+      .select('id, subscription_id, user_id, total, status')
+      .eq('id', invoiceRef)
+      .maybeSingle();
+    if (invoice?.id) {
+      let serviceId: string | null = null;
+      if (invoice.subscription_id) {
+        const { data: sub } = await admin
+          .from('hosting_subscriptions')
+          .select('service_id')
+          .eq('id', invoice.subscription_id)
+          .maybeSingle();
+        serviceId = sub?.service_id ? String(sub.service_id) : null;
+      }
+      const { inrToPaise } = await import('@/lib/billing/paymentAmount');
+      return {
+        id: invoice.id,
+        invoice_id: invoice.id,
+        service_id: serviceId,
+        user_id: invoice.user_id,
+        amount_paise: inrToPaise(invoice.total),
+        status: invoice.status === 'paid' ? 'paid' : 'created',
+        razorpay_payment_link_id: input.paymentLinkId || null,
+      };
+    }
+  }
+
   return null;
 }
 
@@ -123,14 +156,18 @@ export async function fulfillRenewalPaymentLink(
     return { handled: true, success: false, error: extended.error || 'Renewal extend failed', status: 503 };
   }
 
-  await admin
-    .from('renewal_payment_links')
-    .update({
+  if (link.razorpay_payment_link_id || link.service_id) {
+    const patch = {
       status: 'paid',
       razorpay_payment_id: input.paymentId || null,
       razorpay_order_id: input.razorpayOrderId || null,
-    })
-    .eq('id', link.id);
+    };
+    if (link.id && link.razorpay_payment_link_id) {
+      await admin.from('renewal_payment_links').update(patch).eq('id', link.id);
+    } else if (link.invoice_id) {
+      await admin.from('renewal_payment_links').update(patch).eq('invoice_id', link.invoice_id);
+    }
+  }
 
   if (link.invoice_id) {
     await admin

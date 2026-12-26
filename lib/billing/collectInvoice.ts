@@ -148,7 +148,7 @@ export async function collectPendingInvoice(
     }),
   });
   if (!res.ok) return { invoiceId, collected: false, method: 'none' };
-  const json = (await res.json()) as { short_url?: string };
+  const json = (await res.json()) as { id?: string; short_url?: string };
   await admin
     .from('hosting_invoices')
     .update({
@@ -156,5 +156,39 @@ export async function collectPendingInvoice(
       notes: json.short_url || null,
     })
     .eq('id', invoiceId);
+
+  if (json.id) {
+    const { data: invoiceRow } = await admin
+      .from('hosting_invoices')
+      .select('id, subscription_id, user_id')
+      .eq('id', invoiceId)
+      .maybeSingle();
+    let serviceId: string | null = null;
+    if (invoiceRow?.subscription_id) {
+      const { data: sub } = await admin
+        .from('hosting_subscriptions')
+        .select('service_id, user_id')
+        .eq('id', invoiceRow.subscription_id)
+        .maybeSingle();
+      serviceId = sub?.service_id ? String(sub.service_id) : null;
+    }
+    if (serviceId) {
+      const { error: persistErr } = await admin.from('renewal_payment_links').insert({
+        service_id: serviceId,
+        user_id: invoiceRow?.user_id || userId,
+        invoice_id: invoiceId,
+        reminder_day: 0,
+        amount_paise: totalPaise,
+        razorpay_payment_link_id: json.id,
+        short_url: json.short_url || null,
+        reference_id: invoiceId.slice(0, 40),
+        status: 'created',
+      });
+      if (persistErr) {
+        console.warn('[collectInvoice] renewal_payment_links persist failed');
+      }
+    }
+  }
+
   return { invoiceId, collected: false, method: 'payment_link', shortUrl: json.short_url || null };
 }

@@ -63,7 +63,7 @@ export const ossListIntegrations: AdminActionHandler = async ({ supabaseAdmin })
 export const listDealRooms: AdminActionHandler = async ({ supabaseAdmin, payload }) => {
   const { data, error } = await supabaseAdmin
     .from('deal_rooms')
-    .select('*')
+    .select('id, title, kind, status, owner_user_id, nda_required, oss_provider, created_at, updated_at')
     .order('updated_at', { ascending: false })
     .limit(Number(payload.limit || 100));
   if (error) return NextResponse.json({ error: 'Unable to list deal rooms' }, { status: 500 });

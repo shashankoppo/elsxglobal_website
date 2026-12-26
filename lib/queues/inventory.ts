@@ -101,8 +101,20 @@ export function inventoryStatusLabel(status: QueueInventoryStatus, brokerName: s
   return 'Inventory recorded';
 }
 
-export function runtimeStatusLabel(): string {
-  return 'Broker not attached';
+export function runtimeStatusLabel(live = false): string {
+  return live ? 'Broker answered a health probe' : 'Broker not attached';
+}
+
+export function liveBrokerCopy(reachable: boolean) {
+  if (!reachable) return { ...BROKER_ABSENT };
+  return {
+    configured: true,
+    reachable: true,
+    available: true,
+    title: 'Queue broker answered',
+    detail:
+      'A configured broker answered a health probe. This desk still does not claim SQS or Cloudflare Queues parity.',
+  };
 }
 
 export function messagePreview(raw: unknown): string {

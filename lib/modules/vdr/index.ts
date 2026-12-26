@@ -5,6 +5,7 @@ export {
   mintVdrShareLink,
   listVdrDocuments,
   redeemVdrShareToken,
+  loadVdrShareDocument,
   acceptVdrShareNda,
   type VdrRoom,
   type VdrDocument,

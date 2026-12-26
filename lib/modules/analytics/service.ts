@@ -109,20 +109,31 @@ export async function ingestEvents(
   return rows.length;
 }
 
+export function analyticsRetentionHours(
+  tier?: string | null,
+  features?: Record<string, boolean> | null
+): number {
+  if (tier === 'business') return 24 * 365;
+  if (features?.retention === true || tier === 'pro') return 24 * 90;
+  return 24 * 7;
+}
+
 export async function querySiteSummary(
   admin: SupabaseClient,
   siteId: string,
-  opts?: { sinceHours?: number; funnelSteps?: string[] }
+  opts?: { sinceHours?: number; funnelSteps?: string[]; retentionHours?: number }
 ): Promise<{
   siteId: string;
   sinceHours: number;
+  retentionHours: number;
   eventCount: number;
   pageviews: number;
   uniqueVisitors: number;
   topPaths: Array<{ path: string; count: number }>;
   funnel?: { steps: Array<{ step: string; visitors: number }> };
 }> {
-  const sinceHours = Math.min(Math.max(opts?.sinceHours || 24, 1), 720);
+  const retentionHours = Math.min(Math.max(opts?.retentionHours || 24 * 7, 1), 24 * 365);
+  const sinceHours = Math.min(Math.max(opts?.sinceHours || 24, 1), retentionHours);
   const since = new Date(Date.now() - sinceHours * 3600_000).toISOString();
   const { data, error } = await admin
     .from('analytics_events')
@@ -147,6 +158,7 @@ export async function querySiteSummary(
   const summary: {
     siteId: string;
     sinceHours: number;
+    retentionHours: number;
     eventCount: number;
     pageviews: number;
     uniqueVisitors: number;
@@ -155,6 +167,7 @@ export async function querySiteSummary(
   } = {
     siteId,
     sinceHours,
+    retentionHours,
     eventCount: rows.length,
     pageviews,
     uniqueVisitors: visitors.size,

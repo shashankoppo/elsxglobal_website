@@ -42,9 +42,10 @@ export async function GET(_req: Request, ctx: Ctx) {
       !viewer?.nda_accepted_at;
     const hideBodies = pending || ndaBlocked;
 
+    const aclClient = hideBodies ? supabase : (await import('@/lib/supabase/service-role')).getServiceRoleClient();
     const [participants, documents, activity, ossBindings] = await Promise.all([
       pending ? Promise.resolve(viewer ? [viewer] : []) : listParticipants(supabase, room.id),
-      hideBodies ? Promise.resolve([]) : listDocuments(supabase, room.id),
+      hideBodies ? Promise.resolve([]) : listDocuments(aclClient, room.id, auth.user.email),
       hideBodies ? Promise.resolve([]) : listDealActivity(supabase, room.id),
       hideBodies ? Promise.resolve([]) : listRoomBindings(supabase, room.id),
     ]);
@@ -89,6 +90,7 @@ export async function POST(req: Request, ctx: Ctx) {
     document_body?: string;
     external_url?: string;
     accept_nda?: boolean;
+    invite_token?: string;
   };
 
   try {
@@ -113,6 +115,7 @@ export async function POST(req: Request, ctx: Ctx) {
         userId: auth.user.id,
         email: auth.user.email,
         acceptNda: body.accept_nda === true || !room.nda_required,
+        inviteToken: body.invite_token ? String(body.invite_token) : undefined,
       });
       return NextResponse.json({ data: { participant: part }, error: null });
     }
@@ -139,15 +142,20 @@ export async function POST(req: Request, ctx: Ctx) {
         role: body.role || 'viewer',
         invitedBy: auth.user.id,
       });
+      const { invite_token, invite_token_hash, ...safe } = part as Record<string, unknown>;
       const { emitMailEvent } = await import('@/lib/mail');
       const site = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '') || '';
+      const token = String(invite_token || '');
       await emitMailEvent('deal_room_invite', {
         to: String(part.email || body.email || ''),
         subject: `Invite: ${room.title}`,
-        message: `You were invited to the deal room “${room.title}”. Sign in with this email to accept and open it.`,
-        href: `${site}/portal/deal-room/${room.id}/`,
+        message: `You were invited to the deal room “${room.title}”. Sign in with this email and accept with invite token ${token}. The token is shown once.`,
+        href: `${site}/portal/deal-room/${room.id}/?invite=${encodeURIComponent(token)}`,
       }).catch(() => null);
-      return NextResponse.json({ data: { participant: part }, error: null });
+      return NextResponse.json({
+        data: { participant: safe, invite_token: token || null },
+        error: null,
+      });
     }
 
     if (action === 'add_document') {

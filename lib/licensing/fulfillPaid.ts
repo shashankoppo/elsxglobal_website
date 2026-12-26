@@ -36,10 +36,13 @@ export async function issueLicenseForPaidOrder(
       .select('id')
       .eq('user_id', userId)
       .maybeSingle();
-    if (reseller?.id) {
-      holderType = 'reseller';
-      holderId = String(reseller.id);
+    if (!reseller?.id) {
+      // Reseller-panel licenses are gated on holder_type=reseller + reseller id.
+      // Issuing holder_type=user would mint a license the reseller desk cannot see.
+      return { issued: false, license: null, skipped: false };
     }
+    holderType = 'reseller';
+    holderId = String(reseller.id);
   }
 
   const existing = await getLicenseForHolder(admin, {

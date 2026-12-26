@@ -76,7 +76,7 @@ function persistMessage(code?: string) {
   return 'The queue record was not saved.';
 }
 
-function mapQueue(row: QueueRow): CloudQueue {
+function mapQueue(row: QueueRow, live = false): CloudQueue {
   const status = inventoryStatus(row.status);
   const brokerName = recordedBrokerName(row.rabbitmq_queue_name);
   const maxLength = Number(row.max_length);
@@ -88,7 +88,7 @@ function mapQueue(row: QueueRow): CloudQueue {
     deadLetterQueue: row.dlx_name ? String(row.dlx_name) : null,
     inventoryStatus: status,
     inventoryStatusLabel: inventoryStatusLabel(status, brokerName),
-    runtimeStatusLabel: runtimeStatusLabel(),
+    runtimeStatusLabel: runtimeStatusLabel(live),
     brokerName,
     vhost: row.vhost ? String(row.vhost) : null,
     createdAt: String(row.created_at || ''),
@@ -171,13 +171,13 @@ async function gatewayOrContinue(
   return { result };
 }
 
-function listPayload(rows: QueueRow[]) {
-  const queues = rows.map(mapQueue);
+function listPayload(rows: QueueRow[], live = false) {
+  const queues = rows.map((row) => mapQueue(row, live));
   return {
     queues,
     stats: {
       totalQueues: queues.length,
-      broker: 'not_configured',
+      broker: live ? 'reachable' : 'not_configured',
       totalMessagesAvailable: null,
       totalMessagesInFlight: null,
       consumerLag: null,
@@ -185,7 +185,16 @@ function listPayload(rows: QueueRow[]) {
     },
     catalog: { plans: catalogPlans() },
     backend: backendCopy(),
-    broker: BROKER_ABSENT,
+    broker: live
+      ? {
+          configured: true,
+          reachable: true,
+          available: true,
+          title: 'Queue broker answered',
+          detail:
+            'A configured broker answered a health probe. Throughput and consumer lag are still not published.',
+        }
+      : BROKER_ABSENT,
     honesty:
       'This desk is account inventory. It does not provide SQS or Cloudflare Queues parity, live throughput, or consumer lag.',
   };
@@ -208,7 +217,10 @@ export async function GET(req: NextRequest) {
     if (error) return err('PERSIST_FAILED', 'Queues could not be read.', { status: 503 });
 
     const rows = (data || []) as QueueRow[];
-    const payload = listPayload(rows);
+    const { probeQueueBroker } = await import('@/lib/admin/queuesDesk');
+    const probe = await probeQueueBroker();
+    const live = probe.configured && probe.reachable && !probe.loopback;
+    const payload = listPayload(rows, live);
 
     if (queueKey) {
       const match = rows.find((row) => row.id === queueKey || row.name === queueKey);
@@ -249,9 +261,39 @@ export async function POST(req: NextRequest) {
       action === 'consume' ||
       action === 'ack'
     ) {
+      const { probeQueueBroker } = await import('@/lib/admin/queuesDesk');
+      const probe = await probeQueueBroker();
+      if (!(probe.configured && probe.reachable && !probe.loopback)) {
+        return err(
+          'BROKER_NOT_CONFIGURED',
+          'A queue broker is not configured. Nothing was delivered, consumed, or purged.',
+          { status: 503 },
+        );
+      }
+      if (action === 'publish' || action === 'publish_message') {
+        const queueName = sanitizeQueueName(body.name || body.queueName || body.queue);
+        if (!queueName) return err('BAD_REQUEST', 'Queue name is required to publish.', { status: 400 });
+        const { data: owned } = await supabase
+          .from('cloud_queues')
+          .select('id, name, rabbitmq_queue_name')
+          .eq('user_id', user.id)
+          .eq('name', queueName)
+          .maybeSingle();
+        if (!owned) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
+        const { RabbitMQClient } = await import('@/lib/queue/rabbitmq');
+        const broker = new RabbitMQClient();
+        const published = await broker.publishMessage(
+          String(owned.rabbitmq_queue_name || owned.name),
+          (body.message as string | Record<string, unknown>) || ''
+        );
+        if (!published.success || !published.data?.routed) {
+          return err('UNAVAILABLE', 'The broker did not accept that message.', { status: 503 });
+        }
+        return ok({ published: true, routed: true });
+      }
       return err(
         'BROKER_NOT_CONFIGURED',
-        'A queue broker is not configured. Nothing was delivered, consumed, or purged.',
+        'Consume, ack, and purge stay unavailable until a dedicated consumer path is attached.',
         { status: 503 },
       );
     }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, Suspense } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Loader2, Mail, Lock, ArrowRight, Shield, KeyRound } from 'lucide-react';
@@ -45,6 +45,16 @@ function LoginContent() {
     }
     finishLogin();
   };
+
+  useEffect(() => {
+    if (searchParams.get('mfa') !== '1') return;
+    const supabase = createClient();
+    void continueAfterSession(supabase).catch((err) => {
+      setError(err instanceof Error ? err.message : 'Authenticator check is required');
+    });
+    // Resume AAL2 when middleware bounced an enrolled session back to login.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleEmailCode = async () => {
     if (!email) {

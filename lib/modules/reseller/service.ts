@@ -100,8 +100,8 @@ export async function getResellerById(
 }
 
 export function resellerLicenseBlocks(reseller: ResellerAccount): boolean {
-  // Pre-migration attach leaves license null. Once a license object is present,
-  // missing/expired/suspended/revoked evaluations fail closed.
+  // Table-absent attach leaves license null (fail-open only before migration).
+  // Once the table is ready, missing/expired/suspended/revoked evaluations fail closed.
   if (!reseller.license) return false;
   return reseller.license.allowed !== true;
 }

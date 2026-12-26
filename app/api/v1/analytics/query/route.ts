@@ -30,24 +30,31 @@ export async function GET(req: NextRequest) {
       return err('FORBIDDEN', 'Not your analytics site', { status: 403 });
     }
 
+    const { loadHolderLicense, moduleLicenseBlocks } = await import('@/lib/licensing/gate');
+    const { evaluateLicense } = await import('@/lib/licensing/evaluate');
+    const { analyticsRetentionHours } = await import('@/lib/modules/analytics/service');
+    if (!isAdmin && (await moduleLicenseBlocks({ productId: 'analytics', holderType: 'user', holderId: String(site.user_id) }))) {
+      return err('FORBIDDEN', 'VaultAnalytics license is not active', { status: 403 });
+    }
+    const loaded = await loadHolderLicense({
+      productId: 'analytics',
+      holderType: 'user',
+      holderId: String(site.user_id),
+    });
+    const evaluation = loaded.tableReady ? evaluateLicense(loaded.license) : null;
     const funnelRaw = new URL(req.url).searchParams.get('funnel') || '';
     const funnelSteps = funnelRaw.split(',').map((s) => s.trim()).filter(Boolean);
-    if (funnelSteps.length >= 2) {
-      const { loadHolderLicense } = await import('@/lib/licensing/gate');
-      const { evaluateLicense } = await import('@/lib/licensing/evaluate');
-      const loaded = await loadHolderLicense({
-        productId: 'analytics',
-        holderType: 'user',
-        holderId: String(site.user_id),
-      });
-      if (loaded.tableReady) {
-        const evaluation = evaluateLicense(loaded.license);
-        if (!evaluation.allowed || evaluation.features.funnels !== true) {
-          return err('FORBIDDEN', 'Funnels require an analytics Pro or Business license', { status: 403 });
-        }
+    if (funnelSteps.length >= 2 && loaded.tableReady) {
+      if (!evaluation?.allowed || evaluation.features.funnels !== true) {
+        return err('FORBIDDEN', 'Funnels require an analytics Pro or Business license', { status: 403 });
       }
     }
-    const summary = await querySiteSummary(admin, siteId, { sinceHours, funnelSteps });
+    const retentionHours = analyticsRetentionHours(evaluation?.tier, evaluation?.features);
+    const summary = await querySiteSummary(admin, siteId, {
+      sinceHours: Math.min(sinceHours, retentionHours),
+      funnelSteps,
+      retentionHours,
+    });
     return ok(summary);
   } catch (e) {
     if (e instanceof DomainError) {

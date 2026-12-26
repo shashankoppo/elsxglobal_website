@@ -29,6 +29,12 @@ function hashToken(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
+function hashesEqual(left: string, right: string): boolean {
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 export async function createVdrRoom(
   admin: SupabaseClient,
   opts: { ownerUserId: string; title: string; ndaRequired?: boolean; watermark?: boolean }
@@ -110,6 +116,13 @@ export async function mintVdrShareLink(
     expires_at: expiresAt,
   });
   if (error) throw new DomainError('validation', 'Could not mint share link', 503);
+  const { appendModuleAuditEvent } = await import('@/lib/audit/hashChain');
+  await appendModuleAuditEvent({
+    productId: 'vdr',
+    roomId: opts.roomId,
+    eventType: 'share.minted',
+    payload: { owner_user_id: opts.ownerUserId, expires_at: expiresAt },
+  });
   return { token: raw, expiresAt };
 }
 
@@ -138,6 +151,9 @@ export async function redeemVdrShareToken(rawToken: string): Promise<{
   documents: Array<Pick<VdrDocument, 'id' | 'title' | 'created_at'>> | [];
   ndaAccepted: boolean;
   expiresAt: string;
+  tokenPrefix: string;
+  ownerUserId: string;
+  watermark: boolean;
 }> {
   const token = String(rawToken || '').trim();
   if (!token.startsWith('vdr_') || token.length < 16) {
@@ -145,17 +161,21 @@ export async function redeemVdrShareToken(rawToken: string): Promise<{
   }
   const { withPgClient } = await import('@/lib/db/pgFallback');
   const hashed = hashToken(token);
+  const prefix = token.slice(0, 10);
   const row = await withPgClient(async (client) => {
     const res = await client.query(
-      `SELECT l.id::text AS link_id, l.expires_at, l.nda_accepted_at, l.revoked_at, l.watermark,
-              r.id::text AS room_id, r.title, r.nda_required, r.status
+      `SELECT l.id::text AS link_id, l.token_hash, l.token_prefix, l.expires_at, l.nda_accepted_at, l.revoked_at, l.watermark,
+              r.id::text AS room_id, r.title, r.nda_required, r.status, r.owner_user_id::text AS owner_user_id
          FROM public.vdr_share_links l
          JOIN public.vdr_rooms r ON r.id = l.room_id
-        WHERE l.token_hash = $1
-        LIMIT 1`,
-      [hashed]
+        WHERE l.token_prefix = $1
+        LIMIT 8`,
+      [prefix]
     );
-    return res.rows?.[0] as Record<string, unknown> | undefined;
+    const match = (res.rows || []).find((candidate: Record<string, unknown>) =>
+      hashesEqual(String(candidate.token_hash || ''), hashed)
+    );
+    return match as Record<string, unknown> | undefined;
   });
   if (!row) throw new DomainError('not_found', 'Share link not found', 404);
   if (row.revoked_at) throw new DomainError('not_found', 'Share link not found', 404);
@@ -189,6 +209,77 @@ export async function redeemVdrShareToken(rawToken: string): Promise<{
     documents,
     ndaAccepted,
     expiresAt: String(row.expires_at),
+    tokenPrefix: String(row.token_prefix || token.slice(0, 10)),
+    ownerUserId: String(row.owner_user_id || ''),
+    watermark: row.watermark !== false,
+  };
+}
+
+export async function loadVdrShareDocument(
+  rawToken: string,
+  documentId: string
+): Promise<{
+  title: string;
+  storageKey: string | null;
+  ownerUserId: string;
+  watermark: boolean;
+  tokenPrefix: string;
+  roomId: string;
+}> {
+  const redeemed = await redeemVdrShareToken(rawToken);
+  if (!redeemed.ndaAccepted) {
+    throw new DomainError('forbidden', 'NDA acceptance is required', 403);
+  }
+  if (redeemed.room.status && redeemed.room.status !== 'active') {
+    throw new DomainError('not_found', 'Share link not found', 404);
+  }
+  const id = String(documentId || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    throw new DomainError('validation', 'Document id is required', 400);
+  }
+  const { withPgClient } = await import('@/lib/db/pgFallback');
+  const doc = await withPgClient(async (client) => {
+    const res = await client.query(
+      `SELECT id::text AS id, title, storage_key, room_id::text AS room_id
+         FROM public.vdr_documents
+        WHERE id = $1 AND room_id = $2
+        LIMIT 1`,
+      [id, redeemed.room.id]
+    );
+    return res.rows?.[0] as Record<string, unknown> | undefined;
+  });
+  if (!doc) throw new DomainError('not_found', 'Document not found', 404);
+
+  const acl = await withPgClient(async (client) => {
+    const res = await client.query(
+      `SELECT can_view, token_hash FROM public.vdr_document_acl WHERE document_id = $1`,
+      [id]
+    );
+    return (res.rows || []) as Array<{ can_view?: boolean; token_hash?: string | null }>;
+  }).catch(() => [] as Array<{ can_view?: boolean; token_hash?: string | null }>);
+  if (acl.length) {
+    const hashed = hashToken(String(rawToken).trim());
+    const allowed = acl.some(
+      (row) => row.can_view !== false && (!row.token_hash || hashesEqual(String(row.token_hash), hashed))
+    );
+    if (!allowed) throw new DomainError('forbidden', 'This document is not shared with this token', 403);
+  }
+
+  const { appendModuleAuditEvent } = await import('@/lib/audit/hashChain');
+  await appendModuleAuditEvent({
+    productId: 'vdr',
+    roomId: redeemed.room.id,
+    eventType: 'document.viewed',
+    payload: { document_id: id, token_prefix: redeemed.tokenPrefix },
+  });
+
+  return {
+    title: String(doc.title || 'document'),
+    storageKey: doc.storage_key ? String(doc.storage_key) : null,
+    ownerUserId: redeemed.ownerUserId,
+    watermark: redeemed.watermark,
+    tokenPrefix: redeemed.tokenPrefix,
+    roomId: redeemed.room.id,
   };
 }
 

@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import {
   DEAL_ROOM_STATUSES,
   dealRoomKindLabel,
@@ -31,9 +31,11 @@ type Viewer = {
 
 const TABS = ['overview', 'people', 'documents', 'activity'] as const;
 
-export default function DealRoomDetailPage() {
+function DealRoomDetailPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const id = String(params?.id || '');
+  const inviteFromUrl = String(searchParams.get('invite') || '').trim();
   const [room, setRoom] = useState<Room | null>(null);
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const [participants, setParticipants] = useState<Array<Record<string, unknown>>>([]);
@@ -47,6 +49,7 @@ export default function DealRoomDetailPage() {
   const [docTitle, setDocTitle] = useState('');
   const [docBody, setDocBody] = useState('');
   const [docKind, setDocKind] = useState('note');
+  const [inviteToken, setInviteToken] = useState(inviteFromUrl);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -119,9 +122,15 @@ export default function DealRoomDetailPage() {
                 Accept the invite to see documents and activity.
                 {room.nda_required ? ' Accepting also records NDA confidentiality for this room.' : ''}
               </p>
+              <input
+                value={inviteToken}
+                onChange={(e) => setInviteToken(e.target.value)}
+                placeholder="Invite token"
+                className="w-full rounded border border-border bg-background px-2 py-1.5 text-sm"
+              />
               <button
                 type="button"
-                onClick={() => void post('accept_invite', { accept_nda: true })}
+                onClick={() => void post('accept_invite', { accept_nda: true, invite_token: inviteToken })}
                 className="rounded bg-signal text-black px-3 py-1.5 text-sm font-semibold"
               >
                 Accept invite{room.nda_required ? ' and NDA' : ''}
@@ -354,5 +363,13 @@ export default function DealRoomDetailPage() {
 
       {msg && <p className="text-sm text-red-500">{msg}</p>}
     </div>
+  );
+}
+
+export default function DealRoomDetailRoute() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading room…</div>}>
+      <DealRoomDetailPage />
+    </Suspense>
   );
 }

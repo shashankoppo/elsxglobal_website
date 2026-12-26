@@ -106,10 +106,52 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (!process.env.LITELLM_BASE_URL) {
+      await logAgentApiUsage(auth.apiKeyId, '/api/v1/ai/chat/completions', 'POST', 503, req);
+      return NextResponse.json(
+        { error: { message: 'AI runtime is not configured', type: 'api_error' } },
+        { status: 503 }
+      );
+    }
+
     const models = await resolveLiveModelPool(
       typeof body.model === 'string' ? body.model : undefined
     );
     const litellm = new LiteLLMClient();
+
+    if (body.stream === true) {
+      const model = models[0];
+      if (!model) {
+        return NextResponse.json(
+          { error: { message: 'No live model is available', type: 'api_error' } },
+          { status: 503 }
+        );
+      }
+      const streamed = await litellm.chatStream(
+        model,
+        messages.length ? messages : [{ role: 'user', content: userContent }],
+        {
+          temperature: typeof body.temperature === 'number' ? body.temperature : 0.3,
+          max_tokens: typeof body.max_tokens === 'number' ? body.max_tokens : 1200,
+        }
+      );
+      if (!streamed.success || !streamed.data?.body) {
+        await logAgentApiUsage(auth.apiKeyId, '/api/v1/ai/chat/completions', 'POST', 503, req);
+        return NextResponse.json(
+          { error: { message: sanitizePublicInferenceError(streamed.error || 'Stream unavailable'), type: 'api_error' } },
+          { status: 503 }
+        );
+      }
+      await logAgentApiUsage(auth.apiKeyId, '/api/v1/ai/chat/completions', 'POST', 200, req);
+      return new NextResponse(streamed.data.body, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+        },
+      });
+    }
 
     const completion = await withAgentCapacity(async () => {
       let lastError = '';

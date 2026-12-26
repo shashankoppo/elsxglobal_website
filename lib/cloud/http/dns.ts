@@ -185,6 +185,7 @@ async function ownedZone(
 async function publishRecord(zone: ZoneRow, record: { type: DnsRecordType; name: string; content: string; ttl: number; priority?: number | null }) {
   const pdns = new PowerDNSClient();
   if (!(await pdns.isConfigured())) return false;
+  if (!(await pdns.isHealthy())) return false;
   const name = record.name === '@' ? zone.domain : fqdnForRecord(record.name, zone.domain);
   const result = await pdns.addRecord(zone.domain, {
     zoneId: zone.domain,
@@ -311,10 +312,15 @@ export async function POST(req: NextRequest) {
       }
 
       if (configured) {
+        if (!(await pdns.isHealthy())) {
+          await supabase.from('cloud_dns_zones').delete().eq('id', zoneId).eq('tenant_id', tenantId);
+          return err('PUBLISH_FAILED', 'The DNS adapter is configured but did not answer a health probe.', { status: 503 });
+        }
         try {
           await pdns.createZone(domain, nameservers);
         } catch {
-          /* inventory row remains; backend publish is best-effort */
+          await supabase.from('cloud_dns_zones').delete().eq('id', zoneId).eq('tenant_id', tenantId);
+          return err('PUBLISH_FAILED', 'The DNS adapter did not publish this zone.', { status: 503 });
         }
       }
 
@@ -380,6 +386,7 @@ export async function POST(req: NextRequest) {
           .eq('tenant_id', tenantId);
         if (updateError) return err('PERSIST_FAILED', 'The record was not updated.', { status: 503 });
 
+        const configuredAdapter = await pdns.isConfigured();
         const published = await publishRecord(owned, {
           type,
           name,
@@ -387,6 +394,9 @@ export async function POST(req: NextRequest) {
           ttl,
           priority: checked.priority,
         }).catch(() => false);
+        if (configuredAdapter && !published) {
+          return err('PUBLISH_FAILED', 'The DNS adapter did not publish this record.', { status: 503 });
+        }
 
         return ok({
           status: 'executed',
@@ -395,6 +405,7 @@ export async function POST(req: NextRequest) {
             owned.domain,
             published
           ),
+          published,
           gateway: gate.result,
         });
       }
@@ -414,6 +425,7 @@ export async function POST(req: NextRequest) {
       });
       if (insertError) return err('PERSIST_FAILED', 'The record was not saved.', { status: 503 });
 
+      const configuredAdapter = await pdns.isConfigured();
       const published = await publishRecord(owned, {
         type,
         name,
@@ -421,6 +433,10 @@ export async function POST(req: NextRequest) {
         ttl,
         priority: checked.priority,
       }).catch(() => false);
+      if (configuredAdapter && !published) {
+        await supabase.from('cloud_dns_records').delete().eq('id', newRecordId).eq('tenant_id', tenantId);
+        return err('PUBLISH_FAILED', 'The DNS adapter did not publish this record.', { status: 503 });
+      }
 
       return ok({
         status: 'executed',
@@ -429,6 +445,7 @@ export async function POST(req: NextRequest) {
           owned.domain,
           published
         ),
+        published,
         gateway: gate.result,
       });
     }
@@ -466,7 +483,7 @@ export async function POST(req: NextRequest) {
             ttl: existingRecord.ttl,
           });
         } catch {
-          /* inventory delete still proceeds */
+          return err('PUBLISH_FAILED', 'The DNS adapter did not delete this record.', { status: 503 });
         }
       }
 

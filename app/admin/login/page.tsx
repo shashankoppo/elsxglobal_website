@@ -22,6 +22,26 @@ export default function AdminLoginPage() {
     sessionStorage.removeItem('admin_token');
     sessionStorage.removeItem('admin_email');
     sessionStorage.removeItem('admin_name');
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mfa') !== '1') return;
+    const supabase = createClient();
+    void (async () => {
+      const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal.data?.currentLevel === 'aal1' && aal.data?.nextLevel === 'aal2') {
+        const factors = await supabase.auth.mfa.listFactors();
+        const totp = factors.data?.totp?.find((factor) => factor.status === 'verified');
+        if (!totp?.id) {
+          setError('This admin login has MFA required, but no authenticator is enrolled.');
+          return;
+        }
+        const challenge = await supabase.auth.mfa.challenge({ factorId: totp.id });
+        if (challenge.error) {
+          setError(challenge.error.message);
+          return;
+        }
+        setMfa({ factorId: totp.id, challengeId: challenge.data.id });
+      }
+    })();
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {

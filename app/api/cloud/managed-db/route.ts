@@ -229,11 +229,52 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'query' || action === 'run_query' || action === 'execute_sql') {
-      return err(
-        'QUERY_RUNNER_ABSENT',
-        'Query runner is not attached. SQL from this desk is not executed.',
-        { status: 501 },
-      );
+      const databaseId = String(body.id || body.database_id || body.name || '');
+      if (!databaseId) {
+        return err('BAD_REQUEST', 'Database id is required to run a query.', { status: 400 });
+      }
+      let lookup = supabase
+        .from('cloud_databases')
+        .select('id, user_id, engine, host, port, database_name, username, connection_secret, status')
+        .eq('user_id', user.id);
+      lookup = isUuid(databaseId) ? lookup.eq('id', databaseId) : lookup.eq('name', databaseId);
+      const { data: row, error: lookupError } = await lookup.maybeSingle();
+      if (lookupError) {
+        return err(
+          'QUERY_RUNNER_ABSENT',
+          'Query runner is not attached. SQL from this desk is not executed.',
+          { status: 501 },
+        );
+      }
+      if (!row) return err('NOT_FOUND', 'Database not found.', { status: 404 });
+      const host = recordedHost(row.host);
+      const secret = String(row.connection_secret || '').trim();
+      if (!host || !secret || !row.username || !row.database_name || String(row.engine || 'postgres') !== 'postgres') {
+        return err(
+          'QUERY_RUNNER_ABSENT',
+          'Query runner is not attached. SQL from this desk is not executed.',
+          { status: 501 },
+        );
+      }
+      try {
+        const { runTenantReadOnlyQuery } = await import('@/lib/managed-db/queryRunner');
+        const result = await runTenantReadOnlyQuery({
+          host,
+          port: Number(row.port) || 5432,
+          database: String(row.database_name),
+          user: String(row.username),
+          password: secret,
+          sql: String(body.sql || body.query || ''),
+          params: Array.isArray(body.params) ? body.params : [],
+        });
+        return ok({ rows: result.rows, rowCount: result.rowCount, read_only: true });
+      } catch (e) {
+        const { DomainError } = await import('@/lib/modules/errors');
+        if (e instanceof DomainError) {
+          return err('QUERY_FAILED', e.message, { status: e.status });
+        }
+        return err('QUERY_FAILED', 'The database did not run that query.', { status: 503 });
+      }
     }
 
     if (action === 'create_database' || action === 'create') {

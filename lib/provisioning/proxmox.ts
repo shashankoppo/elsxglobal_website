@@ -357,6 +357,25 @@ export class ProxmoxAdapter implements ProvisioningAdapter {
   }
 
   /**
+   * startService: power on a stopped VM. Does not reboot a running guest.
+   */
+  async startService(serviceId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      console.log(`[ProxmoxAdapter] Starting VPS ${serviceId}`);
+      const node = this.config.proxmox_node || 'pve';
+      const vmid = this.getVMId(serviceId);
+      const res = await this.fetchProxmox(`/nodes/${node}/qemu/${vmid}/status/start`, 'POST');
+      if (!res.ok) {
+        throw new Error(await res.text());
+      }
+      return { success: true };
+    } catch (error: any) {
+      console.error('[ProxmoxAdapter] startService error:', error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
    * restartService: reboot VM
    */
   async restartService(serviceId: string): Promise<{ success: boolean; error?: string }> {

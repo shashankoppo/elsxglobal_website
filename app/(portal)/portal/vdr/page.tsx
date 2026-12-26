@@ -215,7 +215,16 @@ export default function PortalVdrPage() {
           ) : (
             <ul className="list-disc pl-5 text-xs">
               {redeemed.documents.map((doc) => (
-                <li key={doc.id}>{doc.title}</li>
+                <li key={doc.id}>
+                  <a
+                    className="underline"
+                    href={`/api/vdr/share?token=${encodeURIComponent(redeemToken.trim())}&document_id=${encodeURIComponent(doc.id)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {doc.title}
+                  </a>
+                </li>
               ))}
             </ul>
           )}

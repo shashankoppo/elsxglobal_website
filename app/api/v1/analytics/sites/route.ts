@@ -12,8 +12,11 @@ export async function GET() {
     const session = createUserScopedClient();
     const { data: auth, error } = await session.auth.getUser();
     if (error || !auth.user) return err('UNAUTHORIZED', 'Sign in required', { status: 401 });
-    const admin = createServiceClient();
     const isAdmin = auth.user.app_metadata?.role === 'admin';
+    if (!isAdmin && (await moduleLicenseBlocks({ productId: 'analytics', holderType: 'user', holderId: auth.user.id }))) {
+      return err('FORBIDDEN', 'VaultAnalytics license is not active', { status: 403 });
+    }
+    const admin = createServiceClient();
     const sites = await listAnalyticsSites(admin, {
       userId: auth.user.id,
       staff: isAdmin,

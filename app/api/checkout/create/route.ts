@@ -39,6 +39,7 @@ export async function POST(req: Request) {
       termMonths,
       domain,
       os,
+      one_click_app,
       panel,
       location,
       hostname,
@@ -61,6 +62,11 @@ export async function POST(req: Request) {
       reseller_slug: requestedResellerSlug,
       quote_id: requestedQuoteId,
     } = parseResult.data;
+
+    const { oneClickApp } = await import('@/lib/deploy/one-click');
+    if (one_click_app && !oneClickApp(String(one_click_app))) {
+      return NextResponse.json({ error: 'Choose an app from the one-click catalog' }, { status: 400 });
+    }
 
     const { consumeRateLimit, clientIpFromHeaders, CHECKOUT_RATE_LIMIT } = await import('@/lib/http/rateLimit');
     const limited = consumeRateLimit(
@@ -475,6 +481,7 @@ export async function POST(req: Request) {
         user_email: authUser.email,
         hostname: hostname || null,
         ssh_public_key: ssh_public_key || null,
+        one_click_app: one_click_app || null,
         custom_vcpu: planId === 'custom' ? Number(custom_vcpu || 4) : undefined,
         custom_ram: planId === 'custom' ? Number(custom_ram || 8) : undefined,
         custom_storage: planId === 'custom' ? Number(custom_storage || 100) : undefined,

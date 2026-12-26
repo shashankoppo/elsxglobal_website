@@ -21,6 +21,7 @@ import {
   type MonthlyTermMonths,
 } from '@/lib/billing/pricingMath';
 import { presentCheckoutTax } from '@/lib/billing/checkoutTaxPresentation';
+import { publicOneClickApps } from '@/lib/deploy/one-click';
 import { CA_PROVINCE_OPTIONS, US_STATE_OPTIONS } from '@/lib/billing/countryTaxRegistry';
 import { convertInrToChargeCurrency } from '@/lib/billing/fxConvert';
 import { ISO_BILLING_COUNTRIES } from '@/lib/billing/isoBillingCountries';
@@ -56,6 +57,9 @@ export function CheckoutClient() {
   const [domain, setDomain] = useState('');
   const [addons, setAddons] = useState<string[]>([]);
   const [os, setOs] = useState('ubuntu-22.04');
+  const [oneClickApp, setOneClickApp] = useState('');
+  const [appQuery, setAppQuery] = useState('');
+  const catalogApps = publicOneClickApps();
   const [panel, setPanel] = useState('none');
   const [location, setLocation] = useState('pune');
   const [billingCountry, setBillingCountry] = useState('IN');
@@ -415,6 +419,7 @@ export function CheckoutClient() {
           termMonths: billingCycle === 'monthly' ? termMonths : undefined,
           domain,
           os,
+          one_click_app: oneClickApp || '',
           panel,
           location,
           billing_country: taxPresentation.billingCountry,
@@ -801,6 +806,33 @@ export function CheckoutClient() {
                       rows={2}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium mb-2 block">One-click app <span className="text-xs text-muted-foreground font-normal">(optional)</span></label>
+                    <input
+                      type="text"
+                      value={appQuery}
+                      onChange={(e) => setAppQuery(e.target.value)}
+                      placeholder="Search helper-script apps"
+                      className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm mb-2"
+                    />
+                    <select
+                      value={oneClickApp}
+                      onChange={(e) => setOneClickApp(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm"
+                    >
+                      <option value="">No app — plain server</option>
+                      {catalogApps
+                        .filter((app) => `${app.name} ${app.id}`.toLowerCase().includes(appQuery.trim().toLowerCase()))
+                        .slice(0, 80)
+                        .map((app) => (
+                          <option key={app.id} value={app.id}>{app.name}</option>
+                        ))}
+                    </select>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      {catalogApps.length} apps. A selected helper app creates that container after payment when host provisioning is available.
+                    </p>
                   </div>
 
                   <div>

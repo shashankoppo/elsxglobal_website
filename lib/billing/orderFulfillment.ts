@@ -533,7 +533,10 @@ export async function fulfillOrder(
         location: config.server_location || order.server_location || 'pune',
         provisioning_mode: manualOnly ? 'manual' : 'auto',
         setup_status: manualOnly ? 'awaiting_credentials' : 'provisioning',
-        specs_json: specsJson,
+        specs_json: {
+          ...specsJson,
+          ...(config.one_click_app ? { one_click_app: String(config.one_click_app) } : {}),
+        },
         ssh_port: 22,
         control_panel_url: null,
       };
@@ -625,7 +628,9 @@ export async function fulfillOrder(
     }
 
     // 6. Trigger automated provisioning only when infra is available
-    if (serviceId && !manualOnly) {
+    const { isHelperApp } = await import('@/lib/deploy/proxmox-helper');
+    const helperSelected = isHelperApp(String(config.one_click_app || ''));
+    if (serviceId && (!manualOnly || helperSelected)) {
       ProvisioningEngine.provisionService(serviceId).catch((err) => {
         console.error(`Background provisioning failed for service ${serviceId}:`, err);
         // Keep order paid; flip service to manual awaiting credentials so launch is not blocked

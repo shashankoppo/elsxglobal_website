@@ -12,6 +12,7 @@ export const checkoutSchema = z.object({
     .optional()
     .or(z.literal('')),
   os: z.string().optional(),
+  one_click_app: z.string().max(80).optional().or(z.literal('')),
   panel: z.string().optional(),
   location: z.string().optional(),
   hostname: z.string().max(120).optional().or(z.literal('')),

@@ -20,6 +20,12 @@ import {
 const VPS_PLANS = getActivePlans('vps')
   .slice()
   .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+const SHARED_FROM = getActivePlans('shared_hosting')
+  .slice()
+  .sort((a, b) => a.price_monthly_paise - b.price_monthly_paise)[0];
+const WORDPRESS_FROM = getActivePlans('wordpress')
+  .slice()
+  .sort((a, b) => a.price_monthly_paise - b.price_monthly_paise)[0];
 
 const FAQS = [
   { q: 'Is there a free tier?', a: 'No. VaultHost is a premium platform. Edge, storage, tunnels, and AI gateway start at paid Starter tiers from the plan registry.' },
@@ -39,7 +45,7 @@ export default function PricingPage() {
         eyebrow="VaultHost Pricing"
         eyebrowIcon={Server}
         title={<>Catalog prices. Same source as checkout.</>}
-        description={`VPS plans from the plan registry. ${CATALOG_TAX_NOTE}`}
+        description={`Same plan-registry prices as /vaulthost/pricing and checkout. Shared from ${SHARED_FROM ? paiseToRupees(SHARED_FROM.price_monthly_paise) : '₹99'}/mo, WordPress ${WORDPRESS_FROM ? paiseToRupees(WORDPRESS_FROM.price_monthly_paise) : '₹2,490'}/mo, VPS from ${VPS_PLANS[0] ? paiseToRupees(VPS_PLANS[0].price_monthly_paise) : '₹1,480'}/mo. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center items-center flex-wrap">
           <div className="inline-flex items-center gap-1 p-1 rounded-panel border border-hairline bg-ink-surface-2 max-w-full">

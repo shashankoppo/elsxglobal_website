@@ -201,7 +201,7 @@ export class ProvisioningEngine {
    */
   static async provisionService(serviceId: string): Promise<void> {
     const ctx = await ProvisioningEngine.getServiceContext(serviceId);
-    const { supabaseAdmin, service, order, orderNotes, adapter } = ctx;
+    const { supabaseAdmin, service, order, orderNotes, adapter, config } = ctx;
 
     if (!order) {
       throw new Error(`Order details missing for service: ${serviceId}`);
@@ -228,6 +228,55 @@ export class ProvisioningEngine {
 
     const sshKey = orderNotes.ssh_public_key || service.ssh_public_key || undefined;
     const osTemplate = orderNotes.os_selection || order.os_selection || service.os_template || 'ubuntu-22.04';
+    const { helperSlugFromAppId, isHelperApp } = await import('@/lib/deploy/proxmox-helper');
+    const helperSlug = helperSlugFromAppId(String(orderNotes.one_click_app || service.specs_json?.one_click_app || ''));
+    if (isHelperApp(helperSlug)) {
+      const { runHelperContainer } = await import('@/lib/deploy/run-helper');
+      const helper = await runHelperContainer({
+        slug: helperSlug,
+        hostname: String(hostname).split('.')[0] || helperSlug,
+        cpu: vcpu,
+        ramMb: memory,
+        diskGb: specs.diskGb,
+        config,
+      });
+      if (!helper.ok) {
+        await supabaseAdmin.from('hosting_services').update({
+          status: 'pending_provisioning',
+          setup_status: 'awaiting_credentials',
+          provisioning_mode: 'manual',
+          specs_json: {
+            ...(typeof service.specs_json === 'object' && service.specs_json ? service.specs_json : {}),
+            one_click_app: helperSlug,
+            one_click: { appId: helperSlug, state: 'queued', output: helper.output.slice(0, 500) },
+          },
+          updated_at: new Date().toISOString(),
+        }).eq('id', serviceId);
+        throw new Error(helper.output || 'Helper container create did not finish');
+      }
+      await supabaseAdmin.from('hosting_services').update({
+        status: 'active',
+        setup_status: 'ready',
+        external_id: helper.ctid || serviceId,
+        adapter: 'proxmox',
+        provisioning_mode: 'automated',
+        hostname,
+        os_template: osTemplate,
+        specs_json: {
+          vcpu,
+          ram_gb: specs.ramGb,
+          disk_gb: specs.diskGb,
+          one_click_app: helperSlug,
+          one_click: { appId: helperSlug, state: 'installed', ctid: helper.ctid },
+        },
+        updated_at: new Date().toISOString(),
+      }).eq('id', serviceId);
+      await supabaseAdmin.from('hosting_orders').update({
+        status: 'active',
+        updated_at: new Date().toISOString(),
+      }).eq('id', order.id);
+      return;
+    }
 
     const result = await adapter.createService(serviceId, {
       memory,

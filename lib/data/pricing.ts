@@ -54,7 +54,7 @@ export const hostingTiers: HostingTier[] = [
     ],
     seoMeta: {
       title: 'Shared Hosting India — Fast, Reliable, Enterprise | VaultHost',
-      description: 'Enterprise shared hosting with NVMe SSD, free SSL, control panel, and 24/7 support. Plans from ₹790/mo. All sales final.',
+      description: 'Shared hosting catalog SKUs from the plan registry. Plans from ₹99/mo. All sales final.',
       keywords: ['shared hosting India', 'managed shared hosting', 'cPanel hosting India', 'best shared hosting'],
       canonical: 'https://elsxglobal.com/vaulthost/shared',
     },
@@ -87,7 +87,7 @@ export const hostingTiers: HostingTier[] = [
     ],
     seoMeta: {
       title: 'Managed WordPress Hosting India — Fast & Secure | VaultHost',
-      description: 'Managed WordPress hosting with LiteSpeed caching, staging, daily backups, and free migration. Plans from ₹1,490/mo.',
+      description: 'Managed WordPress hosting from the plan registry. Plans from ₹2,490/mo.',
       keywords: ['wordpress hosting India', 'managed wordpress', 'wordpress hosting mumbai', 'best wordpress hosting'],
       canonical: 'https://elsxglobal.com/vaulthost/wordpress',
     },

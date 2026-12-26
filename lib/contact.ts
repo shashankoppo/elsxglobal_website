@@ -35,7 +35,11 @@ export const CONTACT = {
     vaulthost: 'https://www.elsxglobal.com/vaulthost',
     parent: 'https://evolucentsphere.com',
   },
-  grievanceOfficer: null as { name: string; email: string; phone: string } | null,
+  grievanceOfficer: {
+    name: 'Shashank Patel',
+    email: 'privacy@evolucentsphere.com',
+    phone: '+91 72475 58873',
+  },
 } as const;
 
 export type ContactKey = keyof typeof CONTACT;

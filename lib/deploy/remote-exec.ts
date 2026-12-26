@@ -29,8 +29,8 @@ export function execOverSsh(options: {
             conn.end();
             resolve({
               code: typeof code === 'number' ? code : 1,
-              stdout: stdout.slice(0, 4000),
-              stderr: stderr.slice(0, 4000),
+              stdout: stdout.slice(0, 12000),
+              stderr: stderr.slice(0, 12000),
             });
           });
         });

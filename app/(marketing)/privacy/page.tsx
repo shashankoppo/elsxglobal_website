@@ -57,7 +57,7 @@ const SECTIONS = [
   },
   {
     title: '11. Contact Us',
-    body: `For privacy questions or requests, contact us at ${CONTACT.email.privacy} or ${CONTACT.phone.primary}. Our Data Protection Officer can be reached at EvolucentSphere Pvt. Ltd., Jabalpur, Madhya Pradesh, India.`,
+    body: `For privacy questions or requests, contact us at ${CONTACT.email.privacy} or ${CONTACT.phone.primary}. The Grievance Officer is ${CONTACT.grievanceOfficer.name}, ${CONTACT.grievanceOfficer.email}, ${CONTACT.grievanceOfficer.phone}, EvolucentSphere Pvt. Ltd., Jabalpur, Madhya Pradesh, India.`,
   },
 ];
 

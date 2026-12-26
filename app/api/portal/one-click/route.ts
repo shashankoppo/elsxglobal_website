@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
-import { ONE_CLICK_APPS, oneClickApp } from '@/lib/deploy/one-click';
+import { oneClickApp, publicOneClickApps } from '@/lib/deploy/one-click';
 import { execOverSsh } from '@/lib/deploy/remote-exec';
 import { blockUnpaidCloudCreate } from '@/lib/billing/entitlement';
 import { resolveAccessFields } from '@/lib/console/accessFields';
@@ -72,7 +72,7 @@ export async function GET() {
   }
 
   const payload = {
-    apps: ONE_CLICK_APPS,
+    apps: publicOneClickApps(),
     services: customerSafeServiceRows(services || []).map((row) => ({
       id: row.id,
       plan_name: row.plan_name,
@@ -128,11 +128,47 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'That server is not on this account' }, { status: 404 });
   }
 
-  if (!customerMayReceiveCredentials(service as ServiceRow, data.user.id)) {
+  if (app.kind !== 'helper' && !customerMayReceiveCredentials(service as ServiceRow, data.user.id)) {
     return NextResponse.json(
       { error: 'Credentials for this server have not been delivered yet.' },
       { status: 409 },
     );
+  }
+
+  if (app.kind === 'helper') {
+    const { ProvisioningEngine } = await import('@/lib/provisioning/ProvisioningEngine');
+    const specs =
+      service.specs_json && typeof service.specs_json === 'object'
+        ? (service.specs_json as Record<string, unknown>)
+        : {};
+    await session
+      .from('hosting_services')
+      .update({
+        specs_json: { ...specs, one_click_app: app.id },
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', service.id)
+      .eq('user_id', data.user.id);
+    try {
+      await ProvisioningEngine.provisionService(String(service.id));
+      return NextResponse.json({
+        ok: true,
+        app: app.name,
+        state: 'installed',
+        command: null,
+        output: '',
+        message: 'The selected app container was created on the host.',
+      });
+    } catch {
+      return NextResponse.json({
+        ok: true,
+        app: app.name,
+        state: 'queued',
+        command: null,
+        output: '',
+        message: 'The app is saved. Container create runs when the Proxmox host SSH login is configured.',
+      });
+    }
   }
 
   const recordedHost = recordedInstallHost(service as ServiceRow);

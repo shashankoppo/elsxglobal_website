@@ -49,7 +49,7 @@ export default function GlobalError({
             An unexpected error occurred. This has been logged. Please try again or return to the homepage.
           </p>
 
-          {error?.message && (
+          {process.env.NODE_ENV !== 'production' && error?.message && (
             <code style={{
               display: 'block',
               background: 'rgba(255,255,255,0.04)',

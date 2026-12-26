@@ -189,6 +189,10 @@ export interface ResellerConsoleSnapshot {
   kpis?: ResellerKpis;
   brand?: ResellerBrandKit;
   storefront?: ResellerStorefrontRef;
+  site?: {
+    config: import('./site').ResellerSiteConfig;
+    domain: import('./domain').ResellerDomainDesk;
+  };
   webhooks?: {
     endpoints: ResellerWebhookEndpointRow[];
     deliveries: ResellerWebhookDeliveryRow[];
@@ -218,6 +222,7 @@ export type ResellerConsoleTab =
   | 'services'
   | 'catalog'
   | 'storefront'
+  | 'website'
   | 'ledger'
   | 'keys'
   | 'brand'

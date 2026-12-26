@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import {
+  lookupPublicStorefrontByHost,
   lookupPublicStorefrontBySlug,
   publicStorefrontErrorMessage,
   publicStorefrontHttpStatus,
@@ -9,8 +10,10 @@ import {
 } from '@/lib/modules/reseller/storefront';
 
 export async function GET(request: Request) {
-  const slug = new URL(request.url).searchParams.get('slug') || '';
-  const lookup = await lookupPublicStorefrontBySlug(slug);
+  const url = new URL(request.url);
+  const host = url.searchParams.get('host') || '';
+  const slug = url.searchParams.get('slug') || '';
+  const lookup = host ? await lookupPublicStorefrontByHost(host) : await lookupPublicStorefrontBySlug(slug);
   const status = publicStorefrontHttpStatus(lookup.gate);
   if (status !== 200 || !lookup.storefront) {
     return NextResponse.json(

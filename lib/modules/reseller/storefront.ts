@@ -13,6 +13,7 @@ import type {
   PublicStorefrontRow,
 } from './storefront-types';
 import { STOREFRONT_VAULTHOST_CHECKOUT } from './storefront-types';
+import { defaultResellerSiteConfig, normalizeResellerSiteConfig } from './site';
 
 export type {
   PublicStorefront,
@@ -114,6 +115,15 @@ export function classifyPublicStorefrontLookup(opts: {
   }
 
   const catalog = publicCatalogForStorefront(opts.row.storefront_slug);
+  const defaults = defaultResellerSiteConfig({
+    companyName: opts.row.company_name,
+    tagline: opts.row.brand_tagline,
+  });
+  const site = normalizeResellerSiteConfig(opts.row.site_config, defaults);
+  if (!site.published) {
+    return { gate: 'blocked', slug: opts.row.storefront_slug, storefront: null };
+  }
+  const hidePlatformBrand = Boolean(opts.row.hide_platform_brand) && site.hidePlatformBrand;
   const storefront: PublicStorefront = {
     slug: opts.row.storefront_slug,
     company_name: opts.row.company_name,
@@ -123,6 +133,10 @@ export function classifyPublicStorefrontLookup(opts: {
     brand_tagline: opts.row.brand_tagline,
     brand_website_url: opts.row.brand_website_url,
     catalog,
+    site: { ...site, hidePlatformBrand },
+    custom_domain:
+      opts.row.domain_status === 'verified' && opts.row.custom_domain ? opts.row.custom_domain : null,
+    hide_platform_brand: hidePlatformBrand,
   };
   return {
     gate: catalog.length ? 'ready' : 'empty',
@@ -154,6 +168,8 @@ async function readStorefrontRow(slug: string): Promise<PublicStorefrontRow | nu
       const licensed = await client.query(
         `SELECT r.storefront_slug, r.company_name, r.brand_logo_url, r.brand_support_email,
                 r.brand_primary_color, r.brand_tagline, r.brand_website_url, r.status,
+                r.site_config, r.custom_domain, r.domain_status,
+                COALESCE(l.hide_platform_brand, false) AS hide_platform_brand,
                 CASE
                   WHEN l.id IS NULL THEN false
                   WHEN l.status IN ('suspended', 'revoked') THEN false
@@ -183,6 +199,25 @@ async function readStorefrontRow(slug: string): Promise<PublicStorefrontRow | nu
     }
   });
   return row;
+}
+
+export async function lookupPublicStorefrontByHost(hostRaw: string): Promise<PublicStorefrontLookup> {
+  const { bareHostname, isPlatformHostname } = await import('./hosts');
+  const host = bareHostname(hostRaw);
+  if (!host || isPlatformHostname(host)) {
+    return { gate: 'unknown', slug: '', storefront: null };
+  }
+  try {
+    const { withPgClient } = await import('@/lib/db/pgFallback');
+    const slug = await withPgClient(async (client) => {
+      const res = await client.query(`SELECT public.lookup_reseller_public_host($1) AS slug`, [host]);
+      return (res.rows?.[0]?.slug as string | undefined) || null;
+    });
+    if (!slug) return { gate: 'unknown', slug: '', storefront: null };
+    return lookupPublicStorefrontBySlug(slug);
+  } catch {
+    return { gate: 'unavailable', slug: '', storefront: null };
+  }
 }
 
 export async function lookupPublicStorefrontBySlug(slugRaw: string): Promise<PublicStorefrontLookup> {

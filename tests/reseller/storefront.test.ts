@@ -92,5 +92,16 @@ describe('reseller public catalog desk', () => {
       true
     );
     expect(JSON.stringify(lookup.storefront)).not.toMatch(/18%/);
+    expect(lookup.storefront?.site?.heroHeadline).toBe('Acme Hosting');
+    expect(lookup.storefront?.site?.published).toBe(true);
+  });
+
+  it('blocks an unpublished partner site', () => {
+    const lookup = classifyPublicStorefrontLookup({
+      slugRaw: 'acme-host',
+      row: { ...ACTIVE_ROW, site_config: { published: false } },
+    });
+    expect(lookup.gate).toBe('blocked');
+    expect(lookup.storefront).toBeNull();
   });
 });

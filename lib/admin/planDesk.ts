@@ -3,7 +3,10 @@
  */
 
 import { getAnnualPricing } from '@/lib/billing/pricingMath';
+import { normalizePlanFeatures } from '@/lib/billing/planFeatures';
 import { PLAN_MAP, PLAN_REGISTRY, type PlanDefinition } from '@/lib/platform/plan-registry';
+
+export { normalizePlanFeatures };
 
 export type PlanRow = Record<string, unknown>;
 
@@ -41,24 +44,6 @@ export function formatPlanInr(value: unknown): string {
   const n = Number(value);
   if (!Number.isFinite(n)) return '—';
   return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-}
-
-export function normalizePlanFeatures(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map((item) => String(item)).filter(Boolean);
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed) return [];
-    if (trimmed.startsWith('[')) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (Array.isArray(parsed)) return parsed.map((item) => String(item)).filter(Boolean);
-      } catch {
-        // fall through to newline split
-      }
-    }
-    return trimmed.split('\n').map((line) => line.trim()).filter(Boolean);
-  }
-  return [];
 }
 
 export function normalizePlanPayload(payload: PlanRow): PlanRow {

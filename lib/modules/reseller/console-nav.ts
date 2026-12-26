@@ -34,6 +34,7 @@ export const RESELLER_CONSOLE_NAV: readonly ResellerNavGroup[] = [
     items: [
       { tab: 'catalog', label: 'Catalog' },
       { tab: 'storefront', label: 'Storefront' },
+      { tab: 'website', label: 'Website' },
       { tab: 'ledger', label: 'Ledger' },
     ],
   },

@@ -8,10 +8,10 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const lookup = await lookupPublicStorefrontBySlug(params.slug);
   const name = lookup.storefront?.company_name;
   return {
-    title: name ? `${name} catalog` : 'Reseller catalog',
+    title: name ? `${name}` : 'Reseller site',
     description: name
-      ? `${name} list-price catalog. Checkout stays on VaultHost.`
-      : 'Public reseller catalog. Checkout stays on VaultHost.',
+      ? `${name} hosting site. Checkout stays on VaultHost.`
+      : 'Public reseller site. Checkout stays on VaultHost.',
     robots: { index: lookup.gate === 'ready', follow: true },
   };
 }

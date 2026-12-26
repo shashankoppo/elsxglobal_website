@@ -32,6 +32,9 @@ export type PublicStorefront = {
   brand_tagline: string | null;
   brand_website_url: string | null;
   catalog: PublicStorefrontPlan[];
+  site?: import('./site').ResellerSiteConfig;
+  custom_domain?: string | null;
+  hide_platform_brand?: boolean;
 };
 
 export type PublicStorefrontRow = {
@@ -44,6 +47,10 @@ export type PublicStorefrontRow = {
   brand_website_url: string | null;
   status: string;
   license_allowed?: boolean | null;
+  site_config?: unknown;
+  custom_domain?: string | null;
+  domain_status?: string | null;
+  hide_platform_brand?: boolean | null;
 };
 
 export type PublicStorefrontLookup = {

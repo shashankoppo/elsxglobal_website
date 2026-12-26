@@ -269,6 +269,40 @@ export async function POST(request: Request) {
           return { status: 200, body: { ok: true, slug, href: `/r/${slug}/` } };
         }
 
+        if (body?.action === 'save_site') {
+          const { saveResellerSite } = await import('@/lib/modules/reseller/site');
+          const config = await saveResellerSite(ctx.admin, {
+            resellerId: reseller.id,
+            companyName: reseller.company_name,
+            tagline: reseller.brand_tagline,
+            hidePlatformBrandAllowed: Boolean(reseller.license?.features?.hide_platform_brand),
+            config: body.config ?? body,
+          });
+          return { status: 200, body: { ok: true, config } };
+        }
+
+        if (body?.action === 'attach_domain') {
+          const { attachResellerDomain } = await import('@/lib/modules/reseller/domain');
+          const domain = await attachResellerDomain(ctx.admin, {
+            resellerId: reseller.id,
+            domain: String(body.domain || ''),
+            customDomainAllowed: Boolean(reseller.license?.features?.custom_domain),
+          });
+          return { status: 200, body: { ok: true, domain } };
+        }
+
+        if (body?.action === 'verify_domain') {
+          const { verifyResellerDomain } = await import('@/lib/modules/reseller/domain');
+          const domain = await verifyResellerDomain(ctx.admin, { resellerId: reseller.id });
+          return { status: 200, body: { ok: true, domain } };
+        }
+
+        if (body?.action === 'clear_domain') {
+          const { clearResellerDomain } = await import('@/lib/modules/reseller/domain');
+          const domain = await clearResellerDomain(ctx.admin, { resellerId: reseller.id });
+          return { status: 200, body: { ok: true, domain } };
+        }
+
         if (body?.action === 'save_brand') {
           const { updateResellerBrand } = await import('@/lib/modules/reseller/brand');
           const brand = await updateResellerBrand(ctx.admin, {

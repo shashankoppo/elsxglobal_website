@@ -18,42 +18,40 @@ export function ResellerOfficeShell({ children }: { children: React.ReactNode })
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border px-4 py-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="console-shell">
+      <header className="console-topbar">
+        <div className="flex items-center gap-3 min-w-0">
           <Logo />
-          <div>
-            <p className="text-sm font-semibold">Reseller office</p>
-            <p className="text-xs text-muted-foreground">
-              Customers, catalog, storefront, ledger, keys, and brand
-            </p>
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold tracking-tight">Reseller office</p>
+            <p className="text-[11px] text-muted-foreground truncate">Customers, catalog, website, ledger, keys</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
           <button
             type="button"
-            className="md:hidden rounded border border-border px-3 py-1.5"
+            className="md:hidden rounded border border-border px-2 py-1"
             onClick={() => setMobileOpen((open) => !open)}
           >
-            {mobileOpen ? 'Close desks' : 'Desks'}
+            {mobileOpen ? 'Close' : 'Desks'}
           </button>
-          <Link href="/portal/" className="text-signal">
+          <Link href="/portal/" className="text-muted-foreground hover:text-foreground">
             Portal
           </Link>
-          <Link href="/portal/reseller/" className="text-signal">
+          <Link href="/portal/reseller/" className="text-muted-foreground hover:text-foreground">
             Compact console
           </Link>
         </div>
       </header>
-      <div className="flex min-h-[calc(100vh-57px)]">
+      <div className="flex min-h-[calc(100dvh-2.5rem)]">
         <aside
           className={`${
             mobileOpen ? 'block' : 'hidden'
-          } md:block w-56 shrink-0 border-r border-border p-3 space-y-4`}
+          } md:flex console-rail !w-56 shrink-0 flex-col py-2`}
         >
           {RESELLER_CONSOLE_NAV.map((group) => (
-            <div key={group.id} className="space-y-1">
-              <p className="px-3 text-[11px] uppercase tracking-wide text-muted-foreground">{group.label}</p>
+            <div key={group.id}>
+              <p className="console-section-label">{group.label}</p>
               {group.items.map((item) => {
                 const href = resellerOfficeHref(item.tab);
                 const active = pathname.startsWith('/reseller') && tab === item.tab;
@@ -62,9 +60,8 @@ export function ResellerOfficeShell({ children }: { children: React.ReactNode })
                     key={item.tab}
                     href={href}
                     onClick={() => setMobileOpen(false)}
-                    className={`block rounded px-3 py-2 text-sm ${
-                      active ? 'bg-signal text-black font-semibold' : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    className="console-nav-link"
+                    data-active={active || undefined}
                   >
                     {item.label}
                   </Link>
@@ -73,7 +70,7 @@ export function ResellerOfficeShell({ children }: { children: React.ReactNode })
             </div>
           ))}
         </aside>
-        <main className="flex-1 p-6">{children}</main>
+        <main className="console-page flex-1 min-w-0 p-4 md:p-6">{children}</main>
       </div>
     </div>
   );

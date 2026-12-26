@@ -308,6 +308,15 @@ export async function getConsoleSnapshot(
       href: storefrontSlug ? `/r/${storefrontSlug}/` : null,
       officeHref: '/reseller/',
     },
+    site: await (async () => {
+      const { loadResellerSite } = await import('./site');
+      const { presentResellerDomain } = await import('./domain');
+      const loaded = await loadResellerSite(admin, reseller);
+      return {
+        config: loaded.config,
+        domain: presentResellerDomain(loaded),
+      };
+    })(),
     webhooks: {
       endpoints: webhookEndpoints,
       deliveries: webhookDeliveries,

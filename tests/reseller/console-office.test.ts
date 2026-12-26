@@ -39,6 +39,7 @@ describe('reseller office information architecture', () => {
       'services',
       'catalog',
       'storefront',
+      'website',
       'ledger',
       'brand',
       'keys',

@@ -206,7 +206,7 @@ function generateMigrationSQL(plans) {
     ${p.price_annual_paise  ?? 0},       -- price_annual_paise
     ${monthlyRupees},                    -- price_monthly (rupees, legacy compat)
     ${annualRupees},                     -- price_annual  (rupees, legacy compat)
-    '${escape(JSON.stringify(features))}'::jsonb, -- features
+    '${escape(features)}'::jsonb, -- features
     '${escape(p.short_description ?? '')}', -- short_description
     ${p.is_popular === true},            -- is_popular
     ${p.is_active !== false},            -- is_active

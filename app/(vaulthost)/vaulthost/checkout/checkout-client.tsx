@@ -25,7 +25,8 @@ import { CA_PROVINCE_OPTIONS, US_STATE_OPTIONS } from '@/lib/billing/countryTaxR
 import { convertInrToChargeCurrency } from '@/lib/billing/fxConvert';
 import { ISO_BILLING_COUNTRIES } from '@/lib/billing/isoBillingCountries';
 import { CONTACT } from '@/lib/contact';
-import { getPlan, isBetaPurchasablePlan } from '@/lib/platform/plan-registry';
+import { getPlan, isBetaPurchasablePlan, planToLegacyShape } from '@/lib/platform/plan-registry';
+import { normalizePlanFeatures } from '@/lib/billing/planFeatures';
 
 interface Plan {
   id: string;
@@ -167,18 +168,32 @@ export function CheckoutClient() {
             short_description: 'Custom configured cloud instance with transparent INR pricing',
           });
         } else {
-          try {
-            const planRes = await Promise.race([
-              supabase.from('hosting_plans').select('*').eq('id', planId).maybeSingle(),
-              new Promise<{ data: null }>((resolve) => setTimeout(() => resolve({ data: null }), 4000)),
-            ]);
-            if (planRes?.data) {
-              setPlan(planRes.data as any);
-            } else {
-              setPlan(resolvePlan(planId, searchParams));
+          const registryPlanRow = getPlan(planId);
+          if (registryPlanRow) {
+            const legacy = planToLegacyShape(registryPlanRow);
+            setPlan({ ...legacy, features: normalizePlanFeatures(legacy.features) });
+          } else {
+            try {
+              const planRes = await Promise.race([
+                supabase.from('hosting_plans').select('*').eq('id', planId).maybeSingle(),
+                new Promise<{ data: null }>((resolve) => setTimeout(() => resolve({ data: null }), 4000)),
+              ]);
+              if (planRes?.data) {
+                const row = planRes.data as Plan;
+                setPlan({
+                  ...row,
+                  features: normalizePlanFeatures(row.features),
+                  price_monthly: Number(row.price_monthly) || 0,
+                  price_annual: Number(row.price_annual) || 0,
+                });
+              } else {
+                const fallback = resolvePlan(planId, searchParams);
+                setPlan({ ...fallback, features: normalizePlanFeatures(fallback.features) });
+              }
+            } catch {
+              const fallback = resolvePlan(planId, searchParams);
+              setPlan({ ...fallback, features: normalizePlanFeatures(fallback.features) });
             }
-          } catch {
-            setPlan(resolvePlan(planId, searchParams));
           }
         }
 
@@ -1163,7 +1178,7 @@ export function CheckoutClient() {
                   <Sparkles className="h-4 w-4 text-primary" />
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {(plan.features as string[] || []).slice(0, 3).map((f, i) => (
+                  {normalizePlanFeatures(plan.features).slice(0, 3).map((f, i) => (
                     <span key={i} className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary">{f}</span>
                   ))}
                 </div>

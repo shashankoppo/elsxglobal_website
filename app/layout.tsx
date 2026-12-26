@@ -3,10 +3,7 @@ import type { Metadata } from 'next';
 import { Inter, Space_Grotesk, IBM_Plex_Mono } from 'next/font/google';
 import { ThemeProvider } from '@/components/theme-provider';
 import { LeadProvider } from '@/components/site/lead-context';
-import { LeadDialog } from '@/components/site/lead-dialog';
-import { WhatsAppButton } from '@/components/site/whatsapp-button';
-import { EnterpriseAssistant } from '@/components/site/enterprise-assistant';
-import { ScrollToTop } from '@/components/ui/scroll-to-top';
+import { PublicChrome } from '@/components/site/PublicChrome';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { defaultOrganization, parentOrganization } from '@/lib/seo';
 import { CONTACT } from '@/lib/contact';
@@ -142,11 +139,7 @@ export default function RootLayout({
           storageKey="elsxglobal-theme"
         >
           <LeadProvider>
-            {children}
-            <LeadDialog />
-            <EnterpriseAssistant />
-            <WhatsAppButton />
-            <ScrollToTop />
+            <PublicChrome>{children}</PublicChrome>
           </LeadProvider>
         </ThemeProvider>
       </body>

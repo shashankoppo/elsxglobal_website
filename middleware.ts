@@ -113,6 +113,52 @@ function internalGateway(): string {
   return 'http://api-gw:8000';
 }
 
+function previouslyMatchedPath(pathname: string): boolean {
+  return (
+    pathname.startsWith('/auth/v1/') ||
+    pathname.startsWith('/rest/v1/') ||
+    pathname.startsWith('/storage/v1/') ||
+    pathname.startsWith('/realtime/v1/') ||
+    pathname.startsWith('/portal') ||
+    pathname === '/reseller' ||
+    pathname.startsWith('/reseller/') ||
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/api/admin') ||
+    pathname.startsWith('/api/cloud') ||
+    pathname.startsWith('/api/action-gateway') ||
+    pathname.startsWith('/api/platform') ||
+    pathname.startsWith('/api/checkout') ||
+    pathname.startsWith('/api/payments') ||
+    pathname.startsWith('/api/razorpay') ||
+    pathname.startsWith('/api/webhooks') ||
+    pathname.startsWith('/api/vdr') ||
+    pathname.startsWith('/api/deal-room') ||
+    pathname.startsWith('/api/v1') ||
+    pathname === '/api/health' ||
+    pathname.startsWith('/api/health/')
+  )
+}
+
+async function lookupResellerSlugForHost(host: string, anonKey: string | undefined): Promise<string | null> {
+  if (!anonKey || !host) return null
+  try {
+    const res = await fetch(`${internalGateway()}/rest/v1/rpc/lookup_reseller_public_host`, {
+      method: 'POST',
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_host: host }),
+    })
+    if (!res.ok) return null
+    const json = await res.json()
+    return typeof json === 'string' && json ? json : null
+  } catch {
+    return null
+  }
+}
+
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
   const { readVaultModule, moduleApiAllowed } = await import('@/lib/platform/vaultModule')
@@ -192,6 +238,34 @@ export async function middleware(request: NextRequest) {
     request.headers.get('host') ||
     request.nextUrl.hostname
   const authCookieOptions = getAuthCookieOptions(requestHost)
+
+  const { isPlatformHostname, bareHostname } = await import('@/lib/modules/reseller/hosts')
+  if (!isPlatformHostname(requestHost)) {
+    const skipRewrite =
+      pathname.startsWith('/api') ||
+      pathname.startsWith('/portal') ||
+      pathname.startsWith('/admin') ||
+      pathname.startsWith('/vaulthost') ||
+      pathname.startsWith('/auth') ||
+      pathname.startsWith('/rest') ||
+      pathname.startsWith('/storage') ||
+      pathname.startsWith('/realtime') ||
+      pathname.startsWith('/_next') ||
+      pathname.startsWith('/reseller') ||
+      pathname.startsWith('/r/')
+    if (!skipRewrite) {
+      const slug = await lookupResellerSlugForHost(bareHostname(requestHost), anonKey)
+      if (slug) {
+        const url = request.nextUrl.clone()
+        url.pathname = `/r/${slug}/`
+        const rewritten = NextResponse.rewrite(url)
+        rewritten.headers.set(getCorrelationHeaderName(), correlationId)
+        return rewritten
+      }
+    }
+  } else if (!previouslyMatchedPath(pathname)) {
+    return supabaseResponse
+  }
 
   // ── Get VERIFIED user from GoTrue ────────────────────────────────
   // This is the ONLY source of truth for auth decisions.
@@ -429,5 +503,8 @@ export const config = {
     '/api/deal-room/:path*',
     '/api/v1/:path*',
     '/api/health',
+    '/',
+    '/r/:path*',
+    '/((?!_next/static|_next/image|favicon.ico|favicon.svg).*)',
   ],
 }

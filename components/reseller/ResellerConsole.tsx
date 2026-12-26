@@ -5,6 +5,10 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { BrandChromePreview } from '@/components/portal/BrandChromePreview';
 import { LicenseStrip } from '@/components/console/LicenseStrip';
+import { ConsoleStatStrip } from '@/components/console/ConsoleKit';
+import { ResellerWebsiteDesk } from '@/components/reseller/ResellerWebsiteDesk';
+import { defaultResellerSiteConfig } from '@/lib/modules/reseller/site';
+import { presentResellerDomain } from '@/lib/modules/reseller/domain';
 import { RESELLER_CONSOLE_TABS, isResellerConsoleTab } from '@/lib/modules/reseller/console-nav';
 import {
   classifyResellerConsoleResponse,
@@ -103,7 +107,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
     });
   }, [snap?.brand]);
 
-  async function post(body: Record<string, unknown>) {
+  async function post(body: Record<string, unknown>): Promise<any> /* reseller console JSON is action-shaped */ {
     setMsg('');
     const res = await fetch('/api/reseller/console', {
       method: 'POST',
@@ -179,10 +183,11 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   });
 
   return (
-    <div className="max-w-5xl space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{r.company_name}</h1>
-        <p className="text-sm text-muted-foreground">
+    <div className="max-w-6xl space-y-5">
+      <header className="console-header">
+        <div>
+        <h1>{r.company_name}</h1>
+        <p>
           {r.status} · margin {r.margin_percent}% · {r.settlement_mode || 'commission_payout'} ·{' '}
           {commerce?.taxIdentityLabel || 'Tax identity'} {commerce?.taxIdentity || r.gst_number || r.tax_id || 'missing'} ·{' '}
           {commerce?.settlementCurrency || 'INR'} via {commerce?.settlementRail || 'Razorpay'}
@@ -228,6 +233,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             Customer portal
           </Link>
         </p>
+        </div>
       </header>
 
       {blocked && (
@@ -262,6 +268,14 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
 
       {tab === 'overview' && (
         <section className="space-y-4">
+          <ConsoleStatStrip
+            items={[
+              { label: 'Customers', value: snap.kpis?.linkedCustomers ?? 0 },
+              { label: 'Paid-like orders', value: snap.kpis?.ordersAttributedPaid ?? 0 },
+              { label: 'Active services', value: snap.kpis?.servicesActive ?? 0 },
+              { label: 'Commission', value: inr(snap.kpis?.commissionPayablePaise ?? r.commission_payable_paise ?? 0), tone: 'signal' },
+            ]}
+          />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div className="rounded border border-border p-4">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Commission payable</p>
@@ -565,9 +579,8 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
       {tab === 'storefront' && (
         <section className="space-y-4 max-w-xl">
           <p className="text-sm text-muted-foreground">
-            Customer-facing catalog desk at <code className="text-foreground">/r/[slug]</code>. List prices come from
-            the plan registry. Checkout stays on VaultHost. Wholesale margin stays on this office — it is not shown
-            on the public page.
+            Public path slug for <code className="text-foreground">/r/[slug]</code>. Design the site itself under
+            Website. List prices come from the plan registry. Checkout stays on VaultHost.
           </p>
           {snap.storefront?.href ? (
             <p className="text-sm">
@@ -606,6 +619,28 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             </button>
           </form>
         </section>
+      )}
+
+      {tab === 'website' && (
+        <ResellerWebsiteDesk
+          blocked={blocked}
+          companyName={r.company_name}
+          storefrontHref={snap.storefront?.href || null}
+          licenseCustomDomain={Boolean(r.license?.features?.custom_domain)}
+          licenseHideBrand={Boolean(r.license?.features?.hide_platform_brand)}
+          initialConfig={
+            snap.site?.config ||
+            defaultResellerSiteConfig({ companyName: r.company_name, tagline: r.brand_tagline })
+          }
+          initialDomain={
+            snap.site?.domain ||
+            presentResellerDomain({ customDomain: null, domainStatus: 'none', domainVerifyToken: null })
+          }
+          post={post}
+          onSaved={() => {
+            void load();
+          }}
+        />
       )}
 
       {tab === 'modules' && (

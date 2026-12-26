@@ -2219,8 +2219,9 @@ describe('public VaultHost marketing claims', () => {
     expect(seo).not.toMatch(/ELSxSoftwareoverload/);
     expect(seo).not.toMatch(/201-500/);
     expect(middleware).toMatch(/status: 410/);
-    expect(middleware).toMatch(/www\.elsxglobal\.com/);
     expect(middleware).not.toMatch(/proto === 'http'/);
+    expect(middleware).not.toMatch(/url\.hostname = 'www\.elsxglobal\.com'/);
+    expect(read('next.config.js')).not.toMatch(/has: \[\{ type: 'host', value: 'elsxglobal.com' \}\]/);
     expect(status).toMatch(/collectPublicStatus/);
   });
 });

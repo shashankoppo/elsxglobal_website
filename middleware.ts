@@ -172,20 +172,9 @@ export async function middleware(request: NextRequest) {
       headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' },
     })
   }
-  const hostHeader = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
-    .split(',')[0]
-    .trim()
-    .toLowerCase()
-  const host = hostHeader.split(':')[0]
-  // TLS terminates at Cloudflare/Coolify. The origin often sees HTTP, so never
-  // upgrade www→https here — that 308s https://www.elsxglobal.com to itself.
-  if (host === 'elsxglobal.com') {
-    const url = request.nextUrl.clone()
-    url.protocol = 'https:'
-    url.hostname = 'www.elsxglobal.com'
-    url.port = ''
-    return NextResponse.redirect(url, 308)
-  }
+  // Do not canonicalize host here. Cloudflare already 308s elsxglobal.com → www.
+  // Origin Host / x-forwarded-host can be rewritten to the apex or an internal
+  // name after TLS termination, which 308s https://www.elsxglobal.com to itself.
   const { readVaultModule, moduleApiAllowed } = await import('@/lib/platform/vaultModule')
   const vaultModule = readVaultModule()
   if (vaultModule && pathname.startsWith('/api/') && !moduleApiAllowed(pathname, vaultModule)) {

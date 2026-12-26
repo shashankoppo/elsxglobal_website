@@ -35,6 +35,25 @@ async function attachResellerLicense(
     return { ...reseller, license: null };
   }
   const evaluation = evaluateLicense(loaded.license);
+  if (!loaded.license) {
+    return {
+      ...reseller,
+      license: {
+        allowed: false,
+        status: evaluation.status,
+        reason: evaluation.reason,
+        expires_at: evaluation.expiresAt,
+        grace_until: evaluation.graceUntil,
+        tier: evaluation.tier,
+        features: evaluation.features,
+        white_label: {
+          enabled: evaluation.whiteLabel.enabled,
+          custom_domain: evaluation.whiteLabel.customDomain,
+          hide_platform_brand: evaluation.whiteLabel.hidePlatformBrand,
+        },
+      },
+    };
+  }
   return {
     ...reseller,
     license: {
@@ -81,6 +100,8 @@ export async function getResellerById(
 }
 
 export function resellerLicenseBlocks(reseller: ResellerAccount): boolean {
+  // Pre-migration attach leaves license null. Once a license object is present,
+  // missing/expired/suspended/revoked evaluations fail closed.
   if (!reseller.license) return false;
   return reseller.license.allowed !== true;
 }

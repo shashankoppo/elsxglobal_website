@@ -106,10 +106,10 @@ export class GiteaClient {
       }
       return await res.text();
     } catch (err: any) {
-      if (!token || err.message?.includes('fetch failed')) {
-        return null;
+      if (!token) {
+        throw new Error('Gitea is not configured');
       }
-      throw err;
+      throw err instanceof Error ? err : new Error('Gitea is unavailable');
     }
   }
 
@@ -128,11 +128,12 @@ export class GiteaClient {
       }),
     });
 
+    if (!res?.id) throw new Error('Gitea did not create the user');
     return {
-      id: res?.id || Math.floor(Math.random() * 9000 + 1000),
-      login: res?.login || login,
-      email: res?.email || email,
-      avatar_url: res?.avatar_url || `https://avatar.vercel.sh/${login}.svg`,
+      id: res.id,
+      login: res.login || login,
+      email: res.email || email,
+      avatar_url: res.avatar_url || `https://avatar.vercel.sh/${login}.svg`,
     };
   }
 
@@ -154,12 +155,13 @@ export class GiteaClient {
       }),
     });
 
+    if (!res?.id) throw new Error('Gitea did not create the organization');
     return {
-      id: res?.id || Math.floor(Math.random() * 9000 + 1000),
-      name: res?.username || orgName,
-      full_name: res?.full_name || orgName,
-      visibility: res?.visibility || 'private',
-      repos: res?.repo_count || 0,
+      id: res.id,
+      name: res.username || orgName,
+      full_name: res.full_name || orgName,
+      visibility: res.visibility || 'private',
+      repos: res.repo_count || 0,
     };
   }
 
@@ -175,15 +177,16 @@ export class GiteaClient {
       }),
     });
 
+    if (!res?.id) throw new Error('Gitea did not create the repository');
     const baseUrl = await this.getBaseUrl();
     return {
-      id: res?.id || Math.floor(Math.random() * 9000 + 1000),
-      name: res?.name || name,
-      full_name: res?.full_name || `${owner}/${name}`,
-      private: res?.private ?? isPrivate,
-      clone_url: res?.clone_url || `${baseUrl}/${owner}/${name}.git`,
-      size: res?.size || 1024,
-      stars: res?.stars_count || 0,
+      id: res.id,
+      name: res.name || name,
+      full_name: res.full_name || `${owner}/${name}`,
+      private: res.private ?? isPrivate,
+      clone_url: res.clone_url || `${baseUrl}/${owner}/${name}.git`,
+      size: res.size || 0,
+      stars: res.stars_count || 0,
     };
   }
 
@@ -201,47 +204,20 @@ export class GiteaClient {
       }));
     }
 
-    const baseUrl = await this.getBaseUrl();
-    return [
-      {
-        id: 101,
-        name: 'payments-service',
-        full_name: `${userId}/payments-service`,
-        private: true,
-        clone_url: `${baseUrl}/${userId}/payments-service.git`,
-        size: 14200,
-        stars: 3,
-      },
-      {
-        id: 102,
-        name: 'frontend-portal',
-        full_name: `${userId}/frontend-portal`,
-        private: true,
-        clone_url: `${baseUrl}/${userId}/frontend-portal.git`,
-        size: 28400,
-        stars: 7,
-      },
-    ];
+    if (res == null) throw new Error('Gitea is unavailable');
+    return [];
+  }
+
+  async deleteRepo(owner: string, repo: string): Promise<void> {
+    await this.fetchApi(`/api/v1/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, {
+      method: 'DELETE',
+    });
   }
 
   async getRepoStats(owner: string, repo: string): Promise<Record<string, any>> {
     const res = await this.fetchApi(`/api/v1/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`);
-    if (res) {
-      return res;
-    }
-
-    return {
-      owner,
-      repo,
-      default_branch: 'main',
-      open_issues: 2,
-      open_pull_requests: 1,
-      commits_count: 84,
-      branches_count: 3,
-      releases_count: 2,
-      ci_status: 'passing',
-      storage_bytes: 42800000,
-    };
+    if (!res) throw new Error('Gitea is unavailable');
+    return res;
   }
 
   async forkRepo(owner: string, repo: string, newOwner?: string): Promise<GiteaRepo> {
@@ -252,14 +228,15 @@ export class GiteaClient {
       }),
     });
 
+    if (!res?.id) throw new Error('Gitea did not fork the repository');
     const baseUrl = await this.getBaseUrl();
     return {
-      id: res?.id || Math.floor(Math.random() * 9000 + 1000),
-      name: res?.name || repo,
-      full_name: res?.full_name || `${newOwner || 'fork'}/${repo}`,
-      private: res?.private ?? true,
-      clone_url: res?.clone_url || `${baseUrl}/${newOwner || 'fork'}/${repo}.git`,
-      size: res?.size || 1024,
+      id: res.id,
+      name: res.name || repo,
+      full_name: res.full_name || `${newOwner || 'fork'}/${repo}`,
+      private: res.private ?? true,
+      clone_url: res.clone_url || `${baseUrl}/${newOwner || 'fork'}/${repo}.git`,
+      size: res.size || 0,
       stars: 0,
     };
   }
@@ -273,11 +250,12 @@ export class GiteaClient {
       }),
     });
 
+    if (!res?.token) throw new Error('Gitea did not mint a token');
     return {
-      id: res?.id || Math.floor(Math.random() * 9000 + 1000),
-      name: res?.name || name,
-      sha1: res?.sha1 || `token_sha_${Date.now()}`,
-      token: res?.token || `vg_pat_${Math.random().toString(36).slice(2, 24)}`,
+      id: res.id,
+      name: res.name || name,
+      sha1: res.sha1 || '',
+      token: res.token,
     };
   }
 }

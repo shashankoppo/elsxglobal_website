@@ -112,7 +112,7 @@ export async function ingestEvents(
 export async function querySiteSummary(
   admin: SupabaseClient,
   siteId: string,
-  opts?: { sinceHours?: number }
+  opts?: { sinceHours?: number; funnelSteps?: string[] }
 ): Promise<{
   siteId: string;
   sinceHours: number;
@@ -120,6 +120,7 @@ export async function querySiteSummary(
   pageviews: number;
   uniqueVisitors: number;
   topPaths: Array<{ path: string; count: number }>;
+  funnel?: { steps: Array<{ step: string; visitors: number }> };
 }> {
   const sinceHours = Math.min(Math.max(opts?.sinceHours || 24, 1), 720);
   const since = new Date(Date.now() - sinceHours * 3600_000).toISOString();
@@ -143,7 +144,15 @@ export async function querySiteSummary(
     .sort((a, b) => b[1] - a[1])
     .slice(0, 10)
     .map(([path, count]) => ({ path, count }));
-  return {
+  const summary: {
+    siteId: string;
+    sinceHours: number;
+    eventCount: number;
+    pageviews: number;
+    uniqueVisitors: number;
+    topPaths: Array<{ path: string; count: number }>;
+    funnel?: { steps: Array<{ step: string; visitors: number }> };
+  } = {
     siteId,
     sinceHours,
     eventCount: rows.length,
@@ -151,4 +160,27 @@ export async function querySiteSummary(
     uniqueVisitors: visitors.size,
     topPaths,
   };
+
+  const steps = (opts?.funnelSteps || []).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+  if (steps.length >= 2) {
+    const byVisitor = new Map<string, Set<string>>();
+    for (const r of rows) {
+      const vid = r.visitor_id ? String(r.visitor_id) : '';
+      if (!vid) continue;
+      const key = String(r.event_name || r.path || '');
+      const pathKey = String(r.path || '');
+      if (!byVisitor.has(vid)) byVisitor.set(vid, new Set());
+      byVisitor.get(vid)!.add(key);
+      if (pathKey) byVisitor.get(vid)!.add(pathKey);
+    }
+    const reached: Array<{ step: string; visitors: number }> = [];
+    let remaining = [...byVisitor.entries()];
+    for (const step of steps) {
+      remaining = remaining.filter(([, seen]) => seen.has(step));
+      reached.push({ step, visitors: remaining.length });
+    }
+    summary.funnel = { steps: reached };
+  }
+
+  return summary;
 }

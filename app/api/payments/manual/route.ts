@@ -33,6 +33,9 @@ export async function POST(req: Request) {
     if (!orderId || !paymentMethod) {
       return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
     }
+    if (!proofUrl || typeof proofUrl !== 'string' || !proofUrl.trim()) {
+      return NextResponse.json({ error: 'Payment proof is required' }, { status: 400 });
+    }
 
     const { data: order, error: orderError } = await supabase
       .from('hosting_orders')
@@ -54,7 +57,7 @@ export async function POST(req: Request) {
       .update({
         status: 'pending_verification',
         payment_method: paymentMethod,
-        payment_proof_url: proofUrl || null,
+        payment_proof_url: String(proofUrl).trim(),
         updated_at: new Date().toISOString(),
       })
       .eq('id', orderId);
@@ -77,9 +80,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, message: 'Payment submitted for verification' });
   } catch (error: any) {
-    console.error('Manual Payment Error:', error);
+    console.error('Manual Payment Error:', error instanceof Error ? error.message : 'unknown');
     return NextResponse.json(
-      { error: error.message || 'Internal Server Error' },
+      { error: 'Unable to submit payment proof' },
       { status: 500 }
     );
   }

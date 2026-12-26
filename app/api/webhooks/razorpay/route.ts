@@ -43,7 +43,10 @@ export async function POST(req: Request) {
     const event = JSON.parse(rawBody) as {
       event?: string;
       id?: string;
-      payload?: { payment?: { entity?: { id?: string; order_id?: string; amount?: number; currency?: string } } };
+      payload?: {
+        payment?: { entity?: { id?: string; order_id?: string; amount?: number; currency?: string; notes?: Record<string, unknown>; invoice_id?: string } };
+        payment_link?: { entity?: { id?: string; amount?: number; reference_id?: string; notes?: Record<string, unknown> } };
+      };
     };
     console.log(`Razorpay webhook event: ${event.event}`);
 
@@ -75,8 +78,33 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Webhook claim unavailable', received: false }, { status: 503 });
     }
 
-    if (event.event === 'payment.captured') {
+    if (event.event === 'payment_link.paid' || event.event === 'payment.captured') {
       const payment = event.payload?.payment?.entity;
+      const paymentLink = event.payload?.payment_link?.entity;
+      if (event.event === 'payment_link.paid' || (!payment?.order_id && paymentLink?.id)) {
+        const { fulfillRenewalPaymentLink, paidPaiseFromRazorpayPayload } = await import('@/lib/billing/renewalLinkPay');
+        const paid = await fulfillRenewalPaymentLink(supabaseAdmin, {
+          paymentLinkId: paymentLink?.id || payment?.invoice_id || null,
+          paymentId: payment?.id || null,
+          razorpayOrderId: payment?.order_id || null,
+          referenceId: paymentLink?.reference_id || null,
+          notes: (paymentLink?.notes || payment?.notes || null) as Record<string, unknown> | null,
+          paidPaise: paidPaiseFromRazorpayPayload(payment || { amount: paymentLink?.amount }),
+        });
+        if (paid.handled) {
+          if (!paid.success) {
+            return NextResponse.json(
+              { error: paid.error || 'Renewal payment could not be applied', received: false },
+              { status: paid.status || 503 }
+            );
+          }
+          return NextResponse.json({ received: true, fulfilled: true, renewal: true });
+        }
+        if (event.event === 'payment_link.paid') {
+          return NextResponse.json({ error: 'Renewal payment link not found', received: false }, { status: 404 });
+        }
+      }
+
       if (!payment?.id || !payment.order_id) {
         return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
       }
@@ -126,15 +154,28 @@ export async function POST(req: Request) {
       }
 
       if (!matchedOrder) {
+        const { fulfillRenewalPaymentLink, paidPaiseFromRazorpayPayload } = await import('@/lib/billing/renewalLinkPay');
+        const paid = await fulfillRenewalPaymentLink(supabaseAdmin, {
+          paymentLinkId: paymentLink?.id || payment.invoice_id || null,
+          paymentId: razorpay_payment_id,
+          razorpayOrderId: razorpay_order_id,
+          referenceId: paymentLink?.reference_id || null,
+          notes: (payment.notes || paymentLink?.notes || null) as Record<string, unknown> | null,
+          paidPaise: paidPaiseFromRazorpayPayload(payment),
+        });
+        if (paid.handled) {
+          if (!paid.success) {
+            return NextResponse.json(
+              { error: paid.error || 'Renewal payment could not be applied', received: false },
+              { status: paid.status || 503 }
+            );
+          }
+          return NextResponse.json({ received: true, fulfilled: true, renewal: true });
+        }
         console.error(
           `Razorpay webhook: payment ${razorpay_payment_id} captured for order ${razorpay_order_id} but no matching internal order found`
         );
         return NextResponse.json({ error: 'Order not found', received: false }, { status: 404 });
-      }
-
-      const st = String(matchedOrder.status || '');
-      if (st === 'paid' || st === 'provisioning' || st === 'active') {
-        return NextResponse.json({ received: true, message: 'Already fulfilled' });
       }
 
       const { inrToPaise, amountsMatch, razorpayPaidPaise } = await import('@/lib/billing/paymentAmount');
@@ -159,8 +200,14 @@ export async function POST(req: Request) {
           { status: 503 }
         );
       }
+      if (!result.success) {
+        return NextResponse.json(
+          { error: 'Fulfillment failed', received: false },
+          { status: 503 }
+        );
+      }
 
-      return NextResponse.json({ received: true, fulfilled: result.success });
+      return NextResponse.json({ received: true, fulfilled: true });
     }
 
     if (event.event === 'payment.failed') {

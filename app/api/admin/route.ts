@@ -2286,16 +2286,38 @@ export async function POST(request: Request) {
       }
 
       let refundId: string | null = null;
-      const paymentId = order.razorpay_payment_id as string | null;
+      const txId = String(order.transaction_id || '');
+      const paymentId =
+        (order.razorpay_payment_id as string | null) ||
+        (txId.startsWith('pay_') ? txId : null);
+      const stripePi =
+        (order.stripe_payment_intent_id as string | null) ||
+        (txId.startsWith('pi_') ? txId : null);
+      const paidViaStripe =
+        String(order.payment_method || '').toLowerCase() === 'stripe' || Boolean(stripePi);
 
-      if (!markOnly && paymentId) {
-        // Order.total is INR rupees in many rows; Razorpay wants paise.
-        // Prefer explicit paise columns when present.
-        const amountPaise =
-          Number(order.amount_paise) ||
-          Number(order.total_paise) ||
-          (Number(order.total) > 0 ? Math.round(Number(order.total) * 100) : null);
+      const amountPaise =
+        Number(order.amount_paise) ||
+        Number(order.total_paise) ||
+        (Number(order.total) > 0 ? Math.round(Number(order.total) * 100) : null);
 
+      if (!markOnly && paidViaStripe) {
+        if (!stripePi) {
+          return NextResponse.json(
+            { error: 'Stripe payment intent is missing on this order. Refund was not recorded.' },
+            { status: 409 }
+          );
+        }
+        const { createStripeRefund } = await import('@/lib/billing/stripeRefund');
+        const stripeRefund = await createStripeRefund({
+          paymentIntentId: stripePi,
+          amountMinor: amountPaise,
+        });
+        if (!stripeRefund.ok) {
+          return NextResponse.json({ error: stripeRefund.error }, { status: 502 });
+        }
+        refundId = stripeRefund.refundId;
+      } else if (!markOnly && paymentId) {
         const rzp = await createRazorpayRefund({
           paymentId,
           amountPaise,

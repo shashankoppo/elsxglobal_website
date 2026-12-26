@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       const liveRepos = await gitea.listUserRepos(userId);
       repos = liveRepos || [];
     } catch {
-      repos = [];
+      return err('UPSTREAM_UNAVAILABLE', 'The git server is unavailable.', { status: 503 });
     }
 
     return ok({
@@ -166,9 +166,14 @@ export async function DELETE(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     if (!user) return err('UNAUTHORIZED', 'Sign in to delete a repository.', { status: 401 });
-    const owned = await gitea.listUserRepos(user.id).catch(() => []);
-    const ownsRepo = (owned || []).some((r) => String(r.id) === String(repoId) || r.name === repoId);
-    if (!ownsRepo) return err('FORBIDDEN', 'You can only delete a repository you own.', { status: 403 });
+    let owned: GiteaRepo[] = [];
+    try {
+      owned = await gitea.listUserRepos(user.id);
+    } catch {
+      return err('UPSTREAM_UNAVAILABLE', 'The git server is unavailable.', { status: 503 });
+    }
+    const match = (owned || []).find((r) => String(r.id) === String(repoId) || r.name === repoId);
+    if (!match) return err('FORBIDDEN', 'You can only delete a repository you own.', { status: 403 });
     const actorId = user.id;
     const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
 
@@ -200,6 +205,12 @@ export async function DELETE(req: NextRequest) {
     const gatewayResult = await processActionIntent(actionIntent, execOptions);
 
     if (gatewayResult.status === 'executed') {
+      try {
+        const owner = String(match.full_name || '').split('/')[0] || user.id;
+        await gitea.deleteRepo(owner, match.name);
+      } catch {
+        return err('UPSTREAM_UNAVAILABLE', 'The git server did not delete that repository.', { status: 503 });
+      }
       fallbackRepos = fallbackRepos.filter(r => String(r.id) !== String(repoId) && r.name !== repoId);
 
       return ok({

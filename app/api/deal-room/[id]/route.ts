@@ -36,12 +36,17 @@ export async function GET(_req: Request, ctx: Ctx) {
     if (!ok) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const viewer = await getViewerMembership(supabase, room.id, auth.user.id, auth.user.email);
     const pending = room.owner_user_id !== auth.user.id && viewer?.invite_status === 'pending';
+    const ndaBlocked =
+      room.owner_user_id !== auth.user.id &&
+      Boolean(room.nda_required) &&
+      !viewer?.nda_accepted_at;
+    const hideBodies = pending || ndaBlocked;
 
     const [participants, documents, activity, ossBindings] = await Promise.all([
       pending ? Promise.resolve(viewer ? [viewer] : []) : listParticipants(supabase, room.id),
-      pending ? Promise.resolve([]) : listDocuments(supabase, room.id),
-      pending ? Promise.resolve([]) : listDealActivity(supabase, room.id),
-      pending ? Promise.resolve([]) : listRoomBindings(supabase, room.id),
+      hideBodies ? Promise.resolve([]) : listDocuments(supabase, room.id),
+      hideBodies ? Promise.resolve([]) : listDealActivity(supabase, room.id),
+      hideBodies ? Promise.resolve([]) : listRoomBindings(supabase, room.id),
     ]);
 
     return NextResponse.json({
@@ -55,6 +60,8 @@ export async function GET(_req: Request, ctx: Ctx) {
           role: room.owner_user_id === auth.user.id ? 'owner' : viewer?.role || 'viewer',
           invite_status: room.owner_user_id === auth.user.id ? 'accepted' : viewer?.invite_status || 'accepted',
           nda_accepted_at: viewer?.nda_accepted_at || null,
+          nda_required: Boolean(room.nda_required),
+          documents_blocked: hideBodies,
         },
       },
       error: null,
@@ -98,11 +105,14 @@ export async function POST(req: Request, ctx: Ctx) {
     }
 
     if (action === 'accept_invite') {
+      if (room.nda_required && body.accept_nda !== true) {
+        return NextResponse.json({ error: 'NDA acceptance is required' }, { status: 400 });
+      }
       const part = await acceptInvite(admin, {
         roomId: room.id,
         userId: auth.user.id,
         email: auth.user.email,
-        acceptNda: body.accept_nda !== false,
+        acceptNda: body.accept_nda === true || !room.nda_required,
       });
       return NextResponse.json({ data: { participant: part }, error: null });
     }
@@ -141,6 +151,13 @@ export async function POST(req: Request, ctx: Ctx) {
     }
 
     if (action === 'add_document') {
+      const membership = await getViewerMembership(admin, room.id, auth.user.id, auth.user.email);
+      if (!isOwner && membership?.invite_status !== 'accepted') {
+        return NextResponse.json({ error: 'Accept the invite before adding documents' }, { status: 403 });
+      }
+      if (!isOwner && room.nda_required && !membership?.nda_accepted_at) {
+        return NextResponse.json({ error: 'NDA acceptance is required' }, { status: 403 });
+      }
       const doc = await addDocument(admin, {
         roomId: room.id,
         title: String(body.title || ''),

@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 /**
  * ConeShare → VaultHost engagement webhook.
  * Configure ConeShare automation to POST view/download events here.
- * Optional shared secret: CONESHARE_WEBHOOK_SECRET (timing-safe).
+ * Shared secret required: CONESHARE_WEBHOOK_SECRET (timing-safe). Missing secret fails closed.
  */
 
 import { NextResponse } from 'next/server';
@@ -12,7 +12,7 @@ import { createClient } from '@supabase/supabase-js';
 import { logDealActivity } from '@/lib/deal-room/activity';
 
 function validSecret(provided: string | null, expected: string): boolean {
-  if (!expected) return true;
+  if (!expected) return false;
   if (!provided) return false;
   const a = Buffer.from(provided);
   const b = Buffer.from(expected);
@@ -23,6 +23,9 @@ function validSecret(provided: string | null, expected: string): boolean {
 export async function POST(req: Request) {
   try {
     const expected = String(process.env.CONESHARE_WEBHOOK_SECRET || '').trim();
+    if (!expected) {
+      return NextResponse.json({ error: 'Webhook not configured' }, { status: 503 });
+    }
     const provided =
       req.headers.get('x-coneshare-signature') ||
       req.headers.get('x-webhook-secret') ||

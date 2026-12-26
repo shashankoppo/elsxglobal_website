@@ -47,7 +47,8 @@ export async function loadHolderLicense(opts: {
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : '';
     const missing = /module_licenses|does not exist/i.test(message);
-    return { license: null, tableReady: missing ? false : false };
+    // Fail-open only when the table is truly absent (pre-migration).
+    return { license: null, tableReady: missing ? false : true };
   }
 }
 
@@ -57,6 +58,23 @@ export async function moduleLicenseBlocks(opts: {
   holderId: string;
 }): Promise<boolean> {
   const loaded = await loadHolderLicense(opts);
-  if (!loaded.tableReady || !loaded.license) return false;
+  if (!loaded.tableReady) return false;
+  if (!loaded.license) return true;
   return evaluateLicense(loaded.license).allowed !== true;
+}
+
+export async function loadLicenseSeatCap(opts: {
+  productId: string;
+  holderType: string;
+  holderId: string;
+}): Promise<{ tableReady: boolean; seats: number; allowed: boolean }> {
+  const loaded = await loadHolderLicense(opts);
+  if (!loaded.tableReady) return { tableReady: false, seats: 0, allowed: true };
+  if (!loaded.license) return { tableReady: true, seats: 0, allowed: false };
+  const evaluation = evaluateLicense(loaded.license);
+  return {
+    tableReady: true,
+    seats: Math.max(0, Number(loaded.license.seats || 0)),
+    allowed: evaluation.allowed === true,
+  };
 }

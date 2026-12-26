@@ -22,7 +22,7 @@
  *   claim_order_for_fulfillment(order_id):
  *     UPDATE hosting_orders
  *     SET status = 'provisioning', payment_status = 'paid'
- *     WHERE id = p_order_id AND status IN ('pending', 'pending_payment', 'processing')
+ *     WHERE id = p_order_id AND status IN ('pending', 'pending_payment', 'pending_verification', 'processing', 'paid')
  *     RETURNING *
  *
  * If two workers call this simultaneously:
@@ -100,7 +100,7 @@ SET status = 'provisioning',
     payment_status = 'paid',
     updated_at = now()
 WHERE id::text = $1
-  AND lower(status) IN ('pending', 'pending_payment', 'processing', 'paid')
+  AND lower(status) IN ('pending', 'pending_payment', 'pending_verification', 'processing', 'paid')
 RETURNING *
 `.trim();
 
@@ -193,7 +193,7 @@ export async function fulfillOrder(
   const manualOnly = await shouldUseManualFulfillment(supabaseAdmin, opts.manualOnly);
 
   try {
-    // ATOMIC CLAIM — accepts pending / pending_payment / processing
+    // ATOMIC CLAIM — accepts pending / pending_payment / pending_verification / processing / paid
     let order: any = null;
     let claimErrorMsg: string | null = null;
     try {
@@ -270,35 +270,66 @@ export async function fulfillOrder(
       if (claimErrorMsg && claimErrorMsg.startsWith('status:')) {
         const st = claimErrorMsg.slice(7);
         if (['provisioning', 'paid', 'active', 'completed'].includes(st)) {
-          return { success: true, message: 'Order already fulfilled' };
+          const { data: existingSvc } = await supabaseAdmin
+            .from('hosting_services')
+            .select('id')
+            .eq('order_id', orderId)
+            .maybeSingle();
+          const { data: existingOrder } = await supabaseAdmin
+            .from('hosting_orders')
+            .select('*')
+            .eq('id', orderId)
+            .maybeSingle();
+          if (existingSvc?.id) {
+            if (existingOrder) {
+              const { issueLicenseForPaidOrder } = await import('@/lib/licensing/fulfillPaid');
+              await issueLicenseForPaidOrder(supabaseAdmin, existingOrder).catch(() => null);
+            }
+            return { success: true, message: 'Order already fulfilled', serviceId: existingSvc.id };
+          }
+          if (existingOrder && ['provisioning', 'paid'].includes(st)) {
+            order = existingOrder;
+          } else {
+            return { success: true, message: 'Order already fulfilled' };
+          }
+        } else {
+          return {
+            success: false,
+            error: `Order is ${st} and cannot be approved from this state`,
+          };
         }
-        return {
-          success: false,
-          error: `Order is ${st} and cannot be approved from this state`,
-        };
-      }
-      if (claimErrorMsg === 'order-missing') {
+      } else if (claimErrorMsg === 'order-missing') {
         return { success: false, error: 'Order not found' };
-      }
-      if (isStrictOrderClaimEnabled()) {
+      } else if (isStrictOrderClaimEnabled()) {
         console.error('[fulfillOrder] STRICT claim failed for', orderId, claimErrorMsg);
         return {
           success: false,
           failClosed: true,
           error: 'Order claim path temporarily unavailable. Retry shortly.',
         };
+      } else {
+        console.error('[fulfillOrder] claim failed for', orderId, claimErrorMsg);
+        return { success: false, error: 'Could not claim this order. Retry in a few seconds.' };
       }
-      console.error('[fulfillOrder] claim failed for', orderId, claimErrorMsg);
+    }
+
+    if (!order) {
       return { success: false, error: 'Could not claim this order. Retry in a few seconds.' };
     }
 
     // Now patch remaining billing columns (payment_method, transaction_id)
-    // These are not in the atomic claim â€” update them separately
-    const billingPatch = {
+    // These are not in the atomic claim — update them separately
+    const billingPatch: Record<string, unknown> = {
       payment_method: paymentMethod,
       transaction_id: transactionId,
       updated_at: new Date().toISOString(),
     };
+    if (paymentMethod === 'razorpay' && String(transactionId).startsWith('pay_')) {
+      billingPatch.razorpay_payment_id = transactionId;
+    }
+    if (paymentMethod === 'stripe' && String(transactionId).startsWith('pi_')) {
+      billingPatch.stripe_payment_intent_id = transactionId;
+    }
     const { error: billErr } = await supabaseAdmin
       .from('hosting_orders')
       .update(billingPatch)
@@ -376,34 +407,28 @@ export async function fulfillOrder(
         console.warn('[fulfillOrder] coupon commit warn:', e);
       }
     }
-    if (Number(config.credit_applied) > 0 && !config.credit_committed && order.user_id) {
-      try {
-        const deductPaise = Math.round(Number(config.credit_applied) * 100);
-        const { data: bal } = await supabaseAdmin
-          .from('credit_balances')
-          .select('balance_paise')
-          .eq('user_id', order.user_id)
-          .maybeSingle();
-        if (bal && deductPaise > 0) {
-          const { debitWalletPaise } = await import('@/lib/billing/atomicCommit');
-          const debit = await debitWalletPaise(supabaseAdmin, String(order.user_id), deductPaise);
-          if (!debit.ok) {
-            console.warn('[fulfillOrder] wallet debit refused', { orderId: order.id });
-            throw new Error('Wallet debit failed');
-          }
-          const newBalance = debit.balanceAfter;
-          await supabaseAdmin.from('credit_ledger').insert({
-            user_id: order.user_id,
-            amount_paise: -deductPaise,
-            balance_after_paise: newBalance,
-            type: 'usage_deduction',
-            description: `Applied to order ${order.id}`,
-            reference_id: order.id,
-          });
-          config.credit_committed = true;
+    if (Number(config.credit_applied) > 0 && !config.credit_committed) {
+      if (!order.user_id) {
+        return { success: false, failClosed: true, error: 'Wallet debit failed. Contact support.' };
+      }
+      const deductPaise = Math.round(Number(config.credit_applied) * 100);
+      if (deductPaise > 0) {
+        const { debitWalletPaise } = await import('@/lib/billing/atomicCommit');
+        const debit = await debitWalletPaise(supabaseAdmin, String(order.user_id), deductPaise);
+        if (!debit.ok) {
+          console.warn('[fulfillOrder] wallet debit refused', { orderId: order.id });
+          return { success: false, failClosed: true, error: 'Wallet debit failed. Contact support.' };
         }
-      } catch (e) {
-        console.warn('[fulfillOrder] credit commit warn:', e);
+        const newBalance = debit.balanceAfter;
+        await supabaseAdmin.from('credit_ledger').insert({
+          user_id: order.user_id,
+          amount_paise: -deductPaise,
+          balance_after_paise: newBalance,
+          type: 'usage_deduction',
+          description: `Applied to order ${order.id}`,
+          reference_id: order.id,
+        });
+        config.credit_committed = true;
       }
     }
     if (config.coupon_committed || config.credit_committed) {
@@ -537,7 +562,7 @@ export async function fulfillOrder(
         planName: String(order.plan_name || 'VaultHost'),
         billingCycle: order.billing_cycle,
         termMonths: Number(order.term_months) || 1,
-        amountPaise: Number(order.total) || 0,
+        amountPaise: Math.round(Number(order.total || 0) * 100),
         periodEnd: renewalDate.toISOString(),
       }).catch((e: { message?: string }) => {
         console.warn('[fulfillOrder] subscription record skipped:', e?.message);
@@ -705,12 +730,46 @@ export async function fulfillOrder(
       }
     }
 
+    if (!serviceId) {
+      return {
+        success: false,
+        failClosed: true,
+        error: 'Paid order could not create a service record. Contact support.',
+      };
+    }
+
+    try {
+      const { issueLicenseForPaidOrder } = await import('@/lib/licensing/fulfillPaid');
+      const licensed = await issueLicenseForPaidOrder(supabaseAdmin, order);
+      if (!licensed.skipped && !licensed.issued) {
+        return {
+          success: false,
+          failClosed: true,
+          error: 'Paid order could not issue the module license. Contact support.',
+          serviceId,
+          invoiceId,
+        };
+      }
+    } catch (e) {
+      console.error('[fulfillOrder] license issue failed', e instanceof Error ? e.message : e);
+      const { mapPlanToLicenseSku } = await import('@/lib/licensing/skuMap');
+      if (mapPlanToLicenseSku(order.plan_id ? String(order.plan_id) : null)) {
+        return {
+          success: false,
+          failClosed: true,
+          error: 'Paid order could not issue the module license. Contact support.',
+          serviceId,
+          invoiceId,
+        };
+      }
+    }
+
     return {
       success: true,
       message: manualOnly
         ? 'Order fulfilled — awaiting manual credential setup'
         : 'Order fulfilled & provisioning started',
-      serviceId: serviceId ?? undefined,
+      serviceId,
       invoiceId,
     };
 

@@ -66,3 +66,35 @@ export async function debitWalletPaise(
   if (!updated) return { ok: false, balanceAfter: current };
   return { ok: true, balanceAfter: Number(updated.balance_paise) };
 }
+
+export async function creditWalletPaise(
+  admin: SupabaseClient,
+  userId: string,
+  creditPaise: number
+): Promise<{ ok: boolean; balanceAfter: number }> {
+  const amount = Math.round(Number(creditPaise) || 0);
+  if (!userId || amount <= 0) return { ok: false, balanceAfter: 0 };
+  const { data: bal } = await admin
+    .from('credit_balances')
+    .select('balance_paise')
+    .eq('user_id', userId)
+    .maybeSingle();
+  const current = Number(bal?.balance_paise || 0);
+  const next = current + amount;
+  if (!bal) {
+    const { error } = await admin.from('credit_balances').insert({
+      user_id: userId,
+      balance_paise: next,
+    });
+    return { ok: !error, balanceAfter: error ? current : next };
+  }
+  const { data: updated } = await admin
+    .from('credit_balances')
+    .update({ balance_paise: next, updated_at: new Date().toISOString() })
+    .eq('user_id', userId)
+    .eq('balance_paise', current)
+    .select('balance_paise')
+    .maybeSingle();
+  if (!updated) return { ok: false, balanceAfter: current };
+  return { ok: true, balanceAfter: Number(updated.balance_paise) };
+}

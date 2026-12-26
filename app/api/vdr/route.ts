@@ -2,7 +2,14 @@ import { NextRequest } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
 import { ok, err } from '@/lib/core/api-response';
 import { DomainError, problemFromDomainError } from '@/lib/modules/errors';
-import { addVdrDocument, createVdrRoom, listVdrRooms, mintVdrShareLink } from '@/lib/modules/vdr';
+import {
+  addVdrDocument,
+  createVdrRoom,
+  listVdrDocuments,
+  listVdrRooms,
+  mintVdrShareLink,
+} from '@/lib/modules/vdr';
+import { moduleLicenseBlocks } from '@/lib/licensing/gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,9 +20,25 @@ async function requireUser() {
   return { supabase, user: data.user };
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const ctx = await requireUser();
   if ('error' in ctx && ctx.error) return ctx.error;
+  const roomId = new URL(req.url).searchParams.get('room_id') || '';
+  if (roomId) {
+    try {
+      const documents = await listVdrDocuments(ctx.supabase, {
+        roomId,
+        ownerUserId: ctx.user.id,
+      });
+      return ok({ documents });
+    } catch (e) {
+      if (e instanceof DomainError) {
+        const p = problemFromDomainError(e);
+        return err(p.code.toUpperCase(), p.detail, { status: e.status });
+      }
+      return err('INTERNAL', 'VDR request failed', { status: 500 });
+    }
+  }
   const rooms = await listVdrRooms(ctx.supabase, ctx.user.id);
   return ok({ rooms, product: 'vdr', first_party: true });
 }
@@ -24,6 +47,9 @@ export async function POST(req: NextRequest) {
   try {
     const ctx = await requireUser();
     if ('error' in ctx && ctx.error) return ctx.error;
+    if (await moduleLicenseBlocks({ productId: 'vdr', holderType: 'user', holderId: ctx.user.id })) {
+      return err('FORBIDDEN', 'VaultVDR license is not active', { status: 403 });
+    }
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || 'create_room');
     if (action === 'create_room') {
@@ -41,6 +67,34 @@ export async function POST(req: NextRequest) {
         ownerUserId: ctx.user.id,
         title: String(body.title || ''),
         storageKey: body.storage_key ? String(body.storage_key) : undefined,
+      });
+      return ok({ document });
+    }
+    if (action === 'upload_document') {
+      const roomId = String(body.room_id || '');
+      const title = String(body.title || '').trim();
+      const raw = String(body.content_base64 || '');
+      if (!title || !raw) return err('VALIDATION', 'Document title and file bytes are required', { status: 400 });
+      const bytes = Buffer.from(raw, 'base64');
+      if (!bytes.length || bytes.length > 8 * 1024 * 1024) {
+        return err('VALIDATION', 'File must be between 1 byte and 8 MB', { status: 400 });
+      }
+      const objectKey = `${roomId}/${Date.now()}-${title.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 80)}`;
+      const { putStoredObject } = await import('@/lib/storage/objectStore');
+      const stored = await putStoredObject({
+        supabase: ctx.supabase,
+        tenantId: ctx.user.id,
+        bucketName: 'vdr',
+        objectKey,
+        body: bytes,
+        contentType: String(body.content_type || 'application/octet-stream'),
+      });
+      if (!stored.ok) return err('UNAVAILABLE', stored.message, { status: 503 });
+      const document = await addVdrDocument(ctx.supabase, {
+        roomId,
+        ownerUserId: ctx.user.id,
+        title,
+        storageKey: objectKey,
       });
       return ok({ document });
     }

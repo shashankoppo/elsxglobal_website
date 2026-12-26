@@ -13,6 +13,7 @@ import {
   rowStatus,
   storedRupees,
 } from '@/lib/billing/customerLedger';
+import { subscriptionDisplayPaise } from '@/lib/billing/subscriptionAmount';
 import { PLAN_REGISTRY } from '@/lib/platform/plan-registry';
 import { PayOrderButton } from '@/components/portal/PayOrderButton';
 import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
@@ -430,7 +431,7 @@ export function CustomerLedger() {
                   <article key={String(sub.id)} className="rounded-lg border border-hairline p-4 space-y-2">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <h3 className="font-semibold text-text-primary-v4">{String(sub.plan_name || 'Plan')}</h3>
-                      <span className="text-sm text-signal">{formatPaiseAsInr(sub.amount) || 'Amount not stored'}</span>
+                      <span className="text-sm text-signal">{formatPaiseAsInr(subscriptionDisplayPaise(sub)) || 'Amount not stored'}</span>
                     </div>
                     <p className="text-sm text-text-secondary-v4">
                       {String(sub.billing_cycle || 'monthly')} · {String(sub.status || 'active')} · period ends {formatWhen(sub.current_period_end)}

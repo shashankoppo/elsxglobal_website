@@ -5,6 +5,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveRazorpayCredentials } from '@/lib/billing/paymentSettings';
+import { inrToPaise } from '@/lib/billing/paymentAmount';
 import { CONTACT } from '@/lib/contact';
 
 type LinkResult = {
@@ -30,6 +31,7 @@ async function createRazorpayPaymentLink(input: {
   customerEmail?: string | null;
   referenceId: string;
   callbackUrl: string;
+  notes?: Record<string, string>;
 }): Promise<{ id: string; short_url: string } | null> {
   const auth = Buffer.from(`${input.keyId}:${input.keySecret}`).toString('base64');
   const res = await fetch('https://api.razorpay.com/v1/payment_links', {
@@ -49,6 +51,7 @@ async function createRazorpayPaymentLink(input: {
       customer: input.customerEmail ? { email: input.customerEmail } : undefined,
       callback_url: input.callbackUrl,
       callback_method: 'get',
+      notes: input.notes || undefined,
     }),
   });
   if (!res.ok) {
@@ -119,9 +122,9 @@ export async function createRenewalPaymentLinks(
       continue;
     }
 
-    // hosting_invoices.total is INR numeric in existing writers; convert carefully
-    const totalRaw = Number(inv.total) || Number(sub.amount) || 0;
-    const amountPaise = totalRaw > 100000 ? Math.round(totalRaw) : Math.round(totalRaw * 100);
+    // hosting_invoices.total and hosting_subscriptions.amount are INR rupees.
+    const totalRupees = Number(inv.total) || Number(sub.amount) || 0;
+    const amountPaise = inrToPaise(totalRupees);
     if (amountPaise < 100) {
       result.skipped += 1;
       continue;
@@ -134,7 +137,7 @@ export async function createRenewalPaymentLinks(
     const collected = await collectPendingInvoice(admin, {
       id: String(inv.id),
       user_id: String(sub.user_id),
-      total: totalRaw > 100000 ? totalRaw / 100 : totalRaw,
+      total: totalRupees,
       user_email: email,
     });
     if (collected.collected) {
@@ -142,14 +145,21 @@ export async function createRenewalPaymentLinks(
       continue;
     }
 
+    const referenceId = `ren-${String(sub.service_id).replace(/-/g, '').slice(0, 12)}`;
     const link = await createRazorpayPaymentLink({
       keyId: creds.keyId,
       keySecret: creds.keySecret,
       amountPaise,
       description: `Renewal: ${sub.plan_name || 'VaultHost'}`,
       customerEmail: email,
-      referenceId: `ren-${String(sub.service_id).replace(/-/g, '').slice(0, 12)}`,
+      referenceId,
       callbackUrl: `${site}/portal/billing?renewal=paid`,
+      notes: {
+        kind: 'renewal',
+        service_id: String(sub.service_id),
+        invoice_id: String(inv.id),
+        reference_id: referenceId,
+      },
     });
 
     if (!link) {
@@ -165,6 +175,7 @@ export async function createRenewalPaymentLinks(
       amount_paise: amountPaise,
       razorpay_payment_link_id: link.id,
       short_url: link.short_url,
+      reference_id: referenceId,
       status: 'created',
     });
 

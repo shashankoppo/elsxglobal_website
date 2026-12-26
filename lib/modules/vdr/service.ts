@@ -112,3 +112,98 @@ export async function mintVdrShareLink(
   if (error) throw new DomainError('validation', 'Could not mint share link', 503);
   return { token: raw, expiresAt };
 }
+
+export async function listVdrDocuments(
+  admin: SupabaseClient,
+  opts: { roomId: string; ownerUserId: string }
+): Promise<VdrDocument[]> {
+  const { data: room } = await admin
+    .from('vdr_rooms')
+    .select('id, owner_user_id')
+    .eq('id', opts.roomId)
+    .maybeSingle();
+  if (!room || room.owner_user_id !== opts.ownerUserId) {
+    throw new DomainError('not_found', 'VDR room not found', 404);
+  }
+  const { data } = await admin
+    .from('vdr_documents')
+    .select('id, room_id, title, storage_key, created_at')
+    .eq('room_id', opts.roomId)
+    .order('created_at', { ascending: false });
+  return (data || []) as VdrDocument[];
+}
+
+export async function redeemVdrShareToken(rawToken: string): Promise<{
+  room: Pick<VdrRoom, 'id' | 'title' | 'nda_required' | 'watermark' | 'status'>;
+  documents: Array<Pick<VdrDocument, 'id' | 'title' | 'created_at'>> | [];
+  ndaAccepted: boolean;
+  expiresAt: string;
+}> {
+  const token = String(rawToken || '').trim();
+  if (!token.startsWith('vdr_') || token.length < 16) {
+    throw new DomainError('validation', 'Share token is invalid', 400);
+  }
+  const { withPgClient } = await import('@/lib/db/pgFallback');
+  const hashed = hashToken(token);
+  const row = await withPgClient(async (client) => {
+    const res = await client.query(
+      `SELECT l.id::text AS link_id, l.expires_at, l.nda_accepted_at, l.revoked_at, l.watermark,
+              r.id::text AS room_id, r.title, r.nda_required, r.status
+         FROM public.vdr_share_links l
+         JOIN public.vdr_rooms r ON r.id = l.room_id
+        WHERE l.token_hash = $1
+        LIMIT 1`,
+      [hashed]
+    );
+    return res.rows?.[0] as Record<string, unknown> | undefined;
+  });
+  if (!row) throw new DomainError('not_found', 'Share link not found', 404);
+  if (row.revoked_at) throw new DomainError('not_found', 'Share link not found', 404);
+  if (Date.parse(String(row.expires_at)) <= Date.now()) {
+    throw new DomainError('validation', 'Share link has expired', 410);
+  }
+  const ndaRequired = row.nda_required !== false;
+  const ndaAccepted = Boolean(row.nda_accepted_at) || !ndaRequired;
+  let documents: Array<Pick<VdrDocument, 'id' | 'title' | 'created_at'>> = [];
+  if (ndaAccepted) {
+    documents = await withPgClient(async (client) => {
+      const res = await client.query(
+        `SELECT id::text AS id, title, created_at
+           FROM public.vdr_documents
+          WHERE room_id = $1
+          ORDER BY created_at DESC
+          LIMIT 100`,
+        [row.room_id]
+      );
+      return (res.rows || []) as Array<Pick<VdrDocument, 'id' | 'title' | 'created_at'>>;
+    });
+  }
+  return {
+    room: {
+      id: String(row.room_id),
+      title: String(row.title),
+      nda_required: ndaRequired,
+      watermark: row.watermark !== false,
+      status: String(row.status || 'active'),
+    },
+    documents,
+    ndaAccepted,
+    expiresAt: String(row.expires_at),
+  };
+}
+
+export async function acceptVdrShareNda(rawToken: string): Promise<{ ndaAccepted: true }> {
+  const redeemed = await redeemVdrShareToken(rawToken);
+  const hashed = hashToken(String(rawToken).trim());
+  const { withPgClient } = await import('@/lib/db/pgFallback');
+  await withPgClient(async (client) => {
+    await client.query(
+      `UPDATE public.vdr_share_links
+          SET nda_accepted_at = COALESCE(nda_accepted_at, now())
+        WHERE token_hash = $1`,
+      [hashed]
+    );
+  });
+  void redeemed;
+  return { ndaAccepted: true };
+}

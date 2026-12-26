@@ -1,6 +1,7 @@
 /**
  * Hosting subscriptions follow the server, not a second checkout product.
- * Amounts stay in the same unit as hosting_orders.total (paise).
+ * hosting_orders.total is INR rupees. Subscription rows keep amount as rupees
+ * for invoice writers and amount_paise for ledger display.
  * A renewal payment extends that server. It does not charge a saved card by itself.
  */
 
@@ -67,7 +68,8 @@ export async function ensureHostingSubscription(
     billing_cycle: cycle,
     status: 'active',
     current_period_end: input.periodEnd,
-    amount: Math.max(0, Math.round(input.amountPaise)),
+    amount: Math.max(0, Math.round(input.amountPaise) / 100),
+    amount_paise: Math.max(0, Math.round(input.amountPaise)),
     currency: 'INR',
     auto_renew: true,
     updated_at: new Date().toISOString(),
@@ -87,6 +89,7 @@ export async function ensureHostingSubscription(
       billing_cycle: payload.billing_cycle,
       current_period_end: payload.current_period_end,
       amount: payload.amount,
+      amount_paise: payload.amount_paise,
       updated_at: payload.updated_at,
     }).eq('id', byService.id);
     return byService.id as string;
@@ -145,9 +148,21 @@ export async function extendPaidRenewal(
     planName: String(service.plan_name || input.order.plan_name || 'VaultHost'),
     billingCycle: cycle,
     termMonths,
-    amountPaise: Number(input.order.total) || 0,
+    amountPaise: Math.round(Number(input.order.total || 0) * 100),
     periodEnd,
   });
+
+  try {
+    const { issueLicenseForPaidOrder } = await import('@/lib/licensing/fulfillPaid');
+    await issueLicenseForPaidOrder(admin as never, {
+      user_id: service.user_id || input.order.user_id,
+      plan_id: input.order.plan_id,
+      billing_cycle: cycle,
+      term_months: termMonths,
+    });
+  } catch (e) {
+    console.warn('[extendPaidRenewal] license extend skipped', e instanceof Error ? e.message : e);
+  }
 
   const invoiceNumber = `REN-${Date.now().toString().slice(-8)}`;
   await admin.from('hosting_invoices').insert({
@@ -248,7 +263,7 @@ export async function syncUserSubscriptions(admin: Admin, userId: string) {
       planName: service.plan_name || 'VaultHost',
       billingCycle: cycle,
       termMonths,
-      amountPaise: amount,
+      amountPaise: Math.round(Number(amount || 0) * 100),
       periodEnd: String(periodEnd),
     }).catch(() => null);
   }

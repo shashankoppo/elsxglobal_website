@@ -1,10 +1,13 @@
 /**
  * Collect a pending invoice: wallet first, then an automatic Razorpay payment link.
  * Does not invent a card charge when no saved instrument exists.
+ * Wallet collection extends the related service period before the invoice is marked paid.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveRazorpayCredentials } from '@/lib/billing/paymentSettings';
+import { inrToPaise } from '@/lib/billing/paymentAmount';
+import { extendPaidRenewal } from '@/lib/billing/subscriptionLifecycle';
 
 export type CollectResult = {
   invoiceId: string;
@@ -22,23 +25,87 @@ async function walletBalancePaise(admin: SupabaseClient, userId: string): Promis
   return Math.max(0, Math.round(Number(data?.balance_paise || 0)));
 }
 
+async function extendInvoiceService(
+  admin: SupabaseClient,
+  invoiceId: string,
+  userId: string
+): Promise<boolean> {
+  const { data: invoice } = await admin
+    .from('hosting_invoices')
+    .select('id, subscription_id, order_id, user_id, total')
+    .eq('id', invoiceId)
+    .maybeSingle();
+  if (!invoice?.subscription_id) return false;
+
+  const { data: sub } = await admin
+    .from('hosting_subscriptions')
+    .select('id, service_id, user_id, plan_name, billing_cycle, amount')
+    .eq('id', invoice.subscription_id)
+    .maybeSingle();
+  if (!sub?.service_id) return false;
+
+  let order: Record<string, unknown> = {
+    id: invoice.order_id || invoice.id,
+    user_id: userId,
+    plan_name: sub.plan_name,
+    billing_cycle: sub.billing_cycle || 'monthly',
+    term_months: 1,
+    total: Number(invoice.total || sub.amount || 0),
+  };
+  if (invoice.order_id) {
+    const { data: source } = await admin
+      .from('hosting_orders')
+      .select('id, user_id, org_id, plan_id, plan_name, billing_cycle, term_months, total')
+      .eq('id', invoice.order_id)
+      .maybeSingle();
+    if (source) order = { ...order, ...source };
+  } else if (sub.service_id) {
+    const { data: service } = await admin
+      .from('hosting_services')
+      .select('order_id, billing_cycle, plan_name')
+      .eq('id', sub.service_id)
+      .maybeSingle();
+    if (service?.order_id) {
+      const { data: source } = await admin
+        .from('hosting_orders')
+        .select('id, user_id, org_id, plan_id, plan_name, billing_cycle, term_months, total')
+        .eq('id', service.order_id)
+        .maybeSingle();
+      if (source) order = { ...order, ...source, total: Number(invoice.total || source.total || 0) };
+    }
+  }
+
+  const extended = await extendPaidRenewal(admin, {
+    order,
+    serviceId: String(sub.service_id),
+    paymentMethod: 'wallet_auto',
+    transactionId: `wallet-${invoiceId}`,
+  });
+  return extended.success === true;
+}
+
 export async function collectPendingInvoice(
   admin: SupabaseClient,
   invoice: { id: string; user_id: string; total?: number | null; user_email?: string | null }
 ): Promise<CollectResult> {
   const invoiceId = String(invoice.id);
   const userId = String(invoice.user_id);
-  const totalPaise = Math.round(Number(invoice.total || 0) * 100);
+  const totalPaise = inrToPaise(invoice.total);
   if (!invoiceId || !userId || totalPaise <= 0) {
     return { invoiceId, collected: false, method: 'none' };
   }
 
   const balance = await walletBalancePaise(admin, userId);
   if (balance >= totalPaise) {
-    const { debitWalletPaise } = await import('@/lib/billing/atomicCommit');
+    const { debitWalletPaise, creditWalletPaise } = await import('@/lib/billing/atomicCommit');
     const debit = await debitWalletPaise(admin, userId, totalPaise);
     if (debit.ok) {
-      await admin
+      const extended = await extendInvoiceService(admin, invoiceId, userId);
+      if (!extended) {
+        await creditWalletPaise(admin, userId, totalPaise);
+        return { invoiceId, collected: false, method: 'none' };
+      }
+      const { data: paid } = await admin
         .from('hosting_invoices')
         .update({
           status: 'paid',
@@ -46,7 +113,12 @@ export async function collectPendingInvoice(
           paid_at: new Date().toISOString(),
         })
         .eq('id', invoiceId)
-        .eq('status', 'pending');
+        .in('status', ['pending', 'draft', 'unpaid'])
+        .select('id')
+        .maybeSingle();
+      if (!paid?.id) {
+        return { invoiceId, collected: false, method: 'none' };
+      }
       return { invoiceId, collected: true, method: 'wallet' };
     }
   }

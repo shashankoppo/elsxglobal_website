@@ -60,6 +60,14 @@ export async function acceptInvite(
   }
 ) {
   const email = input.email.trim().toLowerCase();
+  const { data: room } = await admin
+    .from('deal_rooms')
+    .select('id, nda_required')
+    .eq('id', input.roomId)
+    .maybeSingle();
+  if (room?.nda_required && input.acceptNda !== true) {
+    throw new Error('NDA acceptance is required');
+  }
   const patch: Record<string, unknown> = {
     user_id: input.userId,
     invite_status: 'accepted',

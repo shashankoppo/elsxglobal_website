@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
       const liveWorkflows = await n8n.listWorkflows(userId);
       workflows = liveWorkflows || [];
     } catch {
-      workflows = [];
+      return err('UPSTREAM_UNAVAILABLE', 'The automation server is unavailable.', { status: 503 });
     }
 
     return ok({
@@ -172,7 +172,12 @@ export async function DELETE(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     if (!user) return err('UNAUTHORIZED', 'Sign in to delete a workflow.', { status: 401 });
-    const owned = await n8n.listWorkflows(user.id).catch(() => []);
+    let owned: Workflow[] = [];
+    try {
+      owned = await n8n.listWorkflows(user.id);
+    } catch {
+      return err('UPSTREAM_UNAVAILABLE', 'The automation server is unavailable.', { status: 503 });
+    }
     const ownsWorkflow = (owned || []).some((w) => String(w.id) === String(id));
     if (!ownsWorkflow) return err('FORBIDDEN', 'You can only delete a workflow you own.', { status: 403 });
     const actorId = user.id;
@@ -207,7 +212,9 @@ export async function DELETE(req: NextRequest) {
     if (gatewayResult.status === 'executed') {
       try {
         await n8n.deleteWorkflow(id);
-      } catch {}
+      } catch {
+        return err('UPSTREAM_UNAVAILABLE', 'The automation server did not delete that workflow.', { status: 503 });
+      }
 
       fallbackWorkflows = fallbackWorkflows.filter(w => w.id !== id);
 

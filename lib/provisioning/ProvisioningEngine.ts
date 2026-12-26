@@ -364,6 +364,30 @@ export class ProvisioningEngine {
   }
 
   /**
+   * Start / power on. Uses adapter.startService when present.
+   */
+  static async startService(serviceId: string): Promise<void> {
+    const { supabaseAdmin, adapter, externalId } = await ProvisioningEngine.getServiceContext(serviceId);
+    if (adapter.startService) {
+      const res = await adapter.startService(externalId);
+      if (!res.success) {
+        throw new Error(res.error || `Failed to start service ${serviceId}`);
+      }
+    } else if (adapter.restartService) {
+      const res = await adapter.restartService(externalId);
+      if (!res.success) {
+        throw new Error(res.error || `Failed to start service ${serviceId}`);
+      }
+    } else {
+      throw new Error(`Start is not available for service ${serviceId}`);
+    }
+    await supabaseAdmin.from('hosting_services').update({
+      status: 'active',
+      updated_at: new Date().toISOString(),
+    }).eq('id', serviceId);
+  }
+
+  /**
    * Restart service (Proxmox reboot or adapter restart)
    */
   static async restartService(serviceId: string): Promise<void> {

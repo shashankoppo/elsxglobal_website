@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     if (meta.hosting_order_id && meta.hosting_order_id !== orderId) {
       return NextResponse.json({ error: 'Session does not match this order' }, { status: 409 });
     }
-    if (String(session.payment_status || '') !== 'paid' && String(session.status || '') !== 'complete') {
+    if (String(session.payment_status || '') !== 'paid') {
       return NextResponse.json({ error: 'Payment is not complete' }, { status: 409 });
     }
 
@@ -74,11 +74,6 @@ export async function POST(request: Request) {
     }
     if (!amountsMatch(stripePaidMinor(session), expectedStripeMinor(order))) {
       return NextResponse.json({ error: 'Amount mismatch' }, { status: 409 });
-    }
-
-    const st = String(order.status || '');
-    if (['paid', 'provisioning', 'active', 'completed'].includes(st)) {
-      return NextResponse.json({ success: true, already: true });
     }
 
     const piId = String(session.payment_intent || session.id || '');

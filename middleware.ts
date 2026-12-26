@@ -115,6 +115,14 @@ function internalGateway(): string {
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
+  const { readVaultModule, moduleApiAllowed } = await import('@/lib/platform/vaultModule')
+  const vaultModule = readVaultModule()
+  if (vaultModule && pathname.startsWith('/api/') && !moduleApiAllowed(pathname, vaultModule)) {
+    return NextResponse.json(
+      { error: 'This instance is licensed for a single module.' },
+      { status: 403 }
+    )
+  }
   if (
     pathname.startsWith('/api/checkout') ||
     pathname.startsWith('/api/payments') ||
@@ -366,5 +374,9 @@ export const config = {
     '/api/payments/:path*',
     '/api/razorpay/:path*',
     '/api/webhooks/:path*',
+    '/api/vdr/:path*',
+    '/api/deal-room/:path*',
+    '/api/v1/:path*',
+    '/api/health',
   ],
 }

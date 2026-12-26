@@ -19,6 +19,7 @@ const healthy: HealthSnapshot = {
     latencyMs: 12,
   },
   schema: { ready: true, missingCount: 0, claimFunction: true, healed: false },
+  vaultModule: null,
 };
 
 describe('public status payload', () => {

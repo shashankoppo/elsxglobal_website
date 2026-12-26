@@ -99,10 +99,10 @@ export class N8nClient {
       }
       return await res.text();
     } catch (err: any) {
-      if (!apiKey || err.message?.includes('fetch failed')) {
-        return null;
+      if (!apiKey) {
+        throw new Error('n8n is not configured');
       }
-      throw err;
+      throw err instanceof Error ? err : new Error('n8n is unavailable');
     }
   }
 
@@ -146,31 +146,33 @@ export class N8nClient {
       }),
     });
 
-    const wfId = res?.id || `wf-${Date.now()}`;
+    if (!res?.id) throw new Error('n8n did not create the workflow');
     return {
-      id: wfId,
-      name: res?.name || name,
-      active: !!res?.active,
+      id: String(res.id),
+      name: res.name || name,
+      active: !!res.active,
       nodes: nodes.length,
       executions: 0,
       tags: userId ? [userId] : [],
-      createdAt: res?.createdAt || new Date().toISOString(),
+      createdAt: res.createdAt || new Date().toISOString(),
     };
   }
 
   async activateWorkflow(id: string): Promise<{ success: boolean; active: boolean }> {
-    await this.fetchApi(`/api/v1/workflows/${encodeURIComponent(id)}`, {
+    const res = await this.fetchApi(`/api/v1/workflows/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify({ active: true }),
     });
+    if (!res) throw new Error('n8n did not activate the workflow');
     return { success: true, active: true };
   }
 
   async deactivateWorkflow(id: string): Promise<{ success: boolean; active: boolean }> {
-    await this.fetchApi(`/api/v1/workflows/${encodeURIComponent(id)}`, {
+    const res = await this.fetchApi(`/api/v1/workflows/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify({ active: false }),
     });
+    if (!res) throw new Error('n8n did not deactivate the workflow');
     return { success: true, active: false };
   }
 
@@ -196,22 +198,8 @@ export class N8nClient {
       }));
     }
 
-    return [
-      {
-        id: `exec-${Date.now()}-1`,
-        workflowId,
-        status: 'success',
-        startedAt: new Date(Date.now() - 120000).toISOString(),
-        finishedAt: new Date(Date.now() - 118000).toISOString(),
-      },
-      {
-        id: `exec-${Date.now()}-2`,
-        workflowId,
-        status: 'success',
-        startedAt: new Date(Date.now() - 3600000).toISOString(),
-        finishedAt: new Date(Date.now() - 3598000).toISOString(),
-      },
-    ];
+    if (res == null) throw new Error('n8n is unavailable');
+    return [];
   }
 
   async runWorkflow(id: string, data: Record<string, any> = {}): Promise<{ success: boolean; executionId: string; data?: any }> {
@@ -220,10 +208,11 @@ export class N8nClient {
       body: JSON.stringify({ data }),
     });
 
+    if (!res?.executionId) throw new Error('n8n did not start the workflow');
     return {
       success: true,
-      executionId: res?.executionId || `exec-${Date.now()}`,
-      data: res?.data,
+      executionId: String(res.executionId),
+      data: res.data,
     };
   }
 }

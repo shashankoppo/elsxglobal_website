@@ -20,7 +20,7 @@ export function LicenseStrip({ license }: { license: LicenseStripModel | null })
   if (!license) {
     return (
       <div className="rounded border border-hairline bg-muted/20 px-3 py-2 text-[12px] text-text-muted-v4">
-        No issued license on this account yet. Paid module SKUs mint a dated license after fulfillment.
+        No issued license on this account yet. Paid module SKUs mint a dated license after payment is claimed. Missing licenses block paid module actions.
       </div>
     );
   }

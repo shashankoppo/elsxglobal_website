@@ -621,13 +621,27 @@ export async function POST(req: Request) {
     }
 
     // ₹0 payable (100% coupon or wallet) → fulfill immediately via orchestration plane
+    let fulfilledImmediately = false;
     if (isZeroPayable) {
       const { fulfillOrder } = await import('@/lib/orchestration');
-      await fulfillOrder(
+      const fulfilled = await fulfillOrder(
         data.id,
         math.creditApplied > 0 ? 'wallet_credits' : 'coupon',
         `zero-payable-${Date.now()}`
       );
+      if (!fulfilled.success) {
+        return NextResponse.json(
+          {
+            error: fulfilled.failClosed
+              ? 'Order created but fulfillment is temporarily unavailable. Retry shortly.'
+              : 'Order created but fulfillment did not complete. Contact support with the order id.',
+            id: data.id,
+            fulfilledImmediately: false,
+          },
+          { status: fulfilled.failClosed ? 503 : 500 }
+        );
+      }
+      fulfilledImmediately = true;
     }
 
     if (authUser.email && data.id) {
@@ -646,7 +660,7 @@ export async function POST(req: Request) {
       subtotal: data.subtotal,
       discount_amount: data.discount_amount,
       tax_amount: data.tax_amount,
-      fulfilledImmediately: isZeroPayable,
+      fulfilledImmediately,
     };
     try {
       await storeCheckoutIdempotency(supabaseDb, {

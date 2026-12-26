@@ -121,11 +121,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Paid amount does not match the order.' }, { status: 409 });
     }
 
-    const orderStatus = String(order.status || '');
-    if (['completed', 'paid', 'active', 'provisioning'].includes(orderStatus)) {
-      return NextResponse.json({ success: true, message: 'Order already fulfilled' });
-    }
-
     const result = await fulfillOrder(String(order.id), 'razorpay', razorpay_payment_id);
 
     if (!result.success) {

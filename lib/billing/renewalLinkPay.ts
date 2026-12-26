@@ -1,0 +1,153 @@
+/**
+ * Match Razorpay payment-link captures to renewal_payment_links and extend
+ * the paid server period. Amount mismatches fail closed.
+ */
+
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { amountsMatch, razorpayPaidPaise } from '@/lib/billing/paymentAmount';
+import { extendPaidRenewal } from '@/lib/billing/subscriptionLifecycle';
+
+export type PaymentLinkMatchInput = {
+  paymentLinkId?: string | null;
+  paymentId?: string | null;
+  razorpayOrderId?: string | null;
+  referenceId?: string | null;
+  notes?: Record<string, unknown> | null;
+  paidPaise: number;
+};
+
+function noteString(notes: Record<string, unknown> | null | undefined, key: string): string {
+  const value = notes?.[key];
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+export async function findRenewalPaymentLink(
+  admin: SupabaseClient,
+  input: PaymentLinkMatchInput
+): Promise<Record<string, unknown> | null> {
+  const candidates = [
+    input.paymentLinkId,
+    noteString(input.notes, 'renewal_payment_link_id'),
+    noteString(input.notes, 'payment_link_id'),
+  ].filter((v): v is string => Boolean(v && String(v).trim()));
+
+  for (const id of candidates) {
+    const { data } = await admin
+      .from('renewal_payment_links')
+      .select('*')
+      .eq('razorpay_payment_link_id', id)
+      .maybeSingle();
+    if (data) return data as Record<string, unknown>;
+  }
+
+  const reference =
+    String(input.referenceId || '').trim() ||
+    noteString(input.notes, 'reference_id') ||
+    noteString(input.notes, 'renewal_reference_id');
+  if (reference) {
+    const { data } = await admin
+      .from('renewal_payment_links')
+      .select('*')
+      .eq('reference_id', reference)
+      .maybeSingle();
+    if (data) return data as Record<string, unknown>;
+  }
+
+  if (input.razorpayOrderId) {
+    const { data } = await admin
+      .from('renewal_payment_links')
+      .select('*')
+      .eq('razorpay_order_id', input.razorpayOrderId)
+      .maybeSingle();
+    if (data) return data as Record<string, unknown>;
+  }
+
+  return null;
+}
+
+export async function fulfillRenewalPaymentLink(
+  admin: SupabaseClient,
+  input: PaymentLinkMatchInput
+): Promise<{ handled: boolean; success: boolean; error?: string; status?: number }> {
+  const link = await findRenewalPaymentLink(admin, input);
+  if (!link) return { handled: false, success: false };
+
+  const expected = Math.round(Number(link.amount_paise || 0));
+  if (!amountsMatch(input.paidPaise, expected)) {
+    return { handled: true, success: false, error: 'Amount mismatch', status: 409 };
+  }
+
+  if (String(link.status) === 'paid') {
+    return { handled: true, success: true };
+  }
+
+  const serviceId = String(link.service_id || '');
+  if (!serviceId) {
+    return { handled: true, success: false, error: 'Renewal link is missing a service', status: 409 };
+  }
+
+  const { data: service } = await admin
+    .from('hosting_services')
+    .select('id, user_id, org_id, plan_name, billing_cycle, order_id')
+    .eq('id', serviceId)
+    .maybeSingle();
+  if (!service) {
+    return { handled: true, success: false, error: 'Renewal server was not found', status: 404 };
+  }
+
+  let sourceOrder: Record<string, unknown> = {
+    id: service.order_id || link.invoice_id || serviceId,
+    user_id: service.user_id || link.user_id,
+    org_id: service.org_id || null,
+    plan_name: service.plan_name,
+    billing_cycle: service.billing_cycle || 'monthly',
+    term_months: 1,
+    total: expected / 100,
+  };
+  if (service.order_id) {
+    const { data: order } = await admin
+      .from('hosting_orders')
+      .select('id, user_id, org_id, plan_id, plan_name, billing_cycle, term_months, total, notes')
+      .eq('id', service.order_id)
+      .maybeSingle();
+    if (order) sourceOrder = { ...sourceOrder, ...order };
+  }
+
+  const extended = await extendPaidRenewal(admin, {
+    order: sourceOrder,
+    serviceId,
+    paymentMethod: 'razorpay_payment_link',
+    transactionId: String(input.paymentId || link.razorpay_payment_link_id || ''),
+  });
+  if (!extended.success) {
+    return { handled: true, success: false, error: extended.error || 'Renewal extend failed', status: 503 };
+  }
+
+  await admin
+    .from('renewal_payment_links')
+    .update({
+      status: 'paid',
+      razorpay_payment_id: input.paymentId || null,
+      razorpay_order_id: input.razorpayOrderId || null,
+    })
+    .eq('id', link.id);
+
+  if (link.invoice_id) {
+    await admin
+      .from('hosting_invoices')
+      .update({
+        status: 'paid',
+        payment_method: 'razorpay_payment_link',
+        paid_at: new Date().toISOString(),
+        transaction_id: input.paymentId || null,
+      })
+      .eq('id', link.invoice_id)
+      .in('status', ['pending', 'draft', 'unpaid']);
+  }
+
+  return { handled: true, success: true };
+}
+
+export function paidPaiseFromRazorpayPayload(payment: { amount?: unknown } | null | undefined): number {
+  return razorpayPaidPaise(payment);
+}

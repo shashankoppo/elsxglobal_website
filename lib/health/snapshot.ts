@@ -22,6 +22,7 @@ export type HealthSnapshot = {
     claimFunction: boolean;
     healed: boolean;
   };
+  vaultModule: string | null;
 };
 
 let lastSchemaProbeAt = 0;
@@ -146,6 +147,7 @@ export async function collectHealthSnapshot(
         claimFunction: schema.claimFunction,
         healed: schema.healed,
       },
+      vaultModule: (await import('@/lib/platform/vaultModule')).readVaultModule(),
     },
   };
 }

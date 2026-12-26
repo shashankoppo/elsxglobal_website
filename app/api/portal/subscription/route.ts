@@ -10,7 +10,7 @@ import { setSubscriptionAutoRenew } from '@/lib/billing/subscriptionLifecycle';
  * keeps rows on that account. Another user's subscription id returns 404.
  */
 const SUBSCRIPTION_SELECT =
-  'id,plan_name,billing_cycle,status,current_period_end,amount,currency,auto_renew,service_id,created_at,updated_at';
+  'id,plan_name,billing_cycle,status,current_period_end,amount,amount_paise,currency,auto_renew,service_id,created_at,updated_at';
 
 type SubscriptionRow = Record<string, unknown>;
 
@@ -22,6 +22,7 @@ function publicSubscription(row: SubscriptionRow) {
     status: row.status,
     current_period_end: row.current_period_end,
     amount: row.amount,
+    amount_paise: row.amount_paise ?? null,
     currency: row.currency,
     auto_renew: row.auto_renew,
     service_id: row.service_id ?? null,

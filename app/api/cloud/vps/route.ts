@@ -182,13 +182,7 @@ export async function GET(req: NextRequest) {
             storage: svc.hosting_plans?.storage || planSpecs.storage || '40 GB NVMe',
             bandwidth: svc.hosting_plans?.bandwidth || planSpecs.bandwidth || '2 TB / mo',
           },
-          metrics: {
-            cpuPct: isRunning ? 14.5 : 0,
-            ramPct: isRunning ? 38.2 : 0,
-            diskPct: 22.0,
-            networkRxMbps: isRunning ? 8.4 : 0,
-            networkTxMbps: isRunning ? 12.1 : 0,
-          },
+          metrics: null,
           controlPanelUrl: svc.control_panel_url,
           renewalDate: svc.renewal_date || null,
           price: svc.hosting_plans?.price_monthly || 0,
@@ -323,7 +317,7 @@ export async function POST(req: NextRequest) {
     // If executed through the Action Gateway, perform the underlying infrastructure mutation
     if (gatewayResult.status === 'executed') {
       if (normAction === 'start') {
-        await ProvisioningEngine.restartService(targetServiceId);
+        await ProvisioningEngine.startService(targetServiceId);
         await supabaseAdmin.from('hosting_services').update({ status: 'active', updated_at: new Date().toISOString() }).eq('id', targetServiceId);
       } else if (normAction === 'stop') {
         await ProvisioningEngine.suspendService(targetServiceId);
@@ -352,7 +346,7 @@ export async function POST(req: NextRequest) {
           await ProvisioningEngine.suspendService(targetServiceId);
           await supabaseAdmin.from('hosting_services').update({ status: 'stopped', updated_at: new Date().toISOString() }).eq('id', targetServiceId);
         } else {
-          await ProvisioningEngine.restartService(targetServiceId);
+          await ProvisioningEngine.startService(targetServiceId);
           await supabaseAdmin.from('hosting_services').update({ status: 'active', updated_at: new Date().toISOString() }).eq('id', targetServiceId);
         }
       }

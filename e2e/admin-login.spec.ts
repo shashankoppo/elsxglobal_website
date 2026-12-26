@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const email = process.env.E2E_ADMIN_EMAIL || 'admin@elsxglobal.com';
+const email = process.env.E2E_ADMIN_EMAIL || '';
 const password = process.env.E2E_ADMIN_PASSWORD || 'Admin@2026!';
 
 test.describe('admin session', () => {

@@ -4,9 +4,12 @@ import { hasValidAdminSecret } from '@/lib/supabase/auth-helpers';
 
 export const dynamic = 'force-dynamic';
 
-function publicHealth(status: string, httpStatus: number) {
+function publicHealth(status: string, httpStatus: number, vaultModule?: string | null) {
   return NextResponse.json(
-    { status: status === 'healthy' ? 'healthy' : 'degraded' },
+    {
+      status: status === 'healthy' ? 'healthy' : 'degraded',
+      ...(vaultModule ? { module: vaultModule } : {}),
+    },
     { status: httpStatus }
   );
 }
@@ -16,7 +19,7 @@ export async function GET(req: Request) {
   if (hasValidAdminSecret(req)) {
     return NextResponse.json(body, { status: httpStatus });
   }
-  return publicHealth(body.status, httpStatus);
+  return publicHealth(body.status, httpStatus, body.vaultModule);
 }
 
 export async function HEAD() {

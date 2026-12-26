@@ -14,12 +14,23 @@ type Room = {
   created_at: string;
 };
 
+type Redeemed = {
+  room: { id: string; title: string; nda_required: boolean; watermark: boolean };
+  documents: Array<{ id: string; title: string }>;
+  nda_accepted: boolean;
+  notice?: string;
+};
+
 export default function PortalVdrPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [title, setTitle] = useState('');
   const [msg, setMsg] = useState('');
   const [share, setShare] = useState('');
   const [busy, setBusy] = useState(false);
+  const [redeemToken, setRedeemToken] = useState('');
+  const [redeemed, setRedeemed] = useState<Redeemed | null>(null);
+  const [docTitle, setDocTitle] = useState('');
+  const [docRoom, setDocRoom] = useState('');
   const license = useAccountLicense('vdr');
 
   const load = useCallback(async () => {
@@ -70,6 +81,64 @@ export default function PortalVdrPage() {
     setShare(json.data?.share?.token || '');
   }
 
+  async function redeemShare(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg('');
+    const res = await fetch(`/api/vdr/share?token=${encodeURIComponent(redeemToken.trim())}`);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setRedeemed(null);
+      setMsg(json.error?.message || json.error || 'Could not redeem that share token');
+      return;
+    }
+    setRedeemed(json.data as Redeemed);
+  }
+
+  async function acceptNda() {
+    const res = await fetch('/api/vdr/share', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'accept_nda', token: redeemToken.trim() }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setMsg(json.error?.message || json.error || 'Could not record NDA acceptance');
+      return;
+    }
+    setRedeemed(json.data as Redeemed);
+  }
+
+  async function uploadDoc(e: React.FormEvent) {
+    e.preventDefault();
+    const input = (e.target as HTMLFormElement).elements.namedItem('vdr-file') as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (!file || !docRoom) return;
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let binary = '';
+    bytes.forEach((b) => {
+      binary += String.fromCharCode(b);
+    });
+    const res = await fetch('/api/vdr', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'upload_document',
+        room_id: docRoom,
+        title: docTitle || file.name,
+        content_base64: btoa(binary),
+        content_type: file.type || 'application/octet-stream',
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setMsg(json.error?.message || json.error || 'Could not upload the document');
+      return;
+    }
+    setDocTitle('');
+    setMsg('Document stored.');
+  }
+
   return (
     <ProductConsole
       deskId="vdr"
@@ -80,6 +149,9 @@ export default function PortalVdrPage() {
       ]}
       license={license === undefined ? undefined : license}
     >
+      <p className="text-xs text-text-muted-v4">
+        First-party VaultVDR rooms with NDA-gated share tokens. This is not a certified government VDR.
+      </p>
       <form onSubmit={createRoom} className="flex flex-wrap gap-2">
         <input
           required
@@ -92,11 +164,62 @@ export default function PortalVdrPage() {
           {busy ? 'Creating…' : 'Create room'}
         </ConsoleBtn>
       </form>
+      <form onSubmit={uploadDoc} className="flex flex-wrap gap-2">
+        <select
+          value={docRoom}
+          onChange={(e) => setDocRoom(e.target.value)}
+          className="rounded border border-hairline bg-background px-3 py-2 text-sm"
+        >
+          <option value="">Room for upload</option>
+          {rooms.map((room) => (
+            <option key={room.id} value={room.id}>
+              {room.title}
+            </option>
+          ))}
+        </select>
+        <input
+          value={docTitle}
+          onChange={(e) => setDocTitle(e.target.value)}
+          placeholder="Document title"
+          className="min-w-[12rem] rounded border border-hairline bg-background px-3 py-2 text-sm"
+        />
+        <input name="vdr-file" type="file" className="text-sm" />
+        <ConsoleBtn type="submit">Upload document</ConsoleBtn>
+      </form>
+      <form onSubmit={redeemShare} className="flex flex-wrap gap-2">
+        <input
+          value={redeemToken}
+          onChange={(e) => setRedeemToken(e.target.value)}
+          placeholder="Redeem share token"
+          className="min-w-[16rem] flex-1 rounded border border-hairline bg-background px-3 py-2 text-sm"
+        />
+        <ConsoleBtn type="submit">Redeem share</ConsoleBtn>
+      </form>
       {msg ? <p className="text-sm text-bad">{msg}</p> : null}
       {share ? (
         <p className="break-all rounded border border-hairline bg-muted/20 p-2 font-mono text-xs">
           Share token (copy once): {share}
         </p>
+      ) : null}
+      {redeemed ? (
+        <div className="space-y-2 rounded border border-hairline p-3 text-sm">
+          <p className="font-medium">{redeemed.room.title}</p>
+          {redeemed.room.watermark ? (
+            <p className="text-xs text-text-muted-v4">Watermark enforced on this share view.</p>
+          ) : null}
+          {redeemed.notice ? <p className="text-xs text-text-muted-v4">{redeemed.notice}</p> : null}
+          {redeemed.room.nda_required && !redeemed.nda_accepted ? (
+            <ConsoleBtn type="button" onClick={() => void acceptNda()}>
+              Accept NDA to view documents
+            </ConsoleBtn>
+          ) : (
+            <ul className="list-disc pl-5 text-xs">
+              {redeemed.documents.map((doc) => (
+                <li key={doc.id}>{doc.title}</li>
+              ))}
+            </ul>
+          )}
+        </div>
       ) : null}
       {rooms.length === 0 ? (
         <ConsoleEmpty title="No VaultVDR rooms yet" hint="Create a room to issue watermarked, NDA-gated share links." />

@@ -216,6 +216,9 @@ Deno.serve(async (req: Request) => {
       if (!orderId) return errorResponse("orderId required");
       if (!paymentMethod) return errorResponse("paymentMethod required");
       if (!["upi", "bank_transfer"].includes(paymentMethod)) return errorResponse("Invalid payment method");
+      if (!proofUrl || typeof proofUrl !== "string" || !proofUrl.trim()) {
+        return errorResponse("Payment proof is required", 400);
+      }
 
       const { data: order, error: orderError } = await supabase
         .from("hosting_orders")

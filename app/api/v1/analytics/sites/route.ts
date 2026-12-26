@@ -3,6 +3,7 @@ import { createServiceClient, createUserScopedClient } from '@/lib/supabase/serv
 import { ok, err } from '@/lib/core/api-response';
 import { DomainError, problemFromDomainError } from '@/lib/modules/errors';
 import { createAnalyticsSite, listAnalyticsSites } from '@/lib/modules/analytics';
+import { loadLicenseSeatCap, moduleLicenseBlocks } from '@/lib/licensing/gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,8 +36,22 @@ export async function POST(req: NextRequest) {
     const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
     const blocked = await blockUnpaidCloudCreate(auth.user, { category: 'analytics' });
     if (blocked) return blocked;
+    if (await moduleLicenseBlocks({ productId: 'analytics', holderType: 'user', holderId: auth.user.id })) {
+      return err('FORBIDDEN', 'VaultAnalytics license is not active', { status: 403 });
+    }
+    const seats = await loadLicenseSeatCap({
+      productId: 'analytics',
+      holderType: 'user',
+      holderId: auth.user.id,
+    });
     const body = await req.json().catch(() => ({}));
     const admin = createServiceClient();
+    if (seats.tableReady && seats.seats > 0) {
+      const existing = await listAnalyticsSites(admin, { userId: auth.user.id });
+      if (existing.length >= seats.seats) {
+        return err('FORBIDDEN', 'Analytics site seat cap reached for this license', { status: 403 });
+      }
+    }
     const created = await createAnalyticsSite(admin, {
       userId: auth.user.id,
       name: String(body.name || ''),

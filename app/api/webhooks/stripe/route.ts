@@ -59,6 +59,9 @@ export async function POST(req: Request) {
 
     if (event.type === 'payment_intent.succeeded' || event.type === 'checkout.session.completed') {
       const obj = event.data?.object || {};
+      if (event.type === 'checkout.session.completed' && String(obj.payment_status || '') !== 'paid') {
+        return NextResponse.json({ error: 'Payment is not complete', received: false }, { status: 409 });
+      }
       const piId = String(obj.payment_intent || obj.id || '');
       const meta = (obj.metadata || {}) as Record<string, string>;
       let orderId = meta.hosting_order_id || '';
@@ -99,7 +102,19 @@ export async function POST(req: Request) {
       }
 
       const result = await fulfillOrder(orderId, 'stripe', piId);
-      return NextResponse.json({ received: true, fulfilled: result.success });
+      if (result.failClosed) {
+        return NextResponse.json(
+          { error: 'Claim path temporarily unavailable', received: false },
+          { status: 503 }
+        );
+      }
+      if (!result.success) {
+        return NextResponse.json(
+          { error: 'Fulfillment failed', received: false },
+          { status: 503 }
+        );
+      }
+      return NextResponse.json({ received: true, fulfilled: true });
     }
 
     return NextResponse.json({ received: true });

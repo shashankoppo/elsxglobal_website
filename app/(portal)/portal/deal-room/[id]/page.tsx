@@ -301,6 +301,14 @@ function DealRoomDetailPage() {
                               Open link
                             </a>
                           ) : null}
+                          {typeof document.storage_path === 'string' && document.storage_path ? (
+                            <a
+                              href={`/api/deal-room/${id}/document?document_id=${encodeURIComponent(String(document.id))}`}
+                              className="mt-1 block text-xs text-signal underline"
+                            >
+                              Download file
+                            </a>
+                          ) : null}
                         </li>
                       ))}
                     </ul>
@@ -346,6 +354,28 @@ function DealRoomDetailPage() {
                       placeholder="Notes or term sheet text"
                       rows={4}
                       className="w-full rounded border px-2 py-1.5 text-sm bg-background"
+                    />
+                    <input
+                      type="file"
+                      className="text-xs"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const buf = await file.arrayBuffer();
+                        const bytes = new Uint8Array(buf);
+                        let binary = '';
+                        bytes.forEach((b) => {
+                          binary += String.fromCharCode(b);
+                        });
+                        const ok = await post('add_document', {
+                          title: docTitle || file.name,
+                          doc_kind: docKind === 'note' ? 'other' : docKind,
+                          file_name: file.name,
+                          content_type: file.type || 'application/octet-stream',
+                          content_base64: btoa(binary),
+                        });
+                        if (ok) setDocTitle('');
+                      }}
                     />
                     <button type="submit" className="rounded border px-3 py-1.5 text-sm">
                       Add document

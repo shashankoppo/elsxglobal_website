@@ -264,7 +264,16 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                             <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${statusColors[s.status] || ''}`}>{s.status}</span>
                             <button
                               onClick={async () => {
-                                await adminFetch('trigger-provision', { serviceId: s.id });
+                                const res = await adminFetch('trigger-provision', { serviceId: s.id });
+                                const json = await res.json().catch(() => ({}));
+                                if (!res.ok) {
+                                  setProvisionMsg(
+                                    (json as { error?: string; detail?: string }).error ||
+                                      'Auto-provisioning did not complete. Deliver credentials manually, or connect a node and retry.',
+                                  );
+                                  return;
+                                }
+                                setProvisionMsg('Auto-provision retry completed.');
                                 loadDetail(detailData.order.id);
                               }}
                               className="px-2 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-semibold hover:bg-primary/20"

@@ -183,7 +183,7 @@ export default function PortalDashboardPage() {
               Welcome back, <span className="text-signal">{user?.email?.split('@')[0] || 'User'}</span>
             </h1>
             <p className="text-sm sm:text-base text-text-secondary-v4 max-w-xl">
-              Your infrastructure is running smoothly. Manage your active services, view analytics, and scale resources instantly.
+              Open a service to see delivery status, credentials after staff handoff, invoices, and support. New capacity is ordered from the catalog and provisioned after payment.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 w-full sm:w-auto">

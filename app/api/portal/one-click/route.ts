@@ -13,6 +13,7 @@ import {
   customerOwnsService,
   customerSafeServiceRows,
 } from '@/lib/portal/customerServices';
+import { listAccessibleOwnerIds, resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,10 +62,11 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const ownerIds = await listAccessibleOwnerIds(session, data.user.id);
   const { data: services, error: listError } = await session
     .from('hosting_services')
     .select(CUSTOMER_ONE_CLICK_LIST_SELECT)
-    .eq('user_id', data.user.id)
+    .in('user_id', ownerIds)
     .order('created_at', { ascending: false });
 
   if (listError) {
@@ -118,17 +120,21 @@ export async function POST(request: Request) {
     .from('hosting_services')
     .select(CUSTOMER_ONE_CLICK_INSTALL_SELECT)
     .eq('id', serviceId)
-    .eq('user_id', data.user.id)
     .maybeSingle();
 
   if (loadError) {
     return NextResponse.json({ error: 'This server could not be loaded.' }, { status: 500 });
   }
-  if (!service || !customerOwnsService(service as ServiceRow, data.user.id)) {
+  const grant = service
+    ? customerOwnsService(service as ServiceRow, data.user.id)
+      ? { allowed: true, mayOperate: true, mayCredentials: true }
+      : await resolveCustomerServiceAccess(session, service as ServiceRow, data.user.id)
+    : { allowed: false, mayOperate: false, mayCredentials: false };
+  if (!service || !grant.allowed || !grant.mayOperate) {
     return NextResponse.json({ error: 'That server is not on this account' }, { status: 404 });
   }
 
-  if (app.kind !== 'helper' && !customerMayReceiveCredentials(service as ServiceRow, data.user.id)) {
+  if (app.kind !== 'helper' && !customerMayReceiveCredentials(service as ServiceRow, data.user.id, grant)) {
     return NextResponse.json(
       { error: 'Credentials for this server have not been delivered yet.' },
       { status: 409 },
@@ -147,8 +153,7 @@ export async function POST(request: Request) {
         specs_json: { ...specs, one_click_app: app.id },
         updated_at: new Date().toISOString(),
       })
-      .eq('id', service.id)
-      .eq('user_id', data.user.id);
+      .eq('id', service.id);
     try {
       await ProvisioningEngine.provisionService(String(service.id));
       return NextResponse.json({
@@ -230,8 +235,7 @@ export async function POST(request: Request) {
   const { error: updateError } = await session
     .from('hosting_services')
     .update({ specs_json: nextSpecs, updated_at: new Date().toISOString() })
-    .eq('id', service.id)
-    .eq('user_id', data.user.id);
+    .eq('id', service.id);
   if (updateError) {
     return NextResponse.json({ error: 'Could not save the install request' }, { status: 500 });
   }

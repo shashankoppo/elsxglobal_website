@@ -36,13 +36,7 @@ export async function GET(request: Request) {
 
     if (error) {
       console.warn('Subscriptions table query warning:', error.message);
-      // Fallback response if table not yet populated
-      return NextResponse.json({
-        success: true,
-        subscriptions: [],
-        pagination: { page, limit, total: 0, totalPages: 0 },
-        stats: { activeCount: 0, trialingCount: 0, pastDueCount: 0, totalMrrPaise: 0 },
-      });
+      return NextResponse.json({ error: 'Unable to load subscriptions' }, { status: 503 });
     }
 
     const rows = subscriptions || [];
@@ -81,7 +75,7 @@ export async function GET(request: Request) {
     });
   } catch (err: any) {
     console.error('Subscriptions GET error:', err);
-    return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Unable to load subscriptions' }, { status: 500 });
   }
 }
 
@@ -190,7 +184,7 @@ export async function POST(request: Request) {
       .single();
 
     if (updateError) {
-      return NextResponse.json({ error: updateError.message }, { status: 400 });
+      return NextResponse.json({ error: 'Subscription could not be updated' }, { status: 400 });
     }
 
     return NextResponse.json({
@@ -202,6 +196,6 @@ export async function POST(request: Request) {
     });
   } catch (err: any) {
     console.error('Subscriptions POST error:', err);
-    return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Subscription action failed' }, { status: 500 });
   }
 }

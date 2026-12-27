@@ -70,9 +70,10 @@ export default function PortalAnalyticsPage() {
         </ConsoleBtn>
       </form>
       {writeKeyOnce ? (
-        <p className="break-all rounded border border-hairline bg-muted/20 p-2 font-mono text-xs">
-          Write key (save once): {writeKeyOnce}
-        </p>
+        <div className="space-y-2 rounded border border-hairline bg-muted/20 p-3">
+          <p className="break-all font-mono text-xs">Write key (save once): {writeKeyOnce}</p>
+          <pre className="overflow-x-auto whitespace-pre-wrap text-[11px]">{`<script src="/vaultanalytics.js" data-write-key="${writeKeyOnce}" data-endpoint="/api/v1/analytics/ingest"></script>`}</pre>
+        </div>
       ) : null}
 
       {sites.length === 0 ? (

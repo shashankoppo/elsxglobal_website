@@ -45,9 +45,17 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     return err('TICKET_LOAD_FAILED', 'Ticket conversation could not be loaded', { status: 500 })
   }
 
+  const { data: attachments } = await auth.supabase
+    .from('ticket_attachments')
+    .select('id, file_name, content_type, byte_size, created_at')
+    .eq('ticket_id', id)
+    .order('created_at', { ascending: false })
+    .limit(20)
+
   return ok({
     ticket,
     replies: ((replies || []) as SupportTicketRow[]).map(normalizeReply),
+    attachments: attachments || [],
   })
 }
 

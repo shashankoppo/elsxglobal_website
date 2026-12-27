@@ -18,6 +18,7 @@ import {
   customerMayReceiveCredentials,
   customerOwnsService,
 } from '@/lib/portal/customerServices';
+import { resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,10 +40,13 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   }
 
   if (service) {
-    if (!customerOwnsService(service as ServiceRow, auth.userId)) {
+    const access = customerOwnsService(service as ServiceRow, auth.userId)
+      ? { allowed: true, mayRead: true, mayCredentials: true }
+      : await resolveCustomerServiceAccess(auth.supabase, service as Record<string, unknown>, auth.userId);
+    if (!access.allowed || !access.mayRead) {
       return err('NOT_FOUND', 'Service not found', { status: 404 });
     }
-    return ok(await assembleServiceDetail(auth.supabase, service as ServiceRow, auth.userId));
+    return ok(await assembleServiceDetail(auth.supabase, service as ServiceRow, auth.userId, access));
   }
 
   const { data: order, error: orderError } = await auth.supabase
@@ -93,6 +97,7 @@ async function assembleServiceDetail(
   supabase: { from: (table: string) => any /* PostgREST builder — TODO: generate types */ },
   service: ServiceRow,
   callerId: string,
+  grant?: { mayCredentials: boolean } | null,
 ) {
   const orderId = asText(service.order_id);
   const [{ data: order }, invoicesRes] = await Promise.all([
@@ -124,7 +129,7 @@ async function assembleServiceDetail(
   });
   const capabilities = serviceCapabilities(service);
   const credentials = credentialState(service);
-  const showSecrets = customerMayReceiveCredentials(service, callerId);
+  const showSecrets = customerMayReceiveCredentials(service, callerId, grant);
   const launch = resolveServiceConsole({
     web_console_url: asText(service.web_console_url) || null,
     access_endpoints: (service.access_endpoints as Record<string, unknown> | null) || null,

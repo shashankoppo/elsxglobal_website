@@ -6,8 +6,6 @@
 import {
   recordStorageGbHours,
   recordTunnelHours,
-  recordWorkerInvocations,
-  recordContainerPodHours,
   type MeterSupabase,
   type UsageMeterResult,
 } from '@/lib/orchestration/usageMeter';
@@ -86,8 +84,6 @@ export async function runHourlyMeterCollectors(
 
   const storagePrice = resolveMeterUnitPricePaise('storage');
   const tunnelPrice = resolveMeterUnitPricePaise('tunnels');
-  const workerPrice = resolveMeterUnitPricePaise('workers');
-  const containerPrice = resolveMeterUnitPricePaise('containers');
 
   const objectRows = await listActive(supabase, 'cloud_storage_buckets');
   for (const row of objectRows) {
@@ -103,31 +99,8 @@ export async function runHourlyMeterCollectors(
     if (!res.success) failed += 1;
   }
 
-  const workers = await listActive(supabase, 'cloud_workers');
-  for (const row of workers) {
-    if (!row.user_id) continue;
-    const res = await recordWorkerInvocations(supabase, {
-      userId: String(row.user_id),
-      requestCount: 1,
-      serviceId: row.id ? String(row.id) : null,
-      unitPricePaise: workerPrice,
-    });
-    results.push(res);
-    if (!res.success) failed += 1;
-  }
-
-  const containers = await listActive(supabase, 'cloud_containers');
-  for (const row of containers) {
-    if (!row.user_id) continue;
-    const res = await recordContainerPodHours(supabase, {
-      userId: String(row.user_id),
-      hours: 1,
-      serviceId: row.id ? String(row.id) : null,
-      unitPricePaise: containerPrice,
-    });
-    results.push(res);
-    if (!res.success) failed += 1;
-  }
+  // Workers and containers stay inventory-only on the default stack.
+  // Do not invent request or pod-hour ticks while the usage catalog marks them unmetered.
 
   const tunnels = await listActive(supabase, 'cloud_tunnels');
   for (const row of tunnels) {

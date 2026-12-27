@@ -63,8 +63,9 @@ function pendingConsoleReason(service: ServiceRow): string {
 export function assembleCustomerServiceConsole(
   service: ServiceRow,
   callerId: string,
+  grant?: { mayCredentials: boolean } | null,
 ): CustomerConsolePayload {
-  const showSecrets = customerMayReceiveCredentials(service, callerId);
+  const showSecrets = customerMayReceiveCredentials(service, callerId, grant);
   const bound = serviceConsoleBound(service);
   const launch = bound
     ? resolveServiceConsole({
@@ -142,12 +143,15 @@ export function customerOwnsService(service: Record<string, unknown>, callerId: 
   return Boolean(callerId) && String(service.user_id || '') === callerId;
 }
 
-/** Owner may see delivered login, password, and notes on the service desk. */
+/** Owner or operator seat may see delivered login, password, and notes. */
 export function customerMayReceiveCredentials(
   service: Record<string, unknown>,
   callerId: string,
+  grant?: { mayCredentials: boolean } | null,
 ): boolean {
-  return customerOwnsService(service, callerId) && credentialState(service) === 'delivered';
+  if (credentialState(service) !== 'delivered') return false;
+  if (grant) return grant.mayCredentials;
+  return customerOwnsService(service, callerId);
 }
 
 export function customerServicesPayloadLeaksSecret(payload: unknown): boolean {

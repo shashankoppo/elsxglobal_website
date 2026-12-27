@@ -133,3 +133,25 @@ export async function PUT(request: Request) {
   if (!seat) return NextResponse.json({ error: 'Seat not found' }, { status: 404 });
   return NextResponse.json({ ok: true, seat: publicSeat(seat as SeatRow) });
 }
+
+export async function DELETE(request: Request) {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
+  const seatId = new URL(request.url).searchParams.get('id') || '';
+  if (!seatId) {
+    return NextResponse.json({ error: 'Seat id is required' }, { status: 400 });
+  }
+
+  const { data: seat, error } = await auth.session
+    .from('iam_bindings')
+    .delete()
+    .eq('id', seatId)
+    .eq('entity_type', 'customer')
+    .eq('entity_id', auth.userId)
+    .select(SEAT_SELECT)
+    .maybeSingle();
+  if (error) return NextResponse.json({ error: 'The seat could not be removed' }, { status: 503 });
+  if (!seat) return NextResponse.json({ error: 'Seat not found' }, { status: 404 });
+  return NextResponse.json({ ok: true, seat: publicSeat(seat as SeatRow) });
+}

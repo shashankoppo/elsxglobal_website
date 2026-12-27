@@ -2659,13 +2659,25 @@ export async function POST(request: Request) {
 
       // Credit invoice + credit note are bookkeeping — never fail the refund if order already marked.
       const refundTotal = Math.abs(Number(order.total) || 0);
+      const { data: originalInvoice } = await supabaseAdmin
+        .from('hosting_invoices')
+        .select('id, amount, tax_amount, total')
+        .eq('order_id', order.id)
+        .neq('status', 'refunded')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const originalTax = Math.abs(Number(originalInvoice?.tax_amount ?? order.tax_amount) || 0);
+      const originalGross = Math.abs(Number(originalInvoice?.total ?? order.total) || 0);
+      const creditTax =
+        originalGross > 0 ? Math.round((originalTax * refundTotal) / originalGross) : originalTax;
       const creditInvoiceNumber = `CN-${Date.now().toString().slice(-10)}`;
       const creditInvoicePayload = {
         user_id: order.user_id,
         order_id: order.id,
         invoice_number: creditInvoiceNumber,
-        amount: -refundTotal,
-        tax_amount: 0,
+        amount: -(refundTotal - creditTax > 0 ? refundTotal - creditTax : refundTotal),
+        tax_amount: -creditTax,
         total: -refundTotal,
         currency: order.currency || 'INR',
         status: 'refunded',
@@ -2739,6 +2751,127 @@ export async function POST(request: Request) {
     if (action === 'list-credit-notes') {
       const data = await resilientList(supabaseAdmin, 'credit_notes', 'created_at', false, 100);
       return NextResponse.json({ data });
+    }
+
+    if (action === 'issue-module-license') {
+      const productId = String(payload.productId || payload.product_id || '');
+      const holderType = String(payload.holderType || payload.holder_type || 'user');
+      const holderId = String(payload.holderId || payload.holder_id || '');
+      const tier = String(payload.tier || 'starter');
+      const termDays = Number(payload.termDays || payload.term_days || 365);
+      if (!productId || !holderId) {
+        return NextResponse.json({ error: 'productId and holderId are required' }, { status: 400 });
+      }
+      const { issueModuleLicense, issueResellerPanelLicense } = await import('@/lib/licensing/store');
+      const license =
+        productId === 'reseller_panel'
+          ? await issueResellerPanelLicense(supabaseAdmin, {
+              resellerId: holderId,
+              tier,
+              termDays,
+            })
+          : await issueModuleLicense(supabaseAdmin, {
+              productId,
+              holderType,
+              holderId,
+              tier,
+              termDays,
+            });
+      if (!license) return NextResponse.json({ error: 'License was not issued' }, { status: 503 });
+      await logActivity('license_issued', `Issued ${productId} license`, { productId, holderId, tier });
+      return NextResponse.json({ ok: true, license });
+    }
+
+    if (action === 'update-module-license') {
+      const id = String(payload.id || payload.licenseId || '');
+      if (!id) return NextResponse.json({ error: 'License id is required' }, { status: 400 });
+      const statusRaw = payload.status ? String(payload.status) : undefined;
+      const status =
+        statusRaw === 'active' || statusRaw === 'suspended' || statusRaw === 'revoked' ? statusRaw : undefined;
+      const extendDays = payload.extendDays != null ? Number(payload.extendDays) : undefined;
+      const { updateModuleLicense } = await import('@/lib/licensing/store');
+      const license = await updateModuleLicense(supabaseAdmin, { id, status, extendDays });
+      if (!license) return NextResponse.json({ error: 'License was not updated' }, { status: 404 });
+      await logActivity('license_updated', `Updated license ${id}`, { id, status, extendDays });
+      return NextResponse.json({ ok: true, license });
+    }
+
+    if (action === 'retry-failed-payment') {
+      const transactionId = String(payload.transactionId || payload.id || '');
+      let orderId = String(payload.orderId || payload.order_id || '');
+      if (!orderId && transactionId) {
+        const { data: tx } = await supabaseAdmin
+          .from('payment_transactions')
+          .select('order_id, amount, amount_paise, customer_email, user_id')
+          .eq('id', transactionId)
+          .maybeSingle();
+        orderId = String(tx?.order_id || '');
+      }
+      if (!orderId) return NextResponse.json({ error: 'Order id is required to collect payment' }, { status: 400 });
+      const { data: order } = await supabaseAdmin
+        .from('hosting_orders')
+        .select('id, user_id, user_email, total, amount_paise, currency, plan_name, status, payment_status')
+        .eq('id', orderId)
+        .maybeSingle();
+      if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+      const { data: settings } = await supabaseAdmin.from('payment_settings').select('*').eq('id', 1).maybeSingle();
+      const creds = resolveRazorpayCredentials(settings || null);
+      if (!creds.enabled || !creds.keyId || !creds.keySecret) {
+        return NextResponse.json(
+          { error: 'Razorpay is not configured. Collect payment from the Razorpay dashboard or record a manual transfer.' },
+          { status: 409 },
+        );
+      }
+      const amountPaise =
+        Number(order.amount_paise) ||
+        (Number(order.total) > 0 ? Math.round(Number(order.total) * (Number(order.total) < 1000 ? 100 : 1)) : 0);
+      if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
+        return NextResponse.json({ error: 'Order amount is missing' }, { status: 400 });
+      }
+      const authHeader = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
+      const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
+      const linkRes = await fetch('https://api.razorpay.com/v1/payment_links', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${authHeader}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency: order.currency || 'INR',
+          description: `VaultHost order ${String(order.plan_name || order.id).slice(0, 80)}`,
+          customer: order.user_email ? { email: order.user_email } : undefined,
+          notify: { email: Boolean(order.user_email), sms: false },
+          callback_url: `${site}/portal/billing`,
+          callback_method: 'get',
+          notes: { order_id: order.id, kind: 'failed_payment_retry' },
+        }),
+      });
+      const linkJson = (await linkRes.json().catch(() => ({}))) as { short_url?: string; id?: string };
+      if (!linkRes.ok || !linkJson.short_url) {
+        return NextResponse.json({ error: 'Payment link could not be created' }, { status: 502 });
+      }
+      await logActivity('failed_payment_retry', `Created collection link for order ${order.id}`, {
+        orderId: order.id,
+        paymentLinkId: linkJson.id || null,
+      });
+      return NextResponse.json({ ok: true, shortUrl: linkJson.short_url, orderId: order.id });
+    }
+
+    if (action === 'clear-reseller-brand') {
+      const resellerId = String(payload.resellerId || payload.id || '');
+      if (!resellerId) return NextResponse.json({ error: 'resellerId required' }, { status: 400 });
+      const { updateResellerBrand } = await import('@/lib/modules/reseller/brand');
+      const brand = await updateResellerBrand(supabaseAdmin, {
+        resellerId,
+        brand_logo_url: '',
+        brand_support_email: '',
+        brand_primary_color: '',
+        brand_tagline: '',
+        brand_website_url: '',
+      });
+      await logActivity('reseller_brand_cleared', `Cleared brand kit for ${resellerId}`, { resellerId });
+      return NextResponse.json({ ok: true, brand });
     }
 
     if (action === 'list-module-licenses') {
@@ -5828,9 +5961,18 @@ export async function POST(request: Request) {
       }
 
       if (status === 'approved' && orderId) {
-        await fulfillOrder(orderId, 'manual_transfer', transactionId, {
+        const fulfilled = await fulfillOrder(orderId, 'manual_transfer', transactionId, {
           manualOnly: Boolean(payload.manualOnly),
         });
+        if (!fulfilled.success) {
+          return NextResponse.json(
+            {
+              error: fulfilled.error || fulfilled.message || 'Payment was recorded, but fulfillment did not complete.',
+              orderId,
+            },
+            { status: fulfilled.failClosed ? 503 : 409 },
+          );
+        }
       }
       return NextResponse.json({ ok: true, orderId });
     }

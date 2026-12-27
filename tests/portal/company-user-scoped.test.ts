@@ -133,9 +133,18 @@ function queryChain(table: string) {
     pendingUpdate = { ...row };
     return q;
   });
+  q.delete = vi.fn(() => {
+    pendingUpdate = { __delete: true };
+    return q;
+  });
   q.maybeSingle = vi.fn(async () => {
     if (pendingUpdate) {
       const matched = filterRows(table, filters);
+      if (pendingUpdate.__delete) {
+        if (!matched[0]) return { data: null, error: null };
+        visibleRows[table] = (visibleRows[table] || []).filter((row) => row.id !== matched[0].id);
+        return { data: project(matched[0], cols), error: null };
+      }
       updateCalls.push({ table, row: { ...pendingUpdate }, filters: [...filters] });
       if (!matched[0]) return { data: null, error: null };
       Object.assign(matched[0], pendingUpdate);
@@ -513,5 +522,37 @@ describe('PUT /api/portal/company', () => {
       ),
     ).toBe(true);
     expect(eqCalls.some((call) => call.col === 'entity_id' && call.val === OWNER_ID)).toBe(false);
+  });
+});
+
+describe('DELETE /api/portal/company', () => {
+  beforeEach(() => {
+    getUser.mockReset();
+    pgQuery.mockReset();
+    selectCalls.length = 0;
+    eqCalls.length = 0;
+    upsertCalls.length = 0;
+    updateCalls.length = 0;
+    sessionClient.from.mockClear();
+    visibleRows = cloneRows(ownerRows);
+  });
+
+  it('lets the owner remove a seat on their own company', async () => {
+    getUser.mockResolvedValue({ data: { user: ownerUser }, error: null });
+    const { DELETE } = await import('@/app/api/portal/company/route');
+    const res = await DELETE(new Request(`http://localhost/api/portal/company?id=${OWNER_SEAT_ID}`));
+    expect(res.status).toBe(200);
+    expect(visibleRows.iam_bindings.find((row) => row.id === OWNER_SEAT_ID)).toBeUndefined();
+  });
+
+  it("does not remove another company's seat", async () => {
+    getUser.mockResolvedValue({ data: { user: otherUser }, error: null });
+    visibleRows = cloneRows({
+      iam_bindings: [...cloneRows(ownerRows).iam_bindings, ...cloneRows(otherRows).iam_bindings],
+    });
+    const { DELETE } = await import('@/app/api/portal/company/route');
+    const res = await DELETE(new Request(`http://localhost/api/portal/company?id=${OWNER_SEAT_ID}`));
+    expect(res.status).toBe(404);
+    expect(visibleRows.iam_bindings.find((row) => row.id === OWNER_SEAT_ID)?.role).toBe('viewer');
   });
 });

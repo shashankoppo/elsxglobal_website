@@ -6,6 +6,7 @@ import { ok, err } from '@/lib/core/api-response';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { isUuid } from '@/lib/portal/serviceDetail';
 import { customerOwnsService } from '@/lib/portal/customerServices';
+import { resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 import {
   METRICS_SERVICE_SELECT,
   metricsPayloadLeaksSecret,
@@ -66,7 +67,11 @@ async function handle(request: Request) {
     .maybeSingle();
 
   if (error) return err('SERVICE_LOAD_FAILED', 'This service could not be loaded.', { status: 500 });
-  if (!service || !customerOwnsService(service as Record<string, unknown>, auth.userId)) {
+  if (!service) return err('NOT_FOUND', 'Service not found', { status: 404 });
+  const access = customerOwnsService(service as Record<string, unknown>, auth.userId)
+    ? { allowed: true, mayRead: true }
+    : await resolveCustomerServiceAccess(auth.supabase, service as Record<string, unknown>, auth.userId);
+  if (!access.allowed || !access.mayRead) {
     return err('NOT_FOUND', 'Service not found', { status: 404 });
   }
 

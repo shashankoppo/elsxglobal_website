@@ -37,6 +37,7 @@ export async function addDocument(
     docKind?: DocKind;
     body?: string;
     externalUrl?: string;
+    storagePath?: string;
     visibility?: 'participants' | 'staff_only' | 'public_claims';
     uploadedBy: string;
   }
@@ -52,6 +53,7 @@ export async function addDocument(
       doc_kind: input.docKind || 'note',
       body: input.body || null,
       external_url: input.externalUrl || null,
+      storage_path: input.storagePath || null,
       visibility: input.visibility || 'participants',
       uploaded_by: input.uploadedBy,
     })

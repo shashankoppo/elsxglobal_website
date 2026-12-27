@@ -1266,6 +1266,7 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                     {' · '}FR {sla.firstResponseAt ? new Date(sla.firstResponseAt).toLocaleString() : '—'}
                     {' · '}Resolved {sla.resolvedAt ? new Date(sla.resolvedAt).toLocaleString() : '—'}
                     {sla.firstResponseDueAt ? ` · due ${new Date(sla.firstResponseDueAt).toLocaleString()}` : ''}
+                    {ticket.csat_score != null ? ` · CSAT ${ticket.csat_score}` : ''}
                   </p>
                 </div>
                 <span className="text-[11px] text-muted-foreground whitespace-nowrap ml-4 shrink-0">{new Date(ticket.created_at as string).toLocaleDateString()}</span>

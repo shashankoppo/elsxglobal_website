@@ -89,6 +89,9 @@ export async function POST(req: Request, ctx: Ctx) {
     doc_kind?: DocKind;
     document_body?: string;
     external_url?: string;
+    file_name?: string;
+    content_type?: string;
+    content_base64?: string;
     accept_nda?: boolean;
     invite_token?: string;
   };
@@ -163,12 +166,34 @@ export async function POST(req: Request, ctx: Ctx) {
       if (!isOwner && room.nda_required && !membership?.nda_accepted_at) {
         return NextResponse.json({ error: 'NDA acceptance is required' }, { status: 403 });
       }
+      let storagePath: string | undefined;
+      if (body.content_base64) {
+        const bytes = Buffer.from(String(body.content_base64), 'base64');
+        if (!bytes.length || bytes.length > 5 * 1024 * 1024) {
+          return NextResponse.json({ error: 'File must be between 1 byte and 5 MB' }, { status: 400 });
+        }
+        const objectKey = `${room.id}/${Date.now()}-${String(body.file_name || body.title || 'document')
+          .replace(/[^a-zA-Z0-9._-]+/g, '_')
+          .slice(0, 80)}`;
+        const { putStoredObject } = await import('@/lib/storage/objectStore');
+        const stored = await putStoredObject({
+          supabase: admin as never,
+          tenantId: room.owner_user_id,
+          bucketName: 'deal-room-docs',
+          objectKey,
+          body: bytes,
+          contentType: String(body.content_type || 'application/octet-stream'),
+        });
+        if (!stored.ok) return NextResponse.json({ error: stored.message }, { status: 503 });
+        storagePath = objectKey;
+      }
       const doc = await addDocument(admin, {
         roomId: room.id,
-        title: String(body.title || ''),
-        docKind: body.doc_kind || 'note',
+        title: String(body.title || body.file_name || ''),
+        docKind: body.doc_kind || (storagePath ? 'other' : 'note'),
         body: body.document_body,
         externalUrl: body.external_url,
+        storagePath,
         uploadedBy: auth.user.id,
       });
       return NextResponse.json({ data: { document: doc }, error: null });

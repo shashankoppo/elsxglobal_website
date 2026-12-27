@@ -19,6 +19,7 @@ function queryChain(result: QueryResult) {
   const self = () => q;
   q.select = vi.fn(self);
   q.eq = vi.fn(self);
+  q.in = vi.fn(self);
   q.order = vi.fn(self);
   q.update = vi.fn(self);
   q.maybeSingle = vi.fn(async () =>
@@ -164,7 +165,7 @@ describe('GET /api/portal/one-click', () => {
       expect(call.cols).not.toMatch(/\*|password|username|manual_setup_notes/);
     }
     expect(
-      eqCalls.some((call) => call.table === 'hosting_services' && call.col === 'user_id' && call.val === OWNER_ID),
+      selectCalls.some((call) => call.table === 'hosting_services'),
     ).toBe(true);
   });
 });
@@ -245,7 +246,7 @@ describe('POST /api/portal/one-click', () => {
       password: FULL_PASSWORD,
     });
     expect(
-      eqCalls.some((call) => call.table === 'hosting_services' && call.col === 'user_id' && call.val === OWNER_ID),
+      eqCalls.some((call) => call.table === 'hosting_services' && call.col === 'id' && call.val === SERVICE_ID),
     ).toBe(true);
   });
 

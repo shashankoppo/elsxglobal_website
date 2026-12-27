@@ -133,3 +133,38 @@ export async function issueModuleLicense(
   if (error) return null;
   return mapRow((data as Record<string, unknown> | null) ?? null);
 }
+
+export async function updateModuleLicense(
+  admin: SupabaseClient,
+  opts: {
+    id: string;
+    status?: 'active' | 'suspended' | 'revoked';
+    extendDays?: number;
+  }
+): Promise<LicenseRecord | null> {
+  const { data: current } = await admin
+    .from('module_licenses')
+    .select(LICENSE_SELECT)
+    .eq('id', opts.id)
+    .maybeSingle();
+  if (!current) return null;
+  const patch: Record<string, unknown> = {};
+  if (opts.status) patch.status = opts.status;
+  if (opts.extendDays && opts.extendDays > 0) {
+    const base = current.expires_at ? new Date(String(current.expires_at)) : new Date();
+    const from = base.getTime() > Date.now() ? base : new Date();
+    const expiresAt = addDaysIso(from, opts.extendDays);
+    patch.expires_at = expiresAt;
+    patch.grace_until = addDaysIso(new Date(expiresAt), LICENSE_GRACE_DAYS);
+    if (!opts.status) patch.status = 'active';
+  }
+  if (!Object.keys(patch).length) return mapRow(current as Record<string, unknown>);
+  const { data, error } = await admin
+    .from('module_licenses')
+    .update(patch)
+    .eq('id', opts.id)
+    .select(LICENSE_SELECT)
+    .maybeSingle();
+  if (error) return null;
+  return mapRow((data as Record<string, unknown> | null) ?? null);
+}

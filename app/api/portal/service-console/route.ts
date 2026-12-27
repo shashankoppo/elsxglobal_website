@@ -6,6 +6,7 @@ import {
   assembleCustomerServiceConsole,
   customerOwnsService,
 } from '@/lib/portal/customerServices';
+import { resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,9 +26,12 @@ export async function GET(request: Request) {
 
   if (error) return err('SERVICE_LOAD_FAILED', 'Unable to load service', { status: 500 });
   if (!service) return err('NOT_FOUND', 'Service not found', { status: 404 });
-  if (!customerOwnsService(service as ServiceRow, auth.userId)) {
+  const access = customerOwnsService(service as ServiceRow, auth.userId)
+    ? { mayCredentials: true, allowed: true, mayRead: true }
+    : await resolveCustomerServiceAccess(auth.supabase, service as Record<string, unknown>, auth.userId);
+  if (!access.allowed || !access.mayRead) {
     return err('NOT_FOUND', 'Service not found', { status: 404 });
   }
 
-  return ok(assembleCustomerServiceConsole(service as ServiceRow, auth.userId));
+  return ok(assembleCustomerServiceConsole(service as ServiceRow, auth.userId, access));
 }

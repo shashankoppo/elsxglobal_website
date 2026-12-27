@@ -8,6 +8,7 @@ import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty } from '@/components/console/ConsoleKit';
 import { CONTACT } from '@/lib/contact';
 import type { NormalizedReply, NormalizedTicket } from '@/lib/support/tickets';
+import { computeSlaClock, formatSlaBadge } from '@/lib/support/sla';
 
 function apiError(payload: unknown, fallback: string) {
   if (!payload || typeof payload !== 'object') return fallback;
@@ -31,6 +32,8 @@ export default function TicketDetailPage() {
   const [csatComment, setCsatComment] = useState('');
   const [csatSaving, setCsatSaving] = useState(false);
   const [csatError, setCsatError] = useState('');
+  const [attachments, setAttachments] = useState<Array<{ id: string; file_name: string; byte_size?: number }>>([]);
+  const [attachMsg, setAttachMsg] = useState('');
 
   const loadTicket = useCallback(async () => {
     setLoading(true);
@@ -47,6 +50,7 @@ export default function TicketDetailPage() {
       const data = json.data || json;
       setTicket(data.ticket || null);
       setReplies(Array.isArray(data.replies) ? data.replies : []);
+      setAttachments(Array.isArray(data.attachments) ? data.attachments : []);
     } catch {
       setTicket(null);
       setError('Ticket could not be loaded.');
@@ -111,12 +115,18 @@ export default function TicketDetailPage() {
   const status = String(ticket.status || 'open').toLowerCase();
   const closed = status === 'closed';
   const resolved = ['resolved', 'closed'].includes(status) || Boolean(ticket.resolved_at);
+  const sla = computeSlaClock({
+    priority: ticket.priority,
+    created_at: ticket.created_at ? String(ticket.created_at) : null,
+    first_response_at: ticket.first_response_at ? String(ticket.first_response_at) : null,
+    resolved_at: ticket.resolved_at ? String(ticket.resolved_at) : null,
+  });
 
   return (
     <div className="console-page space-y-4">
       <ConsolePageHeader
         title={ticket.title}
-        description={`#${ticket.id.slice(0, 8)} · ${status.replace('_', ' ')} · ${ticket.priority}`}
+        description={`#${ticket.id.slice(0, 8)} · ${status.replace('_', ' ')} · ${ticket.priority} · ${formatSlaBadge(sla)}`}
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { href: '/portal/support', label: 'Support' },
@@ -155,6 +165,60 @@ export default function TicketDetailPage() {
         <p className="text-sm text-text-secondary-v4 whitespace-pre-wrap leading-relaxed">
           {ticket.message || 'No description was saved with this ticket.'}
         </p>
+      </div>
+
+      <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-2">
+        <p className="text-[11px] uppercase tracking-wider text-text-muted-v4">Attachments</p>
+        {attachments.length === 0 ? (
+          <p className="text-xs text-text-muted-v4">No files attached yet. PDF, PNG, JPEG, or text up to 2 MB.</p>
+        ) : (
+          <ul className="space-y-1 text-xs">
+            {attachments.map((file) => (
+              <li key={file.id}>
+                <a
+                  className="underline"
+                  href={`/api/portal/support/${id}/attachments?attachment_id=${encodeURIComponent(file.id)}`}
+                >
+                  {file.file_name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!closed ? (
+          <input
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.txt,.log"
+            className="text-xs"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              setAttachMsg('');
+              const buf = await file.arrayBuffer();
+              const bytes = new Uint8Array(buf);
+              let binary = '';
+              bytes.forEach((b) => {
+                binary += String.fromCharCode(b);
+              });
+              const res = await fetch(`/api/portal/support/${id}/attachments`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  file_name: file.name,
+                  content_type: file.type || 'text/plain',
+                  content_base64: btoa(binary),
+                }),
+              });
+              const json = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                setAttachMsg(apiError(json, 'Attachment could not be saved'));
+                return;
+              }
+              await loadTicket();
+            }}
+          />
+        ) : null}
+        {attachMsg ? <p className="text-xs text-red-500">{attachMsg}</p> : null}
       </div>
 
       <div className="space-y-2">

@@ -35,8 +35,9 @@ export default function ProfilePage() {
   const [savingPassword, setSavingPassword] = useState(false);
 
   // API Keys state
-  const [apiKeys, setApiKeys] = useState<any[]>([]);
+  const [apiKeys, setApiKeys] = useState<Array<{ id: string; name?: string; key_prefix?: string; created_at?: string }>>([]);
   const [generatingKey, setGeneratingKey] = useState(false);
+  const [revealedSecret, setRevealedSecret] = useState('');
 
   useEffect(() => {
     if (toast) {
@@ -79,12 +80,9 @@ export default function ProfilePage() {
         setCompany(profile?.company || meta.company || '');
 
         try {
-          const { data: keysData, error: keysError } = await supabase
-            .from('api_keys')
-            .select('*')
-            .eq('user_id', currentUser.id)
-            .order('created_at', { ascending: false });
-          if (!keysError && keysData) setApiKeys(keysData);
+          const keysRes = await fetch('/api/portal/api-keys');
+          const keysJson = await keysRes.json().catch(() => ({}));
+          if (keysRes.ok) setApiKeys(keysJson.data?.keys || []);
         } catch (err) {
           console.warn('api_keys query:', err);
         }
@@ -300,24 +298,21 @@ export default function ProfilePage() {
     }
     setGeneratingKey(true);
     try {
-      const supabase = createClient();
-      const randHex = Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-      const newKey = {
-        id: 'key_' + randHex.slice(0, 8),
-        user_id: user.id,
-        name: `Default Key (${new Date().toLocaleDateString()})`,
-        key_prefix: 'vh_live_' + randHex,
-        created_at: new Date().toISOString()
-      };
-      const { data, error } = await supabase.from('api_keys').insert([newKey]).select();
-      if (error || !data?.[0]) {
-        setToast({ type: 'error', message: 'The API key was not saved.' });
+      const res = await fetch('/api/portal/api-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: `Default Key (${new Date().toLocaleDateString()})` }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.data?.key) {
+        setToast({ type: 'error', message: json.error || 'The API key was not saved.' });
         return;
       }
-      setApiKeys((prev) => [data[0], ...prev]);
-      setToast({ type: 'success', message: 'API Key generated successfully.' });
-    } catch (e: any) {
-      setToast({ type: 'error', message: e.message || 'Failed to generate API Key.' });
+      setApiKeys((prev) => [json.data.key, ...prev]);
+      setRevealedSecret(String(json.data.secret || ''));
+      setToast({ type: 'success', message: 'Copy the API key now. It is not stored in plaintext.' });
+    } catch (e: unknown) {
+      setToast({ type: 'error', message: e instanceof Error ? e.message : 'Failed to generate API Key.' });
     } finally {
       setGeneratingKey(false);
     }
@@ -325,8 +320,11 @@ export default function ProfilePage() {
 
   const handleRevokeKey = async (id: string) => {
     try {
-      const supabase = createClient();
-      await supabase.from('api_keys').delete().eq('id', id);
+      const res = await fetch(`/api/portal/api-keys?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) {
+        setToast({ type: 'error', message: 'Failed to revoke API key.' });
+        return;
+      }
       setApiKeys((prev) => prev.filter((k) => k.id !== id));
       setToast({ type: 'success', message: 'API key revoked.' });
     } catch {
@@ -571,6 +569,19 @@ export default function ProfilePage() {
               <AlertTriangle className="w-5 h-5 shrink-0" />
               <div><strong>Security Warning:</strong> Never share API keys. Treat them like passwords. Do not commit them to version control.</div>
             </div>
+            {revealedSecret ? (
+              <div className="mb-6 rounded-lg border border-signal/30 bg-signal/10 p-4 text-sm">
+                <p className="font-semibold text-text-primary-v4 mb-2">Copy this secret now</p>
+                <p className="font-mono break-all text-xs">{revealedSecret}</p>
+                <button
+                  type="button"
+                  onClick={() => handleCopyKey(revealedSecret)}
+                  className="mt-3 v4-btn-secondary py-1 px-3 text-xs"
+                >
+                  Copy secret
+                </button>
+              </div>
+            ) : null}
             {apiKeys.length === 0 ? (
               <div className="p-8 border border-dashed border-hairline rounded-lg text-center bg-ink-surface/50">
                 <Key className="w-8 h-8 text-text-muted-v4 mx-auto mb-2 opacity-50" />

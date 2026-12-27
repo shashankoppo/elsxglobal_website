@@ -187,7 +187,7 @@ export default function AdminBillingPage() {
       // 1. Live Subscriptions
       if (subRes.ok) {
         const json = await subRes.json();
-        if (json.subscriptions && json.subscriptions.length > 0) {
+        if (Array.isArray(json.subscriptions)) {
           const mapped: SubscriptionItem[] = json.subscriptions.map((s: any) => ({
             id: s.id,
             userId: s.user_id,
@@ -210,7 +210,7 @@ export default function AdminBillingPage() {
       // 2. Live Credits
       if (credRes.ok) {
         const json = await credRes.json();
-        if (json.ledger && json.ledger.length > 0) {
+        if (Array.isArray(json.ledger)) {
           const mappedLedger: CreditLedgerItem[] = json.ledger.map((l: any) => ({
             id: l.id,
             userId: l.user_id,
@@ -224,7 +224,7 @@ export default function AdminBillingPage() {
           }));
           setCreditLedger(mappedLedger);
         }
-        if (json.balances && json.balances.length > 0) {
+        if (Array.isArray(json.balances)) {
           const mappedBalances: CustomerCreditBalance[] = json.balances.map((b: any) => ({
             userId: b.user_id,
             customerEmail: b.user_email || (b.user_id ? `${String(b.user_id).slice(0, 8)}…` : '—'),
@@ -261,50 +261,44 @@ export default function AdminBillingPage() {
           const t = new Date(raw).getTime();
           return Number.isFinite(t) && t >= now && t <= week;
         });
-        if (svcs.length > 0) {
-          setUpcomingRenewals(
-            svcs.slice(0, 12).map((s: any) => ({
-              id: s.id,
-              customerEmail: s.domain || s.hostname || (s.user_id ? `${String(s.user_id).slice(0, 8)}…` : '—'),
-              planName: s.plan_name || '—',
-              renewalDate: String(s.next_renewal_at || s.renewal_date).slice(0, 10),
-              amountPaise: s.price_monthly != null
-                ? Math.round(Number(s.price_monthly) * (Number(s.price_monthly) < 1000 ? 100 : 1))
-                : s.amount != null
-                  ? Math.round(Number(s.amount) * (Number(s.amount) < 1000 ? 100 : 1))
-                  : 0,
-              autoRenew: Boolean(s.auto_renew),
-            }))
-          );
-        } else {
-          setUpcomingRenewals([]);
-        }
+        setUpcomingRenewals(
+          svcs.slice(0, 12).map((s: any) => ({
+            id: s.id,
+            customerEmail: s.domain || s.hostname || (s.user_id ? `${String(s.user_id).slice(0, 8)}…` : '—'),
+            planName: s.plan_name || '—',
+            renewalDate: String(s.next_renewal_at || s.renewal_date).slice(0, 10),
+            amountPaise: s.price_monthly != null
+              ? Math.round(Number(s.price_monthly) * (Number(s.price_monthly) < 1000 ? 100 : 1))
+              : s.amount != null
+                ? Math.round(Number(s.amount) * (Number(s.amount) < 1000 ? 100 : 1))
+                : 0,
+            autoRenew: Boolean(s.auto_renew),
+          }))
+        );
       }
 
       // 5. Live Failed / Pending Transactions
       if (txRes.ok) {
         const txJson = await txRes.json();
         const failed = (txJson.data || []).filter((t: any) => ['failed', 'rejected', 'overdue'].includes(String(t.status || '').toLowerCase()));
-        if (failed.length > 0) {
-          setFailedPayments(
-            failed.slice(0, 10).map((t: any) => ({
-              id: t.id,
-              customerEmail: t.customer_email || `user-${String(t.user_id || '').slice(0, 6)}`,
-              amountPaise: Math.round(Number(t.amount_inr || t.amount || 0) * 100),
-              reason: t.notes || t.gateway_error || `Status: ${t.status}`,
-              date: String(t.created_at || '').slice(0, 10),
-              invoiceId: t.invoice_id || t.order_id || '—',
-              gateway: t.gateway || t.payment_method || 'razorpay',
-            }))
-          );
-        }
+        setFailedPayments(
+          failed.slice(0, 10).map((t: any) => ({
+            id: t.id,
+            customerEmail: t.customer_email || `user-${String(t.user_id || '').slice(0, 6)}`,
+            amountPaise: Math.round(Number(t.amount_inr || t.amount || 0) * 100),
+            reason: t.notes || t.gateway_error || `Status: ${t.status}`,
+            date: String(t.created_at || '').slice(0, 10),
+            invoiceId: t.invoice_id || t.order_id || '—',
+            gateway: t.gateway || t.payment_method || 'razorpay',
+          }))
+        );
       }
 
       // 6. Live resellers (dual-track caches)
       if (resRes.ok) {
         const resJson = await resRes.json();
         const rows = resJson.resellers || [];
-        if (rows.length > 0) {
+        if (Array.isArray(rows)) {
           setResellers(
             rows.map((r: Record<string, unknown>) => {
               const commission = Number(r.commission_payable_paise ?? r.earned_commission_paise ?? 0);
@@ -358,8 +352,8 @@ export default function AdminBillingPage() {
       0
     );
 
-    const uniqueCustomers = new Set(subscriptions.map(s => s.userId)).size || 1;
-    const arpuInr = Math.round(totalMrrInr / uniqueCustomers);
+    const uniqueCustomers = new Set(subscriptions.map(s => s.userId).filter(Boolean)).size;
+    const arpuInr = uniqueCustomers > 0 ? Math.round(totalMrrInr / uniqueCustomers) : 0;
 
     return {
       totalMrrInr,
@@ -899,15 +893,24 @@ export default function AdminBillingPage() {
                         ₹{(fp.amountPaise / 100).toLocaleString('en-IN')}
                       </span>
                       <button
-                        onClick={() =>
-                          showToast(
-                            'Automatic payment retry is not wired. Open the order/invoice and collect payment manually or via Razorpay dashboard.'
-                          )
-                        }
+                        onClick={async () => {
+                          const res = await adminFetch('retry-failed-payment', {
+                            transactionId: fp.id,
+                            orderId: fp.invoiceId !== '—' ? fp.invoiceId : undefined,
+                          });
+                          const json = await res.json().catch(() => ({}));
+                          if (!res.ok) {
+                            showToast((json as { error?: string }).error || 'Could not create a collection link');
+                            return;
+                          }
+                          const url = (json as { shortUrl?: string }).shortUrl;
+                          showToast(url ? `Payment link ready: ${url}` : 'Collection link created');
+                          if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                        }}
                         className="px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-[11px] border border-rose-500/30 transition-colors"
-                        title="Not automated"
+                        title="Create a Razorpay payment link"
                       >
-                        How to collect
+                        Collect
                       </button>
                     </div>
                   </div>

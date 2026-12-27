@@ -4,6 +4,7 @@ import {
   CUSTOMER_SERVICE_LIST_SELECT,
   customerSafeServiceRows,
 } from '@/lib/portal/customerServices';
+import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,27 +50,39 @@ export async function GET() {
     /* subscription table may be mid-migration */
   }
 
-  const [byId, byEmail, servicesRes, orgServicesRes, invoicesRes, subscriptionsRes] = await Promise.all([
+  const ownerIds = await listAccessibleOwnerIds(session, userId);
+  const seatOwnerIds = ownerIds.filter((id) => id !== userId);
+
+  const [byId, byEmail, seatOrders, servicesRes, seatServicesRes, orgServicesRes, invoicesRes, seatInvoicesRes, subscriptionsRes] = await Promise.all([
     session.from('hosting_orders').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
     email
       ? session.from('hosting_orders').select('*').ilike('user_email', email).order('created_at', { ascending: false }).limit(50)
       : Promise.resolve({ data: [] as Row[], error: null }),
+    seatOwnerIds.length
+      ? session.from('hosting_orders').select('*').in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(50)
+      : Promise.resolve({ data: [] as Row[], error: null }),
     session.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    seatOwnerIds.length
+      ? session.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(50)
+      : Promise.resolve({ data: [] as Row[], error: null }),
     orgIds.length
       ? session.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).in('org_id', orgIds).order('created_at', { ascending: false }).limit(50)
       : Promise.resolve({ data: [] as Row[], error: null }),
     session.from('hosting_invoices').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    seatOwnerIds.length
+      ? session.from('hosting_invoices').select('*').in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(50)
+      : Promise.resolve({ data: [] as Row[], error: null }),
     session.from('hosting_subscriptions').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
   ]);
 
-  const orders = mergeById([...(byId.data || []), ...(byEmail.data || [])]);
+  const orders = mergeById([...(byId.data || []), ...(byEmail.data || []), ...(seatOrders.data || [])]);
   const services = customerSafeServiceRows(
-    mergeById([...(servicesRes.data || []), ...(orgServicesRes.data || [])]),
+    mergeById([...(servicesRes.data || []), ...(seatServicesRes.data || []), ...(orgServicesRes.data || [])]),
   );
   return NextResponse.json({
     orders,
     services,
-    invoices: invoicesRes.data || [],
+    invoices: mergeById([...(invoicesRes.data || []), ...(seatInvoicesRes.data || [])]),
     subscriptions: subscriptionsRes.data || [],
     organizations: memberships || [],
     warning: byId.error || servicesRes.error || invoicesRes.error ? 'Some purchase records could not be read.' : null,

@@ -31,6 +31,7 @@ export default function PortalVdrPage() {
   const [redeemed, setRedeemed] = useState<Redeemed | null>(null);
   const [docTitle, setDocTitle] = useState('');
   const [docRoom, setDocRoom] = useState('');
+  const [ownerDocs, setOwnerDocs] = useState<Array<{ id: string; title: string; created_at?: string }>>([]);
   const license = useAccountLicense('vdr');
 
   const load = useCallback(async () => {
@@ -137,6 +138,21 @@ export default function PortalVdrPage() {
     }
     setDocTitle('');
     setMsg('Document stored.');
+    await loadOwnerDocs(docRoom);
+  }
+
+  async function loadOwnerDocs(roomId: string) {
+    if (!roomId) {
+      setOwnerDocs([]);
+      return;
+    }
+    const res = await fetch(`/api/vdr?room_id=${encodeURIComponent(roomId)}`);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setOwnerDocs([]);
+      return;
+    }
+    setOwnerDocs(json.data?.documents || []);
   }
 
   return (
@@ -167,7 +183,10 @@ export default function PortalVdrPage() {
       <form onSubmit={uploadDoc} className="flex flex-wrap gap-2">
         <select
           value={docRoom}
-          onChange={(e) => setDocRoom(e.target.value)}
+          onChange={(e) => {
+            setDocRoom(e.target.value);
+            void loadOwnerDocs(e.target.value);
+          }}
           className="rounded border border-hairline bg-background px-3 py-2 text-sm"
         >
           <option value="">Room for upload</option>
@@ -229,6 +248,20 @@ export default function PortalVdrPage() {
             </ul>
           )}
         </div>
+      ) : null}
+      {ownerDocs.length > 0 ? (
+        <ul className="divide-y divide-hairline rounded border border-hairline text-sm">
+          {ownerDocs.map((doc) => (
+            <li key={doc.id} className="px-3 py-2">
+              {doc.title}
+              <span className="ml-2 text-[11px] text-text-muted-v4">
+                {doc.created_at ? new Date(doc.created_at).toLocaleString('en-IN') : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : docRoom ? (
+        <p className="text-xs text-text-muted-v4">No documents in this room yet.</p>
       ) : null}
       {rooms.length === 0 ? (
         <ConsoleEmpty title="No VaultVDR rooms yet" hint="Create a room to issue watermarked, NDA-gated share links." />

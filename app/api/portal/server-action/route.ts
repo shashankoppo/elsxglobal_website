@@ -24,6 +24,10 @@ import {
   customerSafeServiceRow,
   customerServicesPayloadLeaksSecret,
 } from '@/lib/portal/customerServices';
+import {
+  resolveCustomerServiceAccess,
+  type CustomerServiceAccess,
+} from '@/lib/portal/serviceAccess';
 
 /**
  * Customer server-action uses the signed-in session client. RLS already
@@ -107,25 +111,45 @@ async function loadOwnedService(
   serviceId: string,
   userId: string,
   columns: string,
-): Promise<{ service: ServiceRow } | { response: NextResponse }> {
+  need: 'read' | 'operate' = 'read',
+): Promise<{ service: ServiceRow; access: CustomerServiceAccess } | { response: NextResponse }> {
   if (!isUuid(serviceId)) {
     return { response: jsonError('Service not found', 404) };
   }
 
-  const { data: service, error } = await supabase
+  const owned = await supabase
     .from('hosting_services')
     .select(columns)
     .eq('id', serviceId)
     .eq('user_id', userId)
     .maybeSingle();
 
-  if (error) {
+  if (owned.error) {
     return { response: jsonError('This service could not be loaded.', 500) };
   }
-  if (!service || !customerOwnsService(service as ServiceRow, userId)) {
+
+  let service = owned.data as ServiceRow | null;
+  if (!service || !customerOwnsService(service, userId)) {
+    const shared = await supabase
+      .from('hosting_services')
+      .select(columns)
+      .eq('id', serviceId)
+      .maybeSingle();
+    if (shared.error) {
+      return { response: jsonError('This service could not be loaded.', 500) };
+    }
+    service = (shared.data as ServiceRow | null) || null;
+  }
+
+  if (!service) {
     return { response: jsonError('Service not found', 404) };
   }
-  return { service: service as ServiceRow };
+
+  const access = await resolveCustomerServiceAccess(supabase, service, userId);
+  if (!access.allowed || (need === 'operate' && !access.mayOperate)) {
+    return { response: jsonError('Service not found', 404) };
+  }
+  return { service, access };
 }
 
 export async function GET(request: Request) {
@@ -257,6 +281,7 @@ export async function POST(request: Request) {
       serviceId,
       auth.userId,
       CUSTOMER_SERVER_ACTION_SELECT,
+      'operate',
     );
     if ('response' in loaded) return loaded.response;
     const service = loaded.service;
@@ -370,7 +395,7 @@ export async function POST(request: Request) {
       }
 
       case 'reset_password': {
-        if (!customerMayReceiveCredentials(service, auth.userId)) {
+        if (!customerMayReceiveCredentials(service, auth.userId, loaded.access)) {
           return jsonError('Credentials for this server have not been delivered yet.', 409);
         }
         if (!liveHypervisorAdapter(service)) {
@@ -597,7 +622,7 @@ export async function POST(request: Request) {
       }
 
       case 'create_email_account': {
-        if (!customerMayReceiveCredentials(service, auth.userId)) {
+        if (!customerMayReceiveCredentials(service, auth.userId, loaded.access)) {
           return jsonError('Credentials for this server have not been delivered yet.', 409);
         }
         const localPartRaw = asText(body.localPart);

@@ -50,8 +50,8 @@ export default function AdminBrandReviewPage() {
         <div>
           <h1 className="text-xl font-semibold">Reseller brand review</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Read-only review of co-brand kits that drive linked-customer portal chrome. Custom domain / MoR is not
-            editable here.
+            Review co-brand kits that drive linked-customer portal chrome. Clear a kit if the logo, color, or support
+            email should not stay live. Custom domain / MoR is not editable here.
           </p>
         </div>
         <button
@@ -105,6 +105,24 @@ export default function AdminBrandReviewPage() {
                 <br />
                 reseller: {selected.id}
               </p>
+              <button
+                type="button"
+                disabled={busy}
+                className="rounded border px-3 py-1.5 text-sm text-red-500 disabled:opacity-50"
+                onClick={async () => {
+                  setBusy(true);
+                  const res = await adminFetch('clear-reseller-brand', { resellerId: selected.id });
+                  const json = await res.json().catch(() => ({}));
+                  setBusy(false);
+                  setMsg(res.ok ? 'Brand kit cleared. The storefront falls back to platform chrome.' : (json as { error?: string }).error || 'Could not clear brand');
+                  if (res.ok) {
+                    setSelected(null);
+                    await load();
+                  }
+                }}
+              >
+                Clear brand kit
+              </button>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">Select a reseller to preview chrome.</p>

@@ -214,6 +214,11 @@ export async function POST(request: Request) {
         }
 
         if (body?.action === 'invite') {
+          const { getCollaborationSettings } = await import('@/lib/partners/collaborationSettings');
+          const collab = await getCollaborationSettings(ctx.admin, ctx.user.id, 'reseller');
+          if (collab.allow_customer_invites === false) {
+            throw new DomainError('forbidden', 'Customer invites are disabled in partner settings', 403);
+          }
           const invite = await createInvite(ctx.admin, {
             resellerId: reseller.id,
             email: String(body.email || ''),
@@ -249,6 +254,11 @@ export async function POST(request: Request) {
         }
 
         if (body?.action === 'mint_key') {
+          const { getCollaborationSettings } = await import('@/lib/partners/collaborationSettings');
+          const collab = await getCollaborationSettings(ctx.admin, ctx.user.id, 'reseller');
+          if (collab.allow_api_keys === false || reseller.license?.features?.api_keys === false) {
+            throw new DomainError('forbidden', 'API keys are disabled for this reseller', 403);
+          }
           const kind = String(body.kind || 'read') as ResellerKeyKind;
           if (!['read', 'provision', 'billing'].includes(kind)) {
             throw new DomainError('validation', 'kind must be read | provision | billing');
@@ -382,6 +392,9 @@ export async function POST(request: Request) {
         }
 
         if (body?.action === 'create_webhook') {
+          if (reseller.license?.features?.webhooks === false) {
+            throw new DomainError('forbidden', 'Webhooks require a Pro or Business reseller license', 403);
+          }
           const { createWebhookEndpoint } = await import('@/lib/modules/reseller/webhooks');
           const created = await createWebhookEndpoint(ctx.admin, {
             resellerId: reseller.id,

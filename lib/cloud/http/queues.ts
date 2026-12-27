@@ -7,6 +7,11 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import {
+  listCloudDeskOwnerIds,
+  refuseUnlessCloudOperator,
+  resolveCloudCreateOwnerId,
+} from '@/lib/portal/cloudDeskAccess';
+import {
   BROKER_ABSENT,
   MAX_MESSAGE_ROWS,
   QUEUE_MESSAGE_TABLE,
@@ -46,6 +51,7 @@ export interface CloudQueue {
 
 type QueueRow = {
   id: string;
+  user_id?: string | null;
   name: string;
   durable?: boolean | null;
   max_length?: number | null;
@@ -62,7 +68,7 @@ type GatewayOptions = {
   intentId?: string;
 };
 
-const QUEUE_SELECT = 'id, name, durable, max_length, dlx_name, status, rabbitmq_queue_name, vhost, created_at';
+const QUEUE_SELECT = 'id, user_id, name, durable, max_length, dlx_name, status, rabbitmq_queue_name, vhost, created_at';
 
 async function sessionUser(req?: NextRequest) {
   const supabase = createServerClient();
@@ -101,10 +107,11 @@ function mapQueue(row: QueueRow, live = false): CloudQueue {
 
 async function ownedQueue(
   supabase: ReturnType<typeof createServerClient>,
-  userId: string,
+  userIds: string | string[],
   key: string,
 ) {
-  let query = supabase.from('cloud_queues').select(QUEUE_SELECT).eq('user_id', userId);
+  const ids = Array.isArray(userIds) ? userIds : [userIds];
+  let query = supabase.from('cloud_queues').select(QUEUE_SELECT).in('user_id', ids);
   query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
   const { data, error } = await query.maybeSingle();
   return { data: (data as QueueRow | null) || null, error };
@@ -209,10 +216,11 @@ export async function GET(req: NextRequest) {
     const queueKey =
       searchParams.get('id') || searchParams.get('queueId') || searchParams.get('name') || searchParams.get('queue');
 
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
     const { data, error } = await supabase
       .from('cloud_queues')
       .select(QUEUE_SELECT)
-      .eq('user_id', user.id)
+      .in('user_id', ownerIds)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Queues could not be read.', { status: 503 });
 
@@ -225,7 +233,7 @@ export async function GET(req: NextRequest) {
     if (queueKey) {
       const match = rows.find((row) => row.id === queueKey || row.name === queueKey);
       if (!match) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
-      const messages = await loadMessages(supabase, user.id, match.id);
+      const messages = await loadMessages(supabase, String(match.user_id || user.id), match.id);
       return ok({
         ...payload,
         queue: mapQueue(match),
@@ -273,13 +281,16 @@ export async function POST(req: NextRequest) {
       if (action === 'publish' || action === 'publish_message') {
         const queueName = sanitizeQueueName(body.name || body.queueName || body.queue);
         if (!queueName) return err('BAD_REQUEST', 'Queue name is required to publish.', { status: 400 });
+        const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
         const { data: owned } = await supabase
           .from('cloud_queues')
-          .select('id, name, rabbitmq_queue_name')
-          .eq('user_id', user.id)
+          .select('id, user_id, name, rabbitmq_queue_name')
+          .in('user_id', ownerIds)
           .eq('name', queueName)
           .maybeSingle();
         if (!owned) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
+        const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(owned.user_id || user.id));
+        if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
         const { RabbitMQClient } = await import('@/lib/queue/rabbitmq');
         const broker = new RabbitMQClient();
         const published = await broker.publishMessage(
@@ -319,10 +330,14 @@ export async function POST(req: NextRequest) {
       }
       const durable = sanitizeDurable(body.durable);
 
+      const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
+      if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+      const ownerId = created.ownerId;
+
       const { data: existing } = await supabase
         .from('cloud_queues')
         .select('id')
-        .eq('user_id', user.id)
+        .eq('user_id', ownerId)
         .eq('name', name)
         .maybeSingle();
       if (existing) return err('CONFLICT', 'That queue name is already on this account.', { status: 409 });
@@ -339,8 +354,8 @@ export async function POST(req: NextRequest) {
       const { data: inserted, error: insertError } = await supabase
         .from('cloud_queues')
         .insert({
-          user_id: user.id,
-          tenant_id: user.id,
+          user_id: ownerId,
+          tenant_id: ownerId,
           name,
           durable,
           max_length: maxLength ?? null,
@@ -367,9 +382,12 @@ export async function POST(req: NextRequest) {
     if (action === 'delete_queue' || action === 'delete') {
       const id = String(body.id || body.queueId || body.name || '');
       if (!id) return err('BAD_REQUEST', 'Queue ID is required for deletion.', { status: 400 });
-      const { data: existing, error: readError } = await ownedQueue(supabase, user.id, id);
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      const { data: existing, error: readError } = await ownedQueue(supabase, ownerIds, id);
       if (readError) return err('PERSIST_FAILED', 'The queue could not be read.', { status: 503 });
       if (!existing) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(existing.user_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
 
       const gateway = await gatewayOrContinue(
         user.id,
@@ -380,7 +398,7 @@ export async function POST(req: NextRequest) {
       );
       if ('pending' in gateway && gateway.pending) return gateway.pending;
 
-      const { error } = await supabase.from('cloud_queues').delete().eq('id', existing.id).eq('user_id', user.id);
+      const { error } = await supabase.from('cloud_queues').delete().eq('id', existing.id).eq('user_id', String(existing.user_id || user.id));
       if (error) return err('PERSIST_FAILED', 'The queue record was not deleted.', { status: 503 });
       return ok({
         status: 'executed',

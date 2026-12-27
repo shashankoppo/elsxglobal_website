@@ -7,6 +7,11 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import {
+  callerMayOperateCloudOwner,
+  listCloudDeskOwnerIds,
+  resolveCloudCreateOwnerId,
+} from '@/lib/portal/cloudDeskAccess';
+import {
   QUERY_RUNNER_ABSENT,
   backendCopy,
   catalogPlans,
@@ -46,6 +51,7 @@ export interface ManagedDatabase {
 
 type DatabaseRow = {
   id: string;
+  user_id?: string | null;
   name: string;
   engine?: string | null;
   version?: string | null;
@@ -68,7 +74,7 @@ type GatewayOptions = {
 };
 
 const DB_SELECT =
-  'id, name, engine, version, plan, status, host, port, database_name, username, storage_gb, region, created_at, updated_at';
+  'id, user_id, name, engine, version, plan, status, host, port, database_name, username, storage_gb, region, created_at, updated_at';
 
 async function sessionUser(req?: NextRequest) {
   const supabase = createServerClient();
@@ -109,10 +115,11 @@ function mapDatabase(row: DatabaseRow): ManagedDatabase {
 
 async function ownedDatabase(
   supabase: ReturnType<typeof createServerClient>,
-  userId: string,
+  userIds: string | string[],
   key: string,
 ) {
-  let query = supabase.from('cloud_databases').select(DB_SELECT).eq('user_id', userId);
+  const ids = Array.isArray(userIds) ? userIds : [userIds];
+  let query = supabase.from('cloud_databases').select(DB_SELECT).in('user_id', ids);
   query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
   const { data, error } = await query.maybeSingle();
   return { data: (data as DatabaseRow | null) || null, error };
@@ -185,6 +192,7 @@ export async function GET(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to view managed databases.', { status: 401 });
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
 
     const { searchParams } = new URL(req.url);
     const key = searchParams.get('id') || searchParams.get('name') || searchParams.get('database');
@@ -192,7 +200,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await supabase
       .from('cloud_databases')
       .select(DB_SELECT)
-      .eq('user_id', user.id)
+      .in('user_id', ownerIds)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Databases could not be read.', { status: 503 });
 
@@ -224,6 +232,10 @@ export async function POST(req: NextRequest) {
 
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to manage databases.', { status: 401 });
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+    const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
+    if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+    const ownerId = created.ownerId;
     if (body.intent) {
       return err('BAD_REQUEST', 'Submit database actions on this endpoint. Actor identity is taken from the signed-in session.', { status: 400 });
     }
@@ -236,7 +248,7 @@ export async function POST(req: NextRequest) {
       let lookup = supabase
         .from('cloud_databases')
         .select('id, user_id, engine, host, port, database_name, username, connection_secret, status')
-        .eq('user_id', user.id);
+        .in('user_id', ownerIds);
       lookup = isUuid(databaseId) ? lookup.eq('id', databaseId) : lookup.eq('name', databaseId);
       const { data: row, error: lookupError } = await lookup.maybeSingle();
       if (lookupError) {
@@ -295,7 +307,7 @@ export async function POST(req: NextRequest) {
       const { data: existing } = await supabase
         .from('cloud_databases')
         .select('id')
-        .eq('user_id', user.id)
+        .eq('user_id', ownerId)
         .eq('name', name)
         .maybeSingle();
       if (existing) return err('CONFLICT', 'That database name is already on this account.', { status: 409 });
@@ -312,8 +324,8 @@ export async function POST(req: NextRequest) {
       const { data: inserted, error: insertError } = await supabase
         .from('cloud_databases')
         .insert({
-          user_id: user.id,
-          tenant_id: user.id,
+          user_id: ownerId,
+          tenant_id: ownerId,
           name,
           engine,
           version: defaultEngineVersion(engine),
@@ -345,9 +357,12 @@ export async function POST(req: NextRequest) {
     if (action === 'delete_database' || action === 'delete') {
       const id = String(body.id || body.databaseId || '');
       if (!id) return err('BAD_REQUEST', 'Database ID is required.', { status: 400 });
-      const { data: existing, error: readError } = await ownedDatabase(supabase, user.id, id);
+      const { data: existing, error: readError } = await ownedDatabase(supabase, ownerIds, id);
       if (readError) return err('PERSIST_FAILED', 'The database could not be read.', { status: 503 });
       if (!existing) return err('NOT_FOUND', 'Database not found.', { status: 404 });
+      if (!(await callerMayOperateCloudOwner(supabase, user.id, String((existing as { user_id?: string }).user_id || user.id)))) {
+        return err('FORBIDDEN', 'Operator seat required to delete this database.', { status: 403 });
+      }
 
       const gateway = await gatewayOrContinue(
         user.id,
@@ -358,7 +373,7 @@ export async function POST(req: NextRequest) {
       );
       if ('pending' in gateway && gateway.pending) return gateway.pending;
 
-      const { error } = await supabase.from('cloud_databases').delete().eq('id', existing.id).eq('user_id', user.id);
+      const { error } = await supabase.from('cloud_databases').delete().eq('id', existing.id).eq('user_id', String((existing as { user_id?: string }).user_id || user.id));
       if (error) return err('PERSIST_FAILED', 'The database record was not deleted.', { status: 503 });
       return ok({ status: 'executed', message: 'Database record deleted.', gateway: gateway.result });
     }

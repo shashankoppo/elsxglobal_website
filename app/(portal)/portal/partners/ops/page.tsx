@@ -34,6 +34,9 @@ export default function PartnerOpsPage() {
   const [region, setRegion] = useState('');
   const [query, setQuery] = useState('');
   const [programTouched, setProgramTouched] = useState(false);
+  const [editingId, setEditingId] = useState('');
+  const [editTitle, setEditTitle] = useState('');
+  const [editBody, setEditBody] = useState('');
 
   const load = useCallback(async () => {
     const res = await fetch('/api/portal/partner-ops');
@@ -111,6 +114,39 @@ export default function PartnerOpsPage() {
     setBusy(false);
     if (!res.ok) {
       setMsg((json as { error?: string }).error || 'Update failed');
+      return;
+    }
+    await load();
+  }
+
+  async function saveEdit(id: string) {
+    setBusy(true);
+    const res = await fetch('/api/portal/partner-ops', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, title: editTitle, body: editBody }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setMsg((json as { error?: string }).error || 'Update failed');
+      return;
+    }
+    setEditingId('');
+    await load();
+  }
+
+  async function removeItem(id: string) {
+    setBusy(true);
+    const res = await fetch('/api/portal/partner-ops', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setMsg((json as { error?: string }).error || 'Delete failed');
       return;
     }
     await load();
@@ -263,9 +299,55 @@ export default function PartnerOpsPage() {
                   {item.program} · {String(item.kind).replace(/_/g, ' ')}
                   {item.region ? ` · ${item.region}` : ''}
                 </p>
-                <p className="text-sm">{item.body}</p>
+                {editingId === item.id ? (
+                  <div className="space-y-2">
+                    <input
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      className="w-full rounded border border-border bg-background px-3 py-2 text-sm"
+                    />
+                    <textarea
+                      value={editBody}
+                      onChange={(e) => setEditBody(e.target.value)}
+                      rows={3}
+                      className="w-full rounded border border-border bg-background px-3 py-2 text-sm"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={busy} onClick={() => void saveEdit(item.id)} className="text-xs rounded border border-border px-2 py-1">
+                        Save
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => setEditingId('')} className="text-xs rounded border border-border px-2 py-1">
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm">{item.body}</p>
+                )}
                 {item.staff_note && <p className="text-xs text-muted-foreground">Staff note: {item.staff_note}</p>}
                 <div className="flex flex-wrap gap-2">
+                  {editingId !== item.id && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setEditingId(item.id);
+                        setEditTitle(item.title);
+                        setEditBody(item.body);
+                      }}
+                      className="text-xs rounded border border-border px-2 py-1"
+                    >
+                      Edit
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void removeItem(item.id)}
+                    className="text-xs rounded border border-border px-2 py-1"
+                  >
+                    Delete
+                  </button>
                   {item.status !== 'waiting' && (
                     <button
                       type="button"

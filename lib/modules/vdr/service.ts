@@ -56,6 +56,33 @@ export async function createVdrRoom(
   return data as VdrRoom;
 }
 
+export async function setVdrRoomStatus(
+  admin: SupabaseClient,
+  opts: { roomId: string; ownerUserId?: string; staff?: boolean; status: string }
+): Promise<VdrRoom> {
+  const status = String(opts.status || '').toLowerCase();
+  if (status !== 'active' && status !== 'closed') {
+    throw new DomainError('validation', 'Room status must be active or closed');
+  }
+  const { data: existing } = await admin
+    .from('vdr_rooms')
+    .select('id, owner_user_id, title, nda_required, watermark, status, created_at')
+    .eq('id', opts.roomId)
+    .maybeSingle();
+  if (!existing) throw new DomainError('not_found', 'VDR room not found', 404);
+  if (!opts.staff && existing.owner_user_id !== opts.ownerUserId) {
+    throw new DomainError('forbidden', 'Not your VaultVDR room', 403);
+  }
+  const { data, error } = await admin
+    .from('vdr_rooms')
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq('id', opts.roomId)
+    .select('id, owner_user_id, title, nda_required, watermark, status, created_at')
+    .single();
+  if (error || !data) throw new DomainError('validation', 'Could not update VDR room', 503);
+  return data as VdrRoom;
+}
+
 export async function listVdrRooms(admin: SupabaseClient, ownerUserId: string): Promise<VdrRoom[]> {
   const { data } = await admin
     .from('vdr_rooms')
@@ -99,11 +126,14 @@ export async function mintVdrShareLink(
 ): Promise<{ token: string; expiresAt: string }> {
   const { data: room } = await admin
     .from('vdr_rooms')
-    .select('id, owner_user_id, watermark')
+    .select('id, owner_user_id, watermark, status')
     .eq('id', opts.roomId)
     .maybeSingle();
   if (!room || room.owner_user_id !== opts.ownerUserId) {
     throw new DomainError('not_found', 'VDR room not found', 404);
+  }
+  if (room.status && room.status !== 'active') {
+    throw new DomainError('forbidden', 'Share links can only be minted for an active room', 403);
   }
   const raw = `vdr_${crypto.randomBytes(24).toString('hex')}`;
   const hours = Math.min(Math.max(opts.expiresHours || 72, 1), 720);

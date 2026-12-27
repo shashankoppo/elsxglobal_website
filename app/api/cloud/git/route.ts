@@ -38,9 +38,8 @@ export async function GET(req: NextRequest) {
       },
       user: user ? { id: user.id, email: user.email } : null,
     });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+  } catch {
+    return err('INTERNAL_ERROR', 'Repositories could not be listed.', { status: 500 });
   }
 }
 
@@ -146,9 +145,8 @@ export async function POST(req: NextRequest) {
     }
 
     return ok(gatewayResult, { status: 202 });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+  } catch {
+    return err('INTERNAL_ERROR', 'The git request could not be completed.', { status: 500 });
   }
 }
 
@@ -220,8 +218,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     return ok(gatewayResult, { status: 202 });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+  } catch {
+    return err('INTERNAL_ERROR', 'The git request could not be completed.', { status: 500 });
   }
 }

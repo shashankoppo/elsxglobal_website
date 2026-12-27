@@ -284,9 +284,34 @@ export default function PortalVdrPage() {
                   {room.nda_required ? 'NDA required' : 'NDA optional'}
                 </p>
               </div>
-              <ConsoleBtn type="button" onClick={() => mintShare(room.id)}>
-                Mint share link
-              </ConsoleBtn>
+              <div className="flex flex-wrap gap-2">
+                {room.status === 'active' ? (
+                  <ConsoleBtn type="button" onClick={() => mintShare(room.id)}>
+                    Mint share link
+                  </ConsoleBtn>
+                ) : null}
+                <ConsoleBtn
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch('/api/vdr', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        action: room.status === 'closed' ? 'reopen_room' : 'close_room',
+                        room_id: room.id,
+                      }),
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                      setMsg(json.error?.message || json.error || 'Could not update the room');
+                      return;
+                    }
+                    await load();
+                  }}
+                >
+                  {room.status === 'closed' ? 'Reopen room' : 'Close room'}
+                </ConsoleBtn>
+              </div>
             </li>
           ))}
         </ul>

@@ -116,7 +116,7 @@ export default function AdminAnalyticsPage() {
               >
                 <div className="font-medium">{s.name}</div>
                 <div className="font-mono text-[11px] text-text-muted-v4">
-                  {s.domain || '—'} · key {s.write_key_prefix}…
+                  {s.domain || '—'} · key {s.write_key_prefix}… {s.is_active === false ? '· disabled' : ''}
                 </div>
               </button>
             ))}
@@ -149,6 +149,40 @@ export default function AdminAnalyticsPage() {
             ) : (
               <p className="text-sm text-text-muted-v4">Select a site</p>
             )}
+            {selected ? (
+              <div className="flex flex-wrap gap-2 pt-2">
+                <ConsoleBtn
+                  type="button"
+                  onClick={async () => {
+                    const site = sites.find((row) => row.id === selected);
+                    const res = await fetch('/api/v1/analytics/sites', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ id: selected, is_active: site?.is_active === false }),
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    setMsg(res.ok ? 'Site status updated.' : json.error?.message || json.error || 'Update failed');
+                    if (res.ok) await loadSites();
+                  }}
+                >
+                  Toggle active
+                </ConsoleBtn>
+                <ConsoleBtn
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch(`/api/v1/analytics/sites?id=${encodeURIComponent(selected)}`, { method: 'DELETE' });
+                    const json = await res.json().catch(() => ({}));
+                    setMsg(res.ok ? 'Site deleted.' : json.error?.message || json.error || 'Delete failed');
+                    if (res.ok) {
+                      setSelected('');
+                      await loadSites();
+                    }
+                  }}
+                >
+                  Delete site
+                </ConsoleBtn>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

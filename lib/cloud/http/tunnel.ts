@@ -8,6 +8,12 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import {
+  callerMayOperateCloudOwner,
+  listCloudDeskOwnerIds,
+  refuseUnlessCloudOperator,
+  resolveCloudCreateOwnerId,
+} from '@/lib/portal/cloudDeskAccess';
+import {
   backendCopy,
   connectorInstallSteps,
   connectorServerHost,
@@ -51,6 +57,7 @@ export interface Tunnel {
 
 type TunnelRow = {
   id: string;
+  user_id?: string | null;
   name: string;
   subdomain?: string | null;
   protocol?: string | null;
@@ -78,7 +85,7 @@ type IngressProbe = {
 };
 
 const TUNNEL_SELECT =
-  'id, name, subdomain, protocol, local_port, remote_port, status, public_url, target, token_hash, token_prefix, created_at, connected_at';
+  'id, user_id, name, subdomain, protocol, local_port, remote_port, status, public_url, target, token_hash, token_prefix, created_at, connected_at';
 
 async function sessionUser(req?: NextRequest) {
   const supabase = createServerClient();
@@ -185,10 +192,11 @@ function mapTunnel(row: TunnelRow, probe: IngressProbe): Tunnel {
 
 async function ownedTunnel(
   supabase: ReturnType<typeof createServerClient>,
-  userId: string,
+  userIds: string | string[],
   key: string,
 ) {
-  let query = supabase.from('cloud_tunnels').select(TUNNEL_SELECT).eq('user_id', userId);
+  const ids = Array.isArray(userIds) ? userIds : [userIds];
+  let query = supabase.from('cloud_tunnels').select(TUNNEL_SELECT).in('user_id', ids);
   query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
   const { data, error } = await query.maybeSingle();
   return { data: (data as TunnelRow | null) || null, error };
@@ -213,7 +221,7 @@ async function persistObservedStatus(
     if (next === row.status) continue;
     const patch: Record<string, string | null> = { status: next };
     if (next === 'online') patch.connected_at = new Date().toISOString();
-    await supabase.from('cloud_tunnels').update(patch).eq('id', row.id).eq('user_id', userId);
+    await supabase.from('cloud_tunnels').update(patch).eq('id', row.id).eq('user_id', String(row.user_id || userId));
     row.status = next;
     if (next === 'online') row.connected_at = String(patch.connected_at);
   }
@@ -277,12 +285,15 @@ export async function GET(req: NextRequest) {
     const tunnelKey = searchParams.get('id') || searchParams.get('tunnel') || searchParams.get('name');
     const probe = await probeIngress();
     const backend = withDnsHonesty(backendCopy(probe.configured, probe.reachable), await publicDnsPublished(tunnelBaseDomain()));
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
 
     if (tunnelKey) {
-      const { data, error } = await ownedTunnel(supabase, user.id, tunnelKey);
+      const { data, error } = await ownedTunnel(supabase, ownerIds, tunnelKey);
       if (error) return err('PERSIST_FAILED', 'The tunnel could not be read.', { status: 503 });
       if (!data) return err('NOT_FOUND', 'Tunnel not found.', { status: 404 });
-      await persistObservedStatus(supabase, user.id, [data], probe);
+      if (await callerMayOperateCloudOwner(supabase, user.id, String(data.user_id || user.id))) {
+        await persistObservedStatus(supabase, String(data.user_id || user.id), [data], probe);
+      }
       const tunnel = mapTunnel(data, probe);
       const parsed = sanitizeTarget(tunnel.target || (tunnel.localPort ? `http://127.0.0.1:${tunnel.localPort}` : ''));
       return ok({
@@ -302,12 +313,16 @@ export async function GET(req: NextRequest) {
     const { data, error } = await supabase
       .from('cloud_tunnels')
       .select(TUNNEL_SELECT)
-      .eq('user_id', user.id)
+      .in('user_id', ownerIds)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Tunnels could not be loaded.', { status: 503 });
 
     const rows = ((data || []) as TunnelRow[]).slice();
-    await persistObservedStatus(supabase, user.id, rows, probe);
+    const writable = [];
+    for (const row of rows) {
+      if (await callerMayOperateCloudOwner(supabase, user.id, String(row.user_id || user.id))) writable.push(row);
+    }
+    if (writable.length) await persistObservedStatus(supabase, user.id, writable, probe);
     const tunnels = rows.map((row) => mapTunnel(row, probe));
     return ok({
       tunnels,
@@ -370,10 +385,14 @@ export async function POST(req: NextRequest) {
         });
       }
 
+      const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
+      if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+      const ownerId = created.ownerId;
+
       const { data: existingName } = await supabase
         .from('cloud_tunnels')
         .select('id')
-        .eq('user_id', user.id)
+        .eq('user_id', ownerId)
         .eq('name', name)
         .maybeSingle();
       if (existingName) return err('CONFLICT', 'That tunnel name is already on this account.', { status: 409 });
@@ -398,8 +417,8 @@ export async function POST(req: NextRequest) {
       const { data: inserted, error: insertError } = await supabase
         .from('cloud_tunnels')
         .insert({
-          user_id: user.id,
-          tenant_id: user.id,
+          user_id: ownerId,
+          tenant_id: ownerId,
           name,
           protocol,
           subdomain,
@@ -449,9 +468,13 @@ export async function POST(req: NextRequest) {
     if (action === 'rotate_token') {
       const tunnelKey = String(body.id || body.tunnelId || body.name || '');
       if (!tunnelKey) return err('BAD_REQUEST', 'Tunnel ID is required.', { status: 400 });
-      const { data: owned, error } = await ownedTunnel(supabase, user.id, tunnelKey);
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      const { data: owned, error } = await ownedTunnel(supabase, ownerIds, tunnelKey);
       if (error) return err('PERSIST_FAILED', 'The tunnel could not be read.', { status: 503 });
       if (!owned) return err('NOT_FOUND', 'Tunnel not found.', { status: 404 });
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(owned.user_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+      const tunnelOwnerId = String(owned.user_id || user.id);
 
       const gate = await gatewayOrContinue(user.id, 'rotate_token', `network://tunnels/${owned.id}`, { tunnelId: owned.id }, options);
       if (gate.pending) return gate.pending;
@@ -467,7 +490,7 @@ export async function POST(req: NextRequest) {
           connected_at: null,
         })
         .eq('id', owned.id)
-        .eq('user_id', user.id)
+        .eq('user_id', tunnelOwnerId)
         .select(TUNNEL_SELECT)
         .single();
       if (updateError || !updated) return err('PERSIST_FAILED', 'The tunnel token was not rotated.', { status: 503 });
@@ -496,7 +519,8 @@ export async function POST(req: NextRequest) {
     if (action === 'delete_tunnel' || action === 'delete' || action === 'revoke') {
       const tunnelKey = String(body.id || body.tunnelId || body.name || '');
       if (!tunnelKey) return err('BAD_REQUEST', 'Tunnel ID is required.', { status: 400 });
-      return revokeTunnel(supabase, user.id, tunnelKey, options, probe);
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      return revokeTunnel(supabase, user.id, ownerIds, tunnelKey, options, probe);
     }
 
     return err('BAD_REQUEST', `Unsupported action: ${action}`, { status: 400 });
@@ -508,13 +532,17 @@ export async function POST(req: NextRequest) {
 async function revokeTunnel(
   supabase: ReturnType<typeof createServerClient>,
   userId: string,
+  ownerIds: string[],
   tunnelKey: string,
   options: GatewayOptions,
   probe: IngressProbe,
 ) {
-  const { data: owned, error } = await ownedTunnel(supabase, userId, tunnelKey);
+  const { data: owned, error } = await ownedTunnel(supabase, ownerIds, tunnelKey);
   if (error) return err('PERSIST_FAILED', 'The tunnel could not be read.', { status: 503 });
   if (!owned) return err('NOT_FOUND', 'Tunnel not found.', { status: 404 });
+  const blockedOp = await refuseUnlessCloudOperator(supabase, userId, String(owned.user_id || userId));
+  if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+  const tunnelOwnerId = String(owned.user_id || userId);
 
   const gate = await gatewayOrContinue(userId, 'delete_tunnel', `network://tunnels/${owned.id}`, { tunnelId: owned.id }, options);
   if (gate.pending) return gate.pending;
@@ -535,7 +563,7 @@ async function revokeTunnel(
     }
   }
 
-  const { error: deleteError } = await supabase.from('cloud_tunnels').delete().eq('id', owned.id).eq('user_id', userId);
+  const { error: deleteError } = await supabase.from('cloud_tunnels').delete().eq('id', owned.id).eq('user_id', tunnelOwnerId);
   if (deleteError) return err('PERSIST_FAILED', 'The tunnel was not revoked.', { status: 503 });
   return ok({ status: 'executed', message: 'Tunnel revoked.', gateway: gate.result });
 }
@@ -552,7 +580,8 @@ export async function DELETE(req: NextRequest) {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to revoke tunnels.', { status: 401 });
     const probe = await probeIngress();
-    return revokeTunnel(supabase, user.id, tunnelKey, (body.options || {}) as GatewayOptions, probe);
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+    return revokeTunnel(supabase, user.id, ownerIds, tunnelKey, (body.options || {}) as GatewayOptions, probe);
   } catch {
     return err('INTERNAL_ERROR', 'The tunnel was not revoked.', { status: 500 });
   }

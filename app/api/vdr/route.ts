@@ -8,6 +8,7 @@ import {
   listVdrDocuments,
   listVdrRooms,
   mintVdrShareLink,
+  setVdrRoomStatus,
 } from '@/lib/modules/vdr';
 import { moduleLicenseBlocks } from '@/lib/licensing/gate';
 
@@ -131,6 +132,15 @@ export async function POST(req: NextRequest) {
         storageKey: objectKey,
       });
       return ok({ document });
+    }
+    if (action === 'set_status' || action === 'close_room' || action === 'reopen_room') {
+      const status = action === 'close_room' ? 'closed' : action === 'reopen_room' ? 'active' : String(body.status || '');
+      const room = await setVdrRoomStatus(ctx.supabase, {
+        roomId: String(body.room_id || ''),
+        ownerUserId: ctx.user.id,
+        status,
+      });
+      return ok({ room });
     }
     if (action === 'share') {
       const link = await mintVdrShareLink(ctx.supabase, {

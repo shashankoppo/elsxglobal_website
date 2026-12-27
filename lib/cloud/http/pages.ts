@@ -7,6 +7,11 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import {
+  listCloudDeskOwnerIds,
+  refuseUnlessCloudOperator,
+  resolveCloudCreateOwnerId,
+} from '@/lib/portal/cloudDeskAccess';
+import {
   MAX_DEPLOYMENTS,
   backendCopy,
   deployRequestNote,
@@ -64,6 +69,7 @@ export interface PagesProject {
 
 type ProjectRow = {
   id: string;
+  user_id?: string | null;
   name: string;
   git_repo?: string | null;
   branch?: string | null;
@@ -92,7 +98,7 @@ type GatewayOptions = {
 };
 
 const PROJECT_SELECT =
-  'id, name, git_repo, branch, build_command, output_dir, domain, status, last_deploy_at, created_at';
+  'id, user_id, name, git_repo, branch, build_command, output_dir, domain, status, last_deploy_at, created_at';
 const DEPLOYMENT_SELECT = 'id, project_id, status, commit_sha, logs, created_at, completed_at';
 
 async function sessionUser(req?: NextRequest) {
@@ -144,10 +150,11 @@ function mapProject(row: ProjectRow, probe: BuilderProbe, latest: DeploymentInfo
 
 async function ownedProject(
   supabase: ReturnType<typeof createServerClient>,
-  userId: string,
+  userIds: string | string[],
   key: string,
 ) {
-  let query = supabase.from('cloud_pages_projects').select(PROJECT_SELECT).eq('user_id', userId);
+  const ids = Array.isArray(userIds) ? userIds : [userIds];
+  let query = supabase.from('cloud_pages_projects').select(PROJECT_SELECT).in('user_id', ids);
   query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
   const { data, error } = await query.maybeSingle();
   return { data: (data as ProjectRow | null) || null, error };
@@ -155,14 +162,15 @@ async function ownedProject(
 
 async function ownedDeployments(
   supabase: ReturnType<typeof createServerClient>,
-  userId: string,
+  userIds: string | string[],
   projectIds: string[],
 ) {
+  const ids = Array.isArray(userIds) ? userIds : [userIds];
   if (projectIds.length === 0) return { rows: [] as DeploymentRow[], error: null };
   const { data, error } = await supabase
     .from('cloud_deployments')
     .select(DEPLOYMENT_SELECT)
-    .eq('user_id', userId)
+    .in('user_id', ids)
     .in('project_id', projectIds)
     .order('created_at', { ascending: false })
     .limit(MAX_DEPLOYMENTS);
@@ -236,13 +244,14 @@ export async function GET(req: NextRequest) {
     const action = searchParams.get('action');
     const probe = await probePagesBuilder();
     const backend = backendCopy(probe);
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
 
     if (action === 'logs') {
       if (!projectKey) return err('BAD_REQUEST', 'Project ID is required.', { status: 400 });
-      const { data: project, error: projectError } = await ownedProject(supabase, user.id, projectKey);
+      const { data: project, error: projectError } = await ownedProject(supabase, ownerIds, projectKey);
       if (projectError) return err('PERSIST_FAILED', 'Projects could not be read.', { status: 503 });
       if (!project) return err('NOT_FOUND', 'Pages project not found.', { status: 404 });
-      const { rows, error: logError } = await ownedDeployments(supabase, user.id, [project.id]);
+      const { rows, error: logError } = await ownedDeployments(supabase, ownerIds, [project.id]);
       if (logError) return err('PERSIST_FAILED', 'Build logs could not be read.', { status: 503 });
       const logs = splitStoredLogs(rows[0]?.logs);
       return ok({
@@ -256,14 +265,14 @@ export async function GET(req: NextRequest) {
     const { data, error } = await supabase
       .from('cloud_pages_projects')
       .select(PROJECT_SELECT)
-      .eq('user_id', user.id)
+      .in('user_id', ownerIds)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Projects could not be read.', { status: 503 });
 
     const projectRows = (data || []) as ProjectRow[];
     const { rows: deploymentRows, error: deploymentError } = await ownedDeployments(
       supabase,
-      user.id,
+      ownerIds,
       projectRows.map((row) => row.id),
     );
     if (deploymentError) return err('PERSIST_FAILED', 'Deployments could not be read.', { status: 503 });
@@ -347,10 +356,14 @@ export async function POST(req: NextRequest) {
       const domain = sanitizeDomain(body.domain);
       if (domain === undefined) return err('BAD_REQUEST', 'Custom hostname must be a domain name without a path.', { status: 400 });
 
+      const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
+      if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+      const ownerId = created.ownerId;
+
       const { data: existing } = await supabase
         .from('cloud_pages_projects')
         .select('id')
-        .eq('user_id', user.id)
+        .eq('user_id', ownerId)
         .eq('name', name)
         .maybeSingle();
       if (existing) return err('CONFLICT', 'That project name is already on this account.', { status: 409 });
@@ -367,8 +380,8 @@ export async function POST(req: NextRequest) {
       const { data: inserted, error: insertError } = await supabase
         .from('cloud_pages_projects')
         .insert({
-          user_id: user.id,
-          tenant_id: user.id,
+          user_id: ownerId,
+          tenant_id: ownerId,
           name,
           git_repo: gitRepo,
           branch,
@@ -398,9 +411,13 @@ export async function POST(req: NextRequest) {
     if (action === 'update' || action === 'update_project') {
       const key = String(body.projectId || body.id || '');
       if (!key) return err('BAD_REQUEST', 'Project ID is required.', { status: 400 });
-      const { data: existing, error: readError } = await ownedProject(supabase, user.id, key);
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      const { data: existing, error: readError } = await ownedProject(supabase, ownerIds, key);
       if (readError) return err('PERSIST_FAILED', 'The project could not be read.', { status: 503 });
       if (!existing) return err('NOT_FOUND', 'Pages project not found.', { status: 404 });
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(existing.user_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+      const projectOwnerId = String(existing.user_id || user.id);
 
       const branch = body.branch === undefined ? existing.branch || 'main' : sanitizeBranch(body.branch);
       if (!branch) return err('BAD_REQUEST', 'Branch must be a plain git ref without spaces or parent paths.', { status: 400 });
@@ -431,12 +448,12 @@ export async function POST(req: NextRequest) {
           domain,
         })
         .eq('id', existing.id)
-        .eq('user_id', user.id)
+        .eq('user_id', projectOwnerId)
         .select(PROJECT_SELECT)
         .single();
       if (updateError || !updated) return err('PERSIST_FAILED', 'The project settings were not saved.', { status: 503 });
 
-      const { rows } = await ownedDeployments(supabase, user.id, [existing.id]);
+      const { rows } = await ownedDeployments(supabase, projectOwnerId, [existing.id]);
       const latest = rows[0] ? mapDeployment(rows[0], probe) : null;
       return ok({
         status: 'executed',
@@ -453,7 +470,8 @@ export async function POST(req: NextRequest) {
     if (action === 'delete' || action === 'delete_project') {
       const key = String(body.projectId || body.id || body.name || '');
       if (!key) return err('BAD_REQUEST', 'Project ID is required for deletion.', { status: 400 });
-      return deleteOwnedProject(supabase, user.id, key, options);
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      return deleteOwnedProject(supabase, user.id, ownerIds, key, options);
     }
 
     return err('BAD_REQUEST', `Unsupported action: ${action}`, { status: 400 });
@@ -492,9 +510,13 @@ async function recordDeploy(req: NextRequest, body: Record<string, unknown>, opt
 
   const key = String(body.projectId || body.id || '');
   if (!key) return err('BAD_REQUEST', 'Project ID is required.', { status: 400 });
-  const { data: project, error: projectError } = await ownedProject(supabase, user.id, key);
+  const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+  const { data: project, error: projectError } = await ownedProject(supabase, ownerIds, key);
   if (projectError) return err('PERSIST_FAILED', 'The project could not be read.', { status: 503 });
   if (!project) return err('NOT_FOUND', 'Pages project not found.', { status: 404 });
+  const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(project.user_id || user.id));
+  if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+  const projectOwnerId = String(project.user_id || user.id);
 
   const probe = await probePagesBuilder();
   const gate = await gatewayOrContinue(
@@ -511,7 +533,7 @@ async function recordDeploy(req: NextRequest, body: Record<string, unknown>, opt
     .from('cloud_deployments')
     .insert({
       project_id: project.id,
-      user_id: user.id,
+      user_id: projectOwnerId,
       status: 'queued',
       logs: note,
     })
@@ -525,7 +547,7 @@ async function recordDeploy(req: NextRequest, body: Record<string, unknown>, opt
     .from('cloud_pages_projects')
     .update({ last_deploy_at: inserted.created_at || new Date().toISOString() })
     .eq('id', project.id)
-    .eq('user_id', user.id);
+    .eq('user_id', projectOwnerId);
 
   return ok({
     status: 'executed',
@@ -539,12 +561,16 @@ async function recordDeploy(req: NextRequest, body: Record<string, unknown>, opt
 async function deleteOwnedProject(
   supabase: ReturnType<typeof createServerClient>,
   userId: string,
+  ownerIds: string[],
   key: string,
   options: GatewayOptions,
 ) {
-  const { data: existing, error: readError } = await ownedProject(supabase, userId, key);
+  const { data: existing, error: readError } = await ownedProject(supabase, ownerIds, key);
   if (readError) return err('PERSIST_FAILED', 'The project could not be read.', { status: 503 });
   if (!existing) return err('NOT_FOUND', 'Pages project not found.', { status: 404 });
+  const blockedOp = await refuseUnlessCloudOperator(supabase, userId, String(existing.user_id || userId));
+  if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+  const projectOwnerId = String(existing.user_id || userId);
 
   const gate = await gatewayOrContinue(
     userId,
@@ -555,7 +581,7 @@ async function deleteOwnedProject(
   );
   if (gate.pending) return gate.pending;
 
-  const { error } = await supabase.from('cloud_pages_projects').delete().eq('id', existing.id).eq('user_id', userId);
+  const { error } = await supabase.from('cloud_pages_projects').delete().eq('id', existing.id).eq('user_id', projectOwnerId);
   if (error) return err('PERSIST_FAILED', 'The project was not deleted.', { status: 503 });
   return ok({ status: 'executed', message: 'Project inventory deleted.', gateway: gate.result });
 }
@@ -568,7 +594,8 @@ export async function DELETE(req: NextRequest) {
     if (!id) return err('BAD_REQUEST', 'Project ID is required for deletion.', { status: 400 });
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to delete a Pages project.', { status: 401 });
-    return deleteOwnedProject(supabase, user.id, id, (body.options || {}) as GatewayOptions);
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+    return deleteOwnedProject(supabase, user.id, ownerIds, id, (body.options || {}) as GatewayOptions);
   } catch {
     return err('INTERNAL_ERROR', 'The request could not be completed.', { status: 500 });
   }

@@ -7,6 +7,12 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import {
+  callerMayOperateCloudOwner,
+  listCloudDeskOwnerIds,
+  refuseUnlessCloudOperator,
+  resolveCloudCreateOwnerId,
+} from '@/lib/portal/cloudDeskAccess';
+import {
   MAX_LIST_KEYS,
   escapeLikePrefix,
   expiresAtFromTtl,
@@ -79,10 +85,11 @@ async function sessionUser(req?: NextRequest) {
 
 async function ownedNamespace(
   supabase: ReturnType<typeof createServerClient>,
-  userId: string,
+  userIds: string | string[],
   key: string,
 ) {
-  let query = supabase.from('cloud_kv_namespaces').select('id, name, description, created_at').eq('user_id', userId);
+  const ids = Array.isArray(userIds) ? userIds : [userIds];
+  let query = supabase.from('cloud_kv_namespaces').select('id, user_id, name, description, created_at').in('user_id', ids);
   query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
   const { data, error } = await query.maybeSingle();
   return { data, error };
@@ -183,9 +190,10 @@ export async function GET(req: NextRequest) {
     const prefixRaw = searchParams.get('prefix') || '';
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to read key-value data.', { status: 401 });
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
 
     if (namespaceId) {
-      const { data: namespace, error: nsError } = await ownedNamespace(supabase, user.id, namespaceId);
+      const { data: namespace, error: nsError } = await ownedNamespace(supabase, ownerIds, namespaceId);
       if (nsError) return err('PERSIST_FAILED', 'The namespace could not be read.', { status: 503 });
       if (!namespace) return err('NOT_FOUND', 'Namespace not found.', { status: 404 });
 
@@ -200,7 +208,9 @@ export async function GET(req: NextRequest) {
           .maybeSingle();
         if (error) return err('PERSIST_FAILED', 'The key could not be read.', { status: 503 });
         if (!data || isExpired(data.expires_at)) {
-          if (data) await dropExpired(supabase, namespace.id, safeKey);
+          if (data && (await callerMayOperateCloudOwner(supabase, user.id, String(namespace.user_id || user.id)))) {
+            await dropExpired(supabase, namespace.id, safeKey);
+          }
           return err('NOT_FOUND', `Key '${safeKey}' was not found.`, { status: 404 });
         }
         return ok(mapEntry(data));
@@ -209,7 +219,9 @@ export async function GET(req: NextRequest) {
       const prefix = sanitizeKeyPrefix(prefixRaw);
       if (prefix === null) return err('BAD_REQUEST', 'Key prefix is invalid.', { status: 400 });
 
-      await dropExpired(supabase, namespace.id);
+      if (await callerMayOperateCloudOwner(supabase, user.id, String(namespace.user_id || user.id))) {
+        await dropExpired(supabase, namespace.id);
+      }
 
       let query = supabase
         .from('cloud_kv_entries')
@@ -238,7 +250,7 @@ export async function GET(req: NextRequest) {
     const { data: rows, error } = await supabase
       .from('cloud_kv_namespaces')
       .select('id, name, description, created_at')
-      .eq('user_id', user.id)
+      .in('user_id', ownerIds)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Namespaces could not be read.', { status: 503 });
 
@@ -295,10 +307,14 @@ export async function POST(req: NextRequest) {
         return err('BAD_REQUEST', 'Description must be 240 characters or fewer.', { status: 400 });
       }
 
+      const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
+      if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+      const ownerId = created.ownerId;
+
       const { data: existing } = await supabase
         .from('cloud_kv_namespaces')
         .select('id')
-        .eq('user_id', user.id)
+        .eq('user_id', ownerId)
         .eq('name', nsName)
         .maybeSingle();
       if (existing) return err('CONFLICT', 'That namespace name is already on this account.', { status: 409 });
@@ -309,7 +325,7 @@ export async function POST(req: NextRequest) {
       const { data: inserted, error: insertError } = await supabase
         .from('cloud_kv_namespaces')
         .insert({
-          user_id: user.id,
+          user_id: ownerId,
           name: nsName,
           description: description || null,
         })
@@ -330,9 +346,13 @@ export async function POST(req: NextRequest) {
     if (action === 'update_namespace') {
       const nsKey = String(namespaceId || namespace || name || '');
       if (!nsKey) return err('BAD_REQUEST', 'Namespace ID is required.', { status: 400 });
-      const { data: owned, error: nsError } = await ownedNamespace(supabase, user.id, nsKey);
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      const { data: owned, error: nsError } = await ownedNamespace(supabase, ownerIds, nsKey);
       if (nsError) return err('PERSIST_FAILED', 'The namespace could not be read.', { status: 503 });
       if (!owned) return err('NOT_FOUND', 'Namespace not found.', { status: 404 });
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(owned.user_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+      const nsOwnerId = String(owned.user_id || user.id);
 
       const description = sanitizeNamespaceDescription(body.description);
       if (description === null) {
@@ -353,7 +373,7 @@ export async function POST(req: NextRequest) {
         .from('cloud_kv_namespaces')
         .update({ description: description || null })
         .eq('id', owned.id)
-        .eq('user_id', user.id)
+        .eq('user_id', nsOwnerId)
         .select('id, name, description, created_at')
         .single();
       if (updateError || !updated) return err('PERSIST_FAILED', 'The namespace was not saved.', { status: 503 });
@@ -379,9 +399,13 @@ export async function POST(req: NextRequest) {
         return err('BAD_REQUEST', 'TTL must be a whole number of seconds up to one year, or left empty.', { status: 400 });
       }
 
-      const { data: owned, error: nsError } = await ownedNamespace(supabase, user.id, nsKey);
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      const { data: owned, error: nsError } = await ownedNamespace(supabase, ownerIds, nsKey);
       if (nsError) return err('PERSIST_FAILED', 'The namespace could not be read.', { status: 503 });
       if (!owned) return err('NOT_FOUND', 'Namespace not found.', { status: 404 });
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(owned.user_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+      const nsOwnerId = String(owned.user_id || user.id);
 
       const expiresAt = expiresAtFromTtl(parsedTtl);
       const gatewayResult = await runIntent(
@@ -399,7 +423,7 @@ export async function POST(req: NextRequest) {
         .upsert(
           {
             namespace_id: owned.id,
-            user_id: user.id,
+            user_id: nsOwnerId,
             key: safeKey,
             value: strVal,
             expires_at: expiresAt,
@@ -436,9 +460,13 @@ export async function DELETE(req: NextRequest) {
 
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to delete key-value data.', { status: 401 });
-    const { data: owned, error: nsError } = await ownedNamespace(supabase, user.id, namespaceId);
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+    const { data: owned, error: nsError } = await ownedNamespace(supabase, ownerIds, namespaceId);
     if (nsError) return err('PERSIST_FAILED', 'The namespace could not be read.', { status: 503 });
     if (!owned) return err('NOT_FOUND', 'Namespace not found.', { status: 404 });
+    const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(owned.user_id || user.id));
+    if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+    const nsOwnerId = String(owned.user_id || user.id);
 
     const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
     const safeKey = rawKey ? sanitizeKvKey(String(rawKey)) : null;
@@ -462,7 +490,7 @@ export async function DELETE(req: NextRequest) {
 
     const { error: entriesError } = await supabase.from('cloud_kv_entries').delete().eq('namespace_id', owned.id);
     if (entriesError) return err('PERSIST_FAILED', 'Namespace entries were not deleted.', { status: 503 });
-    const { error } = await supabase.from('cloud_kv_namespaces').delete().eq('id', owned.id).eq('user_id', user.id);
+    const { error } = await supabase.from('cloud_kv_namespaces').delete().eq('id', owned.id).eq('user_id', nsOwnerId);
     if (error) return err('PERSIST_FAILED', 'The namespace was not deleted.', { status: 503 });
     return ok({ status: 'executed', message: 'Namespace deleted.', gateway: gatewayResult });
   } catch {

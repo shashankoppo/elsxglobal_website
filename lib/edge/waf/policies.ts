@@ -96,9 +96,11 @@ async function unmirrorRule(client: SupabaseClient, userId: string, policyId: st
   }
 }
 
-async function selectPolicies(client: SupabaseClient, userId: string, policyId?: string) {
+async function selectPolicies(client: SupabaseClient, userId: string, policyId?: string, ownerIds?: string[]) {
+  const ids = ownerIds && ownerIds.length ? ownerIds : [userId];
   const run = (columns: string) => {
-    let query = client.from('edge_waf_policies').select(columns).eq('user_id', userId);
+    let query = client.from('edge_waf_policies').select(columns);
+    query = ids.length === 1 ? query.eq('user_id', ids[0]) : query.in('user_id', ids);
     if (policyId) query = query.eq('id', policyId);
     return query;
   };
@@ -177,15 +179,15 @@ export async function createWafPolicy(client: SupabaseClient, input: WafPolicyIn
   return inserted.data;
 }
 
-export async function listWafPolicies(client: SupabaseClient, userId: string) {
-  const { data, error } = await selectPolicies(client, userId);
+export async function listWafPolicies(client: SupabaseClient, userId: string, ownerIds?: string[]) {
+  const { data, error } = await selectPolicies(client, userId, undefined, ownerIds);
   if (error) throw new WafPolicyError('PERSIST_FAILED', 'WAF policies could not be read.');
   return (data as unknown as Array<Record<string, unknown>>) || [];
 }
 
-export async function getWafPolicy(client: SupabaseClient, userId: string, policyId: string) {
+export async function getWafPolicy(client: SupabaseClient, userId: string, policyId: string, ownerIds?: string[]) {
   if (!isUuid(policyId)) return null;
-  const { data, error } = await selectPolicies(client, userId, policyId);
+  const { data, error } = await selectPolicies(client, userId, policyId, ownerIds);
   if (error) throw new WafPolicyError('PERSIST_FAILED', 'The WAF policy could not be read.');
   return (data as unknown as Record<string, unknown> | null) || null;
 }

@@ -1,6 +1,8 @@
 export {
   createAnalyticsSite,
   listAnalyticsSites,
+  updateAnalyticsSite,
+  deleteAnalyticsSite,
   resolveSiteByWriteKey,
   ingestEvents,
   querySiteSummary,

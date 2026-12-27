@@ -7,6 +7,11 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import {
+  callerMayOperateCloudOwner,
+  listCloudDeskOwnerIds,
+  resolveCloudCreateOwnerId,
+} from '@/lib/portal/cloudDeskAccess';
+import {
   MAX_OBJECT_BYTES,
   formatBytes,
   normalizeStorageRegion,
@@ -58,6 +63,7 @@ export interface StorageCredential {
 
 type BucketRow = {
   id: string;
+  tenant_id?: string | null;
   name: string;
   region?: string | null;
   object_count?: number | null;
@@ -94,11 +100,12 @@ function mapBucket(row: BucketRow, live?: { objects: number; sizeBytes: number }
 
 async function ownedBucket(
   supabase: ReturnType<typeof createServerClient>,
-  tenantId: string,
+  tenantIds: string | string[],
   key: string
 ) {
+  const ids = Array.isArray(tenantIds) ? tenantIds : [tenantIds];
   const byId = /^[0-9a-f-]{36}$/i.test(key);
-  let query = supabase.from('cloud_storage_buckets').select('*').eq('tenant_id', tenantId);
+  let query = supabase.from('cloud_storage_buckets').select('*').in('tenant_id', ids);
   query = byId ? query.eq('id', key) : query.eq('name', key);
   return query.maybeSingle();
 }
@@ -173,9 +180,14 @@ async function handleUpload(
   const objectKey = sanitizeObjectKey(requestedKey || file.name);
   if (!objectKey) return err('BAD_REQUEST', 'Object key may use letters, numbers, and . _ - / only.', { status: 400 });
 
-  const { data: bucket, error: bucketError } = await ownedBucket(supabase, userId, bucketKey);
+  const ownerIds = await listCloudDeskOwnerIds(supabase, userId);
+  const { data: bucket, error: bucketError } = await ownedBucket(supabase, ownerIds, bucketKey);
   if (bucketError) return err('PERSIST_FAILED', 'The bucket could not be read.', { status: 503 });
   if (!bucket) return err('NOT_FOUND', 'Bucket not found.', { status: 404 });
+  const bucketTenant = String(bucket.tenant_id || userId);
+  if (!(await callerMayOperateCloudOwner(supabase, userId, bucketTenant))) {
+    return err('FORBIDDEN', 'Operator seat required to upload to this bucket.', { status: 403 });
+  }
   if (String(bucket.status || 'active') === 'suspended') {
     return err('FORBIDDEN', 'This bucket is suspended.', { status: 403 });
   }
@@ -184,7 +196,7 @@ async function handleUpload(
   const contentType = file.type || 'application/octet-stream';
   const stored = await putStoredObject({
     supabase,
-    tenantId: userId,
+    tenantId: bucketTenant,
     bucketName: bucket.name,
     objectKey,
     body,
@@ -196,7 +208,7 @@ async function handleUpload(
   const { error: upsertError } = await supabase.from('cloud_storage_objects').upsert(
     {
       bucket_id: bucket.id,
-      tenant_id: userId,
+      tenant_id: bucketTenant,
       object_key: objectKey,
       size_bytes: body.length,
       content_type: contentType,
@@ -209,14 +221,14 @@ async function handleUpload(
   if (upsertError) {
     await removeStoredObject({
       supabase,
-      tenantId: userId,
+      tenantId: bucketTenant,
       bucketName: bucket.name,
       objectKey,
     });
     return err('PERSIST_FAILED', 'The object metadata was not saved.', { status: 503 });
   }
 
-  const counts = await refreshBucketTotals(supabase, bucket.id, userId);
+  const counts = await refreshBucketTotals(supabase, bucket.id, bucketTenant);
   return ok({
     object: {
       key: objectKey,
@@ -233,6 +245,7 @@ export async function GET(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to view object storage.', { status: 401 });
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
 
     const { searchParams } = new URL(req.url);
     const bucketKey = searchParams.get('bucket') || searchParams.get('name') || searchParams.get('id');
@@ -244,22 +257,23 @@ export async function GET(req: NextRequest) {
     if (bucketKey && downloadKey) {
       const objectKey = sanitizeObjectKey(downloadKey);
       if (!objectKey) return err('BAD_REQUEST', 'Invalid object key.', { status: 400 });
-      const { data: bucket, error } = await ownedBucket(supabase, user.id, bucketKey);
+      const { data: bucket, error } = await ownedBucket(supabase, ownerIds, bucketKey);
       if (error) return err('PERSIST_FAILED', 'The bucket could not be read.', { status: 503 });
       if (!bucket) return err('NOT_FOUND', 'Bucket not found.', { status: 404 });
+      const bucketTenant = String(bucket.tenant_id || user.id);
 
       const { data: meta } = await supabase
         .from('cloud_storage_objects')
         .select('object_key, content_type')
         .eq('bucket_id', bucket.id)
-        .eq('tenant_id', user.id)
+        .eq('tenant_id', bucketTenant)
         .eq('object_key', objectKey)
         .maybeSingle();
       if (!meta) return err('NOT_FOUND', 'Object not found.', { status: 404 });
 
       const stored = await getStoredObject({
         supabase,
-        tenantId: user.id,
+        tenantId: bucketTenant,
         bucketName: bucket.name,
         objectKey,
       });
@@ -278,7 +292,7 @@ export async function GET(req: NextRequest) {
     const { data: dbBuckets, error } = await supabase
       .from('cloud_storage_buckets')
       .select('*')
-      .eq('tenant_id', user.id)
+      .in('tenant_id', ownerIds)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Buckets could not be read.', { status: 503 });
 
@@ -298,7 +312,7 @@ export async function GET(req: NextRequest) {
         .from('cloud_storage_objects')
         .select('id, object_key, size_bytes, content_type, etag, uploaded_at')
         .eq('bucket_id', match.id)
-        .eq('tenant_id', user.id)
+        .in('tenant_id', ownerIds)
         .order('uploaded_at', { ascending: false })
         .limit(200);
       if (prefix) query = query.ilike('object_key', `${prefix}%`);
@@ -318,7 +332,7 @@ export async function GET(req: NextRequest) {
     const { data: dbKeys } = await supabase
       .from('api_keys')
       .select('id, name, key_prefix, last_used_at')
-      .eq('user_id', user.id)
+      .in('user_id', ownerIds)
       .order('created_at', { ascending: false });
 
     const credentials: StorageCredential[] = (dbKeys || []).map((k) => ({
@@ -365,7 +379,10 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const { action, bucket, name: rawName, options, intent } = body;
-    const tenantId = user.id;
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+    const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id);
+    if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+    const tenantId = created.ownerId;
 
     if (intent) {
       return err('BAD_REQUEST', 'Submit storage actions on this endpoint. Actor identity is taken from the signed-in session.', { status: 400 });
@@ -439,13 +456,17 @@ export async function POST(req: NextRequest) {
       if (!bucketKey || !objectKey) {
         return err('BAD_REQUEST', 'Bucket and object key are required.', { status: 400 });
       }
-      const { data: existing, error } = await ownedBucket(supabase, tenantId, bucketKey);
+      const { data: existing, error } = await ownedBucket(supabase, ownerIds, bucketKey);
       if (error) return err('PERSIST_FAILED', 'The bucket could not be read.', { status: 503 });
       if (!existing) return err('NOT_FOUND', 'Bucket not found.', { status: 404 });
+      const objectTenant = String(existing.tenant_id || tenantId);
+      if (!(await callerMayOperateCloudOwner(supabase, user.id, objectTenant))) {
+        return err('FORBIDDEN', 'Operator seat required to delete this object.', { status: 403 });
+      }
 
       const removed = await removeStoredObject({
         supabase,
-        tenantId,
+        tenantId: objectTenant,
         bucketName: existing.name,
         objectKey,
       });
@@ -455,11 +476,11 @@ export async function POST(req: NextRequest) {
         .from('cloud_storage_objects')
         .delete()
         .eq('bucket_id', existing.id)
-        .eq('tenant_id', tenantId)
+        .eq('tenant_id', objectTenant)
         .eq('object_key', objectKey);
       if (deleteError) return err('PERSIST_FAILED', 'The object record was not deleted.', { status: 503 });
 
-      const counts = await refreshBucketTotals(supabase, existing.id, tenantId);
+      const counts = await refreshBucketTotals(supabase, existing.id, objectTenant);
       return ok({ message: `Deleted ${objectKey}.`, bucket: mapBucket(existing, counts) });
     }
 
@@ -467,8 +488,12 @@ export async function POST(req: NextRequest) {
       const name = bucket?.name || rawName || body.name || body.id;
       if (!name) return err('BAD_REQUEST', 'Bucket name is required for deletion.', { status: 400 });
 
-      const { data: existingBucket } = await ownedBucket(supabase, tenantId, String(name));
+      const { data: existingBucket } = await ownedBucket(supabase, ownerIds, String(name));
       if (!existingBucket) return err('NOT_FOUND', 'Bucket not found.', { status: 404 });
+      const bucketTenant = String(existingBucket.tenant_id || tenantId);
+      if (!(await callerMayOperateCloudOwner(supabase, user.id, bucketTenant))) {
+        return err('FORBIDDEN', 'Operator seat required to delete this bucket.', { status: 403 });
+      }
 
       const counts = await liveCounts(supabase, existingBucket.id);
       if (counts.objects > 0 && !body.force) {
@@ -485,27 +510,27 @@ export async function POST(req: NextRequest) {
         .from('cloud_storage_objects')
         .select('object_key')
         .eq('bucket_id', existingBucket.id)
-        .eq('tenant_id', tenantId);
+        .eq('tenant_id', bucketTenant);
       for (const row of objectRows || []) {
         await removeStoredObject({
           supabase,
-          tenantId,
+          tenantId: bucketTenant,
           bucketName: existingBucket.name,
           objectKey: row.object_key,
         });
       }
       try {
-        await removeAdapterBucket(tenantId, existingBucket.name);
+        await removeAdapterBucket(bucketTenant, existingBucket.name);
       } catch {
         /* inventory delete still proceeds */
       }
 
-      await supabase.from('cloud_storage_objects').delete().eq('bucket_id', existingBucket.id).eq('tenant_id', tenantId);
+      await supabase.from('cloud_storage_objects').delete().eq('bucket_id', existingBucket.id).eq('tenant_id', bucketTenant);
       const { error: deleteError } = await supabase
         .from('cloud_storage_buckets')
         .delete()
         .eq('id', existingBucket.id)
-        .eq('tenant_id', tenantId);
+        .eq('tenant_id', bucketTenant);
       if (deleteError) return err('PERSIST_FAILED', 'The bucket was not deleted.', { status: 503 });
       return ok({ message: `Bucket ${existingBucket.name} deleted.`, gateway: gatewayResult });
     }

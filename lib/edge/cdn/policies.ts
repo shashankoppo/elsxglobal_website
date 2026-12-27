@@ -73,25 +73,23 @@ export async function createCdnPolicy(client: SupabaseClient, input: CdnPolicyIn
   return data;
 }
 
-export async function listCdnPolicies(client: SupabaseClient, userId: string) {
-  const { data, error } = await client
-    .from('edge_cdn_policies')
-    .select(POLICY_SELECT)
-    .eq('user_id', userId)
+export async function listCdnPolicies(client: SupabaseClient, userId: string, ownerIds?: string[]) {
+  const ids = ownerIds && ownerIds.length ? ownerIds : [userId];
+  let query = client.from('edge_cdn_policies').select(POLICY_SELECT);
+  query = ids.length === 1 ? query.eq('user_id', ids[0]) : query.in('user_id', ids);
+  const { data, error } = await query
     .order('created_at', { ascending: false })
     .limit(MAX_POLICY_ROWS);
   if (error) throw new CdnPolicyError('PERSIST_FAILED', 'CDN policies could not be read.');
   return data || [];
 }
 
-export async function getCdnPolicy(client: SupabaseClient, userId: string, policyId: string) {
+export async function getCdnPolicy(client: SupabaseClient, userId: string, policyId: string, ownerIds?: string[]) {
   if (!isUuid(policyId)) return null;
-  const { data, error } = await client
-    .from('edge_cdn_policies')
-    .select(POLICY_SELECT)
-    .eq('user_id', userId)
-    .eq('id', policyId)
-    .maybeSingle();
+  const ids = ownerIds && ownerIds.length ? ownerIds : [userId];
+  let query = client.from('edge_cdn_policies').select(POLICY_SELECT).eq('id', policyId);
+  query = ids.length === 1 ? query.eq('user_id', ids[0]) : query.in('user_id', ids);
+  const { data, error } = await query.maybeSingle();
   if (error) throw new CdnPolicyError('PERSIST_FAILED', 'The CDN policy could not be read.');
   return data;
 }

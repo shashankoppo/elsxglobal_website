@@ -3,6 +3,7 @@ export {
   listVdrRooms,
   addVdrDocument,
   mintVdrShareLink,
+  setVdrRoomStatus,
   listVdrDocuments,
   redeemVdrShareToken,
   loadVdrShareDocument,

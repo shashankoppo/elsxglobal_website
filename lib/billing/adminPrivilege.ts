@@ -210,6 +210,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'retry-failed-payment': 'admin.invoices.write',
   'clear-reseller-brand': 'admin.plans.write',
   'list-vdr-rooms': 'admin.read',
+  'update-vdr-room-status': 'admin.invoices.write',
   'list-organizations': 'admin.users.read',
   'create-organization': 'admin.users.write',
   'invite-org-member': 'admin.users.write',

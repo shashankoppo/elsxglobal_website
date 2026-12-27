@@ -3027,6 +3027,25 @@ export async function POST(request: Request) {
       return NextResponse.json({ rooms: data || [] });
     }
 
+    if (action === 'update-vdr-room-status') {
+      const { setVdrRoomStatus } = await import('@/lib/modules/vdr');
+      const roomId = String(payload.roomId || payload.id || '').trim();
+      const status = String(payload.status || '').trim();
+      if (!roomId || !status) {
+        return NextResponse.json({ error: 'roomId and status required' }, { status: 400 });
+      }
+      try {
+        const room = await setVdrRoomStatus(supabaseAdmin, { roomId, staff: true, status });
+        await logActivity('vdr_room_status', `VaultVDR room ${roomId} → ${status}`, { roomId, status });
+        return NextResponse.json({ ok: true, room });
+      } catch (e) {
+        return NextResponse.json(
+          { error: e instanceof Error ? e.message : 'Unable to update VaultVDR room' },
+          { status: 400 }
+        );
+      }
+    }
+
     if (action === 'create-deal-room') {
       const { createDealRoom } = await import('@/lib/deal-room');
       const title = String(payload.title || '').trim();

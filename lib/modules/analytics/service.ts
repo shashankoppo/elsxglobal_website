@@ -65,6 +65,58 @@ export async function listAnalyticsSites(
   return (data || []) as AnalyticsSite[];
 }
 
+export async function updateAnalyticsSite(
+  admin: SupabaseClient,
+  opts: { siteId: string; userId: string; staff?: boolean; name?: string; domain?: string | null; isActive?: boolean }
+): Promise<AnalyticsSite> {
+  const { data: existing } = await admin
+    .from('analytics_sites')
+    .select('id, user_id, org_id, reseller_id, name, domain, write_key_prefix, is_active, created_at')
+    .eq('id', opts.siteId)
+    .maybeSingle();
+  if (!existing) throw new DomainError('not_found', 'Analytics site not found', 404);
+  if (!opts.staff && existing.user_id !== opts.userId) {
+    throw new DomainError('forbidden', 'Not your analytics site', 403);
+  }
+  const patch: Record<string, unknown> = {};
+  if (opts.name != null) {
+    const name = opts.name.trim();
+    if (name.length < 2 || name.length > 80) throw new DomainError('validation', 'Site name must be 2–80 characters');
+    patch.name = name;
+  }
+  if (opts.domain !== undefined) {
+    const domain = String(opts.domain || '').trim();
+    patch.domain = domain || null;
+  }
+  if (opts.isActive != null) patch.is_active = Boolean(opts.isActive);
+  if (!Object.keys(patch).length) throw new DomainError('validation', 'No updatable fields provided');
+  const { data, error } = await admin
+    .from('analytics_sites')
+    .update(patch)
+    .eq('id', opts.siteId)
+    .select('id, user_id, org_id, reseller_id, name, domain, write_key_prefix, is_active, created_at')
+    .single();
+  if (error || !data) throw new DomainError('validation', 'Could not update analytics site', 503);
+  return data as AnalyticsSite;
+}
+
+export async function deleteAnalyticsSite(
+  admin: SupabaseClient,
+  opts: { siteId: string; userId: string; staff?: boolean }
+): Promise<void> {
+  const { data: existing } = await admin
+    .from('analytics_sites')
+    .select('id, user_id')
+    .eq('id', opts.siteId)
+    .maybeSingle();
+  if (!existing) throw new DomainError('not_found', 'Analytics site not found', 404);
+  if (!opts.staff && existing.user_id !== opts.userId) {
+    throw new DomainError('forbidden', 'Not your analytics site', 403);
+  }
+  const { error } = await admin.from('analytics_sites').delete().eq('id', opts.siteId);
+  if (error) throw new DomainError('validation', 'Could not delete analytics site', 503);
+}
+
 export async function resolveSiteByWriteKey(
   admin: SupabaseClient,
   writeKey: string

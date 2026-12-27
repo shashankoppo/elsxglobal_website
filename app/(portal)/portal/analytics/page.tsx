@@ -5,7 +5,7 @@ import { ProductConsole } from '@/components/console/ProductConsole';
 import { ConsoleBtn, ConsoleEmpty } from '@/components/console/ConsoleKit';
 import { useAccountLicense } from '@/components/console/useAccountLicense';
 
-type Site = { id: string; name: string; domain: string | null; write_key_prefix: string };
+type Site = { id: string; name: string; domain: string | null; write_key_prefix: string; is_active?: boolean };
 type Summary = { eventCount: number; pageviews: number; uniqueVisitors: number; sinceHours: number };
 
 export default function PortalAnalyticsPage() {
@@ -13,6 +13,8 @@ export default function PortalAnalyticsPage() {
   const [selected, setSelected] = useState('');
   const [summary, setSummary] = useState<Summary | null>(null);
   const [writeKeyOnce, setWriteKeyOnce] = useState('');
+  const [rename, setRename] = useState('');
+  const [msg, setMsg] = useState('');
   const license = useAccountLicense('analytics');
 
   const load = useCallback(async () => {
@@ -57,6 +59,38 @@ export default function PortalAnalyticsPage() {
     }
   }
 
+  const selectedSite = sites.find((site) => site.id === selected) || null;
+
+  async function patchSite(patch: Record<string, unknown>) {
+    if (!selected) return;
+    setMsg('');
+    const res = await fetch('/api/v1/analytics/sites', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: selected, ...patch }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setMsg(json.error?.message || json.error || 'Could not update the site');
+      return;
+    }
+    await load();
+  }
+
+  async function deleteSite() {
+    if (!selected) return;
+    setMsg('');
+    const res = await fetch(`/api/v1/analytics/sites?id=${encodeURIComponent(selected)}`, { method: 'DELETE' });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setMsg(json.error?.message || json.error || 'Could not delete the site');
+      return;
+    }
+    setSelected('');
+    setSummary(null);
+    await load();
+  }
+
   return (
     <ProductConsole
       deskId="analytics"
@@ -75,6 +109,7 @@ export default function PortalAnalyticsPage() {
           New site
         </ConsoleBtn>
       </form>
+      {msg ? <p className="text-sm text-bad">{msg}</p> : null}
       {writeKeyOnce ? (
         <div className="space-y-2 rounded border border-hairline bg-muted/20 p-3">
           <p className="break-all font-mono text-xs">Write key (save once): {writeKeyOnce}</p>
@@ -96,16 +131,40 @@ export default function PortalAnalyticsPage() {
                 >
                   <p className="font-medium">{site.name}</p>
                   <p className="font-mono text-[11px] text-text-muted-v4">
-                    {site.domain || '—'} · {site.write_key_prefix}…
+                    {site.domain || '—'} · {site.write_key_prefix}… {site.is_active === false ? '· disabled' : ''}
                   </p>
                 </button>
               </li>
             ))}
           </ul>
-          <div className="rounded border border-hairline p-4 text-sm text-text-muted-v4">
+          <div className="space-y-3 rounded border border-hairline p-4 text-sm text-text-muted-v4">
             {summary
               ? `Last ${summary.sinceHours}h · ${summary.eventCount} events · ${summary.pageviews} pageviews · ${summary.uniqueVisitors} visitors`
               : 'Select a site to load stored counts.'}
+            {selectedSite ? (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    value={rename}
+                    onChange={(e) => setRename(e.target.value)}
+                    placeholder={selectedSite.name}
+                    className="rounded border border-hairline bg-background px-3 py-2 text-sm"
+                  />
+                  <ConsoleBtn type="button" onClick={() => void patchSite({ name: rename || selectedSite.name })}>
+                    Rename
+                  </ConsoleBtn>
+                  <ConsoleBtn
+                    type="button"
+                    onClick={() => void patchSite({ is_active: selectedSite.is_active === false })}
+                  >
+                    {selectedSite.is_active === false ? 'Enable' : 'Disable'}
+                  </ConsoleBtn>
+                  <ConsoleBtn type="button" onClick={() => void deleteSite()}>
+                    Delete
+                  </ConsoleBtn>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

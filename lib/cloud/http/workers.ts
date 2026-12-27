@@ -7,6 +7,11 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import {
+  callerMayOperateCloudOwner,
+  listCloudDeskOwnerIds,
+  resolveCloudCreateOwnerId,
+} from '@/lib/portal/cloudDeskAccess';
+import {
   MAX_LOG_LINES,
   backendCopy,
   inventoryStatus,
@@ -51,6 +56,7 @@ export interface Worker {
 
 type WorkerRow = {
   id: string;
+  tenant_id?: string | null;
   name: string;
   route_pattern?: string | null;
   script_code?: string | null;
@@ -69,7 +75,7 @@ type GatewayOptions = {
 };
 
 const WORKER_SELECT =
-  'id, name, route_pattern, script_code, runtime, memory_limit_mb, cpu_limit_ms, status, created_at, updated_at';
+  'id, tenant_id, name, route_pattern, script_code, runtime, memory_limit_mb, cpu_limit_ms, status, created_at, updated_at';
 
 async function sessionUser(req?: NextRequest) {
   const supabase = createServerClient();
@@ -108,10 +114,11 @@ function mapWorker(row: WorkerRow, probe: RuntimeProbe, includeScript: boolean):
 
 async function ownedWorker(
   supabase: ReturnType<typeof createServerClient>,
-  userId: string,
+  userIds: string | string[],
   key: string,
 ) {
-  let query = supabase.from('cloud_workers').select(WORKER_SELECT).eq('tenant_id', userId);
+  const ids = Array.isArray(userIds) ? userIds : [userIds];
+  let query = supabase.from('cloud_workers').select(WORKER_SELECT).in('tenant_id', ids);
   query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
   const { data, error } = await query.maybeSingle();
   return { data: (data as WorkerRow | null) || null, error };
@@ -186,6 +193,7 @@ export async function GET(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to view workers.', { status: 401 });
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
 
     const { searchParams } = new URL(req.url);
     const workerKey = searchParams.get('id') || searchParams.get('worker') || searchParams.get('name') || searchParams.get('workerId');
@@ -196,12 +204,12 @@ export async function GET(req: NextRequest) {
     if (logsOnly) {
       let workerIds: string[] = [];
       if (workerKey) {
-        const { data, error } = await ownedWorker(supabase, user.id, workerKey);
+        const { data, error } = await ownedWorker(supabase, ownerIds, workerKey);
         if (error) return err('PERSIST_FAILED', 'Worker logs could not be read.', { status: 503 });
         if (!data) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
         workerIds = [data.id];
       } else {
-        const { data, error } = await supabase.from('cloud_workers').select('id').eq('tenant_id', user.id);
+        const { data, error } = await supabase.from('cloud_workers').select('id').in('tenant_id', ownerIds);
         if (error) return err('PERSIST_FAILED', 'Worker logs could not be read.', { status: 503 });
         workerIds = (data || []).map((row) => row.id);
       }
@@ -215,7 +223,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (workerKey) {
-      const { data, error } = await ownedWorker(supabase, user.id, workerKey);
+      const { data, error } = await ownedWorker(supabase, ownerIds, workerKey);
       if (error) return err('PERSIST_FAILED', 'The worker could not be read.', { status: 503 });
       if (!data) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
       const logs = await ownedLogs(supabase, [data.id]);
@@ -231,7 +239,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await supabase
       .from('cloud_workers')
       .select(WORKER_SELECT)
-      .eq('tenant_id', user.id)
+      .in('tenant_id', ownerIds)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Workers could not be loaded.', { status: 503 });
 
@@ -276,6 +284,10 @@ export async function POST(req: NextRequest) {
     if (blocked) return blocked;
 
     const options = (body.options || {}) as GatewayOptions;
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+    const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
+    if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+    const tenantId = created.ownerId;
     const probe = await probeWorkerd();
     const backend = backendCopy(probe);
     const nested = body.worker && typeof body.worker === 'object' ? (body.worker as Record<string, unknown>) : {};
@@ -297,9 +309,12 @@ export async function POST(req: NextRequest) {
       const { data: existing } = await supabase
         .from('cloud_workers')
         .select(WORKER_SELECT)
-        .eq('tenant_id', user.id)
+        .in('tenant_id', ownerIds)
         .eq('name', name)
         .maybeSingle();
+      if (existing && !(await callerMayOperateCloudOwner(supabase, user.id, String(existing.tenant_id || user.id)))) {
+        return err('FORBIDDEN', 'Operator seat required to change this worker.', { status: 403 });
+      }
 
       if (action === 'create_worker' && existing) {
         return err('CONFLICT', 'That worker name is already on this account.', { status: 409 });
@@ -327,7 +342,7 @@ export async function POST(req: NextRequest) {
             updated_at: now,
           })
           .eq('id', existing.id)
-          .eq('tenant_id', user.id)
+          .eq('tenant_id', String(existing.tenant_id || tenantId))
           .select(WORKER_SELECT)
           .single();
         if (updateError || !updated) return err('PERSIST_FAILED', persistMessage(updateError?.code), { status: 503 });
@@ -344,7 +359,7 @@ export async function POST(req: NextRequest) {
       const { data: inserted, error: insertError } = await supabase
         .from('cloud_workers')
         .insert({
-          tenant_id: user.id,
+          tenant_id: tenantId,
           name,
           route_pattern: route,
           script_code: script,
@@ -372,9 +387,12 @@ export async function POST(req: NextRequest) {
     if (action === 'suspend_worker' || action === 'resume_worker') {
       const key = String(nested.id || nested.name || body.id || body.name || '');
       if (!key) return err('BAD_REQUEST', 'Worker id or name is required.', { status: 400 });
-      const { data: existing, error: readError } = await ownedWorker(supabase, user.id, key);
+      const { data: existing, error: readError } = await ownedWorker(supabase, ownerIds, key);
       if (readError) return err('PERSIST_FAILED', 'The worker could not be read.', { status: 503 });
       if (!existing) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
+      if (!(await callerMayOperateCloudOwner(supabase, user.id, String(existing.tenant_id || user.id)))) {
+        return err('FORBIDDEN', 'Operator seat required to change this worker.', { status: 403 });
+      }
 
       const verb = action === 'resume_worker' ? 'resume_worker' : 'suspend_worker';
       const gate = await gatewayOrContinue(
@@ -391,7 +409,7 @@ export async function POST(req: NextRequest) {
         .from('cloud_workers')
         .update({ status: nextStatus, updated_at: new Date().toISOString() })
         .eq('id', existing.id)
-        .eq('tenant_id', user.id)
+        .eq('tenant_id', String(existing.tenant_id || user.id))
         .select(WORKER_SELECT)
         .single();
       if (updateError || !updated) return err('PERSIST_FAILED', 'The worker status was not saved.', { status: 503 });
@@ -410,9 +428,12 @@ export async function POST(req: NextRequest) {
     if (action === 'delete_worker') {
       const key = String(nested.id || nested.name || body.id || body.name || '');
       if (!key) return err('BAD_REQUEST', 'Worker id or name is required.', { status: 400 });
-      const { data: existing, error: readError } = await ownedWorker(supabase, user.id, key);
+      const { data: existing, error: readError } = await ownedWorker(supabase, ownerIds, key);
       if (readError) return err('PERSIST_FAILED', 'The worker could not be read.', { status: 503 });
       if (!existing) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
+      if (!(await callerMayOperateCloudOwner(supabase, user.id, String(existing.tenant_id || user.id)))) {
+        return err('FORBIDDEN', 'Operator seat required to delete this worker.', { status: 403 });
+      }
 
       const gate = await gatewayOrContinue(
         user.id,
@@ -427,7 +448,7 @@ export async function POST(req: NextRequest) {
         .from('cloud_workers')
         .delete()
         .eq('id', existing.id)
-        .eq('tenant_id', user.id);
+        .eq('tenant_id', String(existing.tenant_id || user.id));
       if (deleteError) return err('PERSIST_FAILED', 'The worker record was not deleted.', { status: 503 });
       return ok({
         status: 'executed',
@@ -452,9 +473,13 @@ export async function DELETE(req: NextRequest) {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to delete a worker.', { status: 401 });
 
-    const { data: existing, error: readError } = await ownedWorker(supabase, user.id, key);
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+    const { data: existing, error: readError } = await ownedWorker(supabase, ownerIds, key);
     if (readError) return err('PERSIST_FAILED', 'The worker could not be read.', { status: 503 });
     if (!existing) return err('NOT_FOUND', 'Worker not found.', { status: 404 });
+    if (!(await callerMayOperateCloudOwner(supabase, user.id, String(existing.tenant_id || user.id)))) {
+      return err('FORBIDDEN', 'Operator seat required to delete this worker.', { status: 403 });
+    }
 
     const options = (body.options || {}) as GatewayOptions;
     const gate = await gatewayOrContinue(
@@ -470,7 +495,7 @@ export async function DELETE(req: NextRequest) {
       .from('cloud_workers')
       .delete()
       .eq('id', existing.id)
-      .eq('tenant_id', user.id);
+      .eq('tenant_id', String(existing.tenant_id || user.id));
     if (deleteError) return err('PERSIST_FAILED', 'The worker record was not deleted.', { status: 503 });
     return ok({ status: 'executed', message: 'Worker inventory deleted.', gateway: gate.result });
   } catch {

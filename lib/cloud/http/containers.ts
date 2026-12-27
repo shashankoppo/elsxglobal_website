@@ -7,6 +7,11 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import {
+  callerMayOperateCloudOwner,
+  listCloudDeskOwnerIds,
+  resolveCloudCreateOwnerId,
+} from '@/lib/portal/cloudDeskAccess';
+import {
   MAX_WORKLOAD_ROWS,
   ORCHESTRATOR_ABSENT,
   WORKLOAD_TABLE,
@@ -64,6 +69,7 @@ export interface ContainerNamespace {
 
 type NamespaceRow = {
   id: string;
+  user_id?: string | null;
   name?: string | null;
   namespace?: string | null;
   display_name?: string | null;
@@ -87,8 +93,8 @@ type GatewayOptions = {
   intentId?: string;
 };
 
-const NS_SELECT = 'id, name, namespace, display_name, plan, status, created_at';
-const WL_SELECT = 'id, name, image, requested_replicas, container_port, created_at';
+const NS_SELECT = 'id, user_id, name, namespace, display_name, plan, status, created_at';
+const WL_SELECT = 'id, user_id, name, image, requested_replicas, container_port, created_at';
 
 async function sessionUser(req?: NextRequest) {
   const supabase = createServerClient();
@@ -144,14 +150,15 @@ function mapWorkload(row: WorkloadDbRow, probe: OrchestratorProbe): ContainerWor
 
 async function ownedNamespace(
   supabase: ReturnType<typeof createServerClient>,
-  userId: string,
+  userIds: string | string[],
   key: string,
 ) {
+  const ids = Array.isArray(userIds) ? userIds : [userIds];
   if (isUuid(key)) {
     const { data, error } = await supabase
       .from('cloud_containers')
       .select(NS_SELECT)
-      .eq('user_id', userId)
+      .in('user_id', ids)
       .eq('id', key)
       .maybeSingle();
     return { data: (data as NamespaceRow | null) || null, error };
@@ -161,14 +168,14 @@ async function ownedNamespace(
   const { data, error } = await supabase
     .from('cloud_containers')
     .select(NS_SELECT)
-    .eq('user_id', userId)
+    .in('user_id', ids)
     .eq('namespace', slug)
     .maybeSingle();
   if (data || error) return { data: (data as NamespaceRow | null) || null, error };
   const named = await supabase
     .from('cloud_containers')
     .select(NS_SELECT)
-    .eq('user_id', userId)
+    .in('user_id', ids)
     .eq('name', slug)
     .maybeSingle();
   return { data: (named.data as NamespaceRow | null) || null, error: named.error };
@@ -176,13 +183,14 @@ async function ownedNamespace(
 
 async function loadWorkloads(
   supabase: ReturnType<typeof createServerClient>,
-  userId: string,
+  userIds: string | string[],
   namespaceId: string,
 ): Promise<{ tableAvailable: boolean; rows: WorkloadDbRow[] }> {
+  const ids = Array.isArray(userIds) ? userIds : [userIds];
   const { data, error } = await supabase
     .from(WORKLOAD_TABLE)
     .select(WL_SELECT)
-    .eq('user_id', userId)
+    .in('user_id', ids)
     .eq('namespace_id', namespaceId)
     .order('created_at', { ascending: false })
     .limit(MAX_WORKLOAD_ROWS);
@@ -265,6 +273,7 @@ export async function GET(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to read container namespaces.', { status: 401 });
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
 
     const probe = await probeOrchestrator();
     const { searchParams } = new URL(req.url);
@@ -275,7 +284,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await supabase
       .from('cloud_containers')
       .select(NS_SELECT)
-      .eq('user_id', user.id)
+      .in('user_id', ownerIds)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Namespaces could not be read.', { status: 503 });
 
@@ -295,7 +304,7 @@ export async function GET(req: NextRequest) {
         (row) => row.id === namespaceKey || row.namespace === namespaceKey || row.name === namespaceKey,
       );
       if (!match) return err('NOT_FOUND', 'Namespace not found.', { status: 404 });
-      const workloads = await loadWorkloads(supabase, user.id, match.id);
+      const workloads = await loadWorkloads(supabase, ownerIds, match.id);
       return ok({
         ...payload,
         namespace: mapNamespace(match, probe),
@@ -326,7 +335,10 @@ export async function POST(req: NextRequest) {
     if (body.intent) {
       return err('BAD_REQUEST', 'Submit container actions on this endpoint. Actor identity is taken from the signed-in session.', { status: 400 });
     }
-    const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+    const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
+    if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+    const tenantId = created.ownerId;
 
     if (
       action === 'scale' ||
@@ -356,7 +368,7 @@ export async function POST(req: NextRequest) {
       const plan = resolveContainersPlan(body.plan || body.planId);
       if (!plan) return err('BAD_REQUEST', 'Choose a containers starter or pro plan.', { status: 400 });
 
-      const { data: existing } = await ownedNamespace(supabase, user.id, slug);
+      const { data: existing } = await ownedNamespace(supabase, tenantId, slug);
       if (existing) return err('CONFLICT', 'That namespace name is already on this account.', { status: 409 });
 
       const gateway = await gatewayOrContinue(
@@ -372,7 +384,7 @@ export async function POST(req: NextRequest) {
       const { data: inserted, error: insertError } = await supabase
         .from('cloud_containers')
         .insert({
-          user_id: user.id,
+          user_id: tenantId,
           tenant_id: tenantId,
           namespace: slug,
           name: slug,
@@ -405,9 +417,12 @@ export async function POST(req: NextRequest) {
 
       const namespaceKey = String(body.namespaceId || body.id || body.namespace || '');
       if (!namespaceKey) return err('BAD_REQUEST', 'Namespace ID is required.', { status: 400 });
-      const { data: namespace, error: nsError } = await ownedNamespace(supabase, user.id, namespaceKey);
+      const { data: namespace, error: nsError } = await ownedNamespace(supabase, ownerIds, namespaceKey);
       if (nsError) return err('PERSIST_FAILED', 'The namespace could not be read.', { status: 503 });
       if (!namespace) return err('NOT_FOUND', 'Namespace not found.', { status: 404 });
+      if (!(await callerMayOperateCloudOwner(supabase, user.id, String((namespace as { user_id?: string }).user_id || user.id)))) {
+        return err('FORBIDDEN', 'Operator seat required to add a workload.', { status: 403 });
+      }
 
       const name = sanitizeWorkloadName(body.workloadName || body.name);
       if (!name) {
@@ -439,7 +454,7 @@ export async function POST(req: NextRequest) {
       const { data: inserted, error: insertError } = await supabase
         .from(WORKLOAD_TABLE)
         .insert({
-          user_id: user.id,
+          user_id: String((namespace as { user_id?: string }).user_id || user.id),
           namespace_id: namespace.id,
           name,
           image,
@@ -469,12 +484,15 @@ export async function POST(req: NextRequest) {
       if (!id || !isUuid(id)) return err('BAD_REQUEST', 'Workload ID is required for deletion.', { status: 400 });
       const { data: existing, error: readError } = await supabase
         .from(WORKLOAD_TABLE)
-        .select('id, namespace_id')
-        .eq('user_id', user.id)
+        .select('id, user_id, namespace_id')
+        .in('user_id', ownerIds)
         .eq('id', id)
         .maybeSingle();
       if (readError) return err('PERSIST_FAILED', 'The workload could not be read.', { status: 503 });
       if (!existing) return err('NOT_FOUND', 'Workload not found.', { status: 404 });
+      if (!(await callerMayOperateCloudOwner(supabase, user.id, String(existing.user_id || user.id)))) {
+        return err('FORBIDDEN', 'Operator seat required to delete this workload.', { status: 403 });
+      }
 
       const gateway = await gatewayOrContinue(
         user.id,
@@ -486,7 +504,7 @@ export async function POST(req: NextRequest) {
       );
       if ('pending' in gateway && gateway.pending) return gateway.pending;
 
-      const { error } = await supabase.from(WORKLOAD_TABLE).delete().eq('id', existing.id).eq('user_id', user.id);
+      const { error } = await supabase.from(WORKLOAD_TABLE).delete().eq('id', existing.id).eq('user_id', String(existing.user_id || user.id));
       if (error) return err('PERSIST_FAILED', 'The workload record was not deleted.', { status: 503 });
       return ok({
         status: 'executed',
@@ -498,9 +516,12 @@ export async function POST(req: NextRequest) {
     if (action === 'delete' || action === 'delete_namespace') {
       const id = String(body.namespaceId || body.id || body.name || body.namespace || '');
       if (!id) return err('BAD_REQUEST', 'Namespace ID is required for deletion.', { status: 400 });
-      const { data: existing, error: readError } = await ownedNamespace(supabase, user.id, id);
+      const { data: existing, error: readError } = await ownedNamespace(supabase, ownerIds, id);
       if (readError) return err('PERSIST_FAILED', 'The namespace could not be read.', { status: 503 });
       if (!existing) return err('NOT_FOUND', 'Namespace not found.', { status: 404 });
+      if (!(await callerMayOperateCloudOwner(supabase, user.id, String((existing as { user_id?: string }).user_id || user.id)))) {
+        return err('FORBIDDEN', 'Operator seat required to delete this namespace.', { status: 403 });
+      }
 
       const gateway = await gatewayOrContinue(
         user.id,
@@ -512,7 +533,7 @@ export async function POST(req: NextRequest) {
       );
       if ('pending' in gateway && gateway.pending) return gateway.pending;
 
-      const { error } = await supabase.from('cloud_containers').delete().eq('id', existing.id).eq('user_id', user.id);
+      const { error } = await supabase.from('cloud_containers').delete().eq('id', existing.id).eq('user_id', String((existing as { user_id?: string }).user_id || user.id));
       if (error) return err('PERSIST_FAILED', 'The namespace record was not deleted.', { status: 503 });
       return ok({
         status: 'executed',

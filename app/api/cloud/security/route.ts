@@ -5,6 +5,11 @@ import { createServerClient } from '@/lib/supabase/server';
 import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
+import {
+  listCloudDeskOwnerIds,
+  refuseUnlessCloudOperator,
+  resolveCloudCreateOwnerId,
+} from '@/lib/portal/cloudDeskAccess';
 
 export interface FirewallRule {
   id: string;
@@ -55,9 +60,10 @@ export async function GET() {
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     if (!user) return err('UNAUTHORIZED', 'Sign in to read firewall rules', { status: 401 });
 
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
     const [{ data: rules }, { data: attacks }] = await Promise.all([
-      supabase.from('cloud_security_rules').select('*').eq('tenant_id', user.id).order('created_at', { ascending: false }),
-      supabase.from('cloud_attack_events').select('*').eq('tenant_id', user.id).order('timestamp', { ascending: false }).limit(50),
+      supabase.from('cloud_security_rules').select('*').in('tenant_id', ownerIds).order('created_at', { ascending: false }),
+      supabase.from('cloud_attack_events').select('*').in('tenant_id', ownerIds).order('timestamp', { ascending: false }).limit(50),
     ]);
     const firewallRules = (rules || []).map(mapRule);
     return ok({
@@ -70,9 +76,8 @@ export async function GET() {
       firewallRules,
       user: { id: user.id, email: user.email },
     });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+  } catch {
+    return err('INTERNAL_ERROR', 'Firewall rules could not be read.', { status: 500 });
   }
 }
 
@@ -85,7 +90,9 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     if (!user) return err('UNAUTHORIZED', 'Sign in to change a firewall rule.', { status: 401 });
     const actorId = user.id;
-    const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
+    const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
+    if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+    const tenantId = created.ownerId;
 
     const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
     const blocked = await blockIfUnpaidCreate(user, intent?.actionVerb || action, { category: 'waf' });
@@ -99,7 +106,7 @@ export async function POST(req: NextRequest) {
       const { data: existing } = await supabase
         .from('cloud_security_rules')
         .select('id, enabled')
-        .eq('tenant_id', user?.id || tenantId)
+        .eq('tenant_id', tenantId)
         .eq('expression', 'under_attack')
         .maybeSingle();
       const targetState = typeof enabled === 'boolean' ? enabled : !(existing?.enabled);
@@ -126,7 +133,7 @@ export async function POST(req: NextRequest) {
           await supabase.from('cloud_security_rules').update({ enabled: targetState, updated_at: new Date().toISOString() }).eq('id', existing.id);
         } else if (targetState) {
           await supabase.from('cloud_security_rules').insert({
-            tenant_id: user.id,
+            tenant_id: tenantId,
             rule_type: 'RATE_LIMIT',
             target_domain: '*',
             action: 'Block',
@@ -169,7 +176,7 @@ export async function POST(req: NextRequest) {
         const allowedTypes = ['IP_CIDR', 'COUNTRY', 'ASN', 'WAF_OWASP', 'RATE_LIMIT', 'BOT_MANAGEMENT'];
         const ruleType = allowedTypes.includes(type) ? type : 'IP_CIDR';
         const { data: inserted, error: insertError } = await supabase.from('cloud_security_rules').insert({
-          tenant_id: user.id,
+          tenant_id: tenantId,
           rule_type: ruleType,
           target_domain: '*',
           action: ruleAction,
@@ -186,10 +193,13 @@ export async function POST(req: NextRequest) {
 
     if (action === 'toggle_rule') {
       const { id } = body;
-      const { data: target } = await supabase.from('cloud_security_rules').select('id, enabled').eq('id', id).maybeSingle();
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      const { data: target } = await supabase.from('cloud_security_rules').select('id, enabled, tenant_id').eq('id', id).in('tenant_id', ownerIds).maybeSingle();
       if (!target) {
         return err('NOT_FOUND', 'Rule not found', { status: 404 });
       }
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(target.tenant_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
 
       const actionIntent: ActionIntent = {
         intentId: crypto.randomUUID(),
@@ -210,7 +220,7 @@ export async function POST(req: NextRequest) {
       const gatewayResult = await processActionIntent(actionIntent, options);
       if (gatewayResult.status === 'executed') {
         const nextEnabled = !target.enabled;
-        await supabase.from('cloud_security_rules').update({ enabled: nextEnabled, updated_at: new Date().toISOString() }).eq('id', id);
+        await supabase.from('cloud_security_rules').update({ enabled: nextEnabled, updated_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', String(target.tenant_id || user.id));
         return ok({ enabled: nextEnabled, gateway: gatewayResult });
       }
 
@@ -241,7 +251,12 @@ export async function POST(req: NextRequest) {
 
       const gatewayResult = await processActionIntent(actionIntent, options);
       if (gatewayResult.status === 'executed') {
-        await supabase.from('cloud_security_rules').delete().eq('id', id).eq('tenant_id', user.id);
+        const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+        const { data: owned } = await supabase.from('cloud_security_rules').select('id, tenant_id').eq('id', id).in('tenant_id', ownerIds).maybeSingle();
+        if (!owned) return err('NOT_FOUND', 'Firewall rule not found.', { status: 404 });
+        const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(owned.tenant_id || user.id));
+        if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+        await supabase.from('cloud_security_rules').delete().eq('id', id).eq('tenant_id', String(owned.tenant_id || user.id));
         return ok({ message: `Rule ${id} deleted.`, gateway: gatewayResult });
       }
 
@@ -249,9 +264,8 @@ export async function POST(req: NextRequest) {
     }
 
     return err('BAD_REQUEST', `Unsupported action: ${action}`, { status: 400 });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+  } catch {
+    return err('INTERNAL_ERROR', 'The firewall rule was not saved.', { status: 500 });
   }
 }
 
@@ -266,13 +280,16 @@ export async function DELETE(req: NextRequest) {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
     if (!user) return err('UNAUTHORIZED', 'Sign in to delete a firewall rule.', { status: 401 });
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
     const { data: owned } = await supabase
       .from('cloud_security_rules')
-      .select('id')
+      .select('id, tenant_id')
       .eq('id', id)
-      .eq('tenant_id', user.id)
+      .in('tenant_id', ownerIds)
       .maybeSingle();
     if (!owned) return err('NOT_FOUND', 'Firewall rule not found.', { status: 404 });
+    const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(owned.tenant_id || user.id));
+    if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
     const actorId = user.id;
     const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
 
@@ -294,13 +311,12 @@ export async function DELETE(req: NextRequest) {
 
     const gatewayResult = await processActionIntent(actionIntent);
     if (gatewayResult.status === 'executed') {
-      await supabase.from('cloud_security_rules').delete().eq('id', id).eq('tenant_id', user.id);
+      await supabase.from('cloud_security_rules').delete().eq('id', id).eq('tenant_id', String(owned.tenant_id || user.id));
       return ok({ message: `Rule ${id} deleted.`, gateway: gatewayResult });
     }
 
     return ok(gatewayResult, { status: 202 });
-  } catch (caughtErr: unknown) {
-    const errorMsg = caughtErr instanceof Error ? caughtErr.message : 'Unknown error';
-    return err('INTERNAL_ERROR', errorMsg, { status: 500 });
+  } catch {
+    return err('INTERNAL_ERROR', 'The firewall rule was not deleted.', { status: 500 });
   }
 }

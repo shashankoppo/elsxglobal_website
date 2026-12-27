@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminProductHeader } from '@/components/console/ProductConsole';
-import { ConsoleEmpty } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty } from '@/components/console/ConsoleKit';
 
 type Room = {
   id: string;
@@ -45,12 +45,29 @@ export default function AdminVdrPage() {
       ) : (
         <ul className="divide-y divide-hairline rounded border border-hairline">
           {rooms.map((room) => (
-            <li key={room.id} className="px-3 py-3">
-              <p className="text-sm font-medium">{room.title}</p>
-              <p className="text-[11px] text-text-muted-v4">
-                {room.status} · {room.watermark ? 'Watermark' : 'No watermark'} · {room.nda_required ? 'NDA' : 'Open'} · owner{' '}
-                {room.owner_user_id.slice(0, 8)}
-              </p>
+            <li key={room.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
+              <div>
+                <p className="text-sm font-medium">{room.title}</p>
+                <p className="text-[11px] text-text-muted-v4">
+                  {room.status} · {room.watermark ? 'Watermark' : 'No watermark'} · {room.nda_required ? 'NDA' : 'Open'} · owner{' '}
+                  {room.owner_user_id.slice(0, 8)}
+                </p>
+              </div>
+              <ConsoleBtn
+                type="button"
+                onClick={async () => {
+                  const next = room.status === 'closed' ? 'active' : 'closed';
+                  const res = await adminFetch('update-vdr-room-status', { id: room.id, status: next });
+                  const json = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    setMsg((json as { error?: string }).error || 'Could not update the room');
+                    return;
+                  }
+                  await load();
+                }}
+              >
+                {room.status === 'closed' ? 'Reopen' : 'Close'}
+              </ConsoleBtn>
             </li>
           ))}
         </ul>

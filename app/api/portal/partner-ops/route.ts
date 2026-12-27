@@ -189,3 +189,32 @@ export async function PATCH(request: Request) {
   }
   return NextResponse.json({ data: { item: data }, error: null });
 }
+
+export async function DELETE(request: Request) {
+  const supabase = createUserScopedClient();
+  const { data: auth, error } = await supabase.auth.getUser();
+  if (error || !auth.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const url = new URL(request.url);
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const id = String(body.id || url.searchParams.get('id') || '');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    return NextResponse.json({ error: 'Valid work-item id is required' }, { status: 400 });
+  }
+
+  const { error: delErr } = await supabase
+    .from('partner_ops_items')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', auth.user.id);
+
+  if (delErr && missingTable(delErr.message)) {
+    return NextResponse.json({ error: 'Partner operations desk is not migrated yet' }, { status: 503 });
+  }
+  if (delErr) {
+    return NextResponse.json({ error: 'Unable to delete the work item' }, { status: 503 });
+  }
+  return NextResponse.json({ data: { deleted: true, id }, error: null });
+}

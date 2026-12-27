@@ -6,6 +6,11 @@ import { assertAppEnabled } from '@/lib/apps';
 import { blockIfUnpaidCreate } from '@/lib/billing/entitlement';
 import { ok, err } from '@/lib/core/api-response';
 import {
+  listCloudDeskOwnerIds,
+  refuseUnlessCloudOperator,
+  resolveCloudCreateOwnerId,
+} from '@/lib/portal/cloudDeskAccess';
+import {
   MAX_LIST_ROWS,
   MAX_OPEN_MAPPINGS,
   ONION_SELECT,
@@ -28,11 +33,11 @@ async function sessionUser(req?: NextRequest) {
   return { supabase, user };
 }
 
-async function listRows(supabase: ReturnType<typeof createUserScopedClient>, userId: string) {
+async function listRows(supabase: ReturnType<typeof createUserScopedClient>, userIds: string[]) {
   return supabase
     .from('onion_services')
     .select(ONION_SELECT)
-    .eq('user_id', userId)
+    .in('user_id', userIds)
     .order('created_at', { ascending: false })
     .limit(MAX_LIST_ROWS);
 }
@@ -76,7 +81,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const serviceId = searchParams.get('id') || searchParams.get('serviceId');
 
-    const { data, error } = await listRows(supabase, user.id);
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+    const { data, error } = await listRows(supabase, ownerIds);
     if (error) {
       return err('ONION_INVENTORY_FAILED', 'Onion hosting inventory could not be loaded.', { status: 503 });
     }
@@ -88,7 +94,7 @@ export async function GET(req: NextRequest) {
       const { data: match, error: matchError } = await supabase
         .from('onion_services')
         .select(ONION_SELECT)
-        .eq('user_id', user.id)
+        .in('user_id', ownerIds)
         .eq('id', serviceId)
         .maybeSingle();
       if (matchError) {
@@ -141,6 +147,9 @@ export async function POST(req: NextRequest) {
     if (action === 'create' || action === 'request') {
       const unpaid = await blockIfUnpaidCreate(user, 'create', { category: 'privacy' });
       if (unpaid) return unpaid;
+      const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
+      if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+      const ownerId = created.ownerId;
 
       const name = sanitizeServiceName(body.name);
       if (!name) return err('BAD_REQUEST', 'Service label must be 2–80 characters.', { status: 400 });
@@ -150,7 +159,7 @@ export async function POST(req: NextRequest) {
         return err('BAD_REQUEST', 'Target service id must be a UUID when provided.', { status: 400 });
       }
 
-      const { data: existing, error: existingError } = await listRows(supabase, user.id);
+      const { data: existing, error: existingError } = await listRows(supabase, [ownerId]);
       if (existingError) {
         return err('ONION_INVENTORY_FAILED', 'Onion hosting inventory could not be loaded.', { status: 503 });
       }
@@ -168,7 +177,7 @@ export async function POST(req: NextRequest) {
       const { data, error: insErr } = await supabase
         .from('onion_services')
         .insert({
-          user_id: user.id,
+          user_id: ownerId,
           name,
           target_service_id: target || null,
           status: 'pending_manual',
@@ -211,16 +220,20 @@ export async function POST(req: NextRequest) {
         return err('BAD_REQUEST', 'Target service id must be a UUID when provided.', { status: 400 });
       }
 
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
       const { data: current, error: currentError } = await supabase
         .from('onion_services')
-        .select(ONION_SELECT)
-        .eq('user_id', user.id)
+        .select(`${ONION_SELECT}, user_id`)
+        .in('user_id', ownerIds)
         .eq('id', id)
         .maybeSingle();
       if (currentError) {
         return err('ONION_INVENTORY_FAILED', 'Onion hosting detail could not be loaded.', { status: 503 });
       }
       if (!current) return err('NOT_FOUND', 'Onion hosting request not found.', { status: 404 });
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String((current as { user_id?: string }).user_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+      const onionOwnerId = String((current as { user_id?: string }).user_id || user.id);
 
       const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
       if (name) updates.name = name;
@@ -234,7 +247,7 @@ export async function POST(req: NextRequest) {
       const { data, error: updErr } = await supabase
         .from('onion_services')
         .update(updates)
-        .eq('user_id', user.id)
+        .eq('user_id', onionOwnerId)
         .eq('id', id)
         .select(ONION_SELECT)
         .maybeSingle();
@@ -252,21 +265,25 @@ export async function POST(req: NextRequest) {
       const id = String(body.id || body.serviceId || '');
       if (!isUuid(id)) return err('BAD_REQUEST', 'Onion request id is required to disable.', { status: 400 });
 
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
       const { data: current, error: currentError } = await supabase
         .from('onion_services')
-        .select(ONION_SELECT)
-        .eq('user_id', user.id)
+        .select(`${ONION_SELECT}, user_id`)
+        .in('user_id', ownerIds)
         .eq('id', id)
         .maybeSingle();
       if (currentError) {
         return err('ONION_INVENTORY_FAILED', 'Onion hosting detail could not be loaded.', { status: 503 });
       }
       if (!current) return err('NOT_FOUND', 'Onion hosting request not found.', { status: 404 });
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String((current as { user_id?: string }).user_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+      const onionOwnerId = String((current as { user_id?: string }).user_id || user.id);
 
       const { data, error: updErr } = await supabase
         .from('onion_services')
         .update({ status: 'disabled', updated_at: new Date().toISOString() })
-        .eq('user_id', user.id)
+        .eq('user_id', onionOwnerId)
         .eq('id', id)
         .select(ONION_SELECT)
         .maybeSingle();

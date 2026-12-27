@@ -7,6 +7,11 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import {
+  listCloudDeskOwnerIds,
+  refuseUnlessCloudOperator,
+  resolveCloudCreateOwnerId,
+} from '@/lib/portal/cloudDeskAccess';
+import {
   CdnPolicyError,
   createCdnPolicy,
   deleteCdnPolicy,
@@ -133,9 +138,10 @@ export async function GET(req: NextRequest) {
       return fleetUnavailable('measured');
     }
 
+    const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
     let rows: Array<Record<string, unknown>>;
     try {
-      rows = (await listCdnPolicies(supabase, user.id)) as Array<Record<string, unknown>>;
+      rows = (await listCdnPolicies(supabase, user.id, ownerIds)) as Array<Record<string, unknown>>;
     } catch (error) {
       return policyError(error);
     }
@@ -143,7 +149,7 @@ export async function GET(req: NextRequest) {
 
     if (policyKey) {
       try {
-        const match = await getCdnPolicy(supabase, user.id, policyKey);
+        const match = await getCdnPolicy(supabase, user.id, policyKey, ownerIds);
         if (!match) return err('NOT_FOUND', 'CDN policy not found.', { status: 404 });
         return ok({
           ...payload,
@@ -191,6 +197,8 @@ export async function POST(req: NextRequest) {
       const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
       const blocked = await blockIfUnpaidCreate(user, 'create', { category: 'cdn' });
       if (blocked) return blocked;
+      const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
+      if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
 
       const gateway = await gatewayOrContinue(
         user.id,
@@ -203,7 +211,7 @@ export async function POST(req: NextRequest) {
 
       try {
         const policy = await createCdnPolicy(supabase, {
-          userId: user.id,
+          userId: created.ownerId,
           orgId: (user.app_metadata?.org_id as string) || null,
           name: String(body.name || ''),
           domain: (body.domain as string) || null,
@@ -225,6 +233,12 @@ export async function POST(req: NextRequest) {
     if (action === 'update' || action === 'update_policy') {
       const id = String(body.id || body.policyId || '');
       if (!id) return err('BAD_REQUEST', 'Policy ID is required for update.', { status: 400 });
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      const existing = await getCdnPolicy(supabase, user.id, id, ownerIds);
+      if (!existing) return err('NOT_FOUND', 'CDN policy not found.', { status: 404 });
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String((existing as { user_id?: string }).user_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+      const policyOwnerId = String((existing as { user_id?: string }).user_id || user.id);
 
       const gateway = await gatewayOrContinue(
         user.id,
@@ -236,7 +250,7 @@ export async function POST(req: NextRequest) {
       if ('pending' in gateway && gateway.pending) return gateway.pending;
 
       try {
-        const policy = await updateCdnPolicy(supabase, user.id, id, {
+        const policy = await updateCdnPolicy(supabase, policyOwnerId, id, {
           name: body.name,
           domain: body.domain,
           originUrl: body.origin_url !== undefined ? body.origin_url : body.originUrl,
@@ -257,6 +271,12 @@ export async function POST(req: NextRequest) {
     if (action === 'delete' || action === 'delete_policy') {
       const id = String(body.id || body.policyId || '');
       if (!id) return err('BAD_REQUEST', 'Policy ID is required for deletion.', { status: 400 });
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      const existing = await getCdnPolicy(supabase, user.id, id, ownerIds);
+      if (!existing) return err('NOT_FOUND', 'CDN policy not found.', { status: 404 });
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String((existing as { user_id?: string }).user_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+      const policyOwnerId = String((existing as { user_id?: string }).user_id || user.id);
 
       const gateway = await gatewayOrContinue(
         user.id,
@@ -268,7 +288,7 @@ export async function POST(req: NextRequest) {
       if ('pending' in gateway && gateway.pending) return gateway.pending;
 
       try {
-        await deleteCdnPolicy(supabase, user.id, id);
+        await deleteCdnPolicy(supabase, policyOwnerId, id);
         return ok({
           status: 'executed',
           message: 'CDN policy deleted. No live CDN adapter was attached.',

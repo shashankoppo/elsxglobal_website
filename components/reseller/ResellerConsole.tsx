@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { BrandChromePreview } from '@/components/portal/BrandChromePreview';
@@ -27,6 +27,7 @@ type Tab = ResellerConsoleTab;
 type Snap = ResellerConsoleSnapshot;
 
 const TABS = RESELLER_CONSOLE_TABS.map((item) => ({ id: item.tab, label: item.label }));
+const RESELLER_CONSOLE_API = '/api/reseller/console/';
 
 export function ResellerConsole({ office = false }: { office?: boolean }) {
   const searchParams = useSearchParams();
@@ -75,7 +76,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/reseller/console');
+      const res = await fetch(RESELLER_CONSOLE_API);
       const json = (await res.json().catch(() => null)) as Partial<Snap> | { error?: string } | null;
       const classified = classifyResellerConsoleResponse({ status: res.status, body: json });
       setGate(classified.gate);
@@ -119,7 +120,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
 
   async function post(body: Record<string, unknown>): Promise<any> /* reseller console JSON is action-shaped */ {
     setMsg('');
-    const res = await fetch('/api/reseller/console', {
+    const res = await fetch(RESELLER_CONSOLE_API, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -134,6 +135,22 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
     }
     return json;
   }
+
+  const siteConfig = useMemo(
+    () =>
+      snap?.site?.config ||
+      defaultResellerSiteConfig({
+        companyName: snap?.reseller?.company_name || 'Reseller',
+        tagline: snap?.reseller?.brand_tagline,
+      }),
+    [snap?.site?.config, snap?.reseller?.company_name, snap?.reseller?.brand_tagline],
+  );
+  const siteDomain = useMemo(
+    () =>
+      snap?.site?.domain ||
+      presentResellerDomain({ customDomain: null, domainStatus: 'none', domainVerifyToken: null }),
+    [snap?.site?.domain],
+  );
 
   if (gate === 'loading' || snap === undefined) {
     return <p className="text-sm text-muted-foreground">Loading reseller office…</p>;
@@ -935,14 +952,8 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
           storefrontHref={snap.storefront?.href || null}
           licenseCustomDomain={Boolean(r.license?.features?.custom_domain)}
           licenseHideBrand={Boolean(r.license?.features?.hide_platform_brand)}
-          initialConfig={
-            snap.site?.config ||
-            defaultResellerSiteConfig({ companyName: r.company_name, tagline: r.brand_tagline })
-          }
-          initialDomain={
-            snap.site?.domain ||
-            presentResellerDomain({ customDomain: null, domainStatus: 'none', domainVerifyToken: null })
-          }
+          initialConfig={siteConfig}
+          initialDomain={siteDomain}
           post={post}
           onSaved={() => {
             void load();

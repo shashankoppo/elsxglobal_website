@@ -1861,7 +1861,7 @@ export default function AdminBillingPage() {
                   const grossPaise = Math.round(Number(payoutForm.grossInr) * 100);
                   const tdsPaise = Math.round(Number(payoutForm.tdsInr) * 100);
                   const gstPaise = Math.round(Number(payoutForm.gstInr) * 100);
-                  const res = await fetch('/api/reseller/console', {
+                  const res = await fetch('/api/reseller/console/', {
                     method: 'POST',
                     headers: {
                       'Content-Type': 'application/json',

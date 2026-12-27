@@ -29,7 +29,7 @@ function InviteContent() {
     }
     let cancelled = false;
     (async () => {
-      const res = await fetch('/api/reseller/console', {
+      const res = await fetch('/api/reseller/console/', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -65,7 +65,7 @@ function InviteContent() {
   async function accept() {
     setBusy(true);
     setMsg('');
-    const res = await fetch('/api/reseller/console', {
+    const res = await fetch('/api/reseller/console/', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

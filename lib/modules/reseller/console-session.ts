@@ -74,9 +74,11 @@ function normalizeSnapshot(body: Partial<ResellerConsoleSnapshot>): ResellerCons
     kpis: body.kpis,
     brand: body.brand,
     storefront: body.storefront,
+    site: body.site,
     webhooks: body.webhooks,
     audit: body.audit || [],
     commerce: body.commerce,
+    connectors: body.connectors,
     blocked: body.blocked,
   };
 }

@@ -99,6 +99,32 @@ describe('reseller console session gates', () => {
     expect(ready.snapshot?.reseller?.company_name).toBe('Acme Hosting');
   });
 
+  it('keeps the stored website config on the office snapshot', () => {
+    const ready = classifyResellerConsoleResponse({
+      status: 200,
+      body: {
+        reseller: ACCOUNT,
+        site: {
+          config: {
+            published: true,
+            template: 'console',
+            heroHeadline: 'evo',
+            heroBody: 'Managed hosting',
+            ctaLabel: 'View plans',
+            showCatalog: true,
+            showSupport: true,
+            hidePlatformBrand: false,
+            nav: [],
+            featureCards: [],
+            footerNote: 'Checkout stays on VaultHost.',
+          },
+          domain: { customDomain: null, domainStatus: 'none', cnameTarget: '', txtHost: null, txtValue: null, note: '' },
+        },
+      },
+    });
+    expect(ready.snapshot?.site?.config.heroHeadline).toBe('evo');
+  });
+
   it('mints Idempotency-Key values in the 8–128 character window', () => {
     const key = newResellerIdempotencyKey();
     expect(key.length).toBeGreaterThanOrEqual(8);

@@ -30,15 +30,21 @@ export function ResellerWebsiteDesk({
   const [domain, setDomain] = useState(initialDomain);
   const [hostDraft, setHostDraft] = useState(initialDomain.customDomain || '');
   const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const configKey = JSON.stringify(initialConfig);
+  const domainKey = JSON.stringify(initialDomain);
 
   useEffect(() => {
     setConfig(initialConfig);
-  }, [initialConfig]);
+    // Reload only when the stored snapshot actually changes, not on a new object identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configKey]);
 
   useEffect(() => {
     setDomain(initialDomain);
     setHostDraft(initialDomain.customDomain || '');
-  }, [initialDomain]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [domainKey]);
 
   return (
     <section className="space-y-6">
@@ -64,10 +70,19 @@ export function ResellerWebsiteDesk({
         className="grid gap-3 lg:grid-cols-2"
         onSubmit={async (e) => {
           e.preventDefault();
-          const json = await post({ action: 'save_site', config });
-          if (json?.ok) {
-            setNote('Website saved');
-            onSaved();
+          if (saving) return;
+          setSaving(true);
+          setNote('');
+          try {
+            const json = await post({ action: 'save_site', config });
+            if (json?.ok) {
+              setNote('Website saved');
+              onSaved();
+            } else {
+              setNote('Website could not be saved. The form still has your edits.');
+            }
+          } finally {
+            setSaving(false);
           }
         }}
       >
@@ -190,10 +205,10 @@ export function ResellerWebsiteDesk({
         </div>
         <button
           type="submit"
-          disabled={blocked}
+          disabled={blocked || saving}
           className="w-fit rounded bg-signal px-3 py-2 text-sm font-semibold text-black disabled:opacity-50"
         >
-          Save website
+          {saving ? 'Saving…' : 'Save website'}
         </button>
       </form>
 

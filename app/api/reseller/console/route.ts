@@ -9,6 +9,7 @@ import {
   ledgerToCsv,
   linkCustomerByEmail,
   recordStaffPayout,
+  unlinkCustomer,
 } from '@/lib/modules/reseller/service';
 import { mintResellerKey, revokeResellerKey, type ResellerKeyKind } from '@/lib/modules/reseller/keys';
 import { presentResellerCommerce } from '@/lib/modules/reseller/tax-presentation';
@@ -171,6 +172,14 @@ export async function POST(request: Request) {
       `reseller-console:${reseller.id}:${action}`,
       body,
       async () => {
+        if (body?.action === 'unlink_customer') {
+          await unlinkCustomer(ctx.admin, {
+            resellerId: reseller.id,
+            customerUserId: String(body.customerUserId || body.customer_user_id || ''),
+          });
+          return { status: 200, body: { ok: true } };
+        }
+
         if (body?.action === 'invite') {
           const invite = await createInvite(ctx.admin, {
             resellerId: reseller.id,

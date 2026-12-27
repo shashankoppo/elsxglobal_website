@@ -1245,6 +1245,127 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, reseller: result.reseller });
     }
 
+    if (action === 'get-reseller-detail') {
+      const id = String(payload.id || payload.resellerId || '');
+      if (!/^[0-9a-f-]{36}$/i.test(id)) {
+        return NextResponse.json({ error: 'Valid reseller id is required' }, { status: 400 });
+      }
+      const { data: reseller, error: loadErr } = await supabaseAdmin
+        .from('resellers')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (loadErr || !reseller) {
+        return NextResponse.json({ error: 'Reseller not found' }, { status: 404 });
+      }
+      const [{ data: links }, { data: orders }, { data: payouts }] = await Promise.all([
+        supabaseAdmin
+          .from('reseller_customers')
+          .select('id, customer_user_id, created_at')
+          .eq('reseller_id', id),
+        supabaseAdmin
+          .from('hosting_orders')
+          .select('id, user_id, plan_name, status, total, created_at')
+          .eq('reseller_id', id)
+          .order('created_at', { ascending: false })
+          .limit(40),
+        supabaseAdmin
+          .from('reseller_payouts')
+          .select('id, amount_paise, gross_paise, tds_paise, gst_paise, net_paid_paise, bank_utr, status, note, created_at')
+          .eq('reseller_id', id)
+          .order('created_at', { ascending: false })
+          .limit(20),
+      ]);
+      const customerIds = (links || []).map((l: { customer_user_id: string }) => String(l.customer_user_id));
+      const emailById = new Map<string, string>();
+      if (customerIds.length) {
+        try {
+          const { withPgClient } = await import('@/lib/db/pgFallback');
+          const rows = await withPgClient(async (client) => {
+            const res = await client.query(
+              `SELECT id::text AS id, email FROM auth.users WHERE id = ANY($1::uuid[])`,
+              [customerIds]
+            );
+            return res.rows || [];
+          });
+          for (const row of rows as Array<{ id: string; email?: string }>) {
+            if (row.email) emailById.set(row.id, String(row.email));
+          }
+        } catch {
+          /* emails optional */
+        }
+      }
+      return NextResponse.json({
+        reseller,
+        customers: (links || []).map((l: { id: string; customer_user_id: string; created_at: string }) => ({
+          ...l,
+          email: emailById.get(String(l.customer_user_id)) || null,
+        })),
+        orders: orders || [],
+        payouts: payouts || [],
+      });
+    }
+
+    if (action === 'list-partner-ops') {
+      const rows = await resilientList(supabaseAdmin, 'partner_ops_items', 'created_at', false);
+      return NextResponse.json({ items: rows || [] });
+    }
+
+    if (action === 'update-partner-ops') {
+      const { isPartnerOpsStatus } = await import('@/lib/partners/ops');
+      const id = String(payload.id || '');
+      const status = payload.status != null ? String(payload.status) : '';
+      const staffNote = payload.staff_note != null ? String(payload.staff_note).slice(0, 2000) : undefined;
+      if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
+      if (status && !isPartnerOpsStatus(status)) {
+        return NextResponse.json({ error: 'Invalid work-item status' }, { status: 400 });
+      }
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (status) patch.status = status;
+      if (staffNote !== undefined) patch.staff_note = staffNote;
+      if (Object.keys(patch).length <= 1) {
+        return NextResponse.json({ error: 'No updatable fields provided' }, { status: 400 });
+      }
+      const { data, error: updErr } = await supabaseAdmin
+        .from('partner_ops_items')
+        .update(patch)
+        .eq('id', id)
+        .select('*')
+        .maybeSingle();
+      if (updErr) {
+        return NextResponse.json({ error: 'Work-item update failed' }, { status: 503 });
+      }
+      await logActivity('partner_ops_update', `Updated partner work item ${id}`, { id, status });
+      return NextResponse.json({ ok: true, item: data });
+    }
+
+    if (action === 'record-reseller-payout') {
+      const { recordStaffPayout } = await import('@/lib/modules/reseller/service');
+      try {
+        const result = await recordStaffPayout(supabaseAdmin, {
+          resellerId: String(payload.resellerId || payload.id || ''),
+          grossPaise: Number(payload.grossPaise ?? payload.amountPaise),
+          tdsPaise: payload.tdsPaise != null ? Number(payload.tdsPaise) : 0,
+          gstPaise: payload.gstPaise != null ? Number(payload.gstPaise) : 0,
+          resellerInvoiceNo: payload.resellerInvoiceNo ? String(payload.resellerInvoiceNo) : undefined,
+          bankUtr: payload.bankUtr ? String(payload.bankUtr) : undefined,
+          note: String(payload.note || ''),
+          recordedBy: user.id,
+        });
+        await logActivity('reseller_payout', `Recorded payout for reseller ${payload.resellerId || payload.id}`, {
+          payout_id: result.payoutId,
+        });
+        return NextResponse.json({
+          ok: true,
+          payoutId: result.payoutId,
+          message: 'Payout recorded with GST/TDS fields. No bank transfer was sent.',
+        });
+      } catch (payoutErr) {
+        const message = payoutErr instanceof Error ? payoutErr.message : 'Payout was not recorded';
+        return NextResponse.json({ error: message }, { status: 400 });
+      }
+    }
+
     if (action === 'export-gstr1') {
       const taxPeriod = String(payload.taxPeriod || payload.tax_period || '').slice(0, 7);
       const seriesPrefix = String(payload.seriesPrefix || payload.series_prefix || 'VH');

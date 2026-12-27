@@ -1,0 +1,210 @@
+export const dynamic = 'force-dynamic';
+
+import { NextResponse } from 'next/server';
+import { createUserScopedClient } from '@/lib/supabase/server';
+import {
+  partnerMaySetOpsStatus,
+  partnerOpsDeskOpen,
+  validatePartnerOpsCreate,
+} from '@/lib/partners/ops';
+
+/**
+ * Signed-in partner operations desk. Auth is getUser() only.
+ * Rows stay on the caller's user_id. No service-role client.
+ */
+
+function missingTable(message: string | undefined): boolean {
+  return /partner_ops_items|schema cache|does not exist/i.test(message || '');
+}
+
+export async function GET() {
+  const supabase = createUserScopedClient();
+  const { data: auth, error } = await supabase.auth.getUser();
+  if (error || !auth.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const [{ data: applications, error: appErr }, { data: reseller }, itemsRes] = await Promise.all([
+      supabase
+        .from('partner_applications')
+        .select('id, program, company_name, status, review_note')
+        .order('created_at', { ascending: false }),
+      supabase.from('resellers').select('id, status').eq('user_id', auth.user.id).maybeSingle(),
+      supabase
+        .from('partner_ops_items')
+        .select('id, application_id, program, kind, title, body, region, status, staff_note, created_at, updated_at')
+        .eq('user_id', auth.user.id)
+        .order('created_at', { ascending: false }),
+    ]);
+
+    if (appErr) {
+      return NextResponse.json({ error: 'Unable to load partner desk' }, { status: 503 });
+    }
+    if (itemsRes.error && missingTable(itemsRes.error.message)) {
+      return NextResponse.json({ error: 'Partner operations desk is not migrated yet' }, { status: 503 });
+    }
+    if (itemsRes.error) {
+      return NextResponse.json({ error: 'Unable to load work items' }, { status: 503 });
+    }
+
+    const resellerStatus = (reseller as { status?: string } | null)?.status || null;
+    const desks = (applications || []).map((row) => ({
+      id: row.id,
+      program: row.program,
+      company_name: row.company_name,
+      status: row.status,
+      review_note: row.review_note || null,
+      deskOpen: partnerOpsDeskOpen({
+        program: String(row.program || ''),
+        status: String(row.status || ''),
+        resellerStatus,
+      }),
+    }));
+
+    return NextResponse.json({
+      data: {
+        desks,
+        items: itemsRes.data || [],
+        resellerStatus,
+      },
+      error: null,
+    });
+  } catch {
+    return NextResponse.json({ error: 'Unable to load partner desk' }, { status: 503 });
+  }
+}
+
+export async function POST(request: Request) {
+  const supabase = createUserScopedClient();
+  const { data: auth, error } = await supabase.auth.getUser();
+  if (error || !auth.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const parsed = validatePartnerOpsCreate({
+    program: String(body.program || ''),
+    kind: String(body.kind || ''),
+    title: String(body.title || ''),
+    body: String(body.body || ''),
+    region: body.region != null ? String(body.region) : undefined,
+  });
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+
+  try {
+    const [{ data: applications }, { data: reseller }] = await Promise.all([
+      supabase
+        .from('partner_applications')
+        .select('id, program, status')
+        .eq('program', parsed.value.program)
+        .order('created_at', { ascending: false }),
+      supabase.from('resellers').select('status').eq('user_id', auth.user.id).maybeSingle(),
+    ]);
+
+    const resellerStatus = (reseller as { status?: string } | null)?.status || null;
+    const openApp = (applications || []).find((row) =>
+      partnerOpsDeskOpen({
+        program: String(row.program || ''),
+        status: String(row.status || ''),
+        resellerStatus,
+      })
+    );
+    if (!openApp) {
+      return NextResponse.json(
+        { error: 'Staff must approve this program before the operations desk opens' },
+        { status: 403 }
+      );
+    }
+
+    const { data, error: insertErr } = await supabase
+      .from('partner_ops_items')
+      .insert({
+        user_id: auth.user.id,
+        application_id: openApp.id,
+        program: parsed.value.program,
+        kind: parsed.value.kind,
+        title: parsed.value.title,
+        body: parsed.value.body,
+        region: parsed.value.region,
+        status: 'open',
+      })
+      .select('id, application_id, program, kind, title, body, region, status, staff_note, created_at, updated_at')
+      .maybeSingle();
+
+    if (insertErr && missingTable(insertErr.message)) {
+      return NextResponse.json({ error: 'Partner operations desk is not migrated yet' }, { status: 503 });
+    }
+    if (insertErr || !data) {
+      return NextResponse.json({ error: 'Unable to open the work item' }, { status: 503 });
+    }
+    return NextResponse.json({ data: { item: data }, error: null });
+  } catch {
+    return NextResponse.json({ error: 'Unable to open the work item' }, { status: 503 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  const supabase = createUserScopedClient();
+  const { data: auth, error } = await supabase.auth.getUser();
+  if (error || !auth.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const id = String(body.id || '');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    return NextResponse.json({ error: 'Valid work-item id is required' }, { status: 400 });
+  }
+
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (body.title != null) {
+    const title = String(body.title).trim();
+    if (title.length < 4 || title.length > 120) {
+      return NextResponse.json({ error: 'Title must be 4–120 characters' }, { status: 400 });
+    }
+    patch.title = title;
+  }
+  if (body.body != null) {
+    const details = String(body.body).trim();
+    if (details.length < 12 || details.length > 4000) {
+      return NextResponse.json({ error: 'Details must be 12–4000 characters' }, { status: 400 });
+    }
+    patch.body = details;
+  }
+  if (body.region != null) {
+    const region = String(body.region).trim();
+    if (region.length > 80) {
+      return NextResponse.json({ error: 'Region is too long' }, { status: 400 });
+    }
+    patch.region = region || null;
+  }
+  if (body.status != null) {
+    const status = String(body.status);
+    if (!partnerMaySetOpsStatus(status)) {
+      return NextResponse.json({ error: 'Partners can mark items open, waiting, or closed' }, { status: 400 });
+    }
+    patch.status = status;
+  }
+  if (Object.keys(patch).length <= 1) {
+    return NextResponse.json({ error: 'No updatable fields provided' }, { status: 400 });
+  }
+
+  const { data, error: updErr } = await supabase
+    .from('partner_ops_items')
+    .update(patch)
+    .eq('id', id)
+    .eq('user_id', auth.user.id)
+    .select('id, application_id, program, kind, title, body, region, status, staff_note, created_at, updated_at')
+    .maybeSingle();
+
+  if (updErr && missingTable(updErr.message)) {
+    return NextResponse.json({ error: 'Partner operations desk is not migrated yet' }, { status: 503 });
+  }
+  if (updErr || !data) {
+    return NextResponse.json({ error: 'Unable to update the work item' }, { status: 503 });
+  }
+  return NextResponse.json({ data: { item: data }, error: null });
+}

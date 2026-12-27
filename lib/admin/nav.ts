@@ -189,7 +189,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: 'Usage metering',
         manages: 'Run collectors, dry-run/commit unbilled usage invoices',
       },
-      { id: 'partners', href: '/admin/partners/', label: 'Partner authorize desk', manages: 'Review applications, then authorize resellers' },
+      { id: 'partners', href: '/admin/partners/', label: 'Partners & resellers', manages: 'Review applications, authorize offices, suspend resellers, record payouts, and work infra/delivery queues' },
       {
         id: 'brand',
         href: '/admin/brand/',

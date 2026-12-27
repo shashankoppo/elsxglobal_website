@@ -47,7 +47,7 @@ export const PARTNER_PROGRAMS: PartnerProgram[] = [
     name: 'Infrastructure collaboration',
     audience: 'Operators with documented capacity who want staff to review a collaboration application.',
     summary:
-      'Submit capacity notes with jurisdiction tax identity. Staff review the application. Approving a record does not attach a public marketplace listing, a customer-facing node catalog, or a payout rail. Infrastructure nodes stay on the staff registry. Default fulfillment is staff-managed until a node adapter is assigned.',
+      'Submit capacity notes with jurisdiction tax identity. Staff review the application. Approving a record opens a signed-in operations desk for capacity and escalation items. It does not attach a public marketplace listing, a customer-facing node catalog, or a payout rail. Infrastructure nodes stay on the staff registry. Default fulfillment is staff-managed until a node adapter is assigned.',
     youBring: [
       'Documented capacity, region, and a reachable operations contact',
       'Jurisdiction tax identity',
@@ -55,8 +55,8 @@ export const PARTNER_PROGRAMS: PartnerProgram[] = [
     ],
     weProvide: [
       'A pending application row that staff can review',
-      'Staff-managed infrastructure node registry after a separate staff action',
-      'A support path for scoped collaboration. A public capacity marketplace is not published',
+      'A signed-in operations desk after approval, for capacity and escalation items',
+      'Staff-managed infrastructure node registry after a separate staff action. A public capacity marketplace is not published',
     ],
     commercial:
       'This catalog does not publish a provider payout share, a listing price, or a “cheaper than hyperscale” claim. Customer prices stay on the plan registry. ELSxGlobal remains merchant of record on VaultHost checkout.',
@@ -69,7 +69,7 @@ export const PARTNER_PROGRAMS: PartnerProgram[] = [
     name: 'Delivery partners',
     audience: 'Engineering, support, and operations firms that want staff to review scoped delivery interest.',
     summary:
-      'Submit a delivery application with named contacts and jurisdiction tax identity. Staff review the record. Approving it does not open a partner work queue, a public incentive rate, or unsupervised delivery. Customer staff hours remain support and DevOps retainers.',
+      'Submit a delivery application with named contacts and jurisdiction tax identity. Staff review the record. Approving it opens a signed-in operations desk for scoped work requests. It does not publish an incentive rate or start unsupervised delivery. Customer staff hours remain support and DevOps retainers.',
     youBring: [
       'Named leads, a security contact, and jurisdiction tax identity',
       'Acceptance of customer confidentiality and data-handling rules',
@@ -77,7 +77,7 @@ export const PARTNER_PROGRAMS: PartnerProgram[] = [
     ],
     weProvide: [
       'A pending application row that staff can review',
-      'A staff conversation for scoped work. A public delivery marketplace is not published',
+      'A signed-in operations desk after approval, for scoped work requests. A public delivery marketplace is not published',
       'Retainer SKUs when the customer buys staff hours from the plan registry',
     ],
     commercial:

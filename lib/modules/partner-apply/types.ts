@@ -61,6 +61,7 @@ export interface PartnerApplyDeskRow {
   review_note: string | null;
   created_at: string;
   officeOpen: boolean;
+  deskOpen: boolean;
 }
 
 export interface PartnerApplyDeskSnapshot {

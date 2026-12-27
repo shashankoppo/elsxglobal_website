@@ -49,6 +49,17 @@ describe('partner apply desk states', () => {
     expect(canStaffAuthorize({ program: 'infra', status: 'approved' })).toBe(false);
     expect(deskStateCopy('approved')).toMatch(/separate staff action/i);
     expect(presentApplyDeskRow({ ...BASE, status: 'approved' }, null).officeOpen).toBe(false);
+    expect(presentApplyDeskRow({ ...BASE, status: 'approved' }, null).deskOpen).toBe(false);
+  });
+
+  it('opens infra and delivery desks after approval without a reseller office', () => {
+    const infra = presentApplyDeskRow({ ...BASE, program: 'infra', status: 'approved' }, null);
+    expect(infra.officeOpen).toBe(false);
+    expect(infra.deskOpen).toBe(true);
+    expect(deskStateCopy('approved', 'infra')).toMatch(/does not attach/i);
+    const delivery = presentApplyDeskRow({ ...BASE, program: 'delivery', status: 'approved' }, null);
+    expect(delivery.deskOpen).toBe(true);
+    expect(deskStateCopy('approved', 'delivery')).toMatch(/unsupervised/i);
   });
 });
 

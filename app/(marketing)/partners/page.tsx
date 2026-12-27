@@ -70,7 +70,7 @@ const FAQS = [
   {
     question: 'What do infrastructure and delivery applications do?',
     answer:
-      'They store a pending application for staff review. Approving either record does not attach a public capacity marketplace, a delivery work queue, or a payout rail. Infrastructure nodes stay on the staff registry. Staff hours for customers are retainers.',
+      'They store a pending application for staff review. Approving either record opens a signed-in operations desk for capacity notes and scoped work requests. It does not attach a public capacity marketplace or a payout rail. Infrastructure nodes stay on the staff registry. Staff hours for customers are retainers.',
   },
   {
     question: 'How is the reseller plan billed?',

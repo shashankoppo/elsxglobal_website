@@ -2,6 +2,7 @@
  * Map stored application status + reseller row onto the signed-in desk states.
  */
 
+import { partnerOpsDeskOpen } from '@/lib/partners/ops';
 import { partnerTaxIdentityLabel } from './tax-labels';
 import type {
   PartnerApplicationRecord,
@@ -48,17 +49,31 @@ export function presentApplyDeskRow(
     review_note: application.review_note || null,
     created_at: application.created_at,
     officeOpen: deskState === 'authorized' && application.program === 'reseller',
+    deskOpen: partnerOpsDeskOpen({
+      program: String(application.program || ''),
+      status: String(application.status || ''),
+      resellerStatus: reseller?.status || null,
+    }),
   };
 }
 
-export function deskStateCopy(state: PartnerDeskState): string {
+export function deskStateCopy(state: PartnerDeskState, program?: string): string {
+  const prog = String(program || 'reseller');
   if (state === 'rejected') {
-    return 'Staff rejected this application. The reseller office stays closed.';
+    return prog === 'reseller'
+      ? 'Staff rejected this application. The reseller office stays closed.'
+      : 'Staff rejected this application. The collaboration desk stays closed.';
   }
   if (state === 'authorized') {
     return 'Staff authorized an active reseller on this portal user. Open the reseller office.';
   }
   if (state === 'approved') {
+    if (prog === 'infra') {
+      return 'Staff approved the application. The infrastructure desk can submit capacity and escalation items. Approval does not attach a public node catalog.';
+    }
+    if (prog === 'delivery') {
+      return 'Staff approved the application. The delivery desk can submit scoped work requests. Approval does not start unsupervised delivery.';
+    }
     return 'Staff approved the application. Authorization is a separate staff action and still required before the office opens.';
   }
   return 'The application is pending staff review. Approval and authorization are separate steps.';

@@ -62,6 +62,10 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   const [slugDraft, setSlugDraft] = useState('');
   const [downloads, setDownloads] = useState<Array<{ id: string; name: string; href: string; description: string }>>([]);
   const [syncNote, setSyncNote] = useState('');
+  const [customerQuery, setCustomerQuery] = useState('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [orderQuery, setOrderQuery] = useState('');
+  const [serviceQuery, setServiceQuery] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -398,19 +402,94 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               Create invite
             </button>
           </form>
-          <div>
-            <h3 className="text-sm font-medium mb-2">Linked</h3>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-medium">Linked</h3>
+              <input
+                value={customerQuery}
+                onChange={(e) => setCustomerQuery(e.target.value)}
+                placeholder="Search email or id"
+                className="rounded border border-border bg-background px-3 py-1.5 text-sm"
+              />
+            </div>
             <ul className="text-sm space-y-1">
-              {(snap.customers || []).map((c) => (
-                <li key={c.id} className="text-xs text-muted-foreground">
-                  <span className="text-foreground">{c.email || 'email pending'}</span>
-                  <span className="font-mono"> · {c.customer_user_id.slice(0, 8)}…</span>
-                  {' · '}
-                  {new Date(c.created_at).toLocaleDateString('en-IN')}
+              {(snap.customers || [])
+                .filter((c) => {
+                  const hay = `${c.email || ''} ${c.customer_user_id}`.toLowerCase();
+                  return hay.includes(customerQuery.trim().toLowerCase());
+                })
+                .map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground border-b border-border/40 pb-2">
+                  <button
+                    type="button"
+                    className="text-foreground underline"
+                    onClick={() => setSelectedCustomerId(c.customer_user_id)}
+                  >
+                    {c.email || 'email pending'}
+                  </button>
+                  <span className="font-mono">{c.customer_user_id.slice(0, 8)}…</span>
+                  <span>{new Date(c.created_at).toLocaleDateString('en-IN')}</span>
+                  <button
+                    type="button"
+                    disabled={blocked}
+                    className="text-red-400 underline disabled:opacity-50"
+                    onClick={async () => {
+                      const json = await post({ action: 'unlink_customer', customerUserId: c.customer_user_id });
+                      if (json) {
+                        setMsg('Customer unlinked. Existing orders stay attributed.');
+                        if (selectedCustomerId === c.customer_user_id) setSelectedCustomerId('');
+                        load();
+                      }
+                    }}
+                  >
+                    Unlink
+                  </button>
                 </li>
               ))}
               {!snap.customers?.length && <li className="text-muted-foreground">None yet.</li>}
             </ul>
+            {selectedCustomerId && (
+              <div className="rounded border border-border p-3 space-y-2">
+                <div className="flex justify-between gap-2">
+                  <h4 className="text-sm font-medium">Customer 360</h4>
+                  <button type="button" className="text-xs underline" onClick={() => setSelectedCustomerId('')}>
+                    Close
+                  </button>
+                </div>
+                <p className="text-xs text-muted-foreground font-mono">{selectedCustomerId}</p>
+                <p className="text-xs">
+                  Orders:{' '}
+                  {(snap.orders || []).filter((o) => o.user_id === selectedCustomerId).length} · Services:{' '}
+                  {(snap.services || []).filter((s) => s.user_id === selectedCustomerId).length}
+                </p>
+                <ul className="text-xs space-y-1">
+                  {(snap.orders || [])
+                    .filter((o) => o.user_id === selectedCustomerId)
+                    .map((o) => (
+                      <li key={o.id}>
+                        {o.plan_name || 'Plan'} · {o.status} · ₹{Number(o.total || 0).toLocaleString('en-IN')}
+                      </li>
+                    ))}
+                  {(snap.services || [])
+                    .filter((s) => s.user_id === selectedCustomerId)
+                    .map((s) => (
+                      <li key={s.id}>
+                        {s.plan_name || 'Service'} · {s.status} · {s.hostname || 'no hostname'}
+                      </li>
+                    ))}
+                </ul>
+                <button
+                  type="button"
+                  className="text-xs text-signal underline"
+                  onClick={() => {
+                    setOrderCustomerId(selectedCustomerId);
+                    setTab('orders');
+                  }}
+                >
+                  Place an order for this customer
+                </button>
+              </div>
+            )}
           </div>
           <div>
             <h3 className="text-sm font-medium mb-2">Invites</h3>
@@ -548,12 +627,24 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               Create order
             </button>
           </form>
+          <input
+            value={orderQuery}
+            onChange={(e) => setOrderQuery(e.target.value)}
+            placeholder="Search plan, status, or order id"
+            className="rounded border border-border bg-background px-3 py-1.5 text-sm"
+          />
           <ul className="text-sm space-y-2">
-            {(snap.orders || []).map((o) => (
+            {(snap.orders || [])
+              .filter((o) => {
+                const hay = `${o.plan_name || ''} ${o.status} ${o.id} ${o.user_id}`.toLowerCase();
+                return hay.includes(orderQuery.trim().toLowerCase());
+              })
+              .map((o) => (
               <li key={o.id} className="border-b border-border/50 pb-2">
                 <span className="font-medium">{o.plan_name || 'Plan'}</span> · {o.status} · ₹
                 {Number(o.total || 0).toLocaleString('en-IN')} ·{' '}
                 <span className="font-mono text-xs">{o.id.slice(0, 8)}</span>
+                {o.user_id ? <span className="font-mono text-xs text-muted-foreground"> · {o.user_id.slice(0, 8)}</span> : null}
               </li>
             ))}
             {!snap.orders?.length && <li className="text-muted-foreground">No attributed orders.</li>}
@@ -562,9 +653,20 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
       )}
 
       {tab === 'services' && (
-        <section>
+        <section className="space-y-3">
+          <input
+            value={serviceQuery}
+            onChange={(e) => setServiceQuery(e.target.value)}
+            placeholder="Search plan, hostname, status, or location"
+            className="rounded border border-border bg-background px-3 py-1.5 text-sm"
+          />
           <ul className="text-sm space-y-2">
-            {(snap.services || []).map((s) => (
+            {(snap.services || [])
+              .filter((s) => {
+                const hay = `${s.plan_name || ''} ${s.status} ${s.hostname || ''} ${s.location || ''} ${s.user_id || ''}`.toLowerCase();
+                return hay.includes(serviceQuery.trim().toLowerCase());
+              })
+              .map((s) => (
               <li key={s.id} className="border-b border-border/50 pb-2">
                 <span className="font-medium">{s.plan_name || 'Service'}</span> · {s.status} · {s.hostname || 'no hostname'} ·{' '}
                 {s.location || '—'}

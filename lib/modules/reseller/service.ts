@@ -154,6 +154,22 @@ export async function linkCustomerByEmail(
   return { customer_user_id: customerId };
 }
 
+export async function unlinkCustomer(
+  admin: SupabaseClient,
+  opts: { resellerId: string; customerUserId: string }
+): Promise<void> {
+  const customerUserId = String(opts.customerUserId || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(customerUserId)) {
+    throw new DomainError('validation', 'A valid customer id is required');
+  }
+  const { error } = await admin
+    .from('reseller_customers')
+    .delete()
+    .eq('reseller_id', opts.resellerId)
+    .eq('customer_user_id', customerUserId);
+  if (error) throw new DomainError('validation', 'Could not unlink that customer');
+}
+
 export async function createInvite(
   admin: SupabaseClient,
   opts: { resellerId: string; email: string; ttlHours?: number }

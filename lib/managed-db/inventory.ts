@@ -21,8 +21,25 @@ export const QUERY_RUNNER_ABSENT = {
   available: false,
   title: 'Query runner is not attached',
   detail:
-    'SQL from this desk is not executed. There is no live RDS, Cloud SQL, replica console, or backup browser on this server.',
+    'SQL from this desk is not executed until a PostgreSQL host and credentials are recorded. Missing host or credentials returns 501. There is no live RDS, Cloud SQL, replica console, or backup browser on this server.',
 } as const;
+
+export const QUERY_RUNNER_SELECT = {
+  available: true,
+  title: 'Read-only SELECT',
+  detail:
+    'This instance has a recorded host. The desk runs SELECT only after credentials are stored. Mutations, backups, replicas, and MySQL queries still return 501 or fail closed.',
+} as const;
+
+export function queryRunnerForInstance(row: {
+  engine?: string | null;
+  host?: string | null;
+}): typeof QUERY_RUNNER_ABSENT | typeof QUERY_RUNNER_SELECT {
+  const host = recordedHost(row.host);
+  const engine = sanitizeEngine(row.engine) || 'postgres';
+  if (host && engine === 'postgres') return QUERY_RUNNER_SELECT;
+  return QUERY_RUNNER_ABSENT;
+}
 
 const NAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

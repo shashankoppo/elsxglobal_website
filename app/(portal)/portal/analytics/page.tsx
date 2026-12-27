@@ -51,12 +51,15 @@ export default function PortalAnalyticsPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: fd.get('name'), domain: fd.get('domain') }),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (res.ok) {
+      setMsg('');
       setWriteKeyOnce(json.data?.write_key || '');
       e.currentTarget.reset();
       await load();
+      return;
     }
+    setMsg(json.error?.message || json.error || 'Could not create the site');
   }
 
   const selectedSite = sites.find((site) => site.id === selected) || null;

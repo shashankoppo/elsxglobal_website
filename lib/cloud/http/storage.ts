@@ -245,6 +245,10 @@ export async function GET(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to view object storage.', { status: 401 });
+    const { deskLicenseBlocks } = await import('@/lib/licensing/gate');
+    if (await deskLicenseBlocks(user, 'storage')) {
+      return err('FORBIDDEN', 'VaultStorage license is not active', { status: 403 });
+    }
     const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
 
     const { searchParams } = new URL(req.url);
@@ -371,6 +375,10 @@ export async function POST(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to manage object storage.', { status: 401 });
+    const { deskLicenseBlocks } = await import('@/lib/licensing/gate');
+    if (await deskLicenseBlocks(user, 'storage')) {
+      return err('FORBIDDEN', 'VaultStorage license is not active', { status: 403 });
+    }
 
     const contentType = req.headers.get('content-type') || '';
     if (contentType.includes('multipart/form-data')) {
@@ -604,6 +612,10 @@ export async function DELETE(req: NextRequest) {
 
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to delete a bucket.', { status: 401 });
+    const { deskLicenseBlocks } = await import('@/lib/licensing/gate');
+    if (await deskLicenseBlocks(user, 'storage')) {
+      return err('FORBIDDEN', 'VaultStorage license is not active', { status: 403 });
+    }
 
     const fake = new NextRequest(req.url, {
       method: 'POST',

@@ -11,6 +11,7 @@ import {
   setVdrRoomStatus,
 } from '@/lib/modules/vdr';
 import { moduleLicenseBlocks } from '@/lib/licensing/gate';
+import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,10 @@ async function requireUser() {
 export async function GET(req: NextRequest) {
   const ctx = await requireUser();
   if ('error' in ctx && ctx.error) return ctx.error;
-  if (await moduleLicenseBlocks({ productId: 'vdr', holderType: 'user', holderId: ctx.user.id })) {
+  if (
+    !isStaffAdminFromAppMetadata(ctx.user) &&
+    (await moduleLicenseBlocks({ productId: 'vdr', holderType: 'user', holderId: ctx.user.id }))
+  ) {
     return err('FORBIDDEN', 'VaultVDR license is not active', { status: 403 });
   }
   const roomId = new URL(req.url).searchParams.get('room_id') || '';
@@ -82,7 +86,10 @@ export async function POST(req: NextRequest) {
   try {
     const ctx = await requireUser();
     if ('error' in ctx && ctx.error) return ctx.error;
-    if (await moduleLicenseBlocks({ productId: 'vdr', holderType: 'user', holderId: ctx.user.id })) {
+    if (
+      !isStaffAdminFromAppMetadata(ctx.user) &&
+      (await moduleLicenseBlocks({ productId: 'vdr', holderType: 'user', holderId: ctx.user.id }))
+    ) {
       return err('FORBIDDEN', 'VaultVDR license is not active', { status: 403 });
     }
     const body = await req.json().catch(() => ({}));

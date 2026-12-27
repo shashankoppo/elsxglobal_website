@@ -52,6 +52,16 @@ export async function loadHolderLicense(opts: {
   }
 }
 
+export async function deskLicenseBlocks(
+  user: { id: string; app_metadata?: Record<string, unknown> | null } | null | undefined,
+  productId: string,
+): Promise<boolean> {
+  if (!user?.id) return true;
+  const { isStaffAdminFromAppMetadata } = await import('@/lib/billing/adminPrivilege');
+  if (isStaffAdminFromAppMetadata(user)) return false;
+  return moduleLicenseBlocks({ productId, holderType: 'user', holderId: user.id });
+}
+
 export async function moduleLicenseBlocks(opts: {
   productId: string;
   holderType: string;

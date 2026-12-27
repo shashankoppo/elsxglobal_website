@@ -253,7 +253,9 @@ export function DatabasesDesk({ showToast }: { showToast: (t: 'success' | 'error
                   )}
                 </div>
                 <p className="text-[12px] text-text-muted-v4 border-t border-hairline pt-2">
-                  Query runner is not attached. Customer SQL returns 501. This desk does not execute queries, publish PITR, or attach replicas.
+                  {selected.queryRunnerAvailable
+                    ? 'Customer desk can run read-only SELECT after credentials are recorded. This staff view does not execute SQL, publish PITR, or attach replicas. Passwords stay hidden.'
+                    : 'Query runner is not attached until a PostgreSQL host and credentials are recorded. Customer SQL returns 501. This desk does not execute queries, publish PITR, or attach replicas.'}
                 </p>
               </div>
             )}

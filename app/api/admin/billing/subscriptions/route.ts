@@ -3,6 +3,45 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/billing/adminAuth';
 import { denyUnlessAdminPermission } from '@/lib/billing/adminBillingGate';
+import { subscriptionDisplayPaise } from '@/lib/billing/subscriptionAmount';
+import { getPlan } from '@/lib/platform/plan-registry';
+import { isUuidLike, sanitizeAdminSearch } from '@/lib/admin/ops-search';
+
+const SUBSCRIPTION_SELECT =
+  'id, user_id, order_id, plan_id, plan_name, billing_cycle, status, current_period_end, amount, amount_paise, currency, auto_renew, service_id, created_at, updated_at, hosting_orders(user_email)';
+
+type SubscriptionRow = {
+  amount?: unknown;
+  amount_paise?: unknown;
+  plan_id?: unknown;
+  plan_name?: unknown;
+  hosting_orders?: { user_email?: string | null } | { user_email?: string | null }[] | null;
+  [key: string]: unknown;
+};
+
+function orderEmail(row: SubscriptionRow): string | null {
+  const joined = row.hosting_orders;
+  if (Array.isArray(joined)) return joined[0]?.user_email ? String(joined[0].user_email) : null;
+  return joined?.user_email ? String(joined.user_email) : null;
+}
+
+function presentSubscription(row: SubscriptionRow) {
+  const planId = row.plan_id ? String(row.plan_id) : '';
+  const plan = planId ? getPlan(planId) : undefined;
+  const paise = subscriptionDisplayPaise(row) || 0;
+  return {
+    ...row,
+    user_email: orderEmail(row),
+    plan_name: String(row.plan_name || plan?.name || planId || 'VaultHost'),
+    next_invoice_amount_paise: paise,
+    hosting_plans: { id: planId || null, name: plan?.name || String(row.plan_name || planId || 'VaultHost') },
+  };
+}
+
+function periodAmountPaise(plan: NonNullable<ReturnType<typeof getPlan>>, cycle: string): number {
+  if (cycle === 'annual') return Math.round(plan.price_annual_paise * 12);
+  return Math.round(plan.price_monthly_paise);
+}
 
 export async function GET(request: Request) {
   const auth = await verifyAdminRequest(request);
@@ -17,12 +56,12 @@ export async function GET(request: Request) {
   const page = Math.max(parseInt(searchParams.get('page') || '1', 10), 1);
   const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '20', 10), 1), 100);
   const offset = (page - 1) * limit;
-  const search = searchParams.get('search')?.trim();
+  const search = sanitizeAdminSearch(searchParams.get('search'));
 
   try {
     let query = auth.supabaseAdmin
-      .from('subscriptions')
-      .select('*, hosting_plans(*)', { count: 'exact' })
+      .from('hosting_subscriptions')
+      .select(SUBSCRIPTION_SELECT, { count: 'exact' })
       .order('created_at', { ascending: false });
 
     if (statusFilter && statusFilter !== 'all') {
@@ -30,33 +69,62 @@ export async function GET(request: Request) {
     }
 
     if (search) {
-      query = query.or(`plan_id.ilike.%${search}%,razorpay_subscription_id.ilike.%${search}%`);
+      if (isUuidLike(search)) {
+        query = query.or(`id.eq.${search},user_id.eq.${search},order_id.eq.${search},service_id.eq.${search}`);
+      } else {
+        query = query.or(`plan_id.ilike.%${search}%,plan_name.ilike.%${search}%`);
+      }
     }
 
     query = query.range(offset, offset + limit - 1);
 
-    const { data: subscriptions, count, error } = await query;
+    let { data: subscriptions, count, error } = await query as {
+      data: SubscriptionRow[] | null;
+      count: number | null;
+      error: { message?: string } | null;
+    };
+    if (error) {
+      let fallback = auth.supabaseAdmin
+        .from('hosting_subscriptions')
+        .select(
+          'id, user_id, order_id, plan_id, plan_name, billing_cycle, status, current_period_end, amount, amount_paise, currency, auto_renew, service_id, created_at, updated_at',
+          { count: 'exact' }
+        )
+        .order('created_at', { ascending: false });
+      if (statusFilter && statusFilter !== 'all') fallback = fallback.eq('status', statusFilter);
+      if (search) {
+        if (isUuidLike(search)) {
+          fallback = fallback.or(`id.eq.${search},user_id.eq.${search},order_id.eq.${search},service_id.eq.${search}`);
+        } else {
+          fallback = fallback.or(`plan_id.ilike.%${search}%,plan_name.ilike.%${search}%`);
+        }
+      }
+      fallback = fallback.range(offset, offset + limit - 1);
+      const retry = await fallback;
+      subscriptions = (retry.data || null) as SubscriptionRow[] | null;
+      count = retry.count;
+      error = retry.error;
+    }
 
     if (error) {
-      console.warn('Subscriptions table query warning:', error.message);
+      console.warn('hosting_subscriptions query warning');
       return NextResponse.json({ error: 'Unable to load subscriptions' }, { status: 503 });
     }
 
-    const rows = subscriptions || [];
+    const rows = ((subscriptions || []) as SubscriptionRow[]).map(presentSubscription);
 
-    // Calculate quick stats across all subscriptions
     const { data: allSubs } = await auth.supabaseAdmin
-      .from('subscriptions')
-      .select('status, next_invoice_amount_paise, billing_cycle');
+      .from('hosting_subscriptions')
+      .select('status, amount, amount_paise, billing_cycle');
 
-    const totalActive = (allSubs || []).filter(s => s.status === 'active').length;
-    const totalTrialing = (allSubs || []).filter(s => s.status === 'trialing').length;
-    const totalPastDue = (allSubs || []).filter(s => s.status === 'past_due').length;
-    
-    // MRR calculation (normalize annual to monthly)
-    const totalMrrPaise = (allSubs || []).reduce((sum, s) => {
+    const statsRows = allSubs || [];
+    const totalActive = statsRows.filter((s) => s.status === 'active').length;
+    const totalTrialing = statsRows.filter((s) => s.status === 'trialing').length;
+    const totalPastDue = statsRows.filter((s) => s.status === 'past_due').length;
+
+    const totalMrrPaise = statsRows.reduce((sum, s) => {
       if (s.status !== 'active') return sum;
-      const amt = Number(s.next_invoice_amount_paise) || 0;
+      const amt = subscriptionDisplayPaise(s) || 0;
       return sum + (s.billing_cycle === 'annual' ? Math.round(amt / 12) : amt);
     }, 0);
 
@@ -76,8 +144,8 @@ export async function GET(request: Request) {
         totalMrrPaise,
       },
     });
-  } catch (err: any) {
-    console.error('Subscriptions GET error:', err);
+  } catch {
+    console.error('Subscriptions GET error');
     return NextResponse.json({ error: 'Unable to load subscriptions' }, { status: 500 });
   }
 }
@@ -101,91 +169,62 @@ export async function POST(request: Request) {
       );
     }
 
-    const validActions = ['cancel', 'pause', 'resume', 'upgrade', 'downgrade', 'apply_credit'];
+    const validActions = ['cancel', 'pause', 'resume', 'upgrade', 'downgrade'];
     if (!validActions.includes(action)) {
       return NextResponse.json(
-        { error: `Invalid action. Must be one of: ${validActions.join(', ')}` },
+        {
+          error:
+            action === 'apply_credit'
+              ? 'Issue wallet credit from the credits desk. Subscription rows do not store a credit balance.'
+              : `Invalid action. Must be one of: ${validActions.join(', ')}`,
+        },
         { status: 400 }
       );
     }
 
-    // 1. Fetch current subscription
     const { data: subscription, error: fetchError } = await auth.supabaseAdmin
-      .from('subscriptions')
-      .select('*')
+      .from('hosting_subscriptions')
+      .select('id, user_id, plan_id, plan_name, billing_cycle, status, amount, amount_paise, auto_renew')
       .eq('id', subscriptionId)
-      .single();
+      .maybeSingle();
 
     if (fetchError || !subscription) {
       return NextResponse.json({ error: 'Subscription not found' }, { status: 404 });
     }
 
-    // 2. Perform Razorpay external API call if subscription ID is present
-    let razorpayResponse: any = null;
-    if (subscription.razorpay_subscription_id && process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
-      try {
-        const RazorpayModule = (await import('razorpay')).default;
-        const rzp = new RazorpayModule({
-          key_id: process.env.RAZORPAY_KEY_ID,
-          key_secret: process.env.RAZORPAY_KEY_SECRET,
-        });
-
-        if (action === 'cancel') {
-          razorpayResponse = await (rzp.subscriptions as any).cancel(subscription.razorpay_subscription_id, {
-            cancel_at_cycle_end: body.cancelAtPeriodEnd ? 1 : 0,
-          });
-        } else if (action === 'pause') {
-          razorpayResponse = await (rzp.subscriptions as any).pause(subscription.razorpay_subscription_id, {
-            pause_at: 'now',
-          });
-        } else if (action === 'resume') {
-          razorpayResponse = await (rzp.subscriptions as any).resume(subscription.razorpay_subscription_id, {
-            resume_at: 'now',
-          });
-        }
-      } catch (rzpErr: any) {
-        console.warn('Razorpay action warning:', rzpErr?.message || rzpErr);
-      }
-    }
-
-    // 3. Update database state
-    const updatePayload: Record<string, any> = {};
+    const updatePayload: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
 
     if (action === 'cancel') {
       updatePayload.status = 'cancelled';
-      updatePayload.cancelled_at = new Date().toISOString();
-      if (body.cancelAtPeriodEnd !== undefined) {
-        updatePayload.cancel_at_period_end = Boolean(body.cancelAtPeriodEnd);
-      }
+      updatePayload.auto_renew = false;
     } else if (action === 'pause') {
       updatePayload.status = 'paused';
+      updatePayload.auto_renew = false;
     } else if (action === 'resume') {
       updatePayload.status = 'active';
+      updatePayload.auto_renew = true;
     } else if (action === 'upgrade' || action === 'downgrade') {
       if (!planId) {
         return NextResponse.json({ error: 'planId is required for upgrade/downgrade' }, { status: 400 });
       }
-      updatePayload.plan_id = planId;
-
-      // Look up new plan price
-      const { data: plan } = await auth.supabaseAdmin
-        .from('hosting_plans')
-        .select('price_monthly, price_annual')
-        .eq('id', planId)
-        .maybeSingle();
-
-      if (plan) {
-        const isAnnual = subscription.billing_cycle === 'annual';
-        const price = isAnnual ? Number(plan.price_annual) : Number(plan.price_monthly);
-        updatePayload.next_invoice_amount_paise = Math.round(price * 100);
+      const plan = getPlan(String(planId));
+      if (!plan || plan.is_active === false) {
+        return NextResponse.json({ error: 'Choose an active plan from the catalog' }, { status: 400 });
       }
+      const paise = periodAmountPaise(plan, String(subscription.billing_cycle || 'monthly'));
+      updatePayload.plan_id = plan.id;
+      updatePayload.plan_name = plan.name;
+      updatePayload.amount_paise = paise;
+      updatePayload.amount = Math.round(paise) / 100;
     }
 
     const { data: updated, error: updateError } = await auth.supabaseAdmin
-      .from('subscriptions')
+      .from('hosting_subscriptions')
       .update(updatePayload)
       .eq('id', subscriptionId)
-      .select()
+      .select('id, user_id, order_id, plan_id, plan_name, billing_cycle, status, current_period_end, amount, amount_paise, currency, auto_renew, service_id, created_at, updated_at')
       .single();
 
     if (updateError) {
@@ -195,12 +234,11 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       action,
-      subscription: updated,
-      razorpay: razorpayResponse,
+      subscription: presentSubscription(updated as SubscriptionRow),
       reason: reason || null,
     });
-  } catch (err: any) {
-    console.error('Subscriptions POST error:', err);
+  } catch {
+    console.error('Subscriptions POST error');
     return NextResponse.json({ error: 'Subscription action failed' }, { status: 500 });
   }
 }

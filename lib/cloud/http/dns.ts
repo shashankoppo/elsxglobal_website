@@ -209,6 +209,10 @@ export async function GET(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to view DNS zones.', { status: 401 });
+    const { deskLicenseBlocks } = await import('@/lib/licensing/gate');
+    if (await deskLicenseBlocks(user, 'dns')) {
+      return err('FORBIDDEN', 'VaultDNS license is not active', { status: 403 });
+    }
     const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
 
     const { searchParams } = new URL(req.url);
@@ -265,6 +269,10 @@ export async function POST(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to manage DNS.', { status: 401 });
+    const { deskLicenseBlocks } = await import('@/lib/licensing/gate');
+    if (await deskLicenseBlocks(user, 'dns')) {
+      return err('FORBIDDEN', 'VaultDNS license is not active', { status: 403 });
+    }
 
     const body = await req.json().catch(() => ({}));
     const { action, record, zone, options, intent } = body as {
@@ -579,6 +587,10 @@ export async function DELETE(req: NextRequest) {
 
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to manage DNS.', { status: 401 });
+    const { deskLicenseBlocks } = await import('@/lib/licensing/gate');
+    if (await deskLicenseBlocks(user, 'dns')) {
+      return err('FORBIDDEN', 'VaultDNS license is not active', { status: 403 });
+    }
 
     const { data: existingRecord } = await supabase
       .from('cloud_dns_records')

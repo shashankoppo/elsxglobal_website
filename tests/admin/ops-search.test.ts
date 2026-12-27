@@ -12,5 +12,7 @@ describe('admin ops search helpers', () => {
     expect(isLeadStatus('spam')).toBe(false);
     expect(isUuidLike('2abcaae0-1111-4111-8111-111111111111')).toBe(true);
     expect(isUuidLike('wordpress')).toBe(false);
+    expect(isUuidLike('deadbeef')).toBe(false);
+    expect(isUuidLike('2abcaae0-1111-4111-8111-11111111111')).toBe(false);
   });
 });

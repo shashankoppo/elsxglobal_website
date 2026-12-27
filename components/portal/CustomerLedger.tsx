@@ -92,10 +92,10 @@ export function CustomerLedger() {
       const [orderRes, invoiceRes, usageRes, walletRes, notesRes] = await Promise.all([
         Array.isArray(purchases.orders)
           ? Promise.resolve({ data: purchases.orders, error: null })
-          : supabase.from('hosting_orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+          : Promise.resolve({ data: [], error: { message: 'purchases' } }),
         Array.isArray(purchases.invoices)
           ? Promise.resolve({ data: purchases.invoices, error: null })
-          : supabase.from('hosting_invoices').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+          : Promise.resolve({ data: [], error: { message: 'purchases' } }),
         fetch('/api/portal/usage/explorer?days=30').then(async (res) => {
           const json = res.ok ? await res.json().catch(() => ({})) : {};
           const payload = json.data || json;

@@ -42,31 +42,37 @@ export async function POST(req: NextRequest) {
     const session = createUserScopedClient();
     const { data: auth, error } = await session.auth.getUser();
     if (error || !auth.user) return err('UNAUTHORIZED', 'Sign in required', { status: 401 });
+    const isAdmin = isStaffAdminFromAppMetadata(auth.user);
     const { blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
     const blocked = await blockUnpaidCloudCreate(auth.user, { category: 'analytics' });
     if (blocked) return blocked;
-    if (await moduleLicenseBlocks({ productId: 'analytics', holderType: 'user', holderId: auth.user.id })) {
+    const body = await req.json().catch(() => ({}));
+    const requestedOwner = body.user_id != null ? String(body.user_id) : '';
+    const ownerId =
+      isAdmin && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedOwner)
+        ? requestedOwner
+        : auth.user.id;
+    if (!isAdmin && (await moduleLicenseBlocks({ productId: 'analytics', holderType: 'user', holderId: auth.user.id }))) {
       return err('FORBIDDEN', 'VaultAnalytics license is not active', { status: 403 });
     }
     const seats = await loadLicenseSeatCap({
       productId: 'analytics',
       holderType: 'user',
-      holderId: auth.user.id,
+      holderId: ownerId,
     });
-    const body = await req.json().catch(() => ({}));
     const admin = createServiceClient();
-    if (seats.tableReady && seats.seats > 0) {
-      const existing = await listAnalyticsSites(admin, { userId: auth.user.id });
+    if (!isAdmin && seats.tableReady && seats.seats > 0) {
+      const existing = await listAnalyticsSites(admin, { userId: ownerId });
       if (existing.length >= seats.seats) {
         return err('FORBIDDEN', 'Analytics site seat cap reached for this license', { status: 403 });
       }
     }
     const created = await createAnalyticsSite(admin, {
-      userId: auth.user.id,
+      userId: ownerId,
       name: String(body.name || ''),
       domain: body.domain ? String(body.domain) : undefined,
       orgId: body.org_id,
-      resellerId: auth.user.app_metadata?.reseller_id,
+      resellerId: isAdmin ? undefined : auth.user.app_metadata?.reseller_id,
     });
     return ok({
       site: created.site,

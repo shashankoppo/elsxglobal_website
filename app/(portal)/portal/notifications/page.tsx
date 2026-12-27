@@ -115,31 +115,35 @@ export default function NotificationsPage() {
   };
 
   const handleMarkAllRead = async () => {
+    const previous = notifications;
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     if (userId) {
       try {
-        await fetch('/api/portal/notifications', {
+        const res = await fetch('/api/portal/notifications', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ all: true }),
         });
-      } catch (e) {
-        console.error('Error updating all notifications read status:', e);
+        if (!res.ok) setNotifications(previous);
+      } catch {
+        setNotifications(previous);
       }
     }
   };
 
   const handleMarkRead = async (id: string) => {
+    const previous = notifications;
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
     if (userId) {
       try {
-        await fetch('/api/portal/notifications', {
+        const res = await fetch('/api/portal/notifications', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id }),
         });
-      } catch (e) {
-        console.error('Error updating notification read status:', e);
+        if (!res.ok) setNotifications(previous);
+      } catch {
+        setNotifications(previous);
       }
     }
   };

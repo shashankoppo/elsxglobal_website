@@ -143,7 +143,7 @@ export async function POST(request: Request) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ error: 'Usage record could not be saved' }, { status: 400 });
     }
 
     // Optionally update quota tracking if table exists
@@ -161,8 +161,8 @@ export async function POST(request: Request) {
       success: true,
       record: data,
     }, { status: 201 });
-  } catch (err: any) {
-    console.error('Usage metering POST error:', err);
-    return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });
+  } catch {
+    console.error('Usage metering POST error');
+    return NextResponse.json({ error: 'Usage record could not be saved' }, { status: 500 });
   }
 }

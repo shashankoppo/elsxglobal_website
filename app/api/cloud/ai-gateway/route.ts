@@ -167,6 +167,10 @@ export async function GET(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to open the AI gateway desk.', { status: 401 });
+    const { deskLicenseBlocks } = await import('@/lib/licensing/gate');
+    if (await deskLicenseBlocks(user, 'ai')) {
+      return err('FORBIDDEN', 'VaultAI license is not active', { status: 403 });
+    }
 
     const { runtime, models, playground } = await loadRuntime();
     const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -234,6 +238,10 @@ export async function POST(req: NextRequest) {
     const body = parsed as Record<string, unknown>;
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to use the AI gateway desk.', { status: 401 });
+    const { deskLicenseBlocks } = await import('@/lib/licensing/gate');
+    if (await deskLicenseBlocks(user, 'ai')) {
+      return err('FORBIDDEN', 'VaultAI license is not active', { status: 403 });
+    }
 
     if (body.intent) {
       return err(

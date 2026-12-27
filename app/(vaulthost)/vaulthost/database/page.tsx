@@ -87,9 +87,9 @@ export default function VaultDatabaseSqlPage() {
                 <Terminal className="w-8 h-8 text-signal mb-4" />
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Query runner is not attached</h3>
                 <p className="text-text-secondary-v4">
-                  The desk query action returns 501. Sample rows, millisecond timings, and ORM
-                  playgrounds are not shown. Run SQL from your own client only after credentials were
-                  delivered for a recorded host.
+                  The desk query action returns 501 until a PostgreSQL host and credentials are recorded.
+                  After that, the signed-in desk can run read-only SELECT. Sample rows, millisecond timings,
+                  ORM playgrounds, backups, and replicas are not shown.
                 </p>
               </PanelCard>
             </ScrollReveal>

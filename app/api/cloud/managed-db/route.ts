@@ -13,7 +13,9 @@ import {
 } from '@/lib/portal/cloudDeskAccess';
 import {
   QUERY_RUNNER_ABSENT,
+  QUERY_RUNNER_SELECT,
   backendCopy,
+  queryRunnerForInstance,
   catalogPlans,
   connectionFields,
   defaultEngineVersion,
@@ -166,7 +168,11 @@ async function gatewayOrContinue(
 }
 
 function listPayload(rows: DatabaseRow[]) {
-  const databases = rows.map(mapDatabase);
+  const databases = rows.map((row) => ({
+    ...mapDatabase(row),
+    queryRunner: queryRunnerForInstance(row),
+  }));
+  const anySelect = rows.some((row) => queryRunnerForInstance(row).available);
   return {
     databases,
     projects: databases,
@@ -184,7 +190,7 @@ function listPayload(rows: DatabaseRow[]) {
       ],
     },
     backend: backendCopy(),
-    queryRunner: QUERY_RUNNER_ABSENT,
+    queryRunner: anySelect ? QUERY_RUNNER_SELECT : QUERY_RUNNER_ABSENT,
   };
 }
 

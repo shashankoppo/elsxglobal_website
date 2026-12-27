@@ -9,8 +9,19 @@ import {
   syncPlatformApps,
 } from '@/lib/apps';
 
+async function requireStaff() {
+  const supabase = createUserScopedClient();
+  const { data: auth, error } = await supabase.auth.getUser();
+  if (error || !auth.user || !isStaffAdminFromAppMetadata(auth.user)) {
+    return null;
+  }
+  return auth.user;
+}
+
 export async function GET() {
   try {
+    const staff = await requireStaff();
+    if (!staff) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const admin = createServiceClient();
     await syncPlatformApps(admin);
     const apps = await listAppStates(admin);
@@ -21,9 +32,8 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const supabase = createUserScopedClient();
-  const { data: auth, error } = await supabase.auth.getUser();
-  if (error || !auth.user || !isStaffAdminFromAppMetadata(auth.user)) {
+  const staff = await requireStaff();
+  if (!staff) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
   const body = (await request.json().catch(() => ({}))) as {

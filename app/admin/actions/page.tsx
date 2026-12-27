@@ -17,11 +17,6 @@ export default function AdminActionsAuditPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null);
 
-  // Policy override states
-  const [strictAiMode, setStrictAiMode] = useState(true);
-  const [prodEscalation, setProdEscalation] = useState(true);
-  const [pqcAttestationEnabled, setPqcAttestationEnabled] = useState(true);
-
   // Test intent runner state
   const [testVerb, setTestVerb] = useState('list_records');
   const [testService, setTestService] = useState<TargetService>('dns');
@@ -120,8 +115,8 @@ export default function AdminActionsAuditPage() {
             Action Gateway Audit Trail
           </h1>
           <p className="text-sm text-text-muted-v4 max-w-2xl">
-            Cryptographically signed ledger recording all system mutations. Decoupled from AI reasoning
-            planes, every intent is validated, classified, and sealed into a tamper-evident audit chain.
+            HMAC-SHA256 chained audit ledger for Action Gateway intents. Entries are linked by previous hash.
+            This page does not claim ML-DSA or a Merkle tree.
           </p>
         </div>
 
@@ -144,17 +139,9 @@ export default function AdminActionsAuditPage() {
           </div>
           <h4 className="text-sm font-semibold text-text-primary-v4">AI Agent Escalation</h4>
           <p className="text-xs text-text-muted-v4">
-            Forces all AI mutations targeting production to Tier 3 human approval.
+            Gateway classification is enforced in server code. This page does not toggle a live AI policy.
           </p>
-          <label className="flex items-center gap-2 text-xs font-mono text-signal cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              checked={strictAiMode}
-              onChange={(e) => setStrictAiMode(e.target.checked)}
-              className="rounded"
-            />
-            {strictAiMode ? 'Strict Enforcement Active' : 'Standard Mode'}
-          </label>
+          <p className="text-xs font-mono text-signal pt-1">Enforced in gateway code</p>
         </div>
 
         <div className="p-4 rounded-xl bg-ink-surface border border-hairline space-y-2">
@@ -164,17 +151,9 @@ export default function AdminActionsAuditPage() {
           </div>
           <h4 className="text-sm font-semibold text-text-primary-v4">Production Shield</h4>
           <p className="text-xs text-text-muted-v4">
-            Wildcard operations (* or batch &gt; 5) automatically bump risk tier by +1.
+            Wildcard and batch classification live in the gateway classifier. This page does not relax production shields.
           </p>
-          <label className="flex items-center gap-2 text-xs font-mono text-signal cursor-pointer pt-1">
-            <input
-              type="checkbox"
-              checked={prodEscalation}
-              onChange={(e) => setProdEscalation(e.target.checked)}
-              className="rounded"
-            />
-            {prodEscalation ? 'Blast Protection Active' : 'Relaxed Mode'}
-          </label>
+          <p className="text-xs font-mono text-signal pt-1">Enforced in gateway code</p>
         </div>
 
         <div className="p-4 rounded-xl bg-ink-surface border border-hairline space-y-2">
@@ -182,13 +161,13 @@ export default function AdminActionsAuditPage() {
             <span className="text-xs font-mono uppercase text-text-muted-v4">Cryptography</span>
             <span className="w-2 h-2 rounded-full bg-cyan-400" />
           </div>
-          <h4 className="text-sm font-semibold text-text-primary-v4">PQC / HMAC Chaining</h4>
+          <h4 className="text-sm font-semibold text-text-primary-v4">HMAC-SHA256 chain</h4>
           <p className="text-xs text-text-muted-v4">
-            Every audit entry is signed with HMAC-SHA256 & ML-DSA-65 post-quantum proof.
+            Each audit entry is HMAC-SHA256 chained to the previous hash. ML-DSA and Merkle proofs are not used here.
           </p>
           <div className="text-xs font-mono text-cyan-300 pt-1 flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-cyan-400" />
-            Immutable Merkle Link Verified
+            HMAC chain recorded
           </div>
         </div>
       </div>

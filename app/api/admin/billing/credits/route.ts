@@ -59,9 +59,9 @@ export async function GET(request: Request) {
         totalCustomersWithBalance: balances.filter(b => b.balance_paise > 0).length,
       },
     });
-  } catch (err: any) {
-    console.error('Credits GET error:', err);
-    return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });
+  } catch {
+    console.error('Credits GET error');
+    return NextResponse.json({ error: 'Unable to load credits' }, { status: 500 });
   }
 }
 
@@ -122,7 +122,7 @@ export async function POST(request: Request) {
       .single();
 
     if (ledgerError) {
-      return NextResponse.json({ error: ledgerError.message }, { status: 400 });
+      return NextResponse.json({ error: 'Credit ledger could not be updated' }, { status: 400 });
     }
 
     // 3. Upsert credit_balances record
@@ -146,8 +146,8 @@ export async function POST(request: Request) {
       balanceAfterPaise,
       deltaPaise,
     }, { status: 201 });
-  } catch (err: any) {
-    console.error('Credits POST error:', err);
-    return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });
+  } catch {
+    console.error('Credits POST error');
+    return NextResponse.json({ error: 'Credit update failed' }, { status: 500 });
   }
 }

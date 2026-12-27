@@ -12,6 +12,7 @@ import {
   isUuid,
   observedStatus,
   planTier,
+  queryRunnerForInstance,
   recordedHost,
   regionLabel,
   resolveManagedDbPlan,
@@ -48,7 +49,7 @@ export type AdminManagedDatabase = {
   externalRef: string | null;
   apiUrl: string | null;
   connection: DatabaseConnection;
-  queryRunnerAvailable: false;
+  queryRunnerAvailable: boolean;
 };
 
 type DatabaseRow = {
@@ -104,7 +105,7 @@ export function staffManagedDbBackendCopy() {
     fleet: false,
     title: 'Managed database inventory',
     detail:
-      'Staff inventory lists stored customer databases across accounts. Host, port, and database name appear only after they are recorded. Passwords are never returned by this desk. New rows stay pending host assignment until a host is recorded. This desk does not operate a live RDS or Cloud SQL fleet, publish PITR, or attach replicas. Customer SQL remains 501 until a query runner is attached.',
+      'Staff inventory lists stored customer databases across accounts. Host, port, and database name appear only after they are recorded. Passwords are never returned by this desk. New rows stay pending host assignment until a host is recorded. This desk does not operate a live RDS or Cloud SQL fleet, publish PITR, or attach replicas. Customer SELECT runs only after a PostgreSQL host and credentials are recorded; otherwise the query action returns 501.',
     queryRunner: QUERY_RUNNER_ABSENT,
   };
 }
@@ -168,7 +169,7 @@ export function mapAdminDatabase(row: DatabaseRow, ownerEmail: string): AdminMan
     externalRef: row.external_ref ? String(row.external_ref) : null,
     apiUrl: row.api_url ? String(row.api_url) : null,
     connection,
-    queryRunnerAvailable: false,
+    queryRunnerAvailable: queryRunnerForInstance({ engine, host }).available,
   };
 }
 

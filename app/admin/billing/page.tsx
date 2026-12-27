@@ -5,6 +5,8 @@ import { PanelCard } from '@/components/ui/panel-card';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
 import { summarizeAdminBillingTax } from '@/lib/billing/adminBillingTaxSummary';
+import { subscriptionDisplayPaise } from '@/lib/billing/subscriptionAmount';
+import { getActivePlans } from '@/lib/platform/plan-registry';
 import {
   TrendingUp, Users, CreditCard, RefreshCw, AlertTriangle,
   Download, Plus, Search, Filter, ChevronDown, IndianRupee,
@@ -80,6 +82,7 @@ export interface FailedPaymentItem {
   reason: string;
   date: string;
   invoiceId: string;
+  orderId: string;
   gateway: string;
 }
 
@@ -147,7 +150,11 @@ export default function AdminBillingPage() {
 
   // Subscription Action Modal
   const [actionSubscription, setActionSubscription] = useState<SubscriptionItem | null>(null);
-  const [pendingAction, setPendingAction] = useState<'upgrade' | 'downgrade' | 'cancel' | 'pause' | null>(null);
+  const [pendingAction, setPendingAction] = useState<'upgrade' | 'downgrade' | 'cancel' | 'pause' | 'resume' | null>(null);
+  const [actionPlanId, setActionPlanId] = useState('vps-standard');
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [offerTitle, setOfferTitle] = useState('');
+  const [offerBody, setOfferBody] = useState('');
 
   // Tax & Compliance State
   const [taxPeriod, setTaxPeriod] = useState(() => {
@@ -177,11 +184,10 @@ export default function AdminBillingPage() {
   const refreshBillingData = async () => {
     setIsLoading(true);
     try {
-      const [subRes, credRes, invRes, svcRes, txRes, resRes] = await Promise.all([
-        fetch('/api/admin/billing/subscriptions?limit=50'),
+      const [subRes, credRes, invRes, txRes, resRes] = await Promise.all([
+        fetch('/api/admin/billing/subscriptions?limit=100'),
         fetch('/api/admin/billing/credits?limit=50'),
         adminFetch('get-invoices'),
-        adminFetch('list-services'),
         adminFetch('get-transactions'),
         adminFetch('list-resellers'),
       ]);
@@ -194,18 +200,43 @@ export default function AdminBillingPage() {
             id: s.id,
             userId: s.user_id,
             customerEmail: s.user_email || (s.user_id ? `${String(s.user_id).slice(0, 8)}…` : '—'),
-            customerName: s.customer_name || '—',
+            customerName: s.customer_name || s.plan_name || '—',
             planId: s.plan_id,
-            planName: s.hosting_plans?.name || s.plan_id,
+            planName: s.hosting_plans?.name || s.plan_name || s.plan_id,
             status: s.status,
             billingCycle: s.billing_cycle,
-            mrrPaise: Number(s.next_invoice_amount_paise) || 0,
-            periodStart: s.current_period_start?.slice(0, 10) || '—',
+            mrrPaise: (() => {
+              const period = subscriptionDisplayPaise(s) || Number(s.next_invoice_amount_paise) || 0;
+              return s.billing_cycle === 'annual' ? Math.round(period / 12) : period;
+            })(),
+            periodStart: s.created_at?.slice(0, 10) || '—',
             periodEnd: s.current_period_end?.slice(0, 10) || '—',
             razorpaySubscriptionId: s.razorpay_subscription_id,
-            cancelAtPeriodEnd: s.cancel_at_period_end || false,
+            cancelAtPeriodEnd: s.auto_renew === false,
           }));
           setSubscriptions(mapped);
+
+          const now = Date.now();
+          const week = now + 7 * 24 * 60 * 60 * 1000;
+          setUpcomingRenewals(
+            json.subscriptions
+              .filter((s: any) => {
+                if (s.status !== 'active') return false;
+                const raw = s.current_period_end;
+                if (!raw) return false;
+                const t = new Date(raw).getTime();
+                return Number.isFinite(t) && t >= now && t <= week;
+              })
+              .slice(0, 12)
+              .map((s: any) => ({
+                id: s.id,
+                customerEmail: s.user_email || (s.user_id ? `${String(s.user_id).slice(0, 8)}…` : '—'),
+                planName: s.plan_name || s.hosting_plans?.name || '—',
+                renewalDate: String(s.current_period_end).slice(0, 10),
+                amountPaise: subscriptionDisplayPaise(s) || Number(s.next_invoice_amount_paise) || 0,
+                autoRenew: Boolean(s.auto_renew),
+              }))
+          );
         }
       }
 
@@ -251,34 +282,6 @@ export default function AdminBillingPage() {
         setNextInvoiceNum(nums.length ? Math.max(...nums) + 1 : rows.length + 1);
       }
 
-      // 4. Upcoming renewals — only within next 7 days; no invented amounts
-      if (svcRes.ok) {
-        const svcJson = await svcRes.json();
-        const now = Date.now();
-        const week = now + 7 * 24 * 60 * 60 * 1000;
-        const svcs = (svcJson.data || []).filter((s: any) => {
-          if (s.status !== 'active') return false;
-          const raw = s.next_renewal_at || s.renewal_date;
-          if (!raw) return false;
-          const t = new Date(raw).getTime();
-          return Number.isFinite(t) && t >= now && t <= week;
-        });
-        setUpcomingRenewals(
-          svcs.slice(0, 12).map((s: any) => ({
-            id: s.id,
-            customerEmail: s.domain || s.hostname || (s.user_id ? `${String(s.user_id).slice(0, 8)}…` : '—'),
-            planName: s.plan_name || '—',
-            renewalDate: String(s.next_renewal_at || s.renewal_date).slice(0, 10),
-            amountPaise: s.price_monthly != null
-              ? Math.round(Number(s.price_monthly) * (Number(s.price_monthly) < 1000 ? 100 : 1))
-              : s.amount != null
-                ? Math.round(Number(s.amount) * (Number(s.amount) < 1000 ? 100 : 1))
-                : 0,
-            autoRenew: Boolean(s.auto_renew),
-          }))
-        );
-      }
-
       // 5. Live Failed / Pending Transactions
       if (txRes.ok) {
         const txJson = await txRes.json();
@@ -287,10 +290,13 @@ export default function AdminBillingPage() {
           failed.slice(0, 10).map((t: any) => ({
             id: t.id,
             customerEmail: t.customer_email || `user-${String(t.user_id || '').slice(0, 6)}`,
-            amountPaise: Math.round(Number(t.amount_inr || t.amount || 0) * 100),
+            amountPaise: t.amount_paise != null
+              ? Math.round(Number(t.amount_paise) || 0)
+              : Math.round(Number(t.amount_inr || t.amount || 0) * 100),
             reason: t.notes || t.gateway_error || `Status: ${t.status}`,
             date: String(t.created_at || '').slice(0, 10),
-            invoiceId: t.invoice_id || t.order_id || '—',
+            invoiceId: t.invoice_id || '—',
+            orderId: String(t.order_id || ''),
             gateway: t.gateway || t.payment_method || 'razorpay',
           }))
         );
@@ -329,7 +335,7 @@ export default function AdminBillingPage() {
       showToast('Billing data synced with live control plane');
     } catch (e) {
       console.warn('Using baseline billing state:', e);
-      showToast('Loaded latest control plane cache');
+      showToast('Billing data could not be loaded');
     } finally {
       setIsLoading(false);
     }
@@ -351,8 +357,7 @@ export default function AdminBillingPage() {
   const overviewMetrics = useMemo(() => {
     const activeSubs = subscriptions.filter(s => s.status === 'active');
     const totalMrrInr = activeSubs.reduce((acc, s) => {
-      const monthlyAmt = s.billingCycle === 'annual' ? s.mrrPaise / 12 : s.mrrPaise;
-      return acc + monthlyAmt / 100;
+      return acc + s.mrrPaise / 100;
     }, 0);
 
     const totalArrInr = totalMrrInr * 12;
@@ -379,8 +384,7 @@ export default function AdminBillingPage() {
   const productRevenueData = useMemo(() => {
     const byPlan = new Map<string, number>();
     for (const s of subscriptions.filter((x) => x.status === 'active')) {
-      const monthly = s.billingCycle === 'annual' ? s.mrrPaise / 12 : s.mrrPaise;
-      byPlan.set(s.planName, (byPlan.get(s.planName) || 0) + monthly / 100);
+      byPlan.set(s.planName, (byPlan.get(s.planName) || 0) + s.mrrPaise / 100);
     }
     const total = [...byPlan.values()].reduce((a, b) => a + b, 0) || 1;
     const colors = [
@@ -434,7 +438,7 @@ export default function AdminBillingPage() {
         body: JSON.stringify({
           action: pendingAction,
           subscriptionId: actionSubscription.id,
-          planId: pendingAction === 'upgrade' ? 'vps-enterprise-16g' : undefined,
+          planId: pendingAction === 'upgrade' || pendingAction === 'downgrade' ? actionPlanId : undefined,
           reason: `Admin manual ${pendingAction} applied via Billing Control Panel`,
         }),
       });
@@ -527,7 +531,7 @@ export default function AdminBillingPage() {
     const data = await res.json().catch(() => ({}));
     const row = (data as { reseller?: Record<string, unknown> }).reseller;
     const created: ResellerItem = {
-      id: String(row?.id || 'res_' + Math.floor(100 + Math.random() * 900)),
+      id: String(row?.id || ''),
       userId: String(row?.user_id || ''),
       companyName: String(row?.company_name || newResellerData.companyName),
       contactEmail: String(row?.contact_email || newResellerData.contactEmail),
@@ -544,6 +548,12 @@ export default function AdminBillingPage() {
       createdAt: String(row?.created_at || new Date().toISOString()).slice(0, 10),
     };
 
+    if (!created.id) {
+      showToast('Reseller was created but the id was not returned. Refresh the list.');
+      await refreshBillingData();
+      setIsCreateResellerOpen(false);
+      return;
+    }
     setResellers(prev => [created, ...prev]);
     setIsCreateResellerOpen(false);
     showToast(`Reseller partner authorized for ${created.companyName}`);
@@ -906,7 +916,7 @@ export default function AdminBillingPage() {
                         onClick={async () => {
                           const res = await adminFetch('retry-failed-payment', {
                             transactionId: fp.id,
-                            orderId: fp.invoiceId !== '—' ? fp.invoiceId : undefined,
+                            orderId: fp.orderId || undefined,
                           });
                           const json = await res.json().catch(() => ({}));
                           if (!res.ok) {
@@ -990,15 +1000,7 @@ export default function AdminBillingPage() {
                 Send Reminders
               </button>
               <button
-                onClick={async () => {
-                  const title = window.prompt('Offer title');
-                  const body = window.prompt('Offer body (shown in email + portal)');
-                  if (!title || !body) return;
-                  const res = await adminFetch('publish-offer', { title, body, href: '/vaulthost/pricing' });
-                  const json = await res.json().catch(() => ({}));
-                  if (res.ok) showToast(`Offer published — delivered ${json.delivered ?? 0}, skipped ${json.skipped ?? 0}`);
-                  else showToast(json.error || 'Offer publish failed');
-                }}
+                onClick={() => setOfferOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-ink-surface border border-hairline hover:border-hairline-2 text-xs font-medium text-text-primary-v4 transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
@@ -1056,21 +1058,46 @@ export default function AdminBillingPage() {
                             title="Upgrade / Scale Up"
                             onClick={() => {
                               setActionSubscription(sub);
+                              setActionPlanId(sub.planId || 'vps-standard');
                               setPendingAction('upgrade');
                             }}
                             className="p-1 rounded hover:bg-ink-surface text-cyan-400 hover:text-cyan-300"
                           >
                             <ArrowUpRight className="w-3.5 h-3.5" />
                           </button>
+                          {sub.status === 'paused' ? (
+                            <button
+                              title="Resume Subscription"
+                              onClick={() => {
+                                setActionSubscription(sub);
+                                setPendingAction('resume');
+                              }}
+                              className="p-1 rounded hover:bg-ink-surface text-emerald-400 hover:text-emerald-300"
+                            >
+                              <Play className="w-3.5 h-3.5" />
+                            </button>
+                          ) : (
+                            <button
+                              title="Pause Subscription"
+                              onClick={() => {
+                                setActionSubscription(sub);
+                                setPendingAction('pause');
+                              }}
+                              className="p-1 rounded hover:bg-ink-surface text-amber-400 hover:text-amber-300"
+                            >
+                              <Pause className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <button
-                            title="Pause Subscription"
+                            title="Change plan"
                             onClick={() => {
                               setActionSubscription(sub);
-                              setPendingAction('pause');
+                              setActionPlanId(sub.planId || 'vps-standard');
+                              setPendingAction('downgrade');
                             }}
-                            className="p-1 rounded hover:bg-ink-surface text-amber-400 hover:text-amber-300"
+                            className="p-1 rounded hover:bg-ink-surface text-text-secondary-v4 hover:text-text-primary-v4"
                           >
-                            <Pause className="w-3.5 h-3.5" />
+                            <Edit3 className="w-3.5 h-3.5" />
                           </button>
                           <button
                             title="Cancel Subscription"
@@ -1967,6 +1994,23 @@ export default function AdminBillingPage() {
               </div>
             </div>
 
+            {(pendingAction === 'upgrade' || pendingAction === 'downgrade') && (
+              <label className="block text-xs text-text-muted-v4">
+                Catalog plan
+                <select
+                  value={actionPlanId}
+                  onChange={(e) => setActionPlanId(e.target.value)}
+                  className="mt-1 w-full rounded border border-hairline bg-ink-surface px-3 py-1.5 text-sm"
+                >
+                  {getActivePlans().map((plan) => (
+                    <option key={plan.id} value={plan.id}>
+                      {plan.name} ({plan.id})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -1987,6 +2031,56 @@ export default function AdminBillingPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {offerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <form
+            className="w-full max-w-md rounded-lg bg-ink border border-hairline p-5 space-y-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!offerTitle.trim() || !offerBody.trim()) return;
+              const res = await adminFetch('publish-offer', {
+                title: offerTitle.trim(),
+                body: offerBody.trim(),
+                href: '/vaulthost/pricing',
+              });
+              const json = await res.json().catch(() => ({}));
+              if (res.ok) {
+                showToast(`Offer published — delivered ${json.delivered ?? 0}, skipped ${json.skipped ?? 0}`);
+                setOfferOpen(false);
+                setOfferTitle('');
+                setOfferBody('');
+              } else {
+                showToast(json.error || 'Offer publish failed');
+              }
+            }}
+          >
+            <h3 className="text-sm font-semibold text-text-primary-v4">Publish offer</h3>
+            <input
+              required
+              value={offerTitle}
+              onChange={(e) => setOfferTitle(e.target.value)}
+              placeholder="Offer title"
+              className="w-full rounded border border-hairline bg-ink-surface px-3 py-1.5 text-sm"
+            />
+            <textarea
+              required
+              value={offerBody}
+              onChange={(e) => setOfferBody(e.target.value)}
+              placeholder="Offer body (shown in email and portal)"
+              className="w-full min-h-[96px] rounded border border-hairline bg-ink-surface px-3 py-1.5 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setOfferOpen(false)} className="px-3 py-1.5 text-xs border border-hairline rounded">
+                Cancel
+              </button>
+              <button type="submit" className="px-3 py-1.5 text-xs rounded bg-signal text-black font-semibold">
+                Publish
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

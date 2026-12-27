@@ -2,6 +2,27 @@ import { NextResponse } from 'next/server';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import { createServiceClient } from '@/lib/supabase/server';
 import { getPlan, type PlanCategory } from '@/lib/platform/plan-registry';
+import type { ActionIntent } from '@/lib/action-gateway/types';
+
+export function categoryFromGatewayIntent(intent: Pick<ActionIntent, 'targetService' | 'resourceUri'>): PlanCategory | undefined {
+  const uri = String(intent.resourceUri || '').toLowerCase();
+  const svc = intent.targetService;
+  if (uri.includes('database://') || uri.includes('managed-db') || svc === 'database') return 'managed_db';
+  if (uri.includes('dns') || svc === 'dns') return 'dns';
+  if (uri.includes('storage') || svc === 'storage') return 'object_storage';
+  if (uri.includes('analytics')) return 'analytics';
+  if (uri.includes('ai') || svc === 'ai_gateway') return 'ai_services';
+  if (uri.includes('worker') || uri.includes('edge')) return 'edge_compute';
+  if (uri.includes('container')) return 'containers';
+  if (uri.includes('tunnel')) return 'tunnels';
+  if (uri.includes('pages') || uri.includes('/pages')) return 'pages';
+  if (uri.includes('kv')) return 'kv_store';
+  if (uri.includes('queue')) return 'queues';
+  if (uri.includes('vpn')) return 'cloud_vpn';
+  if (svc === 'compute') return 'vps';
+  if (svc === 'network') return 'tunnels';
+  return undefined;
+}
 
 const ENTITLED_ORDER = ['paid', 'provisioning', 'active', 'completed', 'pending_provisioning'];
 

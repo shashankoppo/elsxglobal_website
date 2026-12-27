@@ -44,6 +44,7 @@ type ManagedDatabase = {
   regionLabel: string;
   createdAt: string;
   connection: Connection;
+  queryRunner?: { available?: boolean; title?: string; detail?: string };
 };
 
 type PendingMutation =
@@ -83,6 +84,9 @@ export default function DatabaseManagementPage() {
   const [backendDetail, setBackendDetail] = useState('');
   const [queryTitle, setQueryTitle] = useState('Query runner is not attached');
   const [queryDetail, setQueryDetail] = useState('');
+  const [queryAvailable, setQueryAvailable] = useState(false);
+  const [querySql, setQuerySql] = useState('SELECT 1');
+  const [queryRows, setQueryRows] = useState<Record<string, unknown>[]>([]);
   const [plans, setPlans] = useState<CatalogPlan[]>(() => catalogPlans());
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -117,6 +121,7 @@ export default function DatabaseManagementPage() {
       setBackendDetail(data.backend?.detail || '');
       setQueryTitle(data.queryRunner?.title || 'Query runner is not attached');
       setQueryDetail(data.queryRunner?.detail || '');
+      setQueryAvailable(Boolean(data.queryRunner?.available));
       const catalogPlans = Array.isArray(data.catalog?.plans) ? data.catalog.plans : [];
       setPlans(catalogPlans);
       if (catalogPlans[0]?.id) {
@@ -241,14 +246,22 @@ export default function DatabaseManagementPage() {
 
   const runQueryNotice = async () => {
     setBusy(true);
+    setQueryRows([]);
     try {
       const res = await fetch('/api/cloud/managed-db', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'query', id: selected?.id, sql: 'SELECT 1' }),
+        body: JSON.stringify({ action: 'query', id: selected?.id, sql: querySql }),
       });
       const json = await res.json().catch(() => ({}));
-      setNotice(apiError(json, 'Query runner is not attached. SQL from this desk is not executed.'));
+      if (!res.ok) {
+        setNotice(apiError(json, 'Query runner is not attached. SQL from this desk is not executed.'));
+        return;
+      }
+      const payload = (json.data || json) as { rows?: Record<string, unknown>[]; rowCount?: number };
+      const rows = Array.isArray(payload.rows) ? payload.rows : [];
+      setQueryRows(rows);
+      setNotice(`Read-only SELECT returned ${payload.rowCount ?? rows.length} row(s).`);
     } finally {
       setBusy(false);
     }
@@ -280,7 +293,7 @@ export default function DatabaseManagementPage() {
           { label: 'Instances', value: databases.length },
           { label: 'Pending host', value: databases.filter((row) => !row.connection.published).length, tone: 'warn' },
           { label: 'Host recorded', value: databases.filter((row) => row.connection.published).length, tone: 'signal' },
-          { label: 'Query runner', value: 'Absent' },
+          { label: 'Query runner', value: queryAvailable || databases.some((row) => row.queryRunner?.available) ? 'Read-only SELECT' : 'Absent' },
         ]}
       />
 
@@ -415,19 +428,27 @@ export default function DatabaseManagementPage() {
               </div>
 
               <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
-                <h3 className="text-xs font-semibold text-text-primary-v4">{queryTitle}</h3>
+                <h3 className="text-xs font-semibold text-text-primary-v4">
+                  {selected.queryRunner?.title || queryTitle}
+                </h3>
                 <p className="text-[11px] text-text-secondary-v4 leading-relaxed">
-                  {queryDetail || 'SQL from this desk is not executed. Backups, replicas, and query timings are not published.'}
+                  {selected.queryRunner?.detail || queryDetail || 'SQL from this desk is not executed until a PostgreSQL host and credentials are recorded. Backups, replicas, and query timings are not published.'}
                 </p>
                 <textarea
-                  readOnly
-                  value=""
-                  placeholder="SQL console is unavailable"
+                  readOnly={!selected.queryRunner?.available}
+                  value={selected.queryRunner?.available ? querySql : ''}
+                  onChange={(event) => setQuerySql(event.target.value)}
+                  placeholder={selected.queryRunner?.available ? 'SELECT 1' : 'SQL console is unavailable until host and credentials are recorded'}
                   className="w-full min-h-[88px] rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-muted-v4"
                 />
-                <ConsoleBtn onClick={() => void runQueryNotice()} disabled={busy}>
-                  Query runner absent
+                <ConsoleBtn onClick={() => void runQueryNotice()} disabled={busy || !selected.id}>
+                  {selected.queryRunner?.available ? 'Run read-only SELECT' : 'Query runner absent'}
                 </ConsoleBtn>
+                {queryRows.length > 0 ? (
+                  <pre className="overflow-x-auto rounded-lg border border-hairline bg-ink px-3 py-2 text-[11px] text-text-primary-v4">
+                    {JSON.stringify(queryRows.slice(0, 20), null, 2)}
+                  </pre>
+                ) : null}
               </div>
             </>
           )}

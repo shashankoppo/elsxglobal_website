@@ -109,12 +109,12 @@ export async function POST(req: NextRequest) {
         ? bindIntentToVerifiedUser(rawIntent, bound.user)
         : { ...rawIntent, actor: bound.actor };
 
-    const { actionNeedsPurchase, blockUnpaidCloudCreate } = await import('@/lib/billing/entitlement');
+    const { actionNeedsPurchase, blockUnpaidCloudCreate, categoryFromGatewayIntent } = await import('@/lib/billing/entitlement');
     if (actionNeedsPurchase(intent.actionVerb) && bound.actor.type === 'user') {
       const blocked = await blockUnpaidCloudCreate({
         id: bound.actor.id,
         email: bound.actor.email,
-      }, { category: undefined });
+      }, { category: categoryFromGatewayIntent(intent) });
       if (blocked) return blocked;
     }
 
@@ -127,8 +127,7 @@ export async function POST(req: NextRequest) {
     if (result.status === 'rejected') httpStatus = 400;
 
     return NextResponse.json(result, { status: httpStatus });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Action Gateway execution error';
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'Action Gateway execution failed' }, { status: 500 });
   }
 }

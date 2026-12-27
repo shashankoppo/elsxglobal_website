@@ -506,7 +506,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/database',
     'Database SQL',
-    'Connection fields appear after a host is recorded. The query runner is not attached. Replica counts and edge SQLite are not claimed.',
+    'Connection fields appear after a host is recorded. The query runner stays unattached until a PostgreSQL host and credentials are recorded. Replica counts and edge SQLite are not claimed.',
     'data',
     { keywords: ['VaultHost database SQL', 'managed database connection', 'PostgreSQL MySQL India'] }
   ),
@@ -520,7 +520,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/managed-supabase',
     'VaultBase — no VaultBase SKU; managed-db inventory',
-    'VaultHost has no VaultBase catalog SKU, no signed-in VaultBase desk, and no live customer backend of Postgres, auth, realtime, storage, and functions. Paid db-starter, db-pro, and db-enterprise plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501. The desk does not return the password. Staff hours are retainers.',
+    'VaultHost has no VaultBase catalog SKU, no signed-in VaultBase desk, and no live customer backend of Postgres, auth, realtime, storage, and functions. Paid db-starter, db-pro, and db-enterprise plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501 until a PostgreSQL host and credentials are recorded. The desk does not return the password. Staff hours are retainers.',
     'data',
     {
       keywords: ['VaultHost VaultBase', 'no VaultBase SKU', 'managed database inventory', 'PostgreSQL MySQL India'],
@@ -530,7 +530,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/vectorize',
     'Vectorize — no vector SKU; AI Gateway and managed-db inventory',
-    'VaultHost has no Vectorize catalog SKU, no signed-in vector desk, no upsert or query API, and no live customer vector index. Paid AI Gateway plans mint chat keys after a live probe. Paid managed-database plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501. Staff hours are retainers.',
+    'VaultHost has no Vectorize catalog SKU, no signed-in vector desk, no upsert or query API, and no live customer vector index. Paid AI Gateway plans mint chat keys after a live probe. Paid managed-database plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501 until a PostgreSQL host and credentials are recorded. Staff hours are retainers.',
     'ai',
     {
       keywords: ['VaultHost Vectorize', 'no vector SKU', 'AI Gateway chat keys', 'managed database inventory'],

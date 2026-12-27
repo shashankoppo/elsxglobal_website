@@ -47,8 +47,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    // Verify the authenticated user owns this order
-    if (order.user_id !== user.id) {
+    const { callerMayBillOwner } = await import('@/lib/portal/serviceAccess');
+    if (!(await callerMayBillOwner(supabase, user.id, String(order.user_id || '')))) {
       return NextResponse.json({ error: 'You do not have permission to modify this order' }, { status: 403 });
     }
 

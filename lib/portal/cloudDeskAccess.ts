@@ -54,7 +54,13 @@ export async function resolveCloudCreateOwnerId(
   requestedOwnerId?: string | null
 ): Promise<{ ownerId: string; error?: string }> {
   const requested = String(requestedOwnerId || '').trim();
-  if (!requested || requested === callerId) {
+  if (!requested) {
+    const grants = await listCompanySeatGrants(supabase, callerId);
+    const operatorOwners = grants.filter((row) => row.role === 'operator').map((row) => row.ownerId);
+    if (operatorOwners.length === 1) return { ownerId: operatorOwners[0] };
+    return { ownerId: callerId };
+  }
+  if (requested === callerId) {
     return { ownerId: callerId };
   }
   if (!UUID_RE.test(requested)) {

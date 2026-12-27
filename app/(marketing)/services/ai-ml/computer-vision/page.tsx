@@ -28,9 +28,9 @@ export default function ComputerVisionPage() {
             {[
               { title: 'Defect Detection', desc: 'Quality-control models scoped to the line and camera setup. Precision figures are not published.', icon: ScanSearch },
               { title: 'Facial Recognition', desc: 'Secure identity verification and access control systems.', icon: Eye },
-              { title: 'Optical Character Rec. (OCR)', desc: 'Digitizing physical documents, invoices, and IDs instantly.', icon: FileText },
-              { title: 'Medical Imaging', desc: 'Assisting radiologists in detecting anomalies in X-rays and MRIs.', icon: Activity },
-              { title: 'Video Analytics', desc: 'Real-time tracking, crowd counting, and behavior analysis from CCTV feeds.', icon: Video }
+              { title: 'Optical Character Rec. (OCR)', desc: 'Document, invoice, and ID extraction scoped per engagement. Turnaround is confirmed on the statement of work.', icon: FileText },
+              { title: 'Medical Imaging', desc: 'Assistive imaging models scoped with the clinical team. Diagnostic claims are not published.', icon: Activity },
+              { title: 'Video Analytics', desc: 'Camera analytics scoped per site. Live tracking SLAs are not published.', icon: Video }
             ].map((app, i) => (
               <ScrollReveal key={i} delay={i * 0.1}>
                 <PanelCard className="p-8 h-full flex flex-col justify-between">

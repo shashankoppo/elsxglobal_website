@@ -282,6 +282,9 @@ export async function POST(req: NextRequest) {
         );
       }
       if (!row) return err('NOT_FOUND', 'Database not found.', { status: 404 });
+      if (!(await callerMayOperateCloudOwner(supabase, user.id, String(row.user_id || user.id)))) {
+        return err('FORBIDDEN', 'Operator seat required to query this database.', { status: 403 });
+      }
       const host = recordedHost(row.host);
       const secret = String(row.connection_secret || '').trim();
       if (!host || !secret || !row.username || !row.database_name || String(row.engine || 'postgres') !== 'postgres') {

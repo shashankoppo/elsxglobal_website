@@ -79,7 +79,7 @@ const MAILBOX_FACTS = [
   {
     title: 'Staff or the signed-in action',
     detail:
-      'The current service desk shows power, console, and credentials. It does not publish a mailbox form. Staff can create mailboxes on the panel when they deliver the host. After credentials exist, the owner can call the signed-in mailbox action with the service id. This landing is not a live global mail fleet.',
+      'The signed-in service page publishes a mailbox form after credentials are delivered and a domain is saved. Staff can also create mailboxes on the panel when they deliver the host. This landing is not a live global mail fleet.',
   },
 ];
 
@@ -104,7 +104,7 @@ const FAQS = [
   {
     question: 'When can a mailbox be created?',
     answer:
-      'After credentials are delivered on the paid service. create_email_account waits for that delivery because it uses the stored panel username. The service also needs a domain. Staff can create the mailbox when they deliver the host. The service desk does not currently show a mailbox form.',
+      'After credentials are delivered on the paid service. The mailbox form waits for that delivery because it uses the stored panel username. The service also needs a domain. Staff can create the mailbox when they deliver the host.',
   },
   {
     question: 'Are mailbox counts and storage figures live quotas?',

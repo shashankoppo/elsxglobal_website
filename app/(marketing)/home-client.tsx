@@ -123,7 +123,7 @@ const DIVISIONS = [
   {
     name: 'ELSxTech',
     sub:  'Intelligence-First Engineering',
-    desc: `Custom software, AI/ML, cloud-native architecture, and zero-trust cybersecurity engineered to enterprise scale. ${C_DEPLOYMENTS} production deployments.`,
+    desc: `Custom software, AI/ML, cloud-native architecture, and cybersecurity scoped to WAF policy desks, session IAM, and incident tickets. ${C_DEPLOYMENTS} production deployments.`,
     icon: Cpu,
     accent: '#60a5fa',   // sky-400
     chips: ['AI / ML', 'Cloud-Native', 'Zero-Trust', 'Microservices'],
@@ -577,7 +577,7 @@ function IndustriesSection() {
 /* ═══════════════════════════════════════════════
    SOCIAL PROOF
 ═══════════════════════════════════════════════ */
-/** Founder-safe proof — no fictitious clients, no AWS % cheaper claims. */
+/** Public proof — no fictitious clients, no AWS % cheaper claims. */
 const TESTIMONIALS = [
   {
     quote: `VaultHost is built for INR+GST billing, data sovereignty, and local engineering support — with a published ${C_UPTIME} uptime target on the claims registry.`,

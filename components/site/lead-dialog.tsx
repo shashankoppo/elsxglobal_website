@@ -38,7 +38,7 @@ const INTENT_COPY: Record<
   },
   contact: {
     title: 'Get in Touch',
-    desc: 'Have a question about our ecosystem? Send us a note and we will respond promptly.',
+    desc: 'Have a question about our ecosystem? Send us a note and support will reply on the ticket.',
     cta: 'Send Message',
   },
   resources: {
@@ -63,7 +63,7 @@ const INTENT_COPY: Record<
   },
   demo: {
     title: 'Request a Demo',
-    desc: 'See our solutions in action with a personalized demo.',
+    desc: 'Request a walkthrough. Availability is confirmed when the briefing is scheduled.',
     cta: 'Request Demo',
   },
 };

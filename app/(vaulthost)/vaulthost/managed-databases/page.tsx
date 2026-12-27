@@ -73,7 +73,7 @@ export default function ManagedDatabasesPage() {
             <span className="text-signal">Host details after assignment.</span>
           </>
         }
-        description="VaultHost keeps a signed-in inventory of database requests on this account. Choose PostgreSQL 17 or MySQL 8, a catalog plan, and an inventory region label. Connection fields appear only after a host is recorded. The query runner is not attached. Redis, replicas, and point-in-time recovery are not sold on this desk."
+        description="VaultHost keeps a signed-in inventory of database requests on this account. Choose PostgreSQL 17 or MySQL 8, a catalog plan, and an inventory region label. Connection fields appear only after a host is recorded. The query runner stays unattached until a PostgreSQL host and credentials are recorded. Redis, replicas, and point-in-time recovery are not sold on this desk."
       />
 
       <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
@@ -279,7 +279,7 @@ export default function ManagedDatabasesPage() {
                     signed-in desk. Ask support if a password was issued through credential delivery.
                   </li>
                   <li>
-                    Use the SQL page only as a status notice. The query runner is not attached.
+                    Use the SQL page only as a status notice. The query runner stays unattached until a PostgreSQL host and credentials are recorded.
                   </li>
                 </ol>
                 <p className="mt-6 text-sm text-text-muted-v4">

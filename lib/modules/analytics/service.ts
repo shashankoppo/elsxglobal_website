@@ -53,21 +53,31 @@ export async function createAnalyticsSite(
 
 export async function listAnalyticsSites(
   admin: SupabaseClient,
-  opts: { userId?: string; staff?: boolean }
+  opts: { userId?: string; userIds?: string[]; staff?: boolean }
 ): Promise<AnalyticsSite[]> {
   let q = admin
     .from('analytics_sites')
     .select('id, user_id, org_id, reseller_id, name, domain, write_key_prefix, is_active, created_at')
     .order('created_at', { ascending: false })
     .limit(100);
-  if (!opts.staff && opts.userId) q = q.eq('user_id', opts.userId);
+  if (!opts.staff && opts.userIds?.length) q = q.in('user_id', opts.userIds);
+  else if (!opts.staff && opts.userId) q = q.eq('user_id', opts.userId);
   const { data } = await q;
   return (data || []) as AnalyticsSite[];
 }
 
+function analyticsOwnerAllowed(
+  ownerId: string,
+  opts: { userId?: string; userIds?: string[]; staff?: boolean }
+): boolean {
+  if (opts.staff) return true;
+  if (opts.userIds?.includes(ownerId)) return true;
+  return Boolean(opts.userId && ownerId === opts.userId);
+}
+
 export async function updateAnalyticsSite(
   admin: SupabaseClient,
-  opts: { siteId: string; userId: string; staff?: boolean; name?: string; domain?: string | null; isActive?: boolean }
+  opts: { siteId: string; userId: string; userIds?: string[]; staff?: boolean; name?: string; domain?: string | null; isActive?: boolean }
 ): Promise<AnalyticsSite> {
   const { data: existing } = await admin
     .from('analytics_sites')
@@ -75,7 +85,7 @@ export async function updateAnalyticsSite(
     .eq('id', opts.siteId)
     .maybeSingle();
   if (!existing) throw new DomainError('not_found', 'Analytics site not found', 404);
-  if (!opts.staff && existing.user_id !== opts.userId) {
+  if (!analyticsOwnerAllowed(String(existing.user_id || ''), opts)) {
     throw new DomainError('forbidden', 'Not your analytics site', 403);
   }
   const patch: Record<string, unknown> = {};
@@ -102,7 +112,7 @@ export async function updateAnalyticsSite(
 
 export async function deleteAnalyticsSite(
   admin: SupabaseClient,
-  opts: { siteId: string; userId: string; staff?: boolean }
+  opts: { siteId: string; userId: string; userIds?: string[]; staff?: boolean }
 ): Promise<void> {
   const { data: existing } = await admin
     .from('analytics_sites')
@@ -110,7 +120,7 @@ export async function deleteAnalyticsSite(
     .eq('id', opts.siteId)
     .maybeSingle();
   if (!existing) throw new DomainError('not_found', 'Analytics site not found', 404);
-  if (!opts.staff && existing.user_id !== opts.userId) {
+  if (!analyticsOwnerAllowed(String(existing.user_id || ''), opts)) {
     throw new DomainError('forbidden', 'Not your analytics site', 403);
   }
   const { error } = await admin.from('analytics_sites').delete().eq('id', opts.siteId);

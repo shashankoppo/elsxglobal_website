@@ -102,16 +102,7 @@
 
 ---
 
-## 7. Founder constraints (binding)
-
-- Premium positioning — never “X% below AWS/Azure/GCP”.
-- Contact only from `lib/contact.ts`.
-- Claims only from `lib/claims/` with verified|estimated|target|roadmap|retired.
-- “ISO 27001-aligned” not “Certified”; payments “PCI-DSS compliant payment processing via Razorpay”.
-
----
-
-## 8. Ops (Coolify — not code)
+## 7. Ops (Coolify — not code)
 
 - SMTP on **auth** + **app**; `ENABLE_EMAIL_AUTOCONFIRM=false`
 - Host cron: `bash scripts/cron-setup.sh`

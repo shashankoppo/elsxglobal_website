@@ -93,7 +93,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    if (String(order.user_id || '') !== user.id) {
+    const { callerMayBillOwner } = await import('@/lib/portal/serviceAccess');
+    if (!(await callerMayBillOwner(session, user.id, String(order.user_id || '')))) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

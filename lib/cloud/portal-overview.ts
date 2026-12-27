@@ -102,10 +102,10 @@ export const PORTAL_CLOUD_DESKS: readonly PortalCloudDesk[] = [
     listKey: 'databases',
     countNoun: 'databases',
     inventory: `PostgreSQL 17 or MySQL 8 request rows. Name length up to ${MAX_DATABASE_NAME}. Host, port, and database name appear after they are recorded.`,
-    limits: 'City names are inventory labels. SQL is not executed from this desk.',
+    limits: 'City names are inventory labels. SQL stays unattached until a PostgreSQL host and credentials are recorded.',
     fallbackRuntimeTitle: 'Managed database inventory',
     fallbackRuntimeDetail:
-      'The query runner stays unattached. This desk stores request rows; it does not operate a live RDS or Cloud SQL fleet.',
+      'The query runner stays unattached until a PostgreSQL host and credentials are recorded. This desk stores request rows; it does not operate a live RDS or Cloud SQL fleet.',
   },
   {
     id: 'dns',

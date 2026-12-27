@@ -121,6 +121,12 @@ export default function ServiceDetailPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
+  const [mailboxLocal, setMailboxLocal] = useState('');
+  const [mailboxPassword, setMailboxPassword] = useState('');
+  const [dnsType, setDnsType] = useState('A');
+  const [dnsName, setDnsName] = useState('@');
+  const [dnsValue, setDnsValue] = useState('');
+  const [hostActionBusy, setHostActionBusy] = useState(false);
 
   const copy = async (value: string, key: string) => {
     await navigator.clipboard.writeText(value);
@@ -205,6 +211,33 @@ export default function ServiceDetailPage() {
       setActionMessage('The hypervisor did not apply that power action.');
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  const runHostAction = async (action: string, extra: Record<string, unknown>) => {
+    setHostActionBusy(true);
+    setActionMessage('');
+    try {
+      const res = await fetch('/api/portal/server-action/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serviceId, action, ...extra }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setActionMessage(apiError(json, 'That host action did not complete.'));
+        return;
+      }
+      setActionMessage(typeof json.message === 'string' ? json.message : 'Host action saved.');
+      if (action === 'create_email_account') {
+        setMailboxLocal('');
+        setMailboxPassword('');
+      }
+      if (action === 'add_dns_record') setDnsValue('');
+    } catch {
+      setActionMessage('That host action did not complete.');
+    } finally {
+      setHostActionBusy(false);
     }
   };
 
@@ -387,6 +420,60 @@ export default function ServiceDetailPage() {
           <a href={detail.console.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-signal">
             Open saved console URL <ExternalLink className="h-3.5 w-3.5" />
           </a>
+        )}
+      </section>
+
+      <section className="v4-panel rounded-2xl p-6 space-y-4">
+        <h2 className="text-sm font-semibold text-text-primary-v4">Mailbox, DNS, and certificate</h2>
+        <p className="text-sm text-text-secondary-v4">
+          These actions use the signed-in server-action desk. Mailboxes wait until credentials are delivered. A domain or hostname must already be saved on this service. Certificate issuance talks to the panel adapter when one is allocated.
+        </p>
+        {!(svc.domain || svc.hostname) ? (
+          <p className="text-sm text-text-muted-v4">Save a domain or hostname on this service before mailbox, DNS, or certificate actions.</p>
+        ) : (
+          <div className="space-y-4">
+            <form
+              className="grid sm:grid-cols-3 gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runHostAction('create_email_account', { localPart: mailboxLocal, password: mailboxPassword });
+              }}
+            >
+              <input className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" placeholder="mailbox local part" value={mailboxLocal} onChange={(e) => setMailboxLocal(e.target.value)} />
+              <input className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" type="password" placeholder="mailbox password" value={mailboxPassword} onChange={(e) => setMailboxPassword(e.target.value)} />
+              <button type="submit" disabled={hostActionBusy || !mailboxLocal.trim()} className="v4-btn-primary px-3 py-2 text-xs">
+                Create mailbox
+              </button>
+            </form>
+            <form
+              className="grid sm:grid-cols-4 gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runHostAction('add_dns_record', { type: dnsType, name: dnsName, value: dnsValue });
+              }}
+            >
+              <select className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" value={dnsType} onChange={(e) => setDnsType(e.target.value)}>
+                <option>A</option>
+                <option>AAAA</option>
+                <option>CNAME</option>
+                <option>MX</option>
+                <option>TXT</option>
+              </select>
+              <input className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" placeholder="name" value={dnsName} onChange={(e) => setDnsName(e.target.value)} />
+              <input className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" placeholder="value" value={dnsValue} onChange={(e) => setDnsValue(e.target.value)} />
+              <button type="submit" disabled={hostActionBusy || !dnsValue.trim()} className="v4-btn-secondary px-3 py-2 text-xs">
+                Add DNS record
+              </button>
+            </form>
+            <button
+              type="button"
+              disabled={hostActionBusy}
+              onClick={() => void runHostAction('request_certificate', {})}
+              className="v4-btn-secondary px-3 py-2 text-xs"
+            >
+              Request certificate
+            </button>
+          </div>
         )}
       </section>
 

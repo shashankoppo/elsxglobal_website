@@ -95,7 +95,7 @@ const SHIPPED_MAP = [
     icon: Database,
     title: 'Managed-database inventory',
     detail:
-      'Paid db-starter, db-pro, and db-enterprise store PostgreSQL 17 or MySQL 8 inventory on /portal/cloud/database. Host and connection fields appear only after a host is recorded. The query runner returns 501. The desk does not return the password.',
+      'Paid db-starter, db-pro, and db-enterprise store PostgreSQL 17 or MySQL 8 inventory on /portal/cloud/database. Host and connection fields appear only after a host is recorded. The query runner returns 501 until a PostgreSQL host and credentials are recorded. The desk does not return the password.',
     href: '/vaulthost/managed-databases/',
     hrefLabel: 'Managed databases',
   },

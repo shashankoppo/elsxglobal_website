@@ -8,7 +8,7 @@
  *   later     — out of scope near-term (honesty)
  *   n/a       — not applicable for this product family at VaultHost
  *
- * Do NOT claim AWS/GCP parity. Founder positioning: data sovereignty, INR+GST, local eng support.
+ * Do NOT claim AWS/GCP parity. Positioning: data sovereignty, INR+GST, local eng support.
  */
 
 export type MatrixStatus = 'have' | 'building' | 'planned' | 'later' | 'n/a';

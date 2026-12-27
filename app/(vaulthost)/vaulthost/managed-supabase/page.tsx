@@ -52,8 +52,8 @@ const SHIPPED_PATHS = [
     detail: `Paid db-starter, db-pro, and db-enterprise SKUs create PostgreSQL 17 or MySQL 8 inventory on ${DB_PORTAL_PATH}. Host and connection fields appear only after they are recorded. A recorded host is not a customer auth, realtime, storage, or functions stack.`,
   },
   {
-    title: 'The query runner is not attached',
-    detail: `${QUERY_RUNNER_ABSENT.title}. SQL from the managed-database desk is not executed. The query action returns 501. That response is not a schema browser and not a live query console.`,
+    title: 'The query runner stays unattached until a PostgreSQL host and credentials are recorded',
+    detail: `${QUERY_RUNNER_ABSENT.title}. SQL stays unattached until a PostgreSQL host and credentials are recorded. Until then the query action returns 501. That response is not a schema browser and not a live query console.`,
   },
   {
     title: 'The password is not returned by the desk',
@@ -139,7 +139,7 @@ const FAQS = [
   {
     question: 'Does a managed database include vector search or extra extensions as a product?',
     answer:
-      'No. db-starter, db-pro, and db-enterprise sell PostgreSQL 17 or MySQL 8 inventory. Host fields appear after assignment. The query runner returns 501. This landing does not publish a vector extension, a retrieval product, or a compiled extension pack.',
+      'No. db-starter, db-pro, and db-enterprise sell PostgreSQL 17 or MySQL 8 inventory. Host fields appear after assignment. The query runner returns 501 until a PostgreSQL host and credentials are recorded. This landing does not publish a vector extension, a retrieval product, or a compiled extension pack.',
   },
   {
     question: 'When do I get a host, login, and password?',
@@ -184,7 +184,7 @@ export default function ManagedSupabasePage() {
             <span className="text-signal">Managed-db inventory is the shipped path.</span>
           </>
         }
-        description="VaultHost does not sell a VaultBase catalog product and does not run a live customer backend of Postgres, auth, realtime, storage, and functions. Paid managed-database plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501. The desk does not return the password. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+        description="VaultHost does not sell a VaultBase catalog product and does not run a live customer backend of Postgres, auth, realtime, storage, and functions. Paid managed-database plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501 until a PostgreSQL host and credentials are recorded. The desk does not return the password. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -288,7 +288,7 @@ export default function ManagedSupabasePage() {
                 <li>If you need a database record, buy db-starter, db-pro, or db-enterprise and open the database desk.</li>
                 <li>Name the instance, choose PostgreSQL 17 or MySQL 8, and wait for a recorded host.</li>
                 <li>Copy host, port, database name, and username from the signed-in desk after assignment. The desk does not print the password.</li>
-                <li>Do not send SQL from the managed-database desk. The query runner returns 501.</li>
+                <li>Do not send SQL from the managed-database desk. The query runner returns 501 until a PostgreSQL host and credentials are recorded.</li>
                 <li>If you need staff hours, ask sales about a support or DevOps retainer.</li>
               </ol>
               <Link href={`${DB_PORTAL_PATH}/`} className="text-sm text-signal inline-flex items-center gap-1 mt-4">
@@ -392,7 +392,7 @@ export default function ManagedSupabasePage() {
                 </ul>
                 <p className="text-xs text-text-muted-v4 mt-4">
                   This SKU is not a VaultBase product. Connection fields appear after a host is recorded.
-                  The query runner is not attached. The desk does not return the password.
+                  The query runner stays unattached until a PostgreSQL host and credentials are recorded. The desk does not return the password.
                 </p>
                 <div className="mt-8 flex flex-col sm:flex-row gap-3">
                   <Link
@@ -529,7 +529,7 @@ export default function ManagedSupabasePage() {
                   <li>No customer auth-as-a-service, realtime plane, or functions fleet.</li>
                   <li>No published connection count, query latency, cold-start time, restore window, or uptime percentage.</li>
                   <li>No vector extension, retrieval product, or compiled extension pack as a catalog claim.</li>
-                  <li>Managed-database host fields appear only after assignment. The query runner returns 501.</li>
+                  <li>Managed-database host fields appear only after assignment. The query runner returns 501 until a PostgreSQL host and credentials are recorded.</li>
                   <li>The desk does not return the password. Credentials appear only after delivery to the owning session.</li>
                   <li>A support ticket is a staff thread. It is not a project provisioner.</li>
                   <li>Retainers are staff hours. They do not open a VaultBase desk.</li>

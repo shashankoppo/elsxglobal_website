@@ -4,6 +4,7 @@ import { ok, err } from '@/lib/core/api-response';
 import { DomainError, problemFromDomainError } from '@/lib/modules/errors';
 import { querySiteSummary } from '@/lib/modules/analytics';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
+import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,8 @@ export async function GET(req: NextRequest) {
       .eq('id', siteId)
       .maybeSingle();
     if (!site) return err('NOT_FOUND', 'Site not found', { status: 404 });
-    if (!isAdmin && site.user_id !== auth.user.id) {
+    const ownerIds = await listAccessibleOwnerIds(session, auth.user.id);
+    if (!isAdmin && !ownerIds.includes(String(site.user_id || ''))) {
       return err('FORBIDDEN', 'Not your analytics site', { status: 403 });
     }
 

@@ -422,38 +422,6 @@ git push origin main   # Coolify auto-deploys
 
 ---
 
-## 9. FOUNDER RULES (binding — not for AI to override)
-
-```
-1. Contact details:
-   Phone:   +91 72475 58873 (primary), +91 87704 22622
-   Email:   support@evolucentsphere.com
-   Source:  evolucentsphere.com parent brand
-   Import:  ALWAYS from lib/contact.ts — never hardcode
-
-2. Pricing:
-   VaultHost is PREMIUM, never budget.
-   NEVER market as "3-5% below AWS/Azure/GCP" — Founder veto.
-   Lead with: data sovereignty, INR+GST billing, local engineering support.
-
-3. Claims:
- Numbers must be in lib/claims/ with status: verified|estimated|target|roadmap|retired
- NEVER invent logos, quotes, or case study client names.
- NEVER use an "attested" / "founder-attested" status.
- Legal: "ISO 27001-aligned" not "ISO 27001 Certified".
- Payments: "PCI-DSS compliant payment processing via Razorpay" (Razorpay is certified).
-
-4. Locations:
- Offices live in lib/locations/registry.ts. Agents may update content.
- Contact fields must always use lib/contact.ts values.
-
-5. Deployment:
-   Single OCI image. One docker-compose.yml. One /api/health contract.
-   Coolify + Docker Compose on Debian/Ubuntu are equal paths.
-```
-
----
-
 ## 10. AGENT EXECUTION RULES
 
 ```

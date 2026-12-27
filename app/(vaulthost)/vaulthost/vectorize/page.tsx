@@ -60,8 +60,8 @@ const SHIPPED_PATHS = [
       'Paid db-starter, db-pro, and db-enterprise SKUs create PostgreSQL 17 or MySQL 8 inventory on /portal/cloud/database. Host and connection fields appear only after they are recorded. A recorded host is not a vector index and not a published similarity search.',
   },
   {
-    title: 'The query runner is not attached',
-    detail: `${QUERY_RUNNER_ABSENT.title}. SQL from the managed-database desk is not executed. The query action returns 501. That response is not a nearest-neighbor result.`,
+    title: 'The query runner stays unattached until a PostgreSQL host and credentials are recorded',
+    detail: `${QUERY_RUNNER_ABSENT.title}. SQL stays unattached until a PostgreSQL host and credentials are recorded. Until then the query action returns 501. That response is not a nearest-neighbor result.`,
   },
   {
     title: 'This repo does not ship a customer vector plane',
@@ -142,7 +142,7 @@ const FAQS = [
   {
     question: 'Does a managed database include vector search?',
     answer:
-      'No. db-starter, db-pro, and db-enterprise sell PostgreSQL 17 or MySQL 8 inventory. Host fields appear after assignment. The query runner returns 501. That desk is not a vector search product.',
+      'No. db-starter, db-pro, and db-enterprise sell PostgreSQL 17 or MySQL 8 inventory. Host fields appear after assignment. The query runner returns 501 until a PostgreSQL host and credentials are recorded. That desk is not a vector search product.',
   },
   {
     question: 'Is there a published query latency or index size?',
@@ -196,7 +196,7 @@ export default function VectorizePage() {
             <span className="text-signal">AI Gateway and managed-db inventory are the shipped paths.</span>
           </>
         }
-        description={`VaultHost does not sell a Vectorize catalog product and does not run a live customer vector index, similarity search API, or embeddings store. Paid AI Gateway plans mint chat keys after a live probe. Paid managed-database plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support. ${CATALOG_TAX_NOTE}`}
+        description={`VaultHost does not sell a Vectorize catalog product and does not run a live customer vector index, similarity search API, or embeddings store. Paid AI Gateway plans mint chat keys after a live probe. Paid managed-database plans store PostgreSQL 17 or MySQL 8 inventory until a host is recorded. The query runner returns 501 until a PostgreSQL host and credentials are recorded. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -300,7 +300,7 @@ export default function VectorizePage() {
                 <li>If you need chat completions, buy ai-gateway-starter or ai-gateway-pro and open the AI desk.</li>
                 <li>Mint a key, copy the secret once, and send chat only after the probe succeeds.</li>
                 <li>If you need a database record, buy a managed-database plan and wait for a recorded host.</li>
-                <li>Do not send SQL from the managed-database desk. The query runner returns 501.</li>
+                <li>Do not send SQL from the managed-database desk. The query runner returns 501 until a PostgreSQL host and credentials are recorded.</li>
                 <li>If you need staff hours, ask sales about a support or DevOps retainer.</li>
               </ol>
               <Link href={`${AI_PORTAL_PATH}/`} className="text-sm text-signal inline-flex items-center gap-1 mt-4">
@@ -427,7 +427,7 @@ export default function VectorizePage() {
                 </ul>
                 <p className="text-xs text-text-muted-v4 mt-4">
                   This SKU is not a Vectorize product. Connection fields appear after a host is recorded.
-                  The query runner is not attached.
+                  The query runner stays unattached until a PostgreSQL host and credentials are recorded.
                 </p>
                 <div className="mt-8 flex flex-col sm:flex-row gap-3">
                   <Link
@@ -568,7 +568,7 @@ export default function VectorizePage() {
                   <li>No hosted retrieval pipeline, visual search product, or recommendation engine.</li>
                   <li>No public embeddings path on this deployment. Chat keys use the {AI_KEY_SCOPE} scope.</li>
                   <li>AI Gateway completions stay closed until a live probe succeeds.</li>
-                  <li>Managed-database host fields appear only after assignment. The query runner returns 501.</li>
+                  <li>Managed-database host fields appear only after assignment. The query runner returns 501 until a PostgreSQL host and credentials are recorded.</li>
                   <li>A support ticket is a staff thread. It is not an index pipeline.</li>
                   <li>Retainers are staff hours. They do not open a Vectorize desk.</li>
                   <li>ISO 27001-aligned is the compliance phrase used here. A facility certification is not claimed.</li>

@@ -23,7 +23,7 @@ VaultHost is a **credible premium INR MSP / self-hosted commerce + cloud console
 | Observability | 15 | Status probes only |
 | Marketplace / private offers | 5 | Out of scope |
 
-**Positioning (Founder rules):** data sovereignty, INR+GST, local engineering support. Never “cheaper than AWS.” ISO 27001-**aligned**; PCI via Razorpay. Contact only from `lib/contact.ts`.
+**Positioning:** data sovereignty, INR+GST, local engineering support. Never “cheaper than AWS.” ISO 27001-**aligned**; PCI via Razorpay. Contact only from `lib/contact.ts`.
 
 ---
 
@@ -56,7 +56,7 @@ Severity: **P0** ship/blocker · **P1** this sprint · **P2** backlog.
 | S-01 | — | GST e-invoice / GSTR export still partial/demo | admin billing, A-02 | **Shipped:** `export-gstr1` from live invoices; empty period ≠ sample rows |
 | S-02 | P1 | Support SLA clocks incomplete | `support_tickets` | A-04 first_response_at / resolved_at |
 | S-03 | P1 | Credit notes after exceptional refund missing | refund path | A-06 table + PDF stub |
-| S-04 | — | Refunds exceptional-admin only (correct policy) | `refund-order` | Keep Founder policy |
+| S-04 | — | Refunds exceptional-admin only (correct policy) | `refund-order` | Keep exceptional-refund policy |
 
 ### A4. Devil’s advocate (abuse, fraud, race, privilege)
 

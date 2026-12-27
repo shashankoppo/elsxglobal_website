@@ -11,7 +11,7 @@ export const metadata: Metadata = buildMetadata({
     'custom software engineering',
     'enterprise AI integration',
     'cloud architecture India',
-    'zero-trust cybersecurity',
+    'cybersecurity desks',
     'API platform development',
   ],
 });

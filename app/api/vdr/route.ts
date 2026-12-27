@@ -12,6 +12,8 @@ import {
 } from '@/lib/modules/vdr';
 import { callerModuleLicenseBlocks } from '@/lib/licensing/gate';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
+import { listAccessibleOwnerIds, listCompanySeatGrants } from '@/lib/portal/serviceAccess';
+import { resolveCloudCreateOwnerId } from '@/lib/portal/cloudDeskAccess';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +22,15 @@ async function requireUser() {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return { error: err('UNAUTHORIZED', 'Sign in required', { status: 401 }) };
   return { supabase, user: data.user };
+}
+
+async function vdrOwners(supabase: ReturnType<typeof createUserScopedClient>, callerId: string) {
+  const readIds = await listAccessibleOwnerIds(supabase, callerId);
+  const grants = await listCompanySeatGrants(supabase, callerId);
+  const operateIds = Array.from(
+    new Set([callerId, ...grants.filter((row) => row.role === 'operator').map((row) => row.ownerId)])
+  );
+  return { readIds, operateIds };
 }
 
 export async function GET(req: NextRequest) {
@@ -31,6 +42,7 @@ export async function GET(req: NextRequest) {
   ) {
     return err('FORBIDDEN', 'VaultVDR license is not active', { status: 403 });
   }
+  const { readIds } = await vdrOwners(ctx.supabase, ctx.user.id);
   const roomId = new URL(req.url).searchParams.get('room_id') || '';
   const documentId = new URL(req.url).searchParams.get('document_id') || '';
   if (roomId && documentId) {
@@ -38,13 +50,19 @@ export async function GET(req: NextRequest) {
       const documents = await listVdrDocuments(ctx.supabase, {
         roomId,
         ownerUserId: ctx.user.id,
+        ownerUserIds: readIds,
       });
       const document = documents.find((row) => row.id === documentId);
       if (!document?.storage_key) return err('NOT_FOUND', 'Document bytes are not stored for this file', { status: 404 });
+      const { data: room } = await ctx.supabase
+        .from('vdr_rooms')
+        .select('owner_user_id')
+        .eq('id', roomId)
+        .maybeSingle();
       const { getStoredObject } = await import('@/lib/storage/objectStore');
       const stored = await getStoredObject({
         supabase: ctx.supabase,
-        tenantId: ctx.user.id,
+        tenantId: String(room?.owner_user_id || ctx.user.id),
         bucketName: 'vdr',
         objectKey: document.storage_key,
       });
@@ -68,6 +86,7 @@ export async function GET(req: NextRequest) {
       const documents = await listVdrDocuments(ctx.supabase, {
         roomId,
         ownerUserId: ctx.user.id,
+        ownerUserIds: readIds,
       });
       return ok({ documents });
     } catch (e) {
@@ -78,7 +97,7 @@ export async function GET(req: NextRequest) {
       return err('INTERNAL', 'VDR request failed', { status: 500 });
     }
   }
-  const rooms = await listVdrRooms(ctx.supabase, ctx.user.id);
+  const rooms = await listVdrRooms(ctx.supabase, ctx.user.id, readIds);
   return ok({ rooms, product: 'vdr', first_party: true });
 }
 
@@ -92,11 +111,18 @@ export async function POST(req: NextRequest) {
     ) {
       return err('FORBIDDEN', 'VaultVDR license is not active', { status: 403 });
     }
+    const { operateIds } = await vdrOwners(ctx.supabase, ctx.user.id);
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || 'create_room');
     if (action === 'create_room') {
+      const created = await resolveCloudCreateOwnerId(
+        ctx.supabase,
+        ctx.user.id,
+        body.owner_id != null ? String(body.owner_id) : null
+      );
+      if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
       const room = await createVdrRoom(ctx.supabase, {
-        ownerUserId: ctx.user.id,
+        ownerUserId: created.ownerId,
         title: String(body.title || ''),
         ndaRequired: body.nda_required !== false,
         watermark: body.watermark !== false,
@@ -107,6 +133,7 @@ export async function POST(req: NextRequest) {
       const document = await addVdrDocument(ctx.supabase, {
         roomId: String(body.room_id || ''),
         ownerUserId: ctx.user.id,
+        ownerUserIds: operateIds,
         title: String(body.title || ''),
         storageKey: body.storage_key ? String(body.storage_key) : undefined,
       });
@@ -121,11 +148,19 @@ export async function POST(req: NextRequest) {
       if (!bytes.length || bytes.length > 8 * 1024 * 1024) {
         return err('VALIDATION', 'File must be between 1 byte and 8 MB', { status: 400 });
       }
+      const { data: room } = await ctx.supabase
+        .from('vdr_rooms')
+        .select('owner_user_id')
+        .eq('id', roomId)
+        .maybeSingle();
+      if (!room || !operateIds.includes(String(room.owner_user_id || ''))) {
+        return err('NOT_FOUND', 'VDR room not found', { status: 404 });
+      }
       const objectKey = `${roomId}/${Date.now()}-${title.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 80)}`;
       const { putStoredObject } = await import('@/lib/storage/objectStore');
       const stored = await putStoredObject({
         supabase: ctx.supabase,
-        tenantId: ctx.user.id,
+        tenantId: String(room.owner_user_id),
         bucketName: 'vdr',
         objectKey,
         body: bytes,
@@ -135,6 +170,7 @@ export async function POST(req: NextRequest) {
       const document = await addVdrDocument(ctx.supabase, {
         roomId,
         ownerUserId: ctx.user.id,
+        ownerUserIds: operateIds,
         title,
         storageKey: objectKey,
       });
@@ -145,6 +181,7 @@ export async function POST(req: NextRequest) {
       const room = await setVdrRoomStatus(ctx.supabase, {
         roomId: String(body.room_id || ''),
         ownerUserId: ctx.user.id,
+        ownerUserIds: operateIds,
         status,
       });
       return ok({ room });
@@ -153,6 +190,7 @@ export async function POST(req: NextRequest) {
       const link = await mintVdrShareLink(ctx.supabase, {
         roomId: String(body.room_id || ''),
         ownerUserId: ctx.user.id,
+        ownerUserIds: operateIds,
         expiresHours: Number(body.expires_hours || 72),
       });
       return ok({ share: link });

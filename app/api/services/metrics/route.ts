@@ -51,10 +51,15 @@ export async function GET(req: Request) {
       .from('hosting_services')
       .select(METRICS_SERVICE_SELECT)
       .eq('id', serviceId)
-      .eq('user_id', user.id)
       .maybeSingle();
 
     if (error || !service) {
+      return NextResponse.json({ error: 'Service not found' }, { status: 404 });
+    }
+
+    const { resolveCustomerServiceAccess } = await import('@/lib/portal/serviceAccess');
+    const access = await resolveCustomerServiceAccess(supabase, service, user.id);
+    if (!access.allowed) {
       return NextResponse.json({ error: 'Service not found' }, { status: 404 });
     }
 

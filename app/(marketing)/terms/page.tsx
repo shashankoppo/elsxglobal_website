@@ -40,7 +40,7 @@ const SECTIONS = [
   },
   {
     title: '6. Payment & Billing',
-    body: 'Fees are billed in advance on a recurring basis (monthly, semi-annual, or annual). We accept payments via Razorpay, UPI, and bank transfer. Overdue accounts may be suspended after a 7-day grace period. Orders are non-refundable once placed. Prices may change with 30 days notice for renewals.',
+    body: 'Fees are billed in advance on a recurring basis (monthly, semi-annual, or annual). We accept payments via Razorpay, UPI, and bank transfer. Overdue accounts may be suspended after staff review. Orders are non-refundable once placed. Renewal price changes are confirmed on the invoice before the next charge.',
   },
   {
     title: '7. Intellectual Property',
@@ -56,7 +56,7 @@ const SECTIONS = [
   },
   {
     title: '10. Termination',
-    body: 'You may terminate your account at any time. We may suspend or terminate accounts for violations of these terms, non-payment, or illegal activity. Upon termination, your data will be retained for 30 days, then permanently deleted, except where legal retention is required. No refunds are provided for unused time or partial billing periods. All sales are final once an order is placed.',
+    body: 'You may terminate your account at any time. We may suspend or terminate accounts for violations of these terms, non-payment, or illegal activity. After termination, retention follows the ticket and any legal hold. A generic deletion clock is not published. No refunds are provided for unused time or partial billing periods. All sales are final once an order is placed.',
   },
   {
     title: '11. Limitation of Liability',

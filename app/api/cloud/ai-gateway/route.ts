@@ -25,6 +25,8 @@ import {
   supportLine,
   type UsageRow,
 } from '@/lib/ai/gatewayDesk';
+import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess';
+import { resolveCloudCreateOwnerId } from '@/lib/portal/cloudDeskAccess';
 
 type GatewayOptions = {
   confirmationToken?: string;
@@ -103,13 +105,13 @@ async function loadRuntime() {
 
 async function loadUsage(
   supabase: ReturnType<typeof createServerClient>,
-  userId: string,
+  ownerIds: string[],
   sinceIso: string,
 ) {
   const { data, error } = await supabase
     .from('usage_records')
     .select('quantity, unit_price_paise, amount_paise, created_at')
-    .eq('user_id', userId)
+    .in('user_id', ownerIds)
     .eq('product_type', AI_USAGE_PRODUCT)
     .gte('created_at', sinceIso)
     .order('created_at', { ascending: false })
@@ -128,11 +130,11 @@ async function loadUsage(
   };
 }
 
-async function loadKeys(supabase: ReturnType<typeof createServerClient>, userId: string) {
+async function loadKeys(supabase: ReturnType<typeof createServerClient>, ownerIds: string[]) {
   const { data, error } = await supabase
     .from('api_keys')
     .select(KEY_SELECT)
-    .eq('user_id', userId)
+    .in('user_id', ownerIds)
     .eq('is_active', true)
     .order('created_at', { ascending: false })
     .limit(50);
@@ -141,11 +143,11 @@ async function loadKeys(supabase: ReturnType<typeof createServerClient>, userId:
   return { keys, error: false };
 }
 
-async function loadFulfillmentHints(supabase: ReturnType<typeof createServerClient>, userId: string) {
+async function loadFulfillmentHints(supabase: ReturnType<typeof createServerClient>, ownerIds: string[]) {
   const { data, error } = await supabase
     .from('hosting_services')
     .select('id, plan_id, status, specs_json')
-    .eq('user_id', userId)
+    .in('user_id', ownerIds)
     .order('created_at', { ascending: false })
     .limit(40);
   if (error) return [];
@@ -178,11 +180,12 @@ export async function GET(req: NextRequest) {
     monthStart.setUTCDate(1);
     monthStart.setUTCHours(0, 0, 0, 0);
 
+    const ownerIds = await listAccessibleOwnerIds(supabase, user.id);
     const [usage24h, usageMonth, keyState, fulfillment] = await Promise.all([
-      loadUsage(supabase, user.id, since24h),
-      loadUsage(supabase, user.id, monthStart.toISOString()),
-      loadKeys(supabase, user.id),
-      loadFulfillmentHints(supabase, user.id),
+      loadUsage(supabase, ownerIds, since24h),
+      loadUsage(supabase, ownerIds, monthStart.toISOString()),
+      loadKeys(supabase, ownerIds),
+      loadFulfillmentHints(supabase, ownerIds),
     ]);
 
     const chat = publicChatNote();
@@ -266,7 +269,14 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const listed = await loadKeys(supabase, user.id);
+      const created = await resolveCloudCreateOwnerId(
+        supabase,
+        user.id,
+        body.owner_id != null ? String(body.owner_id) : null,
+      );
+      if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+      const ownerId = created.ownerId;
+      const listed = await loadKeys(supabase, [ownerId]);
       if (listed.error) return err('PERSIST_FAILED', 'Gateway keys could not be read.', { status: 503 });
       if (listed.keys.length >= MAX_AI_KEYS) {
         return err('CONFLICT', `This account already has ${MAX_AI_KEYS} active gateway keys.`, { status: 409 });
@@ -276,11 +286,11 @@ export async function POST(req: NextRequest) {
       if (gate.pending) return gate.pending;
 
       const minted = mintApiKey();
-      const tenantId = (user.app_metadata?.tenant_id as string) || user.id;
+      const tenantId = ownerId;
       const { data: inserted, error: insertError } = await supabase
         .from('api_keys')
         .insert({
-          user_id: user.id,
+          user_id: ownerId,
           tenant_id: tenantId,
           name,
           key_hash: minted.hash,
@@ -307,14 +317,20 @@ export async function POST(req: NextRequest) {
       const id = String(body.keyId || body.id || '');
       if (!isUuid(id)) return err('BAD_REQUEST', 'Key ID is required.', { status: 400 });
 
+      const ownerIds = await listAccessibleOwnerIds(supabase, user.id);
       const { data: owned, error: ownedError } = await supabase
         .from('api_keys')
-        .select(KEY_SELECT)
+        .select(`${KEY_SELECT}, user_id`)
         .eq('id', id)
-        .eq('user_id', user.id)
+        .in('user_id', ownerIds)
         .maybeSingle();
       if (ownedError) return err('PERSIST_FAILED', 'Gateway keys could not be read.', { status: 503 });
       if (!owned || !hasAiScope(owned.scopes)) return err('NOT_FOUND', 'Gateway key not found.', { status: 404 });
+      const keyOwner = String((owned as { user_id?: string }).user_id || user.id);
+      const { callerMayOperateCloudOwner } = await import('@/lib/portal/cloudDeskAccess');
+      if (!(await callerMayOperateCloudOwner(supabase, user.id, keyOwner))) {
+        return err('FORBIDDEN', 'Operator seat required to revoke this key.', { status: 403 });
+      }
 
       const gate = await gatewayOrContinue(user.id, 'revoke_key', `ai_gateway://keys/${id}`, { keyId: id }, options);
       if (gate.pending) return gate.pending;
@@ -323,7 +339,7 @@ export async function POST(req: NextRequest) {
         .from('api_keys')
         .update({ is_active: false })
         .eq('id', id)
-        .eq('user_id', user.id);
+        .eq('user_id', keyOwner);
       if (revokeError) return err('PERSIST_FAILED', 'The gateway key was not revoked.', { status: 503 });
 
       return ok({ revoked: true, keyId: id, gateway: gate.result });
@@ -338,9 +354,10 @@ export async function POST(req: NextRequest) {
             .filter((doc) => doc && doc.id && doc.body)
             .map((doc) => ({ id: String(doc.id), title: String(doc.title || doc.id), body: String(doc.body) }))
         : [];
+      const ragOwner = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
       const retrieved = await retrieveTenantKnowledge({
         query,
-        tenantId: user.id,
+        tenantId: ragOwner.error ? user.id : ragOwner.ownerId,
         documents: docs,
       });
       return ok(retrieved);
@@ -419,8 +436,9 @@ export async function POST(req: NextRequest) {
               const { recordUsage } = await import('@/lib/orchestration/usageMeter');
               const { resolveMeterUnitPricePaise } = await import('@/lib/orchestration/meterRates');
               // Real Supabase client is structurally wider than MeterSupabase (PostgREST thenables).
+              const meterOwner = await resolveCloudCreateOwnerId(supabase, user.id, null);
               await recordUsage(getServiceRoleClient() as never, {
-                userId: user.id,
+                userId: meterOwner.error ? user.id : meterOwner.ownerId,
                 productType: AI_USAGE_PRODUCT,
                 quantity: tokens,
                 unit: 'tokens',

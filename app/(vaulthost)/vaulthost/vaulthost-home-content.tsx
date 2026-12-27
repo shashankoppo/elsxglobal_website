@@ -123,7 +123,7 @@ const DESK_ROWS: Array<{
     name: 'Managed databases',
     planId: 'db-starter',
     href: '/vaulthost/managed-databases/',
-    ships: 'PostgreSQL 17 or MySQL 8 inventory. Connection fields appear after a host is recorded. The query runner is not attached.',
+    ships: 'PostgreSQL 17 or MySQL 8 inventory. Connection fields appear after a host is recorded. The query runner stays unattached until a PostgreSQL host and credentials are recorded.',
   },
   {
     name: 'Workers',

@@ -842,7 +842,7 @@ export const legalData: Record<string, {
       { heading: '3. Account Suspension', content: 'We may suspend your account for: (a) AUP violations (immediate); (b) overdue invoices (after 3 days grace); (c) resource abuse causing impact to other customers; (d) legal orders. We provide 24 hours notice for non-AUP suspensions.' },
       { heading: '4. Resource Limits', content: 'Each plan has defined CPU, RAM, I/O, and entry process limits. Sustained usage exceeding 2x your plan limits for 10+ minutes may result in throttling. Repeated abuse may require plan upgrade.' },
       { heading: '5. Data Backups', content: 'While we provide backup tools, you are responsible for your data. We recommend maintaining off-site backups. We are not liable for data loss caused by user error, application bugs, or force majeure.' },
-      { heading: '6. Service Changes', content: 'We may modify service features, pricing, or these terms with 30 days notice. Existing subscriptions are grandfathered at their current price for the remaining billing period.' },
+      { heading: '6. Service Changes', content: 'We may modify service features, pricing, or these terms. Renewal price changes are confirmed on the invoice before the next charge. Existing subscriptions keep the billed price for the remaining paid period.' },
     ],
   },
 };

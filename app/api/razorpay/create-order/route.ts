@@ -80,7 +80,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    if (String(dbOrder.user_id || '') !== user.id) {
+    const { callerMayBillOwner } = await import('@/lib/portal/serviceAccess');
+    if (!(await callerMayBillOwner(userClient, user.id, String(dbOrder.user_id || '')))) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

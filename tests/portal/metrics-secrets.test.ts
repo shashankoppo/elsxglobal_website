@@ -113,7 +113,7 @@ function expectNoSecrets(payload: unknown) {
 
 describe('metrics select allowlists', () => {
   it('keeps password and node api_key out of metrics and engine context selects', () => {
-    expect(METRICS_SERVICE_SELECT).toBe('id, user_id, status, provisioning_mode, adapter');
+    expect(METRICS_SERVICE_SELECT).toBe('id, user_id, org_id, status, provisioning_mode, adapter');
     expect(METRICS_SERVICE_SELECT).not.toMatch(/password|api_key|\*/);
     expect(METRICS_NODE_SELECT).not.toMatch(/api_key|password|token|secret|\*/);
     expect(ENGINE_SERVICE_CONTEXT_SELECT).not.toMatch(/password|manual_setup_notes|api_key|\*/);
@@ -196,7 +196,7 @@ describe('GET /api/services/metrics', () => {
     expect(sessionClient.from).not.toHaveBeenCalledWith('service_allocations');
     expect(sessionClient.from).not.toHaveBeenCalledWith('infrastructure_nodes');
     expect(
-      eqCalls.some((call) => call.table === 'hosting_services' && call.col === 'user_id' && call.val === OWNER_ID),
+      eqCalls.some((call) => call.table === 'hosting_services' && call.col === 'id' && call.val === SERVICE_ID),
     ).toBe(true);
   });
 
@@ -205,7 +205,6 @@ describe('GET /api/services/metrics', () => {
       data: { user: { ...ownerUser, id: OTHER_ID } },
       error: null,
     });
-    tableResults.hosting_services = { data: null, error: null };
     const { GET } = await import('@/app/api/services/metrics/route');
     const res = await GET(new Request(`http://localhost/api/services/metrics?id=${SERVICE_ID}`));
     expect(res.status).toBe(404);
@@ -213,7 +212,7 @@ describe('GET /api/services/metrics', () => {
     expectNoSecrets(body);
     expect(getLiveServiceMetrics).not.toHaveBeenCalled();
     expect(
-      eqCalls.some((call) => call.table === 'hosting_services' && call.col === 'user_id' && call.val === OTHER_ID),
+      eqCalls.some((call) => call.table === 'hosting_services' && call.col === 'id' && call.val === SERVICE_ID),
     ).toBe(true);
   });
 });

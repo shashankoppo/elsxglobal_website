@@ -5,7 +5,7 @@
 
 /** Customer metrics routes: identity and fulfillment mode only. */
 export const METRICS_SERVICE_SELECT =
-  'id, user_id, status, provisioning_mode, adapter';
+  'id, user_id, org_id, status, provisioning_mode, adapter';
 
 /** Engine metrics context: allowlist plus adapter lookup fields. */
 export const ENGINE_METRICS_CONTEXT_SELECT =

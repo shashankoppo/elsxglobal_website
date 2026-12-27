@@ -90,8 +90,8 @@ const DESKS: Array<{
     landing: '/vaulthost/managed-databases/',
     portal: '/portal/cloud/database/',
     inventory: `PostgreSQL 17 or MySQL 8 request rows. Engines on the desk: ${DATABASE_ENGINES.join(', ')}. Name length up to ${MAX_DATABASE_NAME}.`,
-    runtime: 'Host, port, and database name appear after they are recorded. The query runner stays unattached.',
-    limits: `City names are inventory labels: ${DATABASE_REGIONS.map((region) => region.label).join(', ')}. SQL is not executed from this desk.`,
+    runtime: 'Host, port, and database name appear after they are recorded. The query runner stays unattached until credentials are recorded.',
+    limits: `City names are inventory labels: ${DATABASE_REGIONS.map((region) => region.label).join(', ')}. SQL stays unattached until a PostgreSQL host and credentials are recorded.`,
   },
   {
     name: 'DNS zones',

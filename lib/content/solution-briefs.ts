@@ -71,9 +71,9 @@ export const SOLUTION_BRIEFS: SolutionBrief[] = [
   {
     slug: 'product-analytics-first-party',
     industry: 'SaaS builders',
-    title: 'First-party product analytics without a Mixpanel dependency',
+    title: 'First-party product analytics on the VaultHost control plane',
     summary:
-      'Product teams that want event ingest and site registries inside the VaultHost control plane—VaultAnalytics is first-party; Mixpanel is excluded as a competitor path.',
+      'Product teams that want event ingest and site registries inside the VaultHost control plane. VaultAnalytics is first-party.',
     challenges: [
       'Shipping PII to third-party analytics by default',
       'No admin/portal surface for owned event counts',
@@ -87,7 +87,7 @@ export const SOLUTION_BRIEFS: SolutionBrief[] = [
     outcomesHonest: [
       'Owned event pipeline on the same Postgres plane',
       'Honest empty states until sites are created',
-      'No “we’re a Mixpanel clone” positioning—different product boundary',
+      'First-party event pipeline; a third-party analytics clone is not sold',
     ],
     hrefs: [
       { label: 'VaultAnalytics', href: '/vaulthost/vaultanalytics' },

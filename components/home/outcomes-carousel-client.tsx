@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Quote } from 'lucide-react';
 import { PanelCard } from '@/components/ui/panel-card';
 
-/** Founder-safe — capability statements, not invented client quotes. */
+/** Capability statements, not invented client quotes. */
 const TESTIMONIALS = [
   {
     quote:
@@ -19,7 +19,7 @@ const TESTIMONIALS = [
   {
     quote:
       'Lead with data sovereignty and local support — never “X% below hyperscalers.” Pricing lives once in the plan registry.',
-    author: 'Founder positioning',
+    author: 'Pricing posture',
   },
 ];
 

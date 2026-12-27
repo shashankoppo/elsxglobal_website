@@ -32,4 +32,25 @@ describe('company seat P0 desk writes', () => {
     expect(read('lib/billing/entitlement.ts')).toMatch(/\.in\('user_id', ownerIds\)/)
     expect(read('app/api/vdr/route.ts')).toMatch(/callerModuleLicenseBlocks/)
   })
+
+  it('lets billing and operator seats pay company orders and create on the owner', () => {
+    expect(read('lib/portal/serviceAccess.ts')).toMatch(/callerMayBillOwner/)
+    expect(read('app/api/razorpay/create-order/route.ts')).toMatch(/callerMayBillOwner/)
+    expect(read('app/api/razorpay/verify/route.ts')).toMatch(/callerMayBillOwner/)
+    expect(read('app/api/payments/create-charge/route.ts')).toMatch(/callerMayBillOwner/)
+    expect(read('app/api/payments/manual/route.ts')).toMatch(/callerMayBillOwner/)
+    expect(read('app/api/checkout/create/route.ts')).toMatch(/orderOwnerId/)
+    expect(read('lib/portal/cloudDeskAccess.ts')).toMatch(/operatorOwners.length === 1/)
+    expect(read('app/api/cloud/ai-gateway/route.ts')).toMatch(/resolveCloudCreateOwnerId/)
+    expect(read('app/api/v1/analytics/query/route.ts')).toMatch(/listAccessibleOwnerIds/)
+    expect(read('app/api/vdr/route.ts')).toMatch(/listAccessibleOwnerIds/)
+    expect(read('app/api/portal/server-action/route.ts')).toMatch(/resolveCloudCreateOwnerId/)
+    expect(read('app/api/services/metrics/route.ts')).toMatch(/resolveCustomerServiceAccess/)
+    expect(read('supabase/migrations/20261228080000_billing_seat_order_writes.sql')).toMatch(
+      /insert_own_hosting_orders/
+    )
+    expect(read('supabase/migrations/20261228081000_seat_ai_analytics_vdr_byo.sql')).toMatch(
+      /api_keys_select_seat/
+    )
+  })
 })

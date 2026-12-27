@@ -20,7 +20,7 @@ export default function VaultDatabaseSqlPage() {
             <span className="text-signal">No query on this page.</span>
           </>
         }
-        description="This URL is the public SQL companion to the managed database inventory. Host, port, and username appear on the signed-in desk only after they are recorded. The query runner returns HTTP 501. Replica counts, time-travel reads, and edge SQLite are not published."
+        description="This URL is the public SQL companion to the managed database inventory. Host, port, and username appear on the signed-in desk only after they are recorded. The query runner returns HTTP 501 until a PostgreSQL host and credentials are recorded. Replica counts, time-travel reads, and edge SQLite are not published."
       />
 
       <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">

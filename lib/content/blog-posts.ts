@@ -1,6 +1,6 @@
 /**
  * Public thought-leadership posts — real routes under /blog/[slug].
- * Founder rules: no invented clients/logos; ISO 27001-aligned not certified;
+ * No invented clients/logos; ISO 27001-aligned not certified;
  * payments via Razorpay are PCI-DSS compliant processing; premium not budget.
  */
 

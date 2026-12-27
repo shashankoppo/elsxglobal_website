@@ -180,7 +180,7 @@ export function ArticleClient({ slug }: { slug: string }) {
                 </div>
                 <h3 className="text-lg font-bold text-text-primary-v4 mb-2">Need Expert Assistance?</h3>
                 <p className="text-xs text-text-secondary-v4 leading-relaxed mb-5">
-                  Our cloud engineering support team is available 24/7/365 to assist with architecture reviews, migration guidance, and technical troubleshooting.
+                  Open a support ticket for architecture reviews, migration guidance, and technical troubleshooting. Replies follow staff hours recorded on the ticket.
                 </p>
                 <Link
                   href="/contact"

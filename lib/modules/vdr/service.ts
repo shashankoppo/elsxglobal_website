@@ -56,9 +56,18 @@ export async function createVdrRoom(
   return data as VdrRoom;
 }
 
+function vdrOwnerAllowed(
+  ownerId: string,
+  opts: { ownerUserId?: string; ownerUserIds?: string[]; staff?: boolean }
+): boolean {
+  if (opts.staff) return true;
+  if (opts.ownerUserIds?.includes(ownerId)) return true;
+  return Boolean(opts.ownerUserId && ownerId === opts.ownerUserId);
+}
+
 export async function setVdrRoomStatus(
   admin: SupabaseClient,
-  opts: { roomId: string; ownerUserId?: string; staff?: boolean; status: string }
+  opts: { roomId: string; ownerUserId?: string; ownerUserIds?: string[]; staff?: boolean; status: string }
 ): Promise<VdrRoom> {
   const status = String(opts.status || '').toLowerCase();
   if (status !== 'active' && status !== 'closed') {
@@ -70,7 +79,7 @@ export async function setVdrRoomStatus(
     .eq('id', opts.roomId)
     .maybeSingle();
   if (!existing) throw new DomainError('not_found', 'VDR room not found', 404);
-  if (!opts.staff && existing.owner_user_id !== opts.ownerUserId) {
+  if (!vdrOwnerAllowed(String(existing.owner_user_id || ''), opts)) {
     throw new DomainError('forbidden', 'Not your VaultVDR room', 403);
   }
   const { data, error } = await admin
@@ -83,19 +92,24 @@ export async function setVdrRoomStatus(
   return data as VdrRoom;
 }
 
-export async function listVdrRooms(admin: SupabaseClient, ownerUserId: string): Promise<VdrRoom[]> {
-  const { data } = await admin
+export async function listVdrRooms(
+  admin: SupabaseClient,
+  ownerUserId: string,
+  ownerUserIds?: string[]
+): Promise<VdrRoom[]> {
+  let q = admin
     .from('vdr_rooms')
     .select('id, owner_user_id, title, nda_required, watermark, status, created_at')
-    .eq('owner_user_id', ownerUserId)
     .order('created_at', { ascending: false })
     .limit(100);
+  q = ownerUserIds?.length ? q.in('owner_user_id', ownerUserIds) : q.eq('owner_user_id', ownerUserId);
+  const { data } = await q;
   return (data || []) as VdrRoom[];
 }
 
 export async function addVdrDocument(
   admin: SupabaseClient,
-  opts: { roomId: string; ownerUserId: string; title: string; storageKey?: string }
+  opts: { roomId: string; ownerUserId: string; ownerUserIds?: string[]; title: string; storageKey?: string }
 ): Promise<VdrDocument> {
   const title = opts.title.trim();
   if (!title) throw new DomainError('validation', 'Document title is required');
@@ -104,7 +118,7 @@ export async function addVdrDocument(
     .select('id, owner_user_id')
     .eq('id', opts.roomId)
     .maybeSingle();
-  if (!room || room.owner_user_id !== opts.ownerUserId) {
+  if (!room || !vdrOwnerAllowed(String(room.owner_user_id || ''), opts)) {
     throw new DomainError('not_found', 'VDR room not found', 404);
   }
   const { data, error } = await admin
@@ -122,14 +136,14 @@ export async function addVdrDocument(
 
 export async function mintVdrShareLink(
   admin: SupabaseClient,
-  opts: { roomId: string; ownerUserId: string; expiresHours?: number }
+  opts: { roomId: string; ownerUserId: string; ownerUserIds?: string[]; expiresHours?: number }
 ): Promise<{ token: string; expiresAt: string }> {
   const { data: room } = await admin
     .from('vdr_rooms')
     .select('id, owner_user_id, watermark, status')
     .eq('id', opts.roomId)
     .maybeSingle();
-  if (!room || room.owner_user_id !== opts.ownerUserId) {
+  if (!room || !vdrOwnerAllowed(String(room.owner_user_id || ''), opts)) {
     throw new DomainError('not_found', 'VDR room not found', 404);
   }
   if (room.status && room.status !== 'active') {
@@ -158,14 +172,14 @@ export async function mintVdrShareLink(
 
 export async function listVdrDocuments(
   admin: SupabaseClient,
-  opts: { roomId: string; ownerUserId: string }
+  opts: { roomId: string; ownerUserId: string; ownerUserIds?: string[] }
 ): Promise<VdrDocument[]> {
   const { data: room } = await admin
     .from('vdr_rooms')
     .select('id, owner_user_id')
     .eq('id', opts.roomId)
     .maybeSingle();
-  if (!room || room.owner_user_id !== opts.ownerUserId) {
+  if (!room || !vdrOwnerAllowed(String(room.owner_user_id || ''), opts)) {
     throw new DomainError('not_found', 'VDR room not found', 404);
   }
   const { data } = await admin

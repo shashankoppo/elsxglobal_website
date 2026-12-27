@@ -10,6 +10,8 @@ import {
 } from '@/lib/modules/analytics';
 import { callerModuleLicenseBlocks, loadLicenseSeatCap } from '@/lib/licensing/gate';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
+import { listAccessibleOwnerIds, listCompanySeatGrants } from '@/lib/portal/serviceAccess';
+import { resolveCloudCreateOwnerId } from '@/lib/portal/cloudDeskAccess';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,8 +25,10 @@ export async function GET() {
       return err('FORBIDDEN', 'VaultAnalytics license is not active', { status: 403 });
     }
     const admin = createServiceClient();
+    const ownerIds = isAdmin ? undefined : await listAccessibleOwnerIds(session, auth.user.id);
     const sites = await listAnalyticsSites(admin, {
       userId: auth.user.id,
+      userIds: ownerIds,
       staff: isAdmin,
     });
     return ok({ sites });
@@ -48,10 +52,14 @@ export async function POST(req: NextRequest) {
     if (blocked) return blocked;
     const body = await req.json().catch(() => ({}));
     const requestedOwner = body.user_id != null ? String(body.user_id) : '';
-    const ownerId =
-      isAdmin && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedOwner)
-        ? requestedOwner
-        : auth.user.id;
+    let ownerId = auth.user.id;
+    if (isAdmin && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedOwner)) {
+      ownerId = requestedOwner;
+    } else {
+      const created = await resolveCloudCreateOwnerId(session, auth.user.id, requestedOwner || null);
+      if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
+      ownerId = created.ownerId;
+    }
     if (!isAdmin && (await callerModuleLicenseBlocks(auth.user, 'analytics'))) {
       return err('FORBIDDEN', 'VaultAnalytics license is not active', { status: 403 });
     }
@@ -99,9 +107,12 @@ export async function PATCH(req: NextRequest) {
       return err('VALIDATION', 'site_id UUID required', { status: 400 });
     }
     const isAdmin = isStaffAdminFromAppMetadata(auth.user);
+    const grants = await listCompanySeatGrants(session, auth.user.id);
+    const operateIds = [auth.user.id, ...grants.filter((row) => row.role === 'operator').map((row) => row.ownerId)];
     const site = await updateAnalyticsSite(session, {
       siteId,
       userId: auth.user.id,
+      userIds: operateIds,
       staff: isAdmin,
       name: body.name != null ? String(body.name) : undefined,
       domain: body.domain !== undefined ? (body.domain == null ? null : String(body.domain)) : undefined,
@@ -129,7 +140,9 @@ export async function DELETE(req: NextRequest) {
       return err('VALIDATION', 'site_id UUID required', { status: 400 });
     }
     const isAdmin = isStaffAdminFromAppMetadata(auth.user);
-    await deleteAnalyticsSite(session, { siteId, userId: auth.user.id, staff: isAdmin });
+    const grants = await listCompanySeatGrants(session, auth.user.id);
+    const operateIds = [auth.user.id, ...grants.filter((row) => row.role === 'operator').map((row) => row.ownerId)];
+    await deleteAnalyticsSite(session, { siteId, userId: auth.user.id, userIds: operateIds, staff: isAdmin });
     return ok({ deleted: true, id: siteId });
   } catch (e) {
     if (e instanceof DomainError) {

@@ -228,10 +228,20 @@ export async function POST(request: Request) {
       if (web_console_url) accessEndpoints.web_console = web_console_url;
       if (control_panel_url) accessEndpoints.control_panel = control_panel_url;
 
+      const { resolveCloudCreateOwnerId } = await import('@/lib/portal/cloudDeskAccess');
+      const createdOwner = await resolveCloudCreateOwnerId(
+        auth.supabase,
+        auth.userId,
+        body.owner_id != null ? String(body.owner_id) : null,
+      );
+      if (createdOwner.error) {
+        return jsonError(createdOwner.error, 403);
+      }
+
       const { data: created, error: createErr } = await auth.supabase
         .from('hosting_services')
         .insert({
-          user_id: auth.userId,
+          user_id: createdOwner.ownerId,
           plan_name,
           tier,
           domain: domain || cleanHost || null,

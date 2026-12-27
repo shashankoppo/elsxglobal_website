@@ -45,7 +45,8 @@ export async function POST(request: Request) {
       }
       order = fallback.data as Record<string, unknown>;
     }
-    if (String(order.user_id) !== auth.user.id) {
+    const { callerMayBillOwner } = await import('@/lib/portal/serviceAccess');
+    if (!(await callerMayBillOwner(supabase, auth.user.id, String(order.user_id || '')))) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
     const st = String(order.status || '');

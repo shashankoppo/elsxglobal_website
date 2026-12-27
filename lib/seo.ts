@@ -43,7 +43,6 @@ export const parentOrganization = {
     'https://linkedin.com/company/elsxglobal',
     'https://twitter.com/elsxglobal',
     'https://www.instagram.com/elsxglobal',
-    'https://elsxglobal.wordpress.com',
     'https://elsxtech.blogspot.com',
   ],
   areaServed: ['IN', 'US', 'GB', 'AE', 'SG', 'AU', 'CA', 'DE', 'RU'],
@@ -89,7 +88,6 @@ export const defaultOrganization = {
     'https://twitter.com/elsxglobal',
     'https://facebook.com/elsxglobal',
     'https://instagram.com/elsxglobal',
-    'https://elsxglobal.wordpress.com',
     PARENT_URL,
   ],
   address: {

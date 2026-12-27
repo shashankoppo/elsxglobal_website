@@ -10,7 +10,7 @@
 
 VaultHost is a credible **premium INR self-hosted control plane** for hosting commerce (plans → Razorpay → atomic fulfillment → portal). It is **not yet** at hyperscaler admin depth. Closest peer framing: **mid-market MSP panel** (cPanel WHMCS / CloudPanel class) with stronger auth invariants than typical WHMCS, but thinner than AWS Organizations + Cost Explorer + Support Center + CloudWatch + IAM Access Analyzer.
 
-**Must-keep positioning (Founder rules):** premium, no “cheaper than AWS” claims, no invented free forever edge SKUs when Cloudflare/AWS charge for usable production edge.
+**Must-keep positioning:** premium, no “cheaper than AWS” claims, no invented free forever edge SKUs when Cloudflare/AWS charge for usable production edge.
 
 ---
 
@@ -99,7 +99,7 @@ Also shipped: D-05 `set-admin-role` app_metadata mirror; fulfillment mode banner
 
 - Matching AWS feature count.  
 - Free forever edge for acquisition vanity.  
-- Public self-serve refunds (Founder: sales final; admin exceptional only).
+- Public self-serve refunds (sales final; admin exceptional only).
 
 ---
 

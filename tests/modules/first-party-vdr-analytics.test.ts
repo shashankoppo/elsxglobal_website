@@ -8,7 +8,7 @@ import path from 'path';
 describe('first-party VaultAnalytics and VaultVDR', () => {
   it('keeps Mixpanel out and licenses analytics as a sellable module', () => {
     expect(getProductContract('analytics')?.firstPartyReplacementFor).toBe('mixpanel');
-    expect(getPlan('analytics-starter')?.features.join(' ')).toMatch(/No Mixpanel dependency/);
+    expect(getPlan('analytics-starter')?.features.join(' ')).toMatch(/First-party event store/);
     expect(getPlan('analytics-license-pro')?.price_monthly_paise).toBe(499000);
     expect(productLicenseTier('analytics', 'business').features.dedicated_instance).toBe(true);
     const ingest = fs.readFileSync(path.join(process.cwd(), 'lib/modules/analytics/service.ts'), 'utf8');

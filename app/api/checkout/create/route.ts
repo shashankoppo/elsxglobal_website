@@ -160,13 +160,18 @@ export async function POST(req: Request) {
       }
     }
 
+    let renewalOwnerId: string | null = null;
     if (requestedRenewalServiceId) {
       const { data: renewSvc } = await supabaseDbEarly
         .from('hosting_services')
         .select('id,user_id,org_id')
         .eq('id', requestedRenewalServiceId)
         .maybeSingle();
-      const ownsService = Boolean(renewSvc && renewSvc.user_id === authUser.id);
+      renewalOwnerId = renewSvc?.user_id ? String(renewSvc.user_id) : null;
+      const { callerMayBillOwner } = await import('@/lib/portal/serviceAccess');
+      const ownsService = Boolean(
+        renewSvc && (await callerMayBillOwner(supabase, authUser.id, String(renewSvc.user_id || '')))
+      );
       let orgMatch = Boolean(renewSvc && resolvedOrgId && renewSvc.org_id === resolvedOrgId);
       if (!orgMatch && renewSvc?.org_id) {
         const { data: member } = await supabaseDbEarly
@@ -449,6 +454,20 @@ export async function POST(req: Request) {
       attributedResellerId = attributed?.resellerId || null;
     }
 
+    const { listCompanySeatGrants } = await import('@/lib/portal/serviceAccess');
+    const billingGrants = (await listCompanySeatGrants(supabase, authUser.id)).filter(
+      (row) => row.role === 'billing' || row.role === 'operator'
+    );
+    let seatOwnerId: string | null = null;
+    if (!renewalOwnerId && billingGrants.length === 1) {
+      const { count } = await supabase
+        .from('hosting_services')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', authUser.id);
+      if (!count) seatOwnerId = billingGrants[0].ownerId;
+    }
+    const orderOwnerId = renewalOwnerId || seatOwnerId || authUser.id;
+
     const orderPayload = {
       plan_id: dbPlanExists ? planId : null,
       plan_name: planName,
@@ -505,7 +524,7 @@ export async function POST(req: Request) {
         reseller_slug: resellerSlug || null,
       }),
       status: 'pending_payment',
-      user_id: authUser.id,
+      user_id: orderOwnerId,
       org_id: resolvedOrgId,
       renewal_service_id: requestedRenewalServiceId || null,
       referral_code: String(requestedReferralCode || '').trim().toUpperCase() || null,

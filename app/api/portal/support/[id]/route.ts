@@ -9,7 +9,7 @@ import {
   toCustomerTicket,
   type SupportTicketRow,
 } from '@/lib/support/tickets'
-import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess'
+import { callerMayOperateSupportOwner, listAccessibleOwnerIds } from '@/lib/portal/serviceAccess'
 
 const CUSTOMER_REPLY_SELECT = 'id, ticket_id, user_id, message, sender_type, is_staff, created_at'
 
@@ -85,6 +85,11 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return err('BAD_REQUEST', 'Invalid JSON', { status: 400 })
   }
 
+  const ownerId = String(ticket.user_id || '')
+  if (!(await callerMayOperateSupportOwner(auth.supabase, auth.userId, ownerId))) {
+    return err('FORBIDDEN', 'This seat can read the ticket. Replies need an operator seat.', { status: 403 })
+  }
+
   const message = String(body.message || body.reply || '').trim()
   if (message.length < 2) {
     return err('VALIDATION_ERROR', 'Reply message is required', { status: 400 })
@@ -108,7 +113,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     updates.status = nextStatus
     updates.resolved_at = null
   }
-  await auth.supabase.from('support_tickets').update(updates).eq('id', id).eq('user_id', auth.userId)
+  await auth.supabase.from('support_tickets').update(updates).eq('id', id).eq('user_id', ownerId)
 
   return ok({ reply: inserted.reply, status: nextStatus || ticket.status })
 }

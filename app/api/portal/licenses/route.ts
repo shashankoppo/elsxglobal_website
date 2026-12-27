@@ -18,14 +18,30 @@ export async function GET() {
         [auth.user.id]
       );
       const resellerId = reseller.rows?.[0]?.id as string | undefined;
+      const seats = await client.query(
+        `SELECT entity_id::text AS entity_id
+           FROM public.iam_bindings
+          WHERE user_id = $1
+            AND entity_type = 'customer'
+            AND COALESCE(status, 'active') = 'active'`,
+        [auth.user.id]
+      );
+      const holderIds = Array.from(
+        new Set([
+          auth.user.id,
+          ...((seats.rows || []) as Array<{ entity_id?: string }>)
+            .map((row) => String(row.entity_id || ''))
+            .filter(Boolean),
+        ])
+      );
       const licenses = await client.query(
         `SELECT id::text AS id, product_id, holder_type, holder_id, tier, status,
                 expires_at, grace_until, seats, sku_id, white_label_enabled, hide_platform_brand
            FROM public.module_licenses
-          WHERE (holder_type = 'user' AND holder_id = $1)
+          WHERE (holder_type = 'user' AND holder_id::text = ANY($1::text[]))
              OR ($2::text IS NOT NULL AND holder_type = 'reseller' AND holder_id = $2)
           ORDER BY expires_at ASC`,
-        [auth.user.id, resellerId || null]
+        [holderIds, resellerId || null]
       );
       return licenses.rows || [];
     });

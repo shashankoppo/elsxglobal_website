@@ -5,7 +5,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
-import { moduleLicenseBlocks } from '@/lib/licensing/gate';
+import { callerModuleLicenseBlocks } from '@/lib/licensing/gate';
 import { partnerHasOpenDesk } from '@/lib/partners/desk-access';
 
 export const DEAL_ROOM_GATE_ERROR =
@@ -17,10 +17,6 @@ export async function dealRoomOwnerMayAct(
 ): Promise<boolean> {
   if (isStaffAdminFromAppMetadata(user)) return true;
   if (await partnerHasOpenDesk(supabase, user.id)) return true;
-  const blocked = await moduleLicenseBlocks({
-    productId: 'deal_room',
-    holderType: 'user',
-    holderId: user.id,
-  });
+  const blocked = await callerModuleLicenseBlocks(user, 'deal_room');
   return !blocked;
 }

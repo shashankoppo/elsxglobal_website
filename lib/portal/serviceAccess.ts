@@ -127,3 +127,14 @@ export async function listBillingOwnerIds(
     ])
   );
 }
+
+export async function callerMayOperateSupportOwner(
+  supabase: AccessClient,
+  callerId: string,
+  ownerId: string
+): Promise<boolean> {
+  if (!callerId || !ownerId) return false;
+  if (callerId === ownerId) return true;
+  const grants = await listCompanySeatGrants(supabase, callerId);
+  return grants.some((row) => row.ownerId === ownerId && row.role === 'operator');
+}

@@ -78,7 +78,11 @@ export async function recordTicketCsat(
     .select('id, user_id, status, resolved_at')
     .eq('id', input.ticketId)
     .maybeSingle()
-  if (!ticket || String(ticket.user_id) !== input.userId) {
+  if (!ticket) {
+    throw new Error('Ticket not found')
+  }
+  const { callerMayOperateSupportOwner } = await import('@/lib/portal/serviceAccess')
+  if (!(await callerMayOperateSupportOwner(admin, input.userId, String(ticket.user_id)))) {
     throw new Error('Ticket not found')
   }
   const st = String(ticket.status || '').toLowerCase()
@@ -95,7 +99,7 @@ export async function recordTicketCsat(
       updated_at: new Date().toISOString(),
     })
     .eq('id', input.ticketId)
-    .eq('user_id', input.userId)
+    .eq('user_id', String(ticket.user_id))
     .select('id, csat_score')
     .single()
   if (error) throw new Error('Could not save rating')

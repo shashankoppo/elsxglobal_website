@@ -8,7 +8,7 @@ import {
   listAnalyticsSites,
   updateAnalyticsSite,
 } from '@/lib/modules/analytics';
-import { loadLicenseSeatCap, moduleLicenseBlocks } from '@/lib/licensing/gate';
+import { callerModuleLicenseBlocks, loadLicenseSeatCap } from '@/lib/licensing/gate';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +19,7 @@ export async function GET() {
     const { data: auth, error } = await session.auth.getUser();
     if (error || !auth.user) return err('UNAUTHORIZED', 'Sign in required', { status: 401 });
     const isAdmin = isStaffAdminFromAppMetadata(auth.user);
-    if (!isAdmin && (await moduleLicenseBlocks({ productId: 'analytics', holderType: 'user', holderId: auth.user.id }))) {
+    if (!isAdmin && (await callerModuleLicenseBlocks(auth.user, 'analytics'))) {
       return err('FORBIDDEN', 'VaultAnalytics license is not active', { status: 403 });
     }
     const admin = createServiceClient();
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
       isAdmin && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedOwner)
         ? requestedOwner
         : auth.user.id;
-    if (!isAdmin && (await moduleLicenseBlocks({ productId: 'analytics', holderType: 'user', holderId: auth.user.id }))) {
+    if (!isAdmin && (await callerModuleLicenseBlocks(auth.user, 'analytics'))) {
       return err('FORBIDDEN', 'VaultAnalytics license is not active', { status: 403 });
     }
     const seats = await loadLicenseSeatCap({

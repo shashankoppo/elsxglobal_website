@@ -10,7 +10,7 @@ import {
   mintVdrShareLink,
   setVdrRoomStatus,
 } from '@/lib/modules/vdr';
-import { moduleLicenseBlocks } from '@/lib/licensing/gate';
+import { callerModuleLicenseBlocks } from '@/lib/licensing/gate';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   if ('error' in ctx && ctx.error) return ctx.error;
   if (
     !isStaffAdminFromAppMetadata(ctx.user) &&
-    (await moduleLicenseBlocks({ productId: 'vdr', holderType: 'user', holderId: ctx.user.id }))
+    (await callerModuleLicenseBlocks(ctx.user, 'vdr'))
   ) {
     return err('FORBIDDEN', 'VaultVDR license is not active', { status: 403 });
   }
@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
     if ('error' in ctx && ctx.error) return ctx.error;
     if (
       !isStaffAdminFromAppMetadata(ctx.user) &&
-      (await moduleLicenseBlocks({ productId: 'vdr', holderType: 'user', holderId: ctx.user.id }))
+      (await callerModuleLicenseBlocks(ctx.user, 'vdr'))
     ) {
       return err('FORBIDDEN', 'VaultVDR license is not active', { status: 403 });
     }

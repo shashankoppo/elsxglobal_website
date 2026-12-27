@@ -1,7 +1,7 @@
 import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { ok, err } from '@/lib/core/api-response'
 import { isTicketId } from '@/lib/support/tickets'
-import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess'
+import { callerMayOperateSupportOwner, listAccessibleOwnerIds } from '@/lib/portal/serviceAccess'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,6 +34,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (!isTicketId(id)) return err('NOT_FOUND', 'Ticket not found', { status: 404 })
   const ticket = await loadOwnTicket(auth, id)
   if (!ticket) return err('NOT_FOUND', 'Ticket not found', { status: 404 })
+  if (!(await callerMayOperateSupportOwner(auth.supabase, auth.userId, String(ticket.user_id || '')))) {
+    return err('FORBIDDEN', 'This seat can read the ticket. Attachments need an operator seat.', { status: 403 })
+  }
   if (String(ticket.status).toLowerCase() === 'closed') {
     return err('TICKET_CLOSED', 'This ticket is closed. Open a new ticket if you still need help.', { status: 409 })
   }
@@ -59,7 +62,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   const { putStoredObject } = await import('@/lib/storage/objectStore')
   const stored = await putStoredObject({
     supabase: auth.supabase as never,
-    tenantId: auth.userId,
+    tenantId: String(ticket.user_id || auth.userId),
     bucketName: 'support-attachments',
     objectKey,
     body: bytes,
@@ -71,7 +74,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     .from('ticket_attachments')
     .insert({
       ticket_id: id,
-      user_id: auth.userId,
+      user_id: String(ticket.user_id || auth.userId),
       file_name: fileName,
       content_type: contentType,
       byte_size: bytes.length,

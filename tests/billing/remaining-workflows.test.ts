@@ -87,8 +87,8 @@ describe('VDR watermark, analytics retention, MFA, SKUs', () => {
     expect(analyticsRetentionHours('pro', { retention: true })).toBe(24 * 90);
     expect(analyticsRetentionHours('business', { retention: true })).toBe(24 * 365);
     expect(read('app/api/v1/analytics/query/route.ts')).toMatch(/moduleLicenseBlocks/);
-    expect(read('app/api/v1/analytics/sites/route.ts')).toMatch(/moduleLicenseBlocks/);
-    expect(read('app/api/vdr/route.ts')).toMatch(/moduleLicenseBlocks/);
+    expect(read('app/api/v1/analytics/sites/route.ts')).toMatch(/callerModuleLicenseBlocks/);
+    expect(read('app/api/vdr/route.ts')).toMatch(/callerModuleLicenseBlocks/);
   });
 
   it('requires AAL2 when MFA is enrolled and does not autoconfirm when SMTP is set', () => {

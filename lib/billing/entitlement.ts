@@ -64,10 +64,24 @@ export async function blockUnpaidCloudCreate(
 
   try {
     const admin = createServiceClient();
+    const ownerIds = [user.id];
+    const { data: seats } = await admin
+      .from('iam_bindings')
+      .select('entity_id, role, status')
+      .eq('user_id', user.id)
+      .eq('entity_type', 'customer');
+    for (const row of seats || []) {
+      const role = String((row as { role?: string }).role || '').toLowerCase();
+      const status = String((row as { status?: string }).status || 'active').toLowerCase();
+      const ownerId = String((row as { entity_id?: string }).entity_id || '');
+      if (role === 'operator' && status === 'active' && ownerId && !ownerIds.includes(ownerId)) {
+        ownerIds.push(ownerId);
+      }
+    }
     const { data: orders } = await admin
       .from('hosting_orders')
       .select('id, plan_id')
-      .eq('user_id', user.id)
+      .in('user_id', ownerIds)
       .in('status', ENTITLED_ORDER)
       .limit(50);
 
@@ -89,7 +103,7 @@ export async function blockUnpaidCloudCreate(
       const { data: services } = await admin
         .from('hosting_services')
         .select('id, plan_id')
-        .eq('user_id', user.id)
+        .in('user_id', ownerIds)
         .limit(50);
       const hasService = (services || []).some(
         (s) => getPlan(String(s.plan_id || ''))?.category === opts.category

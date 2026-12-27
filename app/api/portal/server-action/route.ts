@@ -285,6 +285,7 @@ export async function POST(request: Request) {
     );
     if ('response' in loaded) return loaded.response;
     const service = loaded.service;
+    const ownerId = loaded.access.ownerId || String(service.user_id || auth.userId);
 
     const isManual = staffManagedService(service);
 
@@ -316,7 +317,7 @@ export async function POST(request: Request) {
           .from('hosting_services')
           .update({ status: 'active', updated_at: new Date().toISOString() })
           .eq('id', serviceId)
-          .eq('user_id', auth.userId);
+          .eq('user_id', ownerId);
         return NextResponse.json({ ok: true, status: 'active', message: 'Instance power-on applied.' });
       }
 
@@ -490,7 +491,7 @@ export async function POST(request: Request) {
           .from('hosting_services')
           .update(updates)
           .eq('id', serviceId)
-          .eq('user_id', auth.userId)
+          .eq('user_id', ownerId)
           .select(CUSTOMER_SERVICE_LIST_SELECT)
           .single();
 
@@ -539,14 +540,14 @@ export async function POST(request: Request) {
         let { data: zoneRow } = await auth.supabase
           .from('dns_zones')
           .select('id')
-          .eq('user_id', auth.userId)
+          .eq('user_id', ownerId)
           .eq('domain', zoneDomain)
           .maybeSingle();
 
         if (!zoneRow) {
           const { data: createdZone, error: zoneErr } = await auth.supabase
             .from('dns_zones')
-            .insert({ user_id: auth.userId, domain: zoneDomain, status: 'active' })
+            .insert({ user_id: ownerId, domain: zoneDomain, status: 'active' })
             .select('id')
             .single();
           if (zoneErr) {
@@ -560,7 +561,7 @@ export async function POST(request: Request) {
           .from('dns_records')
           .insert({
             zone_id: zoneRow.id,
-            user_id: auth.userId,
+            user_id: ownerId,
             type,
             name,
             value,
@@ -591,7 +592,7 @@ export async function POST(request: Request) {
           .from('dns_records')
           .select('id, type, name, value, ttl')
           .eq('id', recordId)
-          .eq('user_id', auth.userId)
+          .eq('user_id', ownerId)
           .maybeSingle();
 
         const zoneDomain = asText(service.domain) || asText(service.hostname);
@@ -616,7 +617,7 @@ export async function POST(request: Request) {
           .from('dns_records')
           .delete()
           .eq('id', recordId)
-          .eq('user_id', auth.userId);
+          .eq('user_id', ownerId);
 
         return NextResponse.json({ ok: true, message: 'DNS record deleted.' });
       }
@@ -659,7 +660,7 @@ export async function POST(request: Request) {
         const { data: mailRow, error: mailErr } = await auth.supabase
           .from('email_accounts')
           .insert({
-            user_id: auth.userId,
+            user_id: ownerId,
             domain: domainName,
             local_part: cleanLocal,
             password_hash: passwordHash,
@@ -706,7 +707,7 @@ export async function POST(request: Request) {
           ? null
           : publicPanelError(issued.error, 'The panel did not issue a certificate.');
         const { error: certErr } = await auth.supabase.from('certificate_requests').insert({
-          user_id: auth.userId,
+          user_id: ownerId,
           service_id: service.id,
           domain: domainName,
           status: issued.success ? 'issued' : 'failed',

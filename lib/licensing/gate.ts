@@ -52,14 +52,52 @@ export async function loadHolderLicense(opts: {
   }
 }
 
-export async function deskLicenseBlocks(
+async function listCallerLicenseHolderIds(userId: string): Promise<string[]> {
+  try {
+    const { withPgClient } = await import('@/lib/db/pgFallback');
+    const rows = await withPgClient(async (client) => {
+      const res = await client.query(
+        `SELECT entity_id::text AS entity_id
+           FROM public.iam_bindings
+          WHERE user_id = $1
+            AND entity_type = 'customer'
+            AND COALESCE(status, 'active') = 'active'`,
+        [userId]
+      );
+      return (res.rows || []) as Array<{ entity_id?: string }>;
+    });
+    return Array.from(
+      new Set([userId, ...rows.map((row) => String(row.entity_id || '')).filter(Boolean)])
+    );
+  } catch {
+    return [userId];
+  }
+}
+
+export async function callerModuleLicenseBlocks(
   user: { id: string; app_metadata?: Record<string, unknown> | null } | null | undefined,
   productId: string,
 ): Promise<boolean> {
   if (!user?.id) return true;
   const { isStaffAdminFromAppMetadata } = await import('@/lib/billing/adminPrivilege');
   if (isStaffAdminFromAppMetadata(user)) return false;
-  return moduleLicenseBlocks({ productId, holderType: 'user', holderId: user.id });
+  const holders = await listCallerLicenseHolderIds(user.id);
+  let tableReady = true;
+  for (const holderId of holders) {
+    const loaded = await loadHolderLicense({ productId, holderType: 'user', holderId });
+    tableReady = loaded.tableReady;
+    if (!loaded.tableReady) return false;
+    if (loaded.license && evaluateLicense(loaded.license).allowed === true) return false;
+  }
+  if (!tableReady) return false;
+  return true;
+}
+
+export async function deskLicenseBlocks(
+  user: { id: string; app_metadata?: Record<string, unknown> | null } | null | undefined,
+  productId: string,
+): Promise<boolean> {
+  return callerModuleLicenseBlocks(user, productId);
 }
 
 export async function moduleLicenseBlocks(opts: {

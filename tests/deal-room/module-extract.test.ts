@@ -19,6 +19,6 @@ describe('deal room module extract', () => {
     const api = fs.readFileSync(path.join(process.cwd(), 'app/api/deal-room/route.ts'), 'utf8');
     expect(api).toMatch(/@\/lib\/modules\/deal-room/);
     expect(api).toMatch(/dealRoomOwnerMayAct/);
-    expect(fs.readFileSync(path.join(process.cwd(), 'lib/partners/deal-room-access.ts'), 'utf8')).toMatch(/moduleLicenseBlocks/);
+    expect(fs.readFileSync(path.join(process.cwd(), 'lib/partners/deal-room-access.ts'), 'utf8')).toMatch(/callerModuleLicenseBlocks/);
   });
 });

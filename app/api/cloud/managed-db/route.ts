@@ -180,16 +180,19 @@ async function gatewayOrContinue(
 
 function listPayload(rows: DatabaseRow[]) {
   const databases = rows.map((row) => {
-    const credentials = credentialsRecorded(row);
+    const credentials =
+      row.connection_secret === undefined ? undefined : credentialsRecorded(row);
     const safe = publicDatabaseRow(row);
     return {
       ...mapDatabase(safe),
       queryRunner: queryRunnerForInstance({ ...safe, credentialsRecorded: credentials }),
     };
   });
-  const anySelect = rows.some((row) =>
-    queryRunnerForInstance({ ...publicDatabaseRow(row), credentialsRecorded: credentialsRecorded(row) }).available,
-  );
+  const anySelect = rows.some((row) => {
+    const safe = publicDatabaseRow(row);
+    const credentials = row.connection_secret === undefined ? undefined : credentialsRecorded(row);
+    return queryRunnerForInstance({ ...safe, credentialsRecorded: credentials }).available;
+  });
   return {
     databases,
     projects: databases,
@@ -222,7 +225,7 @@ export async function GET(req: NextRequest) {
 
     const { data, error } = await supabase
       .from('cloud_databases')
-      .select(DB_SELECT_WITH_SECRET)
+      .select(DB_SELECT)
       .in('user_id', ownerIds)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Databases could not be read.', { status: 503 });

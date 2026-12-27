@@ -47,7 +47,11 @@ const eqCalls: Array<{ table: string; col: string; val: unknown }> = [];
 function filterRows(table: string, filters: Array<{ col: string; val: unknown }>): Row[] {
   const rows = visibleRows[table] || [];
   return rows.filter((row) =>
-    filters.every((filter) => String(row[filter.col] ?? '') === String(filter.val ?? '')),
+    filters.every((filter) =>
+      Array.isArray(filter.val)
+        ? filter.val.map(String).includes(String(row[filter.col] ?? ''))
+        : String(row[filter.col] ?? '') === String(filter.val ?? ''),
+    ),
   );
 }
 
@@ -62,6 +66,12 @@ function queryChain(table: string) {
   q.eq = vi.fn((col: string, val: unknown) => {
     eqCalls.push({ table, col, val });
     filters.push({ col, val });
+    return q;
+  });
+  q.in = vi.fn((col: string, vals: unknown[]) => {
+    const list = Array.isArray(vals) ? vals : [];
+    eqCalls.push({ table, col, val: list[0] });
+    filters.push({ col, val: list });
     return q;
   });
   q.order = vi.fn(self);
@@ -121,7 +131,7 @@ describe('retainers route isolation', () => {
     expect(src).not.toMatch(/SERVICE_ROLE/);
     expect(src).not.toMatch(/select\('\*'\)/);
     const helper = fs.readFileSync(path.join(ROOT, 'lib/billing/retainerHours.ts'), 'utf8');
-    expect(helper).toMatch(/eq\('user_id', userId\)/);
+    expect(helper).toMatch(/in\('user_id', ids\)/);
     expect(helper).toMatch(
       /from\('retainer_hour_ledgers'\)\s*\.select\('id, plan_id, period_start, period_end, hours_included, hours_used, status, service_id'\)/,
     );

@@ -193,6 +193,20 @@ export async function POST(req: Request) {
       ? createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } })
       : supabase;
 
+    const { listCompanySeatGrants } = await import('@/lib/portal/serviceAccess');
+    const billingGrants = (await listCompanySeatGrants(supabase, authUser.id)).filter(
+      (row) => row.role === 'billing' || row.role === 'operator'
+    );
+    let seatOwnerId: string | null = null;
+    if (!renewalOwnerId && billingGrants.length === 1) {
+      const { count } = await supabase
+        .from('hosting_services')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', authUser.id);
+      if (!count) seatOwnerId = billingGrants[0].ownerId;
+    }
+    const orderOwnerId = renewalOwnerId || seatOwnerId || authUser.id;
+
     // Load active add-ons (with PG fallback)
     let dbAddons: any[] | null = null;
     try {
@@ -317,12 +331,12 @@ export async function POST(req: Request) {
         const { data: cbData, error: cbErr } = await supabaseDb
           .from('credit_balances')
           .select('balance_paise')
-          .eq('user_id', authUser.id)
+          .eq('user_id', orderOwnerId)
           .maybeSingle();
         if (!cbErr && cbData) creditBal = cbData;
       } catch {}
       if (!creditBal) {
-        creditBal = await pgFindOneByColumn('credit_balances', 'user_id', authUser.id).catch(() => null);
+        creditBal = await pgFindOneByColumn('credit_balances', 'user_id', orderOwnerId).catch(() => null);
       }
       if (creditBal?.balance_paise && creditBal.balance_paise > 0) {
         availableCreditInr = Math.floor(creditBal.balance_paise / 100);
@@ -453,20 +467,6 @@ export async function POST(req: Request) {
       });
       attributedResellerId = attributed?.resellerId || null;
     }
-
-    const { listCompanySeatGrants } = await import('@/lib/portal/serviceAccess');
-    const billingGrants = (await listCompanySeatGrants(supabase, authUser.id)).filter(
-      (row) => row.role === 'billing' || row.role === 'operator'
-    );
-    let seatOwnerId: string | null = null;
-    if (!renewalOwnerId && billingGrants.length === 1) {
-      const { count } = await supabase
-        .from('hosting_services')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', authUser.id);
-      if (!count) seatOwnerId = billingGrants[0].ownerId;
-    }
-    const orderOwnerId = renewalOwnerId || seatOwnerId || authUser.id;
 
     const orderPayload = {
       plan_id: dbPlanExists ? planId : null,

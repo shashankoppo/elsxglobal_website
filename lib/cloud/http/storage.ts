@@ -567,7 +567,7 @@ export async function POST(req: NextRequest) {
       const { data: stored, error: keyError } = await supabase
         .from('api_keys')
         .insert({
-          user_id: user.id,
+          user_id: created.ownerId,
           name,
           key_prefix: accessKey.slice(0, 10),
           key_hash: crypto.createHash('sha256').update(secretKey).digest('hex'),

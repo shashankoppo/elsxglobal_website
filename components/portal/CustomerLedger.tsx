@@ -102,7 +102,27 @@ export function CustomerLedger() {
           const records = Array.isArray(payload.records) ? payload.records : [];
           return { data: records.slice(0, 20), error: res.ok ? null : { message: 'usage' } };
         }),
-        supabase.from('credit_balances').select('balance_paise, lifetime_credited_paise').eq('user_id', user.id).maybeSingle(),
+        (async () => {
+          const { data: grants } = await supabase
+            .from('iam_bindings')
+            .select('entity_id, role, status')
+            .eq('user_id', user.id)
+            .eq('entity_type', 'customer');
+          const billingOwners = (grants || [])
+            .filter((row: { role?: string; status?: string }) => {
+              const role = String(row.role || '').toLowerCase();
+              const status = String(row.status || 'active').toLowerCase();
+              return status === 'active' && (role === 'billing' || role === 'operator');
+            })
+            .map((row: { entity_id?: string }) => String(row.entity_id || ''))
+            .filter(Boolean);
+          const walletOwner = billingOwners.length === 1 ? billingOwners[0] : user.id;
+          return supabase
+            .from('credit_balances')
+            .select('balance_paise, lifetime_credited_paise')
+            .eq('user_id', walletOwner)
+            .maybeSingle();
+        })(),
         fetch('/api/portal/credit-notes'),
       ]);
 

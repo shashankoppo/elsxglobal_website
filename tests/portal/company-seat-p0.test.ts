@@ -52,5 +52,12 @@ describe('company seat P0 desk writes', () => {
     expect(read('supabase/migrations/20261228081000_seat_ai_analytics_vdr_byo.sql')).toMatch(
       /api_keys_select_seat/
     )
+    expect(read('app/api/cloud/billing/route.ts')).toMatch(/listBillingOwnerIds/)
+    expect(read('app/api/portal/retainers/route.ts')).toMatch(/listAccessibleOwnerIds/)
+    expect(read('app/api/portal/api-keys/route.ts')).toMatch(/resolveCloudCreateOwnerId/)
+    expect(read('app/api/portal/support/route.ts')).toMatch(/ownerEmail/)
+    expect(read('supabase/migrations/20261228082000_seat_retainers_wallet_email.sql')).toMatch(
+      /select_own_retainer_ledgers/
+    )
   })
 })

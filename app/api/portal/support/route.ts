@@ -52,9 +52,23 @@ export async function POST(request: Request) {
       return err('FORBIDDEN', 'Operator seat required to open a ticket on this account', { status: 403 })
     }
 
+    let ownerEmail = auth.user.email || null
+    if (ownerId !== auth.userId) {
+      try {
+        const { withPgClient } = await import('@/lib/db/pgFallback')
+        const found = await withPgClient(async (client) => {
+          const res = await client.query(`SELECT email FROM auth.users WHERE id = $1::uuid`, [ownerId])
+          return String(res.rows?.[0]?.email || '')
+        })
+        if (found) ownerEmail = found
+      } catch {
+        /* keep the signed-in seat email if the owner lookup is unavailable */
+      }
+    }
+
     const created = await insertSupportTicket(auth.supabase, {
       userId: ownerId,
-      userEmail: auth.user.email || null,
+      userEmail: ownerEmail,
       subject: title,
       description: message,
       priority,

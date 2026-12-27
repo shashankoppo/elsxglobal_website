@@ -521,7 +521,7 @@ const CORE_PLAN_REGISTRY: PlanDefinition[] = [
     category: 'managed_db',
     price_monthly_paise: 799900,
     price_annual_paise:  639900,
-    features: ['Catalog: 8 vCPU / 32 GB RAM labels', '500 GB storage label', 'PostgreSQL 17 or MySQL 8 request', 'Inventory region labels', 'Query runner is not attached', 'Priority support'],
+    features: ['Catalog: 8 vCPU / 32 GB RAM labels', '500 GB storage label', 'PostgreSQL 17 or MySQL 8 request', 'Inventory region labels', 'SELECT after host and credentials are recorded', 'Priority support'],
     short_description: 'Largest catalog size for a managed database inventory record.',
     is_active: true, is_popular: false, sort_order: 30, maturity: 'ga',
   },

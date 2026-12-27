@@ -165,10 +165,11 @@ export default function ManagedDatabasesPage() {
             <ScrollReveal delay={0.4}>
               <PanelCard className="v4-panel h-full flex flex-col p-6">
                 <Terminal className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Query runner absent</h3>
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Query runner waits for credentials</h3>
                 <p className="text-text-secondary-v4">
-                  SQL from the desk is not executed. The query action returns HTTP 501. There is no
-                  replica console, backup browser, slow-query graph, or index advisor on this product.
+                  The query action returns HTTP 501 until a PostgreSQL host and credentials are recorded.
+                  After that, the signed-in desk can run read-only SELECT. There is no replica console,
+                  backup browser, slow-query graph, or index advisor on this product.
                 </p>
               </PanelCard>
             </ScrollReveal>

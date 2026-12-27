@@ -110,9 +110,10 @@ describe('W1.3 cross-user list helpers', () => {
     expect(out.some((r) => r.user_id === 'user-b')).toBe(false);
   });
 
-  it('cloud billing route always scopes invoices to auth.user.id', () => {
+  it('cloud billing route scopes invoices to billing owner ids', () => {
     const src = fs.readFileSync(path.join(ROOT, 'app/api/cloud/billing/route.ts'), 'utf8');
-    expect(src).toMatch(/\.eq\(['"]user_id['"],\s*auth\.user\.id\)/);
+    expect(src).toMatch(/listBillingOwnerIds/);
+    expect(src).toMatch(/\.in\(['"]user_id['"],\s*ownerIds\)/);
     expect(src).not.toMatch(/createServiceClient/);
   });
 

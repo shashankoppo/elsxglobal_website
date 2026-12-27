@@ -40,12 +40,14 @@ export function publicCustomerApiKey(row: Record<string, unknown>): CustomerApiK
 
 export async function listCustomerApiKeys(
   supabase: SupabaseClient,
-  userId: string
+  userId: string,
+  ownerIds?: string[]
 ): Promise<CustomerApiKeyPublic[]> {
+  const ids = ownerIds?.length ? ownerIds : [userId];
   const { data, error } = await supabase
     .from('api_keys')
     .select(CUSTOMER_API_KEY_SELECT)
-    .eq('user_id', userId)
+    .in('user_id', ids)
     .is('reseller_id', null)
     .order('created_at', { ascending: false })
     .limit(50);

@@ -215,7 +215,7 @@ export default function ManagedSupabasePage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">501</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Query runner is not attached</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Until host and credentials are recorded</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>

@@ -559,16 +559,30 @@ export async function POST(request: Request) {
       }
       if (ticketRow?.user_id) {
         const { notifyUser } = await import('@/lib/notifications');
-        void notifyUser({
-          userId: String(ticketRow.user_id),
-          type: 'support',
-          title: 'Support reply',
-          message: ticketTitle(ticketRow || {}),
-          severity: 'info',
-          href: `/portal/support/${ticketId}`,
-          relatedType: 'ticket',
-          relatedId: String(ticketId),
-        });
+        const ownerId = String(ticketRow.user_id);
+        const notifyIds = new Set<string>([ownerId]);
+        const { data: seats } = await supabaseAdmin
+          .from('iam_bindings')
+          .select('user_id, status')
+          .eq('entity_type', 'customer')
+          .eq('entity_id', ownerId)
+          .eq('role', 'operator');
+        for (const seat of seats || []) {
+          const status = String(seat.status || 'active').toLowerCase();
+          if (status === 'active' && seat.user_id) notifyIds.add(String(seat.user_id));
+        }
+        for (const notifyId of notifyIds) {
+          void notifyUser({
+            userId: notifyId,
+            type: 'support',
+            title: 'Support reply',
+            message: ticketTitle(ticketRow || {}),
+            severity: 'info',
+            href: `/portal/support/${ticketId}`,
+            relatedType: 'ticket',
+            relatedId: String(ticketId),
+          });
+        }
       }
       return NextResponse.json({ ok: true, reply: inserted.reply });
     }

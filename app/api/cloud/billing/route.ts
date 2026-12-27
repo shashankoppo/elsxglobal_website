@@ -27,10 +27,12 @@ export async function GET(req: NextRequest) {
     return ok({ plan: plans?.[0] || null, catalog: plans || [] });
   }
 
+  const { listBillingOwnerIds } = await import('@/lib/portal/serviceAccess');
+  const ownerIds = await listBillingOwnerIds(session, auth.user.id);
   const invoicesQ = session
     .from('hosting_invoices')
     .select('id, total, status, created_at, user_id')
-    .eq('user_id', auth.user.id)
+    .in('user_id', ownerIds)
     .order('created_at', { ascending: false })
     .limit(50);
   const { data: invoices } = await invoicesQ;
@@ -39,7 +41,7 @@ export async function GET(req: NextRequest) {
     const usageQ = session
       .from('usage_records')
       .select('id, product_type, quantity, unit, amount_paise, created_at, user_id')
-      .eq('user_id', auth.user.id)
+      .in('user_id', ownerIds)
       .order('created_at', { ascending: false })
       .limit(100);
     const { data: usage } = await usageQ;

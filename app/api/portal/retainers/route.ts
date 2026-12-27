@@ -16,7 +16,9 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
-    const ledgers = await listUserRetainerLedgers(supabase, auth.user.id);
+    const { listAccessibleOwnerIds } = await import('@/lib/portal/serviceAccess');
+    const ownerIds = await listAccessibleOwnerIds(supabase, auth.user.id);
+    const ledgers = await listUserRetainerLedgers(supabase, auth.user.id, ownerIds);
     return NextResponse.json({
       data: ledgers.map((l) => ({
         id: l.id,

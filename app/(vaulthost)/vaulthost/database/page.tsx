@@ -85,7 +85,7 @@ export default function VaultDatabaseSqlPage() {
             <ScrollReveal delay={0.2}>
               <PanelCard className="v4-panel h-full flex flex-col p-6">
                 <Terminal className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Query runner is not attached</h3>
+                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Query runner waits for credentials</h3>
                 <p className="text-text-secondary-v4">
                   The desk query action returns 501 until a PostgreSQL host and credentials are recorded.
                   After that, the signed-in desk can run read-only SELECT. Sample rows, millisecond timings,

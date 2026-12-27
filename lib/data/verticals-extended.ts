@@ -29,13 +29,13 @@ export const verticalsData: Record<string, VerticalData> = {
   'healthcare-pharma': {
     slug: 'healthcare-pharma',
     title: 'Healthcare & Pharmaceutical Technology',
-    metaTitle: 'Healthcare & Pharma Software India — HIPAA-Compliant Health Apps | ELSxGlobal',
-    metaDescription: 'HIPAA/Data secure health apps and complex, highly compliant medical tracking suites. EMR, telemedicine, clinical trials, and pharma compliance software.',
-    keywords: ['healthcare software India', 'HIPAA compliant apps', 'pharma software Mumbai', 'EMR India', 'telemedicine platform', 'clinical trial software', 'medical tracking system', 'healthcare compliance India'],
+    metaTitle: 'Healthcare & Pharma Software India — HIPAA-aligned health apps | ELSxGlobal',
+    metaDescription: 'Healthcare software with HIPAA-aligned patterns. EMR, telemedicine, clinical trials, and pharma compliance software. A BAA is scoped per engagement.',
+    keywords: ['healthcare software India', 'HIPAA-aligned apps', 'pharma software Mumbai', 'EMR India', 'telemedicine platform', 'clinical trial software', 'medical tracking system', 'healthcare compliance India'],
     canonical: 'https://elsxglobal.com/industries/healthcare-pharma/',
     eyebrow: 'Healthcare & Pharma',
-    heroTitle: 'HIPAA/Data Secure Health Apps',
-    heroDescription: 'Complex, highly compliant medical tracking suites. From EMR and telemedicine to clinical trial management — built to HIPAA, FDA, and CDSCO standards.',
+    heroTitle: 'Healthcare software with HIPAA-aligned patterns',
+    heroDescription: 'EMR, telemedicine, and clinical trial management can follow HIPAA, FDA, and CDSCO patterns. A BAA or certification is scoped per engagement.',
     compliance: ['HIPAA', 'FDA 21 CFR Part 11', 'CDSCO', 'GDPR', 'ISO 13485', 'NABH'],
     challenges: [
       'Strict regulatory compliance (HIPAA, FDA, CDSCO) requirements',
@@ -46,7 +46,7 @@ export const verticalsData: Record<string, VerticalData> = {
     ],
     solutions: [
       { icon: HeartPulse, title: 'EMR & EHR Systems', desc: 'Electronic Medical Records with HL7 FHIR interoperability, e-prescriptions, and clinical decision support.' },
-      { icon: Eye, title: 'Telemedicine Platforms', desc: 'HIPAA-compliant video consultations, e-prescriptions, and remote patient monitoring with IoT devices.' },
+      { icon: Eye, title: 'Telemedicine Platforms', desc: 'Video consultations, e-prescriptions, and remote patient monitoring with HIPAA-aligned patterns. A BAA is scoped per engagement.' },
       { icon: Database, title: 'Clinical Trial Management', desc: '21 CFR Part 11 compliant CTMS with eCRF, randomization, pharmacovigilance, and audit trails.' },
       { icon: ShieldCheck, title: 'Pharma Compliance Suite', desc: 'Drug safety, adverse event reporting, and regulatory submission management for pharma companies.' },
       { icon: Cloud, title: 'Health Data Exchange', desc: 'Secure HIE platform connecting hospitals, labs, pharmacies, and insurance with FHIR APIs.' },
@@ -61,11 +61,11 @@ export const verticalsData: Record<string, VerticalData> = {
     faqs: [
       { question: 'Are your healthcare apps HIPAA compliant?', answer: 'Healthcare builds follow encryption, role-based access, and audit logging patterns. A HIPAA certification or BAA offering is scoped per engagement and is not claimed as a catalog SKU.' },
       { question: 'Do you integrate with existing hospital systems?', answer: 'Yes. We support HL7 v2, FHIR R4, DICOM, and ICD-10/ICD-11 standards. Hospital-system connectors are scoped per engagement.' },
-      { question: 'Can you build telemedicine platforms?', answer: 'Yes. We build HIPAA-compliant telemedicine platforms with video consultations, e-prescriptions, remote monitoring, and integration with EMR and pharmacy systems.' },
+      { question: 'Can you build telemedicine platforms?', answer: 'Yes. We build telemedicine platforms with video consultations, e-prescriptions, remote monitoring, and EMR or pharmacy connectors. HIPAA-aligned patterns and a BAA are scoped per engagement.' },
       { question: 'Do you support clinical trial software?', answer: 'Yes. We build CTMS, eTMF, ePRO, and pharmacovigilance systems compliant with FDA 21 CFR Part 11, EMA, and CDSCO regulations. We provide audit trails, electronic signatures, and data integrity controls.' },
     ],
     serviceSchemaName: 'Healthcare & Pharmaceutical Technology',
-    serviceSchemaDescription: 'HIPAA-compliant health apps, EMR, telemedicine, clinical trial management, and pharma compliance software.',
+    serviceSchemaDescription: 'HIPAA-aligned health apps, EMR, telemedicine, clinical trial management, and pharma compliance software.',
     category: 'Healthcare Technology',
   },
   'fintech-banking': {

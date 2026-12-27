@@ -74,7 +74,7 @@ ingress:
   const handleTestHandshake = () => {
     setIsSimulating(true);
     setSimulationLogs([
-      `[1/4] Establishing encrypted WireGuard session to nearest Anycast PoP...`,
+      `[1/4] Demo handshake to the configured tunnel endpoint...`,
     ]);
 
     setTimeout(() => {
@@ -94,7 +94,7 @@ ingress:
     setTimeout(() => {
       setSimulationLogs(prev => [
         ...prev,
-        `[4/4] Ingress active: Zero inbound ports exposed. Zero Trust DDoS filter applied.`,
+        `[4/4] Demo ingress only. A live Zero Trust DDoS filter is not claimed.`,
       ]);
       setIsSimulating(false);
     }, 1200);
@@ -110,7 +110,7 @@ ingress:
           </div>
           <div>
             <h3 className="text-sm font-semibold text-text-primary-v4">VaultTunnel Interactive Ingress Configurator</h3>
-            <p className="text-xs text-text-muted-v4">Expose private services to the global edge without open router ports</p>
+            <p className="text-xs text-text-muted-v4">Demo tunnel configurator. A live global edge is not claimed.</p>
           </div>
         </div>
 

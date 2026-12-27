@@ -90,7 +90,7 @@ export default function PredictiveAnalyticsPage() {
                     <div className="w-8 h-8 rounded bg-signal/20 flex items-center justify-center text-signal font-bold mt-1">3</div>
                     <div>
                       <h4 className="font-semibold text-text-primary-v4">Model Training & MLOps</h4>
-                      <p className="text-sm text-text-secondary-v4">Automated retraining pipelines using Vertex AI or SageMaker.</p>
+                      <p className="text-sm text-text-secondary-v4">Retraining pipelines are scoped per engagement. A hosted training SKU is not published here.</p>
                     </div>
                   </div>
                 </div>

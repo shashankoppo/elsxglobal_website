@@ -7,7 +7,7 @@ import { SystemsReadout } from '@/components/ui/systems-readout';
 
 const READOUT_LINES = [
   'WAF DESK: INVENTORY ONLY   ·   LIVE BLOCK RATE: NOT PUBLISHED   ·   EDGE FLEET: NOT OPERATED',
-  'DDOS MITIGATION: ARMED   ·   BOT SCORING: ACTIVE   ·   TLS 1.3: EVERYWHERE   ·   HSTS: PRELOADED',
+  'DDOS MITIGATION: NOT OPERATED   ·   BOT SCORING: NOT PUBLISHED   ·   TLS: AT ORIGIN   ·   HSTS: SITE POLICY',
 ];
 
 interface ThreatEvent {

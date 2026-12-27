@@ -538,8 +538,8 @@ export const locations = {
   delhi: {
     name: 'Delhi',
     state: 'Delhi',
-    description: 'Enterprise technology solutions in Delhi NCR. Custom software, ERP, cloud, and AI services for Delhi-based enterprises.',
-    keywords: ['software development company Delhi', 'IT company Delhi NCR', 'software company Delhi', 'Delhi tech solutions', 'Delhi IT services', 'Noida software development'],
+    description: 'Delhi NCR is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city.',
+    keywords: ['ELSxGlobal Delhi', 'service coverage'],
     path: '/locations/delhi',
   },
   bangalore: {
@@ -552,15 +552,15 @@ export const locations = {
   chennai: {
     name: 'Chennai',
     state: 'Tamil Nadu',
-    description: 'Enterprise technology solutions in Chennai, Tamil Nadu. Custom software, ERP, and cloud services for Chennai manufacturing and IT companies.',
-    keywords: ['software development company Chennai', 'IT company Chennai', 'software company Tamil Nadu', 'Chennai tech solutions', 'Chennai IT services', 'Chennai ERP solutions'],
+    description: 'Chennai is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city.',
+    keywords: ['ELSxGlobal Chennai', 'service coverage'],
     path: '/locations/chennai',
   },
   hyderabad: {
     name: 'Hyderabad',
     state: 'Telangana',
-    description: 'Software development and AI solutions company in Hyderabad, Telangana. Enterprise technology solutions for Hyderabad IT and pharmaceutical companies.',
-    keywords: ['software development company Hyderabad', 'IT company Hyderabad', 'software company Telangana', 'Hyderabad tech solutions', 'Hyderabad IT services', 'Hyderabad AI solutions'],
+    description: 'Hyderabad is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city.',
+    keywords: ['ELSxGlobal Hyderabad', 'service coverage'],
     path: '/locations/hyderabad',
   },
   pune: {
@@ -573,15 +573,15 @@ export const locations = {
   ahmedabad: {
     name: 'Ahmedabad',
     state: 'Gujarat',
-    description: 'Software development and IT solutions company in Ahmedabad, Gujarat. Enterprise technology solutions for Ahmedabad manufacturing and trading companies.',
-    keywords: ['software development company Ahmedabad', 'IT company Ahmedabad', 'software company Gujarat', 'Ahmedabad tech solutions', 'Ahmedabad IT services', 'Gujarat software development'],
+    description: 'Ahmedabad is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city.',
+    keywords: ['ELSxGlobal Ahmedabad', 'service coverage'],
     path: '/locations/ahmedabad',
   },
   kolkata: {
     name: 'Kolkata',
     state: 'West Bengal',
-    description: 'Enterprise technology solutions in Kolkata, West Bengal. Custom software, ERP, and IT services for Kolkata enterprises and government organizations.',
-    keywords: ['software development company Kolkata', 'IT company Kolkata', 'software company West Bengal', 'Kolkata tech solutions', 'Kolkata IT services', 'Kolkata ERP solutions'],
+    description: 'Kolkata is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city.',
+    keywords: ['ELSxGlobal Kolkata', 'service coverage'],
     path: '/locations/kolkata',
   },
   dubai: {
@@ -601,29 +601,29 @@ export const locations = {
   london: {
     name: 'London',
     state: 'UK',
-    description: 'Enterprise technology solutions in London, UK. Custom software, fintech, and compliance solutions for UK financial and technology companies.',
-    keywords: ['software development company London', 'IT company London', 'fintech solutions UK', 'London tech solutions', 'UK IT services', 'London cloud services'],
+    description: 'London is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city.',
+    keywords: ['ELSxGlobal London', 'service coverage'],
     path: '/locations/london',
   },
   newyork: {
     name: 'New York',
     state: 'USA',
-    description: 'Enterprise technology solutions in New York, USA. Custom software, fintech, and AI solutions for NYC enterprises and startups.',
-    keywords: ['software development company New York', 'IT company NYC', 'fintech solutions USA', 'New York tech solutions', 'USA IT services', 'NYC cloud services'],
+    description: 'New York is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city.',
+    keywords: ['ELSxGlobal New York', 'service coverage'],
     path: '/locations/new-york',
   },
   sydney: {
     name: 'Sydney',
     state: 'Australia',
-    description: 'Enterprise technology solutions in Sydney, Australia. Custom software, cloud, and digital transformation for Australian enterprises.',
-    keywords: ['software development company Sydney', 'IT company Sydney', 'cloud solutions Australia', 'Sydney tech solutions', 'Australia IT services', 'Sydney digital transformation'],
+    description: 'Sydney is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city.',
+    keywords: ['ELSxGlobal Sydney', 'service coverage'],
     path: '/locations/sydney',
   },
   toronto: {
     name: 'Toronto',
     state: 'Canada',
-    description: 'Enterprise technology solutions in Toronto, Canada. Custom software, AI, and fintech solutions for Canadian enterprises.',
-    keywords: ['software development company Toronto', 'IT company Toronto', 'fintech solutions Canada', 'Toronto tech solutions', 'Canada IT services', 'Toronto AI solutions'],
+    description: 'Toronto is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city.',
+    keywords: ['ELSxGlobal Toronto', 'service coverage'],
     path: '/locations/toronto',
   },
 };

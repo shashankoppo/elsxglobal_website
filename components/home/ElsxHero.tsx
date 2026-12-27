@@ -23,7 +23,7 @@ const SECTORS: Record<Sector, {
   kpi1: string; kpi1l: string; kpi2: string; kpi2l: string;
   compliance: string;
 }> = {
-  bfsi:          { label: 'BFSI & Banking',      stat: String(HERO_ENTERPRISE?.value ?? '340+'), statSub: 'Enterprise projects delivered',  kpi1: 'Scoped',   kpi1l: 'Fraud review',  kpi2: String(HERO_UPTIME?.value ?? '99.9%'), kpi2l: 'Uptime target',       compliance: 'PCI-DSS compliant payment processing via Razorpay · RBI Cyber Framework · ISO 27001-aligned' },
+  bfsi:          { label: 'BFSI & Banking',      stat: String(HERO_ENTERPRISE?.value ?? 'registry'), statSub: 'Enterprise projects delivered',  kpi1: 'Scoped',   kpi1l: 'Fraud review',  kpi2: String(HERO_UPTIME?.value ?? 'registry'), kpi2l: 'Uptime target',       compliance: 'PCI-DSS compliant payment processing via Razorpay · RBI Cyber Framework · ISO 27001-aligned' },
   healthcare:    { label: 'Healthcare & Pharma',  stat: 'ABDM',      statSub: 'India health stack',      kpi1: 'Scoped', kpi1l: 'Audit trail', kpi2: 'BAA', kpi2l: 'Per engagement', compliance: 'HIPAA/ABDM patterns · ISO 27001-aligned' },
   manufacturing: { label: 'Manufacturing & IoT',  stat: 'OT/IT',     statSub: 'Plant integrations',      kpi1: 'Scoped', kpi1l: 'Change control', kpi2: 'Staff', kpi2l: 'Restore path', compliance: 'ISO 27001-aligned · IEC 62443 patterns' },
   ecommerce:     { label: 'Retail & E-Commerce',  stat: 'INR',       statSub: 'Checkout billing',        kpi1: 'GST',    kpi1l: 'Buyer country tax', kpi2: 'Portal', kpi2l: 'Order desk', compliance: 'PCI-DSS via Razorpay · ISO 27001-aligned' },
@@ -84,7 +84,7 @@ export function ElsxHero() {
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-signal" />
             </span>
             <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-text-muted-v4">
-              Live · {HERO_ENTERPRISE?.value ?? '340+'} enterprise projects
+              Live · {HERO_ENTERPRISE?.value ?? 'registry'} enterprise projects
             </span>
           </div>
           <span className="hidden sm:block w-px h-3 bg-hairline" />
@@ -257,7 +257,7 @@ export function ElsxHero() {
               <div className="border-t border-hairline grid grid-cols-2 divide-x divide-hairline">
                 {[
                   { v: HERO_CLIENTS?.value ?? '—', l: HERO_CLIENTS?.label ?? 'Active Clients' },
-                  { v: HERO_UPTIME?.value ?? '99.9%', l: HERO_UPTIME?.label ?? 'Platform Uptime SLA' },
+                  { v: HERO_UPTIME?.value ?? 'registry', l: HERO_UPTIME?.label ?? 'Platform Uptime SLA' },
                 ].map((m) => (
                   <div key={m.l} className="px-6 py-4">
                     <p className="text-lg font-bold text-text-primary-v4 tracking-tight">{m.v}</p>
@@ -288,7 +288,7 @@ export function ElsxHero() {
                 ))}
               </div>
               <p className="text-[11px] text-text-muted-v4">
-                <span className="font-semibold text-text-secondary-v4">{HERO_CLIENTS?.value ?? '~150+'} active clients</span> across {HERO_ENTERPRISE?.value ?? '340+'} enterprise projects
+                <span className="font-semibold text-text-secondary-v4">{HERO_CLIENTS?.value ?? 'registry'} active clients</span> across {HERO_ENTERPRISE?.value ?? 'registry'} enterprise projects
               </p>
             </motion.div>
           </motion.div>

@@ -16,7 +16,7 @@ export default function ElsxBPOPage() {
       description: 'RPA bots, AI-augmented agents, and process engineering that slashes cost and scales without headcount.',
       services: [
         { icon: Cpu, title: 'RPA Deployment', desc: 'Bot engineering scoped per process. A published vendor stack is not required.' },
-        { icon: Headphones, title: 'AI-Augmented Contact Center', desc: '24/7/365 operations with AI-assisted human agents.' },
+        { icon: Headphones, title: 'AI-Augmented Contact Center', desc: 'Contact-center hours are scoped per engagement. A 24/7 floor is not published.' },
         { icon: FileText, title: 'Document Processing & OCR', desc: 'Automated data extraction from any document format.' },
         { icon: Workflow, title: 'Workflow Orchestration', desc: 'End-to-end process automation across systems.' },
         { icon: ShieldCheck, title: 'Quality Assurance & Compliance', desc: 'QA sampling is scoped per engagement. A published accuracy rate is not claimed.' },

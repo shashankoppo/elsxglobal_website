@@ -62,7 +62,7 @@ export default function ElsxKPOPage() {
               { title: 'Data Ingestion', desc: 'Securely pulling data from all enterprise silos.', icon: Database, details: ['API Integration', 'Data Lakes', 'Real-Time Sync'] },
               { title: 'Data Cleansing', desc: 'Standardizing raw data into a unified schema.', icon: ShieldCheck, details: ['Deduplication', 'Format Alignment', 'Anomaly Detection'] },
               { title: 'AI Modeling', desc: 'Running predictive models on clean data.', icon: Brain, details: ['Machine Learning', 'NLP', 'Sentiment Analysis'] },
-              { title: 'Visualization', desc: 'Presenting insights in executive dashboards.', icon: Activity, details: ['Tableau / PowerBI', 'Custom Dashboards', 'Alert Systems'] },
+              { title: 'Visualization', desc: 'Presenting insights in executive dashboards.', icon: Activity, details: ['Existing BI tools', 'Custom Dashboards', 'Alert Systems'] },
             ]} 
           />
           <ComplianceSection />

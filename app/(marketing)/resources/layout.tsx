@@ -7,11 +7,9 @@ export const metadata: Metadata = buildMetadata({
     'Published blog notes from ELSxGlobal. Whitepaper PDFs are not offered until a real file is attached.',
   path: '/resources',
   keywords: [
-    'enterprise IT whitepapers',
-    'cloud migration playbook',
-    'AI transformation guide',
-    'ERP selection framework',
-    'cybersecurity checklist',
+    'ELSxGlobal blog',
+    'published notes',
+    'enterprise technology notes',
   ],
 });
 

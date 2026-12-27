@@ -29,7 +29,7 @@ export function CloudCalculator() {
         </h2>
         <p className="text-muted-foreground text-sm max-w-xl mx-auto">
           This estimator prices a custom vCPU, RAM, and storage request with the published monthly
-          formula: ₹1,488 per vCPU, ₹211 per GB RAM, and ₹6.70 per GB storage. {CATALOG_TAX_CARD_NOTE}.
+          formula in pricingMath. {CATALOG_TAX_CARD_NOTE}.
           Named hardware is a sales quote. Catalog VPS sizes stay on the VPS family tab.
         </p>
       </div>

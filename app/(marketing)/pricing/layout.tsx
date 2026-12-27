@@ -7,7 +7,7 @@ const elite = getPlan('vps-elite');
 
 export const metadata: Metadata = buildMetadata({
   title: 'Pricing — VaultHost Cloud & ELSxGlobal Services',
-  description: `VaultHost VPS catalog from the plan registry: ${nano ? paiseToRupees(nano.price_monthly_paise) : '₹1,480'}/mo to ${elite ? paiseToRupees(elite.price_monthly_paise) : '₹11,700'}/mo. INR + GST at checkout. No free tier.`,
+  description: `VaultHost VPS catalog from the plan registry: ${nano ? paiseToRupees(nano.price_monthly_paise) : 'registry'}/mo to ${elite ? paiseToRupees(elite.price_monthly_paise) : 'registry'}/mo. INR + GST at checkout. No free tier.`,
   path: '/pricing',
   keywords: [
     'VaultHost pricing',

@@ -62,7 +62,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     faqs: [
       { question: 'What data do you need for predictive analytics?', answer: 'We need historical data for your prediction target — typically 12+ months of sales, customer, or operational data. We can also augment with external data sources (weather, economic indicators, market data).' },
       { question: 'How accurate are the predictions?', answer: 'Accuracy depends on data quality and volume. A published accuracy percentage is not claimed. Confidence notes are issued with the model, not as a catalog SLA.' },
-      { question: 'Can we use our existing BI tools?', answer: 'Yes. We integrate with Tableau, Power BI, Looker, and custom dashboards. Predictions are delivered as data feeds or API endpoints that any BI tool can consume.' },
+      { question: 'Can we use our existing BI tools?', answer: 'Yes. Predictions can be delivered as data feeds or API endpoints that an existing BI tool can consume. Vendor dashboard names are listed in the engagement scope.' },
       { question: 'How long does implementation take?', answer: 'Typically 6-12 weeks: 2 weeks for data assessment, 4-6 weeks for model development, and 2-4 weeks for production deployment and integration.' },
     ],
     serviceSchemaName: 'Predictive Analytics Platforms',

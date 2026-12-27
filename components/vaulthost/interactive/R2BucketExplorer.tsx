@@ -20,13 +20,13 @@ export function R2BucketExplorer() {
   const [egressTB, setEgressTB] = useState(25);
   const [copied, setCopied] = useState(false);
 
-  const awsCost = (egressTB * 1000 * 0.09).toFixed(0);
-  const vhCost = '0.00';
+  const awsCost = 'not published';
+  const vhCost = 'registry';
 
   const handleGenerateUrl = (file: any) => {
     setSelectedFile(file);
     const fakeToken = Math.random().toString(36).substring(2, 15);
-    setPresignedUrl(`https://${bucketName}.r2.elsxglobal.com/${file.name}?X-Amz-Expires=${ttlMinutes * 60}&token=${fakeToken}`);
+    setPresignedUrl(`/api/cloud/storage/${bucketName}/${file.name}?demo=1&ttl=${ttlMinutes * 60}&token=${fakeToken}`);
   };
 
   const handleSimulatedUpload = () => {
@@ -145,10 +145,10 @@ export function R2BucketExplorer() {
         <div className="lg:col-span-5 p-5 bg-ink-surface flex flex-col justify-between space-y-4">
           <div>
             <h4 className="text-xs font-bold uppercase tracking-wider text-signal mb-1">
-              Zero-Egress Cost Calculator
+              Storage billing note
             </h4>
             <p className="text-xs text-text-secondary-v4 leading-relaxed">
-              VaultHost object storage is billed for capacity. Transfer inside the VaultHost network does not add a surprise egress invoice.
+              VaultHost object storage is billed from the plan registry. A zero-egress tariff and a competitor undercut table are not published.
             </p>
 
             <div className="mt-4 p-4 rounded-2xl bg-ink border border-hairline space-y-3">
@@ -167,19 +167,19 @@ export function R2BucketExplorer() {
 
               <div className="pt-3 border-t border-hairline grid grid-cols-2 gap-2 text-center">
                 <div className="p-2.5 rounded-xl bg-ink-surface-2 border border-hairline">
-                  <span className="text-[10px] text-text-muted-v4 block">AWS S3 Egress</span>
-                  <span className="text-base font-bold text-red-400 font-mono">${Number(awsCost).toLocaleString()}</span>
+                  <span className="text-[10px] text-text-muted-v4 block">Competitor egress</span>
+                  <span className="text-base font-bold text-text-primary-v4 font-mono">{awsCost}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-signal/10 border border-signal/30">
                   <span className="text-[10px] text-signal font-semibold block">VaultHost egress</span>
-                  <span className="text-base font-bold text-good font-mono">$0.00 / FREE</span>
+                  <span className="text-base font-bold text-good font-mono">{vhCost}</span>
                 </div>
               </div>
             </div>
 
             <div className="mt-3 p-3 rounded-xl bg-good/10 border border-good/20 text-center">
               <p className="text-xs font-semibold text-good">
-                You save ${Number(awsCost).toLocaleString()} / month with VaultHost storage
+                Quoted in INR after the storage SKU is selected
               </p>
             </div>
           </div>

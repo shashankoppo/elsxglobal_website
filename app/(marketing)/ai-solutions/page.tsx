@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { motion, useInView } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
@@ -22,45 +21,11 @@ const itemVariants = {
   show: { opacity: 1, y: 0, transition: { type: "spring" as any, stiffness: 300, damping: 24 } }
 };
 
-function useCountUp(end: number, duration: number = 2, delay: number = 0) {
-  const [count, setCount] = useState(end);
-  const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: "0px 0px -50px 0px" });
-
-  useEffect(() => {
-    if (!isInView) return;
-    let startTime: number | null = null;
-    let animationFrame: number;
-    const animate = (timestamp: number) => {
-      if (!startTime) startTime = timestamp + (delay * 1000);
-      const progress = timestamp - startTime;
-      if (progress < 0) {
-        animationFrame = requestAnimationFrame(animate);
-        return;
-      }
-      const percentage = Math.min(progress / (duration * 1000), 1);
-      const easeProgress = percentage === 1 ? 1 : 1 - Math.pow(2, -10 * percentage);
-      setCount(Math.floor(easeProgress * end));
-      if (percentage < 1) {
-        animationFrame = requestAnimationFrame(animate);
-      }
-    };
-    animationFrame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationFrame);
-  }, [end, duration, delay, isInView]);
-
-  return { count, ref };
-}
-
-function StatItem({ stat, index }: { stat: { value: string; label: string }; index: number }) {
-  const match = stat.value.match(/(\d+)(.*)/);
-  const num = match ? parseInt(match[1], 10) : 0;
-  const suffix = match ? match[2] : '';
-  const { count, ref } = useCountUp(num, 2, index * 0.1);
+function StatItem({ stat }: { stat: { value: string; label: string }; index: number }) {
   return (
-    <div className="p-4" ref={ref}>
+    <div className="p-4">
       <div className="text-3xl md:text-4xl font-bold text-signal mb-1">
-        {count}{suffix}
+        {stat.value}
       </div>
       <div className="text-text-secondary-v4 text-sm font-medium">{stat.label}</div>
     </div>
@@ -95,7 +60,7 @@ const useCases = [
   { title: 'Customer Churn Prediction', icon: <Brain className="w-5 h-5" />, desc: 'Identify at-risk customers early and trigger retention strategies.' },
   { title: 'Document Intelligence', icon: <FileText className="w-5 h-5" />, desc: 'Automate data extraction from unstructured enterprise documents.' },
   { title: 'Quality Inspection', icon: <Search className="w-5 h-5" />, desc: 'Vision-based automated defect detection on manufacturing lines.' },
-  { title: 'Chatbots & Assistants', icon: <Bot className="w-5 h-5" />, desc: 'Context-aware conversational agents for 24/7 customer support.' },
+  { title: 'Chatbots & Assistants', icon: <Bot className="w-5 h-5" />, desc: 'Context-aware conversational agents. Coverage hours are scoped per engagement.' },
   { title: 'Fraud Detection', icon: <ShieldAlert className="w-5 h-5" />, desc: 'Real-time anomaly detection in financial transactions.' }
 ];
 
@@ -207,7 +172,7 @@ export default function AISolutionsPage() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10">
             <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold mb-4">Enterprise AI API</h2>
-            <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">Simple SDK integration for model inference, fine-tuning, and vector retrieval.</p>
+            <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">AI Gateway inventory is quoted per engagement. A published latency SLA is not claimed on this page.</p>
           </div>
           <div className="rounded-panel border border-hairline bg-ink-surface-2 p-4 sm:p-6 overflow-hidden">
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-hairline text-xs font-mono text-text-muted-v4">
@@ -221,21 +186,17 @@ export default function AISolutionsPage() {
             </div>
             <div className="overflow-x-auto">
               <pre className="font-mono text-xs sm:text-sm text-text-secondary-v4 leading-relaxed">
-{`from elsx_ai import EnterpriseClient, PipelineConfig
+{`# Illustrative request shape only.
+# Live model IDs, context windows, and latency targets are scoped after intake.
 
-client = EnterpriseClient(api_key="sk_live_elsx_...")
-pipeline = client.pipelines.deploy(
-    model="elsx-llama-70b-instruct-v2",
-    context_window=32768,
-    guardrails=["pii_redaction", "hallucination_check", "prompt_injection_shield"],
-    latency_sla_ms=120
-)
+POST /api/cloud/ai-gateway
+Authorization: Bearer <customer-api-key>
+Content-Type: application/json
 
-# Stream inference response with sub-100ms TTFT
-response = pipeline.generate_stream(
-    prompt="Analyze Q3 operational variance and forecast Q4 inventory risks.",
-    temperature=0.2
-)`}
+{
+  "task": "summarize",
+  "prompt": "Analyze operational variance and list inventory risks."
+}`}
               </pre>
             </div>
           </div>

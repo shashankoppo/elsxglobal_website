@@ -97,35 +97,33 @@ All incoming traffic is continuously analyzed at our edge nodes. Baseline traffi
 Anomalous traffic patterns are detected within 3-5 seconds. Detection uses signature-based and behavior-based analysis.
 
 #### Layer 3: Traffic Scrubbing
-Malicious traffic is diverted to scrubbing centers in Mumbai and Pune. Clean traffic is forwarded to your origin server.
+A published scrubbing-center fleet is not claimed. Incidents go to portal support with the service id.
 
 #### Layer 4: Rate Limiting
-Application-layer attacks are mitigated via WAF rules and rate limiting at the edge.
+Application-layer rate limits on this website are handled at the API gateway. A live edge WAF fleet is not claimed.
 
 ### What to Do During an Attack
 
-1. Do not panic — our system detects and mitigates automatically
-2. Check the status page at /vaulthost/status for active incidents
-3. If your site is still affected, open a priority support ticket
-4. For sustained attacks above 10Gbps, contact our NOC directly
+1. Check the status page at /vaulthost/status for active incidents
+2. Open a support ticket with the service id
+3. A published mitigation capacity in Gbps is not claimed
 
 ### Protection Tiers
 
-- **Standard (Included):** Up to 2Gbps mitigation, L3/L4 protection
-- **Enhanced (VPS+ plans):** Up to 10Gbps mitigation, L3/L4/L7 protection
-- **Enterprise (Dedicated+ plans):** Up to 100Gbps mitigation, custom WAF rules, dedicated scrubbing`,
+- Paid incident SKUs, if purchased, are listed on the plan registry
+- A counted scrubbing capacity is not published`,
   },
   {
     slug: 'cpanel-complete-setup-guide',
-    title: 'Complete cPanel Setup Guide: From Zero to Production in 30 Minutes',
+    title: 'Complete control panel Setup Guide: From Zero to Production in 30 Minutes',
     category: 'shared-hosting',
-    excerpt: 'Step-by-step cPanel configuration: email setup, database creation, SSL installation, and file management.',
+    excerpt: 'Step-by-step control panel configuration: email setup, database creation, SSL installation, and file management.',
     seoMeta: {
-      title: 'Complete cPanel Setup Guide — Zero to Production | VaultHost KB',
-      description: 'Master cPanel in 30 minutes: email setup, MySQL databases, SSL certificates, file manager, and cron jobs with this complete guide.',
-      keywords: ['cpanel setup', 'cpanel guide', 'cpanel email setup', 'cpanel database', 'cpanel ssl'],
+      title: 'Complete control panel Setup Guide — Zero to Production | VaultHost KB',
+      description: 'Master control panel in 30 minutes: email setup, MySQL databases, SSL certificates, file manager, and cron jobs with this complete guide.',
+      keywords: ['control panel setup', 'control panel guide', 'control panel email setup', 'control panel database', 'control panel ssl'],
     },
-    content: `## Accessing cPanel
+    content: `## Accessing control panel
 
 ### Method 1: Via Portal
 1. Log in to your VaultHost client portal at /portal
@@ -134,7 +132,7 @@ Application-layer attacks are mitigated via WAF rules and rate limiting at the e
 4. Click Open Control Panel
 
 ### Method 2: Direct URL
-Visit https://yourdomain.com:2083 and log in with your cPanel credentials.
+Visit https://yourdomain.com:2083 and log in with your control panel credentials.
 
 ## Section 1: Email Setup
 
@@ -388,7 +386,7 @@ VaultHost provides multi-tier backup protection across all hosting plans.
 6. Click Restore
 7. Wait for confirmation email (5-15 minutes)
 
-### Partial Restore via cPanel
+### Partial Restore via control panel
 1. Navigate to Files > Backup
 2. Download a Backup Section
 3. Select the section to restore
@@ -457,7 +455,7 @@ VaultHost is ELSxGlobal's infinite-scale cloud infrastructure platform. This gui
 
 During checkout you can select:
 - **Operating System:** Ubuntu 22.04, Debian 12, AlmaLinux 9, or Windows Server 2022
-- **Control Panel:** cPanel, Plesk, DirectAdmin, or none (raw server)
+- **Control Panel:** control panel, Plesk, DirectAdmin, or none (raw server)
 - **Server Location:** Self-serve checkout uses India GA regions (Pune, Mumbai, Delhi NCR). Other cities are quote-only.
 
 ### Step 4: Point Your Domain
@@ -607,9 +605,9 @@ VaultHost supports three methods for installing WordPress.
 7. Click Install
 8. WordPress is ready in 30 seconds
 
-### Method 2: Via cPanel / Softaculous
+### Method 2: Via control panel / Softaculous
 
-1. Open cPanel from the portal
+1. Open control panel from the portal
 2. Navigate to Software > Softaculous
 3. Find WordPress
 4. Click Install
@@ -622,7 +620,7 @@ VaultHost supports three methods for installing WordPress.
 
 1. Download WordPress from wordpress.org
 2. Upload via File Manager or FTP to public_html
-3. Create a MySQL database and user in cPanel
+3. Create a MySQL database and user in control panel
 4. Rename wp-config-sample.php to wp-config.php
 5. Add your database credentials
 6. Visit yourdomain.com/wp-admin/install.php
@@ -656,16 +654,16 @@ wp core install --url=mydomain.com --title="My Site" --admin_user=admin --admin_
     excerpt: 'How to install and manage free SSL certificates on your hosting.',
     seoMeta: {
       title: 'SSL Certificate Setup — Free Lets Encrypt SSL Guide | VaultHost KB',
-      description: 'Install free SSL certificates on VaultHost via AutoSSL, cPanel, or Certbot. Includes wildcard SSL and force HTTPS redirect setup.',
+      description: 'Install free SSL certificates on VaultHost via AutoSSL, control panel, or Certbot. Includes wildcard SSL and force HTTPS redirect setup.',
       keywords: ['ssl setup', 'free ssl certificate', 'lets encrypt ssl', 'https setup', 'ssl installation'],
     },
     content: `## SSL Certificate Setup
 
 All VaultHost plans include free SSL certificates via Let's Encrypt.
 
-### Method 1: AutoSSL via cPanel (Shared Hosting)
+### Method 1: AutoSSL via control panel (Shared Hosting)
 
-1. Log in to cPanel
+1. Log in to control panel
 2. Navigate to Security > SSL/TLS Status
 3. Click "Run AutoSSL for all domains"
 4. Wait 2-5 minutes for provisioning
@@ -908,15 +906,15 @@ Now access the remote web server at localhost:8080 locally.
     category: 'shared-hosting',
     excerpt: 'Create and configure email accounts for your domain.',
     seoMeta: {
-      title: 'Email Account Setup — cPanel & Webmail Guide | VaultHost KB',
+      title: 'Email Account Setup — control panel & Webmail Guide | VaultHost KB',
       description: 'Create email accounts, set up forwarders, configure email clients (Outlook, Thunderbird), and access webmail on VaultHost shared hosting.',
-      keywords: ['email setup', 'cpanel email', 'webmail access', 'email forwarding', 'email client setup'],
+      keywords: ['email setup', 'control panel email', 'webmail access', 'email forwarding', 'email client setup'],
     },
     content: `## Email Account Setup
 
-### Creating an Email Account via cPanel
+### Creating an Email Account via control panel
 
-1. Log in to cPanel (via portal or yourdomain.com:2083)
+1. Log in to control panel (via portal or yourdomain.com:2083)
 2. Navigate to Email > Email Accounts
 3. Click "Create"
 4. Enter the email name (e.g., info, support, admin)
@@ -982,13 +980,13 @@ Three webmail clients are available:
 ### Spam Filtering
 
 - **SpamAssassin** is enabled by default on all accounts
-- Configure spam threshold in cPanel > Email > Spam Filters
+- Configure spam threshold in control panel > Email > Spam Filters
 - Whitelist/blacklist addresses as needed
 - Enable "Spam Box" to route spam to a separate folder
 
 ### Email Authentication
 
-Enable these in cPanel > Email > Authentication:
+Enable these in control panel > Email > Authentication:
 - **SPF:** Prevents sender spoofing
 - **DKIM:** Signs outgoing emails digitally
 - **DMARC:** Reports email authentication status
@@ -1009,9 +1007,9 @@ All three are recommended for reliable email delivery.`,
 
 Staging sites let you test changes (plugins, themes, code) on a copy of your live site before pushing to production.
 
-### Creating a Staging Site via cPanel
+### Creating a Staging Site via control panel
 
-1. Open cPanel from your portal
+1. Open control panel from your portal
 2. Navigate to Software > WordPress Manager
 3. Find your WordPress installation
 4. Click "Create Staging Copy"
@@ -1038,7 +1036,7 @@ The staging site is a complete clone of your live site, including:
 
 #### Via WordPress Manager
 
-1. Go to cPanel > WordPress Manager
+1. Go to control panel > WordPress Manager
 2. Find your staging installation
 3. Click "Copy to Production"
 4. Choose what to copy:
@@ -1065,13 +1063,13 @@ wp search-replace 'https://staging.yourdomain.com' 'https://yourdomain.com' --pa
 
 - Always backup your live site before pushing staging changes
 - Use a different database prefix for staging (wp_staging_)
-- Password-protect your staging site (cPanel > Privacy > Directory Privacy)
+- Password-protect your staging site (control panel > Privacy > Directory Privacy)
 - Don't index staging sites in search engines (add noindex meta tag)
 - Test on mobile devices before pushing to production
 
 ### WP Staging Plugin (Alternative)
 
-If your plan doesn't include cPanel staging, use the free WP Staging plugin:
+If your plan doesn't include control panel staging, use the free WP Staging plugin:
 
 1. Install "WP Staging" from the plugin directory
 2. Navigate to WP Staging > Create Staging Site
@@ -1191,7 +1189,7 @@ VaultHost provides multi-tier backup protection across all hosting plans.
 6. Click "Restore"
 7. Wait for confirmation email (5-15 minutes)
 
-#### Partial Restore via cPanel
+#### Partial Restore via control panel
 
 1. Navigate to Files > Backup
 2. Download a Backup Section

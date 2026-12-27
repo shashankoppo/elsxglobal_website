@@ -12,7 +12,7 @@ export default function HealthcarePharmaPage() {
       <PageHeroV4
         eyebrow="Healthcare & Pharma"
         title={<span>Digital Health That Meets <span className="text-signal">Compliance</span></span>}
-        description="Secure, scalable, and compliant software solutions for healthcare providers, pharmaceutical companies, and digital health startups. We build systems that meet HIPAA, ABDM, and HL7 FHIR standards."
+        description="Secure, scalable software solutions for healthcare providers, pharmaceutical companies, and digital health startups. Builds can follow HIPAA-aligned, ABDM, and HL7 FHIR patterns. A BAA is scoped per engagement."
       />
 
       <section className="v4-section bg-ink-surface">

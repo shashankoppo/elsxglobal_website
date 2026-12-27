@@ -41,9 +41,9 @@ const VALID_SLUGS: Record<string, CatchAllEntry> = {
     displayTitle: 'ELSxBPO Solutions',
     metaTitle: 'ELSxBPO — AI-Augmented Business Process Outsourcing',
     description:
-      '24/7 omnichannel customer support, technical helpdesk, RPA workflows, and back-office operations built to scale enterprise efficiency.',
+      'Omnichannel customer support, technical helpdesk, RPA workflows, and back-office operations. Coverage hours are scoped per engagement.',
     topicLabel: 'ELSxBPO operations',
-    keywords: ['ELSxBPO', 'business process outsourcing', 'RPA automation', '24/7 contact center'],
+    keywords: ['ELSxBPO', 'business process outsourcing', 'RPA automation', 'contact center'],
   },
   'services/kpo': {
     category: 'Services',
@@ -206,7 +206,7 @@ const VALID_SLUGS: Record<string, CatchAllEntry> = {
     description:
       'Noida is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city.',
     topicLabel: 'Noida',
-    keywords: ['IT services Noida', 'software development Noida', 'KPO delivery center Noida', 'ELSxGlobal Noida'],
+    keywords: ['ELSxGlobal Noida', 'service coverage'],
   },
   'locations/chennai': {
     category: 'Locations',
@@ -313,13 +313,13 @@ export function generateMetadata({ params }: { params: { slug: string[] } }): Me
   const locationId = key.startsWith('locations/') ? key.slice('locations/'.length) : '';
   const unpublishedLocation = Boolean(locationId) && !OFFICE_REGISTRY[locationId];
 
+  const coverage = `${entry.eyebrowTitle} is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city. Contact support in India for delivery.`;
+
   return buildMetadata({
-    title: entry.metaTitle,
-    description: unpublishedLocation
-      ? `${entry.description} This city is a service coverage note, not a published office.`
-      : entry.description,
+    title: unpublishedLocation ? `Service coverage for ${entry.eyebrowTitle}` : entry.metaTitle,
+    description: unpublishedLocation ? coverage : entry.description,
     path: `/${key}`,
-    keywords: entry.keywords,
+    keywords: unpublishedLocation ? [`ELSxGlobal ${entry.eyebrowTitle}`, 'service coverage'] : entry.keywords,
     noIndex: unpublishedLocation,
   });
 }

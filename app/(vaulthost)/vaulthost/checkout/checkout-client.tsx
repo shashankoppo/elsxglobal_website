@@ -70,16 +70,13 @@ export function CheckoutClient() {
     { id: 'ubuntu-22.04', label: 'Ubuntu 22.04 LTS', desc: 'Recommended for most apps' },
     { id: 'ubuntu-24.04', label: 'Ubuntu 24.04 LTS', desc: 'Latest LTS release' },
     { id: 'debian-12', label: 'Debian 12 (Bookworm)', desc: 'Stable and lightweight' },
-    { id: 'almalinux-9', label: 'AlmaLinux 9', desc: 'RHEL-compatible, cPanel-ready' },
+    { id: 'almalinux-9', label: 'AlmaLinux 9', desc: 'RHEL-compatible Linux' },
     { id: 'windows-2022', label: 'Windows Server 2022', desc: 'For .NET and MS-SQL apps' },
   ];
 
   const panelOptions = [
-    { id: 'none', label: 'No Panel (Raw Server)', desc: 'Full root SSH access' },
-    { id: 'cpanel', label: 'cPanel + WHM', desc: '+Rs 1,500/mo — industry standard' },
-    { id: 'plesk', label: 'Plesk Obsidian', desc: '+Rs 800/mo — multi-platform' },
-    { id: 'directadmin', label: 'DirectAdmin', desc: '+Rs 500/mo — lightweight' },
-    { id: 'aapanel', label: 'aaPanel (Free)', desc: 'Open-source control panel' },
+    { id: 'none', label: 'No Panel (Raw Server)', desc: 'Full root SSH access after credentials are delivered' },
+    { id: 'staff', label: 'Staff-assigned panel', desc: 'Panel is recorded at fulfillment. No extra checkout fee.' },
   ];
 
   // Self-serve deploy = India GA only. International regions → /contact quote.
@@ -281,7 +278,7 @@ export function CheckoutClient() {
     acc[addon.id] = Number(addon.price_monthly ?? addon.price ?? 0);
     return acc;
   }, {});
-  const panelPrice = panel !== 'none' && panel !== 'aapanel' ? (panel === 'cpanel' ? 1500 : panel === 'plesk' ? 800 : 500) : 0;
+  const panelPrice = 0;
   const addonTotal = addons.reduce((sum, id) => sum + (addonPrices[id] || 0), 0);
 
   const math = calculateCheckoutTotals({

@@ -396,7 +396,7 @@ export function InvoicesDesk({
             ) : null}
             {open.tax_missing ? (
               <p className="text-[12px] text-amber-300">
-                Tax is missing on this invoice. Repair copies stored tax from the order, or stored export 0% GST from the tax profile or billing country. Amount and total are not split into tax, and 18% GST is not invented. Settlement stays INR.
+                Tax is missing on this invoice. Repair copies stored tax from the order, or stored export 0% GST from the tax profile or billing country. Amount and total are not split into tax, and India GST is not invented. Settlement stays INR.
               </p>
             ) : null}
             {open.tax_unavailable ? (

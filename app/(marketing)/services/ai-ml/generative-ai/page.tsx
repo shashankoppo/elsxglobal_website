@@ -55,7 +55,7 @@ export default function GenerativeAIPage() {
               <p className="text-text-secondary-v4 text-lg mb-10">We are model-agnostic, selecting the right frontier or open-source model based on your privacy requirements and use case.</p>
               
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-10">
-                {['GPT-4o', 'Claude 3.5', 'Gemini Pro', 'Llama 3', 'Mistral'].map((model) => (
+                {['Hosted models', 'Open-weight models', 'Private models', 'Retrieval pipelines', 'Guardrails'].map((model) => (
                   <div key={model} className="bg-ink py-4 px-2 rounded-lg border border-hairline font-semibold text-text-primary-v4">
                     {model}
                   </div>
@@ -63,8 +63,8 @@ export default function GenerativeAIPage() {
               </div>
 
               <div className="flex flex-wrap justify-center gap-6 text-sm text-text-secondary-v4 text-left">
-                <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-signal"/> LangChain & LlamaIndex</div>
-                <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-signal"/> Pinecone, Weaviate, Qdrant</div>
+                <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-signal"/> Orchestration scoped per engagement</div>
+                <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-signal"/> Vector storage quoted separately</div>
                 <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-signal"/> Enterprise Data Security</div>
               </div>
             </ScrollReveal>

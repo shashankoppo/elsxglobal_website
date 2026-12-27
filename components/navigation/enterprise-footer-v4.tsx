@@ -83,7 +83,7 @@ export function EnterpriseFooterV4() {
           <div className="grid lg:grid-cols-2 gap-8 items-center">
             <div>
               <h3 className="text-xl font-semibold mb-1 text-text-primary-v4">Ready to build something great?</h3>
-              <p className="text-sm text-text-secondary-v4">Book a free strategy consultation or request a proposal.</p>
+              <p className="text-sm text-text-secondary-v4">Book a strategy consultation or request a proposal.</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 lg:justify-end">
               <Button onClick={() => openLead('consultation')} className="v4-btn-primary">

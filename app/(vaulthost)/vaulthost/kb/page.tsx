@@ -89,7 +89,7 @@ export default function KnowledgeBasePage() {
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-text-muted-v4" />
             <input
               type="text"
-              placeholder="Search 30+ guides (e.g. Next.js, S3 API, WireGuard, GST)..."
+              placeholder={`Search ${GUIDES.length} guides (e.g. Next.js, storage API, WireGuard, GST)...`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-12 pr-4 py-3.5 text-sm sm:text-base rounded-xl bg-ink-surface border border-hairline text-text-primary-v4 placeholder:text-text-muted-v4 focus:outline-none focus:border-signal shadow-lg"

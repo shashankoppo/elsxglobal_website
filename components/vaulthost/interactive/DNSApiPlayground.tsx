@@ -1,6 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { getClaim } from '@/lib/claims';
+
+const C_UPTIME = getClaim('uptime_sla')?.value ?? 'registry';
 import { 
   Globe, Copy, Check, Play, Terminal, Zap, Shield, 
   RefreshCw, CheckCircle2, ArrowRight, Code2, Server 
@@ -58,7 +61,7 @@ export function DNSApiPlayground() {
 });
 
 const result = await response.json();
-console.log("DNS Record active in <2s across regional PoPs:", result.record_id);`;
+console.log("DNS record stored on the account desk:", result.record_id);`;
         }
         if (lang === 'python') {
           return `import requests
@@ -143,7 +146,7 @@ req.Header.Set("Authorization", "Bearer vh_live_...")`;
   }'`;
         }
         if (lang === 'typescript') {
-          return `// Instant Edge Cache Invalidation across regional PoPs
+          return `// Demo cache invalidation on the DNS desk
 const res = await fetch("https://api.elsxglobal.com/v1/zones/${zone}/purge_cache", {
   method: "POST",
   headers: {
@@ -185,7 +188,7 @@ res = requests.get(
     "https://api.elsxglobal.com/v1/zones/${zone}/dns_analytics/report",
     headers={"Authorization": "Bearer vh_live_..."}
 )
-print("Anycast QPS:", res.json()['peak_qps'])`;
+print("Demo QPS:", res.json()['peak_qps'])`;
         }
         return `// Analytics query
 req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dns_analytics/report", nil)`;
@@ -245,11 +248,11 @@ req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dn
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-signal animate-pulse" />
             <h3 className="text-xl font-medium text-text-primary-v4 flex items-center gap-2">
-              <Code2 className="w-5 h-5 text-signal" /> Interactive Anycast DNS API Console
+              <Code2 className="w-5 h-5 text-signal" /> Interactive DNS API Console
             </h3>
           </div>
           <p className="text-xs text-text-muted-v4 mt-1">
-            Programmatically control records, fire global cache purges, and query live Anycast telemetry via cURL, TypeScript, Python, or Go.
+            Demo snippets for DNS desk records. This console does not query a live anycast fleet.
           </p>
         </div>
 
@@ -360,7 +363,7 @@ req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dn
                       ? 'border-signal bg-signal/15 text-signal font-semibold'
                       : 'border-hairline text-text-muted-v4'
                   }`}
-                  title="Proxy through VaultHost Anycast Edge"
+                  title="Proxy flag on the DNS desk"
                 >
                   {proxied ? 'Proxied' : 'DNS Only'}
                 </button>
@@ -370,9 +373,9 @@ req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dn
         ) : (
           <div className="sm:col-span-2 flex items-center">
             <div className="p-3 rounded-xl bg-ink-surface-2 border border-hairline text-xs text-text-muted-v4 w-full">
-              {action === 'purge' && "Purge operation flushes L2/L3 caches across all regional edge locations in <150ms."}
+              {action === 'purge' && "Demo purge only. A live edge cache fleet and a published purge timer are not claimed."}
               {action === 'list' && "Zone query filters against active authoritative records with instantaneous DNSSEC status."}
-              {action === 'analytics' && "Direct Anycast telemetry query: returns real-time QPS, cache hit %, and latency breakdown."}
+              {action === 'analytics' && "Demo telemetry only. Live QPS, cache hit, and latency are not published."}
             </div>
           </div>
         )}
@@ -390,7 +393,7 @@ req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dn
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[11px] text-signal font-mono">DNS desk · 99.9% platform SLA target</span>
+            <span className="text-[11px] text-signal font-mono">DNS desk · {C_UPTIME} platform SLA target</span>
             <button
               onClick={handleCopy}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs bg-ink-surface border border-hairline text-text-secondary-v4 hover:text-signal transition-colors"
@@ -419,7 +422,7 @@ req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dn
           >
             {executing ? (
               <>
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Propagating to regional PoPs...
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Saving on the DNS desk...
               </>
             ) : (
               <>
@@ -443,7 +446,7 @@ req, _ := http.NewRequest("GET", "https://api.elsxglobal.com/v1/zones/${zone}/dn
               </span>
             </div>
             <span className="text-text-muted-v4 text-[10px]">
-              Global Consensus: 100% Synchronized
+              Demo result only
             </span>
           </div>
 

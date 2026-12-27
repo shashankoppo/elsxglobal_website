@@ -3,6 +3,9 @@ import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { FileText } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
 import { buildMetadata } from '@/lib/metadata';
+import { getClaim } from '@/lib/claims';
+
+const C_UPTIME = getClaim('uptime_sla')?.value ?? '99.9%';
 
 export const metadata: Metadata = {
   ...buildMetadata({
@@ -33,7 +36,7 @@ const SECTIONS = [
   },
   {
     title: '5. Hosting Services (VaultHost)',
-    body: 'Hosting plans are subject to resource limits, fair use policies, and acceptable content guidelines. We target 99.9% monthly availability for core VaultHost services (excluding scheduled maintenance). Service credits may be issued for qualifying downtime at our discretion. All hosting and cloud purchases are final once the order is placed. Abuse of resources may result in suspension or termination.',
+    body: `Hosting plans are subject to resource limits, fair use policies, and acceptable content guidelines. We target ${C_UPTIME} monthly availability for core VaultHost services (excluding scheduled maintenance). Service credits may be issued for qualifying downtime at our discretion. All hosting and cloud purchases are final once the order is placed. Abuse of resources may result in suspension or termination.`,
   },
   {
     title: '6. Payment & Billing',
@@ -49,7 +52,7 @@ const SECTIONS = [
   },
   {
     title: '9. Service Level Agreement',
-    body: 'For VaultHost hosting, the published availability target is 99.9% monthly for core services. Live health is at /vaulthost/status. Service credits may be issued after staff verification of a qualifying incident, capped at 50% of the monthly fee. Scheduled maintenance is excluded and performed during low-traffic windows.',
+    body: `For VaultHost hosting, the published availability target is ${C_UPTIME} monthly for core services. Live health is at /vaulthost/status. Service credits may be issued after staff verification of a qualifying incident, capped at 50% of the monthly fee. Scheduled maintenance is excluded and performed during low-traffic windows.`,
   },
   {
     title: '10. Termination',

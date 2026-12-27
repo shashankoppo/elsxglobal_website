@@ -45,7 +45,7 @@ export default function PricingPage() {
         eyebrow="VaultHost Pricing"
         eyebrowIcon={Server}
         title={<>Catalog prices. Same source as checkout.</>}
-        description={`Same plan-registry prices as /vaulthost/pricing and checkout. Shared from ${SHARED_FROM ? paiseToRupees(SHARED_FROM.price_monthly_paise) : '₹99'}/mo, WordPress ${WORDPRESS_FROM ? paiseToRupees(WORDPRESS_FROM.price_monthly_paise) : '₹2,490'}/mo, VPS from ${VPS_PLANS[0] ? paiseToRupees(VPS_PLANS[0].price_monthly_paise) : '₹1,480'}/mo. ${CATALOG_TAX_NOTE}`}
+        description={`Same plan-registry prices as /vaulthost/pricing and checkout. Shared from ${SHARED_FROM ? paiseToRupees(SHARED_FROM.price_monthly_paise) : 'registry'}/mo, WordPress ${WORDPRESS_FROM ? paiseToRupees(WORDPRESS_FROM.price_monthly_paise) : 'registry'}/mo, VPS from ${VPS_PLANS[0] ? paiseToRupees(VPS_PLANS[0].price_monthly_paise) : 'registry'}/mo. ${CATALOG_TAX_NOTE}`}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center items-center flex-wrap">
           <div className="inline-flex items-center gap-1 p-1 rounded-panel border border-hairline bg-ink-surface-2 max-w-full">

@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { Building2, ArrowLeft, ShieldCheck, CheckCircle2, Zap, Scale } from 'lucide-react';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
+import { getClaim } from '@/lib/claims';
+
+const C_UPTIME = getClaim('uptime_sla')?.value ?? 'registry';
 
 export default function CustomerDocsPage() {
   return (
@@ -36,7 +39,7 @@ export default function CustomerDocsPage() {
               </div>
               <h3 className="text-base font-bold text-text-primary-v4">SLA target (not measured history)</h3>
               <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                Platform SLA target is published via the claims registry (typically 99.9%). We do not market five-nines edge anycast or contractual financial remedies until those are verified.
+                Platform SLA target is published via the claims registry ({C_UPTIME}). We do not market five-nines edge anycast or contractual financial remedies until those are verified.
               </p>
             </PanelCard>
 
@@ -46,7 +49,7 @@ export default function CustomerDocsPage() {
               </div>
               <h3 className="text-base font-bold text-text-primary-v4">ISO 27001-aligned · PCI via Razorpay</h3>
               <p className="text-xs text-text-secondary-v4 leading-relaxed">
-                We describe controls as ISO 27001-aligned — not certified — until an audit attestation is registered. Card data is handled by Razorpay (PCI-DSS).
+                We describe controls as ISO 27001-aligned, not certified. Card data is handled by Razorpay (PCI-DSS).
               </p>
             </PanelCard>
 

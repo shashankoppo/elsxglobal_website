@@ -135,7 +135,7 @@ export default function VaultDDoSPage() {
                 <p className="text-text-secondary-v4">
                   Public traffic to this website is terminated at the reverse proxy. The API
                   gateway in front of auth, REST, and storage applies request rate limits and
-                  answers 429 when a client exceeds the configured zone. JWT sessions, row-level
+                  answers HTTP 429 when a client exceeds the configured zone. JWT sessions, row-level
                   security, and staff RBAC sit behind that gateway. This is abuse control for
                   elsxglobal.com.
                 </p>

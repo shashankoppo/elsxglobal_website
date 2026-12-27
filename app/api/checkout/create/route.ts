@@ -326,8 +326,7 @@ export async function POST(req: Request) {
 
     const normalizedCycle = normalizeCycle(billingCycle);
     const resolvedTermMonths = normalizeTermMonths(normalizedCycle, termMonths);
-    const panelMonthly =
-      panel === 'cpanel' ? 1500 : panel === 'plesk' ? 800 : panel === 'directadmin' ? 500 : 0;
+    const panelMonthly = 0;
     const addonMonthlyTotal = addons.reduce(
       (sum: number, id: string) => sum + (addonMap.get(id) || 0),
       0

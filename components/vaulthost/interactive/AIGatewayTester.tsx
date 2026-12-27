@@ -4,11 +4,9 @@ import { useState } from 'react';
 import { Sparkles, Zap, Brain, Check, RefreshCw, Layers, ArrowRight, ShieldCheck, DollarSign } from 'lucide-react';
 
 const MODELS = [
-  { id: 'gpt-4o', name: 'OpenAI GPT-4o', provider: 'OpenAI', latencyBase: 620, costPerK: 0.005 },
-  { id: 'claude-3-5', name: 'Claude 3.5 Sonnet', provider: 'Anthropic', latencyBase: 580, costPerK: 0.003 },
-  { id: 'gemini-1-5', name: 'Gemini 1.5 Pro', provider: 'Google', latencyBase: 510, costPerK: 0.0025 },
-  { id: 'llama-3-1', name: 'Llama 3.1 70B', provider: 'Groq (Ultra-fast)', latencyBase: 120, costPerK: 0.0007 },
-  { id: 'mistral-large', name: 'Mistral Large 2', provider: 'Mistral AI', latencyBase: 490, costPerK: 0.002 },
+  { id: 'hosted', name: 'Hosted model', provider: 'Configured provider', latencyBase: 0, costPerK: 0 },
+  { id: 'open-weight', name: 'Open-weight model', provider: 'Configured provider', latencyBase: 0, costPerK: 0 },
+  { id: 'private', name: 'Private model', provider: 'Configured provider', latencyBase: 0, costPerK: 0 },
 ];
 
 const PRESETS = [
@@ -40,25 +38,25 @@ export function AIGatewayTester() {
 
       if (isCacheHit) {
         setResult({
-          cacheStatus: 'HIT (Semantic Match 99.4%)',
-          latencyMs: (Math.random() * 1.5 + 1.2).toFixed(1),
-          cost: '$0.0000',
-          savings: '100% saved via VaultAI Cache',
+          cacheStatus: 'HIT (demo cache)',
+          latencyMs: 'demo',
+          cost: 'not billed',
+          savings: 'Demo only — live cache savings are not published',
           tokens: 184,
           provider: selectedModel.provider,
           model: selectedModel.name,
-          response: `[VaultAI Gateway Cache HIT: Stored in edge KV near your location in 1.4ms]\n\n\`\`\`typescript\n// Authenticate requests at the edge in <2ms\nexport async function verifyToken(req: Request) {\n  const token = req.headers.get("Authorization");\n  return token && token.startsWith("Bearer vh_");\n}\n\`\`\``
+          response: `[Demo cache hit. This widget does not call the live gateway.]\n\n\`\`\`typescript\nexport async function verifyToken(req: Request) {\n  const token = req.headers.get("Authorization");\n  return token && token.startsWith("Bearer vh_");\n}\n\`\`\``
         });
       } else {
         setResult({
           cacheStatus: 'MISS (Origin Model Query)',
-          latencyMs: (selectedModel.latencyBase + (Math.random() * 40 - 20)).toFixed(0),
-          cost: `$${(selectedModel.costPerK * 0.25).toFixed(4)}`,
+          latencyMs: 'demo',
+          cost: 'not billed',
           savings: 'Cached for future queries',
           tokens: 184,
           provider: selectedModel.provider,
           model: selectedModel.name,
-          response: `\`\`\`typescript\n// Generated via ${selectedModel.name} through VaultAI Gateway\nexport async function verifyToken(req: Request) {\n  const token = req.headers.get("Authorization");\n  if (!token) return false;\n  // Validated via Anycast Edge isolate\n  return token.startsWith("Bearer vh_");\n}\n\`\`\``
+          response: `\`\`\`typescript\n// Demo output for ${selectedModel.name}. Live completions use the portal playground.\nexport async function verifyToken(req: Request) {\n  const token = req.headers.get("Authorization");\n  if (!token) return false;\n  return token.startsWith("Bearer vh_");\n}\n\`\`\``
         });
       }
     }, isCacheHit ? 180 : 800);
@@ -205,9 +203,9 @@ export function AIGatewayTester() {
                 {result.cacheStatus.includes('HIT') && (
                   <div className="p-3 rounded-xl bg-good/10 border border-good/20 flex items-center justify-between text-xs text-good font-semibold">
                     <span className="flex items-center gap-1.5">
-                      <ShieldCheck className="h-4 w-4" /> 100% Cost & Latency Reduction via Semantic Match
+                      <ShieldCheck className="h-4 w-4" /> Demo cache hit — live savings are not published
                     </span>
-                    <span className="font-mono">Saved {selectedModel.costPerK * 0.25} USD</span>
+                    <span className="font-mono">Not billed</span>
                   </div>
                 )}
 

@@ -1,45 +1,21 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowRight, HeartPulse, Building, ShoppingCart, Truck, Factory, GraduationCap, Rocket, Landmark } from 'lucide-react';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
-import { motion, useInView } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { getClaim } from '@/lib/claims';
 
-function CountUp({ end, duration = 2 }: { end: number; duration?: number }) {
-  const [count, setCount] = useState(0);
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true });
-
-  useEffect(() => {
-    if (inView) {
-      let start = 0;
-      const totalFrames = Math.round(duration * 60);
-      const increment = end / totalFrames;
-      const timer = setInterval(() => {
-        start += increment;
-        if (start >= end) {
-          setCount(end);
-          clearInterval(timer);
-        } else {
-          setCount(Math.floor(start));
-        }
-      }, 1000 / 60);
-      return () => clearInterval(timer);
-    }
-  }, [end, duration, inView]);
-
-  return <span ref={ref}>{count}</span>;
-}
+const C_CLIENTS = getClaim('clients')?.value ?? '~150+';
 
 export default function IndustriesPage() {
   const industries = [
     {
       title: 'Healthcare & Life Sciences',
       icon: <HeartPulse className="w-8 h-8 text-signal" />,
-      desc: 'HIPAA-compliant software, patient support BPO, and healthcare analytics to improve patient outcomes.',
+      desc: 'HIPAA-aligned software patterns, patient support BPO, and healthcare analytics. A BAA is scoped per engagement.',
       link: '/industries/healthcare'
     },
     {
@@ -51,7 +27,7 @@ export default function IndustriesPage() {
     {
       title: 'E-commerce & Retail',
       icon: <ShoppingCart className="w-8 h-8 text-signal" />,
-      desc: 'Scalable platforms, 24/7 omnichannel support, and supply chain visibility solutions.',
+      desc: 'Scalable platforms, omnichannel support scoped per engagement, and supply chain visibility solutions.',
       link: '/industries/ecommerce'
     },
     {
@@ -146,7 +122,7 @@ export default function IndustriesPage() {
               <motion.div className="h-0.5 mt-3 mb-6 rounded-full" style={{ background: 'linear-gradient(90deg, hsl(var(--signal)), hsl(var(--primary)))' }} initial={{ width: 0 }} whileInView={{ width: 80 }} viewport={{ once: true }} transition={{ duration: 0.8, delay: 0.2 }} />
             </div>
             <p className="text-xl text-text-secondary-v4 mb-10 max-w-3xl mx-auto">
-              Our agnostic technology and process frameworks allow us to rapidly adapt and deliver value across any sector. We have successfully served over <strong className="text-signal"><CountUp end={100} />+</strong> clients globally.
+              Our agnostic technology and process frameworks allow us to rapidly adapt and deliver value across any sector. Active clients on the claims registry: <strong className="text-signal">{C_CLIENTS}</strong>.
             </p>
             <Link href="/contact" className="v4-btn-primary rounded-btn px-8 py-4 inline-flex items-center gap-2 text-lg">
               Talk to an Industry Expert <ArrowRight className="w-5 h-5" />

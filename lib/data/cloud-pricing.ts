@@ -31,12 +31,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
     productName: 'VaultWorkers',
     tagline: 'Store worker inventory on the account. Runtime status is reported on the desk.',
     billingNote: 'Monthly INR subscription from the plan registry',
-    vsCompetitors: [
-      { name: 'Cloudflare Workers', price: '₹1,750/mo ($20)', note: 'Paid plan baseline for high requests' },
-      { name: 'AWS Lambda@Edge', price: '₹4,500/mo', note: '₹35/M req + duration + data egress' },
-      { name: 'Vercel Edge Functions', price: '₹1,650/mo ($20/seat)', note: 'Execution time caps per team member' },
-      { name: 'Netlify Edge', price: '₹1,580/mo ($19/seat)', note: 'Strict bandwidth and build minute limits' },
-    ],
+    vsCompetitors: [],
     tiers: [
       {
         id: 'workers-starter',
@@ -99,12 +94,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
     productName: 'VaultStorage',
     tagline: 'Account buckets on this deployment’s file store. Adapter status is reported on the desk.',
     billingNote: 'Predictable INR storage pricing from the plan registry',
-    vsCompetitors: [
-      { name: 'AWS S3', price: '₹15,000+/mo for 1TB', note: '₹8/GB storage + ₹7/GB egress penalties' },
-      { name: 'Google Cloud Storage', price: '₹14,000+/mo for 1TB', note: '₹8.5/GB + expensive outbound egress' },
-      { name: 'Cloudflare R2', price: '₹1,950/mo ($23)', note: '$0.015/GB + Class A/B operation charges' },
-      { name: 'Backblaze B2', price: '₹1,200/TB', note: 'Charges for downloads exceeding 3x storage' },
-    ],
+    vsCompetitors: [],
     tiers: [
       {
         id: 'storage-starter',
@@ -166,12 +156,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
     productName: 'VaultAI Gateway',
     tagline: 'Account AI keys, usage records, and completions after a successful gateway probe.',
     billingNote: 'Monthly subscription based on request volume',
-    vsCompetitors: [
-      { name: 'Portkey', price: '₹8,200/mo ($99)', note: 'Steep entry price for small teams' },
-      { name: 'Helicone', price: '₹4,150/mo ($50)', note: 'Limited requests before aggressive overages' },
-      { name: 'Cloudflare AI Gateway', price: 'Usage-based', note: 'Requires paid Workers plan + add-ons' },
-      { name: 'AWS Bedrock Gateway', price: 'Enterprise quote', note: 'Complex IAM and high latency hops' },
-    ],
+    vsCompetitors: [],
     tiers: [
       {
         id: 'ai-gateway-starter',
@@ -278,12 +263,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
     productName: 'VaultContainers',
     tagline: 'Namespace and workload inventory. A live orchestrator fleet is not claimed.',
     billingNote: 'Monthly INR subscription from the plan registry',
-    vsCompetitors: [
-      { name: 'AWS ECS / EKS', price: '₹10,500 - ₹35,000/mo', note: '$73/mo cluster fee + compute + NAT gateways' },
-      { name: 'Google GKE', price: '₹9,800 - ₹28,000/mo', note: 'Cluster management fee + pod execution' },
-      { name: 'DigitalOcean K8s', price: '₹8,000/mo base', note: 'Charges for worker droplets plus LB' },
-      { name: 'Azure AKS', price: '₹10,000 - ₹32,000/mo', note: 'Expensive load balancer and egress markups' },
-    ],
+    vsCompetitors: [],
     tiers: [
       {
         id: 'containers-starter',
@@ -345,12 +325,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
     productName: 'VaultPages',
     tagline: 'Pages project inventory. Creating a project does not publish a CDN site.',
     billingNote: 'Simple monthly INR plan with unlimited team members',
-    vsCompetitors: [
-      { name: 'Vercel Pro', price: '₹1,700/mo ($20/seat)', note: 'Charges per user + steep bandwidth fees' },
-      { name: 'Netlify Pro', price: '₹1,650/mo ($19/seat)', note: 'Strict concurrent build minutes' },
-      { name: 'AWS Amplify', price: '₹2,200 - ₹5,500/mo', note: 'Complicated CloudFormation and hosting charges' },
-      { name: 'Cloudflare Pages', price: '₹1,750/mo ($20)', note: 'Paid plan required for team features' },
-    ],
+    vsCompetitors: [],
     tiers: [
       {
         id: 'pages-starter',
@@ -474,12 +449,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
     productName: 'VaultQueues',
     tagline: 'Queue inventory on the account. A live broker is not claimed.',
     billingNote: 'Monthly operations volume with zero idle server cost',
-    vsCompetitors: [
-      { name: 'AWS SQS', price: '₹2,500+/mo for 50M ops', note: '₹35/M requests + extra data transfer taxes' },
-      { name: 'Cloudflare Queues', price: '₹1,750 base + ops', note: 'Tied exclusively to Workers ecosystem' },
-      { name: 'CloudAMQP RabbitMQ', price: '₹2,500 - ₹9,200/mo', note: 'Self-managed cluster sizing and RAM limits' },
-      { name: 'Upstash QStash', price: '₹2,500/mo ($30)', note: 'Strict payload size limits' },
-    ],
+    vsCompetitors: [],
     tiers: [
       {
         id: 'queues-starter',
@@ -541,12 +511,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
     productName: 'VaultKV',
     tagline: 'Account key-value namespaces. Not a globally replicated edge KV.',
     billingNote: 'Monthly operations and storage tiering with transparent INR billing',
-    vsCompetitors: [
-      { name: 'Cloudflare Workers KV', price: '₹1,250/mo ($5 base + ops)', note: 'Frequent overage charges' },
-      { name: 'Upstash Redis', price: '₹1,280 - ₹3,300/mo', note: 'Per-command rate limits' },
-      { name: 'AWS DynamoDB', price: '₹1,500 - ₹6,000/mo', note: 'Complex provisioning and unexpected RCU/WCU bills' },
-      { name: 'Redis Cloud', price: '₹1,280 - ₹5,400/mo', note: 'Steep base price for small memory footprint' },
-    ],
+    vsCompetitors: [],
     tiers: [
       {
         id: 'kv-starter',
@@ -608,12 +573,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
     productName: 'VaultTunnel',
     tagline: 'Tunnel inventory and hashed tokens. A connector is required when ingress is configured.',
     billingNote: 'Fixed monthly INR fee per active tunnel pool',
-    vsCompetitors: [
-      { name: 'ngrok Pro', price: '₹2,100/mo ($25)', note: 'Per user license, high team cost' },
-      { name: 'Cloudflare Zero Trust', price: '₹5,000+/mo', note: 'Requires full enterprise account onboarding' },
-      { name: 'Pinggy', price: '₹2,100/mo', note: 'Strict concurrent connection limits' },
-      { name: 'LocalXpose', price: '₹2,100/mo', note: 'Limited global endpoints' },
-    ],
+    vsCompetitors: [],
     tiers: [
       {
         id: 'tunnel-starter',
@@ -675,12 +635,7 @@ export const CLOUD_PRICING: Record<string, ProductPricing> = {
     productName: 'VaultVectorize',
     tagline: 'High-speed vector database for embeddings, semantic search, and AI RAG pipelines.',
     billingNote: 'Monthly index capacity with unlimited search requests',
-    vsCompetitors: [
-      { name: 'Pinecone Starter', price: '₹5,900/mo ($70)', note: 'High base fee, cold pods on idle' },
-      { name: 'Weaviate Cloud', price: '₹5,800/mo', note: 'Expensive minimum cluster provisioning' },
-      { name: 'Qdrant Cloud', price: '₹5,800/mo', note: 'Node-based RAM pricing' },
-      { name: 'AWS OpenSearch Serverless', price: '₹8,000+/mo', note: 'Heavy OCUs and enterprise complexity' },
-    ],
+    vsCompetitors: [],
     tiers: [
       {
         id: 'vectorize-starter',
@@ -868,12 +823,8 @@ export const SSL_PRICING = [
 
 // Inference pay-per-token pricing
 export const INFERENCE_MODEL_PRICING = [
-  { model: 'Llama 3 8B (Meta)', type: 'Text / LLM', pricePerMillion: '₹0.08', context: '8K tokens', latency: '~12ms' },
-  { model: 'Llama 3 70B (Meta)', type: 'Text / LLM', pricePerMillion: '₹0.60', context: '8K tokens', latency: '~35ms' },
-  { model: 'Mistral 7B Instruct', type: 'Text / LLM', pricePerMillion: '₹0.08', context: '32K tokens', latency: '~15ms' },
-  { model: 'Mixtral 8x7B MoE', type: 'Text / LLM', pricePerMillion: '₹0.24', context: '32K tokens', latency: '~25ms' },
-  { model: 'GPT-4o (Proxy via Gateway)', type: 'Proprietary LLM', pricePerMillion: '₹8.00', context: '128K tokens', latency: '~250ms' },
-  { model: 'Whisper Large v3', type: 'Speech-to-Text', pricePerMillion: '₹0.005 / min', context: 'Audio stream', latency: '<1s' },
-  { model: 'Stable Diffusion XL', type: 'Image Gen', pricePerMillion: '₹0.80 / img', context: '1024x1024', latency: '~1.8s' },
-  { model: 'nomic-embed-text', type: 'Embeddings', pricePerMillion: '₹0.02', context: '8K tokens', latency: '~8ms' },
+  { model: 'Configured text model', type: 'Text / LLM', pricePerMillion: 'Quoted', context: 'Per engagement', latency: 'Not published' },
+  { model: 'Configured speech model', type: 'Speech-to-Text', pricePerMillion: 'Quoted', context: 'Audio stream', latency: 'Not published' },
+  { model: 'Configured image model', type: 'Image Gen', pricePerMillion: 'Quoted', context: 'Per engagement', latency: 'Not published' },
+  { model: 'Configured embedding model', type: 'Embeddings', pricePerMillion: 'Quoted', context: 'Per engagement', latency: 'Not published' },
 ];

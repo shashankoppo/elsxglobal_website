@@ -134,7 +134,7 @@ const DIVISIONS = [
   {
     name: 'ELSxBPO',
     sub:  'Process Automation at Scale',
-    desc: 'RPA, document AI, and 24/7 workflow orchestration. Turn operational costs into strategic advantage.',
+    desc: 'RPA, document AI, and workflow orchestration scoped per engagement.',
     icon: GitBranch,
     accent: '#a78bfa',   // violet-400
     chips: ['RPA', 'Document AI'],
@@ -410,7 +410,7 @@ function AISection() {
               {[
                 { v: '14–90d', l: 'Forecast Horizon' },
                 { v: 'Scoped', l: 'Model review' },
-                { v: '<200ms', l: 'Response' },
+                { v: 'Scoped', l: 'Latency' },
               ].map((s) => (
                 <div key={s.l} className="bg-ink-surface px-3 sm:px-5 py-3 sm:py-4">
                   <p className="text-sm sm:text-base font-bold text-text-primary-v4 tracking-tight">{s.v}</p>
@@ -507,11 +507,11 @@ function VaultHostSection() {
    INDUSTRIES
 ═══════════════════════════════════════════════ */
 const INDUSTRIES = [
-  { name: 'BFSI & Fintech',           icon: Building2,    stat: `${C_CLIENTS} clients`,    desc: 'Core banking, payments, fraud detection, KYC/AML',   href: '/industries/fintech-banking',       accent: '#60a5fa' },
-  { name: 'Healthcare & Pharma',      icon: Heart,        stat: 'ABDM patterns', desc: 'HIPAA/ABDM EHR, telemedicine, clinical AI',          href: '/industries/healthcare-pharma',     accent: '#34d399' },
+  { name: 'BFSI & Fintech',           icon: Building2,    stat: 'Scoped',    desc: 'Core banking, payments, fraud detection, KYC/AML',   href: '/industries/fintech-banking',       accent: '#60a5fa' },
+  { name: 'Healthcare & Pharma',      icon: Heart,        stat: 'ABDM patterns', desc: 'HIPAA-aligned EHR patterns, telemedicine, clinical AI', href: '/industries/healthcare-pharma',     accent: '#34d399' },
   { name: 'Manufacturing & IoT',      icon: Factory,      stat: 'OT/IT delivery',     desc: 'Industry 4.0, predictive maintenance, digital twin',  href: '/industries/manufacturing-iot',     accent: '#fbbf24' },
   { name: 'E-Commerce & Retail',      icon: ShoppingCart, stat: 'INR checkout',    desc: 'Headless commerce, AI personalization, omnichannel',  href: '/industries/e-commerce-retail',     accent: '#a78bfa' },
-  { name: 'Government & PSU',         icon: Landmark,     stat: `${C_DEPLOYMENTS} GovTech projects`,   desc: 'E-governance, citizen portals, compliance automation', href: '/industries',                       accent: '#4ade80' },
+  { name: 'Government & PSU',         icon: Landmark,     stat: 'Scoped',   desc: 'E-governance, citizen portals, compliance automation', href: '/industries',                       accent: '#4ade80' },
   { name: 'Logistics & Supply Chain', icon: Globe,        stat: 'Ops platforms',      desc: 'WMS, TMS, route optimization, vendor portals',        href: '/industries/logistics-supply-chain', accent: '#f87171' },
 ];
 
@@ -675,8 +675,7 @@ function FinalCTA() {
                   <span className="text-text-secondary-v4 font-semibold">Start today.</span>
                 </h2>
                 <p className="text-base sm:text-lg text-text-secondary-v4 leading-relaxed mb-10">
-                  Join {C_ENTERPRISE} enterprises who replaced fragmented vendors with the ELSxGlobal
-                  unified ecosystem. An initial briefing takes under 30 minutes.
+                  {C_ENTERPRISE} enterprise projects are on the claims registry. An initial briefing is scoped with support.
                 </p>
                 <div className="flex flex-wrap gap-4 mb-7">
                   <Link
@@ -689,11 +688,11 @@ function FinalCTA() {
                     href="/vaulthost"
                     className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-btn text-sm font-semibold v4-btn-secondary"
                   >
-                    Deploy on VaultHost Free
+                    View VaultHost plans
                   </Link>
                 </div>
                 <p className="text-xs text-text-muted-v4">
-                  No commitment · No credit card · NDA available on request
+                  Paid plans · INR + GST · NDA available on request
                 </p>
               </div>
             </div>

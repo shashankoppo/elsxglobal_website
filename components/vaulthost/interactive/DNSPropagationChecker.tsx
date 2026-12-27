@@ -145,7 +145,7 @@ export function DNSPropagationChecker() {
           >
             {isChecking ? (
               <>
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Querying Anycast...
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Querying demo resolvers...
               </>
             ) : (
               <>
@@ -177,7 +177,7 @@ export function DNSPropagationChecker() {
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-text-muted-v4">Global Edge Propagation</span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-green-500/10 text-green-400 border border-green-500/20">
-              10/10 PoPs Synchronized (100%)
+              Demo resolvers only
             </span>
           </div>
           <span className="text-xs text-text-muted-v4 font-mono">Latency is not published</span>
@@ -227,12 +227,12 @@ export function DNSPropagationChecker() {
             <Shield className="h-4 w-4 text-signal shrink-0" />
             <span className="text-text-secondary-v4">
               {isProxied
-                ? 'Traffic is routed through VaultHost Anycast Edge. Origin IP is masked against DDoS attacks.'
-                : 'Traffic is routed directly to origin. DDoS mitigation occurs at DNS resolver level only.'}
+                ? 'Demo proxy flag only. A live anycast edge and origin masking are not claimed.'
+                : 'Demo origin path only. DNS-level DDoS mitigation is not claimed.'}
             </span>
           </div>
           <span className="text-signal font-mono text-[11px] shrink-0">
-            TTL: 300s (Auto-replicated)
+            TTL: 300s (demo)
           </span>
         </div>
       </div>

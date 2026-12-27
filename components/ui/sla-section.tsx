@@ -7,7 +7,7 @@ export function SLASection() {
   const metrics = [
     {
       icon: Activity,
-      title: sla?.value ?? '99.9%',
+      title: sla?.value ?? 'registry',
       label: 'Availability target',
       desc: 'Published monthly target for core VaultHost services. Not a measured five-nines history.',
     },

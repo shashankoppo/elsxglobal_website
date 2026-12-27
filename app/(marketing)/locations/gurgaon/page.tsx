@@ -21,7 +21,7 @@ export default function GurgaonOfficePage() {
           <ScrollReveal className="md:col-span-2">
             <h2 className="text-3xl font-semibold text-text-primary-v4 mb-8">Why Gurgaon?</h2>
             <div className="space-y-6 text-text-secondary-v4">
-              <p>Located in Cyber City, our Gurgaon office bridges the gap between technology execution and business strategy, serving multinational corporations and large domestic enterprises.</p>
+              <p>The published Gurugram line is the Cyber City / Golf Course Road corridor. Client meetings are by appointment.</p>
               <p>This office specializes in consulting, Knowledge Process Outsourcing (KPO), and Business Process Outsourcing (BPO), supported by robust technological frameworks built by our engineering teams.</p>
             </div>
             

@@ -80,7 +80,7 @@ const SECTIONS = [
   },
   {
     title: '16. Partner programs',
-    body: 'Reseller, infrastructure-collaboration, and delivery-partner programs are optional addenda to these terms. ELSxGlobal sets customer price and remains merchant of record unless a written addendum says otherwise. Partners may not market VaultHost as cheaper than AWS, Azure, or Google Cloud. Incentives are defined per agreement and accrue only after acceptance. India partners must supply a GSTIN. Partners in other jurisdictions must supply that jurisdiction’s tax identity. Applications can be refused without a stated reason.',
+    body: 'Reseller, infrastructure-collaboration, and delivery-partner programs are optional addenda to these terms. ELSxGlobal sets customer price and remains merchant of record unless a written addendum says otherwise. Partners may not market VaultHost as a budget or undercut product. Incentives are defined per agreement and accrue only after acceptance. India partners must supply a GSTIN. Partners in other jurisdictions must supply that jurisdiction’s tax identity. Applications can be refused without a stated reason.',
   },
   {
     title: '17. Infrastructure collaboration',

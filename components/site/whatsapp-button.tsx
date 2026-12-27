@@ -2,6 +2,7 @@
 
 import { MessageCircle, X } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { CONTACT } from '@/lib/contact';
 
 export function WhatsAppButton() {
   const [visible, setVisible] = useState(false);
@@ -24,10 +25,10 @@ export function WhatsAppButton() {
     };
   }, [visible]);
 
-  const phone = '917247558873';
   const text = encodeURIComponent(
     "Hello ELSxGlobal, I'd like to learn more about your enterprise transformation services."
   );
+  const href = `${CONTACT.whatsapp.url}?text=${text}`;
 
   return (
     <div
@@ -49,7 +50,7 @@ export function WhatsAppButton() {
         </div>
       )}
       <a
-        href={`https://wa.me/${phone}?text=${text}`}
+        href={href}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat on WhatsApp"
@@ -58,9 +59,6 @@ export function WhatsAppButton() {
       >
         <MessageCircle className="h-6 w-6 relative z-10" />
         <span className="absolute inset-0 rounded-full bg-[#25D366]/60 animate-ping" style={{ animationDuration: '2.5s' }} />
-        <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[9px] font-bold text-accent-foreground border-2 border-background z-10">
-          1
-        </span>
       </a>
     </div>
   );

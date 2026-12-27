@@ -23,7 +23,7 @@ const SECTORS: Record<Sector, {
   kpi1: string; kpi1l: string; kpi2: string; kpi2l: string;
   compliance: string;
 }> = {
-  bfsi:          { label: 'BFSI & Banking',      stat: String(HERO_ENTERPRISE?.value ?? 'registry'), statSub: 'Enterprise projects delivered',  kpi1: 'Scoped',   kpi1l: 'Fraud review',  kpi2: String(HERO_UPTIME?.value ?? 'registry'), kpi2l: 'Uptime target',       compliance: 'PCI-DSS compliant payment processing via Razorpay · RBI Cyber Framework · ISO 27001-aligned' },
+  bfsi:          { label: 'BFSI & Banking',      stat: String(HERO_ENTERPRISE?.value ?? 'registry'), statSub: 'Enterprise projects delivered',  kpi1: 'Scoped',   kpi1l: 'Fraud review',  kpi2: String(HERO_UPTIME?.value ?? 'registry'), kpi2l: 'Uptime target',       compliance: 'PCI-DSS compliant payment processing via Razorpay · ISO 27001-aligned' },
   healthcare:    { label: 'Healthcare & Pharma',  stat: 'ABDM',      statSub: 'India health stack',      kpi1: 'Scoped', kpi1l: 'Audit trail', kpi2: 'BAA', kpi2l: 'Per engagement', compliance: 'HIPAA/ABDM patterns · ISO 27001-aligned' },
   manufacturing: { label: 'Manufacturing & IoT',  stat: 'OT/IT',     statSub: 'Plant integrations',      kpi1: 'Scoped', kpi1l: 'Change control', kpi2: 'Staff', kpi2l: 'Restore path', compliance: 'ISO 27001-aligned · IEC 62443 patterns' },
   ecommerce:     { label: 'Retail & E-Commerce',  stat: 'INR',       statSub: 'Checkout billing',        kpi1: 'GST',    kpi1l: 'Buyer country tax', kpi2: 'Portal', kpi2l: 'Order desk', compliance: 'PCI-DSS via Razorpay · ISO 27001-aligned' },
@@ -84,7 +84,7 @@ export function ElsxHero() {
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-signal" />
             </span>
             <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-text-muted-v4">
-              Live · {HERO_ENTERPRISE?.value ?? 'registry'} enterprise projects
+              Registry · {HERO_ENTERPRISE?.value ?? 'registry'} enterprise projects
             </span>
           </div>
           <span className="hidden sm:block w-px h-3 bg-hairline" />

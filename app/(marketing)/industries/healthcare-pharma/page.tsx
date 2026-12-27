@@ -79,7 +79,7 @@ export default function HealthcarePharmaPage() {
             <h2 className="text-3xl font-semibold text-text-primary-v4 mb-6">Built for Compliance</h2>
             <p className="text-text-secondary-v4 mb-8">We engineer systems with security and regulatory compliance baked in from day one. Our development processes adhere to global standards.</p>
             <div className="flex flex-wrap gap-4">
-              {['HIPAA-aligned patterns', 'ISO 27001-aligned', 'ABDM', 'NABH IT', 'HL7 FHIR'].map(cert => (
+              {['HIPAA-aligned patterns', 'ISO 27001-aligned', 'ABDM', 'HL7 FHIR'].map(cert => (
                 <span key={cert} className="px-4 py-2 rounded-full border border-hairline bg-ink text-text-primary-v4 font-medium text-sm">
                   {cert}
                 </span>

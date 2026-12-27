@@ -34,7 +34,7 @@ export default function ElsxTechPage() {
               <div className="grid sm:grid-cols-3 gap-4">
                 {[
                   { label: 'AI-Native', desc: 'Every solution starts with intelligence built in — not bolted on.', icon: BrainCircuit },
-                  { label: 'Cloud-First', desc: 'Designed for auto-scaling, multi-region, and infinite elasticity.', icon: Cloud },
+                  { label: 'Cloud-First', desc: 'Hosting and delivery scoped to published plans. Infinite elasticity is not claimed.', icon: Cloud },
                   { label: 'Zero-Trust', desc: 'Security is architecture, not an afterthought.', icon: Shield },
                 ].map((item, i) => (
                   <ScrollReveal key={item.label} animation="fade-up" delay={i * 100}>
@@ -58,7 +58,7 @@ export default function ElsxTechPage() {
               { title: 'Discovery & Audit', desc: 'Deep-dive into your current architecture and goals.', icon: Layers, details: ['Codebase Audit', 'Infrastructure Review', 'ROI Modeling'] },
               { title: 'Architecture Design', desc: 'Cloud-native, event-driven architecture blueprints.', icon: Database, details: ['System Design', 'API Contracts', 'Data Models'] },
               { title: 'Agile Build', desc: 'Two-week sprints with CI/CD from day one.', icon: Code2, details: ['Test-Driven Dev', 'Code Reviews', 'Automated QA'] },
-              { title: 'Launch & Scale', desc: 'Zero-downtime deployment with observability baked in.', icon: Rocket, details: ['Blue-Green Deploy', 'APM Monitoring', 'Auto-Scaling'] },
+              { title: 'Launch & Scale', desc: 'Release steps are scoped per engagement. A zero-downtime guarantee is not published.', icon: Rocket, details: ['Staged release', 'Observability by scope', 'Capacity review'] },
             ]} 
           />
           <ComplianceSection />

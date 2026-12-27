@@ -73,8 +73,8 @@ export default function AboutPage() {
                 <motion.div variants={itemVariants}>
                   <PanelCard className="p-4 sm:p-6 flex flex-col items-center justify-center text-center overflow-hidden relative h-full">
                     <MapPin className="w-8 sm:w-10 h-8 sm:h-10 text-signal mb-3 sm:mb-4" />
-                    <div className="text-2xl sm:text-3xl font-bold text-text-primary-v4 mb-1">{OFFICES.length + 1}</div>
-                    <div className="text-xs sm:text-sm text-text-muted-v4">Published offices</div>
+                    <div className="text-2xl sm:text-3xl font-bold text-text-primary-v4 mb-1">{OFFICES.length}</div>
+                    <div className="text-xs sm:text-sm text-text-muted-v4">Registry offices</div>
                   </PanelCard>
                 </motion.div>
                 <motion.div variants={itemVariants}>
@@ -119,7 +119,7 @@ export default function AboutPage() {
                   <Globe className="w-8 h-8 text-signal mb-6" />
                   <h3 className="text-xl font-bold mb-3 text-text-primary-v4">Published offices</h3>
                   <p className="text-text-secondary-v4">
-                    Headquarters in Jabalpur, plus registry offices: {OFFICES.map((o) => o.city).join(', ')}.
+                    Registered office in Jabalpur. Registry offices: {OFFICES.map((o) => o.city).join(', ')}.
                   </p>
                 </PanelCard>
               </motion.div>

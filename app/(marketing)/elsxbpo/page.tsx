@@ -13,7 +13,7 @@ export default function ElsxBPOPage() {
     <DivisionPageV4 data={{
       eyebrow: 'ELSxBPO Division', eyebrowIcon: GitBranch,
       title: <>Turn Operations Into a Competitive Advantage</>,
-      description: 'RPA bots, AI-augmented agents, and process engineering that slashes cost and scales without headcount.',
+      description: 'RPA, AI-augmented agents, and process engineering scoped per engagement.',
       services: [
         { icon: Cpu, title: 'RPA Deployment', desc: 'Bot engineering scoped per process. A published vendor stack is not required.' },
         { icon: Headphones, title: 'AI-Augmented Contact Center', desc: 'Contact-center hours are scoped per engagement. A 24/7 floor is not published.' },

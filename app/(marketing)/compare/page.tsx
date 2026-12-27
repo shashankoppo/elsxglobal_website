@@ -54,7 +54,7 @@ export default function ComparePage() {
                     { label: 'Focus', tech: 'Custom Software & AI Dev', bpo: 'Customer Support & Ops', kpo: 'Data & Market Research', consult: 'Digital Strategy & Audit' },
                     { label: 'Team Size', tech: 'Scoped per engagement', bpo: 'Scoped per engagement', kpo: 'Scoped per engagement', consult: 'Scoped per engagement' },
                     { label: 'Engagement Model', tech: 'Project / Retainer', bpo: 'Dedicated FTEs', kpo: 'Dedicated FTEs / Project', consult: 'Fixed Scope / Advisory' },
-                    { label: 'Typical Timeline', tech: '3-12 Months', bpo: 'Ongoing (12m+)', kpo: 'Ongoing / 1-3 Months', consult: '2-6 Weeks' },
+                    { label: 'Typical Timeline', tech: 'Scoped per engagement', bpo: 'Scoped per engagement', kpo: 'Scoped per engagement', consult: 'Scoped per engagement' },
                     { label: 'Best For', tech: 'Building new digital products', bpo: 'Scaling operations cost-effectively', kpo: 'Outsourcing complex knowledge tasks', consult: 'Planning technology investments' },
                     { label: 'Pricing', tech: 'Quoted in INR after scope', bpo: 'Quoted in INR after scope', kpo: 'Quoted in INR after scope', consult: 'Quoted in INR after scope' }
                   ].map((row, i) => (

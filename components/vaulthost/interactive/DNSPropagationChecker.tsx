@@ -91,7 +91,7 @@ export function DNSPropagationChecker() {
           <div className="flex items-center gap-1.5">
             <span className={`w-2.5 h-2.5 rounded-full ${isProxied ? 'bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.6)]' : 'bg-gray-500'}`} />
             <span className="text-xs font-medium text-text-secondary-v4">
-              {isProxied ? 'Proxied (DDoS Shielded)' : 'DNS Only (Direct Origin)'}
+              {isProxied ? 'Proxied (demo origin only)' : 'DNS Only (Direct Origin)'}
             </span>
           </div>
           <button

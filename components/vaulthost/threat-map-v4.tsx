@@ -22,7 +22,7 @@ interface ThreatEvent {
 
 const THREAT_TYPES = [
   { type: 'SQLi Attack', action: 'BLOCKED' },
-  { type: 'DDoS Flood', action: 'MITIGATED' },
+  { type: 'DDoS Flood', action: 'RECORDED' },
   { type: 'XSS Probe', action: 'BLOCKED' },
   { type: 'Port Scan', action: 'FLAGGED' },
   { type: 'Brute Force', action: 'BLOCKED' },
@@ -118,14 +118,14 @@ export function ThreatMapV4() {
           </AnimatePresence>
 
           <div className="absolute bottom-3 left-3 v4-readout text-[10px] text-text-muted-v4">
-            38 EDGE POPS · 160ms AVG GLOBAL LATENCY
+            Edge PoP count and latency are not published
           </div>
         </div>
 
         {/* Threat log */}
         <div className="p-3 h-[360px] overflow-hidden flex flex-col bg-ink-surface">
           <h4 className="v4-readout text-[10px] uppercase tracking-widest text-text-secondary-v4 mb-2 px-1">
-            Live Threat Log
+            Demo threat log
           </h4>
           <div className="flex-1 overflow-y-auto space-y-1.5">
             <AnimatePresence initial={false}>

@@ -347,7 +347,7 @@ export default function GenericCatchAllPage({ params }: { params: { slug: string
       <PageHeroV4
         eyebrow={`${entry.category} › ${entry.eyebrowTitle}`}
         eyebrowIcon={Sparkles}
-        title={<>{entry.displayTitle}</>}
+        title={<>{unpublishedLocation ? `Service coverage for ${entry.eyebrowTitle}` : entry.displayTitle}</>}
         description={description}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
@@ -365,7 +365,9 @@ export default function GenericCatchAllPage({ params }: { params: { slug: string
           <ScrollReveal className="text-center mb-10">
             <h2 className="text-2xl font-bold text-text-primary-v4">Explore ELSxGlobal&apos;s Core Divisions</h2>
             <p className="mt-3 text-text-secondary-v4">
-              Our {entry.topicLabel} expertise is delivered across all four transformation pillars.
+              {unpublishedLocation
+                ? `${entry.eyebrowTitle} coverage is delivered from published offices and India support.`
+                : `Our ${entry.topicLabel} expertise is delivered across all four transformation pillars.`}
             </p>
           </ScrollReveal>
 

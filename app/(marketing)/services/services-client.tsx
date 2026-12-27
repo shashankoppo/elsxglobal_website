@@ -25,7 +25,7 @@ export default function ServicesPage() {
       subtitle: 'Business Process Outsourcing',
       icon: <Headphones className="w-10 h-10 text-signal" />,
       description: 'Scalable, high-quality omnichannel support and back-office operations designed to enhance customer experience and reduce overhead.',
-      features: ['24/7 Omnichannel Customer Support', 'Technical Helpdesk', 'Data Entry & Processing', 'Content Moderation'],
+      features: ['Omnichannel support scoped per engagement', 'Technical Helpdesk', 'Data Entry & Processing', 'Content Moderation'],
       link: '/services/bpo'
     },
     {

@@ -21,7 +21,7 @@ export default function PuneOfficePage() {
           <ScrollReveal className="md:col-span-2">
             <h2 className="text-3xl font-semibold text-text-primary-v4 mb-8">Why Pune?</h2>
             <div className="space-y-6 text-text-secondary-v4">
-              <p>Located in the Hinjawadi IT Park, our Pune office is a center of excellence for enterprise software delivery and rigorous quality engineering.</p>
+              <p>The published Pune line is the Hinjawadi / Baner engineering corridor. Visits are by appointment through support.</p>
               <p>Known for its educational institutions and skilled workforce, Pune provides us with a stable, highly-trained engineering team dedicated to long-term enterprise engagements and complex integrations.</p>
             </div>
             

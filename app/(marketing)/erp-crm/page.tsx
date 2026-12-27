@@ -133,7 +133,7 @@ export default function ERPCrmPage() {
               <h2 className="v4-display text-3xl md:text-4xl font-semibold mb-6">Transform Your Operations</h2>
               <motion.div className="h-0.5 mt-3 mb-6 rounded-full" style={{ background: 'linear-gradient(90deg, hsl(var(--signal)), hsl(var(--primary)))' }} initial={{ width: 0 }} whileInView={{ width: 80 }} viewport={{ once: true }} transition={{ duration: 0.8, delay: 0.2 }} />
               <p className="text-text-secondary-v4 text-lg mb-8">
-                A successful implementation goes beyond software installation. We focus on business process reengineering, user adoption, and strategic alignment to ensure maximum ROI.
+                Implementation covers process work, user adoption, and written scope. ROI figures are not published.
               </p>
               <div className="grid sm:grid-cols-2 gap-6">
                 {benefits.map((benefit, i) => (

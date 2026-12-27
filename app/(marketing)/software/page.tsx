@@ -42,7 +42,7 @@ const services = [
   }
 ];
 
-const technologies = ['React', 'Next.js', 'Node.js', 'Python', 'Go', 'PostgreSQL', 'Redis', 'Kubernetes'];
+const technologies = ['React', 'Next.js', 'Node.js', 'Python', 'Go', 'PostgreSQL', 'Redis', 'Docker'];
 
 const processSteps = [
   { step: '01', title: 'Discovery', desc: 'Requirements analysis and roadmap planning.' },
@@ -189,7 +189,7 @@ export default function SoftwareDevelopmentPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 max-w-6xl">
           <div className="text-center mb-16 flex flex-col items-center">
             <h2 className="v4-display text-3xl md:text-4xl font-semibold mb-4">Our Development Process</h2>
-            <p className="text-text-secondary-v4 max-w-2xl mx-auto text-lg">A proven methodology for delivering high-quality software on time and within budget.</p>
+            <p className="text-text-secondary-v4 max-w-2xl mx-auto text-lg">Delivery follows a written scope. Schedule and budget are confirmed per engagement.</p>
             <motion.div className="h-0.5 mt-3 rounded-full" style={{ background: 'linear-gradient(90deg, hsl(var(--signal)), hsl(var(--primary)))' }} initial={{ width: 0 }} whileInView={{ width: 80 }} viewport={{ once: true }} transition={{ duration: 0.8, delay: 0.2 }} />
           </div>
           

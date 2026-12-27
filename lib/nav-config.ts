@@ -190,7 +190,7 @@ export const INDUSTRIES_MENU: NavMenu = {
     {
       heading: 'Locations',
       items: [
-        { label: 'Jabalpur', href: '/locations/jabalpur', desc: 'Headquarters', icon: MapPin },
+        { label: 'Jabalpur', href: '/locations/jabalpur', desc: 'Registered office', icon: MapPin },
         { label: 'Mumbai', href: '/locations/mumbai', desc: 'Maharashtra', icon: MapPin },
         { label: 'Bangalore', href: '/locations/bangalore', desc: 'Karnataka', icon: MapPin },
         { label: 'Pune', href: '/locations/pune', desc: 'Engineering', icon: MapPin },
@@ -210,8 +210,8 @@ export const COMPANY_MENU: NavMenu = {
       heading: 'Company',
       items: [
         { label: 'About Us', href: '/about', desc: 'Our story & mission', icon: Users },
-        { label: 'Case Studies', href: '/case-studies', desc: 'Client success stories', icon: FileText },
-        { label: 'Careers', href: '/careers', desc: 'Join our team', icon: Briefcase },
+        { label: 'Case Studies', href: '/case-studies', desc: 'Solution briefs', icon: FileText },
+        { label: 'Careers', href: '/careers', desc: 'Open roles when hiring', icon: Briefcase },
         { label: 'Contact', href: '/contact', desc: 'Get in touch', icon: Phone },
       ],
     },
@@ -221,7 +221,7 @@ export const COMPANY_MENU: NavMenu = {
         { label: 'Pricing', href: '/pricing', desc: 'Transparent INR tiers', icon: Zap },
         { label: 'VaultHost Pricing', href: '/vaulthost/pricing', desc: 'Cloud & VPS plans', icon: Server },
         { label: 'Blog', href: '/blog', desc: 'Insights & articles', icon: BookOpen },
-        { label: 'Resources Hub', href: '/resources', desc: 'Guides & whitepapers', icon: FileText },
+        { label: 'Resources Hub', href: '/resources', desc: 'Published guides', icon: FileText },
         { label: 'Compare Services', href: '/compare', desc: 'Find your fit', icon: Server },
         { label: 'Partners', href: '/partners', desc: 'Apply, then staff authorize', icon: Handshake },
       ],

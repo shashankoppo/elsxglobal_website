@@ -20,7 +20,7 @@ export default function PredictiveAnalyticsPage() {
           <ScrollReveal>
             <div className="text-center max-w-3xl mx-auto mb-16">
               <h2 className="text-3xl md:text-4xl font-bold text-text-primary-v4 mb-6">High-Impact Use Cases</h2>
-              <p className="text-text-secondary-v4 text-lg">We focus on predictive models that deliver measurable ROI across critical business functions.</p>
+              <p className="text-text-secondary-v4 text-lg">Predictive models are scoped per engagement. ROI figures are not published.</p>
             </div>
           </ScrollReveal>
           

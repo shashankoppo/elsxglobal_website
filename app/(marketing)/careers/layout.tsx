@@ -8,10 +8,7 @@ export const metadata: Metadata = buildMetadata({
   path: '/careers',
   keywords: [
     'ELSxGlobal careers',
-    'Next.js jobs India',
-    'AI architect jobs',
-    'BPO operations careers',
-    'cloud engineer jobs India',
+    'general application',
     'EvolucentSphere careers',
   ],
 });

@@ -126,7 +126,7 @@ export function EnterpriseFooterV4() {
             <div className="mt-4 space-y-1.5">
               <div className="flex items-center gap-2 text-xs text-text-muted-v4">
                 <MapPin className="h-3.5 w-3.5 shrink-0" />
-                <span>{['Jabalpur (HQ)', ...listOffices().map((office) => office.city)].join(' | ')}</span>
+                <span>{['Jabalpur (registered office)', ...listOffices().map((office) => office.city)].join(' | ')}</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-text-muted-v4">
                 <Phone className="h-3.5 w-3.5 shrink-0" />

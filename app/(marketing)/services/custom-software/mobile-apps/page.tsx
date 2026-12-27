@@ -108,7 +108,7 @@ export default function MobileAppsPage() {
                 Schedule a Consultation
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Link>
-              <Link href="/portfolio" className="v4-btn-secondary">
+              <Link href="/case-studies" className="v4-btn-secondary">
                 View Case Studies
               </Link>
             </div>

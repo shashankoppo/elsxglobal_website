@@ -25,15 +25,15 @@ const SECTIONS = [
   },
   {
     title: '3. Information Sharing',
-    body: 'We do not sell your personal information. We may share data with trusted third-party service providers — such as payment processors (Razorpay), cloud infrastructure partners, and analytics tools — strictly for operating our services. All partners are bound by confidentiality and data protection agreements.',
+    body: 'We do not sell your personal information. We may share data with trusted third-party service providers — such as payment processors (Razorpay) and cloud infrastructure partners — strictly for operating our services. Product analytics, when used, are first-party on this deployment. All partners are bound by confidentiality and data protection agreements.',
   },
   {
     title: '4. Data Security',
-    body: 'We implement enterprise-grade security measures including SSL/TLS encryption in transit, AES-256 encryption at rest, ISO 27001-aligned controls, role-based access control, regular security audits, and DDoS protection. Despite these measures, no system is 100% secure, and we cannot guarantee absolute security.',
+    body: 'We implement security measures including TLS in transit, ISO 27001-aligned controls, and role-based access control. A published DDoS scrubbing network and a completed certification audit are not claimed. No system is fully secure, and we cannot guarantee absolute security.',
   },
   {
     title: '5. Cookies & Tracking',
-    body: 'We use cookies for session management, authentication, preference storage, and analytics. You can control cookies through your browser settings, but disabling them may affect functionality. We use both first-party and third-party cookies (e.g., Google Analytics) with your consent.',
+    body: 'We use cookies for session management, authentication, preference storage, and first-party analytics. You can control cookies through your browser settings, but disabling them may affect functionality.',
   },
   {
     title: '6. Your Rights',

@@ -32,7 +32,7 @@ export default function WebsiteDevelopmentPage() {
   const services = [
     { icon: <Globe className="w-6 h-6 text-signal" />, title: 'Corporate Websites', desc: 'Authoritative, fast-loading corporate presence that establishes trust.' },
     { icon: <ShoppingCart className="w-6 h-6 text-signal" />, title: 'E-commerce Platforms', desc: 'Headless storefronts and open-source catalog/checkout builds, scoped per engagement.' },
-    { icon: <Layers className="w-6 h-6 text-signal" />, title: 'Landing Pages & CRO', desc: 'Data-driven landing pages optimized for maximum conversion rate.' },
+    { icon: <Layers className="w-6 h-6 text-signal" />, title: 'Landing Pages & CRO', desc: 'Landing pages scoped to a written brief. Conversion-rate figures are not published.' },
     { icon: <BarChart3 className="w-6 h-6 text-signal" />, title: 'CMS & Content', desc: 'Scalable content management systems tailored to your workflows.' }
   ];
 
@@ -130,7 +130,7 @@ export default function WebsiteDevelopmentPage() {
           <p className="text-text-secondary-v4 mb-8 text-lg max-w-2xl mx-auto">Let our experts analyze your architecture, performance, and conversion funnels.</p>
           <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="inline-block">
             <Link href="/contact" className="v4-btn-primary rounded-btn inline-flex items-center justify-center px-8 py-4 text-lg bg-signal text-ink font-semibold">
-              Get a free website audit <ArrowRight className="w-5 h-5 ml-2" />
+              Request a website briefing <ArrowRight className="w-5 h-5 ml-2" />
             </Link>
           </motion.div>
         </div>

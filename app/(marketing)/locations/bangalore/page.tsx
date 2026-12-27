@@ -13,7 +13,7 @@ export default function BangaloreOfficePage() {
       <PageHeroV4
         eyebrow="Bangalore Office"
         title={<span>ELSxGlobal Bangalore — <span className="text-signal">Tech Capital Operations</span></span>}
-        description="Our largest engineering center, located in India's Silicon Valley, focusing on cutting-edge SaaS, AI/ML, and Cloud solutions."
+        description="Published Bengaluru coverage for product, cloud, and enterprise integrations. Meetings are by appointment."
       />
 
       <section className="v4-section bg-ink-surface">
@@ -21,8 +21,8 @@ export default function BangaloreOfficePage() {
           <ScrollReveal className="md:col-span-2">
             <h2 className="text-3xl font-semibold text-text-primary-v4 mb-8">Why Bangalore?</h2>
             <div className="space-y-6 text-text-secondary-v4">
-              <p>Situated in Whitefield, our Bangalore operations center taps into the finest engineering talent pool in the country. This office is the powerhouse behind our most complex product developments.</p>
-              <p>Surrounded by a thriving ecosystem of global tech giants and innovative startups, our team here thrives on a culture of continuous learning and technological excellence.</p>
+              <p>The published Bengaluru line is the Koramangala / Outer Ring Road corridor. A Whitefield street address is not listed.</p>
+              <p>Delivery here covers product, cloud, and enterprise integrations. Visits are by appointment through support.</p>
             </div>
             
             <h3 className="text-xl font-medium text-text-primary-v4 mt-12 mb-6">Services Offered Here</h3>
@@ -76,9 +76,9 @@ export default function BangaloreOfficePage() {
       
       <section className="v4-section-sm bg-ink-surface-2 border-t border-hairline">
          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-             <h3 className="text-text-secondary-v4 font-medium mb-6">Nearby Clients Served In</h3>
+             <h3 className="text-text-secondary-v4 font-medium mb-6">Industries this office covers</h3>
              <div className="flex flex-wrap justify-center gap-4">
-                 {['Global SaaS Providers', 'HealthTech Startups', 'EduTech Platforms', 'Cloud Infrastructure'].map((industry) => (
+                 {['Startups', 'Enterprise IT', 'Healthtech'].map((industry) => (
                      <span key={industry} className="px-4 py-2 border border-hairline rounded-full text-sm text-text-primary-v4">
                          {industry}
                      </span>

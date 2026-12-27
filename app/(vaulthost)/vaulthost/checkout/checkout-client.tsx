@@ -1186,7 +1186,7 @@ export function CheckoutClient() {
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-good" />256-bit SSL Secure</span>
               <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-good" />PCI-DSS compliant via Razorpay</span>
-              <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-good" />24/7 Human Support</span>
+              <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-good" />Support during published hours</span>
             </div>
           </div>
         </div>

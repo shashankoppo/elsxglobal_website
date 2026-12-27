@@ -19,10 +19,10 @@ export default function ElsxConsultancyPage() {
     <DivisionPageV4 data={{
       eyebrow: 'ELSxConsultancy Division', eyebrowIcon: Compass,
       title: <>Strategy First. Then Execution.</>,
-      description: 'Senior consultants who have built and scaled systems at global enterprises — now on your team.',
+      description: 'Consultants work from a written brief. Named prior employers are not published.',
       services: [
         { icon: Compass, title: 'Digital Transformation', desc: 'End-to-end strategy from legacy to cloud-native.' },
-        { icon: Map, title: 'Technology Roadmapping', desc: '12-36 month phased modernization plans.' },
+        { icon: Map, title: 'Technology Roadmapping', desc: 'Phased modernization plans scoped per engagement.' },
         { icon: Rocket, title: 'Vendor Selection & RFP', desc: 'Independent guidance to the right stack.' },
         { icon: ShieldCheck, title: 'Compliance & Risk', desc: 'GDPR, HIPAA/ABDM patterns, and ISO 27001-aligned readiness. Certificates are not claimed.' },
         { icon: Users, title: 'Change Management', desc: 'Adoption is the hardest part. We solve it.' },
@@ -50,7 +50,7 @@ export default function ElsxConsultancyPage() {
               </div>
               <ScrollReveal className="mt-6 flex items-center justify-center gap-2">
                 <Lightbulb className="h-4 w-4 text-signal" />
-                <p className="v4-readout text-[10px] uppercase tracking-widest text-text-muted-v4">6-week discovery sprint · fixed-fee · no lock-in</p>
+                <p className="v4-readout text-[10px] uppercase tracking-widest text-text-muted-v4">Discovery length and fees are confirmed in the written scope</p>
               </ScrollReveal>
             </div>
           </section>

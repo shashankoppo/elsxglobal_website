@@ -65,12 +65,12 @@ The portal DNS desk stores zones and records for the signed-in account. Changes 
   },
   {
     slug: 'ddos-mitigation-strategies',
-    title: 'DDoS Mitigation Strategies: How VaultHost Protects Your Infrastructure',
+    title: 'DDoS incident notes',
     category: 'security',
-    excerpt: 'A deep dive into DDoS attack types, mitigation techniques, and how VaultHost enterprise protection works.',
+    excerpt: 'DDoS attack types and the VaultHost incident path. A counted scrubbing capacity is not published.',
     seoMeta: {
-      title: 'DDoS Mitigation Strategies — Enterprise Protection Guide | VaultHost KB',
-      description: 'Learn about DDoS attack types, mitigation techniques, and how VaultHost enterprise DDoS protection keeps your infrastructure online.',
+      title: 'DDoS incident notes | VaultHost KB',
+      description: 'DDoS attack types and how to open Portal Support. VaultHost does not publish a catalog DDoS SKU.',
       keywords: ['ddos protection', 'ddos mitigation', 'ddos attack types', 'volumetric attack protection'],
     },
     content: `## Understanding DDoS Attacks
@@ -88,13 +88,13 @@ Exploit weaknesses in network protocols (SYN floods, Ping of Death, Smurf attack
 #### Application Layer Attacks
 Target the application itself (HTTP floods, Slowloris, hash collision attacks). Harder to detect because traffic appears legitimate.
 
-### VaultHost DDoS Protection Architecture
+### VaultHost availability posture
 
-#### Layer 1: Traffic Monitoring
-All incoming traffic is continuously analyzed at our edge nodes. Baseline traffic patterns are established per-customer using machine learning.
+#### Control plane
+This website sits behind the reverse proxy that terminates TLS. That protects the control plane. It is not customer-site DDoS mitigation.
 
-#### Layer 2: Attack Detection
-Anomalous traffic patterns are detected within 3-5 seconds. Detection uses signature-based and behavior-based analysis.
+#### Incident path
+Open Portal Support with the service id. A counted scrubbing fleet and a published detection timer are not claimed.
 
 #### Layer 3: Traffic Scrubbing
 A published scrubbing-center fleet is not claimed. Incidents go to portal support with the service id.
@@ -1080,67 +1080,46 @@ If your plan doesn't include control panel staging, use the free WP Staging plug
   },
   {
     slug: 'ddos-protection',
-    title: 'Understanding DDoS Protection',
+    title: 'Understanding DDoS incidents',
     category: 'security',
-    excerpt: 'How our DDoS mitigation works and what it protects against.',
+    excerpt: 'What a DDoS attack is, and how VaultHost handles incidents without a published scrubbing SKU.',
     seoMeta: {
-      title: 'Understanding DDoS Protection — VaultHost Shield Guide | VaultHost KB',
-      description: 'Learn how VaultHost DDoS protection works, what attack types are mitigated, and how to respond during an active attack.',
-      keywords: ['ddos protection', 'ddos mitigation', 'ddos attack', 'vaulthost shield', 'attack protection'],
+      title: 'Understanding DDoS incidents | VaultHost KB',
+      description: 'What a DDoS attack is. VaultHost does not publish a catalog DDoS SKU or a scrubbing capacity.',
+      keywords: ['ddos incident', 'availability', 'vaulthost support'],
     },
-    content: `## DDoS Protection at VaultHost
+    content: `## DDoS incidents at VaultHost
 
-All VaultHost plans include DDoS protection at no additional cost.
+There is no catalog DDoS SKU. Hosting plans do not sell a counted scrubbing capacity.
 
 ### What Is a DDoS Attack?
 
 A Distributed Denial of Service (DDoS) attack floods your server with traffic from multiple sources, making it unavailable to legitimate users.
 
-### Attack Types We Mitigate
+### Attack types
 
 #### Volumetric Attacks
-UDP floods, ICMP floods, amplification attacks. Mitigated at the network edge by absorbing bandwidth.
+UDP floods, ICMP floods, amplification attacks.
 
 #### Protocol Attacks
-SYN floods, Ping of Death, Smurf attacks. Mitigated by rate limiting and protocol validation at layers 3-4.
+SYN floods, Ping of Death, Smurf attacks.
 
 #### Application Layer Attacks
-HTTP floods, Slowloris, hash collision attacks. Mitigated by our Web Application Firewall (WAF) at layer 7.
+HTTP floods, Slowloris, hash collision attacks.
 
-### How Our Protection Works
+### What VaultHost operates
 
-#### Layer 1: Traffic Monitoring
-All incoming traffic is continuously analyzed at our edge nodes. Baseline patterns are established per-customer.
-
-#### Layer 2: Attack Detection
-Anomalous traffic detected within 3-5 seconds using signature-based and behavioral analysis.
-
-#### Layer 3: Traffic Scrubbing
-Malicious traffic diverted to scrubbing centers in Mumbai and Pune. Clean traffic forwarded to your server.
-
-#### Layer 4: Rate Limiting
-Application-layer attacks mitigated via WAF rules and rate limiting at the edge.
-
-### Protection Tiers
-
-| Plan | Mitigation Capacity | Layers Protected |
-|------|-------------------|-----------------|
-| Shared | 2 Gbps | L3/L4 |
-| VPS | 10 Gbps | L3/L4/L7 |
-| Cloud | 50 Gbps | L3/L4/L7 + Custom WAF |
-| Dedicated | 100 Gbps | L3/L4/L7 + Dedicated Scrubbing |
+This website's control plane sits behind a reverse proxy and API gateway rate limits. That is not customer-site DDoS mitigation. WAF inventory on the portal is policy storage unless a live adapter is attached.
 
 ### During an Attack
 
-1. Don't panic — our system detects and mitigates automatically
-2. Check /vaulthost/status for active incidents
-3. If your site is still affected, open a priority support ticket
-4. For sustained attacks above 10 Gbps, contact our NOC directly
+1. Check /vaulthost/status for this deployment
+2. Open Portal Support with the service id
+3. A published Gbps capacity and a 24/7 NOC clock are not claimed
 
-### Additional Protection
+### Additional steps you can take
 
 - Enable rate limiting in your .htaccess or nginx config
-- Use Cloudflare in front of your site for additional CDN/WAF protection
 - Keep your applications and plugins updated
 - Use strong passwords and enable 2FA`,
   },

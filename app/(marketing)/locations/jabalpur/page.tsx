@@ -11,9 +11,9 @@ const HQ = {
   city: 'Jabalpur',
   region: 'Madhya Pradesh',
   country: 'India',
-  focus: 'Headquarters for ELSxGlobal and EvolucentSphere delivery',
+  focus: 'Registered office for ELSxGlobal and EvolucentSphere delivery',
   addressLines: [CONTACT.company.legal, 'Jabalpur, Madhya Pradesh, India'],
-  services: ['Company headquarters', 'Client contracting', 'Support routing'],
+  services: ['Registered office', 'Client contracting', 'Support routing'],
   phones: [CONTACT.phone.primary, CONTACT.phone.secondary],
   email: CONTACT.email.general,
 };
@@ -22,21 +22,21 @@ export default function JabalpurOfficePage() {
   return (
     <main className="v4-page">
       <PageHeroV4
-        eyebrow="Jabalpur Headquarters"
-        title={<span>ELSxGlobal Jabalpur — <span className="text-signal">Headquarters</span></span>}
+        eyebrow="Jabalpur registered office"
+        title={<span>ELSxGlobal Jabalpur — <span className="text-signal">Registered office</span></span>}
         description={HQ.focus}
       />
 
       <section className="v4-section bg-ink-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid md:grid-cols-3 gap-8">
           <ScrollReveal className="md:col-span-2">
-            <h2 className="text-3xl font-semibold text-text-primary-v4 mb-8">Headquarters</h2>
+            <h2 className="text-3xl font-semibold text-text-primary-v4 mb-8">Registered office</h2>
             <div className="space-y-6 text-text-secondary-v4">
               <p>
-                EvolucentSphere and ELSxGlobal are headquartered in Jabalpur, Madhya Pradesh. Contracting and
+                EvolucentSphere and ELSxGlobal keep the registered office in Jabalpur, Madhya Pradesh. Contracting and
                 support routing start here. Visits are by appointment.
               </p>
-              <p>Headquarters visits by appointment via support.</p>
+              <p>Registered-office visits by appointment via support.</p>
             </div>
 
             <h3 className="text-xl font-medium text-text-primary-v4 mt-12 mb-6">Services Offered Here</h3>

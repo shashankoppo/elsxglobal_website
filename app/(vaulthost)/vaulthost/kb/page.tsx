@@ -259,7 +259,7 @@ export default function KnowledgeBasePage() {
               <div>
                 <h3 className="text-lg font-bold text-text-primary-v4">Can&apos;t find what you need?</h3>
                 <p className="text-xs sm:text-sm text-text-secondary-v4 mt-1">
-                  Our 24/7 cloud architects and system engineers are available to review architecture blueprints, debug DNS issues, and assist migrations.
+                  Support reviews architecture, DNS, and migration questions during published hours. A 24/7 operations floor is not published.
                 </p>
               </div>
             </div>

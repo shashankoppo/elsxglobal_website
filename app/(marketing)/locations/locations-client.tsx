@@ -34,7 +34,7 @@ export default function LocationsPage() {
                   <h3 className="text-xl font-bold text-text-primary-v4">Jabalpur, India</h3>
                   <MapPin className="w-5 h-5 text-signal shrink-0" />
                 </div>
-                <p className="text-sm text-text-secondary-v4">Headquarters for ELSxGlobal and EvolucentSphere delivery</p>
+                <p className="text-sm text-text-secondary-v4">Registered office for ELSxGlobal and EvolucentSphere delivery</p>
                 <p className="text-xs text-text-muted-v4">{CONTACT.company.legal} · Jabalpur, Madhya Pradesh, India</p>
                 <div className="flex items-center gap-2 text-xs text-text-secondary-v4">
                   <Phone className="w-3.5 h-3.5" /> {CONTACT.phone.primary}

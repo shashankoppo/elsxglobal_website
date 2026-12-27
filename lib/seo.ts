@@ -412,7 +412,7 @@ export const services = {
     name: 'Website Development',
     title: 'Website Development Company | ELSxGlobal',
     description: 'High-performance, SEO-ready websites and e-commerce platforms. Corporate sites and web apps built with Next.js and React.',
-    keywords: ['website development company India', 'e-commerce development Mumbai', 'corporate website development', 'WordPress development India', 'Next.js development', 'web design company Bangalore', 'e-commerce website development'],
+    keywords: ['website development company India', 'e-commerce development Mumbai', 'corporate website development', 'Next.js development', 'web design company Bangalore', 'e-commerce website development'],
     path: '/website-development',
   },
   ai: {
@@ -594,8 +594,8 @@ export const locations = {
   singapore: {
     name: 'Singapore',
     state: 'Singapore',
-    description: 'Enterprise technology solutions in Singapore. Custom software, fintech, and cloud solutions for Singapore financial and technology companies.',
-    keywords: ['software development company Singapore', 'IT company Singapore', 'fintech solutions Singapore', 'Singapore tech solutions', 'Singapore IT services', 'Singapore cloud services'],
+    description: 'Singapore is advisory coverage. ELSxGlobal does not publish a live Singapore data-center PoP or a separate Singapore DID.',
+    keywords: ['ELSxGlobal Singapore', 'APAC advisory coverage'],
     path: '/locations/singapore',
   },
   london: {

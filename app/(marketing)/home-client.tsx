@@ -271,7 +271,7 @@ const LOG_LINES = [
   { t: 'cmd', v: '> Loading published contact and SLA wording...' },
   { t: 'ok',  v: '✓ ISO 27001-aligned · PCI-DSS via Razorpay' },
   { t: 'cmd', v: '> Dispatching Action Gateway intent...' },
-  { t: 'ok',  v: '✓ HMAC-signed · audit logged' },
+  { t: 'ok',  v: '✓ Audit log chained · mutations stay pending' },
   { t: 'cmd', v: '> Returning assist-mode answer...' },
   { t: 'ok',  v: '✓ No unsupervised cloud mutation' },
 ];
@@ -280,7 +280,7 @@ const AI_FEATURES = [
   { icon: TrendingUp,   label: 'Predictive Business Intelligence', desc: 'Forecasting is scoped per engagement. A published accuracy percentage is not claimed here.' },
   { icon: Activity,     label: 'Anomaly review',      desc: 'Staff review tickets and logs. A sub-200ms detection SLA is not published.' },
   { icon: Network,      label: 'Multi-System Orchestration',       desc: `Delivery spans ${C_ENTERPRISE} enterprise projects. Live stream counts are not published.` },
-  { icon: CheckCircle2, label: 'Action Gateway Safety Rail',       desc: 'Every AI action is risk-tiered, HMAC-signed, and fully audited.' },
+  { icon: CheckCircle2, label: 'Action Gateway Safety Rail',       desc: 'Irreversible actions stay pending until staff approval. The audit log is HMAC-chained.' },
 ];
 
 function AISection() {
@@ -315,14 +315,14 @@ function AISection() {
               className="font-bold tracking-[-0.032em] leading-[1.06] mb-5 sm:mb-6 text-text-primary-v4"
               style={{ fontSize: 'clamp(1.7rem, 5vw, 3rem)' }}
             >
-              AI that doesn&apos;t just
+              AI work that stays
               <br />
-              <span className="text-text-secondary-v4 font-semibold">analyze — it acts.</span>
+              <span className="text-text-secondary-v4 font-semibold">scoped and reviewable.</span>
             </motion.h2>
             <motion.p variants={fadeUp} className="text-sm sm:text-base text-text-secondary-v4 leading-relaxed mb-8 sm:mb-10">
-              Every ELSxGlobal division runs on a shared intelligence core that learns,
-              predicts, and executes — with the Action Gateway ensuring every decision
-              is safe, auditable, and reversible.
+              Forecasting, anomaly review, and orchestration are scoped per engagement.
+              Action Gateway keeps mutations pending until staff approval. A live autonomous
+              intelligence core is not claimed.
             </motion.p>
             <motion.ul variants={stagger(0.05)} className="space-y-0 mb-8 sm:mb-10">
               {AI_FEATURES.map((f) => (
@@ -369,7 +369,7 @@ function AISection() {
                 </span>
                 <div className="ml-auto flex items-center gap-1.5 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-[9px] sm:text-[10px] text-emerald-400 font-mono font-semibold tracking-widest uppercase">Live</span>
+                  <span className="text-[9px] sm:text-[10px] text-emerald-400 font-mono font-semibold tracking-widest uppercase">Demo</span>
                 </div>
               </div>
 
@@ -408,7 +408,7 @@ function AISection() {
             {/* Stats below terminal */}
             <div className="grid grid-cols-3 gap-px bg-hairline border border-hairline rounded-xl overflow-hidden mt-4">
               {[
-                { v: '14–90d', l: 'Forecast Horizon' },
+                { v: 'Scoped', l: 'Forecast Horizon' },
                 { v: 'Scoped', l: 'Model review' },
                 { v: 'Scoped', l: 'Latency' },
               ].map((s) => (
@@ -457,7 +457,7 @@ function VaultHostSection() {
             >
               The infrastructure
               <br />
-              <span className="text-text-secondary-v4 font-semibold">that never sleeps.</span>
+              <span className="text-text-secondary-v4 font-semibold">on published plans.</span>
             </motion.h2>
           </div>
           <motion.div variants={fadeUp} className="flex flex-wrap gap-3 lg:shrink-0">

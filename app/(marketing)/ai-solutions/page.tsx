@@ -56,7 +56,7 @@ const services = [
 ];
 
 const useCases = [
-  { title: 'Demand Forecasting', icon: <LineChart className="w-5 h-5" />, desc: 'Optimize inventory by predicting market demand with high accuracy.' },
+  { title: 'Demand Forecasting', icon: <LineChart className="w-5 h-5" />, desc: 'Forecast models are scoped per engagement. Accuracy figures are not published.' },
   { title: 'Customer Churn Prediction', icon: <Brain className="w-5 h-5" />, desc: 'Identify at-risk customers early and trigger retention strategies.' },
   { title: 'Document Intelligence', icon: <FileText className="w-5 h-5" />, desc: 'Automate data extraction from unstructured enterprise documents.' },
   { title: 'Quality Inspection', icon: <Search className="w-5 h-5" />, desc: 'Vision-based automated defect detection on manufacturing lines.' },
@@ -143,7 +143,7 @@ export default function AISolutionsPage() {
           <div className="text-center mb-16 flex flex-col items-center">
             <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-semibold mb-4">High-Impact Use Cases</h2>
             <motion.div className="h-0.5 mt-3 rounded-full" style={{ background: 'linear-gradient(90deg, hsl(var(--signal)), hsl(var(--primary)))' }} initial={{ width: 0 }} whileInView={{ width: 80 }} viewport={{ once: true }} transition={{ duration: 0.8, delay: 0.2 }} />
-            <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg mt-6">Practical applications of AI delivering measurable ROI.</p>
+            <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg mt-6">Practical AI applications scoped per engagement. ROI figures are not published.</p>
           </div>
           
           <motion.div 

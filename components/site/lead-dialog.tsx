@@ -28,12 +28,12 @@ const INTENT_COPY: Record<
   },
   proposal: {
     title: 'Request a Proposal',
-    desc: 'Tell us about your initiative and we will deliver a scoped proposal within 48 hours.',
+    desc: 'Tell us about your initiative. A scoped proposal is prepared after the briefing; a 48-hour clock is not published.',
     cta: 'Request Proposal',
   },
   discovery: {
     title: 'Schedule a Discovery Call',
-    desc: 'A 30-minute call to map your transformation priorities and identify quick wins.',
+    desc: 'A discovery call to map priorities. Duration is confirmed when the briefing is scheduled.',
     cta: 'Schedule Discovery Call',
   },
   contact: {
@@ -42,24 +42,24 @@ const INTENT_COPY: Record<
     cta: 'Send Message',
   },
   resources: {
-    title: 'Get Free Resources',
-    desc: 'Download free templates, checklists, and guides for your technology projects.',
-    cta: 'Get Free Resources',
+    title: 'Ask for a briefing pack',
+    desc: 'Templates and checklists are shared after a briefing. A public download library is not published.',
+    cta: 'Request a pack',
   },
   'lead-magnet': {
-    title: 'Download Free Guide',
-    desc: 'Enter your email to get instant access to this resource.',
-    cta: 'Download Now',
+    title: 'Request a guide',
+    desc: 'Enter your email and support will send the guide if it is available. Instant public downloads are not published.',
+    cta: 'Request the guide',
   },
   newsletter: {
-    title: 'Subscribe to Newsletter',
-    desc: 'Get weekly insights on enterprise technology and digital transformation.',
-    cta: 'Subscribe',
+    title: 'Ask for updates',
+    desc: 'A public newsletter is not published. Support can note your interest through this form.',
+    cta: 'Send interest',
   },
   download: {
-    title: 'Download Resource',
-    desc: 'Enter your details to download this free resource.',
-    cta: 'Download',
+    title: 'Request a resource',
+    desc: 'Enter your details and support will confirm whether the resource can be shared.',
+    cta: 'Request',
   },
   demo: {
     title: 'Request a Demo',
@@ -172,8 +172,8 @@ export function LeadDialog() {
                 Request Received
               </h3>
               <p className="text-sm text-muted-foreground max-w-xs">
-                Thank you. A senior transformation advisor will reach out within
-                one business day to schedule your session.
+                Thank you. Staff will follow up during published hours to schedule
+                your session.
               </p>
               <Button
                 onClick={() => handleOpenChange(false)}

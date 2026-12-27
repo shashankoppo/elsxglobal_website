@@ -26,7 +26,7 @@ export default function ComputerVisionPage() {
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
-              { title: 'Defect Detection', desc: 'Automated quality control on manufacturing lines with sub-millimeter precision.', icon: ScanSearch },
+              { title: 'Defect Detection', desc: 'Quality-control models scoped to the line and camera setup. Precision figures are not published.', icon: ScanSearch },
               { title: 'Facial Recognition', desc: 'Secure identity verification and access control systems.', icon: Eye },
               { title: 'Optical Character Rec. (OCR)', desc: 'Digitizing physical documents, invoices, and IDs instantly.', icon: FileText },
               { title: 'Medical Imaging', desc: 'Assisting radiologists in detecting anomalies in X-rays and MRIs.', icon: Activity },
@@ -79,7 +79,7 @@ export default function ComputerVisionPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-ink p-4 rounded-xl border border-hairline">
                     <h4 className="font-semibold text-text-primary-v4 mb-2">Edge (On-Device)</h4>
-                    <p className="text-sm text-text-secondary-v4">Zero latency, offline capable, high privacy. Best for manufacturing lines.</p>
+                    <p className="text-sm text-text-secondary-v4">On-prem or offline inference can be scoped. A zero-latency figure is not published.</p>
                   </div>
                   <div className="bg-ink p-4 rounded-xl border border-hairline">
                     <h4 className="font-semibold text-text-primary-v4 mb-2">Cloud Infrastructure</h4>

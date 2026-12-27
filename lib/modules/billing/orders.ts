@@ -7,13 +7,21 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export interface OrderDto {
   id: string;
   user_id: string;
+  plan_id?: string | null;
   plan_name: string | null;
   status: string;
   total: number;
   currency?: string | null;
   reseller_id?: string | null;
+  billing_cycle?: string | null;
+  domain?: string | null;
+  user_email?: string | null;
   created_at: string;
 }
+
+const ORDER_SELECT =
+  'id, user_id, plan_id, plan_name, status, total, currency, reseller_id, billing_cycle, domain, user_email, created_at';
+const ORDER_SELECT_FALLBACK = 'id, user_id, plan_name, status, total, currency, reseller_id, created_at';
 
 /** Total in paise when stored as rupees float — normalize carefully. */
 export function orderTotalToPaise(total: number | null | undefined): number {
@@ -29,12 +37,22 @@ export async function listOrdersForReseller(
   resellerId: string,
   limit = 50
 ): Promise<OrderDto[]> {
-  const { data } = await admin
+  const primary = await admin
     .from('hosting_orders')
-    .select('id, user_id, plan_name, status, total, currency, reseller_id, created_at')
+    .select(ORDER_SELECT)
     .eq('reseller_id', resellerId)
     .order('created_at', { ascending: false })
     .limit(limit);
+  const data = primary.error
+    ? (
+        await admin
+          .from('hosting_orders')
+          .select(ORDER_SELECT_FALLBACK)
+          .eq('reseller_id', resellerId)
+          .order('created_at', { ascending: false })
+          .limit(limit)
+      ).data
+    : primary.data;
 
   if (data?.length) return data as OrderDto[];
 
@@ -46,24 +64,31 @@ export async function listOrdersForReseller(
   const ids = (links || []).map((l) => l.customer_user_id).filter(Boolean);
   if (!ids.length) return [];
 
-  const { data: legacy } = await admin
+  const legacyPrimary = await admin
     .from('hosting_orders')
-    .select('id, user_id, plan_name, status, total, currency, reseller_id, created_at')
+    .select(ORDER_SELECT)
     .in('user_id', ids)
     .order('created_at', { ascending: false })
     .limit(limit);
-  return (legacy || []) as OrderDto[];
+  if (legacyPrimary.error) {
+    const { data: legacy } = await admin
+      .from('hosting_orders')
+      .select(ORDER_SELECT_FALLBACK)
+      .in('user_id', ids)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    return (legacy || []) as OrderDto[];
+  }
+  return (legacyPrimary.data || []) as OrderDto[];
 }
 
 export async function getOrderDto(
   admin: SupabaseClient,
   orderId: string
 ): Promise<OrderDto | null> {
-  const { data } = await admin
-    .from('hosting_orders')
-    .select('id, user_id, plan_name, status, total, currency, reseller_id, created_at')
-    .eq('id', orderId)
-    .maybeSingle();
+  const primary = await admin.from('hosting_orders').select(ORDER_SELECT).eq('id', orderId).maybeSingle();
+  if (!primary.error) return (primary.data as OrderDto | null) ?? null;
+  const { data } = await admin.from('hosting_orders').select(ORDER_SELECT_FALLBACK).eq('id', orderId).maybeSingle();
   return (data as OrderDto | null) ?? null;
 }
 

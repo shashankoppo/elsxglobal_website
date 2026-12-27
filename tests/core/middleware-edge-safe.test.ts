@@ -20,4 +20,10 @@ describe('middleware Edge safety', () => {
     expect(src).not.toMatch(/from ['"]crypto['"]/);
     expect(src).not.toMatch(/from ['"]node:/);
   });
+
+  it('preserves query strings on portal login redirects so invite tokens survive', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'middleware.ts'), 'utf8');
+    expect(src).toMatch(/loginReturnPath/);
+    expect(src).toMatch(/request\.nextUrl\.search/);
+  });
 });

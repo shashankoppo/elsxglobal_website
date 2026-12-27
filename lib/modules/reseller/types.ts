@@ -62,11 +62,15 @@ export interface ResellerCustomerLink {
 export interface ResellerOrderRow {
   id: string;
   user_id: string;
+  plan_id?: string | null;
   plan_name: string | null;
   status: string;
   total: number;
   currency?: string | null;
   reseller_id?: string | null;
+  billing_cycle?: string | null;
+  domain?: string | null;
+  user_email?: string | null;
   created_at: string;
 }
 

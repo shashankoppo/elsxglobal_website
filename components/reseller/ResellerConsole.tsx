@@ -66,6 +66,12 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [orderQuery, setOrderQuery] = useState('');
   const [serviceQuery, setServiceQuery] = useState('');
+  const [selectedOrderId, setSelectedOrderId] = useState('');
+  const [selectedServiceId, setSelectedServiceId] = useState('');
+  const [catalogQuery, setCatalogQuery] = useState('');
+  const [catalogFamily, setCatalogFamily] = useState('all');
+  const [inviteAcceptPath, setInviteAcceptPath] = useState('');
+  const [ledgerQuery, setLedgerQuery] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -245,7 +251,18 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
       )}
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
       {inviteToken && (
-        <p className="text-xs break-all rounded border border-border bg-muted/30 p-2">Invite token: {inviteToken}</p>
+        <div className="text-xs break-all rounded border border-border bg-muted/30 p-2 space-y-1">
+          <p>Share this accept link with the invited email. The token is shown once.</p>
+          {inviteAcceptPath && (
+            <p>
+              Accept path:{' '}
+              <Link href={inviteAcceptPath} className="text-signal font-mono">
+                {inviteAcceptPath}
+              </Link>
+            </p>
+          )}
+          <p className="font-mono">Invite token: {inviteToken}</p>
+        </div>
       )}
       {mintedKey && (
         <p className="text-xs break-all rounded border border-amber-500/40 bg-amber-500/10 p-2">
@@ -329,7 +346,11 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
           <ul className="text-sm text-muted-foreground space-y-1">
             <li>
               Place orders under <strong className="text-foreground font-medium">Orders</strong> for linked customers;
-              they pay via Razorpay. Commission accrues after atomic claim.
+              they pay via Razorpay from Billing. Commission accrues after atomic claim.
+            </li>
+            <li>
+              Invite a customer, then they accept at <code className="text-foreground">/portal/reseller-invite/</code>.
+              Linking an existing portal email still works.
             </li>
             <li>
               Partner API: <code className="text-foreground">POST /api/v1/reseller</code> action{' '}
@@ -346,6 +367,37 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               </Link>
             </li>
           </ul>
+          {(snap.kpis?.ordersPendingPayment ?? 0) > 0 && (
+            <div className="rounded border border-amber-500/30 p-3 space-y-2">
+              <h2 className="text-sm font-medium">Awaiting customer payment</h2>
+              <ul className="text-xs space-y-1">
+                {(snap.orders || [])
+                  .filter((o) => ['pending', 'pending_payment', 'processing'].includes(String(o.status).toLowerCase()))
+                  .map((o) => (
+                    <li key={o.id}>
+                      {o.plan_name || 'Plan'} · ₹{Number(o.total || 0).toLocaleString('en-IN')} ·{' '}
+                      <button
+                        type="button"
+                        className="underline text-signal"
+                        onClick={() => {
+                          setSelectedOrderId(o.id);
+                          setTab('orders');
+                        }}
+                      >
+                        Open order
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">
+                The linked customer signs in and pays from{' '}
+                <Link href="/portal/billing/" className="text-signal">
+                  Billing
+                </Link>
+                . Creating a new checkout would duplicate the order.
+              </p>
+            </div>
+          )}
         </section>
       )}
 
@@ -384,7 +436,8 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               if (json) {
                 setInviteEmail('');
                 setInviteToken(json.token || '');
-                setMsg('Invite created');
+                setInviteAcceptPath(json.acceptPath || '');
+                setMsg(json.message || 'Invite created');
                 load();
               }
             }}
@@ -467,14 +520,37 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                     .filter((o) => o.user_id === selectedCustomerId)
                     .map((o) => (
                       <li key={o.id}>
-                        {o.plan_name || 'Plan'} · {o.status} · ₹{Number(o.total || 0).toLocaleString('en-IN')}
+                        <button
+                          type="button"
+                          className="underline"
+                          onClick={() => {
+                            setSelectedOrderId(o.id);
+                            setTab('orders');
+                          }}
+                        >
+                          {o.plan_name || 'Plan'}
+                        </button>{' '}
+                        · {o.status} · ₹{Number(o.total || 0).toLocaleString('en-IN')}
+                        {['pending', 'pending_payment', 'processing'].includes(String(o.status).toLowerCase())
+                          ? ' · customer pays from Billing'
+                          : ''}
                       </li>
                     ))}
                   {(snap.services || [])
                     .filter((s) => s.user_id === selectedCustomerId)
                     .map((s) => (
                       <li key={s.id}>
-                        {s.plan_name || 'Service'} · {s.status} · {s.hostname || 'no hostname'}
+                        <button
+                          type="button"
+                          className="underline"
+                          onClick={() => {
+                            setSelectedServiceId(s.id);
+                            setTab('services');
+                          }}
+                        >
+                          {s.plan_name || 'Service'}
+                        </button>{' '}
+                        · {s.status} · {s.hostname || 'no hostname'}
                       </li>
                     ))}
                 </ul>
@@ -495,9 +571,45 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             <h3 className="text-sm font-medium mb-2">Invites</h3>
             <ul className="text-sm space-y-1">
               {(snap.invites || []).map((i) => (
-                <li key={i.id} className="text-xs text-muted-foreground">
-                  {i.email} · expires {new Date(i.expires_at).toLocaleString('en-IN')}
-                  {i.accepted_user_id ? ' · accepted' : ''}
+                <li key={i.id} className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span>
+                    {i.email} · expires {new Date(i.expires_at).toLocaleString('en-IN')}
+                    {i.accepted_user_id ? ' · accepted' : ' · waiting for accept'}
+                  </span>
+                  {!i.accepted_user_id && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={blocked}
+                        className="underline disabled:opacity-50"
+                        onClick={async () => {
+                          const json = await post({ action: 'invite', email: i.email });
+                          if (json) {
+                            setInviteToken(json.token || '');
+                            setInviteAcceptPath(json.acceptPath || '');
+                            setMsg(json.message || 'Invite resent');
+                            load();
+                          }
+                        }}
+                      >
+                        Resend
+                      </button>
+                      <button
+                        type="button"
+                        disabled={blocked}
+                        className="text-red-400 underline disabled:opacity-50"
+                        onClick={async () => {
+                          const json = await post({ action: 'revoke_invite', inviteId: i.id });
+                          if (json) {
+                            setMsg('Invite revoked');
+                            load();
+                          }
+                        }}
+                      >
+                        Revoke
+                      </button>
+                    </>
+                  )}
                 </li>
               ))}
               {!snap.invites?.length && <li className="text-muted-foreground">No open invites.</li>}
@@ -530,9 +642,10 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                 setMsg(
                   json.paymentPath === 'wholesale_credit'
                     ? `Order ${String(json.orderId).slice(0, 8)}… credit-claimed (${json.status}). Total ₹${Number(json.totalInr || 0).toLocaleString('en-IN')}.`
-                    : `Order ${String(json.orderId).slice(0, 8)}… created (${json.status}). Customer pays at checkout; total ₹${Number(json.totalInr || 0).toLocaleString('en-IN')}.`
+                    : `Order ${String(json.orderId).slice(0, 8)}… created (${json.status}). Customer pays from portal Billing; total ₹${Number(json.totalInr || 0).toLocaleString('en-IN')}. Do not send them a new catalog checkout.`
                 );
                 setOrderDomain('');
+                setSelectedOrderId(String(json.orderId));
                 load();
               }
             }}
@@ -636,19 +749,67 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
           <ul className="text-sm space-y-2">
             {(snap.orders || [])
               .filter((o) => {
-                const hay = `${o.plan_name || ''} ${o.status} ${o.id} ${o.user_id}`.toLowerCase();
+                const hay = `${o.plan_name || ''} ${o.status} ${o.id} ${o.user_id} ${o.user_email || ''} ${o.domain || ''}`.toLowerCase();
                 return hay.includes(orderQuery.trim().toLowerCase());
               })
               .map((o) => (
               <li key={o.id} className="border-b border-border/50 pb-2">
-                <span className="font-medium">{o.plan_name || 'Plan'}</span> · {o.status} · ₹
+                <button
+                  type="button"
+                  className="font-medium underline"
+                  onClick={() => setSelectedOrderId(o.id)}
+                >
+                  {o.plan_name || 'Plan'}
+                </button>{' '}
+                · {o.status} · ₹
                 {Number(o.total || 0).toLocaleString('en-IN')} ·{' '}
                 <span className="font-mono text-xs">{o.id.slice(0, 8)}</span>
-                {o.user_id ? <span className="font-mono text-xs text-muted-foreground"> · {o.user_id.slice(0, 8)}</span> : null}
+                {o.user_email ? (
+                  <span className="text-xs text-muted-foreground"> · {o.user_email}</span>
+                ) : o.user_id ? (
+                  <span className="font-mono text-xs text-muted-foreground"> · {o.user_id.slice(0, 8)}</span>
+                ) : null}
               </li>
             ))}
             {!snap.orders?.length && <li className="text-muted-foreground">No attributed orders.</li>}
           </ul>
+          {selectedOrderId && (() => {
+            const order = (snap.orders || []).find((o) => o.id === selectedOrderId);
+            if (!order) return null;
+            const pending = ['pending', 'pending_payment', 'processing'].includes(String(order.status).toLowerCase());
+            const customer = (snap.customers || []).find((c) => c.customer_user_id === order.user_id);
+            return (
+              <div className="rounded border border-border p-3 space-y-2 text-sm">
+                <div className="flex justify-between gap-2">
+                  <h3 className="font-medium">Order detail</h3>
+                  <button type="button" className="text-xs underline" onClick={() => setSelectedOrderId('')}>
+                    Close
+                  </button>
+                </div>
+                <p className="font-mono text-xs break-all">{order.id}</p>
+                <p>
+                  {order.plan_name || 'Plan'}
+                  {order.plan_id ? ` · ${order.plan_id}` : ''} · {order.billing_cycle || 'cycle n/a'} · {order.status}
+                </p>
+                <p>₹{Number(order.total || 0).toLocaleString('en-IN')} {order.currency || 'INR'}</p>
+                <p className="text-xs text-muted-foreground">
+                  Customer {customer?.email || order.user_email || order.user_id}
+                  {order.domain ? ` · ${order.domain}` : ''}
+                  {' · '}
+                  {new Date(order.created_at).toLocaleString('en-IN')}
+                </p>
+                {pending && (
+                  <p className="text-xs text-muted-foreground">
+                    Ask {customer?.email || 'the linked customer'} to sign in and pay this existing order from{' '}
+                    <Link href="/portal/billing/" className="text-signal">
+                      Billing
+                    </Link>
+                    . A new catalog checkout would create a second order.
+                  </p>
+                )}
+              </div>
+            );
+          })()}
         </section>
       )}
 
@@ -668,13 +829,57 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               })
               .map((s) => (
               <li key={s.id} className="border-b border-border/50 pb-2">
-                <span className="font-medium">{s.plan_name || 'Service'}</span> · {s.status} · {s.hostname || 'no hostname'} ·{' '}
-                {s.location || '—'}
+                <button type="button" className="font-medium underline" onClick={() => setSelectedServiceId(s.id)}>
+                  {s.plan_name || 'Service'}
+                </button>{' '}
+                · {s.status} · {s.hostname || 'no hostname'} · {s.location || '—'}
                 {s.renewal_date ? ` · renews ${String(s.renewal_date).slice(0, 10)}` : ''}
               </li>
             ))}
             {!snap.services?.length && <li className="text-muted-foreground">No services in subtree.</li>}
           </ul>
+          {selectedServiceId && (() => {
+            const service = (snap.services || []).find((s) => s.id === selectedServiceId);
+            if (!service) return null;
+            const customer = (snap.customers || []).find((c) => c.customer_user_id === service.user_id);
+            return (
+              <div className="rounded border border-border p-3 space-y-2 text-sm">
+                <div className="flex justify-between gap-2">
+                  <h3 className="font-medium">Service detail</h3>
+                  <button type="button" className="text-xs underline" onClick={() => setSelectedServiceId('')}>
+                    Close
+                  </button>
+                </div>
+                <p className="font-mono text-xs break-all">{service.id}</p>
+                <p>
+                  {service.plan_name || 'Service'} · {service.status}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {customer?.email || service.user_id || 'customer n/a'}
+                  {service.hostname ? ` · ${service.hostname}` : ''}
+                  {service.domain ? ` · ${service.domain}` : ''}
+                  {service.location ? ` · ${service.location}` : ''}
+                  {service.renewal_date ? ` · renews ${String(service.renewal_date).slice(0, 10)}` : ''}
+                </p>
+                {service.order_id && (
+                  <button
+                    type="button"
+                    className="text-xs text-signal underline"
+                    onClick={() => {
+                      setSelectedOrderId(service.order_id || '');
+                      setTab('orders');
+                    }}
+                  >
+                    Open attributed order
+                  </button>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Credentials and console stay on the customer portal after staff delivery. This office does not impersonate
+                  the customer login.
+                </p>
+              </div>
+            );
+          })()}
         </section>
       )}
 
@@ -821,18 +1026,58 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
       {tab === 'catalog' && (
         <section className="space-y-3">
           <p className="text-sm text-muted-foreground">{snap.catalog?.note}</p>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={catalogQuery}
+              onChange={(e) => setCatalogQuery(e.target.value)}
+              placeholder="Search plan name or id"
+              className="flex-1 min-w-[180px] rounded border border-border bg-background px-3 py-1.5 text-sm"
+            />
+            <select
+              value={catalogFamily}
+              onChange={(e) => setCatalogFamily(e.target.value)}
+              className="rounded border border-border bg-background px-3 py-1.5 text-sm"
+            >
+              <option value="all">All families</option>
+              {[...new Set((snap.catalog?.plans || []).map((p) => p.category))].sort().map((family) => (
+                <option key={family} value={family}>
+                  {family.replace(/_/g, ' ')}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {(snap.catalog?.plans || []).length} wholesale SKUs from the plan registry
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {(snap.catalog?.plans || []).slice(0, 24).map((p) => (
+            {(snap.catalog?.plans || [])
+              .filter((p) => catalogFamily === 'all' || p.category === catalogFamily)
+              .filter((p) => {
+                const hay = `${p.name} ${p.id} ${p.category} ${p.short_description}`.toLowerCase();
+                return hay.includes(catalogQuery.trim().toLowerCase());
+              })
+              .map((p) => (
               <div key={p.id} className="rounded border border-border p-3 text-sm">
                 <p className="font-medium">{p.name}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {p.category} · {p.id}
+                  {p.category.replace(/_/g, ' ')} · {p.id} · {p.maturity}
                 </p>
                 <p className="mt-2 font-mono text-signal">{inr(p.price_monthly_paise)}/mo</p>
                 {p.price_annual_paise != null && (
                   <p className="font-mono text-xs text-muted-foreground">{inr(p.price_annual_paise)}/yr</p>
                 )}
                 <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{p.short_description}</p>
+                <button
+                  type="button"
+                  disabled={blocked || !snap.customers?.length}
+                  className="mt-3 text-xs text-signal underline disabled:opacity-50"
+                  onClick={() => {
+                    setOrderPlanId(p.id);
+                    setTab('orders');
+                  }}
+                >
+                  Order this plan
+                </button>
               </div>
             ))}
           </div>
@@ -855,15 +1100,44 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               </a>
             </div>
           </div>
-          <ul className="text-xs font-mono space-y-1 max-h-80 overflow-auto">
-            {(snap.ledger || []).map((e) => (
-              <li key={e.id}>
-                {e.account_type}/{e.entry_type} · {inr(e.amount_paise)} · {e.reference_type || '—'}{' '}
-                {e.reference_id?.slice(0, 8) || ''} · {new Date(e.created_at).toLocaleString('en-IN')}
-              </li>
-            ))}
-            {!snap.ledger?.length && <li className="text-muted-foreground font-sans">Empty ledger.</li>}
-          </ul>
+          <input
+            value={ledgerQuery}
+            onChange={(e) => setLedgerQuery(e.target.value)}
+            placeholder="Filter account, entry, or reference"
+            className="rounded border border-border bg-background px-3 py-1.5 text-sm"
+          />
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="py-2 pr-3">When</th>
+                  <th className="py-2 pr-3">Account</th>
+                  <th className="py-2 pr-3">Entry</th>
+                  <th className="py-2 pr-3">Amount</th>
+                  <th className="py-2">Reference</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(snap.ledger || [])
+                  .filter((e) => {
+                    const hay = `${e.account_type} ${e.entry_type} ${e.reference_type || ''} ${e.reference_id || ''}`.toLowerCase();
+                    return hay.includes(ledgerQuery.trim().toLowerCase());
+                  })
+                  .map((e) => (
+                    <tr key={e.id} className="border-t border-border/40">
+                      <td className="py-2 pr-3 whitespace-nowrap">{new Date(e.created_at).toLocaleString('en-IN')}</td>
+                      <td className="py-2 pr-3">{e.account_type}</td>
+                      <td className="py-2 pr-3">{e.entry_type}</td>
+                      <td className="py-2 pr-3 font-mono">{inr(e.amount_paise)}</td>
+                      <td className="py-2 font-mono">
+                        {e.reference_type || '—'} {e.reference_id ? e.reference_id.slice(0, 8) : ''}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+            {!snap.ledger?.length && <p className="text-sm text-muted-foreground">Empty ledger.</p>}
+          </div>
           <h3 className="text-sm font-medium">Payouts (GST / TDS)</h3>
           <p className="text-xs text-muted-foreground">
             Staff record these rows in INR. An optional UTR is stored after a manual transfer. Automatic bank payout is

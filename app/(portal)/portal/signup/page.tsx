@@ -10,10 +10,14 @@ import { Logo } from '@/components/site/logo';
 function SignupContent() {
   const searchParams = useSearchParams();
   const redirectParam = searchParams.get('redirect');
+  const safeRedirect =
+    redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')
+      ? redirectParam
+      : '';
   const redirect =
-    !redirectParam || redirectParam === '/portal' || redirectParam === '/portal/'
+    !safeRedirect || safeRedirect === '/portal' || safeRedirect === '/portal/'
       ? '/portal/dashboard/'
-      : redirectParam;
+      : safeRedirect;
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');

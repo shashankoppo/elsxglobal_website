@@ -1,6 +1,6 @@
 # Reseller Control Plane — Operator Guide
 
-**Status:** Real for dual-track ledger, KPI overview, portal/API **order_create**, wholesale **credit drawdown**, brand kit → **portal chrome**, HMAC **webhooks**, statement CSV/JSON, `/api/v1/reseller`, partner API docs.  
+**Status:** Real for dual-track ledger, KPI overview, portal/API **order_create**, wholesale **credit drawdown**, brand kit → **portal chrome**, HMAC **webhooks**, statement CSV/JSON, `/api/v1/reseller`, partner API docs, invite email + `/portal/reseller-invite/` accept. Pending customer payment is the existing hosting order from portal Billing.  
 **Not real yet:** White-label custom domain / MoR checkout, automatic bank transfer rails (UTR is staff-recorded), RHEL/ISP connectors (`later`). Mixpanel is excluded. VMware is Wave D.
 
 ## Surfaces
@@ -8,6 +8,8 @@
 | Surface | Path |
 |---|---|
 | Portal console | `/portal/reseller` |
+| Reseller office | `/reseller/` |
+| Customer invite accept | `/portal/reseller-invite/` |
 | Brand kit (console tab) | `/portal/reseller` → Brand kit |
 | Partner brand mirror | `/portal/partners/settings` |
 | Portal chrome API | `GET /api/portal/brand` |

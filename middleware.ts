@@ -349,10 +349,12 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  const loginReturnPath = `${pathname}${request.nextUrl.search || ''}`
+
   // ── 0. Reseller office (session required; public storefront is /r/*) ─
   if (pathname.startsWith('/reseller') && !user) {
     const redirectUrl = buildPublicRedirectUrl('/portal/login', request.headers, request.url, '/portal/login')
-    redirectUrl.searchParams.set('redirect', pathname)
+    redirectUrl.searchParams.set('redirect', loginReturnPath)
     return NextResponse.redirect(redirectUrl)
   }
 
@@ -366,7 +368,7 @@ export async function middleware(request: NextRequest) {
 
   if (isPortalRoute && !isPortalAuthRoute && !user) {
     const redirectUrl = buildPublicRedirectUrl('/portal/login', request.headers, request.url, '/portal/login')
-    redirectUrl.searchParams.set('redirect', pathname)
+    redirectUrl.searchParams.set('redirect', loginReturnPath)
     return NextResponse.redirect(redirectUrl)
   }
 
@@ -408,7 +410,7 @@ export async function middleware(request: NextRequest) {
       if (aal.data?.nextLevel === 'aal2' && aal.data?.currentLevel !== 'aal2') {
         const loginPath = isAdminRoute ? '/admin/login' : '/portal/login'
         const redirectUrl = buildPublicRedirectUrl(loginPath, request.headers, request.url, loginPath)
-        redirectUrl.searchParams.set('redirect', pathname)
+        redirectUrl.searchParams.set('redirect', loginReturnPath)
         redirectUrl.searchParams.set('mfa', '1')
         return NextResponse.redirect(redirectUrl)
       }
@@ -484,7 +486,7 @@ export async function middleware(request: NextRequest) {
     if (await sessionMfaRequired()) {
       if (pathname.startsWith('/reseller')) {
         const redirectUrl = buildPublicRedirectUrl('/portal/login', request.headers, request.url, '/portal/login')
-        redirectUrl.searchParams.set('redirect', pathname)
+        redirectUrl.searchParams.set('redirect', loginReturnPath)
         redirectUrl.searchParams.set('mfa', '1')
         return NextResponse.redirect(redirectUrl)
       }

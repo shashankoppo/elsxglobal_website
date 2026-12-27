@@ -190,6 +190,7 @@ export async function createInvite(
         email,
         token_hash: tokenHash,
         expires_at: expiresAt,
+        accepted_user_id: null,
       },
       { onConflict: 'reseller_id,email' }
     )
@@ -198,6 +199,158 @@ export async function createInvite(
 
   if (error || !data) throw new DomainError('validation', 'Could not create invite', 503);
   return { inviteId: data.id, expiresAt: data.expires_at, token };
+}
+
+const INVITE_TOKEN_RE = /^[a-f0-9]{48}$/i;
+
+export function hashInviteToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function hashesMatch(providedHash: string, storedHash: string): boolean {
+  const a = Buffer.from(providedHash, 'hex');
+  const b = Buffer.from(String(storedHash || ''), 'hex');
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+async function loadInviteByToken(
+  admin: SupabaseClient,
+  token: string
+): Promise<{
+  id: string;
+  reseller_id: string;
+  email: string;
+  token_hash: string;
+  expires_at: string;
+  accepted_user_id: string | null;
+}> {
+  const raw = String(token || '').trim();
+  if (!INVITE_TOKEN_RE.test(raw)) {
+    throw new DomainError('validation', 'A valid invite token is required');
+  }
+  const tokenHash = hashInviteToken(raw);
+  const { data, error } = await admin
+    .from('reseller_invites')
+    .select('id, reseller_id, email, token_hash, expires_at, accepted_user_id')
+    .eq('token_hash', tokenHash)
+    .maybeSingle();
+  if (error || !data || !hashesMatch(tokenHash, String(data.token_hash || ''))) {
+    throw new DomainError('not_found', 'Invite not found or already replaced', 404);
+  }
+  return data as {
+    id: string;
+    reseller_id: string;
+    email: string;
+    token_hash: string;
+    expires_at: string;
+    accepted_user_id: string | null;
+  };
+}
+
+export async function previewInvite(
+  admin: SupabaseClient,
+  token: string
+): Promise<{
+  inviteId: string;
+  email: string;
+  expiresAt: string;
+  accepted: boolean;
+  expired: boolean;
+  companyName: string;
+}> {
+  const invite = await loadInviteByToken(admin, token);
+  const { data: reseller } = await admin
+    .from('resellers')
+    .select('company_name')
+    .eq('id', invite.reseller_id)
+    .maybeSingle();
+  return {
+    inviteId: invite.id,
+    email: invite.email,
+    expiresAt: invite.expires_at,
+    accepted: Boolean(invite.accepted_user_id),
+    expired: new Date(invite.expires_at).getTime() < Date.now(),
+    companyName: String(reseller?.company_name || 'A VaultHost reseller'),
+  };
+}
+
+export async function acceptInvite(
+  admin: SupabaseClient,
+  opts: { token: string; userId: string; userEmail: string }
+): Promise<{ customer_user_id: string; reseller_id: string; company_name: string }> {
+  const invite = await loadInviteByToken(admin, opts.token);
+  const email = String(opts.userEmail || '')
+    .trim()
+    .toLowerCase();
+  if (!email) throw new DomainError('validation', 'Signed-in account email is required');
+  if (email !== invite.email) {
+    throw new DomainError('forbidden', 'Sign in with the invited email address to accept this invite', 403);
+  }
+  if (new Date(invite.expires_at).getTime() < Date.now()) {
+    throw new DomainError('validation', 'This invite has expired. Ask the reseller to send a new one.');
+  }
+
+  const { data: reseller } = await admin
+    .from('resellers')
+    .select('id, user_id, company_name, status')
+    .eq('id', invite.reseller_id)
+    .maybeSingle();
+  if (!reseller || reseller.status !== 'active') {
+    throw new DomainError('reseller_inactive', 'Reseller account is not active', 403);
+  }
+  if (String(reseller.user_id) === opts.userId) {
+    throw new DomainError('validation', 'You cannot accept an invite onto your own reseller login');
+  }
+
+  if (invite.accepted_user_id && invite.accepted_user_id !== opts.userId) {
+    throw new DomainError('validation', 'This invite was already accepted by another account');
+  }
+
+  const { error: linkErr } = await admin.from('reseller_customers').upsert(
+    { reseller_id: invite.reseller_id, customer_user_id: opts.userId },
+    { onConflict: 'reseller_id,customer_user_id' }
+  );
+  if (linkErr) throw new DomainError('validation', 'Could not link the invited customer');
+
+  if (!invite.accepted_user_id) {
+    const { error: acceptErr } = await admin
+      .from('reseller_invites')
+      .update({ accepted_user_id: opts.userId })
+      .eq('id', invite.id)
+      .is('accepted_user_id', null);
+    if (acceptErr) throw new DomainError('validation', 'Could not mark the invite accepted');
+  }
+
+  const { dispatchResellerWebhook } = await import('./webhooks');
+  void dispatchResellerWebhook(admin, {
+    resellerId: invite.reseller_id,
+    event: 'customer.linked',
+    data: { customer_user_id: opts.userId, email },
+  }).catch(() => {});
+
+  return {
+    customer_user_id: opts.userId,
+    reseller_id: invite.reseller_id,
+    company_name: String(reseller.company_name || 'Reseller'),
+  };
+}
+
+export async function revokeInvite(
+  admin: SupabaseClient,
+  opts: { resellerId: string; inviteId: string }
+): Promise<void> {
+  const inviteId = String(opts.inviteId || '').trim();
+  if (!/^[0-9a-f-]{36}$/i.test(inviteId)) {
+    throw new DomainError('validation', 'A valid invite id is required');
+  }
+  const { error } = await admin
+    .from('reseller_invites')
+    .delete()
+    .eq('id', inviteId)
+    .eq('reseller_id', opts.resellerId)
+    .is('accepted_user_id', null);
+  if (error) throw new DomainError('validation', 'Could not revoke that invite');
 }
 
 export async function getConsoleSnapshot(

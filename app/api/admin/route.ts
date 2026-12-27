@@ -1025,7 +1025,13 @@ export async function POST(request: Request) {
         }
         patch.margin_percent = marginPercent;
       }
-      if (payload.credit_limit_paise != null || payload.creditLimitPaise != null) {
+      if (payload.credit_limit_inr != null || payload.creditLimitInr != null) {
+        const creditInr = Number(payload.credit_limit_inr ?? payload.creditLimitInr);
+        if (!Number.isFinite(creditInr) || creditInr < 0) {
+          return NextResponse.json({ error: 'credit_limit_inr must be a non-negative number' }, { status: 400 });
+        }
+        patch.credit_limit_paise = Math.round(creditInr * 100);
+      } else if (payload.credit_limit_paise != null || payload.creditLimitPaise != null) {
         const credit = Number(payload.credit_limit_paise ?? payload.creditLimitPaise);
         if (!Number.isInteger(credit) || credit < 0) {
           return NextResponse.json({ error: 'credit_limit_paise must be a non-negative integer' }, { status: 400 });
@@ -1258,24 +1264,49 @@ export async function POST(request: Request) {
       if (loadErr || !reseller) {
         return NextResponse.json({ error: 'Reseller not found' }, { status: 404 });
       }
-      const [{ data: links }, { data: orders }, { data: payouts }] = await Promise.all([
-        supabaseAdmin
-          .from('reseller_customers')
-          .select('id, customer_user_id, created_at')
-          .eq('reseller_id', id),
-        supabaseAdmin
-          .from('hosting_orders')
-          .select('id, user_id, plan_name, status, total, created_at')
-          .eq('reseller_id', id)
-          .order('created_at', { ascending: false })
-          .limit(40),
-        supabaseAdmin
-          .from('reseller_payouts')
-          .select('id, amount_paise, gross_paise, tds_paise, gst_paise, net_paid_paise, bank_utr, status, note, created_at')
-          .eq('reseller_id', id)
-          .order('created_at', { ascending: false })
-          .limit(20),
-      ]);
+      const [{ data: links }, { data: orders }, { data: payouts }, { data: services }, { data: invites }, { data: ledger }, { data: keys }] =
+        await Promise.all([
+          supabaseAdmin
+            .from('reseller_customers')
+            .select('id, customer_user_id, created_at')
+            .eq('reseller_id', id),
+          supabaseAdmin
+            .from('hosting_orders')
+            .select('id, user_id, plan_name, status, total, created_at')
+            .eq('reseller_id', id)
+            .order('created_at', { ascending: false })
+            .limit(40),
+          supabaseAdmin
+            .from('reseller_payouts')
+            .select('id, amount_paise, gross_paise, tds_paise, gst_paise, net_paid_paise, bank_utr, status, note, created_at')
+            .eq('reseller_id', id)
+            .order('created_at', { ascending: false })
+            .limit(20),
+          supabaseAdmin
+            .from('hosting_services')
+            .select('id, user_id, order_id, plan_name, status, hostname, domain, location, renewal_date, created_at')
+            .eq('reseller_id', id)
+            .order('created_at', { ascending: false })
+            .limit(40),
+          supabaseAdmin
+            .from('reseller_invites')
+            .select('id, email, expires_at, accepted_user_id, created_at')
+            .eq('reseller_id', id)
+            .order('created_at', { ascending: false })
+            .limit(20),
+          supabaseAdmin
+            .from('reseller_ledger_entries')
+            .select('id, account_type, entry_type, amount_paise, reference_type, reference_id, created_at')
+            .eq('reseller_id', id)
+            .order('created_at', { ascending: false })
+            .limit(30),
+          supabaseAdmin
+            .from('api_keys')
+            .select('id, name, key_prefix, key_kind, is_active, created_at')
+            .eq('reseller_id', id)
+            .order('created_at', { ascending: false })
+            .limit(20),
+        ]);
       const customerIds = (links || []).map((l: { customer_user_id: string }) => String(l.customer_user_id));
       const emailById = new Map<string, string>();
       if (customerIds.length) {
@@ -1295,6 +1326,29 @@ export async function POST(request: Request) {
           /* emails optional */
         }
       }
+      let license: Record<string, unknown> | null = null;
+      try {
+        const { getLicenseForHolder } = await import('@/lib/licensing/store');
+        const { evaluateLicense } = await import('@/lib/licensing/evaluate');
+        const loaded = await getLicenseForHolder(supabaseAdmin, {
+          productId: 'reseller_panel',
+          holderType: 'reseller',
+          holderId: id,
+        });
+        if (loaded.tableReady) {
+          const evaluation = evaluateLicense(loaded.license);
+          license = {
+            allowed: evaluation.allowed,
+            status: evaluation.status,
+            reason: evaluation.reason,
+            expires_at: evaluation.expiresAt,
+            tier: evaluation.tier,
+          };
+        }
+      } catch {
+        license = null;
+      }
+      const slug = typeof reseller.storefront_slug === 'string' ? reseller.storefront_slug : null;
       return NextResponse.json({
         reseller,
         customers: (links || []).map((l: { id: string; customer_user_id: string; created_at: string }) => ({
@@ -1303,6 +1357,15 @@ export async function POST(request: Request) {
         })),
         orders: orders || [],
         payouts: payouts || [],
+        services: services || [],
+        invites: invites || [],
+        ledger: ledger || [],
+        keys: keys || [],
+        license,
+        storefront: {
+          slug,
+          href: slug ? `/r/${slug}/` : null,
+        },
       });
     }
 

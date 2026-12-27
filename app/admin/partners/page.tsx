@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { adminFetch } from '../components/admin-fetch';
 import { canStaffAuthorize } from '@/lib/modules/partner-apply/states';
 import { partnerTaxIdentityLabel } from '@/lib/modules/partner-apply/tax-labels';
@@ -20,13 +21,27 @@ type ResellerRow = {
   credit_limit_paise?: number;
   credit_used_paise?: number;
   settlement_mode?: string;
+  storefront_slug?: string | null;
+  brand_tagline?: string | null;
+  brand_support_email?: string | null;
 };
 
 type ResellerDetail = {
-  reseller: ResellerRow & { user_id?: string };
+  reseller: ResellerRow & {
+    user_id?: string;
+    brand_logo_url?: string | null;
+    brand_primary_color?: string | null;
+    brand_website_url?: string | null;
+  };
   customers: Array<{ id: string; customer_user_id: string; email?: string | null; created_at: string }>;
   orders: Array<{ id: string; plan_name?: string | null; status?: string; total?: number; created_at: string }>;
   payouts: Array<{ id: string; gross_paise?: number; net_paid_paise?: number; bank_utr?: string | null; created_at: string }>;
+  services?: Array<{ id: string; plan_name?: string | null; status?: string; hostname?: string | null; location?: string | null }>;
+  invites?: Array<{ id: string; email: string; expires_at: string; accepted_user_id?: string | null }>;
+  ledger?: Array<{ id: string; account_type?: string; entry_type?: string; amount_paise?: number; created_at: string }>;
+  keys?: Array<{ id: string; name?: string; key_prefix?: string; is_active?: boolean }>;
+  license?: { allowed?: boolean; status?: string; reason?: string; expires_at?: string | null; tier?: string } | null;
+  storefront?: { slug?: string | null; href?: string | null };
 };
 
 function inr(paise: number | undefined) {
@@ -42,9 +57,10 @@ export default function AdminPartnersPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [accountFilter, setAccountFilter] = useState('all');
   const [detail, setDetail] = useState<ResellerDetail | null>(null);
   const [authorize, setAuthorize] = useState({ id: '', margin: '20', creditInr: '10000' });
-  const [edit, setEdit] = useState({ id: '', margin: '', creditPaise: '', status: 'active', settlement: 'commission_payout' });
+  const [edit, setEdit] = useState({ id: '', margin: '', creditInr: '', status: 'active', settlement: 'commission_payout' });
   const [payout, setPayout] = useState({
     resellerId: '',
     grossInr: '',
@@ -88,10 +104,11 @@ export default function AdminPartnersPage() {
   const filteredResellers = useMemo(() => {
     const q = query.trim().toLowerCase();
     return resellers.filter((row) => {
-      const hay = `${row.company_name || ''} ${row.contact_email || ''} ${row.status || ''} ${row.id}`.toLowerCase();
+      if (accountFilter !== 'all' && String(row.status || '') !== accountFilter) return false;
+      const hay = `${row.company_name || ''} ${row.contact_email || ''} ${row.status || ''} ${row.id} ${row.storefront_slug || ''}`.toLowerCase();
       return !q || hay.includes(q);
     });
-  }, [query, resellers]);
+  }, [query, resellers, accountFilter]);
 
   const pending = filteredApps.filter((r) => r.status === 'pending' || r.status === 'review');
   const approved = filteredApps.filter((r) => r.status === 'approved');
@@ -153,7 +170,7 @@ export default function AdminPartnersPage() {
     const res = await adminFetch('update-reseller', {
       id: edit.id,
       margin_percent: Number(edit.margin),
-      credit_limit_paise: Number(edit.creditPaise),
+      credit_limit_inr: Number(edit.creditInr),
       status: edit.status,
       settlement_mode: edit.settlement,
     });
@@ -230,6 +247,16 @@ export default function AdminPartnersPage() {
           <option value="authorized">Authorized</option>
           <option value="rejected">Rejected</option>
         </select>
+        <select
+          value={accountFilter}
+          onChange={(e) => setAccountFilter(e.target.value)}
+          className="rounded border border-border bg-background px-3 py-2 text-sm"
+        >
+          <option value="all">All reseller accounts</option>
+          <option value="active">Active</option>
+          <option value="suspended">Suspended</option>
+          <option value="pending">Pending</option>
+        </select>
       </div>
 
       <textarea
@@ -280,10 +307,11 @@ export default function AdminPartnersPage() {
                           setEdit({
                             id: r.id,
                             margin: String(r.margin_percent ?? 0),
-                            creditPaise: String(r.credit_limit_paise ?? 0),
+                            creditInr: String(((Number(r.credit_limit_paise) || 0) / 100).toFixed(2)),
                             status: String(r.status || 'active'),
                             settlement: String(r.settlement_mode || 'commission_payout'),
                           });
+                          setPayout((prev) => ({ ...prev, resellerId: r.id }));
                           void openDetail(r.id);
                         }}
                       >
@@ -324,10 +352,10 @@ export default function AdminPartnersPage() {
               />
             </label>
             <label className="text-xs space-y-1">
-              Credit limit (paise)
+              Credit limit (₹)
               <input
-                value={edit.creditPaise}
-                onChange={(e) => setEdit({ ...edit, creditPaise: e.target.value })}
+                value={edit.creditInr}
+                onChange={(e) => setEdit({ ...edit, creditInr: e.target.value })}
                 className="w-full rounded border border-border bg-background px-2 py-1.5"
               />
             </label>
@@ -358,6 +386,35 @@ export default function AdminPartnersPage() {
               Save commercial settings
             </button>
           </form>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+            <p>
+              Settlement {detail.reseller.settlement_mode || 'commission_payout'} · margin {detail.reseller.margin_percent ?? '—'}%
+            </p>
+            <p>
+              Credit {inr(detail.reseller.credit_used_paise)} used / {inr(detail.reseller.credit_limit_paise)} limit
+            </p>
+            <p>
+              License {detail.license ? `${detail.license.status}${detail.license.allowed ? '' : ' · blocked'}` : 'not loaded'}
+              {detail.license?.tier ? ` · ${detail.license.tier}` : ''}
+            </p>
+            <p>
+              {detail.storefront?.href ? (
+                <Link href={detail.storefront.href} className="text-signal underline">
+                  Open storefront {detail.storefront.href}
+                </Link>
+              ) : (
+                'Storefront slug not assigned'
+              )}
+            </p>
+            <p className="sm:col-span-2">
+              Brand {detail.reseller.brand_tagline || 'no tagline'}
+              {detail.reseller.brand_support_email ? ` · ${detail.reseller.brand_support_email}` : ''}
+            </p>
+            <p>
+              Tax {detail.reseller.gst_number || detail.reseller.tax_id || 'missing'} · {detail.reseller.jurisdiction || 'IN'}
+            </p>
+            <p>Payable {inr(detail.reseller.commission_payable_paise)}</p>
+          </div>
           <div className="grid gap-4 md:grid-cols-3 text-sm">
             <div>
               <h3 className="text-xs font-semibold mb-2">Customers ({detail.customers.length})</h3>
@@ -388,6 +445,45 @@ export default function AdminPartnersPage() {
                   </li>
                 ))}
                 {!detail.payouts.length && <li>No payouts recorded.</li>}
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-xs font-semibold mb-2">Services ({(detail.services || []).length})</h3>
+              <ul className="space-y-1 text-xs text-muted-foreground">
+                {(detail.services || []).map((s) => (
+                  <li key={s.id}>
+                    {s.plan_name || 'Service'} · {s.status} · {s.hostname || s.location || 'no hostname'}
+                  </li>
+                ))}
+                {!(detail.services || []).length && <li>No attributed services.</li>}
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-xs font-semibold mb-2">Invites ({(detail.invites || []).length})</h3>
+              <ul className="space-y-1 text-xs text-muted-foreground">
+                {(detail.invites || []).map((i) => (
+                  <li key={i.id}>
+                    {i.email} · {i.accepted_user_id ? 'accepted' : 'open'} · expires{' '}
+                    {new Date(i.expires_at).toLocaleDateString('en-IN')}
+                  </li>
+                ))}
+                {!(detail.invites || []).length && <li>No invites.</li>}
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-xs font-semibold mb-2">Ledger / keys</h3>
+              <ul className="space-y-1 text-xs text-muted-foreground">
+                {(detail.ledger || []).slice(0, 8).map((e) => (
+                  <li key={e.id}>
+                    {e.account_type}/{e.entry_type} · {inr(e.amount_paise)}
+                  </li>
+                ))}
+                {(detail.keys || []).map((k) => (
+                  <li key={k.id}>
+                    Key {k.name || k.key_prefix} · {k.is_active ? 'active' : 'revoked'}
+                  </li>
+                ))}
+                {!(detail.ledger || []).length && !(detail.keys || []).length && <li>No ledger rows or keys.</li>}
               </ul>
             </div>
           </div>

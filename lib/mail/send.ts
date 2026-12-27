@@ -34,7 +34,7 @@ function relatedType(event: MailEventId): string {
   if (event === 'onion_request_update') return 'onion'
   if (event === 'invoice_issued') return 'invoice'
   if (event === 'offer_notice') return 'offer'
-  if (event === 'deal_room_invite' || event === 'org_invite') return 'invite'
+  if (event === 'deal_room_invite' || event === 'org_invite' || event === 'reseller_invite') return 'invite'
   if (event === 'staff_notice') return 'staff'
   return 'order'
 }

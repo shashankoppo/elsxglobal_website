@@ -2,15 +2,19 @@ import { NextResponse } from 'next/server';
 import { createServiceClient, createUserScopedClient } from '@/lib/supabase/server';
 import { DomainError, problemFromDomainError } from '@/lib/modules/errors';
 import {
+  acceptInvite,
   assertActiveReseller,
   createInvite,
   getConsoleSnapshot,
   getResellerByUserId,
   ledgerToCsv,
   linkCustomerByEmail,
+  previewInvite,
   recordStaffPayout,
+  revokeInvite,
   unlinkCustomer,
 } from '@/lib/modules/reseller/service';
+import { emitResellerInviteMail, resellerInvitePath } from '@/lib/modules/reseller/invite-mail';
 import { mintResellerKey, revokeResellerKey, type ResellerKeyKind } from '@/lib/modules/reseller/keys';
 import { presentResellerCommerce } from '@/lib/modules/reseller/tax-presentation';
 import {
@@ -163,8 +167,37 @@ export async function POST(request: Request) {
 
     const ctx = await ownReseller();
     if ('error' in ctx && ctx.error) return ctx.error;
-    const reseller = await assertActiveReseller(ctx.reseller);
     const action = String(body?.action || 'link_customer');
+
+    if (action === 'preview_invite' || action === 'accept_invite') {
+      return withIdempotency(
+        request,
+        ctx.admin,
+        `reseller-invite:${ctx.user.id}:${action}`,
+        body,
+        async () => {
+          if (action === 'preview_invite') {
+            const preview = await previewInvite(ctx.admin, String(body.token || ''));
+            return { status: 200, body: { ok: true, ...preview } };
+          }
+          const accepted = await acceptInvite(ctx.admin, {
+            token: String(body.token || ''),
+            userId: ctx.user.id,
+            userEmail: String(ctx.user.email || ''),
+          });
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              ...accepted,
+              message: 'Invite accepted. You are linked to this reseller. Pay orders from Billing.',
+            },
+          };
+        }
+      );
+    }
+
+    const reseller = await assertActiveReseller(ctx.reseller);
 
     return withIdempotency(
       request,
@@ -185,6 +218,12 @@ export async function POST(request: Request) {
             resellerId: reseller.id,
             email: String(body.email || ''),
           });
+          const mail = await emitResellerInviteMail({
+            to: String(body.email || '').trim().toLowerCase(),
+            token: invite.token,
+            companyName: reseller.company_name,
+            expiresAt: invite.expiresAt,
+          });
           return {
             status: 200,
             body: {
@@ -192,8 +231,21 @@ export async function POST(request: Request) {
               inviteId: invite.inviteId,
               expiresAt: invite.expiresAt,
               token: invite.token,
+              acceptPath: resellerInvitePath(invite.token),
+              mailed: mail.mailed,
+              message: mail.mailed
+                ? 'Invite emailed. Copy the accept link if the customer does not see the mail.'
+                : 'Invite created. Mail was not delivered — share the accept link securely.',
             },
           };
+        }
+
+        if (body?.action === 'revoke_invite') {
+          await revokeInvite(ctx.admin, {
+            resellerId: reseller.id,
+            inviteId: String(body.inviteId || body.invite_id || ''),
+          });
+          return { status: 200, body: { ok: true } };
         }
 
         if (body?.action === 'mint_key') {
@@ -264,7 +316,11 @@ export async function POST(request: Request) {
                 result.paymentPath === 'wholesale_credit'
                   ? 'Credit drawn and order claimed for fulfillment.'
                   : 'Order created as pending_payment. Customer completes Razorpay checkout; commission accrues after atomic claim.',
-              checkoutHint: '/vaulthost/checkout',
+              checkoutHint:
+                result.paymentPath === 'wholesale_credit'
+                  ? '/portal/service/'
+                  : `/portal/billing/`,
+              customerPayPath: '/portal/billing/',
             },
           };
         }

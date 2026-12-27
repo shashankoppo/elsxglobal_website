@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'fs';
+import path from 'path';
 import {
   RESELLER_CONSOLE_NAV,
   RESELLER_CONSOLE_TABS,
@@ -60,6 +62,15 @@ describe('reseller office information architecture', () => {
     expect(isResellerConsoleTab('fleet')).toBe(false);
     expect(resellerOfficeHref('overview')).toBe('/reseller/');
     expect(resellerOfficeHref('keys')).toBe('/reseller/?tab=keys');
+  });
+
+  it('ships a customer invite accept page', () => {
+    const src = fs.readFileSync(
+      path.resolve(__dirname, '../../app/(portal)/portal/reseller-invite/page.tsx'),
+      'utf8'
+    );
+    expect(src).toMatch(/accept_invite/);
+    expect(src).toMatch(/preview_invite/);
   });
 });
 

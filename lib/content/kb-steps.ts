@@ -76,10 +76,10 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     slug: 'reseller-order-create-api',
     problem: 'Reseller keys must create real orders, not intent stamps.',
     steps: [
-      'Link the customer first (link_customer or invite acceptance → reseller_customers).',
+      'Link the customer first (link_customer or invite acceptance at /portal/reseller-invite/ → reseller_customers).',
       'POST /api/v1/reseller with Idempotency-Key, action order_create, plan_id, billing_cycle, customer_user_id or customer_email.',
       'Response includes order_id and amount_paise; order is pending_payment with reseller_id stamped.',
-      'Spend caps update only after successful insert. Customer pays via Razorpay; fulfillment uses claim_order_for_fulfillment.',
+      'Spend caps update only after successful insert. Customer pays the existing order from portal Billing via Razorpay; fulfillment uses claim_order_for_fulfillment.',
     ],
   },
   {
@@ -124,8 +124,8 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
     steps: [
       'Sign in at /portal with the reseller login that a master admin authorized under Admin → Billing → Resellers.',
       'Open Portal → Reseller console. Overview shows commission payable (what ELSxGlobal owes you) and credit used / limit (what you owe for credit-funded orders) as two separate numbers.',
-      'Under Customers, link an existing portal email or create an invite. Invites return a one-time token to share securely.',
-      'Orders and Services list the subtree stamped with your reseller_id after paid claims. Catalog prices come from the plan registry — do not undercut hyperscalers in marketing.',
+      'Under Customers, link an existing portal email or create an invite. The invite is emailed when mail is configured, and the office shows a one-time accept link at /portal/reseller-invite/. The customer must sign in with the invited email.',
+      'Orders and Services list the subtree stamped with your reseller_id after paid claims. Pending orders are paid by the customer from portal Billing — do not start a second catalog checkout. Catalog prices come from the plan registry — do not undercut hyperscalers in marketing.',
       'Brand kit tab: save logo / color / support email so linked customers see your chrome in the portal (see reseller-brand-portal-chrome). Custom domain / MoR is still separate.',
       'Ledger exports CSV. Payouts show gross, TDS, GST, net, and UTR when staff recorded them. Bank transfer is not automatic.',
       'Docs tab links to API keys, GST/TDS, OpenAPI, and the connector catalog. White-label custom domains still need a written MoR addendum.',

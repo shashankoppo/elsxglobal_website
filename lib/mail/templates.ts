@@ -249,6 +249,18 @@ export function renderMail(
       )
       return { subject, html, text }
     }
+    case 'reseller_invite': {
+      const subject = payload.subject || 'You were invited to a VaultHost reseller'
+      const href = payload.href || `${siteUrl()}/portal/reseller-invite/`
+      const text = `${subject}\n\n${payload.message || 'Sign in with the invited email and accept the invite.'}\n${href}`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Reseller customer invite</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;white-space:pre-wrap;">${escapeHtml(payload.message || 'Sign in with the invited email and accept the invite. Checkout stays on VaultHost.')}</p>
+         ${cta(href, 'Accept invite')}`
+      )
+      return { subject, html, text }
+    }
     case 'onion_request_update': {
       const desk = payload.href
         ? `${siteUrl()}${payload.href.startsWith('/') ? payload.href : `/${payload.href}`}`

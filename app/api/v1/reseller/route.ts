@@ -184,7 +184,23 @@ export async function POST(req: NextRequest) {
     if (action === 'invite') {
       assertApiKeyScope(auth.scopes, 'reseller.customer.invite');
       const invite = await createInvite(admin, { resellerId: reseller.id, email: String(body.email || '') });
-      responseBody = { success: true, data: { inviteId: invite.inviteId, expiresAt: invite.expiresAt, token: invite.token } };
+      const { emitResellerInviteMail, resellerInvitePath } = await import('@/lib/modules/reseller/invite-mail');
+      const mail = await emitResellerInviteMail({
+        to: String(body.email || '').trim().toLowerCase(),
+        token: invite.token,
+        companyName: reseller.company_name,
+        expiresAt: invite.expiresAt,
+      });
+      responseBody = {
+        success: true,
+        data: {
+          inviteId: invite.inviteId,
+          expiresAt: invite.expiresAt,
+          token: invite.token,
+          acceptPath: resellerInvitePath(invite.token),
+          mailed: mail.mailed,
+        },
+      };
     } else if (action === 'link_customer') {
       assertApiKeyScope(auth.scopes, 'reseller.customer.invite');
       const linked = await linkCustomerByEmail(admin, {

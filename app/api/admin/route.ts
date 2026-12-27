@@ -1724,6 +1724,69 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (action === 'staff-session') {
+      const { permissionsForRole } = await import('@/lib/billing/adminPrivilege');
+      return NextResponse.json({
+        email: user.email || null,
+        role: staffRole,
+        permissions: [...permissionsForRole(staffRole)],
+      });
+    }
+
+    if (action === 'preview-mail-template') {
+      const event = String(payload.event || payload.template || '');
+      const { MAIL_EVENTS } = await import('@/lib/mail/events');
+      if (!(event in MAIL_EVENTS)) {
+        return NextResponse.json({ error: 'Unknown mail template' }, { status: 400 });
+      }
+      const { renderMail } = await import('@/lib/mail/templates');
+      const rendered = renderMail(event as keyof typeof MAIL_EVENTS, {
+        to: 'preview@example.com',
+        orderId: 'ORD-PREVIEW',
+        invoiceId: 'INV-PREVIEW',
+        serviceId: 'SVC-PREVIEW',
+        ticketId: 'TKT-PREVIEW',
+        planName: 'VaultHost plan',
+        subject: String(payload.subject || 'Preview subject'),
+        name: 'Preview customer',
+        email: 'preview@example.com',
+        message: String(payload.message || 'This is a preview of the operational message body.'),
+        hostname: 'server.example',
+        href: '/portal/',
+        daysLeft: 7,
+      });
+      return NextResponse.json({ ok: true, event, ...rendered });
+    }
+
+    if (action === 'send-staff-mail') {
+      const { emitStaffNotice } = await import('@/lib/mail');
+      const result = await emitStaffNotice({
+        to: String(payload.to || ''),
+        subject: String(payload.subject || ''),
+        message: String(payload.message || ''),
+      });
+      await logActivity('mail_staff_send', `Staff mail to ${String(payload.to || '')}`, {
+        sent: result.sent,
+        outboxId: result.outboxId || null,
+      });
+      if (!result.sent) {
+        return NextResponse.json(
+          { error: result.error || 'Staff mail was not sent. Check SMTP, suppression, and the outbox.', ...result },
+          { status: 400 }
+        );
+      }
+      return NextResponse.json({ ok: true, ...result });
+    }
+
+    if (action === 'unsuppress-mail-recipient') {
+      const email = String(payload.email || '').trim().toLowerCase();
+      if (!email.includes('@')) return NextResponse.json({ error: 'email required' }, { status: 400 });
+      const { error } = await supabaseAdmin.from('mail_suppressions').delete().eq('email', email);
+      if (error) return NextResponse.json({ error: 'Could not lift suppression' }, { status: 400 });
+      await logActivity('mail_unsuppress', `Lifted suppression for ${email}`, { email });
+      return NextResponse.json({ ok: true });
+    }
+
     if (action === 'credit-referral-reward') {
       const { creditReferralReward } = await import('@/lib/growth/referrals');
       const rewardId = String(payload.rewardId || payload.reward_id || '');

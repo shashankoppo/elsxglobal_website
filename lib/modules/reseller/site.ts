@@ -42,21 +42,33 @@ export function defaultResellerSiteConfig(opts: {
     published: true,
     template: 'console',
     heroHeadline: opts.companyName,
-    heroBody: opts.tagline || 'Managed hosting with INR checkout and local engineering support.',
+    heroBody:
+      opts.tagline ||
+      'Managed hosting with INR checkout, a customer portal, and local engineering support.',
     ctaLabel: 'View plans',
     showCatalog: true,
     showSupport: true,
     hidePlatformBrand: false,
     nav: [
       { label: 'Plans', href: '#plans' },
+      { label: 'How it works', href: '#how' },
       { label: 'Support', href: '#support' },
     ],
     featureCards: [
-      { title: 'INR billing', body: 'Plans list registry prices. Tax follows the buyer billing country at checkout.' },
-      { title: 'Portal access', body: 'Customers sign in to the portal after the account is created.' },
-      { title: 'Human support', body: 'Support contacts on this site are the ones you publish in the brand kit.' },
+      {
+        title: 'INR checkout',
+        body: 'Pay in rupees. Tax follows the buyer billing country entered at checkout.',
+      },
+      {
+        title: 'Customer portal',
+        body: 'After the account is created, customers sign in to manage services and invoices.',
+      },
+      {
+        title: 'Named support',
+        body: 'The email and phone on this site are the support contacts for this office.',
+      },
     ],
-    footerNote: 'Checkout and invoices stay on VaultHost. This site is the partner catalog.',
+    footerNote: 'Checkout and invoices stay on VaultHost. This site is the public catalog for this office.',
   };
 }
 
@@ -85,30 +97,60 @@ export function normalizeResellerSiteConfig(
     : defaults.template;
   const navRaw = Array.isArray(src.nav) ? src.nav : defaults.nav;
   const cardsRaw = Array.isArray(src.featureCards) ? src.featureCards : defaults.featureCards;
+  const legacyBodies = new Set([
+    'Plans list registry prices. Tax follows the buyer billing country at checkout.',
+    'Customers sign in to the portal after the account is created.',
+    'Support contacts on this site are the ones you publish in the brand kit.',
+  ]);
+  const featureCards = cardsRaw.slice(0, 6).map((item, index) => {
+    const row = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+    const body = clip(row.body, 180) || '';
+    if (legacyBodies.has(body) && defaults.featureCards[index]) {
+      return defaults.featureCards[index];
+    }
+    return {
+      title: clip(row.title, 48) || 'Capability',
+      body,
+    };
+  });
+  const heroBodyRaw = clip(src.heroBody, 280);
+  const heroBody =
+    !heroBodyRaw || heroBodyRaw === 'Managed hosting with INR checkout and local engineering support.'
+      ? defaults.heroBody
+      : heroBodyRaw;
+  const nav =
+    Array.isArray(src.nav) && src.nav.length
+      ? navRaw
+          .slice(0, 6)
+          .map((item) => {
+            const row = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+            return { label: clip(row.label, 24) || 'Link', href: safeHref(row.href) };
+          })
+          .filter((item) => item.label)
+      : defaults.nav;
+  const legacyNav =
+    nav.length === 2 &&
+    nav[0]?.label === 'Plans' &&
+    nav[0]?.href === '#plans' &&
+    nav[1]?.label === 'Support' &&
+    nav[1]?.href === '#support'
+      ? defaults.nav
+      : nav;
   return {
     published: src.published !== false,
     template,
     heroHeadline: clip(src.heroHeadline, 80) || defaults.heroHeadline,
-    heroBody: clip(src.heroBody, 280) || defaults.heroBody,
+    heroBody,
     ctaLabel: clip(src.ctaLabel, 32) || defaults.ctaLabel,
     showCatalog: src.showCatalog !== false,
     showSupport: src.showSupport !== false,
     hidePlatformBrand: src.hidePlatformBrand === true,
-    nav: navRaw
-      .slice(0, 6)
-      .map((item) => {
-        const row = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
-        return { label: clip(row.label, 24) || 'Link', href: safeHref(row.href) };
-      })
-      .filter((item) => item.label),
-    featureCards: cardsRaw.slice(0, 6).map((item) => {
-      const row = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
-      return {
-        title: clip(row.title, 48) || 'Capability',
-        body: clip(row.body, 180) || '',
-      };
-    }),
-    footerNote: clip(src.footerNote, 200) || defaults.footerNote,
+    nav: legacyNav.length ? legacyNav : defaults.nav,
+    featureCards: featureCards.length ? featureCards : defaults.featureCards,
+    footerNote:
+      clip(src.footerNote, 200) === 'Checkout and invoices stay on VaultHost. This site is the partner catalog.'
+        ? defaults.footerNote
+        : clip(src.footerNote, 200) || defaults.footerNote,
   };
 }
 

@@ -14,6 +14,7 @@ import type {
 } from './storefront-types';
 import { STOREFRONT_VAULTHOST_CHECKOUT } from './storefront-types';
 import { defaultResellerSiteConfig, normalizeResellerSiteConfig } from './site';
+import { isStorefrontCustomerCategory, storefrontFamilyRank } from './storefront-present';
 
 export type {
   PublicStorefront,
@@ -82,6 +83,13 @@ export function storefrontCheckoutHref(planId: string, slug: string): string {
 export function publicCatalogForStorefront(slug: string): PublicStorefrontPlan[] {
   return getActivePlans()
     .filter((p) => (p.price_monthly_paise ?? 0) > 0 || (p.price_annual_paise ?? 0) > 0)
+    .filter((p) => isStorefrontCustomerCategory(p.category))
+    .slice()
+    .sort((a, b) => {
+      const family = storefrontFamilyRank(a.category) - storefrontFamilyRank(b.category);
+      if (family !== 0) return family;
+      return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+    })
     .map((p) => ({
       id: p.id,
       name: p.name,
@@ -89,9 +97,10 @@ export function publicCatalogForStorefront(slug: string): PublicStorefrontPlan[]
       price_monthly_paise: p.price_monthly_paise,
       price_annual_paise: p.price_annual_paise ?? null,
       short_description: p.short_description || '',
-      features: (p.features || []).slice(0, 4),
+      features: (p.features || []).slice(0, 6),
       maturity: p.maturity || 'ga',
       checkout_href: storefrontCheckoutHref(p.id, slug),
+      is_popular: Boolean(p.is_popular),
     }));
 }
 

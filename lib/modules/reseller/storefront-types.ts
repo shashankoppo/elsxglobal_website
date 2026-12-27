@@ -21,6 +21,7 @@ export type PublicStorefrontPlan = {
   features: string[];
   maturity: string;
   checkout_href: string;
+  is_popular?: boolean;
 };
 
 export type PublicStorefront = {

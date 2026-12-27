@@ -63,6 +63,7 @@ describe('partner/reseller tax and settlement honesty', () => {
       'lib/modules/reseller/catalog.ts',
       'components/reseller/ResellerConsole.tsx',
       'components/reseller/ResellerStorefrontDesk.tsx',
+      'components/reseller/ResellerStorefrontCatalog.tsx',
       'app/(marketing)/partners/page.tsx',
       'app/(vaulthost)/vaulthost/reseller/page.tsx',
       'app/(marketing)/docs/partner/page.tsx',
@@ -79,8 +80,9 @@ describe('partner/reseller tax and settlement honesty', () => {
     expect(read('components/reseller/ResellerConsole.tsx')).toMatch(/presentResellerBuyerTax/);
     expect(read('components/reseller/ResellerConsole.tsx')).not.toMatch(/from 'next\/headers'/);
     expect(read('components/reseller/ResellerConsole.tsx')).not.toMatch(/lib\/supabase\/server/);
-    expect(read('components/reseller/ResellerStorefrontDesk.tsx')).toMatch(/registry list prices in INR/);
+    expect(read('components/reseller/ResellerStorefrontCatalog.tsx')).toMatch(/registry list prices in INR/);
     expect(read('components/reseller/ResellerStorefrontDesk.tsx')).toMatch(/Checkout stays on VaultHost/);
+    expect(read('components/reseller/ResellerStorefrontCatalog.tsx')).toMatch(/Checkout stays on VaultHost/);
     expect(read('lib/modules/reseller/order-tax.ts')).toMatch(/presentCheckoutTax/);
   });
 });

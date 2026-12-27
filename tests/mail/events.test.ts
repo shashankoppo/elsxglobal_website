@@ -15,6 +15,7 @@ describe('mail catalog', () => {
         'ticket_replied',
         'onion_request_update',
         'contact_lead',
+        'staff_notice',
       ])
     )
   })
@@ -36,6 +37,18 @@ describe('mail catalog', () => {
     })
     expect(withoutIp.text).toContain('not included')
     expect(withoutIp.html).toContain('lab.elsxglobal.com/guacamole')
+  })
+
+  it('escapes staff notice HTML and keeps the branded layout', () => {
+    const rendered = renderMail('staff_notice', {
+      to: 'buyer@example.com',
+      subject: 'Account follow-up',
+      message: 'Hello <script>alert(1)</script>',
+    })
+    expect(rendered.subject).toBe('Account follow-up')
+    expect(rendered.html).toContain('Hello &lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(rendered.html).not.toContain('<script>alert(1)</script>')
+    expect(rendered.html).toContain('Open support')
   })
 })
 

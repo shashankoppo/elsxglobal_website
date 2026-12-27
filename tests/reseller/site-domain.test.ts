@@ -20,6 +20,26 @@ describe('reseller website config', () => {
     expect(site.hidePlatformBrand).toBe(true);
     expect(site.published).toBe(true);
   });
+
+  it('upgrades leftover starter copy on unpublished defaults', () => {
+    const defaults = defaultResellerSiteConfig({ companyName: 'Acme Hosting', tagline: null });
+    const site = normalizeResellerSiteConfig(
+      {
+        heroBody: 'Managed hosting with INR checkout and local engineering support.',
+        nav: [
+          { label: 'Plans', href: '#plans' },
+          { label: 'Support', href: '#support' },
+        ],
+        featureCards: [
+          { title: 'INR billing', body: 'Plans list registry prices. Tax follows the buyer billing country at checkout.' },
+        ],
+      },
+      defaults
+    );
+    expect(site.heroBody).toBe(defaults.heroBody);
+    expect(site.nav.map((item) => item.href)).toEqual(['#plans', '#how', '#support']);
+    expect(site.featureCards[0].title).toBe('INR checkout');
+  });
 });
 
 describe('reseller custom domains', () => {

@@ -1,20 +1,10 @@
 import Link from 'next/link';
 import { CONTACT } from '@/lib/contact';
-import { formatInrFromPaise } from '@/lib/modules/reseller/tax-presentation';
-import type { PublicStorefrontLookup, PublicStorefrontPlan } from '@/lib/modules/reseller/storefront-types';
+import type { PublicStorefrontLookup } from '@/lib/modules/reseller/storefront-types';
 import { defaultResellerSiteConfig } from '@/lib/modules/reseller/site';
+import { accentInk } from '@/lib/modules/reseller/storefront-present';
 import { ResellerStorefrontCookie } from './ResellerStorefrontCookie';
-
-function groupCatalog(catalog: PublicStorefrontPlan[]): Array<{ category: string; plans: PublicStorefrontPlan[] }> {
-  const groups = new Map<string, PublicStorefrontPlan[]>();
-  for (const plan of catalog) {
-    const key = plan.category || 'catalog';
-    const list = groups.get(key) || [];
-    list.push(plan);
-    groups.set(key, list);
-  }
-  return Array.from(groups.entries()).map(([category, plans]) => ({ category, plans }));
-}
+import { ResellerStorefrontCatalog } from './ResellerStorefrontCatalog';
 
 function GatePanel({ lookup }: { lookup: PublicStorefrontLookup }) {
   const title =
@@ -35,16 +25,19 @@ function GatePanel({ lookup }: { lookup: PublicStorefrontLookup }) {
           : 'No reseller storefront uses this slug. Buying a plan on VaultHost does not create a public office.';
 
   return (
-    <div className="max-w-xl mx-auto p-8 space-y-3">
-      <h1 className="text-2xl font-semibold">{title}</h1>
-      <p className="text-sm text-muted-foreground">{body}</p>
-      <div className="flex flex-wrap gap-3 text-sm">
-        <Link href="/vaulthost/" className="text-signal">
-          VaultHost catalog
-        </Link>
-        <Link href="/vaulthost/reseller/" className="text-signal">
-          Reseller office
-        </Link>
+    <div className="min-h-screen bg-[#070b12] text-slate-100">
+      <div className="mx-auto max-w-xl px-6 py-24 space-y-4">
+        <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500">Partner site</p>
+        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+        <p className="text-sm leading-relaxed text-slate-400">{body}</p>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <Link href="/vaulthost/" className="text-sky-300 hover:text-sky-200">
+            VaultHost catalog
+          </Link>
+          <Link href="/vaulthost/reseller/" className="text-sky-300 hover:text-sky-200">
+            Reseller office
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -58,161 +51,214 @@ export function ResellerStorefrontDesk({ lookup }: { lookup: PublicStorefrontLoo
   const data = lookup.storefront;
   if (!data) return <GatePanel lookup={{ ...lookup, gate: 'unknown', storefront: null }} />;
 
-  const accent = data.brand_primary_color || '#0ea5e9';
+  const accent = data.brand_primary_color || '#38bdf8';
+  const ink = accentInk(accent);
   const signup = `/portal/signup/?redirect=${encodeURIComponent(`/r/${data.slug}/`)}`;
-  const groups = groupCatalog(data.catalog);
   const site =
     data.site ||
     defaultResellerSiteConfig({
       companyName: data.company_name,
       tagline: data.brand_tagline,
     });
-  const studio = site.template === 'studio';
-  const minimal = site.template === 'minimal';
   const hideBrand = Boolean(data.hide_platform_brand);
+  const supportEmail = data.brand_support_email || CONTACT.email.support;
+  const year = new Date().getFullYear();
 
   return (
-    <div className={`min-h-screen bg-background text-foreground ${minimal ? 'tracking-tight' : ''}`}>
+    <div className="min-h-screen bg-[#070b12] text-slate-100">
       <ResellerStorefrontCookie slug={data.slug} />
-      <header className="border-b border-border">
-        <div className={`mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-3 ${studio ? 'max-w-6xl' : 'max-w-5xl'}`}>
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#070b12]/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+          <a href="#top" className="flex items-center gap-3">
             {data.brand_logo_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={data.brand_logo_url} alt="" className="h-9 w-9 rounded object-contain" />
+              <img src={data.brand_logo_url} alt="" className="h-10 w-10 rounded-xl object-contain bg-white/5" />
             ) : (
-              <div className="h-9 w-9 rounded" style={{ background: accent }} />
+              <div className="h-10 w-10 rounded-xl" style={{ background: accent }} />
             )}
             <div>
-              <p className="text-sm font-semibold leading-tight">{data.company_name}</p>
-              <p className="text-xs text-muted-foreground">{data.brand_tagline || 'Hosting catalog'}</p>
+              <p className="text-sm font-semibold leading-tight text-white">{data.company_name}</p>
+              <p className="text-xs text-slate-400">{data.brand_tagline || 'Managed hosting'}</p>
             </div>
-          </div>
-          <nav className="flex flex-wrap items-center gap-4 text-sm">
+          </a>
+          <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             {site.nav.map((item) => (
-              <a key={`${item.label}-${item.href}`} href={item.href} className="text-muted-foreground hover:text-foreground">
+              <a key={`${item.label}-${item.href}`} href={item.href} className="text-slate-300 hover:text-white">
                 {item.label}
               </a>
             ))}
-            <Link href="/portal/login/" className="text-muted-foreground hover:text-foreground">
+            <Link href="/portal/login/" className="text-slate-300 hover:text-white">
               Sign in
             </Link>
-            <Link href={signup} className="rounded px-3 py-1.5 text-sm font-semibold text-black" style={{ background: accent }}>
+            <Link
+              href={signup}
+              className="rounded-full px-4 py-2 text-sm font-semibold"
+              style={{ background: accent, color: ink }}
+            >
               Create account
             </Link>
           </nav>
         </div>
       </header>
 
-      <main className={`mx-auto px-6 ${studio ? 'max-w-6xl py-16' : 'max-w-5xl py-12'} space-y-12`}>
-        <section className={studio ? 'max-w-3xl space-y-4' : 'space-y-3'}>
-          <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Partner site</p>
-          <h1 className={`${studio ? 'text-4xl md:text-5xl' : 'text-3xl'} font-semibold tracking-tight`}>
-            {site.heroHeadline}
-          </h1>
-          <p className="text-base text-muted-foreground max-w-2xl leading-relaxed">{site.heroBody}</p>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <a
-              href="#plans"
-              className="rounded px-4 py-2 text-sm font-semibold text-black"
-              style={{ background: accent }}
-            >
-              {site.ctaLabel}
-            </a>
-            <Link href={signup} className="rounded border border-border px-4 py-2 text-sm">
-              Create account
-            </Link>
+      <main id="top">
+        <section className="relative overflow-hidden border-b border-white/10">
+          <div
+            className="pointer-events-none absolute inset-0 opacity-40"
+            style={{
+              background: `radial-gradient(700px 280px at 15% 0%, ${accent}55, transparent 70%)`,
+            }}
+          />
+          <div className="relative mx-auto grid max-w-6xl gap-10 px-6 py-16 lg:grid-cols-[1.2fr_0.8fr] lg:py-24">
+            <div className="space-y-6">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-slate-400">
+                {hideBrand ? 'Hosting' : 'Partner hosting'}
+              </p>
+              <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-white md:text-6xl">
+                {site.heroHeadline}
+              </h1>
+              <p className="max-w-2xl text-lg leading-relaxed text-slate-300">{site.heroBody}</p>
+              <div className="flex flex-wrap gap-3">
+                <a
+                  href="#plans"
+                  className="rounded-full px-5 py-2.5 text-sm font-semibold"
+                  style={{ background: accent, color: ink }}
+                >
+                  {site.ctaLabel}
+                </a>
+                <Link href={signup} className="rounded-full border border-white/15 px-5 py-2.5 text-sm text-white">
+                  Create account
+                </Link>
+              </div>
+            </div>
+            <aside className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 space-y-4">
+              <p className="text-sm font-semibold text-white">Order with a named office</p>
+              <ul className="space-y-3 text-sm text-slate-300">
+                <li>List prices stay in INR on this catalog.</li>
+                <li>Checkout and invoices stay on VaultHost.</li>
+                <li>Tax follows the buyer billing country.</li>
+                <li>Staff fulfill the order after payment.</li>
+              </ul>
+              <a href="#plans" className="inline-flex text-sm font-semibold" style={{ color: accent }}>
+                See every published plan
+              </a>
+            </aside>
           </div>
         </section>
 
-        {site.featureCards.length > 0 && (
-          <section className={`grid gap-3 ${studio ? 'md:grid-cols-3' : 'sm:grid-cols-3'}`}>
-            {site.featureCards.map((card) => (
-              <article key={card.title} className="border border-border p-4 space-y-2">
-                <h2 className="text-sm font-semibold">{card.title}</h2>
-                <p className="text-xs text-muted-foreground leading-relaxed">{card.body}</p>
-              </article>
-            ))}
-          </section>
-        )}
+        <div className="mx-auto max-w-6xl space-y-20 px-6 py-16">
+          {site.featureCards.length > 0 && (
+            <section className="grid gap-4 md:grid-cols-3">
+              {site.featureCards.map((card) => (
+                <article key={card.title} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-2">
+                  <h2 className="text-base font-semibold text-white">{card.title}</h2>
+                  <p className="text-sm leading-relaxed text-slate-400">{card.body}</p>
+                </article>
+              ))}
+            </section>
+          )}
 
-        {site.showCatalog && (
-          <section id="plans" className="space-y-6">
-            <div>
-              <h2 className="text-lg font-semibold">Plans</h2>
-              <p className="text-sm text-muted-foreground">
-                Plans below use VaultHost registry list prices in INR. Checkout stays on VaultHost. Tax follows the
-                buyer billing country.
-              </p>
+          {site.showCatalog && (
+            <ResellerStorefrontCatalog
+              catalog={data.catalog}
+              accent={accent}
+              ink={ink}
+              empty={lookup.gate === 'empty'}
+            />
+          )}
+
+          <section id="how" className="space-y-6">
+            <div className="max-w-2xl space-y-2">
+              <p className="text-[11px] uppercase tracking-[0.18em] text-slate-400">Ordering</p>
+              <h2 className="text-3xl font-semibold tracking-tight text-white">How a plan is bought</h2>
             </div>
-            {lookup.gate === 'empty' || !data.catalog.length ? (
-              <p className="text-sm text-muted-foreground">No list-price plans are published on this catalog right now.</p>
-            ) : (
-              groups.map((group) => (
-                <div key={group.category} className="space-y-3">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.category}</h3>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {group.plans.map((plan) => (
-                      <article key={plan.id} className="border border-border p-4 space-y-2">
-                        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{plan.maturity}</p>
-                        <h4 className="font-medium">{plan.name}</h4>
-                        <p className="font-mono text-sm" style={{ color: accent }}>
-                          {formatInrFromPaise(plan.price_monthly_paise)}/mo
-                        </p>
-                        {plan.price_annual_paise ? (
-                          <p className="text-xs text-muted-foreground">
-                            {formatInrFromPaise(plan.price_annual_paise)}/mo billed yearly
-                          </p>
-                        ) : null}
-                        <p className="text-xs text-muted-foreground line-clamp-3">{plan.short_description}</p>
-                        {plan.features.length > 0 && (
-                          <ul className="text-xs text-muted-foreground list-disc pl-4 space-y-0.5">
-                            {plan.features.map((feature) => (
-                              <li key={feature}>{feature}</li>
-                            ))}
-                          </ul>
-                        )}
-                        <Link href={plan.checkout_href} className="inline-block text-sm font-semibold" style={{ color: accent }}>
-                          Buy on VaultHost checkout
-                        </Link>
-                      </article>
-                    ))}
-                  </div>
-                </div>
-              ))
-            )}
+            <div className="grid gap-4 md:grid-cols-4">
+              {[
+                { step: '01', title: 'Create an account', body: 'Sign up once. The same portal holds orders, invoices, and services.' },
+                { step: '02', title: 'Choose a plan', body: 'Pick a list-price plan on this catalog. Checkout stays on VaultHost.' },
+                { step: '03', title: 'Pay in INR', body: 'Tax follows the buyer billing country entered at checkout.' },
+                { step: '04', title: 'Receive access', body: 'Staff fulfill the paid order and deliver credentials to the portal.' },
+              ].map((item) => (
+                <article key={item.step} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-3">
+                  <p className="text-xs font-semibold tracking-[0.16em]" style={{ color: accent }}>
+                    {item.step}
+                  </p>
+                  <h3 className="text-base font-semibold text-white">{item.title}</h3>
+                  <p className="text-sm leading-relaxed text-slate-400">{item.body}</p>
+                </article>
+              ))}
+            </div>
           </section>
-        )}
+        </div>
       </main>
 
       {site.showSupport && (
-        <footer id="support" className="border-t border-border">
-          <div className={`mx-auto px-6 py-6 text-xs text-muted-foreground space-y-1 ${studio ? 'max-w-6xl' : 'max-w-5xl'}`}>
-            <p>
-              Support:{' '}
-              <a href={`mailto:${data.brand_support_email || CONTACT.email.support}`}>
-                {data.brand_support_email || CONTACT.email.support}
-              </a>
-              {!hideBrand ? (
-                <>
-                  {' · '}
-                  {CONTACT.phone.primary}
-                </>
-              ) : null}
-            </p>
-            {data.brand_website_url && (
+        <footer id="support" className="border-t border-white/10 bg-[#05080e]">
+          <div className="mx-auto grid max-w-6xl gap-8 px-6 py-14 md:grid-cols-[1.2fr_0.8fr]">
+            <div className="space-y-3">
+              <p className="text-[11px] uppercase tracking-[0.18em] text-slate-400">Support</p>
+              <h2 className="text-3xl font-semibold tracking-tight text-white">Talk to this office</h2>
+              <p className="max-w-xl text-sm leading-relaxed text-slate-400">
+                Use the contacts below for sales and service questions. Signed-in customers can also open the portal
+                for invoices and tickets.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-2">
+                <a
+                  href={`mailto:${supportEmail}`}
+                  className="rounded-full px-4 py-2 text-sm font-semibold"
+                  style={{ background: accent, color: ink }}
+                >
+                  Email support
+                </a>
+                <Link href="/portal/login/" className="rounded-full border border-white/15 px-4 py-2 text-sm text-white">
+                  Open portal
+                </Link>
+              </div>
+            </div>
+            <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm text-slate-300">
               <p>
-                <a href={data.brand_website_url} className="text-signal">
-                  Partner website
+                <span className="block text-xs uppercase tracking-wide text-slate-500">Email</span>
+                <a href={`mailto:${supportEmail}`} className="text-white hover:underline">
+                  {supportEmail}
                 </a>
               </p>
-            )}
-            <p>{site.footerNote}</p>
-            {!hideBrand && (
+              {!hideBrand ? (
+                <>
+                  <p>
+                    <span className="block text-xs uppercase tracking-wide text-slate-500">Phone</span>
+                    <a href={`tel:${CONTACT.phone.primary.replace(/\s/g, '')}`} className="text-white hover:underline">
+                      {CONTACT.phone.primary}
+                    </a>
+                  </p>
+                  <p>
+                    <span className="block text-xs uppercase tracking-wide text-slate-500">WhatsApp</span>
+                    <a href={CONTACT.whatsapp.url} className="text-white hover:underline">
+                      {CONTACT.phone.primary}
+                    </a>
+                  </p>
+                </>
+              ) : null}
+              {data.brand_website_url ? (
+                <p>
+                  <span className="block text-xs uppercase tracking-wide text-slate-500">Website</span>
+                  <a href={data.brand_website_url} className="text-white hover:underline">
+                    {data.brand_website_url}
+                  </a>
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <div className="border-t border-white/10">
+            <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-5 text-xs text-slate-500 md:flex-row md:items-center md:justify-between">
               <p>
-                Fulfilled by {CONTACT.company.brand} / {CONTACT.company.platform}. Checkout and invoices stay on VaultHost.
+                © {year} {data.company_name}. {site.footerNote}
               </p>
-            )}
+              {!hideBrand ? (
+                <p>
+                  Fulfilled by {CONTACT.company.brand} / {CONTACT.company.platform}. Checkout stays on VaultHost.
+                </p>
+              ) : null}
+            </div>
           </div>
         </footer>
       )}

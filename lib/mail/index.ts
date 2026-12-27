@@ -1,5 +1,5 @@
 export { MAIL_EVENTS, type MailEventId, type MailEventPayload } from '@/lib/mail/events'
-export { emitMailEvent, staffOpsInbox } from '@/lib/mail/send'
+export { emitMailEvent, emitStaffNotice, staffOpsInbox } from '@/lib/mail/send'
 export { mailTransportConfigured, resolveMailTransportReady } from '@/lib/mail/transport'
 export { drainMailOutbox, retryOutboxMessage } from '@/lib/mail/outbox'
 export { renderMail } from '@/lib/mail/templates'

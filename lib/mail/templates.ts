@@ -274,6 +274,17 @@ export function renderMail(
       )
       return { subject, html, text }
     }
+    case 'staff_notice': {
+      const subject = payload.subject || 'Message from support'
+      const text = [payload.message || subject, `Support: ${CONTACT.email.support}`].join('\n\n')
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">${escapeHtml(subject)}</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;white-space:pre-wrap;">${escapeHtml(payload.message || '')}</p>
+         ${cta(`${siteUrl()}/portal/support`, 'Open support')}`
+      )
+      return { subject, html, text }
+    }
     case 'ticket_csat': {
       const subject = `How did we do? — ${payload.subject || 'support ticket'}`
       const text = `Your ticket ${payload.ticketId || ''} is resolved. Rate the experience at ${support}/${payload.ticketId || ''}`

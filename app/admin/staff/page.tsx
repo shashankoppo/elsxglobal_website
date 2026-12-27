@@ -1,8 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { adminFetch } from '../components/admin-fetch';
 import { useAdmin } from '../layout-client';
+import { STAFF_ROLE_LABELS, STAFF_ROLE_SUMMARIES, staffRoleLabel } from '@/lib/admin/access';
+import { normalizeAdminUsersRole, type AdminRole } from '@/lib/billing/adminPrivilege';
 
 type AdminRow = {
   id: string;
@@ -16,12 +19,20 @@ type AdminRow = {
 const ROLES = ['admin', 'billing_admin', 'support_admin', 'ops_admin', 'readonly_admin'] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function assignLabel(role: string): string {
+  if (role === 'admin') return STAFF_ROLE_LABELS.master;
+  const canonical = normalizeAdminUsersRole(role);
+  return canonical === 'none' ? role : staffRoleLabel(canonical);
+}
+
 export default function AdminStaffPage() {
   const context = useAdmin();
   const [rows, setRows] = useState<AdminRow[]>([]);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState('');
+  const [query, setQuery] = useState('');
   const [form, setForm] = useState({ email: '', userId: '', role: 'support_admin' });
+  const canAssign = Boolean(context?.admin?.permissions?.includes('admin.users.write'));
 
   const load = useCallback(async () => {
     setBusy('load');
@@ -38,6 +49,17 @@ export default function AdminStaffPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return rows;
+    return rows.filter(
+      (row) =>
+        row.email.toLowerCase().includes(needle) ||
+        row.role.toLowerCase().includes(needle) ||
+        row.user_id.toLowerCase().includes(needle)
+    );
+  }, [rows, query]);
 
   async function assign(e: React.FormEvent) {
     e.preventDefault();
@@ -86,51 +108,75 @@ export default function AdminStaffPage() {
   if (!context) return null;
 
   return (
-    <div className="p-6 max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold">Staff roster</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Assign or revoke staff roles. The account must already exist in Users. Master admin only.
-          Roles: admin, billing_admin, support_admin, ops_admin, readonly_admin.
-        </p>
+    <div className="space-y-6">
+      <div className="console-header">
+        <div>
+          <h1>Staff roster</h1>
+          <p className="text-[13px] text-muted-foreground mt-1">
+            Assign or revoke staff roles on existing accounts. Privilege is written to app_metadata. Open the access matrix for every desk each role can use.
+          </p>
+        </div>
+        <Link href="/admin/access/" className="text-[12px] underline text-muted-foreground">
+          Access matrix
+        </Link>
       </div>
 
-      <form onSubmit={assign} className="rounded-xl border border-border p-4 grid sm:grid-cols-2 gap-2">
-        <input
-          className="rounded border px-3 py-2 text-sm bg-background"
-          placeholder="Account email"
-          value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-        />
-        <input
-          className="rounded border px-3 py-2 text-sm bg-background font-mono"
-          placeholder="Full user UUID (optional if email is set)"
-          value={form.userId}
-          onChange={(e) => setForm({ ...form, userId: e.target.value })}
-        />
-        <select
-          className="rounded border px-3 py-2 text-sm bg-background"
-          value={form.role}
-          onChange={(e) => setForm({ ...form, role: e.target.value })}
-        >
-          {ROLES.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
-        <button
-          type="submit"
-          disabled={Boolean(busy)}
-          className="rounded bg-signal text-black px-3 py-2 text-sm font-semibold disabled:opacity-50"
-        >
-          {busy === 'assign' ? 'Assigning…' : 'Assign role'}
-        </button>
-      </form>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {(['master', 'billing_admin', 'support_admin', 'ops_admin', 'readonly_admin'] as AdminRole[]).map((role) => (
+          <div key={role} className="rounded-lg border border-border p-3">
+            <div className="text-sm font-medium">{staffRoleLabel(role)}</div>
+            <p className="text-[12px] text-muted-foreground mt-1">{STAFF_ROLE_SUMMARIES[role as Exclude<AdminRole, 'none'>]}</p>
+          </div>
+        ))}
+      </div>
 
-      {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+      {canAssign ? (
+        <form onSubmit={assign} className="rounded-lg border border-border p-4 grid sm:grid-cols-2 gap-2">
+          <input
+            className="rounded-md border px-3 py-2 text-sm bg-background"
+            placeholder="Account email"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+          />
+          <input
+            className="rounded-md border px-3 py-2 text-sm bg-background font-mono"
+            placeholder="Full user UUID (optional if email is set)"
+            value={form.userId}
+            onChange={(e) => setForm({ ...form, userId: e.target.value })}
+          />
+          <select
+            className="rounded-md border px-3 py-2 text-sm bg-background"
+            value={form.role}
+            onChange={(e) => setForm({ ...form, role: e.target.value })}
+          >
+            {ROLES.map((role) => (
+              <option key={role} value={role}>
+                {assignLabel(role)}
+              </option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            disabled={Boolean(busy)}
+            className="rounded-md bg-signal text-black px-3 py-2 text-sm font-semibold disabled:opacity-50"
+          >
+            {busy === 'assign' ? 'Assigning…' : 'Assign role'}
+          </button>
+        </form>
+      ) : (
+        <p className="text-sm text-muted-foreground">Your role can read the roster. Assign and revoke require master.</p>
+      )}
 
-      <div className="rounded-xl border border-border overflow-x-auto">
+      {msg ? <p className="text-sm text-muted-foreground">{msg}</p> : null}
+
+      <input
+        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+        placeholder="Filter staff by email, role, or user id"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+
+      <div className="rounded-lg border border-border overflow-x-auto">
         <table className="w-full text-xs text-left">
           <thead className="bg-muted/30 text-muted-foreground">
             <tr>
@@ -142,33 +188,40 @@ export default function AdminStaffPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="border-t border-border">
-                <td className="px-3 py-2">{r.email}</td>
-                <td className="px-3 py-2 font-mono">{r.role}</td>
-                <td className="px-3 py-2">{r.is_active ? 'yes' : 'no'}</td>
-                <td className="px-3 py-2 font-mono" title={r.user_id}>
-                  {r.user_id || '—'}
+            {filtered.map((row) => (
+              <tr key={row.id} className="border-t border-border">
+                <td className="px-3 py-2">{row.email}</td>
+                <td className="px-3 py-2">
+                  <div>{assignLabel(row.role)}</div>
+                  <div className="font-mono text-[10px] text-muted-foreground">{row.role}</div>
+                </td>
+                <td className="px-3 py-2">{row.is_active ? 'yes' : 'no'}</td>
+                <td className="px-3 py-2 font-mono" title={row.user_id}>
+                  {row.user_id || '—'}
                 </td>
                 <td className="px-3 py-2">
-                  <button
-                    type="button"
-                    disabled={Boolean(busy)}
-                    onClick={() => void revoke(r.user_id)}
-                    className="text-red-500 underline disabled:opacity-50"
-                  >
-                    Revoke
-                  </button>
+                  {canAssign ? (
+                    <button
+                      type="button"
+                      disabled={Boolean(busy)}
+                      onClick={() => void revoke(row.user_id)}
+                      className="text-red-500 underline disabled:opacity-50"
+                    >
+                      Revoke
+                    </button>
+                  ) : (
+                    '—'
+                  )}
                 </td>
               </tr>
             ))}
-            {rows.length === 0 && (
+            {filtered.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-3 py-6 text-muted-foreground">
-                  No staff rows yet. Assign a role to an existing account above.
+                  No staff rows match. Assign a role to an existing account above.
                 </td>
               </tr>
-            )}
+            ) : null}
           </tbody>
         </table>
       </div>

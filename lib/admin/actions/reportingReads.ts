@@ -122,6 +122,12 @@ export const getEmailLog: AdminActionHandler = async ({ supabaseAdmin }) => {
     .select('id, recipient, subject, template, status, attempts, last_error, next_attempt_at, created_at, sent_at')
     .order('created_at', { ascending: false })
     .limit(200);
+  const { data: suppressions } = await supabaseAdmin
+    .from('mail_suppressions')
+    .select('email, reason, created_at')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  const { MAIL_EVENTS } = await import('@/lib/mail/events');
   const { resolveMailTransportReady } = await import('@/lib/mail/transport');
   const { loadPlatformControls } = await import('@/lib/platform/controls');
   const controls = await loadPlatformControls();
@@ -133,6 +139,13 @@ export const getEmailLog: AdminActionHandler = async ({ supabaseAdmin }) => {
   return NextResponse.json({
     data: data || [],
     outbox: rows,
+    suppressions: suppressions || [],
+    templates: Object.values(MAIL_EVENTS).map((event) => ({
+      id: event.id,
+      trigger: event.trigger,
+      audience: event.audience,
+      required: event.required,
+    })),
     mail: {
       appTransportReady: ready,
       smtpHostSet: smtpEnv || smtpControls,

@@ -4,7 +4,9 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { adminFetch } from './admin-fetch';
 import { OpsToolsBar } from './ops-tools-bar';
-import { ADMIN_MODULES } from '@/lib/admin/modules';
+import { ADMIN_NAV } from '@/lib/admin/nav';
+import { filterAdminNav } from '@/lib/admin/access';
+import type { AdminRole } from '@/lib/billing/adminPrivilege';
 import {
   RefreshCw, DollarSign, ShoppingCart, Server, CreditCard,
   LifeBuoy, Receipt, Package, Wallet, TrendingUp, TrendingDown,
@@ -42,11 +44,13 @@ interface DiagnosticsPayload {
   backendsConfigured: Record<string, boolean>;
 }
 
-export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusColors }: {
+export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusColors, role = 'master' }: {
   stats: Stats | null; orders: Record<string, unknown>[]; tickets: Record<string, unknown>[];
   onRefresh: () => void; onTab: (t: string) => void; statusColors: Record<string, string>;
+  role?: AdminRole;
 }) {
   const [diagnostics, setDiagnostics] = useState<DiagnosticsPayload | null>(null);
+  const moduleGroups = filterAdminNav(role, ADMIN_NAV);
   const [queue, setQueue] = useState<{
     orders: Array<Record<string, unknown>>;
     tickets: Array<Record<string, unknown>>;
@@ -198,11 +202,11 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
 
       <div className="space-y-4">
         <h2 className="text-sm font-semibold">Manage the platform</h2>
-        {ADMIN_MODULES.map((group) => (
+        {moduleGroups.map((group) => (
           <div key={group.title}>
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">{group.title}</p>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-              {group.modules.map((mod) => (
+              {group.items.map((mod) => (
                 <Link key={mod.href} href={mod.href} className="rounded-lg border border-border px-3 py-2 hover:border-primary block">
                   <div className="text-[13px] font-medium">{mod.label}</div>
                   <p className="text-[11px] text-muted-foreground">{mod.manages}</p>

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
 import { Logo } from '@/components/ui/logo';
@@ -17,6 +17,8 @@ import Link from 'next/link';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { CONTACT } from '@/lib/contact';
 import { ADMIN_NAV } from '@/lib/admin/nav';
+import { canAccessAdminPath, filterAdminNav, staffRoleLabel } from '@/lib/admin/access';
+import type { AdminRole } from '@/lib/billing/adminPrivilege';
 import { searchAdminNavItems } from '@/lib/console/product-desks';
 import { AdminAssistant } from '@/components/admin/admin-assistant';
 
@@ -28,9 +30,9 @@ export type Tab =
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
   | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'quotes' | 'marketplace' | 'opensource' | 'deal-rooms' | 'apps' | 'referrals' | 'retainers' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
   | 'hosting-power' | 'orchestration' | 'usage' | 'cdn' | 'waf' | 'onion'
-    | 'staff' | 'macros' | 'credit-notes' | 'brand' | 'sync' | 'licenses' | 'vdr';
+    | 'staff' | 'macros' | 'credit-notes' | 'brand' | 'sync' | 'licenses' | 'vdr' | 'access';
 
-interface AdminInfo { email: string; name: string; }
+interface AdminInfo { email: string; name: string; role: AdminRole; permissions: string[]; }
 
 export const statusColors: Record<string, string> = {
   active: 'text-green-600 bg-green-500/10 border-green-500/20', pending: 'text-amber-600 bg-amber-500/10 border-amber-500/20',
@@ -86,6 +88,7 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   coupons: Tag,
   users: Users,
   staff: Users,
+  access: ShieldCheck,
   lifecycle: LifeBuoy,
   iam: ShieldCheck,
   tickets: LifeBuoy,
@@ -166,6 +169,21 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const [menuFilter, setMenuFilter] = useState('');
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const staffRole: AdminRole = admin?.role || 'none';
+  const roleNav = useMemo(() => {
+    const filtered = filterAdminNav(staffRole);
+    return filtered.map((section) => ({
+      label: section.title,
+      items: section.items.map((item) => ({
+        id: item.id as Tab,
+        link: item.href,
+        label: item.label,
+        manages: item.manages,
+        icon: NAV_ICONS[item.id] || LayoutDashboard,
+        badge: item.badgeable ? 0 : undefined,
+      })),
+    }));
+  }, [staffRole]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -320,17 +338,34 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
       try {
         const supabase = createClient();
         const { data } = await supabase.auth.getUser();
+        let role: AdminRole = 'none';
+        let permissions: string[] = [];
+        try {
+          const sessionRes = await adminFetch('staff-session');
+          if (sessionRes.ok) {
+            const session = await sessionRes.json();
+            role = (session.role as AdminRole) || 'none';
+            permissions = Array.isArray(session.permissions) ? session.permissions : [];
+          }
+        } catch {
+          role = 'none';
+        }
         if (isMounted) {
           if (data?.user) {
-            setAdmin({ email: data.user.email || CONTACT.email.general, name: 'Administrator' });
+            setAdmin({
+              email: data.user.email || CONTACT.email.general,
+              name: staffRoleLabel(role),
+              role,
+              permissions,
+            });
           } else {
-            setAdmin({ email: CONTACT.email.general, name: 'Administrator' });
+            setAdmin({ email: CONTACT.email.general, name: 'Administrator', role: 'none', permissions: [] });
           }
           setLoading(false);
         }
       } catch {
         if (isMounted) {
-          setAdmin({ email: CONTACT.email.general, name: 'Administrator' });
+          setAdmin({ email: CONTACT.email.general, name: 'Administrator', role: 'none', permissions: [] });
           setLoading(false);
         }
       }
@@ -466,7 +501,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     invoices: stats?.unpaidInvoices || 0,
     'approval-queue': pendingApprovals,
   };
-  navSections.forEach((s) => s.items.forEach((item) => {
+  roleNav.forEach((s) => s.items.forEach((item) => {
     if (badgeMap[item.id] !== undefined) item.badge = badgeMap[item.id];
   }));
 
@@ -484,8 +519,11 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const cleanPath = pathname.replace(/\/+$/, '');
   const lastSegment = cleanPath.split('/').pop() || 'overview';
   const activeTabId = (lastSegment && lastSegment !== 'admin') ? (lastSegment as Tab) : 'overview';
-  const activeLabel = navSections.flatMap((s) => s.items).find((i) => i.id === activeTabId)?.label || 'Overview';
-  const visibleNav = searchAdminNavItems(menuFilter, navSections);
+  const activeLabel = roleNav.flatMap((s) => s.items).find((i) => i.id === activeTabId)?.label
+    || navSections.flatMap((s) => s.items).find((i) => i.id === activeTabId)?.label
+    || 'Overview';
+  const visibleNav = searchAdminNavItems(menuFilter, roleNav);
+  const deskAllowed = canAccessAdminPath(staffRole, pathname);
 
   const contextValue = {
     admin, loading, stats, orders, plans, addons, tickets, invoices, users, leads,
@@ -500,6 +538,14 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const isAuthPage = pathname.includes('/login') || pathname.includes('/reset') || pathname.includes('/setup');
   if (isAuthPage) {
     return <>{children}</>;
+  }
+
+  if (loading) {
+    return (
+      <div className="console-shell min-h-screen flex items-center justify-center">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    );
   }
 
   return (
@@ -532,8 +578,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                 <div className="h-5 w-5 rounded border border-signal/40 bg-signal/15 flex items-center justify-center">
                   <ShieldCheck className="h-3 w-3 text-signal" />
                 </div>
-                <span className="font-semibold text-[13px] tracking-tight text-text-primary-v4">
-                  Admin
+                <span className="flex flex-col leading-tight">
+                  <span className="font-semibold text-[13px] tracking-tight text-text-primary-v4">ELSxGlobal</span>
+                  <span className="text-[10px] uppercase tracking-[0.14em] text-text-muted-v4">Control plane</span>
                 </span>
               </Link>
             </div>
@@ -602,6 +649,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                   <p className="text-[10px] text-text-muted-v4 truncate">{admin?.email}</p>
                 </div>
               </div>
+              <Link href="/admin/access/" className="console-nav-link">
+                <ShieldCheck className="h-3.5 w-3.5" />My access
+              </Link>
               <Link href="/" className="console-nav-link">
                 <Globe className="h-3.5 w-3.5" />View Site
               </Link>
@@ -615,6 +665,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             <div className="console-topbar hidden lg:flex">
               <div className="flex items-center gap-1.5 text-[12.5px]">
                 <span className="text-text-muted-v4">ELSxGlobal</span>
+                <ChevronRight className="h-3 w-3 text-text-muted-v4 opacity-50" />
+                <span className="text-text-muted-v4">Control plane</span>
                 <ChevronRight className="h-3 w-3 text-text-muted-v4 opacity-50" />
                 <span className="text-text-primary-v4 font-medium">{activeLabel}</span>
               </div>
@@ -742,6 +794,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                   )}
                 </div>
                 <div className="h-4 w-px bg-border mx-1" />
+                <span className="hidden xl:inline-flex items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+                  {staffRoleLabel(staffRole)}
+                </span>
                 <button onClick={refreshAll} disabled={refreshing} className="p-1.5 rounded-md text-muted-foreground hover:bg-muted transition-colors disabled:opacity-50" title="Refresh data">
                   <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
                 </button>
@@ -752,7 +807,19 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             {/* Page content */}
             <main className="flex-1 p-4 sm:p-5 w-full min-w-0 overflow-auto">
               <div key={activeTabId} className="admin-page-enter console-page max-w-6xl">
-                {children}
+                {deskAllowed ? (
+                  children
+                ) : (
+                  <div className="rounded-lg border border-border p-6 space-y-2">
+                    <h1 className="text-lg font-semibold">This desk is outside your role</h1>
+                    <p className="text-sm text-muted-foreground">
+                      {staffRoleLabel(staffRole)} cannot open this area. The API will also reject writes. Ask a master admin if you need a different staff role.
+                    </p>
+                    <Link href="/admin/access/" className="text-sm underline">
+                      Open access matrix
+                    </Link>
+                  </div>
+                )}
               </div>
             </main>
           </div>

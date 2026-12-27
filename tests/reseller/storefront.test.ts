@@ -37,6 +37,8 @@ describe('reseller public catalog desk', () => {
     const catalog = publicCatalogForStorefront('acme-host');
     expect(catalog.length).toBeGreaterThan(0);
     expect(catalog[0].price_monthly_paise).toBeGreaterThan(0);
+    expect(catalog.some((item) => item.category === 'reseller')).toBe(false);
+    expect(catalog.some((item) => item.category === 'marketplace')).toBe(false);
     expect(JSON.stringify(catalog)).not.toMatch(/margin_percent/);
     expect(JSON.stringify(catalog)).not.toMatch(/wholesale/i);
 

@@ -161,6 +161,12 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: 'Staff roster',
         manages: 'Assign / revoke admin roles via app_metadata',
       },
+      {
+        id: 'access',
+        href: '/admin/access/',
+        label: 'Access matrix',
+        manages: 'What each staff role can open and change',
+      },
       { id: 'lifecycle', href: '/admin/lifecycle/', label: 'Customer lifecycle', manages: 'Where each customer is in the journey' },
       { id: 'iam', href: '/admin/iam/', label: 'Identity & PAM', manages: 'Entity access and time-boxed privilege' },
       { id: 'tickets', href: '/admin/tickets/', label: 'Support', manages: 'Tickets and replies', badgeable: true },
@@ -218,7 +224,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
     title: 'System',
     items: [
       { id: 'activity', href: '/admin/activity/', label: 'Ops Activity Log', manages: 'Staff actions' },
-      { id: 'emails', href: '/admin/emails/', label: 'Email Log', manages: 'Mail that the app attempted to send' },
+      { id: 'emails', href: '/admin/emails/', label: 'Mail desk', manages: 'Templates, compose, outbox, suppressions, and send log' },
       { id: 'settings-payment', href: '/admin/settings-payment/', label: 'Payment Settings', manages: 'Razorpay keys and webhook secret' },
       { id: 'settings-provisioning', href: '/admin/settings-provisioning/', label: 'Provisioning', manages: 'Panel and hypervisor credentials' },
       { id: 'settings-integrations', href: '/admin/settings-integrations/', label: 'Integrations', manages: 'Third-party connection values' },

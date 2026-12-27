@@ -35,6 +35,7 @@ function relatedType(event: MailEventId): string {
   if (event === 'invoice_issued') return 'invoice'
   if (event === 'offer_notice') return 'offer'
   if (event === 'deal_room_invite' || event === 'org_invite') return 'invite'
+  if (event === 'staff_notice') return 'staff'
   return 'order'
 }
 
@@ -171,6 +172,98 @@ export async function emitMailEvent(
     console.error(`[mail] emit ${event} failed:`, message)
     return { sent: false, error: message }
   }
+}
+
+export async function emitStaffNotice(input: {
+  to: string
+  subject: string
+  message: string
+}): Promise<EmitMailResult> {
+  const to = String(input.to || '').trim().toLowerCase()
+  const subject = String(input.subject || '').trim().slice(0, 180)
+  const message = String(input.message || '').trim().slice(0, 8000)
+  if (!to.includes('@')) return { sent: false, error: 'Recipient missing' }
+  if (subject.length < 3) return { sent: false, error: 'Subject is required' }
+  if (message.length < 2) return { sent: false, error: 'Message is required' }
+
+  const rendered = renderMail('staff_notice', { to, subject, message })
+  const queued = await enqueueMail({
+    idempotencyKey: `staff_notice:${to}:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`.slice(0, 240),
+    to,
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text,
+    template: 'staff_notice',
+    relatedType: 'staff',
+    replyTo: CONTACT.email.support,
+  })
+
+  if (queued.status === 'suppressed') {
+    await logEmail({
+      recipient: to,
+      subject: rendered.subject,
+      body: rendered.text,
+      template: 'staff_notice',
+      related_type: 'staff',
+      status: 'suppressed',
+      error: 'Recipient is on the suppression list',
+    })
+    return { sent: false, skipped: true, error: 'Recipient suppressed', outboxId: queued.id }
+  }
+
+  const admin = adminClient()
+  if (queued.id && admin) {
+    const { data } = await admin.from('mail_outbox').select('*').eq('id', queued.id).maybeSingle()
+    if (data) {
+      const result = await attemptOutboxSend(admin, data as OutboxRow)
+      await logEmail({
+        recipient: to,
+        subject: rendered.subject,
+        body: rendered.text,
+        template: 'staff_notice',
+        related_type: 'staff',
+        status: result.sent ? 'sent' : result.status === 'skipped' ? 'skipped' : 'failed',
+        error: result.error || null,
+      })
+      return {
+        sent: result.sent,
+        skipped: result.status === 'skipped',
+        error: result.error,
+        outboxId: queued.id,
+      }
+    }
+  }
+
+  if (!(await resolveMailTransportReady())) {
+    await logEmail({
+      recipient: to,
+      subject: `[not-sent] staff_notice`,
+      body: rendered.text,
+      template: 'staff_notice',
+      related_type: 'staff',
+      status: 'skipped',
+      error: 'No SMTP_HOST or RESEND_API_KEY on app',
+    })
+    return { sent: false, skipped: true, error: 'Mail transport not configured' }
+  }
+
+  const result = await deliverMail({
+    to,
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text,
+    replyTo: CONTACT.email.support,
+  })
+  await logEmail({
+    recipient: to,
+    subject: rendered.subject,
+    body: rendered.text,
+    template: 'staff_notice',
+    related_type: 'staff',
+    status: result.ok ? 'sent' : 'failed',
+    error: result.error || null,
+  })
+  return { sent: result.ok, provider: result.provider, error: result.error }
 }
 
 export function staffOpsInbox(): string {

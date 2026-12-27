@@ -95,6 +95,12 @@ export const MAIL_EVENTS = {
     audience: 'customer',
     required: ['to', 'serviceId', 'subject'] as const,
   },
+  staff_notice: {
+    id: 'staff_notice',
+    trigger: 'Staff compose desk sends an operational message',
+    audience: 'customer',
+    required: ['to', 'subject', 'message'] as const,
+  },
 } as const
 
 export type MailEventId = keyof typeof MAIL_EVENTS

@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
+import { loadPartnerDeskAccess } from '@/lib/partners/desk-access';
 import {
   partnerMaySetOpsStatus,
   partnerOpsDeskOpen,
@@ -25,12 +26,8 @@ export async function GET() {
   }
 
   try {
-    const [{ data: applications, error: appErr }, { data: reseller }, itemsRes] = await Promise.all([
-      supabase
-        .from('partner_applications')
-        .select('id, program, company_name, status, review_note')
-        .order('created_at', { ascending: false }),
-      supabase.from('resellers').select('id, status').eq('user_id', auth.user.id).maybeSingle(),
+    const [access, itemsRes] = await Promise.all([
+      loadPartnerDeskAccess(supabase, auth.user.id),
       supabase
         .from('partner_ops_items')
         .select('id, application_id, program, kind, title, body, region, status, staff_note, created_at, updated_at')
@@ -38,9 +35,6 @@ export async function GET() {
         .order('created_at', { ascending: false }),
     ]);
 
-    if (appErr) {
-      return NextResponse.json({ error: 'Unable to load partner desk' }, { status: 503 });
-    }
     if (itemsRes.error && missingTable(itemsRes.error.message)) {
       return NextResponse.json({ error: 'Partner operations desk is not migrated yet' }, { status: 503 });
     }
@@ -48,25 +42,12 @@ export async function GET() {
       return NextResponse.json({ error: 'Unable to load work items' }, { status: 503 });
     }
 
-    const resellerStatus = (reseller as { status?: string } | null)?.status || null;
-    const desks = (applications || []).map((row) => ({
-      id: row.id,
-      program: row.program,
-      company_name: row.company_name,
-      status: row.status,
-      review_note: row.review_note || null,
-      deskOpen: partnerOpsDeskOpen({
-        program: String(row.program || ''),
-        status: String(row.status || ''),
-        resellerStatus,
-      }),
-    }));
-
     return NextResponse.json({
       data: {
-        desks,
+        desks: access.applications,
         items: itemsRes.data || [],
-        resellerStatus,
+        resellerStatus: access.resellerStatus,
+        openPrograms: access.openPrograms,
       },
       error: null,
     });

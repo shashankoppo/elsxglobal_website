@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { kindsForProgram, type PartnerOpsItem } from '@/lib/partners/ops';
 import { PARTNER_PROGRAMS, type PartnerProgramId } from '@/lib/partners/programs';
+import { partnerDeskStatusCopy } from '@/lib/partners/profile';
 
 type DeskRow = {
   id: string;
@@ -13,6 +14,12 @@ type DeskRow = {
   review_note: string | null;
   deskOpen: boolean;
 };
+
+function deskHref(program: PartnerProgramId): string {
+  if (program === 'infra') return '/portal/partners/infra';
+  if (program === 'delivery') return '/portal/partners/delivery';
+  return '/reseller/';
+}
 
 export default function PartnerOpsPage() {
   const [desks, setDesks] = useState<DeskRow[]>([]);
@@ -26,6 +33,7 @@ export default function PartnerOpsPage() {
   const [body, setBody] = useState('');
   const [region, setRegion] = useState('');
   const [query, setQuery] = useState('');
+  const [programTouched, setProgramTouched] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch('/api/portal/partner-ops');
@@ -35,14 +43,24 @@ export default function PartnerOpsPage() {
       return;
     }
     setLoadError(null);
-    const data = (json as { data?: { desks?: DeskRow[]; items?: PartnerOpsItem[] } }).data;
+    const data = (json as { data?: { desks?: DeskRow[]; items?: PartnerOpsItem[]; openPrograms?: PartnerProgramId[] } }).data;
     setDesks(data?.desks || []);
     setItems(data?.items || []);
-  }, []);
+    const firstOpen = data?.openPrograms?.[0];
+    if (firstOpen && !programTouched) setProgram(firstOpen);
+  }, [programTouched]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const latestByProgram = useMemo(() => {
+    const map = new Map<string, DeskRow>();
+    for (const row of desks) {
+      if (!map.has(row.program)) map.set(row.program, row);
+    }
+    return map;
+  }, [desks]);
 
   const openPrograms = useMemo(
     () => new Set(desks.filter((d) => d.deskOpen).map((d) => d.program)),
@@ -103,20 +121,28 @@ export default function PartnerOpsPage() {
       <div>
         <h1 className="text-2xl font-semibold">Partner operations</h1>
         <p className="text-sm text-muted-foreground mt-2">
-          Submit capacity notes, scoped delivery requests, and escalations after staff approve the
-          program. Approval does not attach a public node catalog or start unsupervised delivery.
+          Each program has its own desk after staff review. Approval does not attach a public node
+          catalog or start unsupervised delivery.
         </p>
         <p className="text-xs text-muted-foreground mt-2 space-x-2">
           <Link href="/portal/partners" className="text-signal underline">
             Programs
           </Link>
           <span>·</span>
+          <Link href="/portal/partners/infra" className="text-signal underline">
+            Infrastructure desk
+          </Link>
+          <span>·</span>
+          <Link href="/portal/partners/delivery" className="text-signal underline">
+            Delivery desk
+          </Link>
+          <span>·</span>
           <Link href="/portal/partners/settings" className="text-signal underline">
             Settings
           </Link>
           <span>·</span>
-          <Link href="/portal/reseller" className="text-signal underline">
-            Reseller console
+          <Link href="/reseller/" className="text-signal underline">
+            Reseller office
           </Link>
         </p>
       </div>
@@ -126,14 +152,26 @@ export default function PartnerOpsPage() {
 
       <section className="grid gap-3 sm:grid-cols-3">
         {PARTNER_PROGRAMS.map((p) => {
-          const open = openPrograms.has(p.id);
+          const row = latestByProgram.get(p.id);
+          const open = Boolean(row?.deskOpen);
           return (
             <article key={p.id} className="rounded border border-border p-4 space-y-2">
               <h2 className="text-sm font-semibold">{p.name}</h2>
-              <p className="text-xs text-muted-foreground">{open ? 'Desk open' : 'Waiting on staff approval'}</p>
-              {p.id === 'reseller' && open && (
-                <Link href="/portal/reseller" className="text-xs text-signal underline">
-                  Open reseller office
+              <p className="text-xs text-muted-foreground">
+                {partnerDeskStatusCopy({
+                  program: p.id,
+                  applied: Boolean(row),
+                  status: row?.status,
+                  deskOpen: open,
+                })}
+              </p>
+              {open ? (
+                <Link href={deskHref(p.id)} className="text-xs text-signal underline">
+                  Open {p.name.toLowerCase()}
+                </Link>
+              ) : (
+                <Link href="/portal/partners" className="text-xs text-signal underline">
+                  {row ? 'View application' : 'Apply'}
                 </Link>
               )}
             </article>
@@ -146,7 +184,10 @@ export default function PartnerOpsPage() {
         <div className="grid gap-2 sm:grid-cols-3">
           <select
             value={program}
-            onChange={(e) => setProgram(e.target.value as PartnerProgramId)}
+            onChange={(e) => {
+              setProgramTouched(true);
+              setProgram(e.target.value as PartnerProgramId);
+            }}
             className="rounded border border-border bg-background px-3 py-2 text-sm"
           >
             {PARTNER_PROGRAMS.map((p) => (
@@ -162,7 +203,7 @@ export default function PartnerOpsPage() {
           >
             {kinds.map((k) => (
               <option key={k} value={k}>
-                {k.replace('_', ' ')}
+                {k.replace(/_/g, ' ')}
               </option>
             ))}
           </select>
@@ -219,7 +260,7 @@ export default function PartnerOpsPage() {
                   <span className="font-mono text-xs uppercase">{item.status}</span>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {item.program} · {String(item.kind).replace('_', ' ')}
+                  {item.program} · {String(item.kind).replace(/_/g, ' ')}
                   {item.region ? ` · ${item.region}` : ''}
                 </p>
                 <p className="text-sm">{item.body}</p>

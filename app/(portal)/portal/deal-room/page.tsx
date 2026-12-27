@@ -37,6 +37,7 @@ export default function DealRoomListPage() {
     seedClaims: false,
   });
   const license = useAccountLicense('deal_room');
+  const [partnerDesk, setPartnerDesk] = useState(false);
 
   async function load() {
     const res = await fetch('/api/deal-room');
@@ -51,6 +52,13 @@ export default function DealRoomListPage() {
 
   useEffect(() => {
     void load();
+    void fetch('/api/portal/partner-ops')
+      .then((res) => res.json().catch(() => ({})))
+      .then((json) => {
+        const open = ((json as { data?: { openPrograms?: string[] } }).data?.openPrograms || []).length > 0;
+        setPartnerDesk(open);
+      })
+      .catch(() => setPartnerDesk(false));
   }, []);
 
   const filtered = useMemo(() => {
@@ -95,7 +103,13 @@ export default function DealRoomListPage() {
   return (
     <ProductConsole
       deskId="deal_room"
-      license={license === undefined ? undefined : license}
+      license={
+        license === undefined
+          ? undefined
+          : partnerDesk && license?.allowed !== true
+            ? { product: 'deal_room', status: 'partner desk', allowed: true }
+            : license
+      }
       metrics={[
         { label: 'Rooms', value: rooms.length },
         { label: 'Pending invites', value: pending.length, tone: pending.length ? 'warn' : 'default' },
@@ -110,7 +124,7 @@ export default function DealRoomListPage() {
       <div className="flex flex-wrap gap-3 text-xs">
         <Link href="/portal/partners/" className="text-signal underline">Partners</Link>
         <Link href="/portal/reseller/" className="text-signal underline">Reseller</Link>
-        <Link href="/portal/data-room/" className="text-signal underline">Published claims</Link>
+        <Link href="/portal/partners/ops/" className="text-signal underline">Partner operations</Link>
       </div>
 
       {pending.length > 0 && (
@@ -173,7 +187,15 @@ export default function DealRoomListPage() {
             Attach the published claims pack
           </label>
           <p className="text-xs text-muted-foreground">
+            Creating a room needs a deal-room license or an approved partner desk. A marketplace hosting plan is not the gate.
             NDA acceptance is recorded in the room. This does not send a separate e-sign envelope.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Attach the published claims pack only when the room needs those figures.{' '}
+            <Link href="/portal/data-room/" className="text-signal underline">
+              Open the claims pack
+            </Link>
+            .
           </p>
           <ConsoleBtn type="submit" variant="primary" disabled={busy}>
             {busy ? 'Creating…' : 'Create room'}

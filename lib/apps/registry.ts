@@ -208,9 +208,17 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
     portalNav: [
       { href: '/portal/partners', label: 'Partner programs', persona: 'partner' },
       { href: '/portal/partners/ops', label: 'Partner operations', persona: 'partner' },
+      { href: '/portal/partners/infra', label: 'Infrastructure desk', persona: 'partner' },
+      { href: '/portal/partners/delivery', label: 'Delivery desk', persona: 'partner' },
       { href: '/portal/partners/settings', label: 'Partner settings', persona: 'partner' },
     ],
-    apiPrefixes: ['/api/partners', '/api/partners/applications', '/api/portal/partner-settings', '/api/portal/partner-ops'],
+    apiPrefixes: [
+      '/api/partners',
+      '/api/partners/applications',
+      '/api/portal/partner-settings',
+      '/api/portal/partner-ops',
+      '/api/portal/partner-profile',
+    ],
     manageHref: '/portal/partners',
     settingsHref: '/portal/partners/settings',
   },
@@ -264,7 +272,6 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
     defaultEnabled: true,
     portalNav: [
       { href: '/portal/deal-room', label: 'Deal rooms', persona: 'investor' },
-      { href: '/portal/data-room', label: 'Claims data room', persona: 'investor' },
     ],
     adminNav: [{ href: '/admin/deal-rooms/', label: 'Deal rooms' }],
     apiPrefixes: ['/api/deal-room'],

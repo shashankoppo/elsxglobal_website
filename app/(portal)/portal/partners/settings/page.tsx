@@ -27,16 +27,34 @@ type Settings = {
 export default function PartnerSettingsPage() {
   const [program, setProgram] = useState<PartnerProgramId>('reseller');
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [deskOpen, setDeskOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function load(prog: PartnerProgramId = program) {
     setSettings(null);
-    const res = await fetch(`/api/portal/partner-settings?program=${prog}`);
-    const json = await res.json();
-    if (res.ok) {
+    setMsg('');
+    const [settingsRes, opsRes] = await Promise.all([
+      fetch(`/api/portal/partner-settings?program=${prog}`),
+      fetch('/api/portal/partner-ops'),
+    ]);
+    const json = await settingsRes.json().catch(() => ({}));
+    const opsJson = await opsRes.json().catch(() => ({}));
+    const openPrograms = ((opsJson as { data?: { openPrograms?: string[] } }).data?.openPrograms || []) as string[];
+    setDeskOpen(openPrograms.includes(prog));
+    if (settingsRes.ok) {
       setSettings(json.data?.settings || { program: prog, timezone: 'Asia/Kolkata', preferred_locale: 'en-IN', notify_orders: true, notify_payouts: true, notify_deal_rooms: true, allow_customer_invites: false, allow_api_keys: false });
     } else {
+      setSettings({
+        program: prog,
+        timezone: 'Asia/Kolkata',
+        preferred_locale: 'en-IN',
+        notify_orders: true,
+        notify_payouts: true,
+        notify_deal_rooms: true,
+        allow_customer_invites: false,
+        allow_api_keys: false,
+      });
       setMsg(json.error || 'Failed to load settings');
     }
   }
@@ -79,6 +97,7 @@ export default function PartnerSettingsPage() {
           <input
             type="checkbox"
             checked={Boolean(s[key])}
+            disabled={!deskOpen}
             onChange={(e) => setSettings({ ...s, [key]: e.target.checked })}
           />
           {label}
@@ -91,6 +110,7 @@ export default function PartnerSettingsPage() {
         <input
           className="w-full rounded border px-3 py-2 bg-background"
           value={String(s[key] ?? '')}
+          disabled={!deskOpen}
           onChange={(e) => setSettings({ ...s, [key]: e.target.value })}
         />
       </label>
@@ -146,6 +166,15 @@ export default function PartnerSettingsPage() {
         supportEmail={settings.support_email}
       />
 
+      {!deskOpen && (
+        <p className="text-sm text-muted-foreground">
+          Staff must approve this program before collaboration settings open.{' '}
+          <Link href="/portal/partners" className="text-signal underline">
+            Open partner programs
+          </Link>
+          .
+        </p>
+      )}
       <form onSubmit={save} className="space-y-4 rounded-xl border border-border p-4">
         {field('display_name', 'Display name')}
         {field('support_email', 'Support email')}
@@ -169,12 +198,13 @@ export default function PartnerSettingsPage() {
             className="w-full rounded border px-3 py-2 bg-background"
             rows={3}
             value={settings.notes || ''}
+            disabled={!deskOpen}
             onChange={(e) => setSettings({ ...settings, notes: e.target.value })}
           />
         </label>
         <button
           type="submit"
-          disabled={busy}
+          disabled={busy || !deskOpen}
           className="rounded bg-signal text-black px-3 py-2 text-sm font-semibold disabled:opacity-50"
         >
           Save settings

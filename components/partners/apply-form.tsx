@@ -102,11 +102,26 @@ export function PartnerApplyForm({
         </select>
         <input name="tax_id" required placeholder={taxLabel} className="rounded border border-hairline bg-ink-surface px-3 py-2 text-sm font-mono uppercase" />
       </div>
-      <input name="regions" placeholder="Regions you cover" className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
-      <textarea name="capacity_summary" placeholder="Capacity, team, or what you will sell" rows={3} className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
+      <input
+        name="regions"
+        placeholder={program === 'infra' ? 'Regions and facilities you operate' : program === 'delivery' ? 'Regions your delivery team covers' : 'Regions you cover'}
+        className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm"
+      />
+      <textarea
+        name="capacity_summary"
+        placeholder={
+          program === 'infra'
+            ? 'Documented capacity, NOC contact, and what staff should review'
+            : program === 'delivery'
+              ? 'Named leads, security contact, and scoped delivery you can take'
+              : 'Team, customers, or what you will sell'
+        }
+        rows={3}
+        className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm"
+      />
       <textarea name="message" placeholder="Why this program" rows={3} className="w-full rounded border border-hairline bg-ink-surface px-3 py-2 text-sm" />
       <p className="text-[11px] text-text-muted-v4">
-        Submitting stores a pending application for staff review. India uses GSTIN. Other countries use their local tax id (TRN, EIN, VAT, ABN, UEN). Applying does not unlock the reseller office. Checkout stays on VaultHost at registry list prices.
+        Submitting stores a pending application for staff review. India uses GSTIN. Other countries use their local tax id (TRN, EIN, VAT, ABN, UEN). Applying does not unlock the reseller office. Approved infrastructure and delivery programs open a signed-in desk. Checkout stays on VaultHost at registry list prices.
       </p>
       {error && <p className="text-sm text-red-400">{error}</p>}
       {status && <p className="text-sm text-green-400">{status}</p>}

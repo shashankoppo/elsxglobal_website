@@ -7,6 +7,7 @@ import {
   publicCollaborationSettings,
   upsertCollaborationSettings,
 } from '@/lib/partners/collaborationSettings';
+import { partnerHasOpenDesk } from '@/lib/partners/desk-access';
 import { programById, type PartnerProgramId } from '@/lib/partners/programs';
 
 /**
@@ -25,6 +26,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const program = asProgram(new URL(request.url).searchParams.get('program'));
+  if (!(await partnerHasOpenDesk(supabase, auth.user.id, program))) {
+    return NextResponse.json(
+      { error: 'Staff must approve this program before collaboration settings open' },
+      { status: 403 }
+    );
+  }
   try {
     const settings = publicCollaborationSettings(
       await getCollaborationSettings(supabase, auth.user.id, program),
@@ -42,10 +49,17 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const program = asProgram(body.program);
+  if (!(await partnerHasOpenDesk(supabase, auth.user.id, program))) {
+    return NextResponse.json(
+      { error: 'Staff must approve this program before collaboration settings open' },
+      { status: 403 }
+    );
+  }
   try {
     const settings = publicCollaborationSettings(
       await upsertCollaborationSettings(supabase, auth.user.id, {
-        program: asProgram(body.program),
+        program,
         display_name: body.display_name != null ? String(body.display_name) : undefined,
         support_email: body.support_email != null ? String(body.support_email) : undefined,
         escalation_email:

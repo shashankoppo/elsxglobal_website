@@ -63,6 +63,20 @@ const ownerRows: Record<string, Row[]> = {
       webhook_secret: WEBHOOK_SECRET,
       gst_number: GST_NUMBER,
       margin_percent: 35,
+      status: 'active',
+    },
+  ],
+  partner_applications: [
+    {
+      id: 'app-owner',
+      user_id: OWNER_ID,
+      program: 'reseller',
+      company_name: OWNER_DISPLAY,
+      status: 'authorized',
+      review_note: null,
+      regions: 'IN-West',
+      capacity_summary: 'Owner capacity',
+      message: 'Owner apply',
     },
   ],
 };
@@ -70,6 +84,19 @@ const ownerRows: Record<string, Row[]> = {
 const otherRows: Record<string, Row[]> = {
   partner_collaboration_settings: [],
   resellers: [],
+  partner_applications: [
+    {
+      id: 'app-other',
+      user_id: OTHER_ID,
+      program: 'reseller',
+      company_name: 'OtherPartner',
+      status: 'authorized',
+      review_note: null,
+      regions: null,
+      capacity_summary: null,
+      message: null,
+    },
+  ],
 };
 
 let visibleRows: Record<string, Row[]> = ownerRows;
@@ -112,6 +139,8 @@ function queryChain(table: string) {
     filters.push({ col, val });
     return q;
   });
+  q.order = vi.fn(() => q);
+  q.limit = vi.fn(() => q);
   q.upsert = vi.fn((row: Row) => {
     pendingUpsert = { ...row };
     upsertCalls.push({ table, row: { ...row } });

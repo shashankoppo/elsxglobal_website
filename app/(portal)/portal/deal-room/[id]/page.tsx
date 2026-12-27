@@ -188,6 +188,14 @@ function DealRoomDetailPage() {
                     </div>
                   )}
 
+                  <p className="text-xs text-muted-foreground">
+                    Need the published figures for this room?{' '}
+                    <Link href="/portal/data-room/" className="text-signal underline">
+                      Open the claims pack
+                    </Link>
+                    .
+                  </p>
+
                   <section className="space-y-2 rounded-xl border border-border p-4">
                     <h2 className="font-medium">VaultVDR</h2>
                     <p className="text-xs text-muted-foreground">

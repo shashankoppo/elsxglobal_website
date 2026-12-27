@@ -7,6 +7,7 @@ import { canStaffAuthorize } from '@/lib/modules/partner-apply/states';
 import { partnerTaxIdentityLabel } from '@/lib/modules/partner-apply/tax-labels';
 import type { PartnerApplicationRecord } from '@/lib/modules/partner-apply/types';
 import type { PartnerOpsItem } from '@/lib/partners/ops';
+import type { PartnerProgramProfile } from '@/lib/partners/profile';
 
 type ResellerRow = {
   id: string;
@@ -52,11 +53,13 @@ export default function AdminPartnersPage() {
   const [rows, setRows] = useState<PartnerApplicationRecord[]>([]);
   const [resellers, setResellers] = useState<ResellerRow[]>([]);
   const [ops, setOps] = useState<PartnerOpsItem[]>([]);
+  const [profiles, setProfiles] = useState<PartnerProgramProfile[]>([]);
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [programFilter, setProgramFilter] = useState('all');
   const [accountFilter, setAccountFilter] = useState('all');
   const [detail, setDetail] = useState<ResellerDetail | null>(null);
   const [authorize, setAuthorize] = useState({ id: '', margin: '20', creditInr: '10000' });
@@ -84,6 +87,7 @@ export default function AdminPartnersPage() {
     setRows((appsJson as { applications?: PartnerApplicationRecord[] }).applications || []);
     setResellers((resJson as { resellers?: ResellerRow[] }).resellers || []);
     setOps((opsJson as { items?: PartnerOpsItem[] }).items || []);
+    setProfiles((opsJson as { profiles?: PartnerProgramProfile[] }).profiles || []);
   }
 
   useEffect(() => {
@@ -96,10 +100,11 @@ export default function AdminPartnersPage() {
     const q = query.trim().toLowerCase();
     return rows.filter((row) => {
       if (statusFilter !== 'all' && String(row.status) !== statusFilter) return false;
+      if (programFilter !== 'all' && String(row.program) !== programFilter) return false;
       const hay = `${row.company_name} ${row.contact_email} ${row.program} ${row.tax_id} ${row.status}`.toLowerCase();
       return !q || hay.includes(q);
     });
-  }, [query, rows, statusFilter]);
+  }, [query, rows, statusFilter, programFilter]);
 
   const filteredResellers = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -115,9 +120,17 @@ export default function AdminPartnersPage() {
   const decided = filteredApps.filter((r) => r.status === 'authorized' || r.status === 'rejected');
   const openOps = ops.filter((item) => item.status !== 'closed');
   const visibleOps = ops.filter((item) => {
+    if (programFilter !== 'all' && String(item.program) !== programFilter) return false;
     const q = query.trim().toLowerCase();
     if (!q) return true;
     const hay = `${item.id} ${item.title} ${item.program} ${item.status} ${item.body || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+  const visibleProfiles = profiles.filter((row) => {
+    if (programFilter !== 'all' && String(row.program) !== programFilter) return false;
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    const hay = `${row.user_id} ${row.program} ${row.regions || ''} ${row.capacity_summary || ''} ${row.delivery_scope || ''} ${row.named_leads || ''}`.toLowerCase();
     return hay.includes(q);
   });
 
@@ -130,7 +143,12 @@ export default function AdminPartnersPage() {
       setMsg((json as { error?: string }).error || 'Update failed');
       return;
     }
-    setMsg(`Marked ${status}. Reseller authorization remains a separate action.`);
+    const program = rows.find((row) => row.id === id)?.program;
+    setMsg(
+      program === 'reseller'
+        ? `Marked ${status}. Reseller authorization remains a separate action.`
+        : `Marked ${status}. Approval opens the ${program || 'partner'} desk. It does not attach nodes or start unsupervised delivery.`
+    );
     await load();
   }
 
@@ -209,7 +227,7 @@ export default function AdminPartnersPage() {
         </p>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-5">
         <article className="rounded border border-border p-3">
           <p className="text-xs text-muted-foreground">Pending applications</p>
           <p className="text-xl font-semibold">{rows.filter((r) => r.status === 'pending' || r.status === 'review').length}</p>
@@ -225,6 +243,12 @@ export default function AdminPartnersPage() {
         <article className="rounded border border-border p-3">
           <p className="text-xs text-muted-foreground">Open work items</p>
           <p className="text-xl font-semibold">{openOps.length}</p>
+        </article>
+        <article className="rounded border border-border p-3">
+          <p className="text-xs text-muted-foreground">Infra / delivery approved</p>
+          <p className="text-xl font-semibold">
+            {rows.filter((r) => (r.program === 'infra' || r.program === 'delivery') && (r.status === 'approved' || r.status === 'authorized')).length}
+          </p>
         </article>
       </section>
 
@@ -246,6 +270,16 @@ export default function AdminPartnersPage() {
           <option value="approved">Approved</option>
           <option value="authorized">Authorized</option>
           <option value="rejected">Rejected</option>
+        </select>
+        <select
+          value={programFilter}
+          onChange={(e) => setProgramFilter(e.target.value)}
+          className="rounded border border-border bg-background px-3 py-2 text-sm"
+        >
+          <option value="all">All programs</option>
+          <option value="reseller">Reseller</option>
+          <option value="infra">Infrastructure</option>
+          <option value="delivery">Delivery</option>
         </select>
         <select
           value={accountFilter}
@@ -522,6 +556,32 @@ export default function AdminPartnersPage() {
       />
 
       <section className="rounded border border-border p-4 space-y-3">
+        <h2 className="text-sm font-semibold">Partner program profiles</h2>
+        {visibleProfiles.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No saved capacity or delivery profiles yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {visibleProfiles.map((row) => (
+              <li key={`${row.user_id}-${row.program}`} className="border-b border-border/40 pb-3 last:border-0 space-y-1">
+                <div className="flex flex-wrap justify-between gap-2 text-sm">
+                  <strong>{row.program}</strong>
+                  <span className="font-mono text-xs">{row.user_id}</span>
+                </div>
+                {row.regions && <p className="text-sm">{row.regions}</p>}
+                {row.capacity_summary && <p className="text-sm text-muted-foreground">{row.capacity_summary}</p>}
+                {row.facilities_note && <p className="text-sm text-muted-foreground">{row.facilities_note}</p>}
+                {row.noc_contact && <p className="text-xs text-muted-foreground">NOC: {row.noc_contact}</p>}
+                {row.named_leads && <p className="text-xs text-muted-foreground">Leads: {row.named_leads}</p>}
+                {row.security_contact && <p className="text-xs text-muted-foreground">Security: {row.security_contact}</p>}
+                {row.delivery_scope && <p className="text-sm text-muted-foreground">{row.delivery_scope}</p>}
+                {row.escalation_email && <p className="text-xs text-muted-foreground">Escalation: {row.escalation_email}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded border border-border p-4 space-y-3">
         <h2 className="text-sm font-semibold">Infrastructure and delivery queue</h2>
         <textarea
           value={opsNote}
@@ -719,6 +779,11 @@ function ApplicationList({
               Reject
             </button>
           </div>
+          {row.program !== 'reseller' && row.status === 'approved' && (
+            <p className="text-xs text-muted-foreground">
+              Desk opens after approval. Authorization as a reseller is not used for this program.
+            </p>
+          )}
           {showAuthorize && canStaffAuthorize(row) && (
             <div className="flex flex-wrap gap-2 items-end pt-2">
               <label className="text-xs space-y-1">

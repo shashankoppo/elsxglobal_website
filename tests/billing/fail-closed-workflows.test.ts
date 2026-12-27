@@ -99,7 +99,8 @@ describe('license issuance and fail-closed gates', () => {
     expect(read('lib/licensing/gate.ts')).toMatch(/if \(!loaded.license\) return true/);
     expect(read('app/api/vdr/route.ts')).toMatch(/moduleLicenseBlocks/);
     expect(read('app/api/v1/analytics/sites/route.ts')).toMatch(/moduleLicenseBlocks/);
-    expect(read('app/api/deal-room/route.ts')).toMatch(/moduleLicenseBlocks/);
+    expect(read('app/api/deal-room/route.ts')).toMatch(/dealRoomOwnerMayAct/);
+    expect(read('lib/partners/deal-room-access.ts')).toMatch(/moduleLicenseBlocks/);
   });
 
   it('portal licenses page links checkout SKUs from the registry map', () => {

@@ -16,7 +16,7 @@ import {
 } from '@/lib/modules/deal-room';
 import { bindDealRoomToOss, listRoomBindings } from '@/lib/opensource';
 import type { DealRoomStatus, DocKind, ParticipantRole } from '@/lib/modules/deal-room';
-import { moduleLicenseBlocks } from '@/lib/licensing/gate';
+import { DEAL_ROOM_GATE_ERROR, dealRoomOwnerMayAct } from '@/lib/partners/deal-room-access';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -99,11 +99,8 @@ export async function POST(req: Request, ctx: Ctx) {
     if (!room) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const action = String(body.action || '');
-    if (
-      room.owner_user_id === auth.user.id &&
-      (await moduleLicenseBlocks({ productId: 'deal_room', holderType: 'user', holderId: auth.user.id }))
-    ) {
-      return NextResponse.json({ error: 'Deal room license is not active' }, { status: 403 });
+    if (room.owner_user_id === auth.user.id && !(await dealRoomOwnerMayAct(supabase, auth.user))) {
+      return NextResponse.json({ error: DEAL_ROOM_GATE_ERROR }, { status: 403 });
     }
 
     if (action === 'accept_invite') {

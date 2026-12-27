@@ -45,6 +45,14 @@ export default function PortalPartnersPage() {
             Operations desk
           </Link>
           <span>·</span>
+          <Link href="/portal/partners/infra" className="text-signal underline">
+            Infrastructure desk
+          </Link>
+          <span>·</span>
+          <Link href="/portal/partners/delivery" className="text-signal underline">
+            Delivery desk
+          </Link>
+          <span>·</span>
           <Link href="/portal/partners/settings" className="text-signal underline">
             Collaboration settings
           </Link>
@@ -100,9 +108,19 @@ export default function PortalPartnersPage() {
                     Open reseller office
                   </Link>
                 )}
+                {row.deskOpen && row.program === 'infra' && (
+                  <Link href="/portal/partners/infra" className="text-xs text-signal underline">
+                    Open infrastructure desk
+                  </Link>
+                )}
+                {row.deskOpen && row.program === 'delivery' && (
+                  <Link href="/portal/partners/delivery" className="text-xs text-signal underline">
+                    Open delivery desk
+                  </Link>
+                )}
                 {row.deskOpen && (
                   <Link href="/portal/partners/ops" className="text-xs text-signal underline">
-                    Open operations desk
+                    Open operations hub
                   </Link>
                 )}
               </div>

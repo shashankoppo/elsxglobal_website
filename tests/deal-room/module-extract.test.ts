@@ -18,6 +18,7 @@ describe('deal room module extract', () => {
     expect(fs.existsSync(path.join(process.cwd(), 'deploy/docker-compose.dealroom.yml'))).toBe(true);
     const api = fs.readFileSync(path.join(process.cwd(), 'app/api/deal-room/route.ts'), 'utf8');
     expect(api).toMatch(/@\/lib\/modules\/deal-room/);
-    expect(api).toMatch(/moduleLicenseBlocks/);
+    expect(api).toMatch(/dealRoomOwnerMayAct/);
+    expect(fs.readFileSync(path.join(process.cwd(), 'lib/partners/deal-room-access.ts'), 'utf8')).toMatch(/moduleLicenseBlocks/);
   });
 });

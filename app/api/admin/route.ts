@@ -1370,8 +1370,11 @@ export async function POST(request: Request) {
     }
 
     if (action === 'list-partner-ops') {
-      const rows = await resilientList(supabaseAdmin, 'partner_ops_items', 'created_at', false);
-      return NextResponse.json({ items: rows || [] });
+      const [rows, profiles] = await Promise.all([
+        resilientList(supabaseAdmin, 'partner_ops_items', 'created_at', false),
+        resilientList(supabaseAdmin, 'partner_program_profiles', 'updated_at', false),
+      ]);
+      return NextResponse.json({ items: rows || [], profiles: profiles || [] });
     }
 
     if (action === 'update-partner-ops') {

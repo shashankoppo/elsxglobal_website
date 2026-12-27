@@ -51,6 +51,8 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/portal/deal-room': Shield,
   '/portal/partners': Handshake,
   '/portal/partners/ops': Handshake,
+  '/portal/partners/infra': Building2,
+  '/portal/partners/delivery': Handshake,
   '/portal/partners/settings': Building2,
   '/portal/organization': Building2,
   '/portal/reseller': Handshake,

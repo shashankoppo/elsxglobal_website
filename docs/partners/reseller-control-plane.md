@@ -1,7 +1,9 @@
 # Reseller Control Plane — Operator Guide
 
 **Status:** Real for dual-track ledger, KPI overview, portal/API **order_create**, wholesale **credit drawdown**, brand kit → **portal chrome**, HMAC **webhooks**, statement CSV/JSON, `/api/v1/reseller`, partner API docs, invite email + `/portal/reseller-invite/` accept. Pending customer payment is the existing hosting order from portal Billing.  
-**Not real yet:** White-label custom domain / MoR checkout, automatic bank transfer rails (UTR is staff-recorded), RHEL/ISP connectors (`later`). Mixpanel is excluded. VMware is Wave D.
+**Not real yet:** White-label custom domain / MoR checkout, automatic bank transfer rails (UTR is staff-recorded), public capacity marketplace, unsupervised delivery, RHEL/ISP connectors (`later`). Mixpanel is excluded. VMware is Wave D.
+
+Infrastructure and delivery desks open after staff approval at `/portal/partners/infra` and `/portal/partners/delivery`. Partners save a program profile and submit work items. Staff review those profiles and the queue on `/admin/partners`. Published claims stay a deal-room attachment at `/portal/data-room`; they are not a customer sidebar page. Deal-room create needs a deal-room license or an approved partner desk, not a marketplace hosting plan.
 
 ## Surfaces
 
@@ -9,6 +11,8 @@
 |---|---|
 | Portal console | `/portal/reseller` |
 | Reseller office | `/reseller/` |
+| Infrastructure desk | `/portal/partners/infra` |
+| Delivery desk | `/portal/partners/delivery` |
 | Customer invite accept | `/portal/reseller-invite/` |
 | Brand kit (console tab) | `/portal/reseller` → Brand kit |
 | Partner brand mirror | `/portal/partners/settings` |

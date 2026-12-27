@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Enterprise Resources Hub — Whitepapers, Playbooks & Checklists',
+  title: 'Resources — Published ELSxGlobal notes',
   description:
-    'Download enterprise transformation guides, AI implementation roadmaps, cloud migration playbooks, ERP selection frameworks, and ISO 27001-aligned control notes.',
+    'Published blog notes from ELSxGlobal. Whitepaper PDFs are not offered until a real file is attached.',
   path: '/resources',
   keywords: [
     'enterprise IT whitepapers',

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { createClient } from '@/lib/supabase';
 import { Bell, Check, Clock, Info, CheckCircle, AlertCircle, Settings } from 'lucide-react';
 import { PanelCard } from '@/components/ui/panel-card';
 
@@ -44,40 +43,36 @@ export default function NotificationsPage() {
     async function fetchNotifications() {
       setLoading(true);
       try {
-        const supabase = createClient();
-        const { data: authData } = await supabase.auth.getUser();
-        if (authData?.user) {
-          const uId = authData.user.id;
-          setUserId(uId);
-
-          const [{ data, error }, prefsRes] = await Promise.all([
-            supabase
-              .from('notifications')
-              .select('*')
-              .eq('user_id', uId)
-              .order('created_at', { ascending: false })
-              .limit(50),
-            fetch('/api/portal/notification-preferences'),
-          ]);
-
-          if (!error && data && data.length > 0) {
-            setNotifications(
-              data.map((item: Record<string, unknown>) => ({
-                id: String(item.id),
-                type: String(item.type || 'system'),
-                title: String(item.title || 'Notification'),
-                message: String(item.message || ''),
-                time: item.created_at
-                  ? new Date(String(item.created_at)).toLocaleDateString()
-                  : 'Just now',
-                read: Boolean(item.read),
-                severity: String(item.severity || 'info'),
-                href: item.href ? String(item.href) : null,
-              }))
-            );
-          } else {
-            setNotifications([]);
-          }
+        const [listRes, prefsRes] = await Promise.all([
+          fetch('/api/portal/notifications'),
+          fetch('/api/portal/notification-preferences'),
+        ]);
+        if (listRes.status === 401) {
+          setNotifications([]);
+          setLoading(false);
+          return;
+        }
+        const listJson = listRes.ok ? await listRes.json().catch(() => ({})) : {};
+        const data = listJson?.data?.notifications || listJson?.notifications || [];
+        setUserId(listRes.ok ? 'session' : null);
+        if (Array.isArray(data) && data.length > 0) {
+          setNotifications(
+            data.map((item: Record<string, unknown>) => ({
+              id: String(item.id),
+              type: String(item.type || 'system'),
+              title: String(item.title || 'Notification'),
+              message: String(item.message || ''),
+              time: item.created_at
+                ? new Date(String(item.created_at)).toLocaleDateString()
+                : 'Just now',
+              read: Boolean(item.read),
+              severity: String(item.severity || 'info'),
+              href: item.href ? String(item.href) : null,
+            }))
+          );
+        } else {
+          setNotifications([]);
+        }
 
           if (prefsRes.ok) {
             const json = await prefsRes.json();
@@ -92,9 +87,6 @@ export default function NotificationsPage() {
               });
             }
           }
-        } else {
-          setNotifications([]);
-        }
       } catch (e) {
         console.warn('Real notifications fetch error:', e);
         setNotifications([]);
@@ -126,8 +118,11 @@ export default function NotificationsPage() {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     if (userId) {
       try {
-        const supabase = createClient();
-        await supabase.from('notifications').update({ read: true }).eq('user_id', userId);
+        await fetch('/api/portal/notifications', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ all: true }),
+        });
       } catch (e) {
         console.error('Error updating all notifications read status:', e);
       }
@@ -138,8 +133,11 @@ export default function NotificationsPage() {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
     if (userId) {
       try {
-        const supabase = createClient();
-        await supabase.from('notifications').update({ read: true }).eq('id', id);
+        await fetch('/api/portal/notifications', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id }),
+        });
       } catch (e) {
         console.error('Error updating notification read status:', e);
       }

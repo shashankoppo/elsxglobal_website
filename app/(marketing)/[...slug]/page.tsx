@@ -202,9 +202,9 @@ const VALID_SLUGS: Record<string, CatchAllEntry> = {
     category: 'Locations',
     eyebrowTitle: 'Noida',
     displayTitle: 'ELSxGlobal Noida',
-    metaTitle: 'Enterprise Software, Cloud & KPO Delivery Center in Noida',
+    metaTitle: 'ELSxGlobal service coverage for Noida',
     description:
-      'ELSxGlobal serves enterprise clients from our Sector 62 Noida delivery center with technical support, cloud engineering, and analytics KPO.',
+      'Noida is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city.',
     topicLabel: 'Noida',
     keywords: ['IT services Noida', 'software development Noida', 'KPO delivery center Noida', 'ELSxGlobal Noida'],
   },
@@ -332,10 +332,15 @@ const PILLARS = [
 ];
 
 export default function GenericCatchAllPage({ params }: { params: { slug: string[] } }) {
-  const { entry } = resolveSlugEntry(params.slug);
+  const { key, entry } = resolveSlugEntry(params.slug);
   if (!entry) {
     notFound();
   }
+  const locationId = key.startsWith('locations/') ? key.slice('locations/'.length) : '';
+  const unpublishedLocation = Boolean(locationId) && !OFFICE_REGISTRY[locationId];
+  const description = unpublishedLocation
+    ? `${entry.eyebrowTitle} is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city. Contact support in India for delivery.`
+    : entry.description;
 
   return (
     <div className="v4-page">
@@ -343,7 +348,7 @@ export default function GenericCatchAllPage({ params }: { params: { slug: string
         eyebrow={`${entry.category} › ${entry.eyebrowTitle}`}
         eyebrowIcon={Sparkles}
         title={<>{entry.displayTitle}</>}
-        description={entry.description}
+        description={description}
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link href="/contact" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm">

@@ -75,6 +75,26 @@ export async function blockUnpaidCloudCreate(
       );
       if (hasService) return null;
     }
+
+    const { data: memberships } = await admin
+      .from('organization_members')
+      .select('org_id')
+      .eq('user_id', user.id)
+      .eq('status', 'active');
+    const { evaluateOrgBudget } = await import('@/lib/billing/orgBudgets');
+    for (const row of memberships || []) {
+      const orgId = String((row as { org_id?: string }).org_id || '');
+      if (!orgId) continue;
+      const check = await evaluateOrgBudget(admin, orgId);
+      if (check?.softBlock) {
+        return NextResponse.json(
+          {
+            error: 'This organization reached its monthly usage budget. New creates stay blocked until the next period or the owner raises the limit.',
+          },
+          { status: 402 }
+        );
+      }
+    }
   } catch {
     /* fail closed */
   }

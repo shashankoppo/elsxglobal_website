@@ -128,7 +128,12 @@ function project(row: Row, cols: string): Row {
 function filterRows(table: string, filters: Array<{ col: string; val: unknown }>): Row[] {
   const rows = visibleRows[table] || [];
   return rows.filter((row) =>
-    filters.every((filter) => String(row[filter.col] ?? '') === String(filter.val ?? '')),
+    filters.every((filter) => {
+      if (Array.isArray(filter.val)) {
+        return filter.val.map((item) => String(item)).includes(String(row[filter.col] ?? ''));
+      }
+      return String(row[filter.col] ?? '') === String(filter.val ?? '');
+    }),
   );
 }
 
@@ -148,6 +153,10 @@ function queryChain(table: string) {
   });
   q.eq = vi.fn((col: string, val: unknown) => {
     eqCalls.push({ table, col, val });
+    filters.push({ col, val });
+    return q;
+  });
+  q.in = vi.fn((col: string, val: unknown) => {
     filters.push({ col, val });
     return q;
   });

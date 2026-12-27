@@ -1,37 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { motion, useInView } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import Link from 'next/link';
 import { ArrowRight, Database, Users, TrendingUp, Smartphone, Factory, ShoppingBag, HeartPulse, Truck, Landmark } from 'lucide-react';
-
-function useCountUp(end: number, duration: number = 2) {
-  const [count, setCount] = useState(end);
-  const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: "-50px" });
-
-  useEffect(() => {
-    if (isInView) {
-      let start = 0;
-      const step = end / (duration * 60);
-      const timer = setInterval(() => {
-        start += step;
-        if (start >= end) {
-          setCount(end);
-          clearInterval(timer);
-        } else {
-          setCount(Math.floor(start));
-        }
-      }, 1000 / 60);
-      return () => clearInterval(timer);
-    }
-  }, [isInView, end, duration]);
-
-  return { count, ref };
-}
+import { getClaim } from '@/lib/claims';
 
 const containerVariants = {
   hidden: {},
@@ -48,12 +23,12 @@ const itemVariants = {
 };
 
 const platforms = [
-  { name: 'Odoo ERP', desc: 'Comprehensive open-source ERP for full operational management.', modules: 'Manufacturing, Inventory, Accounting', time: '3-6 Months' },
-  { name: 'Salesforce CRM', desc: 'The world\'s leading CRM for enterprise sales and service teams.', modules: 'Sales Cloud, Service Cloud, Marketing', time: '2-4 Months' },
-  { name: 'SAP S/4HANA', desc: 'Next-generation intelligent ERP for large-scale global enterprises.', modules: 'Finance, Supply Chain, R&D', time: '6-12 Months' },
-  { name: 'HubSpot', desc: 'Inbound marketing, sales, and service software that scales with you.', modules: 'Marketing Hub, Sales Hub, CMS', time: '1-3 Months' },
-  { name: 'Microsoft Dynamics', desc: 'Intelligent business applications across CRM and ERP.', modules: 'Finance, Operations, Sales', time: '4-8 Months' },
-  { name: 'Custom ERP', desc: 'Bespoke systems built from scratch for highly specialized workflows.', modules: 'Fully Custom Architecture', time: '6-12+ Months' }
+  { name: 'Open-source ERP', desc: 'Operational ERP for inventory, manufacturing, and accounting on a stack you can host.', modules: 'Manufacturing, Inventory, Accounting', time: 'Scoped' },
+  { name: 'Sales CRM', desc: 'Pipeline, service, and marketing records that match how the team actually sells.', modules: 'Sales, Service, Marketing', time: 'Scoped' },
+  { name: 'Enterprise ERP', desc: 'Finance and supply-chain systems for large operating companies.', modules: 'Finance, Supply Chain, Planning', time: 'Scoped' },
+  { name: 'Inbound CRM', desc: 'Marketing, sales, and service desks with a shared customer record.', modules: 'Marketing, Sales, Content', time: 'Scoped' },
+  { name: 'Finance and operations suite', desc: 'CRM and ERP records across finance, operations, and sales.', modules: 'Finance, Operations, Sales', time: 'Scoped' },
+  { name: 'Custom ERP', desc: 'Bespoke systems built for specialized workflows.', modules: 'Fully Custom Architecture', time: 'Scoped' }
 ];
 
 const benefits = [
@@ -72,25 +47,25 @@ const industries = [
 ];
 
 function StatsSection() {
-  const { count: clients, ref: clientsRef } = useCountUp(150, 2);
-  const { count: years, ref: yearsRef } = useCountUp(10, 2);
-  const { count: roi, ref: roiRef } = useCountUp(300, 2);
+  const clients = String(getClaim('clients')?.value || '');
+  const deployments = String(getClaim('deployments')?.value || '');
+  const countries = String(getClaim('countries')?.value || '');
 
   return (
     <section className="v4-section border-t border-hairline">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
-          <div ref={clientsRef}>
-            <div className="v4-display text-5xl text-signal font-bold mb-2">{clients}+</div>
-            <div className="text-text-secondary-v4">Enterprise Deployments</div>
+          <div>
+            <div className="v4-display text-5xl text-signal font-bold mb-2">{clients}</div>
+            <div className="text-text-secondary-v4">Active clients</div>
           </div>
-          <div ref={yearsRef}>
-            <div className="v4-display text-5xl text-signal font-bold mb-2">{years}+</div>
-            <div className="text-text-secondary-v4">Years of Experience</div>
+          <div>
+            <div className="v4-display text-5xl text-signal font-bold mb-2">{deployments}</div>
+            <div className="text-text-secondary-v4">Infrastructure deployments</div>
           </div>
-          <div ref={roiRef}>
-            <div className="v4-display text-5xl text-signal font-bold mb-2">{roi}%</div>
-            <div className="text-text-secondary-v4">Average ROI Increase</div>
+          <div>
+            <div className="v4-display text-5xl text-signal font-bold mb-2">{countries}</div>
+            <div className="text-text-secondary-v4">Countries served</div>
           </div>
         </div>
       </div>

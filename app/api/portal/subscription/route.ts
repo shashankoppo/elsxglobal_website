@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
 import { setSubscriptionAutoRenew } from '@/lib/billing/subscriptionLifecycle';
+import { listBillingOwnerIds } from '@/lib/portal/serviceAccess';
 
 /**
  * Signed-in subscription reads and renewal toggles use getUser() and the
@@ -39,6 +40,7 @@ export async function GET(request: Request) {
   }
 
   const userId = data.user.id;
+  const ownerIds = await listBillingOwnerIds(session, userId);
   const subscriptionId = new URL(request.url).searchParams.get('subscriptionId')?.trim() || '';
 
   if (subscriptionId) {
@@ -46,7 +48,7 @@ export async function GET(request: Request) {
       .from('hosting_subscriptions')
       .select(SUBSCRIPTION_SELECT)
       .eq('id', subscriptionId)
-      .eq('user_id', userId)
+      .in('user_id', ownerIds)
       .maybeSingle();
     if (!sub) return NextResponse.json({ error: 'Subscription not found' }, { status: 404 });
     return NextResponse.json({ data: { subscription: publicSubscription(sub) }, error: null });
@@ -55,7 +57,7 @@ export async function GET(request: Request) {
   const { data: rows, error: listError } = await session
     .from('hosting_subscriptions')
     .select(SUBSCRIPTION_SELECT)
-    .eq('user_id', userId)
+    .in('user_id', ownerIds)
     .order('created_at', { ascending: false })
     .limit(50);
   if (listError) {

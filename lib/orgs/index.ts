@@ -1,10 +1,16 @@
 export {
   createOrganization,
   inviteOrgMember,
+  listPendingOrgInvites,
+  acceptOrgInvite,
+  declineOrgInvite,
   listUserOrganizations,
   listOrgMembers,
   updateOrgMemberRole,
   removeOrgMember,
+  renameOrganization,
+  archiveOrganization,
+  leaveOrganization,
 } from '@/lib/orgs/service'
 export {
   canInviteToOrg,

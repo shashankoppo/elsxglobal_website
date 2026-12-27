@@ -49,7 +49,7 @@ export default function LogisticsSupplyChainPage() {
             <h2 className="text-3xl font-semibold text-text-primary-v4 mb-6">Seamless Integrations</h2>
             <p className="text-text-secondary-v4 mb-8">Supply chains run on interconnected systems. We build robust connectors to ensure data flows freely across your enterprise.</p>
             <div className="flex flex-wrap gap-4">
-              {['SAP Integrations', 'Oracle ERP', 'Custom ERP Connectors', 'EDI / API', 'IoT Hardware Sync'].map(cert => (
+              {['ERP integrations', 'Custom ERP connectors', 'EDI / API', 'IoT hardware sync'].map(cert => (
                 <span key={cert} className="px-4 py-2 rounded-full border border-hairline bg-ink-surface text-text-primary-v4 font-medium text-sm">
                   {cert}
                 </span>
@@ -58,9 +58,9 @@ export default function LogisticsSupplyChainPage() {
           </ScrollReveal>
           <ScrollReveal delay={0.1}>
             <div className="v4-panel p-8 border border-signal/20 bg-signal/5">
-              <h3 className="text-5xl font-bold text-signal mb-4">28%</h3>
-              <p className="text-xl text-text-primary-v4 font-medium mb-2">Reduction in Logistics Costs</p>
-              <p className="text-text-secondary-v4">Achieved for a major FMCG distributor by implementing our custom route optimization and predictive load planning software.</p>
+              <h3 className="text-5xl font-bold text-signal mb-4">Scoped</h3>
+              <p className="text-xl text-text-primary-v4 font-medium mb-2">Route and load planning per engagement</p>
+              <p className="text-text-secondary-v4">A published logistics-cost reduction is not claimed. Distributor case studies stay unpublished until a verified source exists.</p>
             </div>
           </ScrollReveal>
         </div>

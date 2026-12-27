@@ -28,6 +28,7 @@ import {
   type InvoiceLink,
 } from '@/lib/usage/explorer';
 import { presentUsageExplorerTax } from '@/lib/usage/explorerTax';
+import { listBillingOwnerIds } from '@/lib/portal/serviceAccess';
 
 function storedNumber(value: unknown): number | null {
   if (value == null || value === '') return null;
@@ -50,12 +51,13 @@ export async function GET(request: Request) {
   since.setUTCDate(since.getUTCDate() - days);
 
   try {
+    const ownerIds = await listBillingOwnerIds(supabase, auth.user.id);
     const usageQuery = supabase
       .from('usage_records')
       .select(
         'id, product_type, amount_paise, quantity, unit, unit_price_paise, invoiced, created_at, billing_period_start, billing_period_end, service_id'
       )
-      .eq('user_id', auth.user.id)
+      .in('user_id', ownerIds)
       .gte('created_at', since.toISOString())
       .order('created_at', { ascending: false })
       .limit(USAGE_ROW_LIMIT);
@@ -65,14 +67,14 @@ export async function GET(request: Request) {
       .select(
         'id, invoice_number, status, amount, total, tax_amount, billing_country, tax_profile, buyer_gstin, created_at, payment_method, plan'
       )
-      .eq('user_id', auth.user.id)
+      .in('user_id', ownerIds)
       .order('created_at', { ascending: false })
       .limit(40);
 
     const orderQuery = supabase
       .from('hosting_orders')
       .select('billing_country, tax_profile, buyer_gstin')
-      .eq('user_id', auth.user.id)
+      .in('user_id', ownerIds)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();

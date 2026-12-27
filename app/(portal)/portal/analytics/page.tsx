@@ -30,8 +30,14 @@ export default function PortalAnalyticsPage() {
   useEffect(() => {
     if (!selected) return;
     fetch(`/api/v1/analytics/query?site_id=${selected}&since_hours=24`)
-      .then((r) => r.json())
-      .then((j) => setSummary(j.data || null))
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          setSummary(null);
+          return;
+        }
+        setSummary(j.data || null);
+      })
       .catch(() => setSummary(null));
   }, [selected]);
 
@@ -57,9 +63,9 @@ export default function PortalAnalyticsPage() {
       license={license === undefined ? undefined : license}
       metrics={[
         { label: 'Sites', value: sites.length },
-        { label: 'Events 24h', value: summary?.eventCount ?? 0 },
-        { label: 'Pageviews', value: summary?.pageviews ?? 0 },
-        { label: 'Visitors', value: summary?.uniqueVisitors ?? 0 },
+        { label: 'Events 24h', value: summary ? summary.eventCount : '—' },
+        { label: 'Pageviews', value: summary ? summary.pageviews : '—' },
+        { label: 'Visitors', value: summary ? summary.uniqueVisitors : '—' },
       ]}
     >
       <form onSubmit={onCreate} className="flex flex-wrap gap-2">

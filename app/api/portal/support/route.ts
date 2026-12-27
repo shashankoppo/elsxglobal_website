@@ -1,7 +1,7 @@
 import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { emitMailEvent } from '@/lib/mail'
 import { ok, err } from '@/lib/core/api-response'
-import { insertSupportTicket, normalizeTicket, type SupportTicketRow } from '@/lib/support/tickets'
+import { CUSTOMER_TICKET_SELECT, insertSupportTicket, toCustomerTicket, type SupportTicketRow } from '@/lib/support/tickets'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,7 +11,7 @@ export async function GET() {
 
   const { data, error } = await auth.supabase
     .from('support_tickets')
-    .select('*')
+    .select(CUSTOMER_TICKET_SELECT)
     .eq('user_id', auth.userId)
     .order('created_at', { ascending: false })
     .limit(200)
@@ -20,7 +20,7 @@ export async function GET() {
     return err('TICKET_LIST_FAILED', 'Support tickets could not be loaded', { status: 500 })
   }
 
-  const tickets = ((data || []) as SupportTicketRow[]).map(normalizeTicket)
+  const tickets = ((data || []) as SupportTicketRow[]).map(toCustomerTicket)
   return ok({ tickets })
 }
 

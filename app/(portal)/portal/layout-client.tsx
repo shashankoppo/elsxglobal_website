@@ -93,12 +93,10 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
       const { data } = await supabase.auth.getUser();
       if (data.user) {
         setUser({ email: data.user.email || '' });
-        const { count } = await supabase
-          .from('notifications')
-          .select('id', { count: 'exact', head: true })
-          .eq('user_id', data.user.id)
-          .eq('read', false);
-        setUnreadCount(typeof count === 'number' ? count : 0);
+        const notesRes = await fetch('/api/portal/notifications');
+        const notesJson = notesRes.ok ? await notesRes.json().catch(() => ({})) : {};
+        const unread = notesJson?.data?.unreadCount ?? notesJson?.unreadCount;
+        setUnreadCount(typeof unread === 'number' ? unread : 0);
       }
       try {
         const [brandRes, appsRes] = await Promise.all([

@@ -6,6 +6,7 @@ import { adminFetch } from '../components/admin-fetch';
 import { useAdmin } from '../layout-client';
 import { STAFF_ROLE_LABELS, STAFF_ROLE_SUMMARIES, staffRoleLabel } from '@/lib/admin/access';
 import { normalizeAdminUsersRole, type AdminRole } from '@/lib/billing/adminPrivilege';
+import { AdminUserPicker } from '../components/AdminUserPicker';
 
 type AdminRow = {
   id: string;
@@ -132,17 +133,18 @@ export default function AdminStaffPage() {
 
       {canAssign ? (
         <form onSubmit={assign} className="rounded-lg border border-border p-4 grid sm:grid-cols-2 gap-2">
+          <div className="sm:col-span-2">
+            <AdminUserPicker
+              value={form.userId}
+              onChange={(id, email) => setForm({ ...form, userId: id, email: email || form.email })}
+              placeholder="Staff email or UUID"
+            />
+          </div>
           <input
             className="rounded-md border px-3 py-2 text-sm bg-background"
             placeholder="Account email"
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
-          />
-          <input
-            className="rounded-md border px-3 py-2 text-sm bg-background font-mono"
-            placeholder="Full user UUID (optional if email is set)"
-            value={form.userId}
-            onChange={(e) => setForm({ ...form, userId: e.target.value })}
           />
           <select
             className="rounded-md border px-3 py-2 text-sm bg-background"

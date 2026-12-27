@@ -76,7 +76,7 @@ export default function PredictiveAnalyticsPage() {
                     <div className="w-8 h-8 rounded bg-signal/20 flex items-center justify-center text-signal font-bold mt-1">1</div>
                     <div>
                       <h4 className="font-semibold text-text-primary-v4">Ingestion & ETL</h4>
-                      <p className="text-sm text-text-secondary-v4">Aggregating siloed data using Snowflake, dbt, or Airflow.</p>
+                      <p className="text-sm text-text-secondary-v4">Aggregating siloed data into a warehouse and scheduled pipeline you already operate, or one we design for the engagement.</p>
                     </div>
                   </div>
                   <div className="flex gap-4 items-start">

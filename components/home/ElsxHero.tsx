@@ -31,10 +31,10 @@ const SECTORS: Record<Sector, {
 };
 
 const DIVISIONS = [
-  { icon: Cpu,       name: 'ELSxTech',        color: 'text-sky-400',     stat: '200+ deployments' },
-  { icon: GitBranch, name: 'ELSxBPO',         color: 'text-violet-400',  stat: '68% cost reduction' },
-  { icon: BarChart3, name: 'ELSxKPO',         color: 'text-emerald-400', stat: '92% forecast accuracy' },
-  { icon: Briefcase, name: 'ELSxConsultancy', color: 'text-amber-400',   stat: '340+ projects' },
+  { icon: Cpu,       name: 'ELSxTech',        color: 'text-sky-400',     stat: `${getClaim('deployments')?.value ?? '100+'} deployments` },
+  { icon: GitBranch, name: 'ELSxBPO',         color: 'text-violet-400',  stat: 'Ops desk per engagement' },
+  { icon: BarChart3, name: 'ELSxKPO',         color: 'text-emerald-400', stat: 'Forecasting per engagement' },
+  { icon: Briefcase, name: 'ELSxConsultancy', color: 'text-amber-400',   stat: `${getClaim('enterprise_clients')?.value ?? '340+'} projects` },
 ];
 
 const TRUST = [

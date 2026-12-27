@@ -63,13 +63,35 @@ export async function GET() {
   }
 
   const ownerIds = await listAccessibleOwnerIds(session, data.user.id);
-  const { data: services, error: listError } = await session
-    .from('hosting_services')
-    .select(CUSTOMER_ONE_CLICK_LIST_SELECT)
-    .in('user_id', ownerIds)
-    .order('created_at', { ascending: false });
+  const { data: memberships } = await session
+    .from('organization_members')
+    .select('org_id')
+    .eq('user_id', data.user.id)
+    .eq('status', 'active');
+  const orgIds = Array.from(new Set((memberships || []).map((row: { org_id?: string }) => row.org_id).filter(Boolean))) as string[];
+  const [{ data: owned, error: listError }, orgRes] = await Promise.all([
+    session
+      .from('hosting_services')
+      .select(CUSTOMER_ONE_CLICK_LIST_SELECT)
+      .in('user_id', ownerIds)
+      .order('created_at', { ascending: false }),
+    orgIds.length
+      ? session
+          .from('hosting_services')
+          .select(CUSTOMER_ONE_CLICK_LIST_SELECT)
+          .in('org_id', orgIds)
+          .order('created_at', { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const seen = new Set<string>();
+  const services = [...(owned || []), ...(orgRes.data || [])].filter((row) => {
+    const id = String((row as { id?: string }).id || '');
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
 
-  if (listError) {
+  if (listError || orgRes.error) {
     return NextResponse.json({ error: 'Could not load servers' }, { status: 500 });
   }
 

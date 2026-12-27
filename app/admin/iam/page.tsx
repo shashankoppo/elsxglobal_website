@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
+import { AdminUserPicker } from '../components/AdminUserPicker';
 
 type Binding = { id?: string; user_id: string; entity_type: string; entity_id: string; role: string };
 type Grant = { id: string; user_id: string; action: string; status: string; expires_at: string | null; reason: string };
@@ -26,6 +27,7 @@ function OrgPanel({ onDone }: { onDone: (msg: string) => void }) {
         className="space-y-2"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (!ownerId) { onDone('Search and select an owner first'); return; }
           const res = await adminFetch('create-organization', { name, owner_user_id: ownerId });
           const json = await res.json().catch(() => ({}));
           onDone(res.ok ? 'Organization created' : (json as { error?: string }).error || 'Create failed');
@@ -34,7 +36,7 @@ function OrgPanel({ onDone }: { onDone: (msg: string) => void }) {
       >
         <h2 className="text-sm font-semibold">Agency organizations</h2>
         <input required placeholder="Company name" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded border border-border bg-background px-3 py-2 text-sm" />
-        <input required placeholder="Owner user id" value={ownerId} onChange={(e) => setOwnerId(e.target.value)} className="w-full rounded border border-border bg-background px-3 py-2 text-sm" />
+        <AdminUserPicker value={ownerId} onChange={(id) => setOwnerId(id)} placeholder="Owner email or UUID" />
         <button className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black" type="submit">Create org</button>
       </form>
       <form
@@ -118,7 +120,7 @@ export default function AdminIamPage() {
       <OrgPanel onDone={(m) => { setMsg(m); load(); }} />
       <form onSubmit={bind} className="grid gap-2 sm:grid-cols-2 rounded border border-border p-4">
         <h2 className="sm:col-span-2 text-sm font-semibold">Entity binding</h2>
-        <input required placeholder="User id" value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm" />
+        <AdminUserPicker value={form.user_id} onChange={(id) => setForm({ ...form, user_id: id })} placeholder="User email or UUID" />
         <input required placeholder="Entity id" value={form.entity_id} onChange={(e) => setForm({ ...form, entity_id: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm" />
         <select value={form.entity_type} onChange={(e) => setForm({ ...form, entity_type: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm">
           <option value="customer">customer</option>
@@ -137,7 +139,7 @@ export default function AdminIamPage() {
       </form>
       <form onSubmit={issue} className="grid gap-2 sm:grid-cols-2 rounded border border-border p-4">
         <h2 className="sm:col-span-2 text-sm font-semibold">PAM grant (60 minutes)</h2>
-        <input required placeholder="Staff user id" value={pam.user_id} onChange={(e) => setPam({ ...pam, user_id: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm" />
+        <AdminUserPicker value={pam.user_id} onChange={(id) => setPam({ ...pam, user_id: id })} placeholder="Staff email or UUID" />
         <select value={pam.pam_action} onChange={(e) => setPam({ ...pam, pam_action: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm">
           {['refund-order', 'revoke-admin', 'set-admin-role', 'save-payment-settings', 'delete-node', 'bulk-delete-orders'].map((a) => (
             <option key={a} value={a}>{a}</option>

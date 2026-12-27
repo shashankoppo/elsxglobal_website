@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
+import { AdminUserPicker } from '../components/AdminUserPicker';
 
 type Row = Record<string, unknown>;
 
@@ -48,7 +49,7 @@ export default function AdminReferralsPage() {
   async function issue(e: React.FormEvent) {
     e.preventDefault();
     if (!userId.trim()) {
-      setMsg('Paste a customer user UUID from Users.');
+      setMsg('Search for a customer email or UUID first.');
       return;
     }
     setBusy('issue');
@@ -87,12 +88,9 @@ export default function AdminReferralsPage() {
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
 
       <form onSubmit={issue} className="rounded-xl border border-border p-4 flex flex-wrap gap-2">
-        <input
-          className="flex-1 min-w-[240px] rounded border px-3 py-2 text-sm bg-background font-mono"
-          placeholder="Customer user UUID"
-          value={userId}
-          onChange={(e) => setUserId(e.target.value)}
-        />
+        <div className="flex-1 min-w-[240px]">
+          <AdminUserPicker value={userId} onChange={(id) => setUserId(id)} />
+        </div>
         <button
           type="submit"
           disabled={Boolean(busy)}

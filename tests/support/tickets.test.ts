@@ -7,6 +7,7 @@ import {
   normalizeTicket,
   sanitizePriority,
   ticketMatchesQuery,
+  toCustomerTicket,
 } from '@/lib/support/tickets'
 
 describe('support ticket normalization', () => {
@@ -115,5 +116,22 @@ describe('support ticket persist fallbacks', () => {
     expect(result.ticket?.subject).toBe('Need help')
     expect(attempts.length).toBeGreaterThan(1)
     expect(attempts.at(-1)?.subject).toBe('Need help')
+  })
+
+  it('strips staff-only ticket fields from the customer payload', () => {
+    const ticket = toCustomerTicket({
+      id: '11111111-1111-4111-8111-111111111111',
+      subject: 'Need help',
+      description: 'VPN drops',
+      status: 'open',
+      priority: 'high',
+      internal_notes: 'staff only',
+      staff_notes: 'also staff',
+      assigned_to: 'ops@example.com',
+    })
+    expect(ticket.subject).toBe('Need help')
+    expect((ticket as { internal_notes?: string }).internal_notes).toBeUndefined()
+    expect((ticket as { staff_notes?: string }).staff_notes).toBeUndefined()
+    expect(ticket.assigned_to).toBeUndefined()
   })
 })

@@ -6,6 +6,7 @@ import { BlueprintSection } from '@/components/ui/blueprint-section';
 import { ComplianceSection } from '@/components/ui/compliance-section';
 import { SLASection } from '@/components/ui/sla-section';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import { publishedDivisionStats } from '@/lib/claims/stat';
 
 export default function ElsxConsultancyPage() {
   const phases = [
@@ -27,12 +28,7 @@ export default function ElsxConsultancyPage() {
         { icon: Users, title: 'Change Management', desc: 'Adoption is the hardest part. We solve it.' },
         { icon: Target, title: 'Performance Optimization', desc: 'Audit existing systems for cost and speed.' },
       ],
-      stats: [
-        { value: 150, suffix: '+', label: 'Active clients claim' },
-        { value: 7, suffix: '', label: 'Published offices' },
-        { value: 40, suffix: '+', label: 'Countries served' },
-        { value: 1, suffix: ' day', label: 'Contact response' },
-      ],
+      stats: publishedDivisionStats(),
       tags: ['Strategy', 'Roadmaps', 'Compliance', 'Change Mgmt'],
       children: (
         <>

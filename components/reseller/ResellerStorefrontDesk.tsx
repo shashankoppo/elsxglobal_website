@@ -65,7 +65,12 @@ export function ResellerStorefrontDesk({ lookup }: { lookup: PublicStorefrontLoo
   const year = new Date().getFullYear();
 
   return (
-    <div className="min-h-screen bg-[#070b12] text-slate-100">
+    <div
+      className={`min-h-screen bg-[#070b12] text-slate-100 ${
+        site.template === 'minimal' ? 'tracking-tight' : site.template === 'studio' ? 'font-serif' : ''
+      }`}
+      data-template={site.template}
+    >
       <ResellerStorefrontCookie slug={data.slug} />
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#070b12]/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
@@ -109,7 +114,15 @@ export function ResellerStorefrontDesk({ lookup }: { lookup: PublicStorefrontLoo
               background: `radial-gradient(700px 280px at 15% 0%, ${accent}55, transparent 70%)`,
             }}
           />
-          <div className="relative mx-auto grid max-w-6xl gap-10 px-6 py-16 lg:grid-cols-[1.2fr_0.8fr] lg:py-24">
+          <div
+            className={`relative mx-auto grid max-w-6xl gap-10 px-6 ${
+              site.template === 'minimal'
+                ? 'py-12'
+                : site.template === 'studio'
+                  ? 'py-20 lg:grid-cols-1 lg:py-28'
+                  : 'py-16 lg:grid-cols-[1.2fr_0.8fr] lg:py-24'
+            }`}
+          >
             <div className="space-y-6">
               <p className="text-[11px] uppercase tracking-[0.2em] text-slate-400">
                 {hideBrand ? 'Hosting' : 'Partner hosting'}

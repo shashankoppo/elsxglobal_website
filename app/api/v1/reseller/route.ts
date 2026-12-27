@@ -112,6 +112,12 @@ export async function GET(req: NextRequest) {
       });
     }
     const snap = await getConsoleSnapshot(admin, reseller);
+    const { getCollaborationSettings } = await import('@/lib/partners/collaborationSettings');
+    const { resellerPanelTier } = await import('@/lib/licensing/tiers');
+    const collab = await getCollaborationSettings(admin, reseller.user_id, 'reseller');
+    const keysAllowed =
+      collab.allow_api_keys !== false &&
+      (!loaded.license || resellerPanelTier(String(loaded.license.tier || 'starter')).features.api_keys !== false);
     return ok({
       reseller: {
         id: snap.reseller.id,
@@ -129,15 +135,17 @@ export async function GET(req: NextRequest) {
       ledger: snap.ledger,
       payouts: snap.payouts,
       catalog: snap.catalog,
-      apiKeys: (snap.apiKeys || []).map((k) => ({
-        id: k.id,
-        name: k.name,
-        key_prefix: k.key_prefix,
-        is_active: k.is_active,
-        scopes: k.scopes,
-        max_order_paise: k.max_order_paise,
-        daily_spend_cap_paise: k.daily_spend_cap_paise,
-      })),
+      apiKeys: keysAllowed
+        ? (snap.apiKeys || []).map((k) => ({
+            id: k.id,
+            name: k.name,
+            key_prefix: k.key_prefix,
+            is_active: k.is_active,
+            scopes: k.scopes,
+            max_order_paise: k.max_order_paise,
+            daily_spend_cap_paise: k.daily_spend_cap_paise,
+          }))
+        : [],
     });
   } catch (e) {
     return mapDomain(e);
@@ -183,6 +191,22 @@ export async function POST(req: NextRequest) {
 
     if (action === 'invite') {
       assertApiKeyScope(auth.scopes, 'reseller.customer.invite');
+      const { getCollaborationSettings } = await import('@/lib/partners/collaborationSettings');
+      const collab = await getCollaborationSettings(admin, reseller.user_id, 'reseller');
+      if (collab.allow_customer_invites === false) {
+        throw new DomainError('forbidden', 'Customer invites are disabled in partner settings', 403);
+      }
+      const { resellerPanelTier } = await import('@/lib/licensing/tiers');
+      const maxCustomers = loaded.license ? resellerPanelTier(String(loaded.license.tier || 'starter')).maxCustomers : 0;
+      if (maxCustomers > 0) {
+        const { count } = await admin
+          .from('reseller_customers')
+          .select('id', { count: 'exact', head: true })
+          .eq('reseller_id', reseller.id);
+        if ((count || 0) >= maxCustomers) {
+          throw new DomainError('forbidden', 'This reseller license customer cap is reached', 403);
+        }
+      }
       const invite = await createInvite(admin, { resellerId: reseller.id, email: String(body.email || '') });
       const { emitResellerInviteMail, resellerInvitePath } = await import('@/lib/modules/reseller/invite-mail');
       const mail = await emitResellerInviteMail({

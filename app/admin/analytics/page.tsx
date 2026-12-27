@@ -35,6 +35,7 @@ export default function AdminAnalyticsPage() {
     const json = await res.json();
     const rows = json.data?.sites || json.sites || [];
     setSites(rows);
+    if (!res.ok) setMsg(json.error?.message || json.error || 'Could not load analytics sites');
     if (!selected && rows[0]) setSelected(rows[0].id);
     setLoading(false);
   }, [selected]);
@@ -51,8 +52,13 @@ export default function AdminAnalyticsPage() {
     (async () => {
       const res = await fetch(`/api/v1/analytics/query?site_id=${selected}&since_hours=24`);
       const json = await res.json();
-      if (res.ok) setSummary(json.data || json);
-      else setSummary(null);
+      if (res.ok) {
+        setSummary(json.data || json);
+        setMsg('');
+      } else {
+        setSummary(null);
+        setMsg(json.error?.message || json.error || 'Could not load stored analytics counts');
+      }
     })();
   }, [selected]);
 

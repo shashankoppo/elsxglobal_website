@@ -219,6 +219,19 @@ export async function POST(request: Request) {
           if (collab.allow_customer_invites === false) {
             throw new DomainError('forbidden', 'Customer invites are disabled in partner settings', 403);
           }
+          const { resellerPanelTier } = await import('@/lib/licensing/tiers');
+          const maxCustomers = reseller.license?.tier
+            ? resellerPanelTier(String(reseller.license.tier)).maxCustomers
+            : 0;
+          if (maxCustomers > 0) {
+            const { count } = await ctx.admin
+              .from('reseller_customers')
+              .select('id', { count: 'exact', head: true })
+              .eq('reseller_id', reseller.id);
+            if ((count || 0) >= maxCustomers) {
+              throw new DomainError('forbidden', 'This reseller license customer cap is reached', 403);
+            }
+          }
           const invite = await createInvite(ctx.admin, {
             resellerId: reseller.id,
             email: String(body.email || ''),

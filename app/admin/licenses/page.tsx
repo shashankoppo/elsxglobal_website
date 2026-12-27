@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminProductHeader } from '@/components/console/ProductConsole';
 import { ConsoleEmpty } from '@/components/console/ConsoleKit';
+import { AdminUserPicker } from '../components/AdminUserPicker';
 
 type LicenseRow = {
   id: string;
@@ -92,13 +93,13 @@ export default function AdminLicensesPage() {
             </option>
           ))}
         </select>
-        <input
-          required
-          value={issue.holderId}
-          onChange={(e) => setIssue((prev) => ({ ...prev, holderId: e.target.value }))}
-          placeholder="Holder UUID"
-          className="rounded border border-hairline bg-background px-2 py-1.5 text-sm font-mono"
-        />
+        <div className="md:col-span-2">
+          <AdminUserPicker
+            value={issue.holderId}
+            onChange={(userId) => setIssue((prev) => ({ ...prev, holderId: userId }))}
+            placeholder="Holder email or UUID"
+          />
+        </div>
         <select
           value={issue.tier}
           onChange={(e) => setIssue((prev) => ({ ...prev, tier: e.target.value }))}

@@ -14,5 +14,12 @@ export default function AdminPage() {
     updateTicketStatus, filteredOrders, statusColors
   } = context;
 
-  return <UsersTab users={users} showToast={showToast} onRefresh={fetchUsers} />;
+  return (
+    <UsersTab
+      users={users}
+      showToast={showToast}
+      onRefresh={fetchUsers}
+      canSuspend={Boolean(admin?.permissions?.includes('admin.users.suspend') || admin?.role === 'master')}
+    />
+  );
 }

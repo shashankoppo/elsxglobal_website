@@ -17,7 +17,6 @@ export async function GET(
     .from('credit_notes')
     .select('*')
     .eq('id', id)
-    .eq('user_id', auth.userId)
     .maybeSingle()
 
   if (error || !data) {

@@ -425,7 +425,7 @@ export async function POST(request: Request) {
 
     // Orders & Tickets & Invoices
     if (action === 'get-orders') {
-      const data = await resilientList(supabaseAdmin, 'hosting_orders', 'created_at', false, 100);
+      const data = await resilientList(supabaseAdmin, 'hosting_orders', 'created_at', false, 500);
       return NextResponse.json({ data });
     }
     
@@ -458,6 +458,55 @@ export async function POST(request: Request) {
       const { normalizeReply } = await import('@/lib/support/tickets');
       return NextResponse.json({
         data: (data || []).map((row: Record<string, unknown>) => normalizeReply(row)),
+      });
+    }
+
+    if (action === 'get-ticket-attachments') {
+      const ticketId = String(payload.ticketId || payload.ticket_id || '');
+      if (!ticketId) return NextResponse.json({ error: 'ticketId required' }, { status: 400 });
+      const { data, error } = await supabaseAdmin
+        .from('ticket_attachments')
+        .select('id, file_name, content_type, byte_size, created_at, user_id, storage_path')
+        .eq('ticket_id', ticketId)
+        .order('created_at', { ascending: false })
+        .limit(40);
+      if (error) return NextResponse.json({ error: 'Unable to load ticket attachments' }, { status: 500 });
+      return NextResponse.json({
+        data: (data || []).map((row: Record<string, unknown>) => ({
+          id: row.id,
+          file_name: row.file_name,
+          content_type: row.content_type,
+          byte_size: row.byte_size,
+          created_at: row.created_at,
+        })),
+      });
+    }
+
+    if (action === 'download-ticket-attachment') {
+      const ticketId = String(payload.ticketId || payload.ticket_id || '');
+      const attachmentId = String(payload.attachmentId || payload.attachment_id || '');
+      if (!ticketId || !attachmentId) {
+        return NextResponse.json({ error: 'ticketId and attachmentId required' }, { status: 400 });
+      }
+      const { data: attachment } = await supabaseAdmin
+        .from('ticket_attachments')
+        .select('id, file_name, content_type, storage_path, user_id')
+        .eq('id', attachmentId)
+        .eq('ticket_id', ticketId)
+        .maybeSingle();
+      if (!attachment?.storage_path) return NextResponse.json({ error: 'Attachment not found' }, { status: 404 });
+      const { getStoredObject } = await import('@/lib/storage/objectStore');
+      const stored = await getStoredObject({
+        supabase: supabaseAdmin as never,
+        tenantId: String(attachment.user_id || ''),
+        bucketName: 'support-attachments',
+        objectKey: String(attachment.storage_path),
+      });
+      if (!stored.ok) return NextResponse.json({ error: stored.message }, { status: 503 });
+      return NextResponse.json({
+        file_name: attachment.file_name,
+        content_type: attachment.content_type || stored.contentType,
+        content_base64: stored.body.toString('base64'),
       });
     }
 
@@ -2238,6 +2287,9 @@ export async function POST(request: Request) {
         bindingsRes,
         orgMembersRes,
         resellerLinkRes,
+        licensesRes,
+        retainersRes,
+        walletRes,
       ] = await Promise.all([
         supabaseAdmin
           .from('hosting_orders')
@@ -2284,6 +2336,23 @@ export async function POST(request: Request) {
           .select('*, resellers(*)')
           .eq('customer_user_id', userId)
           .limit(10),
+        supabaseAdmin
+          .from('module_licenses')
+          .select('id, product_id, holder_type, holder_id, tier, status, expires_at, seats, sku_id')
+          .eq('holder_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(40),
+        supabaseAdmin
+          .from('retainer_hour_ledgers')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(20),
+        supabaseAdmin
+          .from('credit_balances')
+          .select('user_id, balance_paise, lifetime_credited_paise, updated_at')
+          .eq('user_id', userId)
+          .maybeSingle(),
       ]);
 
       const orders = ordersRes.data || [];
@@ -2322,6 +2391,9 @@ export async function POST(request: Request) {
         organizations: orgMembersRes.data || [],
         reseller_links: resellerLinkRes.data || [],
         order_tree: orderTree,
+        licenses: licensesRes.data || [],
+        retainers: retainersRes.data || [],
+        wallet: walletRes.data || null,
       });
     }
 
@@ -5837,10 +5909,13 @@ export async function POST(request: Request) {
         supabaseAdmin.from('hosting_invoices').select('id, invoice_number, status, amount').or(`invoice_number.ilike.${like},id.eq.${isUuidLike(query) ? query : '00000000-0000-0000-0000-000000000000'}`).limit(6),
         supabaseAdmin.from('hosting_services').select('id, plan_name, hostname, domain, status').or(`plan_name.ilike.${like},hostname.ilike.${like},domain.ilike.${like}`).limit(6),
         supabaseAdmin.from('leads').select('id, full_name, work_email, company, status').or(`full_name.ilike.${like},work_email.ilike.${like},company.ilike.${like}`).limit(6),
-        supabaseAdmin.auth.admin.listUsers(),
+        (async () => {
+          const { listAuthUsersPaged } = await import('@/lib/admin/ops-search');
+          return listAuthUsersPaged((opts) => supabaseAdmin.auth.admin.listUsers(opts));
+        })(),
       ]);
 
-      const authUsers = authDataRes.data?.users || [];
+      const authUsers = Array.isArray(authDataRes) ? authDataRes : [];
       const users = authUsers
         .filter((u) => u.email?.toLowerCase().includes(query.toLowerCase()) || u.id === query)
         .slice(0, 6)

@@ -19,7 +19,7 @@ const SLIDERS: SliderConfig[] = [
   { key: 'compute', label: 'Compute', icon: Cpu, min: 1, max: 32, step: 1, unit: ' vCPU', tiers: ['Starter', 'Professional', 'Enterprise', 'Unlimited'] },
   { key: 'memory', label: 'Memory', icon: MemoryStick, min: 1, max: 128, step: 1, unit: 'GB', tiers: ['512MB', '8GB', '64GB', '128GB'] },
   { key: 'bandwidth', label: 'Bandwidth', icon: Globe, min: 100, max: 10000, step: 100, unit: 'GB/mo', tiers: ['100GB', '2TB', '20TB', '100TB'] },
-  { key: 'edges', label: 'Edge Nodes', icon: Network, min: 1, max: 38, step: 1, unit: ' PoPs', tiers: ['3', '12', '38', '38+'] },
+  { key: 'edges', label: 'Delivery footprint', icon: Network, min: 1, max: 4, step: 1, unit: '', tiers: ['Regional', 'Regional', 'Regional', 'Regional'] },
   { key: 'replicas', label: 'DB Replicas', icon: Database, min: 0, max: 10, step: 1, unit: '', tiers: ['0', '5', '20', 'Unlimited'] },
 ];
 

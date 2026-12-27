@@ -64,6 +64,7 @@ export default function OnionHostingPage() {
   const [showEdit, setShowEdit] = useState(false);
   const [formName, setFormName] = useState('');
   const [formTarget, setFormTarget] = useState('');
+  const [ownedServers, setOwnedServers] = useState<Array<{ id: string; plan_name?: string; hostname?: string | null }>>([]);
   const [formError, setFormError] = useState('');
   const [checkout, setCheckout] = useState('');
 
@@ -88,6 +89,9 @@ export default function OnionHostingPage() {
       setBackendDetail(data.backend?.detail || data.adapterDetail || '');
       setHonesty(data.honesty || '');
       setPlans(Array.isArray(data.catalog?.plans) ? data.catalog.plans : []);
+      const purchases = await fetch('/api/portal/purchases');
+      const purchasesJson = purchases.ok ? await purchases.json().catch(() => ({})) : {};
+      setOwnedServers(Array.isArray(purchasesJson.services) ? purchasesJson.services : []);
       setSelectedId((prev) => {
         const wanted = keepId === undefined ? prev : keepId;
         if (wanted && list.some((row: ServiceItem) => row.id === wanted)) return wanted;
@@ -473,13 +477,19 @@ export default function OnionHostingPage() {
               />
             </label>
             <label className="block text-xs text-text-secondary-v4">
-              Target service id (optional UUID)
-              <input
+              Target server (optional)
+              <select
                 value={formTarget}
                 onChange={(event) => setFormTarget(event.target.value)}
                 className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
-                placeholder="00000000-0000-4000-8000-000000000000"
-              />
+              >
+                <option value="">No linked server</option>
+                {ownedServers.map((server) => (
+                  <option key={server.id} value={server.id}>
+                    {server.plan_name || 'Server'} · {server.hostname || server.id}
+                  </option>
+                ))}
+              </select>
             </label>
             {plans.length > 0 ? (
               <p className="text-[11px] text-text-muted-v4">

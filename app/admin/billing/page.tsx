@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { PanelCard } from '@/components/ui/panel-card';
 import { adminFetch } from '../components/admin-fetch';
+import { AdminUserPicker } from '../components/AdminUserPicker';
 import { summarizeAdminBillingTax } from '@/lib/billing/adminBillingTaxSummary';
 import {
   TrendingUp, Users, CreditCard, RefreshCw, AlertTriangle,
@@ -1124,9 +1125,9 @@ export default function AdminBillingPage() {
                 <button
                   onClick={() => {
                     setIssueCreditData({
-                      userId: 'usr_88a9c1',
-                      customerEmail: 'alex.morgan@fintechhub.in',
-                      amountInr: 5000,
+                      userId: '',
+                      customerEmail: '',
+                      amountInr: 0,
                       type: 'topup',
                       description: 'Prepaid Wallet Manual Top-up',
                     });
@@ -1532,6 +1533,18 @@ export default function AdminBillingPage() {
             <form onSubmit={handleIssueCreditSubmit} className="space-y-4 text-xs">
               <div>
                 <label className="block text-text-muted-v4 mb-1 font-medium">Recipient Account</label>
+                <AdminUserPicker
+                  value={issueCreditData.userId}
+                  onChange={(id, email) => {
+                    const found = balances.find(b => b.userId === id) || subscriptions.find(s => s.userId === id);
+                    setIssueCreditData(prev => ({
+                      ...prev,
+                      userId: id,
+                      customerEmail: email || found?.customerEmail || id,
+                    }));
+                  }}
+                  placeholder="Find customer by email or UUID"
+                />
                 <select
                   value={issueCreditData.userId}
                   onChange={e => {
@@ -1543,9 +1556,16 @@ export default function AdminBillingPage() {
                       customerEmail: found?.customerEmail || id,
                     }));
                   }}
-                  className="w-full px-3 py-2 rounded bg-ink-surface border border-hairline text-xs text-text-primary-v4 focus:border-signal"
+                  className="mt-2 w-full px-3 py-2 rounded bg-ink-surface border border-hairline text-xs text-text-primary-v4 focus:border-signal"
                 >
-                  {balances.map(b => (
+                  <option value="">Select a wallet or subscription account</option>
+                  {Array.from(
+                    new Map(
+                      [...balances, ...subscriptions]
+                        .filter((row) => row.userId)
+                        .map((row) => [row.userId, row])
+                    ).values()
+                  ).map(b => (
                     <option key={b.userId} value={b.userId}>
                       {b.customerName} ({b.customerEmail})
                     </option>

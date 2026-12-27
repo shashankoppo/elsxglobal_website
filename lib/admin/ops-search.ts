@@ -15,6 +15,23 @@ export function isUuidLike(value: string): boolean {
   return /^[0-9a-f-]{8,36}$/i.test(value);
 }
 
+type AuthUser = { id: string; email?: string | null };
+
+export async function listAuthUsersPaged(
+  listUsers: (opts: { page: number; perPage: number }) => Promise<{ data?: { users?: AuthUser[] } | null }>,
+  opts?: { maxPages?: number }
+): Promise<AuthUser[]> {
+  const maxPages = opts?.maxPages ?? 25;
+  const out: AuthUser[] = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const { data } = await listUsers({ page, perPage: 200 });
+    const users = data?.users || [];
+    out.push(...users);
+    if (users.length < 200) break;
+  }
+  return out;
+}
+
 export const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'lost', 'converted'] as const;
 
 export type LeadStatus = (typeof LEAD_STATUSES)[number];

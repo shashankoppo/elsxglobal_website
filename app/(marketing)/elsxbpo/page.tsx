@@ -6,6 +6,7 @@ import { BlueprintSection } from '@/components/ui/blueprint-section';
 import { ComplianceSection } from '@/components/ui/compliance-section';
 import { SLASection } from '@/components/ui/sla-section';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import { publishedDivisionStats } from '@/lib/claims/stat';
 
 export default function ElsxBPOPage() {
   return (
@@ -14,19 +15,14 @@ export default function ElsxBPOPage() {
       title: <>Turn Operations Into a Competitive Advantage</>,
       description: 'RPA bots, AI-augmented agents, and process engineering that slashes cost and scales without headcount.',
       services: [
-        { icon: Cpu, title: 'RPA Deployment', desc: 'UiPath, Automation Anywhere, Blue Prism.' },
+        { icon: Cpu, title: 'RPA Deployment', desc: 'Bot engineering scoped per process. A published vendor stack is not required.' },
         { icon: Headphones, title: 'AI-Augmented Contact Center', desc: '24/7/365 operations with AI-assisted human agents.' },
         { icon: FileText, title: 'Document Processing & OCR', desc: 'Automated data extraction from any document format.' },
         { icon: Workflow, title: 'Workflow Orchestration', desc: 'End-to-end process automation across systems.' },
         { icon: ShieldCheck, title: 'Quality Assurance & Compliance', desc: 'QA sampling is scoped per engagement. A published accuracy rate is not claimed.' },
         { icon: Calculator, title: 'Finance & Accounting BPO', desc: 'AP/AR, reconciliation, financial reporting.' },
       ],
-      stats: [
-        { value: 40, suffix: '+', label: 'Countries served' },
-        { value: 100, suffix: '+', label: 'Published deployments claim' },
-        { value: 1, suffix: ' day', label: 'Contact response' },
-        { value: 99.9, suffix: '%', label: 'Platform SLA target', decimals: 1 },
-      ],
+      stats: publishedDivisionStats(),
       tags: ['RPA', 'Ops desk', 'ISO 27001-aligned', 'AI-Augmented'],
       children: (
         <>
@@ -56,7 +52,7 @@ export default function ElsxBPOPage() {
                       </div>
                     ))}
                   </div>
-                  <p className="mt-4 v4-readout text-xs text-good">~24 SEC/CYCLE · 99.2% ACCURACY · SCALES WITHOUT HEADCOUNT</p>
+                  <p className="mt-4 v4-readout text-xs text-good">Cycle time and accuracy are measured per engagement. A published accuracy rate is not claimed.</p>
                 </div>
               </div>
             </div>
@@ -67,9 +63,9 @@ export default function ElsxBPOPage() {
             subtitle="How we replace manual bottlenecks with intelligent automation."
             phases={[
               { title: 'Process Mining', desc: 'Identify bottlenecks using data, not guesswork.', icon: Search, details: ['Task Capture', 'ROI Modeling', 'Risk Analysis'] },
-              { title: 'Bot Engineering', desc: 'Develop secure RPA bots for repetitive tasks.', icon: Cpu, details: ['UiPath / Blue Prism', 'Exception Handling', 'API Bridges'] },
-              { title: 'Human-in-the-loop', desc: 'AI handles 80%, agents handle exceptions.', icon: Headphones, details: ['AI Agent Assist', 'Sentiment Analysis', 'Live Escalation'] },
-              { title: 'Continuous QA', desc: 'Automated auditing of 100% of transactions.', icon: CheckCircle, details: ['Automated Grading', 'Compliance Checks', 'Real-time Dashboards'] },
+              { title: 'Bot Engineering', desc: 'Develop secure RPA bots for repetitive tasks.', icon: Cpu, details: ['Process bots', 'Exception Handling', 'API Bridges'] },
+              { title: 'Human-in-the-loop', desc: 'Automation handles routine work; agents handle exceptions.', icon: Headphones, details: ['AI Agent Assist', 'Sentiment Analysis', 'Live Escalation'] },
+              { title: 'Continuous QA', desc: 'Sampling and audit coverage are defined in the engagement scope.', icon: CheckCircle, details: ['Automated Grading', 'Compliance Checks', 'Real-time Dashboards'] },
             ]} 
           />
           <ComplianceSection />

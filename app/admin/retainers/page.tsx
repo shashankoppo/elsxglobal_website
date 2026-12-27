@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
+import { AdminUserPicker } from '../components/AdminUserPicker';
 
 type Ledger = {
   id: string;
@@ -15,33 +16,10 @@ type Ledger = {
 
 export default function AdminRetainersPage() {
   const [userId, setUserId] = useState('');
-  const [query, setQuery] = useState('');
-  const [matches, setMatches] = useState<Array<{ user_id: string; email?: string }>>([]);
   const [ledgers, setLedgers] = useState<Ledger[]>([]);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [burn, setBurn] = useState({ ledgerId: '', hours: '1', note: '', planId: 'retainer-support-starter' });
-
-  async function searchCustomers() {
-    const q = query.trim().toLowerCase();
-    if (!q) {
-      setMsg('Enter an email or user UUID');
-      return;
-    }
-    setBusy(true);
-    const res = await adminFetch('list-users');
-    const json = await res.json().catch(() => ({}));
-    setBusy(false);
-    const users = ((json as { users?: Array<{ user_id: string; email?: string }> }).users || []).filter((row) => {
-      const email = String(row.email || '').toLowerCase();
-      return email.includes(q) || String(row.user_id || '').toLowerCase().includes(q);
-    });
-    setMatches(users.slice(0, 12));
-    if (users.length === 1) {
-      setUserId(users[0].user_id);
-    }
-    setMsg(users.length ? `Found ${users.length} customer(s)` : 'No matching customer');
-  }
 
   async function load() {
     if (!userId.trim()) {
@@ -95,52 +73,11 @@ export default function AdminRetainersPage() {
       {msg ? <p className="text-sm text-signal">{msg}</p> : null}
 
       <div className="rounded-xl border border-border p-4 space-y-3">
-        <label className="text-xs space-y-1 block">
-          <span>Find customer by email or UUID</span>
-          <div className="flex flex-wrap gap-2">
-            <input
-              className="min-w-[16rem] flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="customer@example.com"
-            />
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void searchCustomers()}
-              className="rounded-md border px-3 py-2 text-sm disabled:opacity-50"
-            >
-              Search
-            </button>
-          </div>
-        </label>
-        {matches.length > 0 ? (
-          <ul className="space-y-1 text-xs">
-            {matches.map((row) => (
-              <li key={row.user_id}>
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => {
-                    setUserId(row.user_id);
-                    setQuery(row.email || row.user_id);
-                  }}
-                >
-                  {row.email || 'no email'} · {row.user_id}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <label className="text-xs space-y-1 block">
-          <span>Customer user ID</span>
-          <input
-            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono"
-            value={userId}
-            onChange={(e) => setUserId(e.target.value)}
-            placeholder="uuid"
-          />
-        </label>
+        <AdminUserPicker
+          value={userId}
+          onChange={(id) => setUserId(id)}
+          placeholder="Find customer by email or UUID"
+        />
         <button
           type="button"
           disabled={busy}

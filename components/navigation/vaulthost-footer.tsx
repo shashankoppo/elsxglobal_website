@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import {
   ArrowRight,
-  CheckCircle2,
   Server,
   Mail,
   MapPin,
@@ -15,8 +14,6 @@ import {
 import { VaultHostLogo } from '@/components/ui/logo';
 import { LiveStatusChip } from '@/components/navigation/live-status-chip';
 import { VAULTHOST_MENU } from '@/lib/nav-config';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { CONTACT } from '@/lib/contact';
 import { HashtagRail } from '@/components/seo/HashtagRail';
 import { AnimatedIcon } from '@/components/seo/AnimatedIcon';
@@ -35,17 +32,6 @@ function FooterLink({ href, label }: { href: string; label: string }) {
 }
 
 export function VaultHostFooter() {
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
-
-  const handleSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !email.includes('@')) return;
-    setSubscribed(true);
-    setEmail('');
-    setTimeout(() => setSubscribed(false), 4000);
-  };
-
   return (
     <footer className="bg-ink border-t border-hairline">
       {/* CTA band */}
@@ -84,41 +70,23 @@ export function VaultHostFooter() {
             </div>
             <HashtagRail topics={['hosting', 'devops', 'security']} className="mb-4" />
 
-            {/* Newsletter */}
-            <form onSubmit={handleSubscribe} className="max-w-sm mb-4">
-              <label className="v4-readout text-[10px] uppercase tracking-widest text-text-secondary-v4 mb-2 block">
-                Stay updated
-              </label>
-              {subscribed ? (
-                <div className="flex items-center gap-2 text-sm text-good">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Subscribed!
-                </div>
-              ) : (
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="flex items-center gap-2 flex-1 px-3 py-2 rounded-btn border border-hairline bg-ink-surface-2 focus-within:border-signal/40 transition-colors">
-                    <Mail className="h-3.5 w-3.5 text-text-muted-v4 shrink-0" />
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@company.com"
-                      className="flex-1 bg-transparent text-sm outline-none placeholder:text-text-muted-v4 text-text-primary-v4 min-w-0"
-                    />
-                  </div>
-                  <Button type="submit" size="sm" className="v4-btn-primary shrink-0 w-full sm:w-auto">
-                    <span className="sm:hidden text-xs mr-1">Subscribe</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              )}
-            </form>
+            <div className="max-w-sm mb-4 space-y-2">
+              <p className="v4-readout text-[10px] uppercase tracking-widest text-text-secondary-v4">
+                Contact
+              </p>
+              <p className="text-sm text-text-secondary-v4">
+                There is no newsletter list. Email {CONTACT.email.support} or open a portal ticket.
+              </p>
+              <Link href="/contact" className="inline-flex items-center gap-2 text-sm text-signal hover:underline">
+                Contact <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
 
             {/* Contact info */}
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-xs text-text-muted-v4">
                 <MapPin className="h-3.5 w-3.5 shrink-0" />
-                <span>Mumbai | Bangalore | Delhi NCR</span>
+                <span>Published offices are listed on /locations</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-text-muted-v4">
                 <Phone className="h-3.5 w-3.5 shrink-0" />

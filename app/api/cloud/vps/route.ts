@@ -11,6 +11,7 @@ import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { publicPanelError } from '@/lib/http/public-error';
 import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServices';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
+import { listAccessibleOwnerIds, resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 
 function getSupabaseAdmin() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -80,7 +81,7 @@ export async function GET(req: NextRequest) {
 
       const { data: service } = await supabaseAdmin
         .from('hosting_services')
-        .select('id, user_id')
+        .select('id, user_id, org_id')
         .eq('id', serviceId)
         .maybeSingle();
 
@@ -88,7 +89,8 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ success: false, error: 'Service not found' }, { status: 404 });
       }
 
-      if (service.user_id !== user.id && !isAdmin) {
+      const metricsAccess = await resolveCustomerServiceAccess(supabaseAdmin, service, user.id);
+      if (!metricsAccess.allowed && !isAdmin) {
         return NextResponse.json({ success: false, error: 'Forbidden: You do not own this service' }, { status: 403 });
       }
 
@@ -104,7 +106,7 @@ export async function GET(req: NextRequest) {
 
       const { data: service } = await supabaseAdmin
         .from('hosting_services')
-        .select('id, user_id, external_id, adapter, tier')
+        .select('id, user_id, org_id, external_id, adapter, tier')
         .eq('id', serviceId)
         .maybeSingle();
 
@@ -112,7 +114,8 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ success: false, error: 'Service not found' }, { status: 404 });
       }
 
-      if (service.user_id !== user.id && !isAdmin) {
+      const snapAccess = await resolveCustomerServiceAccess(supabaseAdmin, service, user.id);
+      if (!snapAccess.allowed && !isAdmin) {
         return NextResponse.json({ success: false, error: 'Forbidden: You do not own this service' }, { status: 403 });
       }
 
@@ -151,12 +154,32 @@ export async function GET(req: NextRequest) {
       .select(`${CUSTOMER_SERVICE_LIST_SELECT}, hosting_plans(*)`)
       .order('created_at', { ascending: false });
 
-    // Allow admins with ?all=true to view all instances, otherwise enforce user_id
+    // Allow admins with ?all=true to view all instances, otherwise owner + seats + org
     if (!(isAdmin && searchParams.get('all') === 'true')) {
-      query = query.eq('user_id', user.id);
+      const ownerIds = await listAccessibleOwnerIds(supabaseAdmin, user.id);
+      const { data: memberships } = await supabaseAdmin
+        .from('organization_members')
+        .select('org_id')
+        .eq('user_id', user.id)
+        .eq('status', 'active');
+      const orgIds = Array.from(
+        new Set((memberships || []).map((row: { org_id?: string }) => row.org_id).filter(Boolean))
+      ) as string[];
+      const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const safeOwnerIds = ownerIds.filter((id) => uuidRe.test(id));
+      const safeOrgIds = orgIds.filter((id) => uuidRe.test(id));
+      if (!safeOwnerIds.length) {
+        return NextResponse.json({ success: true, instances: [], stats: { totalInstances: 0, activeInstances: 0, totalMonthlyCost: 0, nextRenewal: null } });
+      }
+      if (safeOrgIds.length) {
+        query = query.or(`user_id.in.(${safeOwnerIds.join(',')}),org_id.in.(${safeOrgIds.join(',')})`);
+      } else {
+        query = query.in('user_id', safeOwnerIds);
+      }
     }
 
-    const { data: services, error } = await query;
+    const { data: ownedRows, error } = await query;
+    let services = ownedRows;
     if (error) {
       console.error('[VPS Route] Database query error:', error.message);
       return NextResponse.json({ success: false, error: 'Failed to retrieve hosting services' }, { status: 500 });
@@ -175,12 +198,12 @@ export async function GET(req: NextRequest) {
           domain: svc.domain || '',
           ip: svc.ip_address || 'Unassigned',
           status: isRunning ? 'running' : (svc.status === 'stopped' || svc.status === 'suspended' ? 'stopped' : svc.status),
-          location: svc.location || 'Mumbai, India (BOM-01)',
+          location: svc.location || null,
           specs: {
-            cpu: svc.hosting_plans?.cpu || planSpecs.cpu || '2 vCPU',
-            ram: svc.hosting_plans?.ram || planSpecs.ram || '4 GB RAM',
-            storage: svc.hosting_plans?.storage || planSpecs.storage || '40 GB NVMe',
-            bandwidth: svc.hosting_plans?.bandwidth || planSpecs.bandwidth || '2 TB / mo',
+            cpu: svc.hosting_plans?.cpu || planSpecs.cpu || null,
+            ram: svc.hosting_plans?.ram || planSpecs.ram || null,
+            storage: svc.hosting_plans?.storage || planSpecs.storage || null,
+            bandwidth: svc.hosting_plans?.bandwidth || planSpecs.bandwidth || null,
           },
           metrics: null,
           controlPanelUrl: svc.control_panel_url,
@@ -241,7 +264,7 @@ export async function POST(req: NextRequest) {
     const supabaseAdmin = getSupabaseAdmin();
     const { data: targetSvc } = await supabaseAdmin
       .from('hosting_services')
-      .select('id, user_id, status')
+      .select('id, user_id, org_id, status')
       .eq('id', targetServiceId)
       .maybeSingle();
 
@@ -249,8 +272,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Service not found' }, { status: 404 });
     }
 
-    if (targetSvc && targetSvc.user_id !== user.id && !isAdmin) {
-      return NextResponse.json({ success: false, error: 'Forbidden: You do not own this service' }, { status: 403 });
+    if (targetSvc && !isAdmin) {
+      const access = await resolveCustomerServiceAccess(supabaseAdmin, targetSvc, user.id);
+      if (!access.allowed || !access.mayOperate) {
+        return NextResponse.json({ success: false, error: 'Forbidden: You cannot operate this service' }, { status: 403 });
+      }
     }
 
     const normAction = (action || '').toLowerCase().trim();

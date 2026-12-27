@@ -1,18 +1,18 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { motion, useInView } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import Link from 'next/link';
 import { MonitorSmartphone, Code2, Cloud, Server, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { getClaim } from '@/lib/claims';
 
 const stats = [
-  { end: 500, suffix: '+', label: 'Apps Delivered' },
-  { end: 99.8, suffix: '%', label: 'Uptime SLA', isFloat: true },
-  { end: 12, suffix: '+', label: 'Tech Stacks' },
-  { end: 48, suffix: 'hr', label: 'Sprint Cycles' }
+  { value: String(getClaim('clients')?.value || ''), label: 'Active clients' },
+  { value: String(getClaim('deployments')?.value || ''), label: 'Infrastructure deployments' },
+  { value: String(getClaim('uptime_sla')?.value || ''), label: 'Platform uptime SLA target' },
+  { value: String(getClaim('countries')?.value || ''), label: 'Countries served' },
 ];
 
 const services = [
@@ -26,7 +26,7 @@ const services = [
     icon: <MonitorSmartphone className="w-6 h-6 text-signal" />,
     title: 'Mobile Apps',
     description: 'Native and cross-platform mobile experiences for iOS and Android devices.',
-    features: ['React Native & Flutter', 'Native iOS (Swift)', 'Native Android (Kotlin)'],
+    features: ['Cross-platform builds', 'Native iOS', 'Native Android'],
   },
   {
     icon: <Cloud className="w-6 h-6 text-signal" />,
@@ -42,7 +42,7 @@ const services = [
   }
 ];
 
-const technologies = ['React', 'Next.js', 'Node.js', 'Python', 'Go', 'PostgreSQL', 'Redis', 'Kubernetes', 'AWS', 'GCP'];
+const technologies = ['React', 'Next.js', 'Node.js', 'Python', 'Go', 'PostgreSQL', 'Redis', 'Kubernetes'];
 
 const processSteps = [
   { step: '01', title: 'Discovery', desc: 'Requirements analysis and roadmap planning.' },
@@ -52,31 +52,6 @@ const processSteps = [
   { step: '05', title: 'Deploy', desc: 'Seamless CI/CD deployment to production.' },
   { step: '06', title: 'Support', desc: 'Ongoing maintenance and monitoring.' },
 ];
-
-function CountUp({ end, suffix = '', isFloat = false }: { end: number, suffix?: string, isFloat?: boolean }) {
-  const [count, setCount] = useState(0);
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true });
-  
-  useEffect(() => {
-    if (!inView) return;
-    let start = 0;
-    const duration = 2000;
-    const increment = end / (duration / 16);
-    const timer = setInterval(() => {
-      start += increment;
-      if (start >= end) {
-        setCount(end);
-        clearInterval(timer);
-      } else {
-        setCount(isFloat ? Number(start.toFixed(1)) : Math.floor(start));
-      }
-    }, 16);
-    return () => clearInterval(timer);
-  }, [end, inView, isFloat]);
-
-  return <span ref={ref}>{count}{suffix}</span>;
-}
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -146,7 +121,7 @@ export default function SoftwareDevelopmentPage() {
               {stats.map((stat, i) => (
                 <div key={i}>
                   <div className="text-3xl md:text-4xl font-bold text-signal mb-2">
-                    <CountUp end={stat.end} suffix={stat.suffix} isFloat={stat.isFloat} />
+                    {stat.value}
                   </div>
                   <div className="text-text-secondary-v4 text-sm font-medium uppercase tracking-wider">{stat.label}</div>
                 </div>

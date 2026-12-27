@@ -82,7 +82,7 @@ export const hostingTiers: HostingTier[] = [
     ],
     faqs: [
       { question: 'Can I migrate my existing WordPress site for free?', answer: 'Yes. Our white-glove migration team migrates your WordPress site at no cost with all annual plans.' },
-      { question: 'Do you support WooCommerce?', answer: 'Yes, all WordPress plans fully support WooCommerce with optimized server configurations.' },
+      { question: 'Do you support storefront plugins?', answer: 'WordPress plans can host a catalog and checkout plugin you install. A published visitor cap is not claimed.' },
       { question: 'How many WordPress sites can I install?', answer: 'WP Agency plan supports unlimited WordPress installations with white-label options.' },
     ],
     seoMeta: {

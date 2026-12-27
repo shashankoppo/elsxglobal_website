@@ -29,7 +29,7 @@ export default function MobileAppsPage() {
               { title: 'iOS Native', desc: 'Swift & Objective-C for maximum performance and deep Apple ecosystem integration.', icon: Smartphone },
               { title: 'Android Native', desc: 'Kotlin & Java for robust applications across the diverse Android device landscape.', icon: Layers },
               { title: 'React Native', desc: 'Efficient cross-platform development sharing a single codebase for both platforms.', icon: Code2 },
-              { title: 'Flutter', desc: 'Beautiful, natively compiled applications from a single codebase by Google.', icon: Zap }
+              { title: 'Cross-platform', desc: 'Single-codebase mobile apps when native split is not required.', icon: Zap }
             ].map((platform, i) => (
               <ScrollReveal key={i} delay={i * 0.1}>
                 <PanelCard className="h-full flex flex-col items-start p-8">
@@ -72,17 +72,17 @@ export default function MobileAppsPage() {
             
             <ScrollReveal delay={0.2}>
               <div className="v4-panel p-8 md:p-12 border-l-4 border-l-signal">
-                <h3 className="text-4xl md:text-6xl font-bold text-text-primary-v4 mb-4">180+</h3>
-                <div className="text-xl text-text-primary-v4 font-semibold mb-2">Apps Shipped Successfully</div>
-                <p className="text-text-secondary-v4 mb-8">Across fintech, healthcare, retail, and enterprise sectors globally.</p>
+                <h3 className="text-4xl md:text-6xl font-bold text-text-primary-v4 mb-4">Scoped</h3>
+                <div className="text-xl text-text-primary-v4 font-semibold mb-2">Mobile delivery per engagement</div>
+                <p className="text-text-secondary-v4 mb-8">A published app-count or crash-free percentage is not in the claims registry.</p>
                 
                 <div className="grid grid-cols-2 gap-6">
                   <div>
                     <div className="flex items-center gap-2 text-signal mb-2">
                       <Target className="w-5 h-5" />
-                      <span className="font-semibold">99.9%</span>
+                      <span className="font-semibold">Quoted</span>
                     </div>
-                    <div className="text-sm text-text-secondary-v4">Crash-free Sessions</div>
+                    <div className="text-sm text-text-secondary-v4">After scope review</div>
                   </div>
                   <div>
                     <div className="flex items-center gap-2 text-signal mb-2">

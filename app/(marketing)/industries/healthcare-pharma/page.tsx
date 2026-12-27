@@ -79,7 +79,7 @@ export default function HealthcarePharmaPage() {
             <h2 className="text-3xl font-semibold text-text-primary-v4 mb-6">Built for Compliance</h2>
             <p className="text-text-secondary-v4 mb-8">We engineer systems with security and regulatory compliance baked in from day one. Our development processes adhere to global standards.</p>
             <div className="flex flex-wrap gap-4">
-              {['HIPAA', 'ISO 27001', 'ABDM', 'NABH IT', 'HL7 FHIR'].map(cert => (
+              {['HIPAA-aligned patterns', 'ISO 27001-aligned', 'ABDM', 'NABH IT', 'HL7 FHIR'].map(cert => (
                 <span key={cert} className="px-4 py-2 rounded-full border border-hairline bg-ink text-text-primary-v4 font-medium text-sm">
                   {cert}
                 </span>
@@ -88,9 +88,9 @@ export default function HealthcarePharmaPage() {
           </ScrollReveal>
           <ScrollReveal delay={0.1}>
             <div className="v4-panel p-8 border border-signal/20 bg-signal/5">
-              <h3 className="text-5xl font-bold text-signal mb-4">40%</h3>
-              <p className="text-xl text-text-primary-v4 font-medium mb-2">Reduction in patient wait times</p>
-              <p className="text-text-secondary-v4">Achieved by automating intake workflows and optimizing scheduling algorithms for a leading multi-specialty hospital chain.</p>
+              <h3 className="text-5xl font-bold text-signal mb-4">Scoped</h3>
+              <p className="text-xl text-text-primary-v4 font-medium mb-2">Intake and scheduling per engagement</p>
+              <p className="text-text-secondary-v4">A published wait-time reduction is not claimed. Hospital names and outcomes stay unpublished without a verified claims entry.</p>
             </div>
           </ScrollReveal>
         </div>

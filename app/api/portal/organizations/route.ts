@@ -8,10 +8,16 @@ import {
   createOrganization,
   getOrgMembership,
   inviteOrgMember,
+  listPendingOrgInvites,
+  acceptOrgInvite,
+  declineOrgInvite,
   listOrgMembers,
   listUserOrganizations,
   removeOrgMember,
   updateOrgMemberRole,
+  renameOrganization,
+  archiveOrganization,
+  leaveOrganization,
 } from '@/lib/orgs';
 
 /**
@@ -24,6 +30,10 @@ const SAFE_ORG_ERRORS = new Set([
   'Valid email required',
   'Invalid role',
   'Invitee must already have a portal account',
+  'Invitee is already an active member',
+  'Invite not found',
+  'Invite accept failed',
+  'Invite decline failed',
   'Member not found',
   'Cannot demote the last owner',
   'Cannot remove the last owner',
@@ -32,6 +42,7 @@ const SAFE_ORG_ERRORS = new Set([
   'Unable to load members',
   'Role update failed',
   'Remove failed',
+  'Failed to update organization',
   'monthlyLimitPaise must be positive',
   'Budget upsert failed',
 ]);
@@ -53,8 +64,11 @@ async function requireUser() {
 export async function GET() {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
-  const memberships = await listUserOrganizations(auth.session, auth.userId);
-  return ok({ memberships });
+  const [memberships, pendingInvites] = await Promise.all([
+    listUserOrganizations(auth.session, auth.userId),
+    listPendingOrgInvites(auth.session, auth.userId),
+  ]);
+  return ok({ memberships, pendingInvites });
 }
 
 export async function POST(request: Request) {
@@ -121,9 +135,9 @@ export async function POST(request: Request) {
         const { emitMailEvent } = await import('@/lib/mail');
         void emitMailEvent('org_invite', {
           to: inviteEmail,
-          subject: 'You were added to an ELSxGlobal organization',
+          subject: 'You were invited to an ELSxGlobal organization',
           message:
-            'A teammate invited you to an agency organization. Sign in to Portal → Agency / Org to see shared seats.',
+            'A teammate invited you to an agency organization. Sign in to Portal → Agency / Org and accept the invite before shared seats open.',
           href: '/portal/organization',
         });
         const { notifyUser } = await import('@/lib/notifications');
@@ -132,7 +146,7 @@ export async function POST(request: Request) {
             userId: String(member.user_id),
             type: 'system',
             title: 'Organization invite',
-            message: 'You were added to an agency organization.',
+            message: 'Accept the invite in Agency / Org to join the organization.',
             href: '/portal/organization',
             severity: 'info',
           });
@@ -164,6 +178,49 @@ export async function POST(request: Request) {
         actorUserId: auth.userId,
       });
       return ok({ member });
+    }
+
+    if (action === 'rename') {
+      const orgId = String(body.org_id || '');
+      const actor = await getOrgMembership(auth.session, orgId, auth.userId);
+      if (!actor || actor.role !== 'owner') {
+        return err('FORBIDDEN', 'Only org owners can rename the organization', { status: 403 });
+      }
+      const organization = await renameOrganization(auth.session, {
+        orgId,
+        name: String(body.name || ''),
+        billingEmail: body.billing_email != null ? String(body.billing_email) : undefined,
+        gstNumber: body.gst_number != null ? String(body.gst_number) : undefined,
+      });
+      return ok({ organization });
+    }
+
+    if (action === 'archive') {
+      const orgId = String(body.org_id || '');
+      const actor = await getOrgMembership(auth.session, orgId, auth.userId);
+      if (!actor || actor.role !== 'owner') {
+        return err('FORBIDDEN', 'Only org owners can archive the organization', { status: 403 });
+      }
+      const organization = await archiveOrganization(auth.session, orgId);
+      return ok({ organization });
+    }
+
+    if (action === 'accept_invite') {
+      const orgId = String(body.org_id || '');
+      const member = await acceptOrgInvite(auth.session, { orgId, userId: auth.userId });
+      return ok({ member });
+    }
+
+    if (action === 'decline_invite') {
+      const orgId = String(body.org_id || '');
+      const result = await declineOrgInvite(auth.session, { orgId, userId: auth.userId });
+      return ok(result);
+    }
+
+    if (action === 'leave') {
+      const orgId = String(body.org_id || '');
+      const result = await leaveOrganization(auth.session, { orgId, userId: auth.userId });
+      return ok(result);
     }
 
     if (action === 'remove_member') {

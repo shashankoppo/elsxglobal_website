@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
+import { AdminUserPicker } from '../components/AdminUserPicker';
 
 type Listing = {
   id?: string;
@@ -118,17 +119,24 @@ export default function AdminMarketplacePage() {
             onChange={(e) => setForm({ ...form, amountInr: e.target.value })}
             placeholder="amount INR"
           />
-          <input
+          <select
             className="rounded border px-2 py-1.5 text-sm bg-background"
             value={form.listingId}
             onChange={(e) => setForm({ ...form, listingId: e.target.value })}
-            placeholder="listing uuid (optional)"
-          />
-          <input
-            className="rounded border px-2 py-1.5 text-sm bg-background"
+          >
+            <option value="">Listing (optional)</option>
+            {listings
+              .filter((row) => row.id && !String(row.id).startsWith('seed:'))
+              .map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.name || row.slug || row.id}
+                </option>
+              ))}
+          </select>
+          <AdminUserPicker
             value={form.buyerUserId}
-            onChange={(e) => setForm({ ...form, buyerUserId: e.target.value })}
-            placeholder="buyer user uuid (optional)"
+            onChange={(id) => setForm({ ...form, buyerUserId: id })}
+            placeholder="Buyer email or UUID (optional)"
           />
         </div>
         <textarea

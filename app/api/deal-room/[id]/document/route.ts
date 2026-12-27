@@ -25,11 +25,21 @@ export async function GET(req: Request, ctx: Ctx) {
 
   const { data: document } = await supabase
     .from('deal_room_documents')
-    .select('id, title, storage_path, room_id')
+    .select('id, title, storage_path, room_id, visibility')
     .eq('id', documentId)
     .eq('room_id', room.id)
     .maybeSingle();
   if (!document?.storage_path) return NextResponse.json({ error: 'File not found' }, { status: 404 });
+  const isOwner = room.owner_user_id === auth.user.id;
+  const isStaff = viewer?.role === 'staff';
+  if (String(document.visibility || '') === 'staff_only' && !isOwner && !isStaff) {
+    return NextResponse.json({ error: 'File not found' }, { status: 404 });
+  }
+  const { listDocuments } = await import('@/lib/modules/deal-room');
+  const visible = await listDocuments(supabase, room.id, auth.user.email, { isOwner, isStaff });
+  if (!visible.some((row: { id?: string }) => String(row.id) === documentId)) {
+    return NextResponse.json({ error: 'File not found' }, { status: 404 });
+  }
 
   const { getStoredObject } = await import('@/lib/storage/objectStore');
   const stored = await getStoredObject({

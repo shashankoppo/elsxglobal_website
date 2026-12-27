@@ -89,7 +89,7 @@ export default function SaaSArchitecturePage() {
                   <div>
                     <h4 className="text-sm font-semibold text-text-secondary-v4 uppercase tracking-wider mb-3">Data & Infrastructure</h4>
                     <div className="flex flex-wrap gap-2">
-                      {['PostgreSQL', 'Redis', 'AWS/GCP', 'Kubernetes'].map((tech) => (
+                      {['PostgreSQL', 'Redis', 'VaultHost inventory', 'Container namespaces'].map((tech) => (
                         <span key={tech} className="px-3 py-1 bg-ink-surface rounded-full text-sm text-text-primary-v4 border border-hairline">{tech}</span>
                       ))}
                     </div>

@@ -1141,21 +1141,21 @@ export const ENTERPRISE_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/services/erp-crm/sap-integration',
-    'SAP and Odoo integration',
-    'Integrations connecting SAP, Odoo, and legacy ERP systems to SaaS apps, custom frontends, and data platforms.',
+    'ERP integration',
+    'Integrations connecting existing ERP systems to SaaS apps, custom frontends, and data platforms.',
     'enterprise',
     {
-      keywords: ['SAP integration India', 'Odoo integration', 'ERP S/4HANA integration'],
+      keywords: ['ERP integration India', 'legacy ERP connectors', 'enterprise resource integration'],
       related: ['/services', '/erp-crm', '/manuals'],
     }
   ),
   seoExisting(
     '/services/erp-crm/salesforce',
-    'Salesforce customization and integration',
-    'Customize, integrate, and extend Salesforce so the CRM matches the sales process.',
+    'CRM customization and integration',
+    'Customize, integrate, and extend a CRM so it matches the sales and service process.',
     'enterprise',
     {
-      keywords: ['Salesforce customization India', 'Salesforce integration', 'CRM implementation'],
+      keywords: ['CRM customization India', 'CRM integration', 'CRM implementation'],
       related: ['/services', '/erp-crm', '/manuals'],
     }
   ),

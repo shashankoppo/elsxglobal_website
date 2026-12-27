@@ -64,8 +64,13 @@ async function lookupUserIdByEmail(client: SupabaseClient, email: string): Promi
   const admin = authAdmin(client)
   if (!admin?.listUsers) return null
   try {
-    const { data: users } = await admin.listUsers({ page: 1, perPage: 200 })
-    return users.users.find((u) => (u.email || '').toLowerCase() === email)?.id || null
+    for (let page = 1; page <= 25; page += 1) {
+      const { data: users } = await admin.listUsers({ page, perPage: 200 })
+      const found = users.users.find((u) => (u.email || '').toLowerCase() === email)?.id
+      if (found) return found
+      if ((users.users || []).length < 200) break
+    }
+    return null
   } catch {
     return null
   }
@@ -153,6 +158,14 @@ export async function inviteOrgMember(
   const userId = await lookupUserIdByEmail(client, email)
   if (!userId) throw new Error('Invitee must already have a portal account')
 
+  const { data: existing } = await client
+    .from('organization_members')
+    .select('id, status')
+    .eq('org_id', input.orgId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (existing?.status === 'active') throw new Error('Invitee is already an active member')
+
   const { data: member, error } = await client
     .from('organization_members')
     .upsert(
@@ -161,7 +174,7 @@ export async function inviteOrgMember(
         user_id: userId,
         role: input.role,
         invited_email: email,
-        status: 'active',
+        status: 'pending',
         invited_by: input.invitedBy,
       },
       { onConflict: 'org_id,user_id' },
@@ -170,20 +183,67 @@ export async function inviteOrgMember(
     .single()
   if (error || !member) throw new Error('Invite failed')
 
+  return member
+}
+
+export async function listPendingOrgInvites(client: SupabaseClient, userId: string) {
+  const { data } = await client
+    .from('organization_members')
+    .select(MEMBERSHIP_SELECT)
+    .eq('user_id', userId)
+    .eq('status', 'pending')
+  return data || []
+}
+
+export async function acceptOrgInvite(
+  client: SupabaseClient,
+  input: { orgId: string; userId: string },
+) {
+  const { data: pending } = await client
+    .from('organization_members')
+    .select(MEMBER_SELECT)
+    .eq('org_id', input.orgId)
+    .eq('user_id', input.userId)
+    .eq('status', 'pending')
+    .maybeSingle()
+  if (!pending) throw new Error('Invite not found')
+
+  const { data: member, error } = await client
+    .from('organization_members')
+    .update({ status: 'active' })
+    .eq('id', pending.id)
+    .eq('user_id', input.userId)
+    .eq('status', 'pending')
+    .select(MEMBER_SELECT)
+    .single()
+  if (error || !member) throw new Error('Invite accept failed')
+
   await client.from('iam_bindings').upsert(
     {
-      user_id: userId,
+      user_id: input.userId,
       entity_type: 'organization',
       entity_id: input.orgId,
-      role: input.role,
-      granted_by: input.invitedBy,
+      role: pending.role,
+      granted_by: input.userId,
     },
     { onConflict: 'user_id,entity_type,entity_id,role' },
   )
-
-  await syncOrgAppMetadata(client, userId, input.orgId)
-
+  await syncOrgAppMetadata(client, input.userId, input.orgId)
   return member
+}
+
+export async function declineOrgInvite(
+  client: SupabaseClient,
+  input: { orgId: string; userId: string },
+) {
+  const { error } = await client
+    .from('organization_members')
+    .update({ status: 'declined' })
+    .eq('org_id', input.orgId)
+    .eq('user_id', input.userId)
+    .eq('status', 'pending')
+  if (error) throw new Error('Invite decline failed')
+  return { ok: true }
 }
 
 export async function listUserOrganizations(client: SupabaseClient, userId: string) {
@@ -200,7 +260,7 @@ export async function listOrgMembers(client: SupabaseClient, orgId: string) {
     .from('organization_members')
     .select(MEMBER_SELECT)
     .eq('org_id', orgId)
-    .eq('status', 'active')
+    .in('status', ['active', 'pending'])
     .order('created_at', { ascending: true })
   if (error) throw new Error('Unable to load members')
   return data || []
@@ -265,9 +325,9 @@ export async function removeOrgMember(
     .eq('id', input.memberId)
     .eq('org_id', input.orgId)
     .maybeSingle()
-  if (!target || target.status !== 'active') throw new Error('Member not found')
+  if (!target || !['active', 'pending'].includes(String(target.status))) throw new Error('Member not found')
 
-  if (target.role === 'owner') {
+  if (target.status === 'active' && target.role === 'owner') {
     const { data: owners } = await client
       .from('organization_members')
       .select('id')
@@ -294,4 +354,60 @@ export async function removeOrgMember(
     .eq('entity_id', input.orgId)
 
   return { ok: true, userId: target.user_id }
+}
+
+export async function renameOrganization(
+  client: SupabaseClient,
+  input: { orgId: string; name: string; billingEmail?: string | null; gstNumber?: string | null },
+) {
+  const name = input.name.trim()
+  if (name.length < 2) throw new Error('Organization name required')
+  const { data, error } = await client
+    .from('organizations')
+    .update({
+      name,
+      billing_email: input.billingEmail ?? undefined,
+      gst_number: input.gstNumber ?? undefined,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', input.orgId)
+    .select(ORG_SELECT)
+    .maybeSingle()
+  if (error || !data) throw new Error('Failed to update organization')
+  return data
+}
+
+export async function archiveOrganization(client: SupabaseClient, orgId: string) {
+  const { data, error } = await client
+    .from('organizations')
+    .update({ status: 'archived', updated_at: new Date().toISOString() })
+    .eq('id', orgId)
+    .select(ORG_SELECT)
+    .maybeSingle()
+  if (error || !data) throw new Error('Failed to update organization')
+  return data
+}
+
+export async function leaveOrganization(
+  client: SupabaseClient,
+  input: { orgId: string; userId: string },
+) {
+  const membership = await client
+    .from('organization_members')
+    .select('id, role, status')
+    .eq('org_id', input.orgId)
+    .eq('user_id', input.userId)
+    .eq('status', 'active')
+    .maybeSingle()
+  if (!membership.data) throw new Error('Member not found')
+  if (membership.data.role === 'owner') {
+    const { data: owners } = await client
+      .from('organization_members')
+      .select('id')
+      .eq('org_id', input.orgId)
+      .eq('status', 'active')
+      .eq('role', 'owner')
+    if ((owners || []).length <= 1) throw new Error('Cannot remove the last owner')
+  }
+  return removeOrgMember(client, { orgId: input.orgId, memberId: membership.data.id })
 }

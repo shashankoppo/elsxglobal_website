@@ -2,10 +2,11 @@ import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { ok, err } from '@/lib/core/api-response'
 import {
   insertTicketReply,
+  CUSTOMER_TICKET_SELECT,
   isTicketId,
   nextStatusAfterCustomerReply,
   normalizeReply,
-  normalizeTicket,
+  toCustomerTicket,
   type SupportTicketRow,
 } from '@/lib/support/tickets'
 
@@ -17,12 +18,12 @@ async function loadOwnTicket(
 ) {
   const { data, error } = await auth.supabase
     .from('support_tickets')
-    .select('*')
+    .select(CUSTOMER_TICKET_SELECT)
     .eq('id', id)
     .eq('user_id', auth.userId)
     .maybeSingle()
   if (error || !data) return null
-  return normalizeTicket(data as SupportTicketRow)
+  return toCustomerTicket(data as SupportTicketRow)
 }
 
 export async function GET(_request: Request, { params }: { params: { id: string } }) {

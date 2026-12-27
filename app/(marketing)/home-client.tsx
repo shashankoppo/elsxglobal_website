@@ -25,6 +25,7 @@ const C_COUNTRIES = getClaim('countries')?.value ?? '40+';
 const C_ENTERPRISE = getClaim('enterprise_clients')?.value ?? '340+';
 const C_UPTIME = getClaim('uptime_sla')?.value ?? '99.9%';
 const C_CLIENTS = getClaim('clients')?.value ?? '~150+';
+const C_PRODUCTS = getClaim('products_count')?.value ?? '30+';
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
   show:   { opacity: 1, y: 0, transition: { duration: 0.65, ease: EASE } },
@@ -137,7 +138,7 @@ const DIVISIONS = [
     icon: GitBranch,
     accent: '#a78bfa',   // violet-400
     chips: ['RPA', 'Document AI'],
-    metrics: [{ v: '68%', l: 'Cost Reduction' }],
+    metrics: [{ v: 'Scoped', l: 'Process work' }],
     href: '/services',
     wide: false,
   },
@@ -148,7 +149,7 @@ const DIVISIONS = [
     icon: BarChart3,
     accent: '#34d399',   // emerald-400
     chips: ['Analytics', 'Modeling'],
-    metrics: [{ v: '92%', l: 'Forecast Accuracy' }],
+    metrics: [{ v: 'Scoped', l: 'Forecasting' }],
     href: '/services',
     wide: false,
   },
@@ -159,7 +160,7 @@ const DIVISIONS = [
     icon: Briefcase,
     accent: '#fbbf24',   // amber-400
     chips: ['ESG', 'M&A Advisory', 'Lean Six Sigma'],
-    metrics: [{ v: C_ENTERPRISE, l: 'Projects' }, { v: '18', l: 'Industries' }],
+    metrics: [{ v: C_ENTERPRISE, l: 'Projects' }, { v: 'Scoped', l: 'Industry work' }],
     href: '/services',
     wide: true,
   },
@@ -408,7 +409,7 @@ function AISection() {
             <div className="grid grid-cols-3 gap-px bg-hairline border border-hairline rounded-xl overflow-hidden mt-4">
               {[
                 { v: '14–90d', l: 'Forecast Horizon' },
-                { v: '94.2%', l: 'Model Accuracy' },
+                { v: 'Scoped', l: 'Model review' },
                 { v: '<200ms', l: 'Response' },
               ].map((s) => (
                 <div key={s.l} className="bg-ink-surface px-3 sm:px-5 py-3 sm:py-4">
@@ -461,7 +462,7 @@ function VaultHostSection() {
           </div>
           <motion.div variants={fadeUp} className="flex flex-wrap gap-3 lg:shrink-0">
             <Link href="/vaulthost" className="inline-flex items-center justify-center text-center gap-2 px-5 py-2.5 rounded-btn text-sm font-semibold v4-btn-primary w-full sm:w-auto">
-              Explore 30+ Products <ArrowRight className="w-4 h-4" />
+              Explore {C_PRODUCTS} Products <ArrowRight className="w-4 h-4" />
             </Link>
             <Link href="/vaulthost/compare" className="inline-flex items-center justify-center text-center gap-2 px-5 py-2.5 rounded-btn text-sm font-semibold v4-btn-secondary w-full sm:w-auto">
               Compare published plans

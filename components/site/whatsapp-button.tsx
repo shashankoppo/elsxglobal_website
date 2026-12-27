@@ -45,7 +45,7 @@ export function WhatsAppButton() {
             <X className="h-3 w-3" />
           </button>
           <p className="text-sm font-medium text-foreground">Chat with us</p>
-          <p className="text-xs text-muted-foreground">We typically reply in minutes</p>
+          <p className="text-xs text-muted-foreground">WhatsApp support during published hours</p>
         </div>
       )}
       <a

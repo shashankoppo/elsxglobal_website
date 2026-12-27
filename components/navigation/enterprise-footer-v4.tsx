@@ -1,12 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { Twitter, Linkedin, Github, Mail, MapPin, Phone, ExternalLink, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Twitter, Linkedin, Github, Mail, MapPin, Phone, ExternalLink, ArrowRight } from 'lucide-react';
 import { Logo } from '@/components/ui/logo';
 import { Button } from '@/components/ui/button';
 import { useLead } from '@/components/site/lead-context';
-import { useState } from 'react';
-import { supabase } from '@/lib/supabase';
 import {
   ENTERPRISE_MENU, VAULTHOST_MENU, INDUSTRIES_MENU, COMPANY_MENU,
 } from '@/lib/nav-config';
@@ -45,27 +43,6 @@ function FooterColumn({ title, links }: { title: string; links: { label: string;
 
 export function EnterpriseFooterV4() {
   const { openLead } = useLead();
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
-
-  const handleSubscribe = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !email.includes('@')) return;
-    try {
-      await supabase.from('leads').insert({
-        full_name: 'Newsletter Subscriber',
-        work_email: email.trim(),
-        intent: 'newsletter',
-        source: 'footer',
-        message: 'Footer newsletter subscription',
-      });
-    } catch (_) {
-      // silently fail – UI always shows success
-    }
-    setSubscribed(true);
-    setEmail('');
-    setTimeout(() => setSubscribed(false), 4000);
-  };
 
   const engineLinks = [
     { label: 'ELSxTech (Engineering)', href: '/elsxtech' },
@@ -133,35 +110,17 @@ export function EnterpriseFooterV4() {
               and digital solutions across India and globally.
             </p>
 
-            {/* Newsletter */}
-            <form onSubmit={handleSubscribe} className="max-w-sm">
-              <label className="v4-readout text-[10px] uppercase tracking-widest text-text-secondary-v4 mb-2 block">
-                Stay updated
-              </label>
-              {subscribed ? (
-                <div className="flex items-center gap-2 text-sm text-good">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Subscribed! We&apos;ll be in touch.
-                </div>
-              ) : (
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="flex items-center gap-2 flex-1 px-3 py-2 rounded-btn border border-hairline bg-ink-surface-2 focus-within:border-signal/40 transition-colors">
-                    <Mail className="h-3.5 w-3.5 text-text-muted-v4 shrink-0" />
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@company.com"
-                      className="flex-1 bg-transparent text-sm outline-none placeholder:text-text-muted-v4 text-text-primary-v4 min-w-0"
-                    />
-                  </div>
-                  <Button type="submit" size="sm" className="v4-btn-primary shrink-0 w-full sm:w-auto">
-                    <span className="sm:hidden text-xs mr-1">Subscribe</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              )}
-            </form>
+            <div className="max-w-sm space-y-2">
+              <p className="v4-readout text-[10px] uppercase tracking-widest text-text-secondary-v4">
+                Contact
+              </p>
+              <p className="text-sm text-text-secondary-v4">
+                There is no newsletter list. Email {CONTACT.email.general} or use the contact form.
+              </p>
+              <Link href="/contact" className="inline-flex items-center gap-2 text-sm text-signal hover:underline">
+                Contact <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
 
             {/* Contact info */}
             <div className="mt-4 space-y-1.5">

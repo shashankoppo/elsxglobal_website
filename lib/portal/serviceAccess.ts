@@ -101,3 +101,16 @@ export async function listAccessibleOwnerIds(
   const grants = await listCompanySeatGrants(supabase, callerId);
   return Array.from(new Set([callerId, ...grants.map((row) => row.ownerId)]));
 }
+
+export async function listBillingOwnerIds(
+  supabase: AccessClient,
+  callerId: string
+): Promise<string[]> {
+  const grants = await listCompanySeatGrants(supabase, callerId);
+  return Array.from(
+    new Set([
+      callerId,
+      ...grants.filter((row) => row.role === 'billing' || row.role === 'operator' || row.role === 'viewer').map((row) => row.ownerId),
+    ])
+  );
+}

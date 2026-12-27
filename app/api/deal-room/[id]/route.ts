@@ -45,7 +45,12 @@ export async function GET(_req: Request, ctx: Ctx) {
     const aclClient = hideBodies ? supabase : (await import('@/lib/supabase/service-role')).getServiceRoleClient();
     const [participants, documents, activity, ossBindings] = await Promise.all([
       pending ? Promise.resolve(viewer ? [viewer] : []) : listParticipants(supabase, room.id),
-      hideBodies ? Promise.resolve([]) : listDocuments(aclClient, room.id, auth.user.email),
+      hideBodies
+        ? Promise.resolve([])
+        : listDocuments(aclClient, room.id, auth.user.email, {
+            isOwner: room.owner_user_id === auth.user.id,
+            isStaff: viewer?.role === 'staff',
+          }),
       hideBodies ? Promise.resolve([]) : listDealActivity(supabase, room.id),
       hideBodies ? Promise.resolve([]) : listRoomBindings(supabase, room.id),
     ]);

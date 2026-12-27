@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
+import { AdminUserPicker } from '../components/AdminUserPicker';
+import { getActivePlans } from '@/lib/platform/plan-registry';
 
 type Quote = {
   id: string;
@@ -133,11 +135,17 @@ export default function AdminQuotesPage() {
         <div className="grid sm:grid-cols-2 gap-3">
           <label className="text-xs space-y-1">
             <span>Plan ID</span>
-            <input
+            <select
               className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
               value={form.planId}
               onChange={(e) => setForm((f) => ({ ...f, planId: e.target.value }))}
-            />
+            >
+              {getActivePlans().map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {plan.name} ({plan.id})
+                </option>
+              ))}
+            </select>
           </label>
           <label className="text-xs space-y-1">
             <span>Billing</span>
@@ -159,11 +167,11 @@ export default function AdminQuotesPage() {
             />
           </label>
           <label className="text-xs space-y-1">
-            <span>User ID (optional)</span>
-            <input
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+            <span>Customer (optional)</span>
+            <AdminUserPicker
               value={form.userId}
-              onChange={(e) => setForm((f) => ({ ...f, userId: e.target.value }))}
+              onChange={(id) => setForm((f) => ({ ...f, userId: id }))}
+              placeholder="Customer email or UUID"
             />
           </label>
           <label className="text-xs space-y-1">

@@ -227,16 +227,17 @@ export default function ProfilePage() {
       });
       if (error) throw error;
       if (user?.id) {
-        try {
-          await supabase.from('user_profiles').upsert({
-            user_id: user.id,
-            display_name: displayName,
-            phone,
-            country,
-            company,
-            updated_at: new Date().toISOString()
-          });
-        } catch (_) {}
+        const profileWrite = await supabase.from('user_profiles').upsert({
+          user_id: user.id,
+          display_name: displayName,
+          phone,
+          country,
+          company,
+          updated_at: new Date().toISOString()
+        });
+        if (profileWrite.error) {
+          throw new Error('Account metadata saved, but the profile row could not be written.');
+        }
       }
       setToast({ type: 'success', message: 'Profile updated successfully.' });
     } catch (e: any) {

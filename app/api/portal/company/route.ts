@@ -19,13 +19,35 @@ const SEAT_SELECT = 'id, user_id, role, created_at';
 
 type SeatRow = Record<string, unknown>;
 
-function publicSeat(row: SeatRow) {
+function publicSeat(row: SeatRow, email?: string | null) {
   return {
     id: row.id,
     user_id: row.user_id,
+    email: email || null,
     role: row.role,
     created_at: row.created_at ?? null,
   };
+}
+
+async function emailsForUserIds(ids: string[]): Promise<Record<string, string>> {
+  const unique = Array.from(new Set(ids.filter(Boolean)));
+  if (!unique.length) return {};
+  try {
+    const { withPgClient } = await import('@/lib/db/pgFallback');
+    return await withPgClient(async (client) => {
+      const res = await client.query(
+        `SELECT id::text AS id, email FROM auth.users WHERE id = ANY($1::uuid[])`,
+        [unique]
+      );
+      const map: Record<string, string> = {};
+      for (const row of res.rows || []) {
+        if (row.id && row.email) map[String(row.id)] = String(row.email);
+      }
+      return map;
+    });
+  } catch {
+    return {};
+  }
 }
 
 async function requireUser() {
@@ -55,9 +77,10 @@ export async function GET() {
     return NextResponse.json({ error: 'Unable to load company seats' }, { status: 500 });
   }
 
+  const emails = await emailsForUserIds((seats || []).map((row: SeatRow) => String(row.user_id || '')));
   return NextResponse.json({
     accountId: auth.userId,
-    seats: (seats || []).map((row: SeatRow) => publicSeat(row)),
+    seats: (seats || []).map((row: SeatRow) => publicSeat(row, emails[String(row.user_id || '')])),
   });
 }
 

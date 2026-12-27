@@ -1,50 +1,17 @@
 'use client';
 
-import { motion, useInView } from 'framer-motion';
-import { useState, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import Link from 'next/link';
-import { Globe, ShoppingCart, Layers, BarChart3, ArrowRight, CheckCircle2, Zap, Star } from 'lucide-react';
+import { Globe, ShoppingCart, Layers, BarChart3, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { getClaim } from '@/lib/claims';
 
-function useCountUp(end: number, duration: number = 2) {
-  const [count, setCount] = useState(end);
-  const nodeRef = useRef<HTMLDivElement>(null);
-  const inView = useInView(nodeRef, { once: true, amount: 0.5 });
-
-  useEffect(() => {
-    if (inView) {
-      let start = 0;
-      const increment = end / (duration * 60);
-      const timer = setInterval(() => {
-        start += increment;
-        if (start >= end) {
-          setCount(end);
-          clearInterval(timer);
-        } else {
-          setCount(Math.ceil(start));
-        }
-      }, 1000 / 60);
-      return () => clearInterval(timer);
-    }
-  }, [end, duration, inView]);
-
-  return { count, nodeRef };
-}
-
-function AnimatedStat({ value, suffix, label }: { value: number; suffix: string; label: string }) {
-  const { count, nodeRef } = useCountUp(value);
-  return (
-    <div ref={nodeRef} className="flex flex-col items-center p-6 text-center">
-      <div className="text-4xl font-bold text-signal mb-2">
-        {count}
-        {suffix}
-      </div>
-      <div className="text-text-secondary-v4 font-medium">{label}</div>
-    </div>
-  );
-}
+const CLIENTS = String(getClaim('clients')?.value || '');
+const DEPLOYMENTS = String(getClaim('deployments')?.value || '');
+const UPTIME = String(getClaim('uptime_sla')?.value || '');
+const COUNTRIES = String(getClaim('countries')?.value || '');
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -64,7 +31,7 @@ const itemVariants = {
 export default function WebsiteDevelopmentPage() {
   const services = [
     { icon: <Globe className="w-6 h-6 text-signal" />, title: 'Corporate Websites', desc: 'Authoritative, fast-loading corporate presence that establishes trust.' },
-    { icon: <ShoppingCart className="w-6 h-6 text-signal" />, title: 'E-commerce Platforms', desc: 'High-conversion headless commerce using Shopify or WooCommerce architectures.' },
+    { icon: <ShoppingCart className="w-6 h-6 text-signal" />, title: 'E-commerce Platforms', desc: 'Headless storefronts and open-source catalog/checkout builds, scoped per engagement.' },
     { icon: <Layers className="w-6 h-6 text-signal" />, title: 'Landing Pages & CRO', desc: 'Data-driven landing pages optimized for maximum conversion rate.' },
     { icon: <BarChart3 className="w-6 h-6 text-signal" />, title: 'CMS & Content', desc: 'Scalable content management systems tailored to your workflows.' }
   ];
@@ -80,10 +47,22 @@ export default function WebsiteDevelopmentPage() {
       <section className="v4-section pt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-            <AnimatedStat value={340} suffix="%" label="Average Conversion Lift" />
-            <AnimatedStat value={99} suffix="%" label="Uptime Guarantee" />
-            <AnimatedStat value={50} suffix="+" label="Industry Awards" />
-            <AnimatedStat value={100} suffix="M+" label="Revenue Generated" />
+            <div className="flex flex-col items-center p-6 text-center">
+              <div className="text-4xl font-bold text-signal mb-2">{CLIENTS}</div>
+              <div className="text-text-secondary-v4 font-medium">Active clients</div>
+            </div>
+            <div className="flex flex-col items-center p-6 text-center">
+              <div className="text-4xl font-bold text-signal mb-2">{DEPLOYMENTS}</div>
+              <div className="text-text-secondary-v4 font-medium">Infrastructure deployments</div>
+            </div>
+            <div className="flex flex-col items-center p-6 text-center">
+              <div className="text-4xl font-bold text-signal mb-2">{UPTIME}</div>
+              <div className="text-text-secondary-v4 font-medium">Platform uptime SLA target</div>
+            </div>
+            <div className="flex flex-col items-center p-6 text-center">
+              <div className="text-4xl font-bold text-signal mb-2">{COUNTRIES}</div>
+              <div className="text-text-secondary-v4 font-medium">Countries served</div>
+            </div>
           </div>
         </div>
       </section>
@@ -134,7 +113,7 @@ export default function WebsiteDevelopmentPage() {
           
           <ScrollReveal>
             <div className="flex flex-wrap justify-center gap-4 max-w-4xl mx-auto">
-              {['Next.js', 'React', 'TypeScript', 'Webflow', 'Shopify', 'WordPress', 'Strapi', 'Vercel'].map((tech, i) => (
+              {['Next.js', 'React', 'TypeScript', 'Headless CMS', 'Open-source commerce', 'WordPress', 'Static sites', 'VaultHost'].map((tech, i) => (
                 <div key={i} className="px-6 py-3 rounded-xl bg-ink-surface border border-hairline text-text-primary-v4 font-medium flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-signal" />
                   {tech}

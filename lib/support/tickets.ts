@@ -73,6 +73,19 @@ export function normalizeTicket(row: SupportTicketRow): NormalizedTicket {
   }
 }
 
+/** Customer-visible ticket fields. Staff-only columns stay off the portal payload. */
+export const CUSTOMER_TICKET_SELECT =
+  'id, user_id, user_email, title, subject, message, description, status, priority, category, created_at, updated_at, first_response_at, resolved_at, csat_score, csat_comment'
+
+export function toCustomerTicket(row: SupportTicketRow): NormalizedTicket {
+  const ticket = normalizeTicket(row)
+  const safe: Record<string, unknown> = { ...ticket }
+  delete safe.internal_notes
+  delete safe.staff_notes
+  delete safe.assigned_to
+  return safe as NormalizedTicket
+}
+
 export function normalizeReply(row: SupportTicketRow): NormalizedReply {
   const sender = String(row.sender_type || (row.is_staff ? 'admin' : 'user')).toLowerCase()
   const isStaff = sender === 'admin' || sender === 'staff' || Boolean(row.is_staff)

@@ -212,7 +212,13 @@ export default function ServicesManagementPage() {
           }),
         });
         const data = await res.json();
-        if (data.status === 'pending_confirmation' || data.status === 'quarantined') {
+        if (
+          data.status === 'pending_confirmation' ||
+          data.status === 'require_confirmation' ||
+          data.status === 'require_step_up_auth' ||
+          data.status === 'quarantined' ||
+          res.status === 202
+        ) {
           setGatewayResult(data);
           setGatewayModalOpen(true);
           return;
@@ -251,22 +257,14 @@ export default function ServicesManagementPage() {
           instanceId: svc.id,
           serviceId: svc.id,
           options: { confirmationToken },
-          intent: {
-            intentId: crypto.randomUUID(),
-            actor: { id: 'usr-client', type: 'user', tenantId: 'ten_portal_default', roles: ['tenant_operator'] },
-            targetService: 'compute',
-            actionVerb: `${verb}_instance`,
-            resourceUri: `compute://vps/${svc.id}`,
-            parameters: { instanceId: svc.id },
-            idempotencyKey: `idem-${verb}-${Date.now()}`,
-            createdAt: new Date().toISOString(),
-          },
         }),
       });
       const data = await res.json();
-      if (data.status === 'executed' || res.ok) {
+      if (data.status === 'executed' || (res.ok && data.status !== 'require_confirmation')) {
         showToast('success', `Verified: ${verb} triggered for ${svc.plan_name}`);
         loadData();
+      } else {
+        showToast('error', data.error || 'Action confirmation failed');
       }
     } catch {
       showToast('error', 'Action confirmation failed');

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ProductConsole } from '@/components/console/ProductConsole';
 import { ConsoleEmpty } from '@/components/console/ConsoleKit';
-import { MODULE_LICENSE_SKUS, mapPlanToLicenseSku } from '@/lib/licensing/skuMap';
+import { MODULE_LICENSE_SKUS, skuForLicense } from '@/lib/licensing/skuMap';
 import { getPlan } from '@/lib/platform/plan-registry';
 
 type LicenseRow = {
@@ -75,7 +75,7 @@ export default function PortalLicensesPage() {
             </thead>
             <tbody>
               {rows.map((row) => {
-                const sku = row.sku_id || mapPlanToLicenseSku(row.sku_id)?.skuId;
+                const sku = row.sku_id || skuForLicense(row.product_id, row.tier);
                 return (
                   <tr key={row.id} className="border-t border-hairline">
                     <td className="px-3 py-2 font-medium">{row.product_id}</td>

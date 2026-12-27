@@ -27,8 +27,8 @@ export default function GenerativeAIPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {[
               { title: 'Custom LLM Fine-Tuning', desc: 'Adapting base models to understand your specific industry jargon, tone, and complex business logic.', icon: MessageSquareCode },
-              { title: 'RAG Pipelines', desc: 'Connecting LLMs to your private databases and documents for highly accurate, hallucination-free answers.', icon: FileSearch },
-              { title: 'Autonomous AI Agents', desc: 'Multi-agent systems capable of reasoning, planning, and executing complex workflows independently.', icon: Bot },
+              { title: 'RAG Pipelines', desc: 'Connecting models to your private databases and documents. Answers stay reviewable by staff.', icon: FileSearch },
+              { title: 'Supervised AI agents', desc: 'Multi-step assistants that draft work for a human operator. Unsupervised autopilot is not sold.', icon: Bot },
               { title: 'Document AI', desc: 'Extracting structured data from unstructured PDFs, contracts, and emails at scale.', icon: Sparkles }
             ].map((service, i) => (
               <ScrollReveal key={i} delay={i * 0.1}>

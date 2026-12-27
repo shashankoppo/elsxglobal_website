@@ -1337,6 +1337,11 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             HTTPS endpoints receive HMAC-signed JSON for order.created, order.paid, payout.recorded, customer.linked.
             Verify <code className="text-foreground">X-VaultHost-Signature</code> = sha256(HMAC(secret, timestamp.body)).
           </p>
+          {snap?.reseller?.license?.features?.webhooks === false ? (
+            <p className="text-sm text-amber-300">
+              Starter reseller licenses do not include webhooks. Upgrade to Pro or Business to register an endpoint.
+            </p>
+          ) : null}
           {webhookSecretOnce && (
             <p className="text-xs break-all rounded border border-amber-500/40 bg-amber-500/10 p-2">
               Webhook secret (copy once): {webhookSecretOnce}
@@ -1346,6 +1351,10 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             className="flex flex-wrap gap-2"
             onSubmit={async (e) => {
               e.preventDefault();
+              if (snap?.reseller?.license?.features?.webhooks === false) {
+                setMsg('Webhooks require a Pro or Business reseller license');
+                return;
+              }
               setWebhookSecretOnce('');
               const json = await post({
                 action: 'create_webhook',

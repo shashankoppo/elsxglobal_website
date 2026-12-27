@@ -6,7 +6,7 @@ import { Shield } from 'lucide-react';
 import { SystemsReadout } from '@/components/ui/systems-readout';
 
 const READOUT_LINES = [
-  'WAF STATUS: ACTIVE   ·   THREAT ANALYSIS: <2ms   ·   BLOCK RATE: 99.97%   ·   ZERO BREACHES (YTD)',
+  'WAF DESK: INVENTORY ONLY   ·   LIVE BLOCK RATE: NOT PUBLISHED   ·   EDGE FLEET: NOT OPERATED',
   'DDOS MITIGATION: ARMED   ·   BOT SCORING: ACTIVE   ·   TLS 1.3: EVERYWHERE   ·   HSTS: PRELOADED',
 ];
 

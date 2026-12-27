@@ -53,7 +53,7 @@ export async function GET() {
   const ownerIds = await listAccessibleOwnerIds(session, userId);
   const seatOwnerIds = ownerIds.filter((id) => id !== userId);
 
-  const [byId, byEmail, seatOrders, servicesRes, seatServicesRes, orgServicesRes, invoicesRes, seatInvoicesRes, subscriptionsRes] = await Promise.all([
+  const [byId, byEmail, seatOrders, servicesRes, seatServicesRes, orgServicesRes, invoicesRes, seatInvoicesRes, orgInvoicesRes, subscriptionsRes, seatSubscriptionsRes] = await Promise.all([
     session.from('hosting_orders').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
     email
       ? session.from('hosting_orders').select('*').ilike('user_email', email).order('created_at', { ascending: false }).limit(50)
@@ -72,7 +72,13 @@ export async function GET() {
     seatOwnerIds.length
       ? session.from('hosting_invoices').select('*').in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(50)
       : Promise.resolve({ data: [] as Row[], error: null }),
+    orgIds.length
+      ? session.from('hosting_invoices').select('*').order('created_at', { ascending: false }).limit(50)
+      : Promise.resolve({ data: [] as Row[], error: null }),
     session.from('hosting_subscriptions').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    seatOwnerIds.length
+      ? session.from('hosting_subscriptions').select('*').in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(50)
+      : Promise.resolve({ data: [] as Row[], error: null }),
   ]);
 
   const orders = mergeById([...(byId.data || []), ...(byEmail.data || []), ...(seatOrders.data || [])]);
@@ -82,8 +88,8 @@ export async function GET() {
   return NextResponse.json({
     orders,
     services,
-    invoices: mergeById([...(invoicesRes.data || []), ...(seatInvoicesRes.data || [])]),
-    subscriptions: subscriptionsRes.data || [],
+    invoices: mergeById([...(invoicesRes.data || []), ...(seatInvoicesRes.data || []), ...(orgInvoicesRes.data || [])]),
+    subscriptions: mergeById([...(subscriptionsRes.data || []), ...(seatSubscriptionsRes.data || [])]),
     organizations: memberships || [],
     warning: byId.error || servicesRes.error || invoicesRes.error ? 'Some purchase records could not be read.' : null,
   });

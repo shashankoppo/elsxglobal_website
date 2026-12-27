@@ -62,6 +62,7 @@ const otherRows: Record<string, Row[]> = {
 let visibleRows: Record<string, Row[]> = ownerRows;
 const selectCalls: Array<{ table: string; cols: string }> = [];
 const eqCalls: Array<{ table: string; col: string; val: unknown }> = [];
+const inCalls: Array<{ table: string; col: string; val: unknown }> = [];
 const updateCalls: Array<{ table: string; row: Row; filters: Array<{ col: string; val: unknown }> }> =
   [];
 
@@ -77,7 +78,12 @@ function project(row: Row, cols: string): Row {
 function filterRows(table: string, filters: Array<{ col: string; val: unknown }>): Row[] {
   const rows = visibleRows[table] || [];
   return rows.filter((row) =>
-    filters.every((filter) => String(row[filter.col] ?? '') === String(filter.val ?? '')),
+    filters.every((filter) => {
+      if (Array.isArray(filter.val)) {
+        return filter.val.map((item) => String(item)).includes(String(row[filter.col] ?? ''));
+      }
+      return String(row[filter.col] ?? '') === String(filter.val ?? '');
+    }),
   );
 }
 
@@ -94,6 +100,11 @@ function queryChain(table: string) {
   });
   q.eq = vi.fn((col: string, val: unknown) => {
     eqCalls.push({ table, col, val });
+    filters.push({ col, val });
+    return q;
+  });
+  q.in = vi.fn((col: string, val: unknown) => {
+    inCalls.push({ table, col, val });
     filters.push({ col, val });
     return q;
   });
@@ -179,7 +190,7 @@ describe('subscription route isolation', () => {
     expect(src).not.toMatch(/createServiceClient/);
     expect(src).not.toMatch(/SERVICE_ROLE/);
     expect(src).not.toMatch(/user_metadata/);
-    expect(src).toMatch(/eq\('user_id', userId\)/);
+    expect(src).toMatch(/in\('user_id', ownerIds\)/);
     expect(src).toMatch(/eq\('user_id', data\.user\.id\)/);
     expect(src).toMatch(/SUBSCRIPTION_SELECT/);
     expect(src).not.toMatch(/select\('\*'\)/);
@@ -209,6 +220,7 @@ describe('GET /api/portal/subscription', () => {
     getUser.mockReset();
     selectCalls.length = 0;
     eqCalls.length = 0;
+    inCalls.length = 0;
     updateCalls.length = 0;
     sessionClient.from.mockClear();
     visibleRows = cloneRows(ownerRows);
@@ -242,9 +254,12 @@ describe('GET /api/portal/subscription', () => {
     );
     expectNoSecrets(body);
     expect(
-      eqCalls.some(
+      inCalls.some(
         (call) =>
-          call.table === 'hosting_subscriptions' && call.col === 'user_id' && call.val === OWNER_ID,
+          call.table === 'hosting_subscriptions' &&
+          call.col === 'user_id' &&
+          Array.isArray(call.val) &&
+          call.val.includes(OWNER_ID),
       ),
     ).toBe(true);
     for (const call of selectCalls) {
@@ -267,9 +282,12 @@ describe('GET /api/portal/subscription', () => {
     expectNoSecrets(body);
     expect(eqCalls.some((call) => call.col === 'user_id' && call.val === OWNER_ID)).toBe(false);
     expect(
-      eqCalls.some(
+      inCalls.some(
         (call) =>
-          call.table === 'hosting_subscriptions' && call.col === 'user_id' && call.val === OTHER_ID,
+          call.table === 'hosting_subscriptions' &&
+          call.col === 'user_id' &&
+          Array.isArray(call.val) &&
+          call.val.includes(OTHER_ID),
       ),
     ).toBe(true);
   });
@@ -280,6 +298,7 @@ describe('POST /api/portal/subscription', () => {
     getUser.mockReset();
     selectCalls.length = 0;
     eqCalls.length = 0;
+    inCalls.length = 0;
     updateCalls.length = 0;
     sessionClient.from.mockClear();
     visibleRows = cloneRows(ownerRows);

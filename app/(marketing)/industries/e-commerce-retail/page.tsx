@@ -24,8 +24,8 @@ export default function EcommerceRetailPage() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[
-                { icon: ShoppingBag, title: "Headless Shopify", desc: "Ultra-fast frontend experiences powered by Shopify's robust backend." },
-                { icon: ShoppingCart, title: "WooCommerce", desc: "Customized, highly-optimized WordPress commerce deployments." },
+                { icon: ShoppingBag, title: "Headless storefronts", desc: "Fast frontend experiences with a separately hosted commerce backend." },
+                { icon: ShoppingCart, title: "Open-source commerce", desc: "Customized, highly-optimized catalog and checkout deployments." },
                 { icon: Cpu, title: "Custom Commerce", desc: "Bespoke microservices architectures for complex B2B and B2C needs." }
               ].map((item, i) => (
                 <PanelCard key={i} className="p-6 flex flex-col items-center text-center gap-4 border border-hairline">
@@ -66,9 +66,9 @@ export default function EcommerceRetailPage() {
           </ScrollReveal>
           <ScrollReveal delay={0.1}>
             <div className="v4-panel p-8 border border-signal/20 bg-signal/5">
-              <h3 className="text-5xl font-bold text-signal mb-4">340%</h3>
-              <p className="text-xl text-text-primary-v4 font-medium mb-2">Avg. Conversion Improvement</p>
-              <p className="text-text-secondary-v4">Achieved by redesigning checkout flows and optimizing page load speeds to under 1 second for enterprise clients.</p>
+              <h3 className="text-5xl font-bold text-signal mb-4">Scoped</h3>
+              <p className="text-xl text-text-primary-v4 font-medium mb-2">Checkout and catalog work per engagement</p>
+              <p className="text-text-secondary-v4">A published conversion-lift percentage is not in the claims registry. Scope, INR quotes, and delivery notes are issued after review.</p>
             </div>
           </ScrollReveal>
         </div>

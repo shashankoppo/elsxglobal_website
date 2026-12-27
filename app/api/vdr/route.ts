@@ -27,6 +27,37 @@ export async function GET(req: NextRequest) {
     return err('FORBIDDEN', 'VaultVDR license is not active', { status: 403 });
   }
   const roomId = new URL(req.url).searchParams.get('room_id') || '';
+  const documentId = new URL(req.url).searchParams.get('document_id') || '';
+  if (roomId && documentId) {
+    try {
+      const documents = await listVdrDocuments(ctx.supabase, {
+        roomId,
+        ownerUserId: ctx.user.id,
+      });
+      const document = documents.find((row) => row.id === documentId);
+      if (!document?.storage_key) return err('NOT_FOUND', 'Document bytes are not stored for this file', { status: 404 });
+      const { getStoredObject } = await import('@/lib/storage/objectStore');
+      const stored = await getStoredObject({
+        supabase: ctx.supabase,
+        tenantId: ctx.user.id,
+        bucketName: 'vdr',
+        objectKey: document.storage_key,
+      });
+      if (!stored.ok) return err('UNAVAILABLE', stored.message, { status: 503 });
+      return new Response(new Uint8Array(stored.body), {
+        headers: {
+          'Content-Type': stored.contentType || 'application/octet-stream',
+          'Content-Disposition': `attachment; filename="${String(document.title || 'document').replace(/"/g, '')}"`,
+        },
+      });
+    } catch (e) {
+      if (e instanceof DomainError) {
+        const p = problemFromDomainError(e);
+        return err(p.code.toUpperCase(), p.detail, { status: e.status });
+      }
+      return err('INTERNAL', 'VDR request failed', { status: 500 });
+    }
+  }
   if (roomId) {
     try {
       const documents = await listVdrDocuments(ctx.supabase, {

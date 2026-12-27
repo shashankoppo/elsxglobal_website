@@ -439,8 +439,8 @@ export const services = {
   erp: {
     name: 'ERP & CRM Implementation',
     title: 'ERP & CRM Implementation Services | ELSxGlobal',
-    description: 'Odoo, Salesforce, and custom ERP/CRM implementation with process automation for Indian and global enterprises.',
-    keywords: ['ERP implementation India', 'Odoo implementation Mumbai', 'CRM implementation services', 'Salesforce consulting India', 'business process automation', 'digital transformation ERP'],
+    description: 'Custom ERP and CRM implementation with process automation for Indian and global enterprises.',
+    keywords: ['ERP implementation India', 'CRM implementation services', 'business process automation', 'digital transformation ERP'],
     path: '/erp-crm',
   },
   cybersecurity: {

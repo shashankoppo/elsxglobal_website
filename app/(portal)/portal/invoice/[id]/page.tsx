@@ -28,7 +28,6 @@ export default function InvoicePage() {
         .from('hosting_invoices')
         .select('*, hosting_orders(*)')
         .eq('id', params.id as string)
-        .eq('user_id', user.id)
         .single();
 
       if (error || !data) {

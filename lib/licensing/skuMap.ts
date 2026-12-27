@@ -42,6 +42,16 @@ export function mapPlanToLicenseSku(planId: string | null | undefined): LicenseS
   return SKU_MAP[plan.id] || null;
 }
 
+export function skuForLicense(productId: string, tier: string): string | null {
+  const product = String(productId || '').trim();
+  const wanted = String(tier || '').trim().toLowerCase();
+  if (!product || !wanted) return null;
+  const match = Object.values(SKU_MAP).find(
+    (row) => row.productId === product && String(row.tier).toLowerCase() === wanted
+  );
+  return match?.skuId || null;
+}
+
 export function licenseTermDays(billingCycle: string | null | undefined, termMonths?: number | null): number {
   const cycle = String(billingCycle || 'monthly').toLowerCase();
   if (cycle === 'annual') return 365;

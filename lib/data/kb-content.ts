@@ -1240,15 +1240,15 @@ During a regional outage, failover via Portal > Disaster Recovery > Initiate Fai
     slug: 'upgrade-plan',
     title: 'Upgrading Your Hosting Plan',
     category: 'billing',
-    excerpt: 'How to upgrade to a higher tier plan without downtime.',
+    excerpt: 'How to upgrade to a higher tier plan after a paid service is active.',
     seoMeta: {
-      title: 'Upgrading Your Hosting Plan — Zero Downtime Guide | VaultHost KB',
-      description: 'Upgrade your VaultHost hosting plan with zero downtime. Learn about prorated billing, data migration, and what happens during an upgrade.',
-      keywords: ['upgrade plan', 'hosting upgrade', 'plan migration', 'upgrade hosting', 'zero downtime upgrade'],
+      title: 'Upgrading Your Hosting Plan | VaultHost KB',
+      description: 'Upgrade a VaultHost hosting plan. Learn about prorated billing, staff fulfillment, and what happens during an upgrade.',
+      keywords: ['upgrade plan', 'hosting upgrade', 'plan migration', 'upgrade hosting'],
     },
     content: `## Upgrading Your Hosting Plan
 
-VaultHost allows seamless upgrades between plans with zero downtime.
+VaultHost upgrades follow the paid plan change and staff fulfillment path. Cutover downtime is not promised.
 
 ### When to Upgrade
 
@@ -1283,14 +1283,14 @@ Consider upgrading when:
 #### Step 4: Migration
 
 For shared/WordPress hosting:
-- Migration is automatic and takes 5-10 minutes
-- No downtime — your site stays online
+- Staff apply the plan change after payment
+- A published minute-count or downtime guarantee is not claimed
 - You'll receive an email confirmation
 
 For VPS/Cloud/Dedicated:
-- New resources are allocated within 2-5 minutes
+- New resources follow staff fulfillment
 - A reboot may be required for RAM/CPU changes
-- Data is preserved — no migration needed
+- Data is preserved when the same disk is kept
 
 ### Prorated Billing
 
@@ -1303,7 +1303,7 @@ When you upgrade mid-cycle:
 
 ### What Happens During Upgrade
 
-- Your website stays online (zero downtime)
+- Cutover downtime is not promised
 - Files and databases are preserved
 - Email accounts continue working
 - SSL certificates remain active

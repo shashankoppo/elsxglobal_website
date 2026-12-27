@@ -3,6 +3,7 @@ import { createServiceClient, createUserScopedClient } from '@/lib/supabase/serv
 import { ok, err } from '@/lib/core/api-response';
 import { DomainError, problemFromDomainError } from '@/lib/modules/errors';
 import { querySiteSummary } from '@/lib/modules/analytics';
+import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
     }
 
     const admin = createServiceClient();
-    const isAdmin = auth.user.app_metadata?.role === 'admin';
+    const isAdmin = isStaffAdminFromAppMetadata(auth.user);
     const { data: site } = await admin
       .from('analytics_sites')
       .select('id, user_id')

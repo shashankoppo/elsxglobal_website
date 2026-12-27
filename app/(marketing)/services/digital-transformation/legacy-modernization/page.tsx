@@ -56,7 +56,7 @@ export default function LegacyModernizationPage() {
                   { name: 'COBOL & Mainframes', icon: Terminal },
                   { name: '.NET Framework (Legacy)', icon: ServerOff },
                   { name: 'PHP & Java Monoliths', icon: GitBranch },
-                  { name: 'Oracle Forms & DB2', icon: Database }
+                  { name: 'Legacy forms and databases', icon: Database }
                 ].map((item, i) => (
                   <div key={i} className="flex items-center gap-3 p-4 v4-panel bg-ink border border-hairline">
                     <item.icon className="w-5 h-5 text-signal" />

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-type Seat = { id: string; user_id: string; role: string; created_at: string };
+type Seat = { id: string; user_id: string; email?: string | null; role: string; created_at: string };
 
 const ROLES = ['viewer', 'billing', 'operator'] as const;
 
@@ -100,7 +100,8 @@ export default function CompanySeatsPage() {
         {seats.map((seat) => (
           <li key={seat.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
             <div>
-              <p className="font-mono text-xs">{seat.user_id}</p>
+              <p className="text-sm">{seat.email || 'Portal user'}</p>
+              <p className="font-mono text-[11px] text-muted-foreground">{seat.user_id}</p>
               <p className="text-[11px] text-muted-foreground">
                 Added {seat.created_at ? new Date(seat.created_at).toLocaleString('en-IN') : 'recently'}
               </p>

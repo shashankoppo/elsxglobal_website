@@ -52,11 +52,11 @@ export default function ComparePage() {
                 <tbody className="divide-y divide-hairline">
                   {[
                     { label: 'Focus', tech: 'Custom Software & AI Dev', bpo: 'Customer Support & Ops', kpo: 'Data & Market Research', consult: 'Digital Strategy & Audit' },
-                    { label: 'Team Size', tech: 'Scrum Teams (3-10+)', bpo: 'Scaled Teams (10-100+)', kpo: 'Specialized Analysts (2-15)', consult: 'Advisors (1-3)' },
+                    { label: 'Team Size', tech: 'Scoped per engagement', bpo: 'Scoped per engagement', kpo: 'Scoped per engagement', consult: 'Scoped per engagement' },
                     { label: 'Engagement Model', tech: 'Project / Retainer', bpo: 'Dedicated FTEs', kpo: 'Dedicated FTEs / Project', consult: 'Fixed Scope / Advisory' },
                     { label: 'Typical Timeline', tech: '3-12 Months', bpo: 'Ongoing (12m+)', kpo: 'Ongoing / 1-3 Months', consult: '2-6 Weeks' },
                     { label: 'Best For', tech: 'Building new digital products', bpo: 'Scaling operations cost-effectively', kpo: 'Outsourcing complex knowledge tasks', consult: 'Planning technology investments' },
-                    { label: 'Starting Price Range', tech: '$$$', bpo: '$', kpo: '$$', consult: '$$$' }
+                    { label: 'Pricing', tech: 'Quoted in INR after scope', bpo: 'Quoted in INR after scope', kpo: 'Quoted in INR after scope', consult: 'Quoted in INR after scope' }
                   ].map((row, i) => (
                     <tr key={i} className="hover:bg-ink transition-colors">
                       <td className="p-4 font-semibold text-text-primary-v4 bg-ink">{row.label}</td>

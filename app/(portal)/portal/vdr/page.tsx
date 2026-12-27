@@ -252,11 +252,19 @@ export default function PortalVdrPage() {
       {ownerDocs.length > 0 ? (
         <ul className="divide-y divide-hairline rounded border border-hairline text-sm">
           {ownerDocs.map((doc) => (
-            <li key={doc.id} className="px-3 py-2">
-              {doc.title}
-              <span className="ml-2 text-[11px] text-text-muted-v4">
-                {doc.created_at ? new Date(doc.created_at).toLocaleString('en-IN') : ''}
+            <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <span>
+                {doc.title}
+                <span className="ml-2 text-[11px] text-text-muted-v4">
+                  {doc.created_at ? new Date(doc.created_at).toLocaleString('en-IN') : ''}
+                </span>
               </span>
+              <a
+                className="text-xs text-signal underline"
+                href={`/api/vdr/?room_id=${encodeURIComponent(docRoom)}&document_id=${encodeURIComponent(doc.id)}`}
+              >
+                Download
+              </a>
             </li>
           ))}
         </ul>

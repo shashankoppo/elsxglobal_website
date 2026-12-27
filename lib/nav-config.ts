@@ -55,9 +55,9 @@ export const ENTERPRISE_MENU: NavMenu = {
     {
       heading: 'Enterprise Systems',
       items: [
-        { label: 'ERP & CRM', href: '/erp-crm', desc: 'Odoo, Salesforce', icon: Database },
-        { label: 'SAP & Odoo', href: '/services/erp-crm/sap-integration', desc: 'ERP integration', icon: Database },
-        { label: 'Salesforce', href: '/services/erp-crm/salesforce', desc: 'CRM customization', icon: Database },
+        { label: 'ERP & CRM', href: '/erp-crm', desc: 'Custom ERP and CRM delivery', icon: Database },
+        { label: 'ERP integration', href: '/services/erp-crm/sap-integration', desc: 'Connect existing ERP systems', icon: Database },
+        { label: 'CRM customization', href: '/services/erp-crm/salesforce', desc: 'Sales and service CRM work', icon: Database },
         { label: 'Consulting', href: '/services/digital-transformation/consulting', desc: 'Tech advisory', icon: Briefcase },
         { label: 'Legacy Modernization', href: '/services/digital-transformation/legacy-modernization', desc: 'Monolith refactoring', icon: RefreshCw },
       ],

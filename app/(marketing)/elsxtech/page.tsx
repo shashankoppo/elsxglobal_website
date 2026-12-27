@@ -6,6 +6,7 @@ import { BlueprintSection } from '@/components/ui/blueprint-section';
 import { ComplianceSection } from '@/components/ui/compliance-section';
 import { SLASection } from '@/components/ui/sla-section';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import { publishedDivisionStats } from '@/lib/claims/stat';
 
 export default function ElsxTechPage() {
   return (
@@ -17,16 +18,11 @@ export default function ElsxTechPage() {
         { icon: Code2, title: 'Custom Software Development', desc: 'Full-stack enterprise applications built for scale.' },
         { icon: BrainCircuit, title: 'AI/ML Integration', desc: 'Production-grade AI pipelines and model deployment.' },
         { icon: Cloud, title: 'Cloud Architecture', desc: 'Multi-cloud, hybrid, and edge infrastructure design.' },
-        { icon: Shield, title: 'Cybersecurity', desc: 'Zero-trust architecture, SOC monitoring, pen testing.' },
+        { icon: Shield, title: 'Cybersecurity', desc: 'Zero-trust design, WAF policy desks, and incident tickets. No 24/7 SOC SKU.' },
         { icon: Smartphone, title: 'Mobile Applications', desc: 'Native and cross-platform mobile engineering.' },
         { icon: Network, title: 'API Platform Design', desc: 'RESTful and GraphQL API ecosystems at scale.' },
       ],
-      stats: [
-        { value: 100, suffix: '+', label: 'Published deployments claim' },
-        { value: 99.9, suffix: '%', label: 'Platform SLA target', decimals: 1 },
-        { value: 40, suffix: '+', label: 'Countries served' },
-        { value: 1, suffix: ' day', label: 'Contact response' },
-      ],
+      stats: publishedDivisionStats(),
       tags: ['AI-Native', 'Cloud-First', 'Zero-Trust', 'Enterprise-Grade'],
       children: (
         <>

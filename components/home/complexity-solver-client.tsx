@@ -7,10 +7,10 @@ import { SectionLabelV4 } from '@/components/ui/section-label-v4';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 
 const TABS = [
-  { key: 'tech', label: 'Technology Gaps', icon: Cpu, pain: 'Legacy systems creating $2.3M/year in inefficiency. Manual processes blocking AI adoption.', solution: 'ELSxTech modernizes your entire stack — cloud migration, custom AI, microservices architecture.', stats: ['87% Cost Reduction', '48hr Migration SLA', 'Zero Downtime'] },
-  { key: 'ops', label: 'Operations Overload', icon: GitBranch, pain: 'Manual processes scaling headcount linearly. Error rates climbing as volume grows.', solution: 'ELSxBPO deploys RPA bots and AI-augmented agents that scale without adding headcount.', stats: ['68% Cost Reduction', '24/7 Operations', '99.2% Accuracy'] },
-  { key: 'intel', label: 'Intelligence Deficit', icon: BarChart3, pain: 'Decisions based on gut feeling, not data. No predictive capability. Reactive, not proactive.', solution: 'ELSxKPO transforms raw data into predictive intelligence that changes how you compete.', stats: ['92% Forecast Accuracy', '500+ Reports/yr', '40+ Verticals'] },
-  { key: 'scale', label: 'Scale Paralysis', icon: Briefcase, pain: 'Infrastructure buckling under growth. Scaling means hiring, not systems thinking.', solution: 'ELSxConsultancy + VaultHost build scalable systems that grow without linear cost increase.', stats: ['340+ Projects', '3.5x Avg ROI', 'Global Scale'] },
+  { key: 'tech', label: 'Technology Gaps', icon: Cpu, pain: 'Legacy systems and manual processes can block new delivery work. Scope is reviewed before a quote.', solution: 'ELSxTech modernizes the stack — cloud migration, custom AI, microservices architecture.', stats: ['Scoped quote', 'INR + GST', 'Staff confirm'] },
+  { key: 'ops', label: 'Operations Overload', icon: GitBranch, pain: 'Manual processes scaling headcount linearly. Error rates climbing as volume grows.', solution: 'ELSxBPO deploys RPA bots and AI-augmented agents that scale without adding headcount.', stats: ['Ops desk', 'Scoped hours', 'India support'] },
+  { key: 'intel', label: 'Intelligence Deficit', icon: BarChart3, pain: 'Decisions based on gut feeling, not data. No predictive capability. Reactive, not proactive.', solution: 'ELSxKPO transforms raw data into predictive intelligence that changes how you compete.', stats: ['Scoped models', 'No published accuracy', 'Engagement review'] },
+  { key: 'scale', label: 'Scale Paralysis', icon: Briefcase, pain: 'Infrastructure buckling under growth. Scaling means hiring, not systems thinking.', solution: 'ELSxConsultancy + VaultHost build scalable systems that grow without linear cost increase.', stats: ['INR billing', 'Published offices', 'Staff delivery'] },
 ];
 
 function cnToggle(active: boolean) {

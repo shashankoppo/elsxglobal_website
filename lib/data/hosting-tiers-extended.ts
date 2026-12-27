@@ -59,7 +59,7 @@ export const hostingSubTiers: Record<string, HostingSubTierData> = {
     ],
     faqs: [
       { question: 'Is Single Web Hosting suitable for my blog?', answer: 'Yes. Single Web Hosting is designed for personal blogs, portfolios, and small brochure sites receiving up to ~10,000 monthly visitors.' },
-      { question: 'Can I upgrade to Premium later?', answer: 'Absolutely. You can upgrade at any time from your client portal with zero downtime — our team handles the migration.' },
+      { question: 'Can I upgrade to Premium later?', answer: 'Upgrade from the client portal after a paid plan is active. Cutover downtime is not promised.' },
       { question: 'Is cPanel included?', answer: 'Yes, every plan includes full cPanel access with one-click installs for WordPress, Joomla, Drupal, and 400+ apps.' },
       { question: 'What is the uptime guarantee?', answer: 'We guarantee 99.9% uptime backed by service credits. Our infrastructure uses redundant power, network, and storage.' },
     ],
@@ -103,9 +103,9 @@ export const hostingSubTiers: Record<string, HostingSubTierData> = {
     ],
     faqs: [
       { question: 'What makes Premium different from Single?', answer: 'Premium supports 5 websites (vs 1), 50 GB storage (vs 10 GB), 2 GB RAM (vs 1 GB), 30-day backups (vs 7-day), and priority support.' },
-      { question: 'Is Premium suitable for e-commerce?', answer: 'Yes. Premium handles small-to-medium WooCommerce and Shopify-like stores with up to ~50,000 monthly visitors.' },
+      { question: 'Is Premium suitable for e-commerce?', answer: 'Yes. Premium can host a small-to-medium storefront. Visitor capacity depends on the catalog plan and is confirmed after staff review.' },
       { question: 'Can I host multiple domains?', answer: 'Yes. You can host up to 5 separate domains, each with its own cPanel add-on domain, email, and SSL.' },
-      { question: 'Is there a free migration service?', answer: 'Yes. Our team migrates your existing site for free with zero downtime — typically completed within 24 hours.' },
+      { question: 'Is there a free migration service?', answer: 'No migration SKU is in the plan registry. Buy the destination host, wait for credentials, then move content yourself or scope staff hours.' },
     ],
     serviceSchemaName: 'Premium Web Hosting',
     serviceSchemaDescription: 'Optimized shared hosting for growing businesses with 5 websites, 50 GB NVMe SSD, and priority support.',

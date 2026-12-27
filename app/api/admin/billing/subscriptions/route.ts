@@ -2,12 +2,15 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import { verifyAdminRequest } from '@/lib/billing/adminAuth';
+import { denyUnlessAdminPermission } from '@/lib/billing/adminBillingGate';
 
 export async function GET(request: Request) {
   const auth = await verifyAdminRequest(request);
   if (!auth.authorized || !auth.supabaseAdmin) {
     return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status });
   }
+  const denied = denyUnlessAdminPermission(auth, 'admin.read');
+  if (denied) return denied;
 
   const { searchParams } = new URL(request.url);
   const statusFilter = searchParams.get('status') || 'all';
@@ -84,6 +87,8 @@ export async function POST(request: Request) {
   if (!auth.authorized || !auth.supabaseAdmin) {
     return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status });
   }
+  const denied = denyUnlessAdminPermission(auth, 'admin.invoices.write');
+  if (denied) return denied;
 
   try {
     const body = await request.json();

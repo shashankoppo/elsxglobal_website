@@ -6,6 +6,7 @@ import { BlueprintSection } from '@/components/ui/blueprint-section';
 import { ComplianceSection } from '@/components/ui/compliance-section';
 import { SLASection } from '@/components/ui/sla-section';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import { publishedDivisionStats } from '@/lib/claims/stat';
 
 export default function ElsxKPOPage() {
   return (
@@ -18,15 +19,10 @@ export default function ElsxKPOPage() {
         { icon: TrendingUp, title: 'Predictive Analytics', desc: 'Forecasting models scoped per engagement. A published accuracy percentage is not claimed.' },
         { icon: DollarSign, title: 'Financial Modeling', desc: 'Valuation, M&A support, and financial forecasting.' },
         { icon: MessageSquare, title: 'Consumer Sentiment Analysis', desc: 'Real-time brand and market sentiment tracking.' },
-        { icon: Globe, title: 'Industry Benchmarking', desc: '40+ market verticals benchmarked continuously.' },
+        { icon: Globe, title: 'Industry Benchmarking', desc: 'Market verticals are scoped per engagement. A published vertical count is not claimed.' },
         { icon: Brain, title: 'Due Diligence Support', desc: 'Data-driven M&A and investment decision support.' },
       ],
-      stats: [
-        { value: 40, suffix: '+', label: 'Countries served' },
-        { value: 100, suffix: '+', label: 'Published deployments claim' },
-        { value: 1, suffix: ' day', label: 'Contact response' },
-        { value: 99.9, suffix: '%', label: 'Platform SLA target', decimals: 1 },
-      ],
+      stats: publishedDivisionStats(),
       tags: ['AI Analytics', 'Real-Time', 'Multi-Market', 'Predictive'],
       children: (
         <>

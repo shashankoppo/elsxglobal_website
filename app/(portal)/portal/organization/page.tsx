@@ -24,6 +24,7 @@ const ROLES = ['owner', 'operator', 'billing', 'viewer'] as const
 
 export default function OrganizationPage() {
   const [memberships, setMemberships] = useState<Membership[]>([])
+  const [pendingInvites, setPendingInvites] = useState<Membership[]>([])
   const [name, setName] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteOrgId, setInviteOrgId] = useState('')
@@ -31,6 +32,9 @@ export default function OrganizationPage() {
   const [budgetOrgId, setBudgetOrgId] = useState('')
   const [budgetInr, setBudgetInr] = useState('50000')
   const [budgetThreshold, setBudgetThreshold] = useState('80')
+  const [budgetSoftBlock, setBudgetSoftBlock] = useState(false)
+  const [renameOrgId, setRenameOrgId] = useState('')
+  const [renameName, setRenameName] = useState('')
   const [budgetUsage, setBudgetUsage] = useState<{
     percent?: number
     usedPaise?: number
@@ -47,7 +51,9 @@ export default function OrganizationPage() {
     const res = await fetch('/api/portal/organizations')
     const json = await res.json().catch(() => ({}))
     const list = json?.data?.memberships || json?.memberships || []
+    const pending = json?.data?.pendingInvites || json?.pendingInvites || []
     setMemberships(list)
+    setPendingInvites(pending)
     if (!rosterOrgId && list[0]?.org_id) {
       void loadMembers(list[0].org_id)
     }
@@ -100,6 +106,7 @@ export default function OrganizationPage() {
         org_id: budgetOrgId,
         monthly_limit_inr: Number(budgetInr),
         alert_threshold_percent: Number(budgetThreshold),
+        soft_block: budgetSoftBlock,
       }),
     })
     const json = await res.json().catch(() => ({}))
@@ -122,6 +129,7 @@ export default function OrganizationPage() {
     if (budget?.monthly_limit_paise) {
       setBudgetInr(String(Math.round(Number(budget.monthly_limit_paise) / 100)))
       setBudgetThreshold(String(budget.alert_threshold_percent || 80))
+      setBudgetSoftBlock(Boolean(budget.soft_block))
     }
     setBudgetUsage(usage || null)
   }
@@ -139,7 +147,7 @@ export default function OrganizationPage() {
       }),
     })
     const json = await res.json().catch(() => ({}))
-    setMsg(res.ok ? 'Member invited' : json?.error?.message || json?.error || 'Invite failed')
+    setMsg(res.ok ? 'Invite sent. The teammate must accept before seats open.' : json?.error?.message || json?.error || 'Invite failed')
     if (res.ok) {
       setInviteEmail('')
       void load()
@@ -202,6 +210,55 @@ export default function OrganizationPage() {
       </div>
 
       {msg ? <p className="text-sm text-signal">{msg}</p> : null}
+
+      {pendingInvites.length > 0 ? (
+        <PanelCard className="p-5 space-y-3">
+          <h2 className="text-sm font-bold">Pending invites</h2>
+          <ul className="space-y-2">
+            {pendingInvites.map((inviteRow) => (
+              <li key={inviteRow.id} className="flex flex-wrap items-center justify-between gap-2 text-sm border border-hairline rounded-lg px-3 py-2">
+                <span>
+                  {inviteRow.organizations?.name || inviteRow.org_id} · {inviteRow.role}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="text-xs underline"
+                    onClick={async () => {
+                      const res = await fetch('/api/portal/organizations', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'accept_invite', org_id: inviteRow.org_id }),
+                      })
+                      const json = await res.json().catch(() => ({}))
+                      setMsg(res.ok ? 'Invite accepted' : json?.error?.message || json?.error || 'Accept failed')
+                      if (res.ok) void load()
+                    }}
+                  >
+                    Accept
+                  </button>
+                  <button
+                    type="button"
+                    className="text-xs text-red-400 underline"
+                    onClick={async () => {
+                      const res = await fetch('/api/portal/organizations', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'decline_invite', org_id: inviteRow.org_id }),
+                      })
+                      const json = await res.json().catch(() => ({}))
+                      setMsg(res.ok ? 'Invite declined' : json?.error?.message || json?.error || 'Decline failed')
+                      if (res.ok) void load()
+                    }}
+                  >
+                    Decline
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </PanelCard>
+      ) : null}
 
       <div className="grid lg:grid-cols-2 gap-4">
         <PanelCard className="p-5 space-y-3">
@@ -308,6 +365,14 @@ export default function OrganizationPage() {
             placeholder="Alert %"
             className="rounded-md border border-hairline bg-ink-surface px-3 py-2 text-sm"
           />
+          <label className="sm:col-span-3 flex items-center gap-2 text-xs text-text-secondary-v4">
+            <input
+              type="checkbox"
+              checked={budgetSoftBlock}
+              onChange={(e) => setBudgetSoftBlock(e.target.checked)}
+            />
+            Soft-block new creates after this month’s metered usage reaches the limit
+          </label>
           <button type="submit" className="v4-btn-primary rounded-btn text-xs px-4 py-2 sm:col-span-3 w-fit">
             Save budget
           </button>
@@ -350,12 +415,13 @@ export default function OrganizationPage() {
               >
                 <span className="font-mono text-xs">
                   {m.invited_email || `${m.user_id.slice(0, 8)}…`}
+                  {m.status === 'pending' ? ' · pending' : ''}
                 </span>
                 {canManageRoster ? (
                   <div className="flex items-center gap-2">
                     <select
                       value={m.role}
-                      disabled={Boolean(busy)}
+                      disabled={Boolean(busy) || m.status === 'pending'}
                       onChange={(e) => void changeRole(m.id, e.target.value)}
                       className="rounded border border-hairline bg-ink-surface px-2 py-1 text-xs"
                     >
@@ -386,6 +452,40 @@ export default function OrganizationPage() {
         </p>
       </PanelCard>
 
+      {renameOrgId ? (
+        <PanelCard className="p-5 space-y-2">
+          <h2 className="text-sm font-bold">Rename organization</h2>
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const res = await fetch('/api/portal/organizations', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'rename', org_id: renameOrgId, name: renameName }),
+              })
+              const json = await res.json().catch(() => ({}))
+              setMsg(res.ok ? 'Organization renamed' : json?.error?.message || json?.error || 'Rename failed')
+              if (res.ok) {
+                setRenameOrgId('')
+                void load()
+              }
+            }}
+          >
+            <input
+              required
+              minLength={2}
+              value={renameName}
+              onChange={(e) => setRenameName(e.target.value)}
+              className="rounded-md border border-hairline bg-ink-surface px-3 py-2 text-sm"
+            />
+            <button type="submit" className="v4-btn-primary rounded-btn text-xs px-4 py-2">
+              Save name
+            </button>
+          </form>
+        </PanelCard>
+      ) : null}
+
       <PanelCard className="p-5">
         <h2 className="text-sm font-bold mb-3">Your memberships</h2>
         {loading ? (
@@ -397,10 +497,59 @@ export default function OrganizationPage() {
             {memberships.map((m) => (
               <li
                 key={m.id}
-                className="flex items-center justify-between text-sm border border-hairline rounded-lg px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 text-sm border border-hairline rounded-lg px-3 py-2"
               >
                 <span>{m.organizations?.name || m.org_id}</span>
                 <span className="text-[10px] uppercase tracking-wider text-signal">{m.role}</span>
+                <div className="flex flex-wrap gap-2">
+                  {m.role === 'owner' ? (
+                    <>
+                      <button
+                        type="button"
+                        className="text-xs underline"
+                        onClick={() => {
+                          setRenameOrgId(m.org_id)
+                          setRenameName(m.organizations?.name || '')
+                        }}
+                      >
+                        Rename
+                      </button>
+                      <button
+                        type="button"
+                        className="text-xs text-red-400 underline"
+                        onClick={async () => {
+                          const res = await fetch('/api/portal/organizations', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'archive', org_id: m.org_id }),
+                          })
+                          const json = await res.json().catch(() => ({}))
+                          setMsg(res.ok ? 'Organization archived' : json?.error?.message || json?.error || 'Archive failed')
+                          if (res.ok) void load()
+                        }}
+                      >
+                        Archive
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="text-xs underline"
+                      onClick={async () => {
+                        const res = await fetch('/api/portal/organizations', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ action: 'leave', org_id: m.org_id }),
+                        })
+                        const json = await res.json().catch(() => ({}))
+                        setMsg(res.ok ? 'Left organization' : json?.error?.message || json?.error || 'Leave failed')
+                        if (res.ok) void load()
+                      }}
+                    >
+                      Leave
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

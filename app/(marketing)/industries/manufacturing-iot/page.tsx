@@ -47,9 +47,9 @@ export default function ManufacturingIoTPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid md:grid-cols-2 gap-12 items-center">
           <ScrollReveal>
             <div className="v4-panel p-8 border border-signal/20 bg-signal/5">
-              <h3 className="text-5xl font-bold text-signal mb-4">35%</h3>
-              <p className="text-xl text-text-primary-v4 font-medium mb-2">OEE Improvement</p>
-              <p className="text-text-secondary-v4">Overall Equipment Effectiveness increased for an automotive parts manufacturer by implementing our IoT-based predictive maintenance solution.</p>
+              <h3 className="text-5xl font-bold text-signal mb-4">Scoped</h3>
+              <p className="text-xl text-text-primary-v4 font-medium mb-2">Plant telemetry per engagement</p>
+              <p className="text-text-secondary-v4">A published OEE percentage is not claimed. Named factory case studies are not published without a verified claims entry.</p>
             </div>
           </ScrollReveal>
           <ScrollReveal delay={0.1}>

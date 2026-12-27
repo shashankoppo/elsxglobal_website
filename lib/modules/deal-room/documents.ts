@@ -3,13 +3,21 @@ import type { DocKind } from './types';
 import { logDealActivity } from './activity';
 import { getPublishedClaims } from '@/lib/claims';
 
-export async function listDocuments(admin: SupabaseClient, roomId: string, viewerEmail?: string | null) {
+export async function listDocuments(
+  admin: SupabaseClient,
+  roomId: string,
+  viewerEmail?: string | null,
+  opts?: { isOwner?: boolean; isStaff?: boolean }
+) {
   const { data } = await admin
     .from('deal_room_documents')
     .select('*')
     .eq('room_id', roomId)
     .order('created_at', { ascending: false });
-  const docs = data || [];
+  let docs = data || [];
+  if (!opts?.isOwner && !opts?.isStaff) {
+    docs = docs.filter((row: { visibility?: string }) => String(row.visibility || 'participants') !== 'staff_only');
+  }
   if (!viewerEmail) return docs;
   const ids = docs.map((row: { id?: string }) => row.id).filter(Boolean);
   if (!ids.length) return docs;

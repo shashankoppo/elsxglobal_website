@@ -7,6 +7,7 @@ import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import Link from 'next/link';
 import { Brain, Sparkles, ScanEye, Cpu, ArrowRight, LineChart, ShieldAlert, Bot, FileText, Search, Cog } from 'lucide-react';
+import { getClaim } from '@/lib/claims';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -101,10 +102,10 @@ const useCases = [
 const stages = ['Data Audit', 'Model Design', 'Training', 'Integration', 'Monitoring'];
 
 const stats = [
-  { value: '40%', label: 'Avg Cost Reduction' },
-  { value: '3x', label: 'Faster Decisions' },
-  { value: '95%+', label: 'Model Accuracy' },
-  { value: '60+', label: 'AI Models Deployed' }
+  { value: String(getClaim('clients')?.value || ''), label: 'Active clients' },
+  { value: String(getClaim('countries')?.value || ''), label: 'Countries served' },
+  { value: String(getClaim('deployments')?.value || ''), label: 'Infrastructure deployments' },
+  { value: String(getClaim('uptime_sla')?.value || ''), label: 'Platform uptime SLA target' },
 ];
 
 export default function AISolutionsPage() {

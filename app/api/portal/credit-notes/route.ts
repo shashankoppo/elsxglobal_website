@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
+import { listBillingOwnerIds } from '@/lib/portal/serviceAccess';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,10 +15,11 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const ownerIds = await listBillingOwnerIds(session, data.user.id);
   const { data: notes, error: queryError } = await session
     .from('credit_notes')
     .select('id, order_id, invoice_id, amount, reason, refund_reference, created_at')
-    .eq('user_id', data.user.id)
+    .in('user_id', ownerIds)
     .order('created_at', { ascending: false });
 
   if (queryError) {

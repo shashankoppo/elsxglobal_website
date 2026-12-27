@@ -695,10 +695,12 @@ export function UsersTab({
   users: initialUsers,
   showToast,
   onRefresh,
+  canSuspend = true,
 }: {
   users: Record<string, unknown>[];
   showToast?: (t: 'success' | 'error', m: string) => void;
   onRefresh?: () => void;
+  canSuspend?: boolean;
 }) {
   const [usersList, setUsersList] = useState(initialUsers);
   const [listLoading, setListLoading] = useState(initialUsers.length === 0);
@@ -719,6 +721,9 @@ export function UsersTab({
     iam_bindings?: Record<string, unknown>[];
     reseller_links?: Record<string, unknown>[];
     order_tree?: Record<string, unknown>[];
+    licenses?: Record<string, unknown>[];
+    retainers?: Record<string, unknown>[];
+    wallet?: Record<string, unknown> | null;
   } | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -953,6 +958,7 @@ export function UsersTab({
                         >
                           Detail
                         </button>
+                        {canSuspend ? (
                         <button
                           type="button"
                           onClick={() => handleToggleSuspend(userRow)}
@@ -971,6 +977,7 @@ export function UsersTab({
                             'Suspend'
                           )}
                         </button>
+                        ) : null}
                         <button
                           type="button"
                           onClick={() =>
@@ -1030,6 +1037,7 @@ export function UsersTab({
                       : '—'}
                   </p>
                   <div className="flex flex-wrap gap-2 pt-2">
+                    {canSuspend ? (
                     <button
                       type="button"
                       onClick={() => handleToggleSuspend(detail.user)}
@@ -1037,6 +1045,7 @@ export function UsersTab({
                     >
                       {detail.user.is_suspended ? 'Unsuspend' : 'Suspend'}
                     </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() =>
@@ -1092,6 +1101,13 @@ export function UsersTab({
                   { title: 'Organizations', rows: detail.organizations || [], cols: ['role'] },
                   { title: 'IAM bindings', rows: detail.iam_bindings || [], cols: ['entity_type', 'entity_id', 'role'] },
                   { title: 'Reseller links', rows: detail.reseller_links || [], cols: ['reseller_id'] },
+                  { title: 'Licenses', rows: detail.licenses || [], cols: ['product_id', 'tier', 'status'] },
+                  { title: 'Retainers', rows: detail.retainers || [], cols: ['plan_id', 'hours_used', 'hours_included', 'status'] },
+                  {
+                    title: 'Wallet',
+                    rows: detail.wallet ? [detail.wallet] : [],
+                    cols: ['balance_paise', 'lifetime_credited_paise'],
+                  },
                 ].map((section) => (
                   <div key={section.title} className="rounded-lg border border-border overflow-hidden">
                     <div className="px-3 py-2 bg-muted/30 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1142,6 +1158,7 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
     })();
   }, []);
   const [ticketReplies, setTicketReplies] = useState<Record<string, unknown>[]>([]);
+  const [ticketAttachments, setTicketAttachments] = useState<Array<{ id: string; file_name?: string; byte_size?: number }>>([]);
   const [replyText, setReplyText] = useState('');
   const [replyLoading, setReplyLoading] = useState(false);
   const [assignDraft, setAssignDraft] = useState<Record<string, string>>({});
@@ -1157,6 +1174,9 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
       return;
     }
     setTicketReplies(Array.isArray(json.data) ? json.data : []);
+    const filesRes = await adminFetch('get-ticket-attachments', { ticketId });
+    const filesJson = await filesRes.json().catch(() => ({}));
+    setTicketAttachments(filesRes.ok && Array.isArray(filesJson.data) ? filesJson.data : []);
   };
 
   const handleTicketExpand = (ticketId: string) => {
@@ -1267,6 +1287,7 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                     {' · '}Resolved {sla.resolvedAt ? new Date(sla.resolvedAt).toLocaleString() : '—'}
                     {sla.firstResponseDueAt ? ` · due ${new Date(sla.firstResponseDueAt).toLocaleString()}` : ''}
                     {ticket.csat_score != null ? ` · CSAT ${ticket.csat_score}` : ''}
+                    {ticket.csat_comment ? ` · ${String(ticket.csat_comment)}` : ''}
                   </p>
                 </div>
                 <span className="text-[11px] text-muted-foreground whitespace-nowrap ml-4 shrink-0">{new Date(ticket.created_at as string).toLocaleDateString()}</span>
@@ -1356,6 +1377,39 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                       </button>
                     </div>
                   </div>
+                  {ticketAttachments.length > 0 ? (
+                    <ul className="space-y-1 text-[12px]">
+                      {ticketAttachments.map((file) => (
+                        <li key={file.id}>
+                          <button
+                            type="button"
+                            className="text-primary underline"
+                            onClick={async () => {
+                              const res = await adminFetch('download-ticket-attachment', {
+                                ticketId: ticket.id,
+                                attachmentId: file.id,
+                              });
+                              const json = await res.json().catch(() => ({}));
+                              if (!res.ok || !json.content_base64) {
+                                showToast('error', json.error || 'Could not download attachment');
+                                return;
+                              }
+                              const bytes = Uint8Array.from(atob(json.content_base64), (c) => c.charCodeAt(0));
+                              const blob = new Blob([bytes], { type: json.content_type || 'application/octet-stream' });
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement('a');
+                              a.href = url;
+                              a.download = json.file_name || file.file_name || 'attachment';
+                              a.click();
+                              URL.revokeObjectURL(url);
+                            }}
+                          >
+                            {file.file_name || 'Attachment'}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                   <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
                     {repliesError ? <p className="text-[11px] text-red-500 text-center py-3">{repliesError}</p> : null}
                     {ticketReplies.length > 0 ? ticketReplies.map((reply) => (

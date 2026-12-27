@@ -27,7 +27,7 @@ export function ProductPricingSection({
   productId,
   title = 'Simple, Transparent Pricing',
   subtitle = `Transparent INR Pricing · ${CATALOG_TAX_CARD_NOTE} · Pay As You Go or 1 / 6 / 12-Month Cycles`,
-  hideComparison = false,
+  hideComparison = true,
 }: ProductPricingSectionProps) {
   const [billingCycle, setBillingCycle] = useState<CanonicalBillingCycle>('monthly');
   const product = CLOUD_PRICING[productId];

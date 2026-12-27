@@ -3925,8 +3925,8 @@ export async function POST(request: Request) {
       const { isUuid } = await import('@/lib/managed-db/inventory');
       const {
         MANAGED_DB_INVENTORY_LIMIT,
-        MANAGED_DB_STAFF_SELECT,
-        mapAdminDatabase,
+        MANAGED_DB_STAFF_SELECT_WITH_SECRET,
+        mapStaffDatabaseRow,
         ownerLookupId,
         staffManagedDbBackendCopy,
         summarizeManagedDatabases,
@@ -3940,7 +3940,7 @@ export async function POST(request: Request) {
         }
         const { data: row, error: rowError } = await supabaseAdmin
           .from('cloud_databases')
-          .select(MANAGED_DB_STAFF_SELECT)
+          .select(MANAGED_DB_STAFF_SELECT_WITH_SECRET)
           .eq('id', databaseId)
           .maybeSingle();
         if (rowError) return err('MANAGED_DB_INVENTORY_FAILED', 'Managed database inventory could not be loaded.', { status: 503 });
@@ -3958,7 +3958,7 @@ export async function POST(request: Request) {
         }
 
         return ok({
-          database: mapAdminDatabase(row as Record<string, unknown>, ownerEmail),
+          database: mapStaffDatabaseRow(row as Record<string, unknown>, ownerEmail),
           adapterTitle: backend.title,
           adapterDetail: backend.detail,
           queryRunner: backend.queryRunner,
@@ -3967,7 +3967,7 @@ export async function POST(request: Request) {
 
       const { data: databaseRows, error: databasesError } = await supabaseAdmin
         .from('cloud_databases')
-        .select(MANAGED_DB_STAFF_SELECT)
+        .select(MANAGED_DB_STAFF_SELECT_WITH_SECRET)
         .order('created_at', { ascending: false })
         .limit(MANAGED_DB_INVENTORY_LIMIT);
       if (databasesError) {
@@ -3989,7 +3989,7 @@ export async function POST(request: Request) {
       );
 
       const databases = rows.map((row: Record<string, unknown>) =>
-        mapAdminDatabase(row, emails.get(ownerLookupId(row)) || ''),
+        mapStaffDatabaseRow(row, emails.get(ownerLookupId(row)) || ''),
       );
       return ok({
         databases,
@@ -3997,6 +3997,73 @@ export async function POST(request: Request) {
         adapterTitle: backend.title,
         adapterDetail: backend.detail,
         queryRunner: backend.queryRunner,
+      });
+    }
+
+    if (action === 'record-managed-db-host') {
+      const { isUuid } = await import('@/lib/managed-db/inventory');
+      const {
+        MANAGED_DB_STAFF_SELECT_WITH_SECRET,
+        mapStaffDatabaseRow,
+        ownerLookupId,
+        planStaffManagedDbHost,
+      } = await import('@/lib/admin/databasesDesk');
+      const databaseId = typeof payload.databaseId === 'string' ? payload.databaseId.trim() : String(payload.id || '').trim();
+      if (!isUuid(databaseId)) {
+        return err('INVALID_DATABASE', 'Database id is not valid.', { status: 400 });
+      }
+      const { data: current, error: currentError } = await supabaseAdmin
+        .from('cloud_databases')
+        .select(MANAGED_DB_STAFF_SELECT_WITH_SECRET)
+        .eq('id', databaseId)
+        .maybeSingle();
+      if (currentError) return err('MANAGED_DB_RECORD_FAILED', 'Database host could not be recorded.', { status: 503 });
+      if (!current) return err('NOT_FOUND', 'Database not found.', { status: 404 });
+      const planned = planStaffManagedDbHost({
+        host: payload.host,
+        port: payload.port,
+        databaseName: payload.database_name ?? payload.databaseName,
+        username: payload.username,
+        secret: payload.secret ?? payload.connection_secret ?? payload.password,
+        engine: (current as { engine?: unknown }).engine,
+        currentSecret: (current as { connection_secret?: unknown }).connection_secret,
+        currentStatus: (current as { status?: unknown }).status,
+      });
+      if (!planned.ok) return err('INVALID_HOST', planned.error, { status: 400 });
+      const { data: updated, error: updateError } = await supabaseAdmin
+        .from('cloud_databases')
+        .update({
+          host: planned.host,
+          port: planned.port,
+          database_name: planned.databaseName,
+          username: planned.username,
+          connection_secret: planned.secret,
+          status: planned.status,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', databaseId)
+        .select(MANAGED_DB_STAFF_SELECT_WITH_SECRET)
+        .maybeSingle();
+      if (updateError || !updated) {
+        return err('MANAGED_DB_RECORD_FAILED', 'Database host could not be recorded.', { status: 503 });
+      }
+      const ownerId = ownerLookupId(updated as { user_id?: string; tenant_id?: string });
+      let ownerEmail = '';
+      if (ownerId) {
+        try {
+          const { data: owner } = await supabaseAdmin.auth.admin.getUserById(ownerId);
+          if (owner?.user?.email) ownerEmail = owner.user.email;
+        } catch {
+          /* owner email is optional enrichment */
+        }
+      }
+      await logActivity('managed_db_host_recorded', `Recorded host for database ${databaseId}`, {
+        id: databaseId,
+        hostRecorded: true,
+        credentialsRecorded: true,
+      });
+      return ok({
+        database: mapStaffDatabaseRow(updated as Record<string, unknown>, ownerEmail),
       });
     }
 

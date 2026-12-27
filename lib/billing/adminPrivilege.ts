@@ -242,6 +242,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'list-pages-inventory': 'admin.read',
   'list-workers-inventory': 'admin.read',
   'list-managed-db-inventory': 'admin.read',
+  'record-managed-db-host': 'admin.cloud.write',
   'list-tunnels-inventory': 'admin.read',
   'list-containers-inventory': 'admin.read',
   'list-dns-inventory': 'admin.read',

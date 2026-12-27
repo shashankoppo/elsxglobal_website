@@ -4,9 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { canPerformAdminAction } from '@/lib/billing/adminPrivilege';
 import {
   MANAGED_DB_STAFF_SELECT,
+  MANAGED_DB_STAFF_SELECT_WITH_SECRET,
   databaseMatchesQuery,
   databasesInventoryEmptyCopy,
   mapAdminDatabase,
+  mapStaffDatabaseRow,
+  planStaffManagedDbHost,
   staffManagedDbBackendCopy,
   storedConnectionNote,
   stripDatabaseSecrets,
@@ -95,7 +98,40 @@ describe('admin managed-database desk', () => {
     });
     expect(cleaned).toEqual({ name: 'orders', tenant_id: 'u1' });
     expect(MANAGED_DB_STAFF_SELECT).not.toMatch(/password/i);
+    expect(MANAGED_DB_STAFF_SELECT).not.toMatch(/connection_secret/);
     expect(MANAGED_DB_STAFF_SELECT).toMatch(/host/);
+    expect(MANAGED_DB_STAFF_SELECT_WITH_SECRET).toMatch(/connection_secret/);
+    const mapped = mapStaffDatabaseRow(
+      {
+        id: 'db3',
+        name: 'orders',
+        engine: 'postgres',
+        host: 'db.example.test',
+        port: 5432,
+        database_name: 'orders',
+        username: 'app_user',
+        connection_secret: 'never-return-this',
+        status: 'active',
+      },
+      '',
+    );
+    expect(mapped.queryRunnerAvailable).toBe(true);
+    expect(JSON.stringify(mapped)).not.toMatch(/never-return-this|connection_secret/);
+  });
+
+  it('plans a staff host record without accepting URLs or empty secrets', () => {
+    expect(planStaffManagedDbHost({ host: 'postgres://x', databaseName: 'app', username: 'app_user', secret: 's' }).ok).toBe(false);
+    expect(planStaffManagedDbHost({ host: 'db.example.test', databaseName: 'app', username: 'app_user', secret: '' }).ok).toBe(false);
+    const planned = planStaffManagedDbHost({
+      host: 'db.example.test',
+      port: 5432,
+      databaseName: 'app',
+      username: 'app_user',
+      secret: 'stored-secret',
+      engine: 'postgres',
+      currentStatus: 'provisioning',
+    });
+    expect(planned).toMatchObject({ ok: true, host: 'db.example.test', status: 'active' });
   });
 
   it('keeps empty inventory distinct from a failed load', () => {
@@ -117,23 +153,28 @@ describe('admin managed-database desk', () => {
     expect(copy.detail).not.toMatch(/PITR is enabled|replica fleet is live/i);
   });
 
-  it('keeps the staff desk session-gated and inventory-only', () => {
+  it('keeps the staff desk session-gated and lets ops record a host without returning the secret', () => {
     const adminRoute = read('app/api/admin/route.ts');
     const adminPage = read('app/admin/databases/page.tsx');
     const desk = read('app/admin/components/databases-desk.tsx');
     expect(adminRoute).toMatch(/auth\.getUser\(\)/);
     expect(adminRoute).toMatch(/list-managed-db-inventory/);
+    expect(adminRoute).toMatch(/record-managed-db-host/);
     expect(adminRoute).toMatch(/MANAGED_DB_INVENTORY_FAILED/);
     expect(adminRoute).toMatch(/Managed database inventory could not be loaded/);
     expect(adminRoute).toMatch(/MANAGED_DB_STAFF_SELECT/);
     expect(adminPage).toMatch(/DatabasesDesk/);
     expect(adminPage).not.toMatch(/CloudResourceConsole/);
     expect(desk).toMatch(/list-managed-db-inventory/);
+    expect(desk).toMatch(/record-managed-db-host/);
     expect(desk).toMatch(/databasesInventoryEmptyCopy/);
     expect(desk).toMatch(/not an empty catalog|emptyCopy/);
     expect(desk).not.toMatch(/Play\/Pause|PITR browser|replica console/);
     expect(canPerformAdminAction('ops_admin', 'list-managed-db-inventory')).toBe(true);
     expect(canPerformAdminAction('readonly_admin', 'list-managed-db-inventory')).toBe(true);
     expect(canPerformAdminAction('none', 'list-managed-db-inventory')).toBe(false);
+    expect(canPerformAdminAction('ops_admin', 'record-managed-db-host')).toBe(true);
+    expect(canPerformAdminAction('readonly_admin', 'record-managed-db-host')).toBe(false);
+    expect(canPerformAdminAction('none', 'record-managed-db-host')).toBe(false);
   });
 });

@@ -68,8 +68,25 @@ describe('managed database inventory', () => {
     expect(engineLabel('mysql', '8')).toBe('MySQL 8');
     expect(QUERY_RUNNER_ABSENT.available).toBe(false);
     expect(QUERY_RUNNER_SELECT.available).toBe(true);
-    expect(queryRunnerForInstance({ engine: 'postgres', host: 'db.example.test' }).available).toBe(true);
-    expect(queryRunnerForInstance({ engine: 'mysql', host: 'db.example.test' }).available).toBe(false);
+    expect(queryRunnerForInstance({ engine: 'postgres', host: 'db.example.test' }).available).toBe(false);
+    expect(
+      queryRunnerForInstance({
+        engine: 'postgres',
+        host: 'db.example.test',
+        username: 'app_user',
+        database_name: 'app',
+      }).available,
+    ).toBe(true);
+    expect(
+      queryRunnerForInstance({
+        engine: 'postgres',
+        host: 'db.example.test',
+        username: 'app_user',
+        database_name: 'app',
+        credentialsRecorded: false,
+      }).available,
+    ).toBe(false);
+    expect(queryRunnerForInstance({ engine: 'mysql', host: 'db.example.test', username: 'app_user', database_name: 'app' }).available).toBe(false);
     expect(queryRunnerForInstance({ engine: 'postgres', host: null }).available).toBe(false);
   });
 });

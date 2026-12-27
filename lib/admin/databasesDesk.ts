@@ -8,6 +8,7 @@ import {
   backendCopy,
   connectionFields,
   defaultEngineVersion,
+  defaultPort,
   engineLabel,
   isUuid,
   observedStatus,
@@ -72,6 +73,9 @@ type DatabaseRow = {
   api_url?: unknown;
   created_at?: unknown;
   updated_at?: unknown;
+  credentialsPresent?: unknown;
+  credentialsRecorded?: unknown;
+  connection_secret?: unknown;
   [key: string]: unknown;
 };
 
@@ -80,6 +84,71 @@ const SECRET_KEYS = /secret|password|token|credential|access_key|api_key|passwor
 /** Explicit staff columns. Password fields stay out of every list and detail payload. */
 export const MANAGED_DB_STAFF_SELECT =
   'id, user_id, tenant_id, name, engine, version, plan, status, host, port, database_name, username, storage_gb, max_connections, region, external_ref, api_url, created_at, updated_at';
+
+/** Staff read of the stored secret is server-side only. Never send this column to the browser. */
+export const MANAGED_DB_STAFF_SELECT_WITH_SECRET = `${MANAGED_DB_STAFF_SELECT}, connection_secret`;
+
+const DB_IDENT_RE = /^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/;
+
+export function recordedDbIdent(raw: unknown): string | null {
+  const value = String(raw || '').trim();
+  if (!DB_IDENT_RE.test(value)) return null;
+  return value;
+}
+
+export function staffCredentialsRecorded(row: {
+  connection_secret?: unknown;
+  credentialsPresent?: unknown;
+  credentialsRecorded?: unknown;
+}): boolean {
+  if (row.credentialsPresent === true || row.credentialsRecorded === true) return true;
+  return Boolean(String(row.connection_secret || '').trim());
+}
+
+export function mapStaffDatabaseRow(row: DatabaseRow, ownerEmail: string): AdminManagedDatabase {
+  const credentialsPresent = staffCredentialsRecorded(row);
+  return mapAdminDatabase({ ...stripDatabaseSecrets(row), credentialsPresent }, ownerEmail);
+}
+
+export function planStaffManagedDbHost(input: {
+  host?: unknown;
+  port?: unknown;
+  databaseName?: unknown;
+  username?: unknown;
+  secret?: unknown;
+  engine?: unknown;
+  currentSecret?: unknown;
+  currentStatus?: unknown;
+}):
+  | { ok: false; error: string }
+  | {
+      ok: true;
+      host: string;
+      port: number;
+      databaseName: string;
+      username: string;
+      secret: string;
+      status: string;
+    } {
+  const host = recordedHost(input.host);
+  if (!host) return { ok: false, error: 'Record a real host name without a URL or password.' };
+  const engine = sanitizeEngine(input.engine) || 'postgres';
+  const portRaw = input.port == null || String(input.port).trim() === '' ? defaultPort(engine) : Number(input.port);
+  if (!Number.isInteger(portRaw) || portRaw < 1 || portRaw > 65535) {
+    return { ok: false, error: 'Port must be an integer from 1 to 65535.' };
+  }
+  const databaseName = recordedDbIdent(input.databaseName);
+  if (!databaseName) return { ok: false, error: 'Database name must be a simple identifier.' };
+  const username = recordedDbIdent(input.username);
+  if (!username) return { ok: false, error: 'Username must be a simple identifier.' };
+  const nextSecret = String(input.secret || '').trim();
+  const currentSecret = String(input.currentSecret || '').trim();
+  const secret = nextSecret || currentSecret;
+  if (!secret) return { ok: false, error: 'A connection secret is required and is never returned.' };
+  const stored = String(input.currentStatus || 'provisioning').toLowerCase();
+  const status = stored === 'stopped' || stored === 'error' || stored === 'deleted' ? stored : 'active';
+  return { ok: true, host, port: portRaw, databaseName, username, secret, status };
+}
 
 export const MANAGED_DB_INVENTORY_LIMIT = 200;
 
@@ -105,7 +174,7 @@ export function staffManagedDbBackendCopy() {
     fleet: false,
     title: 'Managed database inventory',
     detail:
-      'Staff inventory lists stored customer databases across accounts. Host, port, and database name appear only after they are recorded. Passwords are never returned by this desk. New rows stay pending host assignment until a host is recorded. This desk does not operate a live RDS or Cloud SQL fleet, publish PITR, or attach replicas. Customer SELECT runs only after a PostgreSQL host and credentials are recorded; otherwise the query action returns 501.',
+      'Staff inventory lists stored customer databases across accounts. Record host, port, database name, username, and a connection secret from this desk. Passwords are never returned. New rows stay pending host assignment until a host is recorded. This desk does not operate a live RDS or Cloud SQL fleet, publish PITR, or attach replicas. Customer SELECT runs only after a PostgreSQL host and credentials are recorded; otherwise the query action returns 501.',
     queryRunner: QUERY_RUNNER_ABSENT,
   };
 }
@@ -169,7 +238,13 @@ export function mapAdminDatabase(row: DatabaseRow, ownerEmail: string): AdminMan
     externalRef: row.external_ref ? String(row.external_ref) : null,
     apiUrl: row.api_url ? String(row.api_url) : null,
     connection,
-    queryRunnerAvailable: queryRunnerForInstance({ engine, host }).available,
+    queryRunnerAvailable: queryRunnerForInstance({
+      engine,
+      host,
+      username: row.username == null ? null : String(row.username),
+      database_name: row.database_name == null ? null : String(row.database_name),
+      credentialsRecorded: staffCredentialsRecorded(row),
+    }).available,
   };
 }
 

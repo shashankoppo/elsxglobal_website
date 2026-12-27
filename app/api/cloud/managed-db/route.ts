@@ -63,11 +63,21 @@ type DatabaseRow = {
   port?: number | null;
   database_name?: string | null;
   username?: string | null;
+  connection_secret?: string | null;
   storage_gb?: number | null;
   region?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
 };
+
+function credentialsRecorded(row: DatabaseRow): boolean {
+  return Boolean(String(row.connection_secret || '').trim());
+}
+
+function publicDatabaseRow(row: DatabaseRow): DatabaseRow {
+  const { connection_secret: _secret, ...rest } = row;
+  return rest;
+}
 
 type GatewayOptions = {
   confirmationToken?: string;
@@ -77,6 +87,7 @@ type GatewayOptions = {
 
 const DB_SELECT =
   'id, user_id, name, engine, version, plan, status, host, port, database_name, username, storage_gb, region, created_at, updated_at';
+const DB_SELECT_WITH_SECRET = `${DB_SELECT}, connection_secret`;
 
 async function sessionUser(req?: NextRequest) {
   const supabase = createServerClient();
@@ -121,7 +132,7 @@ async function ownedDatabase(
   key: string,
 ) {
   const ids = Array.isArray(userIds) ? userIds : [userIds];
-  let query = supabase.from('cloud_databases').select(DB_SELECT).in('user_id', ids);
+  let query = supabase.from('cloud_databases').select(DB_SELECT_WITH_SECRET).in('user_id', ids);
   query = isUuid(key) ? query.eq('id', key) : query.eq('name', key);
   const { data, error } = await query.maybeSingle();
   return { data: (data as DatabaseRow | null) || null, error };
@@ -168,11 +179,17 @@ async function gatewayOrContinue(
 }
 
 function listPayload(rows: DatabaseRow[]) {
-  const databases = rows.map((row) => ({
-    ...mapDatabase(row),
-    queryRunner: queryRunnerForInstance(row),
-  }));
-  const anySelect = rows.some((row) => queryRunnerForInstance(row).available);
+  const databases = rows.map((row) => {
+    const credentials = credentialsRecorded(row);
+    const safe = publicDatabaseRow(row);
+    return {
+      ...mapDatabase(safe),
+      queryRunner: queryRunnerForInstance({ ...safe, credentialsRecorded: credentials }),
+    };
+  });
+  const anySelect = rows.some((row) =>
+    queryRunnerForInstance({ ...publicDatabaseRow(row), credentialsRecorded: credentialsRecorded(row) }).available,
+  );
   return {
     databases,
     projects: databases,
@@ -205,7 +222,7 @@ export async function GET(req: NextRequest) {
 
     const { data, error } = await supabase
       .from('cloud_databases')
-      .select(DB_SELECT)
+      .select(DB_SELECT_WITH_SECRET)
       .in('user_id', ownerIds)
       .order('created_at', { ascending: false });
     if (error) return err('PERSIST_FAILED', 'Databases could not be read.', { status: 503 });
@@ -218,7 +235,7 @@ export async function GET(req: NextRequest) {
       if (!match) return err('NOT_FOUND', 'Database not found.', { status: 404 });
       return ok({
         ...payload,
-        database: mapDatabase(match),
+        database: mapDatabase(publicDatabaseRow(match)),
       });
     }
 

@@ -2,7 +2,7 @@ import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { emitMailEvent } from '@/lib/mail'
 import { ok, err } from '@/lib/core/api-response'
 import { CUSTOMER_TICKET_SELECT, insertSupportTicket, toCustomerTicket, type SupportTicketRow } from '@/lib/support/tickets'
-import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess'
+import { callerMayOperateSupportOwner, listAccessibleOwnerIds, listCompanySeatGrants } from '@/lib/portal/serviceAccess'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +23,14 @@ export async function GET() {
   }
 
   const tickets = ((data || []) as SupportTicketRow[]).map(toCustomerTicket)
-  return ok({ tickets })
+  const grants = await listCompanySeatGrants(auth.supabase, auth.userId)
+  const operatorOwners = grants.filter((row) => row.role === 'operator').map((row) => row.ownerId)
+  const operableOwners = [
+    { ownerId: auth.userId, label: 'My account' },
+    ...operatorOwners.map((ownerId) => ({ ownerId, label: `Company ${ownerId.slice(0, 8)}` })),
+  ]
+  const defaultOwnerId = operatorOwners.length === 1 ? operatorOwners[0] : auth.userId
+  return ok({ tickets, operableOwners, defaultOwnerId })
 }
 
 export async function POST(request: Request) {
@@ -39,8 +46,14 @@ export async function POST(request: Request) {
       return err('VALIDATION_ERROR', 'Title and message are required', { status: 400 })
     }
 
+    const requestedOwner = String(body.owner_id || body.ownerId || '').trim()
+    const ownerId = requestedOwner || auth.userId
+    if (!(await callerMayOperateSupportOwner(auth.supabase, auth.userId, ownerId))) {
+      return err('FORBIDDEN', 'Operator seat required to open a ticket on this account', { status: 403 })
+    }
+
     const created = await insertSupportTicket(auth.supabase, {
-      userId: auth.userId,
+      userId: ownerId,
       userEmail: auth.user.email || null,
       subject: title,
       description: message,
@@ -63,7 +76,7 @@ export async function POST(request: Request) {
 
     const { notifyUser } = await import('@/lib/notifications')
     void notifyUser({
-      userId: auth.userId,
+      userId: ownerId,
       type: 'support',
       title: 'Support ticket opened',
       message: title,
@@ -72,6 +85,18 @@ export async function POST(request: Request) {
       relatedType: 'ticket',
       relatedId: String(data.id),
     })
+    if (ownerId !== auth.userId) {
+      void notifyUser({
+        userId: auth.userId,
+        type: 'support',
+        title: 'Support ticket opened',
+        message: title,
+        severity: 'info',
+        href: `/portal/support/${data.id}`,
+        relatedType: 'ticket',
+        relatedId: String(data.id),
+      })
+    }
 
     return ok({ ticket: data })
   } catch (e) {

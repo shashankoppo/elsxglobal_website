@@ -31,6 +31,13 @@ export function DatabasesDesk({ showToast }: { showToast: (t: 'success' | 'error
   const [adapterTitle, setAdapterTitle] = useState('Managed database inventory');
   const [adapterDetail, setAdapterDetail] = useState('');
   const [detailRow, setDetailRow] = useState<AdminManagedDatabase | null>(null);
+  const [host, setHost] = useState('');
+  const [port, setPort] = useState('');
+  const [databaseName, setDatabaseName] = useState('');
+  const [username, setUsername] = useState('');
+  const [secret, setSecret] = useState('');
+  const [recording, setRecording] = useState(false);
+  const [recordError, setRecordError] = useState('');
 
   const selected = detailRow && detailRow.id === selectedId
     ? detailRow
@@ -97,6 +104,48 @@ export function DatabasesDesk({ showToast }: { showToast: (t: 'success' | 'error
     }
     void loadDetail(selectedId);
   }, [selectedId, loadDetail]);
+
+  useEffect(() => {
+    setHost(selected?.connection.host || '');
+    setPort(selected?.connection.port != null ? String(selected.connection.port) : '');
+    setDatabaseName(selected?.connection.databaseName || '');
+    setUsername(selected?.connection.username || '');
+    setSecret('');
+    setRecordError('');
+  }, [selected?.id, selected?.connection.host, selected?.connection.port, selected?.connection.databaseName, selected?.connection.username]);
+
+  const recordHost = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedId) return;
+    setRecording(true);
+    setRecordError('');
+    try {
+      const res = await adminFetch('record-managed-db-host', {
+        databaseId: selectedId,
+        host,
+        port,
+        database_name: databaseName,
+        username,
+        secret,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const message = adminApiError(json, 'Database host could not be recorded.');
+        setRecordError(message);
+        showToast('error', message);
+        return;
+      }
+      setSecret('');
+      showToast('success', 'Host and credentials recorded. Password is not returned.');
+      await loadInventory();
+      await loadDetail(selectedId);
+    } catch {
+      setRecordError('Database host could not be recorded.');
+      showToast('error', 'Database host could not be recorded.');
+    } finally {
+      setRecording(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     return databases.filter((row) => {
@@ -252,6 +301,39 @@ export function DatabasesDesk({ showToast }: { showToast: (t: 'success' | 'error
                     <p className="text-[12px] text-text-muted-v4">Pending host assignment. This desk does not invent a host or password.</p>
                   )}
                 </div>
+                <form onSubmit={recordHost} className="border-t border-hairline pt-2 space-y-2">
+                  <p className="text-[10px] uppercase tracking-wider text-text-muted-v4 font-semibold">Record host</p>
+                  <p className="text-[12px] text-text-muted-v4">
+                    Store the real host after the instance exists. Leave the secret blank to keep the stored secret. The secret is never returned.
+                  </p>
+                  {recordError ? (
+                    <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-400">{recordError}</div>
+                  ) : null}
+                  <label className="block text-[12px]">
+                    Host
+                    <input value={host} onChange={(e) => setHost(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-[12px]" autoComplete="off" />
+                  </label>
+                  <label className="block text-[12px]">
+                    Port
+                    <input value={port} onChange={(e) => setPort(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-[12px]" inputMode="numeric" />
+                  </label>
+                  <label className="block text-[12px]">
+                    Database
+                    <input value={databaseName} onChange={(e) => setDatabaseName(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-[12px]" autoComplete="off" />
+                  </label>
+                  <label className="block text-[12px]">
+                    Username
+                    <input value={username} onChange={(e) => setUsername(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-[12px]" autoComplete="off" />
+                  </label>
+                  <label className="block text-[12px]">
+                    Connection secret
+                    <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-[12px]" autoComplete="new-password" />
+                  </label>
+                  <button type="submit" disabled={recording} className="console-btn">
+                    {recording ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    Record host
+                  </button>
+                </form>
                 <p className="text-[12px] text-text-muted-v4 border-t border-hairline pt-2">
                   {selected.queryRunnerAvailable
                     ? 'Customer desk can run read-only SELECT after credentials are recorded. This staff view does not execute SQL, publish PITR, or attach replicas. Passwords stay hidden.'

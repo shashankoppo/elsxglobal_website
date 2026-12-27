@@ -17,6 +17,12 @@ describe('company seat P0 desk writes', () => {
     expect(read('supabase/migrations/20261228060000_support_seat_writes_license_holders.sql')).toMatch(
       /insert_own_ticket_replies/
     )
+    expect(read('app/api/portal/support/route.ts')).toMatch(/callerMayOperateSupportOwner/)
+    expect(read('app/api/portal/support/route.ts')).toMatch(/userId: ownerId/)
+    expect(read('app/(portal)/portal/support/page.tsx')).toMatch(/owner_id: ownerId/)
+    expect(read('supabase/migrations/20261228070000_support_seat_ticket_create.sql')).toMatch(
+      /insert_own_support_tickets/
+    )
   })
 
   it('reads company holder licenses and entitles operator seats from the owner plan', () => {

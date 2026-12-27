@@ -60,4 +60,17 @@ describe('admin managed-database inventory auth', () => {
     );
     expect(res.status).toBe(403);
   });
+
+  it('rejects unauthenticated host recording with 401', async () => {
+    getUser.mockResolvedValue({ data: { user: null }, error: { message: 'no session' } });
+    const { POST } = await import('@/app/api/admin/route');
+    const res = await POST(
+      new Request('http://localhost/api/admin', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'record-managed-db-host', databaseId: '11111111-1111-4111-8111-111111111111' }),
+      }),
+    );
+    expect(res.status).toBe(401);
+  });
 });

@@ -32,6 +32,8 @@ export default function SupportTicketsPage() {
   const [priority, setPriority] = useState('medium');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [operableOwners, setOperableOwners] = useState<Array<{ ownerId: string; label: string }>>([]);
+  const [ownerId, setOwnerId] = useState('');
 
   const loadTickets = useCallback(async () => {
     setLoading(true);
@@ -46,6 +48,12 @@ export default function SupportTicketsPage() {
       }
       const data = json.data || json;
       setTickets(Array.isArray(data.tickets) ? data.tickets : []);
+      const owners = Array.isArray(data.operableOwners) ? data.operableOwners : [];
+      setOperableOwners(owners);
+      setOwnerId((prev) => {
+        if (prev && owners.some((row: { ownerId?: string }) => row.ownerId === prev)) return prev;
+        return String(data.defaultOwnerId || owners[0]?.ownerId || '');
+      });
     } catch {
       setTickets([]);
       setError('Support tickets could not be loaded.');
@@ -84,6 +92,7 @@ export default function SupportTicketsPage() {
           title: title.trim(),
           message: message.trim(),
           priority,
+          ...(ownerId ? { owner_id: ownerId } : {}),
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -128,6 +137,20 @@ export default function SupportTicketsPage() {
         <form onSubmit={handleCreateTicket} className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
           <h2 className="text-sm font-semibold text-text-primary-v4">New ticket</h2>
           {formError ? <p className="text-xs text-red-400">{formError}</p> : null}
+          {operableOwners.length > 1 ? (
+            <label className="block text-xs text-text-secondary-v4">
+              Account
+              <select
+                value={ownerId}
+                onChange={(e) => setOwnerId(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-hairline bg-ink-surface-2 px-3 py-2 text-sm text-text-primary-v4 outline-none focus:border-signal"
+              >
+                {operableOwners.map((owner) => (
+                  <option key={owner.ownerId} value={owner.ownerId}>{owner.label}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <div className="grid gap-3 md:grid-cols-2">
             <label className="block text-xs text-text-secondary-v4">
               Title

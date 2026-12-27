@@ -34,10 +34,16 @@ export const QUERY_RUNNER_SELECT = {
 export function queryRunnerForInstance(row: {
   engine?: string | null;
   host?: string | null;
+  username?: string | null;
+  database_name?: string | null;
+  credentialsRecorded?: boolean;
 }): typeof QUERY_RUNNER_ABSENT | typeof QUERY_RUNNER_SELECT {
   const host = recordedHost(row.host);
   const engine = sanitizeEngine(row.engine) || 'postgres';
-  if (host && engine === 'postgres') return QUERY_RUNNER_SELECT;
+  if (!host || engine !== 'postgres') return QUERY_RUNNER_ABSENT;
+  if (row.credentialsRecorded === false) return QUERY_RUNNER_ABSENT;
+  if (row.credentialsRecorded === true) return QUERY_RUNNER_SELECT;
+  if (String(row.username || '').trim() && String(row.database_name || '').trim()) return QUERY_RUNNER_SELECT;
   return QUERY_RUNNER_ABSENT;
 }
 

@@ -11,6 +11,7 @@ export function CouponsTab({ showToast }: { showToast: (t: 'success' | 'error', 
   const [modalOpen, setModalOpen] = useState(false);
   const [currentCoupon, setCurrentCoupon] = useState<any>(null);
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
 
   const fetchCoupons = async () => {
     setLoading(true);
@@ -81,6 +82,14 @@ export function CouponsTab({ showToast }: { showToast: (t: 'success' | 'error', 
           </button>
         )}
       </div>
+      {!modalOpen && (
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search coupon code"
+          className="w-full max-w-sm rounded-md border border-border bg-background px-3 py-1.5 text-[13px]"
+        />
+      )}
 
       {modalOpen && currentCoupon ? (
         <div className="rounded-lg bg-background border border-border shadow-sm p-5 animate-fade-in">
@@ -154,7 +163,12 @@ export function CouponsTab({ showToast }: { showToast: (t: 'success' | 'error', 
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30 text-[12px]">
-                  {coupons.map(coupon => (
+                  {coupons.filter((coupon) => String(coupon.code || '').toLowerCase().includes(query.trim().toLowerCase())).length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">No coupons match this search.</td>
+                    </tr>
+                  ) : null}
+                  {coupons.filter((coupon) => String(coupon.code || '').toLowerCase().includes(query.trim().toLowerCase())).map(coupon => (
                     <tr key={coupon.id} className="hover:bg-muted/5 transition-colors group">
                       <td className="px-4 py-2">
                         <div className="flex items-center gap-2 font-mono font-medium text-foreground">

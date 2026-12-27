@@ -17,6 +17,7 @@ export default function AdminActivityPage() {
   const [rows, setRows] = useState<ActivityRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState('all');
+  const [query, setQuery] = useState('');
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -43,6 +44,10 @@ export default function AdminActivityPage() {
   const types = Array.from(
     new Set(rows.map((r) => r.type).filter(Boolean) as string[])
   ).sort();
+  const visible = rows.filter((row) => {
+    const hay = `${row.admin_email || ''} ${row.type || ''} ${row.description || ''}`.toLowerCase();
+    return hay.includes(query.trim().toLowerCase());
+  });
 
   return (
     <div className="space-y-4">
@@ -57,6 +62,12 @@ export default function AdminActivityPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search actor, type, or description"
+            className="text-[13px] rounded-md border border-border bg-background px-2 py-1.5"
+          />
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
@@ -93,7 +104,7 @@ export default function AdminActivityPage() {
         <div className="flex justify-center py-16">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
         </div>
-      ) : rows.length === 0 ? (
+      ) : visible.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center text-[13px] text-muted-foreground">
           No activity recorded yet. Suspend, refund, and approve actions will appear here.
         </div>
@@ -109,7 +120,7 @@ export default function AdminActivityPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
+              {visible.map((row) => (
                 <tr key={row.id} className="border-b border-border/30 last:border-0 hover:bg-muted/10">
                   <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
                     {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}

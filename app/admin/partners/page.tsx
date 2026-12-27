@@ -71,6 +71,8 @@ export default function AdminPartnersPage() {
   }
 
   useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('q');
+    if (q) setQuery(q);
     void load();
   }, []);
 
@@ -95,6 +97,12 @@ export default function AdminPartnersPage() {
   const approved = filteredApps.filter((r) => r.status === 'approved');
   const decided = filteredApps.filter((r) => r.status === 'authorized' || r.status === 'rejected');
   const openOps = ops.filter((item) => item.status !== 'closed');
+  const visibleOps = ops.filter((item) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    const hay = `${item.id} ${item.title} ${item.program} ${item.status} ${item.body || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
 
   async function review(id: string, status: 'approved' | 'rejected' | 'review') {
     setBusy(`${status}-${id}`);
@@ -428,9 +436,11 @@ export default function AdminPartnersPage() {
         />
         {ops.length === 0 ? (
           <p className="text-sm text-muted-foreground">No partner work items yet.</p>
+        ) : visibleOps.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No partner work items match this search.</p>
         ) : (
           <ul className="space-y-2">
-            {ops.map((item) => (
+            {visibleOps.map((item) => (
               <li key={item.id} className="border-b border-border/40 pb-3 last:border-0 space-y-1">
                 <div className="flex flex-wrap justify-between gap-2 text-sm">
                   <strong>{item.title}</strong>

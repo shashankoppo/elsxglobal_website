@@ -22,6 +22,8 @@ type Quote = {
 
 export default function AdminQuotesPage() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
@@ -45,6 +47,12 @@ export default function AdminQuotesPage() {
   useEffect(() => {
     void load();
   }, []);
+
+  const visible = quotes.filter((q) => {
+    if (statusFilter !== 'all' && q.status !== statusFilter) return false;
+    const hay = `${q.quote_number} ${q.plan_id || ''} ${q.status} ${q.lead_id || ''} ${q.user_id || ''} ${q.notes || ''}`.toLowerCase();
+    return hay.includes(query.trim().toLowerCase());
+  });
 
   async function createQuote() {
     setBusy(true);
@@ -99,6 +107,26 @@ export default function AdminQuotesPage() {
       </div>
 
       {msg ? <p className="text-sm text-signal">{msg}</p> : null}
+
+      <div className="flex flex-wrap gap-2">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search quote number, plan, lead, or notes"
+          className="flex-1 min-w-[220px] rounded-md border border-border bg-background px-3 py-2 text-sm"
+        />
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="rounded-md border border-border bg-background px-3 py-2 text-sm"
+        >
+          <option value="all">All statuses</option>
+          <option value="sent">sent</option>
+          <option value="accepted">accepted</option>
+          <option value="declined">declined</option>
+          <option value="converted">converted</option>
+        </select>
+      </div>
 
       <div className="rounded-xl border border-border p-4 space-y-3">
         <h2 className="text-sm font-semibold">Create quote</h2>
@@ -195,7 +223,7 @@ export default function AdminQuotesPage() {
             </tr>
           </thead>
           <tbody>
-            {quotes.map((q) => (
+            {visible.map((q) => (
               <tr key={q.id} className="border-t border-border">
                 <td className="p-3 font-mono text-xs">{q.quote_number}</td>
                 <td className="p-3">{q.plan_id}</td>
@@ -231,10 +259,10 @@ export default function AdminQuotesPage() {
                 </td>
               </tr>
             ))}
-            {!quotes.length ? (
+            {!visible.length ? (
               <tr>
                 <td className="p-4 text-muted-foreground" colSpan={6}>
-                  No quotes yet.
+                  {quotes.length ? 'No quotes match this filter.' : 'No quotes yet.'}
                 </td>
               </tr>
             ) : null}

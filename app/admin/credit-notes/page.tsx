@@ -19,6 +19,7 @@ type Note = {
 export default function AdminCreditNotesPage() {
   const context = useAdmin();
   const [notes, setNotes] = useState<Note[]>([]);
+  const [query, setQuery] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -38,6 +39,11 @@ export default function AdminCreditNotesPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const visible = notes.filter((n) => {
+    const hay = `${n.id} ${n.user_id || ''} ${n.order_id || ''} ${n.invoice_id || ''} ${n.reason || ''} ${n.refund_reference || ''} ${n.amount || ''}`.toLowerCase();
+    return hay.includes(query.trim().toLowerCase());
+  });
 
   if (!context) return null;
 
@@ -61,6 +67,12 @@ export default function AdminCreditNotesPage() {
         </button>
       </div>
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search user, order, invoice, reason, or refund ref"
+        className="w-full max-w-md rounded border border-border bg-background px-3 py-2 text-sm"
+      />
       <div className="rounded-xl border border-border overflow-x-auto">
         <table className="w-full text-xs text-left">
           <thead className="bg-muted/30 text-muted-foreground">
@@ -75,7 +87,7 @@ export default function AdminCreditNotesPage() {
             </tr>
           </thead>
           <tbody>
-            {notes.map((n) => (
+            {visible.map((n) => (
               <tr key={n.id} className="border-t border-border">
                 <td className="px-3 py-2 font-mono whitespace-nowrap">
                   {new Date(n.created_at).toLocaleString()}
@@ -88,10 +100,10 @@ export default function AdminCreditNotesPage() {
                 <td className="px-3 py-2 font-mono">{n.refund_reference || '—'}</td>
               </tr>
             ))}
-            {notes.length === 0 && (
+            {visible.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-3 py-6 text-muted-foreground">
-                  No credit notes.
+                  {notes.length ? 'No credit notes match this search.' : 'No credit notes.'}
                 </td>
               </tr>
             )}

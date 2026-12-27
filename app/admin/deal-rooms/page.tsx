@@ -9,9 +9,16 @@ type Room = Record<string, unknown>;
 
 export default function AdminDealRoomsPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState('');
   const [form, setForm] = useState({ title: '', kind: 'general', summary: '' });
+  const visible = rooms.filter((r) => {
+    if (statusFilter !== 'all' && String(r.status) !== statusFilter) return false;
+    const hay = `${r.id} ${r.title} ${r.kind} ${r.status} ${r.owner_user_id || ''}`.toLowerCase();
+    return hay.includes(query.trim().toLowerCase());
+  });
 
   const load = useCallback(async () => {
     const res = await adminFetch('list-deal-rooms', { limit: 100 });
@@ -68,6 +75,17 @@ export default function AdminDealRoomsPage() {
         description="Staff inventory of partner, reseller, quote, and marketplace rooms. Customers create rooms in the portal; close or archive here when needed."
       />
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+      <div className="flex flex-wrap gap-2">
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title, kind, status, or owner" className="flex-1 min-w-[220px] rounded border px-2 py-1.5 text-sm bg-background" />
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded border px-2 py-1.5 text-sm bg-background">
+          <option value="all">All statuses</option>
+          <option value="open">open</option>
+          <option value="negotiating">negotiating</option>
+          <option value="accepted">accepted</option>
+          <option value="closed">closed</option>
+          <option value="archived">archived</option>
+        </select>
+      </div>
 
       <form onSubmit={createRoom} className="rounded-xl border border-border p-4 space-y-2">
         <h2 className="text-sm font-medium">Create room</h2>
@@ -105,9 +123,11 @@ export default function AdminDealRoomsPage() {
 
       {!rooms.length && !msg ? (
         <ConsoleEmpty title="No deal rooms yet" hint="Customer-created rooms appear here after the first portal create." />
+      ) : !visible.length ? (
+        <ConsoleEmpty title="No rooms match this filter" hint="Clear search or status to see the full inventory." />
       ) : (
       <ul className="space-y-2 text-sm">
-        {rooms.map((r) => (
+        {visible.map((r) => (
           <li key={String(r.id)} className="rounded border border-border px-3 py-2 space-y-1">
             <p className="font-mono text-xs">
               {String(r.title)} · {String(r.kind)} · {String(r.status)}

@@ -89,6 +89,13 @@ export function InvoicesDesk({
   }, [invoices]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('q');
+    const nextSegment = params.get('segment');
+    if (q) setQuery(q);
+    if (nextSegment && (SEGMENTS as readonly string[]).includes(nextSegment)) {
+      setSegment(nextSegment as (typeof SEGMENTS)[number]);
+    }
     void loadInvoices();
     // Load the full desk independently so a silent layout fetch cannot hide invoices.
     // eslint-disable-next-line react-hooks/exhaustive-deps

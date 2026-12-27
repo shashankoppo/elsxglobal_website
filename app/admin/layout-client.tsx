@@ -157,6 +157,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     orders: Array<{ id: string; plan_name?: string; domain?: string; status?: string }>;
     tickets: Array<{ id: string; subject?: string; status?: string }>;
     users: Array<{ id: string; email?: string }>;
+    invoices: Array<{ id: string; invoice_number?: string; status?: string }>;
+    services: Array<{ id: string; plan_name?: string; hostname?: string; status?: string }>;
+    leads: Array<{ id: string; full_name?: string; work_email?: string; status?: string }>;
   } | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -195,6 +198,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             orders: data.orders || [],
             tickets: data.tickets || [],
             users: data.users || [],
+            invoices: data.invoices || [],
+            services: data.services || [],
+            leads: data.leads || [],
           });
           setSearchOpen(true);
         }
@@ -465,7 +471,12 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }));
 
   const filteredOrders = orders.filter((o) => {
-    const matchesSearch = !searchQuery || (o.plan_name as string)?.toLowerCase().includes(searchQuery.toLowerCase()) || (o.id as string)?.toLowerCase().includes(searchQuery.toLowerCase());
+    const needle = searchQuery.toLowerCase();
+    const matchesSearch = !searchQuery
+      || String(o.plan_name || '').toLowerCase().includes(needle)
+      || String(o.id || '').toLowerCase().includes(needle)
+      || String(o.domain || '').toLowerCase().includes(needle)
+      || String(o.user_email || o.customer_email || '').toLowerCase().includes(needle);
     const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -625,7 +636,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                   )}
                   {searchOpen && globalSearch.trim().length >= 2 && searchResults && (
                     <div className="absolute right-0 mt-1.5 w-80 max-h-96 overflow-y-auto rounded-lg bg-background border border-border shadow-xl z-50 p-2 space-y-2 text-[12px]">
-                      {searchResults.orders.length === 0 && searchResults.tickets.length === 0 && searchResults.users.length === 0 ? (
+                      {searchResults.orders.length === 0 && searchResults.tickets.length === 0 && searchResults.users.length === 0 && searchResults.invoices.length === 0 && searchResults.services.length === 0 && searchResults.leads.length === 0 ? (
                         <div className="py-4 text-center text-muted-foreground">No matching resources for &ldquo;{globalSearch}&rdquo;</div>
                       ) : (
                         <>
@@ -635,8 +646,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                               {searchResults.orders.map((o) => (
                                 <Link
                                   key={o.id}
-                                  href="/admin/orders"
-                                  onClick={() => { setSearchOpen(false); setSearchQuery(o.domain || o.plan_name || ''); }}
+                                  href={`/admin/orders/?q=${encodeURIComponent(o.id)}`}
+                                  onClick={() => { setSearchOpen(false); setSearchQuery(o.id); }}
                                   className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-muted/60 transition-colors"
                                 >
                                   <span className="truncate font-medium text-foreground">{o.plan_name || 'Order'} {o.domain ? `(${o.domain})` : ''}</span>
@@ -651,7 +662,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                               {searchResults.users.map((u) => (
                                 <Link
                                   key={u.id}
-                                  href="/admin/users"
+                                  href={`/admin/users/?user=${encodeURIComponent(u.id)}&q=${encodeURIComponent(u.email || u.id)}`}
                                   onClick={() => setSearchOpen(false)}
                                   className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-muted/60 transition-colors"
                                 >
@@ -667,12 +678,60 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                               {searchResults.tickets.map((t) => (
                                 <Link
                                   key={t.id}
-                                  href="/admin/tickets"
-                                  onClick={() => setSearchOpen(false)}
+                                  href={`/admin/tickets/?q=${encodeURIComponent(t.subject || t.id)}`}
+                                  onClick={() => { setSearchOpen(false); setSearchQuery(t.subject || t.id); }}
                                   className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-muted/60 transition-colors"
                                 >
                                   <span className="truncate font-medium text-foreground">{t.subject || 'Support Ticket'}</span>
                                   <span className="ml-2 text-[10px] uppercase text-muted-foreground">{t.status}</span>
+                                </Link>
+                              ))}
+                            </div>
+                          )}
+                          {searchResults.invoices.length > 0 && (
+                            <div>
+                              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Invoices</div>
+                              {searchResults.invoices.map((inv) => (
+                                <Link
+                                  key={inv.id}
+                                  href={`/admin/invoices/?q=${encodeURIComponent(inv.invoice_number || inv.id)}`}
+                                  onClick={() => setSearchOpen(false)}
+                                  className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-muted/60 transition-colors"
+                                >
+                                  <span className="truncate font-medium text-foreground">{inv.invoice_number || inv.id}</span>
+                                  <span className="ml-2 text-[10px] uppercase text-muted-foreground">{inv.status}</span>
+                                </Link>
+                              ))}
+                            </div>
+                          )}
+                          {searchResults.services.length > 0 && (
+                            <div>
+                              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Services</div>
+                              {searchResults.services.map((svc) => (
+                                <Link
+                                  key={svc.id}
+                                  href={`/admin/services/?q=${encodeURIComponent(svc.hostname || svc.plan_name || svc.id)}`}
+                                  onClick={() => setSearchOpen(false)}
+                                  className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-muted/60 transition-colors"
+                                >
+                                  <span className="truncate font-medium text-foreground">{svc.plan_name || 'Service'} {svc.hostname ? `(${svc.hostname})` : ''}</span>
+                                  <span className="ml-2 text-[10px] uppercase text-muted-foreground">{svc.status}</span>
+                                </Link>
+                              ))}
+                            </div>
+                          )}
+                          {searchResults.leads.length > 0 && (
+                            <div>
+                              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Leads</div>
+                              {searchResults.leads.map((lead) => (
+                                <Link
+                                  key={lead.id}
+                                  href={`/admin/leads/?q=${encodeURIComponent(lead.work_email || lead.full_name || lead.id)}`}
+                                  onClick={() => setSearchOpen(false)}
+                                  className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-muted/60 transition-colors"
+                                >
+                                  <span className="truncate font-medium text-foreground">{lead.full_name || lead.work_email || 'Lead'}</span>
+                                  <span className="ml-2 text-[10px] uppercase text-muted-foreground">{lead.status}</span>
                                 </Link>
                               ))}
                             </div>

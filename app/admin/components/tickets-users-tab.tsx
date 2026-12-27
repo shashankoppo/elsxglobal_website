@@ -58,6 +58,14 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
 
   useEffect(() => { fetchServices(); }, [fetchServices]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('q');
+    const status = params.get('status');
+    if (q) setServiceQuery(q);
+    if (status) setServiceStatus(status);
+  }, []);
+
   const generateStrongPassword = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*';
     let out = '';
@@ -569,6 +577,10 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               <option value="all">All statuses</option>
               <option value="active">Active</option>
               <option value="pending_provisioning">Pending provisioning</option>
+              <option value="provisioning">Provisioning</option>
+              <option value="awaiting_credentials">Awaiting credentials</option>
+              <option value="awaiting_setup">Awaiting setup</option>
+              <option value="awaiting_ip">Awaiting IP</option>
               <option value="stopped">Stopped</option>
               <option value="suspended">Suspended</option>
               <option value="cancelled">Cancelled</option>
@@ -693,6 +705,7 @@ export function UsersTab({
   const [listError, setListError] = useState<string | null>(null);
   const [listMeta, setListMeta] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [detailUserId, setDetailUserId] = useState<string | null>(null);
   const [detail, setDetail] = useState<{
@@ -736,6 +749,16 @@ export function UsersTab({
     }
     void loadUsers();
   }, [initialUsers, loadUsers]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('q');
+    const user = params.get('user');
+    if (q) setSearchQuery(q);
+    if (user) void openDetail(user);
+    // Open the deep-linked customer once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const toast = (type: 'success' | 'error', message: string) => {
     if (showToast) showToast(type, message);
@@ -797,9 +820,14 @@ export function UsersTab({
     setActionLoading(null);
   };
 
-  const filteredUsers = usersList.filter(
-    (u) => !searchQuery || (u.email as string)?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredUsers = usersList.filter((u) => {
+    const hay = `${u.email || ''} ${u.user_id || ''}`.toLowerCase();
+    if (searchQuery && !hay.includes(searchQuery.toLowerCase())) return false;
+    if (statusFilter === 'suspended' && !u.is_suspended) return false;
+    if (statusFilter === 'unverified' && u.email_confirmed_at) return false;
+    if (statusFilter === 'active' && u.is_suspended) return false;
+    return true;
+  });
 
   return (
     <div className="space-y-4 relative">
@@ -820,13 +848,23 @@ export function UsersTab({
             <RefreshCw className={`h-3.5 w-3.5 ${listLoading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-md border border-border bg-background px-2 py-1.5 text-[12px]"
+          >
+            <option value="all">All accounts</option>
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+            <option value="unverified">Unverified</option>
+          </select>
           <div className="relative w-64">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter by email..."
+              placeholder="Filter by email or user id..."
               className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all"
             />
           </div>

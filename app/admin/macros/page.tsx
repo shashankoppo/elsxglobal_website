@@ -15,8 +15,13 @@ type Macro = {
 export default function AdminMacrosPage() {
   const context = useAdmin();
   const [macros, setMacros] = useState<Macro[]>([]);
+  const [query, setQuery] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const visible = macros.filter((m) => {
+    const hay = `${m.title} ${m.body} ${m.category || ''} ${m.active ? 'active' : 'inactive'}`.toLowerCase();
+    return hay.includes(query.trim().toLowerCase());
+  });
   const [form, setForm] = useState({
     id: '',
     title: '',
@@ -128,8 +133,15 @@ export default function AdminMacrosPage() {
 
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
 
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search title, body, or category"
+        className="w-full rounded border px-3 py-2 text-sm bg-background"
+      />
+
       <ul className="space-y-2">
-        {macros.map((m) => (
+        {visible.map((m) => (
           <li key={m.id} className="rounded-xl border border-border p-3 text-sm space-y-1">
             <div className="flex justify-between gap-2">
               <span className="font-medium">{m.title}</span>
@@ -155,8 +167,8 @@ export default function AdminMacrosPage() {
             </p>
           </li>
         ))}
-        {macros.length === 0 && (
-          <p className="text-sm text-muted-foreground">No macros yet.</p>
+        {visible.length === 0 && (
+          <p className="text-sm text-muted-foreground">{macros.length ? 'No macros match this search.' : 'No macros yet.'}</p>
         )}
       </ul>
     </div>

@@ -265,6 +265,8 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'get-activity-log': 'admin.activity',
   'export-orders-csv': 'admin.export',
   'global-search': 'admin.read',
+  'ops-queue': 'admin.read',
+  'update-lead': 'admin.invoices.write',
   'get-email-log': 'admin.read',
   'retry-mail-outbox': 'admin.site_settings',
   'drain-mail-outbox': 'admin.site_settings',

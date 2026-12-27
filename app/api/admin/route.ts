@@ -5558,23 +5558,110 @@ export async function POST(request: Request) {
     }
 
     if (action === 'global-search') {
-      const { query } = payload;
-      if (!query) return NextResponse.json({ orders: [], users: [], tickets: [] });
-      
-      const [ordersRes, ticketsRes, authDataRes] = await Promise.all([
-        supabaseAdmin.from('hosting_orders').select('*').or(`plan_name.ilike.%${query}%,domain.ilike.%${query}%`).limit(5),
-        supabaseAdmin.from('support_tickets').select('*').ilike('subject', `%${query}%`).limit(5),
-        supabaseAdmin.auth.admin.listUsers()
+      const { sanitizeAdminSearch, isUuidLike } = await import('@/lib/admin/ops-search');
+      const query = sanitizeAdminSearch(payload.query);
+      if (!query) {
+        return NextResponse.json({ orders: [], users: [], tickets: [], invoices: [], services: [], leads: [] });
+      }
+
+      const like = `%${query}%`;
+      const orderFilter = isUuidLike(query)
+        ? `id.eq.${query},plan_name.ilike.${like},domain.ilike.${like}`
+        : `plan_name.ilike.${like},domain.ilike.${like}`;
+
+      const [ordersRes, ticketsRes, invoicesRes, servicesRes, leadsRes, authDataRes] = await Promise.all([
+        supabaseAdmin.from('hosting_orders').select('id, plan_name, domain, status, user_id').or(orderFilter).limit(6),
+        supabaseAdmin.from('support_tickets').select('id, subject, status').or(isUuidLike(query) ? `id.eq.${query},subject.ilike.${like}` : `subject.ilike.${like}`).limit(6),
+        supabaseAdmin.from('hosting_invoices').select('id, invoice_number, status, amount').or(`invoice_number.ilike.${like},id.eq.${isUuidLike(query) ? query : '00000000-0000-0000-0000-000000000000'}`).limit(6),
+        supabaseAdmin.from('hosting_services').select('id, plan_name, hostname, domain, status').or(`plan_name.ilike.${like},hostname.ilike.${like},domain.ilike.${like}`).limit(6),
+        supabaseAdmin.from('leads').select('id, full_name, work_email, company, status').or(`full_name.ilike.${like},work_email.ilike.${like},company.ilike.${like}`).limit(6),
+        supabaseAdmin.auth.admin.listUsers(),
       ]);
-      
+
       const authUsers = authDataRes.data?.users || [];
-      const users = authUsers.filter(u => u.email?.toLowerCase().includes(query.toLowerCase())).slice(0, 5);
-      
+      const users = authUsers
+        .filter((u) => u.email?.toLowerCase().includes(query.toLowerCase()) || u.id === query)
+        .slice(0, 6)
+        .map((u) => ({ id: u.id, email: u.email }));
+
       return NextResponse.json({
         orders: ordersRes.data || [],
         tickets: ticketsRes.data || [],
-        users: users.map(u => ({ id: u.id, email: u.email }))
+        invoices: invoicesRes.error ? [] : invoicesRes.data || [],
+        services: servicesRes.data || [],
+        leads: leadsRes.error ? [] : leadsRes.data || [],
+        users,
       });
+    }
+
+    if (action === 'ops-queue') {
+      const [
+        ordersRes,
+        ticketsRes,
+        invoicesRes,
+        servicesRes,
+        leadsRes,
+        appsRes,
+        opsRes,
+        txRes,
+        ptRes,
+      ] = await Promise.all([
+        supabaseAdmin
+          .from('hosting_orders')
+          .select('id, plan_name, domain, status, total, created_at')
+          .in('status', ['pending', 'pending_payment', 'pending_verification', 'processing', 'provisioning', 'paid'])
+          .order('created_at', { ascending: false })
+          .limit(12),
+        supabaseAdmin
+          .from('support_tickets')
+          .select('id, subject, status, priority, created_at')
+          .in('status', ['open', 'in_progress', 'pending'])
+          .order('created_at', { ascending: false })
+          .limit(12),
+        supabaseAdmin
+          .from('hosting_invoices')
+          .select('id, invoice_number, status, amount, created_at')
+          .in('status', ['unpaid', 'draft', 'overdue'])
+          .order('created_at', { ascending: false })
+          .limit(12),
+        supabaseAdmin
+          .from('hosting_services')
+          .select('id, plan_name, hostname, status, created_at')
+          .in('status', ['provisioning', 'pending_provisioning', 'awaiting_credentials', 'awaiting_setup', 'awaiting_ip'])
+          .order('created_at', { ascending: false })
+          .limit(12),
+        supabaseAdmin.from('leads').select('id, full_name, work_email, status, created_at').or('status.eq.new,status.is.null').order('created_at', { ascending: false }).limit(8),
+        supabaseAdmin.from('partner_applications').select('id, company_name, program, status, created_at').in('status', ['pending', 'review', 'approved']).order('created_at', { ascending: false }).limit(8),
+        supabaseAdmin.from('partner_ops_items').select('id, title, program, status, created_at').neq('status', 'closed').order('created_at', { ascending: false }).limit(8),
+        supabaseAdmin.from('transactions').select('id, order_id, amount, status, created_at').in('status', ['pending', 'initiated']).order('created_at', { ascending: false }).limit(8),
+        supabaseAdmin.from('payment_transactions').select('id, order_id, amount, status, created_at').in('status', ['pending', 'initiated']).order('created_at', { ascending: false }).limit(8),
+      ]);
+
+      return NextResponse.json({
+        orders: ordersRes.data || [],
+        tickets: ticketsRes.data || [],
+        invoices: invoicesRes.data || [],
+        services: servicesRes.data || [],
+        leads: leadsRes.error ? [] : leadsRes.data || [],
+        partnerApplications: appsRes.error ? [] : appsRes.data || [],
+        partnerOps: opsRes.error ? [] : opsRes.data || [],
+        payments: [...(txRes.data || []), ...(ptRes.data || [])].slice(0, 12),
+      });
+    }
+
+    if (action === 'update-lead') {
+      const { isLeadStatus } = await import('@/lib/admin/ops-search');
+      const id = String(payload.id || '');
+      const status = String(payload.status || '');
+      if (!id || !isLeadStatus(status)) {
+        return NextResponse.json({ error: 'Lead id and a valid status are required' }, { status: 400 });
+      }
+      const { error: updErr } = await supabaseAdmin.from('leads').update({ status }).eq('id', id);
+      if (updErr) {
+        return NextResponse.json({ error: 'Lead update failed' }, { status: 503 });
+      }
+      await logActivity('lead_update', `Lead ${id} → ${status}`, { id, status });
+      return NextResponse.json({ ok: true });
     }
 
     if (action === 'get-transactions') {

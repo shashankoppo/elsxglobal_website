@@ -105,12 +105,57 @@ export function InvoicesTab({ invoices, statusColors, showToast, onRefresh }: { 
 
 // ─── LEADS ───────────────────────────────────────────────────
 export function LeadsTab({ leads, onRefresh, statusColors }: { leads: Record<string, unknown>[]; onRefresh: () => void; statusColors: Record<string, string> }) {
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const q = params?.get('q') || '';
+    const status = params?.get('status') || '';
+    if (q) setQuery(q);
+    if (status) setStatusFilter(status);
+  }, []);
+
+  const visible = leads.filter((lead) => {
+    if (statusFilter !== 'all' && String(lead.status || 'new') !== statusFilter) return false;
+    const hay = `${lead.full_name || ''} ${lead.work_email || ''} ${lead.company || ''} ${lead.intent || ''} ${lead.status || ''}`.toLowerCase();
+    return hay.includes(query.trim().toLowerCase());
+  });
+
+  async function setLeadStatus(id: string, status: string) {
+    setBusy(id);
+    setMsg('');
+    const res = await adminFetch('update-lead', { id, status });
+    const json = await res.json().catch(() => ({}));
+    setBusy(null);
+    if (!res.ok) {
+      setMsg((json as { error?: string }).error || 'Lead update failed');
+      return;
+    }
+    setMsg(`Lead marked ${status}`);
+    onRefresh();
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between pb-4 border-b border-border/50">
         <div><h1 className="text-xl font-semibold text-foreground">Leads</h1><p className="text-[13px] text-muted-foreground mt-1">Inbound leads from the local <span className="font-mono">leads</span> table — optional Odoo push is separate, not a live sync view</p></div>
         <button onClick={onRefresh} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium transition-colors"><RefreshCw className="h-3.5 w-3.5" />Refresh</button>
       </div>
+      <div className="flex flex-wrap gap-2">
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email, company, or intent" className="flex-1 min-w-[220px] rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-md border border-border bg-background px-3 py-1.5 text-[13px]">
+          <option value="all">All statuses</option>
+          <option value="new">new</option>
+          <option value="contacted">contacted</option>
+          <option value="qualified">qualified</option>
+          <option value="lost">lost</option>
+          <option value="converted">converted</option>
+        </select>
+      </div>
+      {msg && <p className="text-[13px] text-muted-foreground">{msg}</p>}
       <div className="grid grid-cols-4 gap-3">
         {[{ label: 'Total Leads', value: leads.length, icon: Users, color: '#00ffcc' }, { label: 'New', value: leads.filter((l) => (l.status as string) === 'new' || !(l.status as string)).length, icon: TrendingUp, color: '#10b981' }, { label: 'Contacted', value: leads.filter((l) => (l.status as string) === 'contacted').length, icon: Check, color: '#0ea5e9' }, { label: 'Qualified', value: leads.filter((l) => (l.status as string) === 'qualified').length, icon: DollarSign, color: '#f59e0b' }].map((stat) => (
           <div key={stat.label} className="p-3 rounded-lg bg-muted/20 border border-border/50 flex items-center justify-between">
@@ -119,22 +164,36 @@ export function LeadsTab({ leads, onRefresh, statusColors }: { leads: Record<str
           </div>
         ))}
       </div>
-      {leads.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><DbIcon className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No rows in the leads table.</p></div>
+      {visible.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><DbIcon className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No leads match this filter.</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">
           <div className="overflow-x-auto"><table className="w-full text-left border-collapse">
             <thead><tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
-              <th className="px-4 py-2 font-medium">Name</th><th className="px-4 py-2 font-medium">Email</th><th className="px-4 py-2 font-medium">Intent</th><th className="px-4 py-2 font-medium">Company</th><th className="px-4 py-2 font-medium">Status</th><th className="px-4 py-2 font-medium text-right">Date</th>
+              <th className="px-4 py-2 font-medium">Name</th><th className="px-4 py-2 font-medium">Email</th><th className="px-4 py-2 font-medium">Intent</th><th className="px-4 py-2 font-medium">Company</th><th className="px-4 py-2 font-medium">Status</th><th className="px-4 py-2 font-medium">Move</th><th className="px-4 py-2 font-medium text-right">Date</th>
             </tr></thead>
             <tbody className="text-[12px]">
-              {leads.map((lead) => (
+              {visible.map((lead) => (
                 <tr key={lead.id as string} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
                   <td className="px-4 py-2.5 font-medium text-foreground">{(lead.full_name as string) || '—'}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">{(lead.work_email as string) || '—'}</td>
                   <td className="px-4 py-2.5"><span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-primary/10 text-primary">{(lead.intent as string) || '—'}</span></td>
                   <td className="px-4 py-2.5 text-muted-foreground">{(lead.company as string) || '—'}</td>
                   <td className="px-4 py-2.5"><span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${statusColors[(lead.status as string) || 'new'] || 'text-muted-foreground bg-muted'}`}>{(lead.status as string) || 'new'}</span></td>
+                  <td className="px-4 py-2.5">
+                    <select
+                      disabled={busy === lead.id}
+                      value={String(lead.status || 'new')}
+                      onChange={(e) => void setLeadStatus(String(lead.id), e.target.value)}
+                      className="rounded border border-border bg-background px-2 py-1 text-[11px]"
+                    >
+                      <option value="new">new</option>
+                      <option value="contacted">contacted</option>
+                      <option value="qualified">qualified</option>
+                      <option value="lost">lost</option>
+                      <option value="converted">converted</option>
+                    </select>
+                  </td>
                   <td className="px-4 py-2.5 text-right text-muted-foreground whitespace-nowrap">{lead.created_at ? new Date(lead.created_at as string).toLocaleDateString() : '—'}</td>
                 </tr>
               ))}
@@ -152,22 +211,35 @@ export function PaymentsTab() {
   const [loading, setLoading] = useState(true);
   const [proofModal, setProofModal] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [loadError, setLoadError] = useState('');
 
   const fetchTransactions = async () => {
     setLoading(true);
-    const supabase = createClient();
-    const { data } = await supabase.from('transactions').select('*, hosting_orders(*)').order('created_at', { ascending: false }).limit(100);
-    setTransactions(data || []);
+    setLoadError('');
+    const res = await adminFetch('get-transactions');
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setLoadError((json as { error?: string }).error || 'Unable to load transactions');
+      setTransactions([]);
+    } else {
+      setTransactions((json as { data?: unknown[] }).data || []);
+    }
     setLoading(false);
   };
 
   useEffect(() => {
-    fetchTransactions();
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const q = params?.get('q') || '';
+    const status = params?.get('status') || '';
+    if (q) setQuery(q);
+    if (status) setStatusFilter(status);
+    void fetchTransactions();
   }, []);
 
   const handleAction = async (tx: any, action: 'approve' | 'reject') => {
     setProcessingId(tx.id);
-    // Must go through update-transaction so approve triggers fulfillOrder (claim + service row).
     const res = await adminFetch('update-transaction', {
       transactionId: tx.id,
       status: action === 'approve' ? 'approved' : 'failed',
@@ -175,11 +247,17 @@ export function PaymentsTab() {
     });
     if (!res.ok) {
       const json = await res.json().catch(() => ({}));
-      console.error('update-transaction failed', (json as { error?: string }).error);
+      setLoadError((json as { error?: string }).error || 'Transaction update failed');
     }
     await fetchTransactions();
     setProcessingId(null);
   };
+
+  const visible = transactions.filter((tx) => {
+    if (statusFilter !== 'all' && String(tx.status || '') !== statusFilter) return false;
+    const hay = `${tx.id || ''} ${tx.order_id || ''} ${tx.gateway || ''} ${tx.status || ''} ${tx.amount || ''}`.toLowerCase();
+    return hay.includes(query.trim().toLowerCase());
+  });
 
   const txStatusColors: Record<string, string> = { success: 'bg-green-500/10 text-green-500 border-green-500/20', pending: 'bg-amber-500/10 text-amber-500 border-amber-500/20', failed: 'bg-red-500/10 text-red-500 border-red-500/20', initiated: 'bg-blue-500/10 text-blue-500 border-blue-500/20', refunded: 'bg-purple-500/10 text-purple-500 border-purple-500/20' };
 
@@ -187,9 +265,25 @@ export function PaymentsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between pb-4 border-b border-border/50"><div><h1 className="text-xl font-semibold text-foreground">Transaction Ledger</h1><p className="text-[13px] text-muted-foreground mt-1">Payment audit trail across all gateways</p></div></div>
-      {transactions.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Wallet className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No transactions recorded.</p></div>
+      <div className="flex items-center justify-between pb-4 border-b border-border/50 gap-3 flex-wrap">
+        <div><h1 className="text-xl font-semibold text-foreground">Transaction Ledger</h1><p className="text-[13px] text-muted-foreground mt-1">Staff ledger from both payment tables. Approve still claims and fulfills the order.</p></div>
+        <button type="button" onClick={() => void fetchTransactions()} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium">Refresh</button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search order, gateway, status, or amount" className="flex-1 min-w-[220px] rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-md border border-border bg-background px-3 py-1.5 text-[13px]">
+          <option value="all">All statuses</option>
+          <option value="pending">pending</option>
+          <option value="initiated">initiated</option>
+          <option value="approved">approved</option>
+          <option value="success">success</option>
+          <option value="failed">failed</option>
+          <option value="refunded">refunded</option>
+        </select>
+      </div>
+      {loadError && <p className="text-[13px] text-red-400">{loadError}</p>}
+      {visible.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Wallet className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No transactions match this filter.</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">
           <div className="overflow-x-auto"><table className="w-full text-left border-collapse">
@@ -197,7 +291,7 @@ export function PaymentsTab() {
               <th className="px-4 py-2 font-medium">Order Ref</th><th className="px-4 py-2 font-medium text-right">Amount</th><th className="px-4 py-2 font-medium">Gateway</th><th className="px-4 py-2 font-medium">Status</th><th className="px-4 py-2 font-medium text-right">Timestamp</th><th className="px-4 py-2 font-medium text-center">Proof</th><th className="px-4 py-2 font-medium text-center">Actions</th>
             </tr></thead>
             <tbody className="text-[12px]">
-              {transactions.map((tx) => (
+              {visible.map((tx) => (
                 <tr key={tx.id} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
                   <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">{tx.order_id ? (tx.order_id as string).slice(0, 8).toUpperCase() : '—'}</td>
                   <td className="px-4 py-2.5 text-right font-medium text-foreground">Rs {Number(tx.amount).toLocaleString('en-IN')}</td>

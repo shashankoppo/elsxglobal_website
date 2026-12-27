@@ -1,9 +1,18 @@
 'use client';
+import { useEffect } from 'react';
 import { useAdmin } from '../layout-client';
 import { OrdersTab } from '../components/orders-tab';
+import { deskQueryFromLocation } from '@/lib/admin/ops-search';
 
 export default function AdminPage() {
   const context = useAdmin();
+  useEffect(() => {
+    if (!context) return;
+    const { q } = deskQueryFromLocation();
+    if (q) context.setSearchQuery(q);
+    const status = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('status') : '';
+    if (status) context.setStatusFilter(status);
+  }, [context]);
   if (!context) return null;
   const { 
     admin, stats, orders, plans, addons, tickets, invoices, users, leads,

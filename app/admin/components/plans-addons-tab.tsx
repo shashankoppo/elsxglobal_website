@@ -13,6 +13,11 @@ export function PlansTab({ plans, actionLoading, togglePlanActive, deletePlan, s
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [query, setQuery] = useState('');
+  const visiblePlans = plans.filter((plan) => {
+    const hay = `${plan.id || ''} ${plan.name || ''} ${plan.tier || ''} ${plan.provisioning_type || ''}`.toLowerCase();
+    return hay.includes(query.trim().toLowerCase());
+  });
 
   const savePlan = async () => {
     if (!editing) return;
@@ -107,9 +112,16 @@ export function PlansTab({ plans, actionLoading, togglePlanActive, deletePlan, s
         </div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden animate-fade-in">
+          <div className="p-3 border-b border-border/50">
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search plan name, id, tier, or provisioning" className="w-full max-w-sm rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
+          </div>
           {plans.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5 m-4">
               <p className="text-[13px] text-muted-foreground">No hosting plans configured.</p>
+            </div>
+          ) : visiblePlans.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5 m-4">
+              <p className="text-[13px] text-muted-foreground">No plans match this search.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -126,7 +138,7 @@ export function PlansTab({ plans, actionLoading, togglePlanActive, deletePlan, s
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30 text-[12px]">
-                  {plans.map((plan) => (
+                  {visiblePlans.map((plan) => (
                     <tr key={plan.id as string} className="hover:bg-muted/5 transition-colors">
                       <td className="px-4 py-2 font-medium text-foreground whitespace-nowrap">{plan.name as string}</td>
                       <td className="px-4 py-2 whitespace-nowrap"><span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-muted text-muted-foreground">{plan.tier as string}</span></td>
@@ -162,6 +174,11 @@ export function AddonsTab({ addons, actionLoading, toggleAddonActive, deleteAddo
 }) {
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
+  const visibleAddons = addons.filter((addon) => {
+    const hay = `${addon.id || ''} ${addon.name || ''} ${addon.slug || ''} ${addon.category || ''}`.toLowerCase();
+    return hay.includes(query.trim().toLowerCase());
+  });
 
   const saveAddon = async () => {
     if (!editing) return;
@@ -213,9 +230,16 @@ export function AddonsTab({ addons, actionLoading, toggleAddonActive, deleteAddo
         </div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden animate-fade-in">
+          <div className="p-3 border-b border-border/50">
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search add-on name, slug, or category" className="w-full max-w-sm rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
+          </div>
           {addons.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5 m-4">
               <p className="text-[13px] text-muted-foreground">No add-ons configured.</p>
+            </div>
+          ) : visibleAddons.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5 m-4">
+              <p className="text-[13px] text-muted-foreground">No add-ons match this search.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -231,7 +255,7 @@ export function AddonsTab({ addons, actionLoading, toggleAddonActive, deleteAddo
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30 text-[12px]">
-                  {addons.map((addon) => (
+                  {visibleAddons.map((addon) => (
                     <tr key={addon.id as string} className="hover:bg-muted/5 transition-colors">
                       <td className="px-4 py-2 font-medium text-foreground whitespace-nowrap">{addon.name as string}</td>
                       <td className="px-4 py-2 whitespace-nowrap"><span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-muted text-muted-foreground">{addon.category as string}</span></td>

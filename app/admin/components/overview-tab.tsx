@@ -47,6 +47,16 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
   onRefresh: () => void; onTab: (t: string) => void; statusColors: Record<string, string>;
 }) {
   const [diagnostics, setDiagnostics] = useState<DiagnosticsPayload | null>(null);
+  const [queue, setQueue] = useState<{
+    orders: Array<Record<string, unknown>>;
+    tickets: Array<Record<string, unknown>>;
+    invoices: Array<Record<string, unknown>>;
+    services: Array<Record<string, unknown>>;
+    leads: Array<Record<string, unknown>>;
+    partnerApplications: Array<Record<string, unknown>>;
+    partnerOps: Array<Record<string, unknown>>;
+    payments: Array<Record<string, unknown>>;
+  } | null>(null);
 
   const loadDiagnostics = useCallback(async () => {
     try {
@@ -57,13 +67,24 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
     }
   }, []);
 
+  const loadQueue = useCallback(async () => {
+    try {
+      const res = await adminFetch('ops-queue');
+      if (res.ok) setQueue(await res.json());
+    } catch {
+      setQueue(null);
+    }
+  }, []);
+
   useEffect(() => {
     loadDiagnostics();
-  }, [loadDiagnostics]);
+    loadQueue();
+  }, [loadDiagnostics, loadQueue]);
 
   const handleRefreshAll = () => {
     onRefresh();
     loadDiagnostics();
+    loadQueue();
   };
 
   const statCards = [
@@ -133,13 +154,47 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
       {/* Header */}
       <div className="flex items-center justify-between pb-4 border-b border-border/50">
         <div>
-          <h1 className="text-xl font-semibold text-foreground">Dashboard Overview</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Real-time metrics, infrastructure readiness, and system activity</p>
+          <h1 className="text-xl font-semibold text-foreground">Operations home</h1>
+          <p className="text-[13px] text-muted-foreground mt-1">Work queues first, then live counts from orders, services, tickets, and invoices</p>
         </div>
         <button onClick={handleRefreshAll} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium transition-colors">
           <RefreshCw className="h-3.5 w-3.5" />Refresh
         </button>
       </div>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold">Today’s work queue</h2>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {[
+            { title: 'Orders to fulfill', href: '/admin/orders/', rows: queue?.orders || [], label: (r: Record<string, unknown>) => `${r.plan_name || 'Order'} · ${r.status}`, rowHref: (r: Record<string, unknown>) => `/admin/orders/?q=${encodeURIComponent(String(r.id || ''))}` },
+            { title: 'Open tickets', href: '/admin/tickets/?status=open', rows: queue?.tickets || [], label: (r: Record<string, unknown>) => `${r.subject || 'Ticket'} · ${r.status}`, rowHref: (r: Record<string, unknown>) => `/admin/tickets/?q=${encodeURIComponent(String(r.subject || r.id || ''))}` },
+            { title: 'Services waiting', href: '/admin/services/', rows: queue?.services || [], label: (r: Record<string, unknown>) => `${r.plan_name || 'Service'} · ${r.hostname || r.status}`, rowHref: (r: Record<string, unknown>) => `/admin/services/?q=${encodeURIComponent(String(r.hostname || r.plan_name || r.id || ''))}` },
+            { title: 'Unpaid invoices', href: '/admin/invoices/?segment=unpaid', rows: queue?.invoices || [], label: (r: Record<string, unknown>) => `${r.invoice_number || String(r.id || '').slice(0, 8)} · ${r.status}`, rowHref: (r: Record<string, unknown>) => `/admin/invoices/?q=${encodeURIComponent(String(r.invoice_number || r.id || ''))}` },
+            { title: 'Pending payments', href: '/admin/payments/?status=pending', rows: queue?.payments || [], label: (r: Record<string, unknown>) => `${r.order_id ? String(r.order_id).slice(0, 8) : 'Payment'} · ${r.status}`, rowHref: (r: Record<string, unknown>) => `/admin/payments/?q=${encodeURIComponent(String(r.order_id || r.id || ''))}` },
+            { title: 'New leads', href: '/admin/leads/?status=new', rows: queue?.leads || [], label: (r: Record<string, unknown>) => `${r.full_name || r.work_email || 'Lead'}`, rowHref: (r: Record<string, unknown>) => `/admin/leads/?q=${encodeURIComponent(String(r.work_email || r.full_name || r.id || ''))}` },
+            { title: 'Partner applications', href: '/admin/partners/', rows: queue?.partnerApplications || [], label: (r: Record<string, unknown>) => `${r.company_name || 'Application'} · ${r.status}`, rowHref: (r: Record<string, unknown>) => `/admin/partners/?q=${encodeURIComponent(String(r.company_name || r.id || ''))}` },
+            { title: 'Partner work items', href: '/admin/partners/', rows: queue?.partnerOps || [], label: (r: Record<string, unknown>) => `${r.title || 'Work item'} · ${r.status}`, rowHref: (r: Record<string, unknown>) => `/admin/partners/?q=${encodeURIComponent(String(r.title || r.id || ''))}` },
+          ].map((card) => (
+            <article key={card.title} className="rounded-lg border border-border p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[12px] font-semibold">{card.title}</h3>
+                <Link href={card.href} className="text-[11px] text-primary hover:underline">{card.rows.length}</Link>
+              </div>
+              {card.rows.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground">Clear</p>
+              ) : (
+                <ul className="space-y-1">
+                  {card.rows.slice(0, 4).map((row) => (
+                    <li key={String(row.id)}>
+                      <Link href={card.rowHref(row)} className="block text-[11px] text-muted-foreground truncate hover:text-foreground">{card.label(row)}</Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
 
       <div className="space-y-4">
         <h2 className="text-sm font-semibold">Manage the platform</h2>

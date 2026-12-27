@@ -41,7 +41,7 @@ const CHECKOUT_STEPS = [
   {
     label: '1. Order a registry VPS SKU',
     detail:
-      'Checkout accepts vps-nano, vps-standard, vps-pro, and vps-elite. Monthly and annual cycles come from the plan registry. Prices are INR. GST is added on the India billing profile.',
+      'Checkout accepts vps-nano, vps-standard, vps-pro, and vps-elite. Monthly and annual cycles come from the plan registry. Prices are INR. Tax follows buyer country at checkout.',
   },
   {
     label: '2. Record the host request',

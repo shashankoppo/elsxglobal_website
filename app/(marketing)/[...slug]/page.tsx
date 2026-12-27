@@ -31,7 +31,7 @@ const VALID_SLUGS: Record<string, CatchAllEntry> = {
     displayTitle: 'ELSxTech Solutions',
     metaTitle: 'ELSxTech — Custom Software, AI & Cloud Engineering',
     description:
-      'Full-cycle custom software development, enterprise AI/ML integration, cloud migration, and zero-trust cybersecurity delivered by ELSxTech.',
+      'Full-cycle custom software development, enterprise AI/ML integration, cloud migration, and cybersecurity scoped to WAF policy desks, session IAM, and incident tickets. No 24/7 SOC SKU.',
     topicLabel: 'ELSxTech engineering',
     keywords: ['ELSxTech', 'custom software development', 'enterprise AI', 'cloud migration', 'cybersecurity'],
   },

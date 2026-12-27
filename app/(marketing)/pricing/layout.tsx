@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import { buildMetadata } from '@/lib/metadata';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 
 const nano = getPlan('vps-nano');
 const elite = getPlan('vps-elite');
 
 export const metadata: Metadata = buildMetadata({
   title: 'Pricing — VaultHost Cloud & ELSxGlobal Services',
-  description: `VaultHost VPS catalog from the plan registry: ${nano ? paiseToRupees(nano.price_monthly_paise) : 'registry'}/mo to ${elite ? paiseToRupees(elite.price_monthly_paise) : 'registry'}/mo. INR + GST at checkout. No free tier.`,
+  description: `VaultHost VPS catalog from the plan registry: ${nano ? paiseToRupees(nano.price_monthly_paise) : 'registry'}/mo to ${elite ? paiseToRupees(elite.price_monthly_paise) : 'registry'}/mo. ${CATALOG_TAX_CARD_NOTE}. No free tier.`,
   path: '/pricing',
   keywords: [
     'VaultHost pricing',

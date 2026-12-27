@@ -43,7 +43,7 @@ const CHECKOUT_STEPS = [
   {
     label: '1. Order the registry WordPress SKU',
     detail:
-      'Checkout accepts plan id wordpress-managed. Monthly and annual cycles come from the plan registry. Prices are INR. GST is added on the India billing profile.',
+      'Checkout accepts plan id wordpress-managed. Monthly and annual cycles come from the plan registry. Prices are INR. Tax follows buyer country at checkout.',
   },
   {
     label: '2. Record the host request',
@@ -224,7 +224,7 @@ export default function WordPressHostingPage() {
                 <Server className="w-8 h-8 text-signal mb-4" />
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Catalog labels, then delivery</h3>
                 <p className="text-text-secondary-v4">
-                  Staging, automated updates, daily backups, malware scan, and priority support
+                  Staging, staff-scoped updates, a separate backup-daily SKU, and ticket review
                   are catalog bullets on the registry row. This landing does not name a cache
                   product, a PHP memory figure, a visit quota, or a public benchmark score. Named
                   stacks and extra sites go through sales.

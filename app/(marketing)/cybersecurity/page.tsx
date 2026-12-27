@@ -15,6 +15,7 @@ import { CONTACT } from '@/lib/contact';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import { listOffices } from '@/lib/locations/registry';
 import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 
 const PAGE_PATH = '/cybersecurity';
 const GA_REGIONS = listGaDeployRegions();
@@ -154,8 +155,8 @@ const FAQS = [
       ? CATALOG_ROWS.map(
           (plan) =>
             `${plan.name} (${plan.id}) is ${paiseToRupees(plan.price_monthly_paise)} per month`
-        ).join('. ') + '. GST is extra at checkout. Those SKUs sell policy or hostname inventory. A SOC is not claimed.'
-      : 'WAF and onion prices come from the plan registry. GST extra. They are not a SOC product.',
+        ).join('. ') + `. ${CATALOG_TAX_CARD_NOTE}. Those SKUs sell policy or hostname inventory. A SOC is not claimed.`
+      : `WAF and onion prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}. They are not a SOC product.`,
   },
   {
     question: 'Where are the dedicated security landings?',
@@ -210,7 +211,7 @@ export default function CybersecurityHubPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_CARD_NOTE}</div>
             </div>
           </div>
         </div>
@@ -319,7 +320,7 @@ export default function CybersecurityHubPage() {
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-4xl font-semibold mb-4">Adjacent catalog rows from the registry</h2>
             <p className="text-text-secondary-v4 max-w-2xl mx-auto text-lg">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs sell WAF
+              Prices are read from the plan registry. {CATALOG_TAX_CARD_NOTE}. These SKUs sell WAF
               policy, onion hostname inventory, or staff hours. They are not a SOC product. DDoS has
               no catalog SKU.
             </p>
@@ -334,7 +335,7 @@ export default function CybersecurityHubPage() {
                 <p className="text-sm text-text-secondary-v4 mt-1">{plan.short_description}</p>
                 <p className="text-xl font-semibold mt-3">
                   {paiseToRupees(plan.price_monthly_paise)}
-                  <span className="text-sm font-normal text-text-muted-v4"> /mo, GST extra</span>
+                  <span className="text-sm font-normal text-text-muted-v4"> /mo · {CATALOG_TAX_CARD_NOTE}</span>
                 </p>
                 <Link
                   href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
@@ -353,7 +354,7 @@ export default function CybersecurityHubPage() {
                 <p className="text-sm text-text-secondary-v4 mt-1">{plan.short_description}</p>
                 <p className="text-xl font-semibold mt-3">
                   {paiseToRupees(plan.price_monthly_paise)}
-                  <span className="text-sm font-normal text-text-muted-v4"> /mo, GST extra</span>
+                  <span className="text-sm font-normal text-text-muted-v4"> /mo · {CATALOG_TAX_CARD_NOTE}</span>
                 </p>
                 {plan.retainer_hours_monthly ? (
                   <p className="text-sm text-text-secondary-v4 mt-2">

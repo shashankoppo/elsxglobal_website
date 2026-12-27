@@ -41,7 +41,7 @@ const CHECKOUT_STEPS = [
   {
     label: '1. Order a registry email SKU',
     detail:
-      'Checkout accepts plan ids email-starter and email-business. Monthly and annual cycles come from the plan registry. Prices are INR for the plan, not a per-mailbox tariff. GST is added on the India billing profile.',
+      'Checkout accepts plan ids email-starter and email-business. Monthly and annual cycles come from the plan registry. Prices are INR for the plan, not a per-mailbox tariff. Tax follows buyer country at checkout.',
   },
   {
     label: '2. Record the host request',

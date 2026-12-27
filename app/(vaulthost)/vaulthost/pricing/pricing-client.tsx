@@ -219,7 +219,7 @@ export function PricingPageClient({
       </div>
       <p className="text-center text-sm text-text-secondary-v4 max-w-2xl mx-auto mb-8">
         Catalog cards show registry list prices in INR. Annual figures are the registry monthly
-        equivalent when billed for 12 months. GST is added at checkout on the India billing profile.
+        equivalent when billed for 12 months. Tax follows buyer country at checkout.
         Registry cycles for most SKUs are monthly and annual. Domain rows are one-year registrations.
         Retainer rows are monthly.
       </p>

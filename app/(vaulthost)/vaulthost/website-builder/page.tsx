@@ -35,7 +35,7 @@ const CHECKOUT_STEPS = [
   {
     label: '1. Order the registry builder SKU',
     detail:
-      'Checkout accepts plan id website-builder-starter. Monthly and annual cycles come from the plan registry. Prices are INR. GST is added on the India billing profile.',
+      'Checkout accepts plan id website-builder-starter. Monthly and annual cycles come from the plan registry. Prices are INR. Tax follows buyer country at checkout.',
   },
   {
     label: '2. Record the origin domain',

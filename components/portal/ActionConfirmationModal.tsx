@@ -173,7 +173,7 @@ export function ActionConfirmationModal({
                 <span className="font-mono font-bold block mt-1 text-red-300">
                   {result.approvalRequestId}
                 </span>
-                Our staff security team will review and contact you within 15 minutes.
+                Staff review the queued ticket. A first-response clock is not published on this confirmation.
               </div>
             </div>
           )}

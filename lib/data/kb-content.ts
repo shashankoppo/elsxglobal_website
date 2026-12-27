@@ -115,12 +115,12 @@ Application-layer rate limits on this website are handled at the API gateway. A 
   },
   {
     slug: 'cpanel-complete-setup-guide',
-    title: 'Complete control panel Setup Guide: From Zero to Production in 30 Minutes',
+    title: 'Control panel setup notes after credentials',
     category: 'shared-hosting',
     excerpt: 'Step-by-step control panel configuration: email setup, database creation, SSL installation, and file management.',
     seoMeta: {
       title: 'Complete control panel Setup Guide — Zero to Production | VaultHost KB',
-      description: 'Master control panel in 30 minutes: email setup, MySQL databases, SSL certificates, file manager, and cron jobs with this complete guide.',
+      description: 'Control panel notes after staff deliver credentials. A 30-minute production clock is not published.',
       keywords: ['control panel setup', 'control panel guide', 'control panel email setup', 'control panel database', 'control panel ssl'],
     },
     content: `## Accessing control panel
@@ -129,10 +129,10 @@ Application-layer rate limits on this website are handled at the API gateway. A 
 1. Log in to your VaultHost client portal at /portal
 2. Navigate to My Hosting
 3. Click Manage on your shared hosting service
-4. Click Open Control Panel
+4. If fulfillment recorded a panel URL after credentials, open that URL. An Open Control Panel button is not promised.
 
 ### Method 2: Direct URL
-Visit https://yourdomain.com:2083 and log in with your control panel credentials.
+If fulfillment recorded a panel URL, open that URL. A vendor panel port is not promised.
 
 ## Section 1: Email Setup
 
@@ -170,11 +170,11 @@ Navigate to Databases > phpMyAdmin and select your database from the left sideba
 
 ## Section 3: SSL Certificate Installation
 
-### Automatic SSL (Let's Encrypt)
-1. Navigate to Security > SSL/TLS Status
-2. Click Run AutoSSL for all domains
-3. Wait 2-5 minutes for provisioning
-4. Enable Force HTTPS Redirect under Domains
+### Certificate after hostname
+1. Confirm a paid service already has a hostname
+2. Request ssl-dv-starter. AutoSSL on every panel is not claimed.
+3. Wait until fulfillment records the certificate. A 2-5 minute clock is not published.
+4. Force HTTPS after the certificate is recorded
 
 ### Manual SSL Installation
 1. Navigate to Security > SSL/TLS > Install and Manage SSL
@@ -321,7 +321,7 @@ Then: sysctl -p
 
 ### Step 15: Set Up Regular Backups
 
-Use VaultHost's built-in backup system or configure rsync to a remote server:
+backup-daily is a separate SKU. A built-in backup fleet is not claimed. You can still configure rsync to a remote server:
 \`\`\`bash
 rsync -avz --delete /var/www/ backup@remote:/backups/$(date +%Y%m%d)/
 \`\`\`
@@ -347,17 +347,17 @@ systemctl list-units --type=service --state=running  # Check running services
     },
     content: `## Backup Architecture
 
-VaultHost provides multi-tier backup protection across all hosting plans.
+backup-daily is a separate SKU. Snapshot inclusion on every hosting plan is not claimed.
 
 ### Backup Tiers by Plan
 
 | Plan | Backup Frequency | Retention | Storage |
 |------|-----------------|-----------|--------|
-| Shared | Daily | 7 days | Local + Remote |
-| WordPress | Daily + Hourly snapshots | 30 days | Local + Remote |
-| VPS | Daily | 14 days | Local + Remote |
-| Cloud | Daily + Real-time snapshots | 30 days | Multi-region |
-| Dedicated | Daily + Custom schedules | 30 days | Multi-region |
+| Shared | Confirmed on the purchased plan | Scope with support | backup-daily is a separate SKU |
+| WordPress | Confirmed on the purchased plan | Scope with support | backup-daily is a separate SKU |
+| VPS | Confirmed on the purchased plan | Scope with support | backup-daily is a separate SKU |
+| Cloud | Confirmed on the purchased plan | Scope with support | backup-daily is a separate SKU |
+| Dedicated | Confirmed on the purchased plan | Scope with support | backup-daily is a separate SKU |
 
 ### What Is Backed Up
 
@@ -380,11 +380,11 @@ VaultHost provides multi-tier backup protection across all hosting plans.
 ### Full Restore via Portal
 1. Log in to your client portal
 2. Navigate to My Hosting > select service
-3. Click Restore Backup
+3. Open Portal Support with the service id. A portal restore calendar is not published.
 4. Select the backup date from the calendar
 5. Choose what to restore (files, database, email, all)
 6. Click Restore
-7. Wait for confirmation email (5-15 minutes)
+7. Open Portal Support with the service id. A restore calendar and a 5-15 minute clock are not published.
 
 ### Partial Restore via control panel
 1. Navigate to Files > Backup
@@ -455,22 +455,22 @@ VaultHost is ELSxGlobal's infinite-scale cloud infrastructure platform. This gui
 
 During checkout you can select:
 - **Operating System:** Ubuntu 22.04, Debian 12, AlmaLinux 9, or Windows Server 2022
-- **Control Panel:** control panel, Plesk, DirectAdmin, or none (raw server)
+- **Control Panel:** optional panel label on the order. A vendor panel name is not a catalog SKU.
 - **Server Location:** Self-serve checkout uses India GA regions (Pune, Mumbai, Delhi NCR). Other cities are quote-only.
 
 ### Step 4: Point Your Domain
 
-1. Update your domain's nameservers to the ones provided in your welcome email
-2. Or add an A record pointing to your server IP
+1. After fulfillment records a hostname or IP, point DNS at that saved value
+2. Public answers follow registrar delegation. A welcome-email nameserver list is not promised
 3. Wait for DNS propagation (see our DNS Propagation guide)
 
 ### Step 5: Launch Your Site
 
-1. Access your control panel via the portal
-2. Upload your website files
-3. Configure your database if needed
-4. Enable SSL via AutoSSL
-5. Your site is now live!
+1. Confirm credentials and a hostname on the service desk
+2. Upload files after those records exist
+3. Configure a database if fulfillment recorded one
+4. Request a certificate SKU after the hostname exists
+5. Payment does not publish a live site by itself
 
 ### Need Help?
 
@@ -498,7 +498,7 @@ Your new VPS gives you full root access to a dedicated virtual machine. Here's h
 ssh root@your-server-ip
 \`\`\`
 
-Use the root password from your welcome email. For security, change it immediately:
+Use the root password after staff record credentials on the service desk. A welcome-email password is not promised. Change it immediately:
 
 \`\`\`bash
 passwd
@@ -586,35 +586,21 @@ mysql_secure_installation
     category: 'wordpress',
     excerpt: 'One-click WordPress installation and manual setup methods.',
     seoMeta: {
-      title: 'Installing WordPress on VaultHost — 1-Click & Manual Guide | VaultHost KB',
-      description: 'Install WordPress on VaultHost via 1-click installer, Softaculous, or manual installation. Includes WP-CLI setup and configuration tips.',
-      keywords: ['wordpress installation', 'install wordpress', 'vaulthost wordpress', '1-click wordpress', 'wp-cli'],
+      title: 'Installing WordPress after credentials | VaultHost KB',
+      description: 'Install WordPress after credentials. Portal Deploy can queue a WordPress stack. Softaculous and a 30-second clock are not published.',
+      keywords: ['wordpress installation', 'install wordpress', 'vaulthost wordpress', 'wp-cli'],
     },
     content: `## Installing WordPress on VaultHost
 
-VaultHost supports three methods for installing WordPress.
+WordPress install happens after credentials and a hostname are recorded. Payment does not publish a site.
 
-### Method 1: One-Click Installer (Recommended)
+### Method 1: Portal Deploy after credentials
 
-1. Log in to your client portal
-2. Navigate to My Services > Manage
-3. Click "1-Click Apps"
-4. Select WordPress
-5. Choose your domain
-6. Enter your site name and admin credentials
-7. Click Install
-8. WordPress is ready in 30 seconds
-
-### Method 2: Via control panel / Softaculous
-
-1. Open control panel from the portal
-2. Navigate to Software > Softaculous
-3. Find WordPress
-4. Click Install
-5. Choose protocol (https://)
-6. Select your domain
-7. Set admin username and password
-8. Click Install
+1. Sign in and open the service desk
+2. Confirm credentials were recorded
+3. Portal Deploy can queue a WordPress stack on that host
+4. A 30-second ready clock is not published
+5. Softaculous is not a catalog installer on this leftover note
 
 ### Method 3: Manual Installation
 
@@ -651,30 +637,29 @@ wp core install --url=mydomain.com --title="My Site" --admin_user=admin --admin_
     slug: 'ssl-setup',
     title: 'SSL Certificate Setup',
     category: 'security',
-    excerpt: 'How to install and manage free SSL certificates on your hosting.',
+    excerpt: 'Certificate requests after a paid service has a hostname. Free SSL on every plan is not claimed.',
     seoMeta: {
-      title: 'SSL Certificate Setup — Free Lets Encrypt SSL Guide | VaultHost KB',
-      description: 'Install free SSL certificates on VaultHost via AutoSSL, control panel, or Certbot. Includes wildcard SSL and force HTTPS redirect setup.',
-      keywords: ['ssl setup', 'free ssl certificate', 'lets encrypt ssl', 'https setup', 'ssl installation'],
+      title: 'SSL Certificate Setup — request after hostname | VaultHost KB',
+      description: 'Certificate requests after a paid service has a hostname. Free SSL on every plan is not claimed.',
+      keywords: ['ssl setup', 'ssl request', 'lets encrypt ssl', 'https setup', 'ssl installation'],
     },
     content: `## SSL Certificate Setup
 
-All VaultHost plans include free SSL certificates via Let's Encrypt.
+Certificate requests use the ssl-dv-starter SKU after a paid service has a hostname. Free SSL on every plan is not claimed.
 
-### Method 1: AutoSSL via control panel (Shared Hosting)
+### Method 1: Request after hostname
 
-1. Log in to control panel
-2. Navigate to Security > SSL/TLS Status
-3. Click "Run AutoSSL for all domains"
-4. Wait 2-5 minutes for provisioning
-5. Enable "Force HTTPS Redirect" under Domains
+1. Confirm a paid service already has a hostname
+2. Request ssl-dv-starter
+3. Wait until fulfillment records the certificate. A 2-5 minute clock is not published.
+4. AutoSSL on every panel is not claimed
 
 ### Method 2: Via Portal
 
 1. Log in to your client portal
 2. Navigate to My Services > Manage
 3. Click "SSL Certificates"
-4. Click "Issue Free SSL"
+4. Request a certificate SKU after a hostname exists. An Issue Free SSL button is not published.
 5. Select your domain
 6. Click Install
 
@@ -721,7 +706,7 @@ RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 ### Auto-Renewal
 
-Let's Encrypt certificates expire every 90 days. VaultHost auto-renews them 30 days before expiry. On VPS, Certbot sets up a cron job automatically.
+Let's Encrypt certificates expire every 90 days. Renewal is recorded after fulfillment writes the certificate. A 30-day auto-renew clock is not published.
 
 ### Premium SSL
 
@@ -748,18 +733,18 @@ VaultHost supports multiple payment methods for your convenience.
 - Net banking (50+ banks)
 - UPI via Razorpay
 - Wallets (Paytm, Mobikwik, Freecharge)
-- **Activation:** Instant after payment
+- **Activation:** Payment claim writes the order. Credentials appear after fulfillment records them. Instant host activation is not claimed.
 
 #### 2. UPI / QR Code (Manual Verification)
 - Scan QR with any UPI app (GPay, PhonePe, Paytm, BHIM)
 - Upload payment screenshot/proof
-- **Activation:** Within 2-4 hours after verification
+- **Activation:** Staff verify the proof. A 2-4 hour clock is not published. Credentials appear after fulfillment records them.
 - Admin can configure custom UPI ID and QR image
 
 #### 3. Bank Transfer (Manual Verification)
 - NEFT/IMPS/RTGS transfer
 - Upload transaction reference or screenshot
-- **Activation:** Within 2-4 hours after verification
+- **Activation:** Staff verify the proof. A 2-4 hour clock is not published. Credentials appear after fulfillment records them.
 
 ### Billing Cycles
 
@@ -767,7 +752,7 @@ VaultHost supports multiple payment methods for your convenience.
 |------|----------|----------|
 | Monthly | 1 month | — |
 | Semi-Annual | 6 months | 5% off |
-| Annual | 12 months | 16.7% off (2 months free) |
+| Annual | 12 months | About 17% off from checkout cycle math |
 
 ### Invoices
 
@@ -782,7 +767,7 @@ For UPI and bank transfer payments:
 
 1. Make your payment via UPI or bank transfer
 2. Upload proof (screenshot, reference number, or UTR)
-3. Our team verifies the payment within 2-4 hours
+3. Staff verify the payment. A 2-4 hour clock is not published.
 4. You receive an email confirmation once verified
 5. Your service is activated immediately after verification
 
@@ -795,7 +780,7 @@ For UPI and bank transfer payments:
 ### Auto-Renewal
 
 - Enable auto-renewal from Portal > Billing & Profile
-- We'll automatically charge your saved payment method
+- A saved card vault is not shipped. Renewal still goes through checkout payment.
 - Disable auto-renewal anytime; service continues until the end of the current cycle`,
   },
   {
@@ -812,7 +797,7 @@ For UPI and bank transfer payments:
 
 ### Prerequisites
 
-- Your server IP (from the welcome email or portal)
+- Your server IP after fulfillment records it on the portal
 - Your root password or SSH key
 - An SSH client (Terminal on Mac/Linux, PuTTY on Windows, or Windows Terminal)
 
@@ -914,18 +899,18 @@ Now access the remote web server at localhost:8080 locally.
 
 ### Creating an Email Account via control panel
 
-1. Log in to control panel (via portal or yourdomain.com:2083)
+1. Log in to the panel URL recorded on the service. A vendor port is not promised.
 2. Navigate to Email > Email Accounts
 3. Click "Create"
 4. Enter the email name (e.g., info, support, admin)
 5. Select your domain from the dropdown
 6. Set a strong password (or use the generator)
-7. Set storage quota (default: 1 GB, or unlimited)
+7. Set a storage quota if the delivered mailbox host supports it. Unlimited quota is not claimed.
 8. Click "Create Account"
 
 ### Accessing Webmail
 
-Visit \`https://yourdomain.com:2096\` or \`https://webmail.yourdomain.com\`
+Open the webmail URL recorded after mailbox credentials are delivered. A vendor webmail port is not promised.
 
 Log in with your full email address and password.
 
@@ -997,86 +982,26 @@ All three are recommended for reliable email delivery.`,
     slug: 'wordpress-staging',
     title: 'Using WordPress Staging Sites',
     category: 'wordpress',
-    excerpt: 'Test changes on a staging copy before going live.',
+    excerpt: 'WordPress staging is a catalog label until fulfillment records it. A one-click staging desk is not published.',
     seoMeta: {
       title: 'Using WordPress Staging Sites — Test Before Launch | VaultHost KB',
-      description: 'Create and manage WordPress staging sites on VaultHost. Clone your live site, test changes, and push to production safely.',
+      description: 'WordPress staging is a catalog label until fulfillment records it. A one-click staging desk is not published.',
       keywords: ['wordpress staging', 'staging site', 'wordpress clone', 'test wordpress', 'staging environment'],
     },
     content: `## WordPress Staging Sites
 
-Staging sites let you test changes (plugins, themes, code) on a copy of your live site before pushing to production.
+wordpress-managed catalog bullets can mention staging. Those strings are catalog labels until fulfillment records a staging host. A signed-in WordPress Manager, Create Staging Copy button, and Copy to Production desk are not published.
 
-### Creating a Staging Site via control panel
+### What you can do after credentials
 
-1. Open control panel from your portal
-2. Navigate to Software > WordPress Manager
-3. Find your WordPress installation
-4. Click "Create Staging Copy"
-5. Choose a subdomain or subdirectory (e.g., staging.yourdomain.com)
-6. Click "Create"
+1. Sign in and open the service desk.
+2. Confirm credentials and a hostname were recorded.
+3. Ask staff on Portal Support if you need a quoted staging copy.
+4. A one-click clone, push-to-production clock, and counted staging environment are not published.
 
-The staging site is a complete clone of your live site, including:
-- All files and themes
-- Database content
-- Plugin configurations
+### Manual copy on a host you already have
 
-### Making Changes on Staging
-
-1. Access your staging site at the staging URL
-2. Log in to wp-admin
-3. Make your changes:
-   - Install/test new plugins
-   - Update themes
-   - Modify code
-   - Test new content
-4. Test thoroughly
-
-### Pushing Staging to Production
-
-#### Via WordPress Manager
-
-1. Go to control panel > WordPress Manager
-2. Find your staging installation
-3. Click "Copy to Production"
-4. Choose what to copy:
-   - Files only
-   - Database only
-   - Both (full clone)
-5. Click "Copy"
-6. Your live site is now updated
-
-#### Manual Method
-
-1. Export the staging database via phpMyAdmin
-2. Download staging files via FTP
-3. Upload files to the live site
-4. Import the database to the live site
-5. Update wp_options siteurl and home fields
-6. Run a search-replace if the staging URL differs:
-
-\`\`\`bash
-wp search-replace 'https://staging.yourdomain.com' 'https://yourdomain.com' --path=/var/www/yourdomain.com
-\`\`\`
-
-### Best Practices
-
-- Always backup your live site before pushing staging changes
-- Use a different database prefix for staging (wp_staging_)
-- Password-protect your staging site (control panel > Privacy > Directory Privacy)
-- Don't index staging sites in search engines (add noindex meta tag)
-- Test on mobile devices before pushing to production
-
-### WP Staging Plugin (Alternative)
-
-If your plan doesn't include control panel staging, use the free WP Staging plugin:
-
-1. Install "WP Staging" from the plugin directory
-2. Navigate to WP Staging > Create Staging Site
-3. Wait for the clone to complete
-4. Access your staging site at /staging1/
-5. Make changes and test
-6. Use WP Staging Pro to push changes back to live`,
+After credentials exist you can copy files and a database yourself over SSH. That work is yours. Payment does not create a staging site from this article.`,
   },
   {
     slug: 'ddos-protection',
@@ -1135,17 +1060,17 @@ This website's control plane sits behind a reverse proxy and API gateway rate li
     },
     content: `## Backup and Restore
 
-VaultHost provides multi-tier backup protection across all hosting plans.
+backup-daily is a separate SKU. Snapshot inclusion on every hosting plan is not claimed.
 
 ### Backup Tiers by Plan
 
 | Plan | Frequency | Retention | Storage |
 |------|-----------|-----------|---------|
-| Shared | Daily | 7 days | Local + Remote |
-| WordPress | Daily + Hourly | 30 days | Local + Remote |
-| VPS | Daily | 14 days | Local + Remote |
-| Cloud | Daily + Real-time | 30 days | Multi-region |
-| Dedicated | Daily + Custom | 30 days | Multi-region |
+| Shared | Confirmed on the purchased plan | Scope with support | backup-daily is a separate SKU |
+| WordPress | Confirmed on the purchased plan | Scope with support | backup-daily is a separate SKU |
+| VPS | Confirmed on the purchased plan | Scope with support | backup-daily is a separate SKU |
+| Cloud | Confirmed on the purchased plan | Scope with support | backup-daily is a separate SKU |
+| Dedicated | Confirmed on the purchased plan | Scope with support | backup-daily is a separate SKU |
 
 ### What Is Backed Up
 
@@ -1162,11 +1087,11 @@ VaultHost provides multi-tier backup protection across all hosting plans.
 
 1. Log in to your client portal
 2. Navigate to My Hosting > select service
-3. Click "Restore Backup"
+3. Open Portal Support with the service id. A portal restore calendar is not published.
 4. Select the backup date from the calendar
 5. Choose what to restore (files, database, email, all)
 6. Click "Restore"
-7. Wait for confirmation email (5-15 minutes)
+7. Open Portal Support with the service id. A restore calendar and a 5-15 minute clock are not published.
 
 #### Partial Restore via control panel
 
@@ -1220,7 +1145,7 @@ During a regional outage, failover via Portal > Disaster Recovery > Initiate Fai
     excerpt: 'How to upgrade to a higher tier plan after a paid service is active.',
     seoMeta: {
       title: 'Upgrading Your Hosting Plan | VaultHost KB',
-      description: 'Upgrade a VaultHost hosting plan. Learn about prorated billing, staff fulfillment, and what happens during an upgrade.',
+      description: 'Upgrade a VaultHost hosting plan. Amounts are confirmed on checkout or a ticket. A prorated credit is not a published entitlement.',
       keywords: ['upgrade plan', 'hosting upgrade', 'plan migration', 'upgrade hosting'],
     },
     content: `## Upgrading Your Hosting Plan
@@ -1250,11 +1175,11 @@ Consider upgrading when:
 3. Click "Upgrade Plan"
 4. Select the new plan
 5. Choose billing cycle
-6. Review prorated charges
+6. Review the quoted plan-change amount
 
 #### Step 3: Complete Payment
 
-- Pay the prorated difference via your preferred method
+- Pay the quoted plan-change amount. A prorated credit is not a published entitlement.
 - If you have an active subscription, the new rate applies from the next cycle
 
 #### Step 4: Migration
@@ -1269,14 +1194,9 @@ For VPS/Cloud/Dedicated:
 - A reboot may be required for RAM/CPU changes
 - Data is preserved when the same disk is kept
 
-### Prorated Billing
+### Plan change billing
 
-When you upgrade mid-cycle:
-- You only pay the difference for the remaining period
-- Example: If you paid Rs 500/mo and upgrade to Rs 1000/mo on day 15:
-  - Credit for unused days: Rs 250
-  - New plan for remaining 15 days: Rs 500
-  - Net charge: Rs 250
+VaultHost orders are non-refundable once placed. A prorated mid-cycle credit is not a published entitlement. Upgrade or downgrade amounts are confirmed on the ticket or checkout quote.
 
 ### What Happens During Upgrade
 
@@ -1293,15 +1213,15 @@ To downgrade to a lower plan:
 1. Ensure your usage fits within the lower plan's limits
 2. Initiate downgrade from the portal
 3. Excess data may need to be cleaned up first
-4. Prorated credit is applied to your account
+4. A prorated credit is not a published entitlement. Confirm the amount on a ticket.
 
 ### FAQ
 
 **Will my IP address change?**
-No, your IP address stays the same during upgrades.
+IP stability is confirmed at fulfillment. This leftover note does not promise the same address after a plan change.
 
 **Can I keep my billing cycle?**
-Yes, your billing cycle is preserved. You only pay the prorated difference.
+Cycle and amount are confirmed on checkout or a ticket. A prorated difference is not a published entitlement.
 
 **What about add-ons?**
 Add-ons remain active during upgrades. You can add or remove them anytime.`,

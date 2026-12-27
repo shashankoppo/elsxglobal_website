@@ -27,7 +27,7 @@ export const SOLUTION_BRIEFS: SolutionBrief[] = [
       'Support that cannot explain fulfillment mode (manual vs adapter)',
     ],
     approach: [
-      'VaultHost plan registry in paise + GST at checkout',
+      'VaultHost plan registry in paise. Tax follows buyer country at checkout',
       'Razorpay for PCI-DSS compliant payment processing; no PAN storage in-app',
       'Atomic order claim so verify + webhook never double-provision',
     ],

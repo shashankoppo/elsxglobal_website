@@ -29,7 +29,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: 'inr-gst-hosting-and-data-residency',
     title: 'Why we bill hosting in INR with GST—and what that means for residency',
     description:
-      'VaultHost prices and invoices in INR with GST at checkout. How that maps to Indian billing, residency expectations, and what we do not invent about hyperscaler parity.',
+      'VaultHost prices and invoices in INR. Tax follows the buyer billing country at checkout. How that maps to Indian billing, residency expectations, and what we do not invent about hyperscaler parity.',
     category: 'Cloud & hosting',
     publishedAt: '2026-03-12',
     author: 'ELSxGlobal Engineering',

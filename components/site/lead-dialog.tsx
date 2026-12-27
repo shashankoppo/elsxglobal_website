@@ -172,7 +172,7 @@ export function LeadDialog() {
                 Request Received
               </h3>
               <p className="text-sm text-muted-foreground max-w-xs">
-                Thank you. Staff will follow up during published hours to schedule
+                Thank you. Staff will follow up to schedule
                 your session.
               </p>
               <Button

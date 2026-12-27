@@ -11,8 +11,8 @@ export default function ManufacturingIoTPage() {
     <main className="v4-page">
       <PageHeroV4
         eyebrow="Manufacturing & IoT"
-        title={<span>Industry 4.0 <span className="text-signal">Starts Here</span></span>}
-        description="Transforming factory floors into smart, connected ecosystems. We bridge the gap between operational technology and IT."
+        title={<span>Factory telemetry and <span className="text-signal">MES software</span></span>}
+        description="IoT, MES, and inspection builds are scoped per engagement. A facility certification is not claimed."
       />
 
       <section className="v4-section bg-ink-surface">

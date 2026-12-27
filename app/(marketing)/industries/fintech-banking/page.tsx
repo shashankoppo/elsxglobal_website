@@ -47,10 +47,10 @@ export default function FintechBankingPage() {
       <section className="v4-section bg-ink-surface-2 border-y border-hairline">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid md:grid-cols-2 gap-12 items-center">
           <ScrollReveal>
-            <h2 className="text-3xl font-semibold text-text-primary-v4 mb-6">Uncompromising Compliance</h2>
-            <p className="text-text-secondary-v4 mb-8">Security and compliance are non-negotiable in finance. We build systems that meet the most stringent global standards.</p>
+            <h2 className="text-3xl font-semibold text-text-primary-v4 mb-6">Compliance scoped in the contract</h2>
+            <p className="text-text-secondary-v4 mb-8">Engagements can follow PCI-DSS via Razorpay, ISO 27001-aligned controls, and KYC/AML patterns scoped in the contract. A facility certification or RBI authorization is not claimed.</p>
             <div className="flex flex-wrap gap-4">
-              {['PCI-DSS via Razorpay', 'RBI-aligned patterns', 'ISO 27001-aligned', 'GDPR-aligned patterns'].map(cert => (
+              {['PCI-DSS via Razorpay', 'ISO 27001-aligned', 'GDPR-aligned patterns', 'KYC/AML scoped in contract'].map(cert => (
                 <span key={cert} className="px-4 py-2 rounded-full border border-hairline bg-ink text-text-primary-v4 font-medium text-sm">
                   {cert}
                 </span>

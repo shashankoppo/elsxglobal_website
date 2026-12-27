@@ -13,11 +13,11 @@ export default function ElsxTechPage() {
     <DivisionPageV4 data={{
       eyebrow: 'ELSxTech Division', eyebrowIcon: Cpu,
       title: <>Intelligence-First Engineering for the Enterprise</>,
-      description: 'Custom software, AI integration, cloud architecture, and cybersecurity — built to outperform, not just function.',
+      description: 'Custom software, AI integration, cloud architecture scoped to published VaultHost plans, and cybersecurity desks. No 24/7 SOC SKU.',
       services: [
         { icon: Code2, title: 'Custom Software Development', desc: 'Full-stack enterprise applications built for scale.' },
         { icon: BrainCircuit, title: 'AI/ML Integration', desc: 'Production-grade AI pipelines and model deployment.' },
-        { icon: Cloud, title: 'Cloud Architecture', desc: 'Multi-cloud, hybrid, and edge infrastructure design.' },
+        { icon: Cloud, title: 'Cloud Architecture', desc: 'Hosting and delivery scoped to published VaultHost plans and India GA checkout ids.' },
         { icon: Shield, title: 'Cybersecurity', desc: 'Zero-trust design, WAF policy desks, and incident tickets. No 24/7 SOC SKU.' },
         { icon: Smartphone, title: 'Mobile Applications', desc: 'Native and cross-platform mobile engineering.' },
         { icon: Network, title: 'API Platform Design', desc: 'RESTful and GraphQL API ecosystems at scale.' },

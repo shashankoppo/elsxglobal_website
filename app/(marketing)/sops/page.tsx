@@ -5,6 +5,7 @@ import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { ArrowRight } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { buildItemListJsonLd } from '@/lib/metadata';
 
 type Who = 'Customer' | 'Authorized partner' | 'Staff';
@@ -17,7 +18,7 @@ const GROUPS: SopGroup[] = [
     heading: 'Customer procedures',
     lead: 'These steps belong to the paying account. Work happens in checkout and the signed-in portal. Default fulfillment is staff-managed until a node adapter is assigned.',
     cards: [
-      { title: 'Create an account and pay', who: 'Customer', covers: 'Sign up, pick a published plan, and pay at checkout. GST is extra. A proof upload stays pending until staff accept it. Payment alone does not open a console.', href: '/vaulthost/kb/create-vaulthost-account/', linkLabel: 'Account and checkout guide' },
+      { title: 'Create an account and pay', who: 'Customer', covers: `Sign up, pick a published plan, and pay at checkout. ${CATALOG_TAX_CARD_NOTE}. A proof upload stays pending until staff accept it. Payment alone does not open a console.`, href: '/vaulthost/kb/create-vaulthost-account/', linkLabel: 'Account and checkout guide' },
       { title: 'Wait for credentials, then open the service', who: 'Customer', covers: 'After payment is marked paid, staff save host, login, and console fields on manual fulfillment. Open Portal → Services with the same email. Empty fields mean delivery is still pending.', href: '/vaulthost/kb/access-your-vps/', linkLabel: 'Access your server' },
       { title: 'Enable a module on the account', who: 'Customer', covers: 'Portal → Modules grants account entitlements. Buy the matching plan first when the listing is paid. Roadmap listings stay closed. Enabling a module does not install software onto a server.', href: '/vaulthost/kb/marketplace-enable-modules/', linkLabel: 'Module enable guide' },
       { title: 'Delegate DNS at the registrar', who: 'Customer', covers: 'Save zones and records after a DNS plan is on the account. Public answers follow only after the registrar points the domain at the nameservers you were given.', href: '/vaulthost/dns/', linkLabel: 'DNS landing' },

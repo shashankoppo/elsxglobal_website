@@ -359,7 +359,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
     eyebrow: 'Retainers',
     headline: 'Staff-hour retainers. No 24/7 operations floor is published.',
     intro:
-      'Buy a monthly retainer from the plan registry, sign in, and read remaining hours on /portal/retainers when a ledger exists. Open /portal/support with the task. Staff burn hours. Catalog chat, clock, and on-call bullets are registry copy, not live capabilities.',
+      'Buy a monthly retainer from the plan registry, sign in, and read remaining hours on /portal/retainers when a ledger exists. Open /portal/support with the task. Staff burn hours. A retainer response clock and on-call product are not published.',
     maturity: 'ga',
     honesty:
       'Paid fulfillment writes a service row and tries to open the current UTC month ledger. A renewal extends the service and does not auto-open the next month. Customers cannot burn hours. This landing does not publish a retainer response SLA or a 24/7 NOC.',

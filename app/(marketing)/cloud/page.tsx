@@ -21,6 +21,7 @@ import { CONTACT } from '@/lib/contact';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import { listOffices } from '@/lib/locations/registry';
 import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { MAX_OBJECT_BYTES } from '@/lib/storage/objectKeys';
 
 const PAGE_PATH = '/cloud';
@@ -141,7 +142,7 @@ const SHIPPED_MAP = [
     icon: Headphones,
     title: 'Staff hours are retainers',
     detail:
-      'Support and DevOps retainers publish monthly hours from the plan registry. Catalog bullets describe engineering capacity and the first-response clocks on those SKUs. Buying a retainer does not staff a round-the-clock NOC and does not attach a live global edge fleet.',
+      'Support and DevOps retainers publish monthly hours from the plan registry. Catalog bullets list monthly staff hours. A retainer response clock is not published. Buying a retainer does not staff a round-the-clock NOC and does not attach a live global edge fleet.',
     href: '/vaulthost/retainers/',
     hrefLabel: 'Retainers',
   },
@@ -203,8 +204,8 @@ const FAQS = [
       ? CATALOG_ROWS.map(
           (plan) =>
             `${plan.name} (${plan.id}) is ${paiseToRupees(plan.price_monthly_paise)} per month`
-        ).join('. ') + '. GST is extra at checkout. Prices come from the plan registry.'
-      : 'Prices come from the plan registry. GST is extra at checkout.',
+        ).join('. ') + `. ${CATALOG_TAX_CARD_NOTE}. Prices come from the plan registry.`
+      : `Prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}.`,
   },
   {
     question: 'Where are the child conversation landings?',
@@ -264,7 +265,7 @@ export default function CloudDevOpsPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_CARD_NOTE}</div>
             </div>
           </div>
         </div>
@@ -381,7 +382,7 @@ export default function CloudDevOpsPage() {
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-4xl font-semibold mb-4">Representative catalog rows</h2>
             <p className="text-text-secondary-v4 max-w-2xl mx-auto text-lg">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs sell
+              Prices are read from the plan registry. {CATALOG_TAX_CARD_NOTE}. These SKUs sell
               hosting or inventory. They are not a live global fleet.
             </p>
           </div>
@@ -395,7 +396,7 @@ export default function CloudDevOpsPage() {
                 <p className="text-sm text-text-secondary-v4 mt-1">{plan.short_description}</p>
                 <p className="text-xl font-semibold mt-3">
                   {paiseToRupees(plan.price_monthly_paise)}
-                  <span className="text-sm font-normal text-text-muted-v4"> /mo, GST extra</span>
+                  <span className="text-sm font-normal text-text-muted-v4"> /mo · {CATALOG_TAX_CARD_NOTE}</span>
                 </p>
                 <Link
                   href={`/vaulthost/checkout/?plan=${plan.id}&billing=monthly`}
@@ -414,7 +415,7 @@ export default function CloudDevOpsPage() {
                 <p className="text-sm text-text-secondary-v4 mt-1">{plan.short_description}</p>
                 <p className="text-xl font-semibold mt-3">
                   {paiseToRupees(plan.price_monthly_paise)}
-                  <span className="text-sm font-normal text-text-muted-v4"> /mo, GST extra</span>
+                  <span className="text-sm font-normal text-text-muted-v4"> /mo · {CATALOG_TAX_CARD_NOTE}</span>
                 </p>
                 {plan.retainer_hours_monthly ? (
                   <p className="text-sm text-text-secondary-v4 mt-2">

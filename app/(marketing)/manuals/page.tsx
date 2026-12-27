@@ -5,6 +5,7 @@ import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { ArrowRight } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { buildItemListJsonLd } from '@/lib/metadata';
 
 type Audience = 'Customer' | 'Authorized partner' | 'Developer' | 'Staff-safe';
@@ -17,7 +18,7 @@ const GROUPS: ManualGroup[] = [
     heading: 'Customer manuals',
     lead: 'These guides show how to use shipped account desks. Work happens in checkout and the signed-in portal. Default fulfillment is staff-managed until a node adapter is assigned. Payment alone does not open a console.',
     cards: [
-      { title: 'Create an account and start checkout', audience: 'Customer', covers: 'Sign up, pick a published plan, and pay at checkout. GST is extra. A proof upload stays pending until staff accept it. Prices come from the plan registry.', href: '/vaulthost/kb/create-vaulthost-account/', linkLabel: 'Account and checkout guide' },
+      { title: 'Create an account and start checkout', audience: 'Customer', covers: `Sign up, pick a published plan, and pay at checkout. ${CATALOG_TAX_CARD_NOTE}. A proof upload stays pending until staff accept it. Prices come from the plan registry.`, href: '/vaulthost/kb/create-vaulthost-account/', linkLabel: 'Account and checkout guide' },
       { title: 'Pay, then wait for credentials', audience: 'Customer', covers: 'Checkout success is Paid. Credentials appear on the signed-in service after staff save them on manual fulfillment. Empty fields mean delivery is still pending.', href: '/vaulthost/kb/upi-cards-netbanking-payments/', linkLabel: 'Checkout and proof guide' },
       { title: 'Open the server you purchased', audience: 'Customer', covers: 'After credentials are saved, open Portal → Services with the same email. Use the console on that service page. This index does not print host passwords.', href: '/vaulthost/kb/access-your-vps/', linkLabel: 'Access your server' },
       { title: 'Open shared hosting, WordPress, mail, or the builder', audience: 'Customer', covers: 'Wait for staff credentials, then open the matching service desk. Payment does not publish a live site, create a mailbox pack, or open a builder editor.', href: '/vaulthost/kb/open-shared-hosting-after-credentials/', linkLabel: 'Shared hosting guide' },

@@ -4,7 +4,7 @@ import { buildMetadata } from '@/lib/metadata';
 
 export const metadata: Metadata = buildMetadata({
   title: 'Contact ELSxGlobal — Start Your Transformation Journey',
-  description: `Get in touch with ELSxGlobal. Email ${CONTACT.email.general}. Offices are listed from the locations registry. Inbound messages are reviewed during published hours.`,
+  description: `Get in touch with ELSxGlobal. Email ${CONTACT.email.general}. Offices are listed from the locations registry. Staff review inbound messages. A response clock is not published.`,
   path: '/contact',
   keywords: [
     'contact ELSxGlobal',

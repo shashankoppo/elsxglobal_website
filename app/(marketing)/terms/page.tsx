@@ -52,7 +52,7 @@ const SECTIONS = [
   },
   {
     title: '9. Service Level Agreement',
-    body: `For VaultHost hosting, the published availability target is ${C_UPTIME} monthly for core services. Live health is at /vaulthost/status. Service credits may be issued after staff verification of a qualifying incident, capped at 50% of the monthly fee. Scheduled maintenance is excluded and performed during low-traffic windows.`,
+    body: `For VaultHost hosting, the published availability target is ${C_UPTIME} monthly for core services. Live health is at /vaulthost/status. Service credits may be issued after staff verification of a qualifying incident. Credits apply to the next invoice and do not exceed one monthly fee. Scheduled maintenance is excluded and confirmed on the ticket.`,
   },
   {
     title: '10. Termination',

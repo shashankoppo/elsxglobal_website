@@ -16,6 +16,7 @@ import { CONTACT } from '@/lib/contact';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import { listOffices } from '@/lib/locations/registry';
 import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { MAX_POLICY_ROWS } from '@/lib/waf/inventory';
 
 const WAF_STARTER = getPlan('waf-starter');
@@ -61,7 +62,7 @@ const SHIPPED_PATHS = [
   {
     title: 'Staff hours are retainers',
     detail:
-      'Support and DevOps retainers publish monthly hours from the plan registry. Catalog bullets describe engineering capacity and the first-response clocks on those SKUs. Buying a retainer does not staff a round-the-clock SOC and does not run a pentest.',
+      'Support and DevOps retainers publish monthly hours from the plan registry. Catalog bullets list monthly staff hours. A retainer response clock is not published. Buying a retainer does not staff a round-the-clock SOC and does not run a pentest.',
   },
   {
     title: 'Onion hostname after staff records it',
@@ -134,7 +135,7 @@ const FAQS = [
   {
     question: 'Does VaultHost run a 24/7 SOC for my workloads?',
     answer:
-      'Incident work is a support ticket with a service id. Support and DevOps retainers publish monthly hours and the first-response clocks on those SKUs. Those retainers are staff hours. They are not a round-the-clock SOC.',
+      'Incident work is a support ticket with a service id. Support and DevOps retainers publish monthly hours. A retainer response clock is not published. Those retainers are staff hours. They are not a round-the-clock SOC.',
   },
   {
     question: 'Where do I store WAF policy?',
@@ -158,8 +159,8 @@ const FAQS = [
               `${plan.name} (${plan.id}) is ${paiseToRupees(plan.price_monthly_paise)} per month`
           )
           .join('. ') +
-        '. GST is extra at checkout. Those SKUs sell policy or hostname inventory. A SOC is not claimed.'
-      : 'WAF and onion prices come from the plan registry. GST extra. They are not a SOC product.',
+        `. ${CATALOG_TAX_CARD_NOTE}. Those SKUs sell policy or hostname inventory. A SOC is not claimed.`
+      : `WAF and onion prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}. They are not a SOC product.`,
   },
   {
     question: 'Can staff help with security work?',
@@ -195,7 +196,7 @@ function PlanCard({
             {paiseToRupees(plan.price_monthly_paise)}
             <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
           </div>
-          <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+          <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle · {CATALOG_TAX_CARD_NOTE}</p>
         </div>
         {!monthlyOnly ? (
           <div>
@@ -285,7 +286,7 @@ export default function CybersecurityPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_CARD_NOTE}</div>
             </div>
           </div>
         </div>
@@ -410,7 +411,7 @@ export default function CybersecurityPage() {
               Adjacent catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs sell
+              Prices are read from the plan registry. {CATALOG_TAX_CARD_NOTE}. These SKUs sell
               WAF policy, onion hostname inventory, or staff hours. They are not a SOC product.
             </p>
           </ScrollReveal>

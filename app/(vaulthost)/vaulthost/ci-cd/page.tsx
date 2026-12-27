@@ -146,7 +146,7 @@ const FAQS = [
   {
     question: 'Can staff own a pipeline for us?',
     answer: DEVOPS_PLAN
-      ? `${DEVOPS_PLAN.name} (${DEVOPS_PLAN.id}) is a monthly engineering retainer. Catalog bullets include infra as code and CI/CD ownership as staff work on a quoted engagement. Hours, on-call, and capacity planning are labels on that row. Buying the retainer does not open a self-serve pipeline desk.`
+      ? `${DEVOPS_PLAN.name} (${DEVOPS_PLAN.id}) is a monthly engineering retainer. Catalog bullets include infra as code and CI/CD ownership as staff work on a quoted engagement. An on-call product is not published. Buying the retainer does not open a self-serve pipeline desk.`
       : 'Staff pipeline work is a quoted retainer. It is not a self-serve CI/CD desk.',
   },
   {

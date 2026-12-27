@@ -372,7 +372,7 @@ export default function PricingPage({
               <ul className="space-y-3 text-sm text-text-secondary-v4">
                 <li>Most registry SKUs sell monthly and annual. Annual cards show the registry monthly equivalent.</li>
                 <li>Domain SKUs sell a one-year registration. The card shows the annual registry price.</li>
-                <li>Retainer SKUs sell a monthly cycle. Hours and first-response figures are catalog copy on those rows.</li>
+                <li>Retainer SKUs sell a monthly cycle. Hours are catalog copy on those rows. A first-response clock is not published.</li>
                 <li>Custom compute checkout accepts the calculator values. The monthly estimate uses the published rupee formula on this page.</li>
                 <li>Checkout may still show extra cycle controls. The cycle that the create-order API accepts for a registry SKU is the cycle on that plan.</li>
               </ul>
@@ -422,7 +422,7 @@ export default function PricingPage({
                 <li>There is no catalog DDoS SKU on these plans. Incidents go to Portal Support with the service id.</li>
                 <li>Bandwidth figures on hosting cards are registry labels. A zero-egress product is not sold here.</li>
                 <li>Custom compute is a checkout path with a published rupee formula. Named CPU generation, DIMM type, and port speed are quote items.</li>
-                <li>Some family bullets still use catalog wording such as unlimited bandwidth or included backups. Those lines are registry copy. Fulfillment still follows staff or the adapter.</li>
+                <li>Website, disk, mailbox, and bandwidth figures on hosting cards are registry labels. Daily backups are a separate SKU. Fulfillment still follows staff or the adapter.</li>
                 <li>No self-serve checkout for Dubai, Singapore, Eindhoven, or Chicago.</li>
                 <li>PCI-DSS compliant payment processing is via Razorpay. A facility certification is not claimed.</li>
               </ul>

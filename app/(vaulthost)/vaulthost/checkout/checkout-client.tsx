@@ -165,7 +165,7 @@ export function CheckoutClient() {
             tier: 'cloud',
             price_monthly: customPrice,
             price_annual: Math.round(customPrice * 12 * 0.833),
-            features: [`${vcpu} vCPUs`, `${ram}GB RAM`, `${storage}GB NVMe Storage`, `Auto-scaling enabled`],
+            features: [`${vcpu} vCPUs`, `${ram}GB RAM`, `${storage}GB NVMe Storage`, `Capacity confirmed at fulfillment`],
             short_description: 'Custom configured cloud instance with transparent INR pricing',
           });
         } else {
@@ -634,7 +634,7 @@ export function CheckoutClient() {
           <p className="text-sm text-muted-foreground mb-6">
             {paidByRazorpay
               ? 'Razorpay accepted this payment. Your order is paid and moves to activation. Track it in the portal. A webhook is a backup if this page closed early; it is not a second approval.'
-              : 'This was a UPI or bank transfer with proof. Our team verifies that manually, usually within 2-4 hours. A Razorpay webhook does not cover this path.'}
+              : 'This was a UPI or bank transfer with proof. Staff verify that payment manually. A verification clock is not published. A Razorpay webhook does not cover this path.'}
           </p>
           <div className="liquid-glass rounded-2xl p-4 mb-6 text-left">
             <div className="flex items-center justify-between mb-2">
@@ -1186,7 +1186,7 @@ export function CheckoutClient() {
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-good" />256-bit SSL Secure</span>
               <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5 text-good" />PCI-DSS compliant via Razorpay</span>
-              <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-good" />Support during published hours</span>
+              <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-good" />Staff review tickets. A response clock is not published.</span>
             </div>
           </div>
         </div>

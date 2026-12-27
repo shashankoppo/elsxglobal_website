@@ -1,6 +1,10 @@
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { Scale, FileText, Shield, ArrowRight } from 'lucide-react'
+import { getClaim, renderClaimValue } from '@/lib/claims'
+
+const UPTIME_CLAIM = getClaim('uptime_sla');
+const UPTIME_VALUE = UPTIME_CLAIM ? renderClaimValue('uptime_sla') : '';
 
 export const metadata: Metadata = {
   title: 'Legal — VaultHost',
@@ -12,18 +16,20 @@ export default function LegalIndexPage() {
     {
       title: 'Terms of Service',
       description: 'The terms and conditions governing your use of VaultHost services.',
-      href: '/vaulthost/legal/terms',
+      href: '/terms',
       icon: <FileText className="w-6 h-6 text-blue-400" />
     },
     {
       title: 'Privacy Policy',
       description: 'How we collect, use, and protect your personal information.',
-      href: '/vaulthost/legal/privacy',
+      href: '/privacy',
       icon: <Shield className="w-6 h-6 text-green-400" />
     },
     {
       title: 'Service Level Agreement',
-      description: 'Our commitment to uptime and service reliability guarantees.',
+      description: UPTIME_VALUE
+        ? `Published ${UPTIME_VALUE} availability target, credit process, and exclusions.`
+        : 'Published availability target, credit process, and exclusions.',
       href: '/vaulthost/legal/sla',
       icon: <Scale className="w-6 h-6 text-purple-400" />
     }
@@ -39,7 +45,9 @@ export default function LegalIndexPage() {
             Legal & Policies
           </h1>
           <p className="text-lg text-white/60 max-w-2xl mx-auto">
-            Everything you need to know about our terms, privacy practices, and service guarantees.
+            {UPTIME_VALUE
+              ? `Terms, privacy practices, and the published ${UPTIME_VALUE} availability target.`
+              : 'Terms, privacy practices, and the published availability target.'}
           </p>
         </div>
 

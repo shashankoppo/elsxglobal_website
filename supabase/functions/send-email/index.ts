@@ -77,10 +77,10 @@ Deno.serve(async (req: Request) => {
       emailBody = `Name: ${body.name || "N/A"}\nEmail: ${body.email || "N/A"}\nCompany: ${body.company || "N/A"}\nService: ${body.service || "General Inquiry"}\nMessage:\n${body.message || ""}`;
     } else if (tmpl === "order-placed") {
       emailSubject = `Order Received — ${planName || "VaultHost Plan"}`;
-      emailBody = `Hi,\n\nYour order for ${planName || "a VaultHost plan"} has been received and is now pending payment verification.\n\nOrder ID: ${orderId || "N/A"}\nStatus: Pending\n\nOnce your payment is verified, your service will be activated within 2-4 hours.\n\nYou can track your order status in your client portal at https://elsxglobal.cloud/portal\n\n— VaultHost Team`;
+      emailBody = `Hi,\n\nYour order for ${planName || "a VaultHost plan"} has been received and is now pending payment verification.\n\nOrder ID: ${orderId || "N/A"}\nStatus: Pending\n\nAfter payment is verified, fulfillment records the service. Credentials appear on the portal after staff write them. A 2-4 hour activation clock is not published.\n\nYou can track your order status in your client portal at https://www.elsxglobal.com/portal\n\n— VaultHost Team`;
     } else if (tmpl === "order-approved") {
       emailSubject = `Service Activated — ${planName || "VaultHost Plan"}`;
-      emailBody = `Hi,\n\nGreat news! Your payment has been verified and your service is now active.\n\nOrder ID: ${orderId || "N/A"}\nPlan: ${planName || "VaultHost Plan"}\nStatus: Active\n\nYou can now access your service from the client portal:\nhttps://elsxglobal.cloud/portal\n\nWelcome aboard!\n\n— VaultHost Team`;
+      emailBody = `Hi,\n\nYour payment has been verified. Fulfillment records the service on your portal. Credentials appear after staff write them.\n\nOrder ID: ${orderId || "N/A"}\nPlan: ${planName || "VaultHost Plan"}\n\nOpen the client portal:\nhttps://www.elsxglobal.com/portal\n\n— VaultHost Team`;
     } else if (tmpl === "order-cancelled") {
       emailSubject = `Order Cancelled — ${planName || "VaultHost Plan"}`;
       emailBody = `Hi,\n\nYour order ${orderId || ""} has been cancelled.\n\nIf you believe this was in error, please contact our support team.\n\n— VaultHost Team`;
@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
       emailBody = emailBodyRaw || "Your support ticket has been updated. Please check your portal for details.";
     } else if (tmpl === "ticket-created") {
       emailSubject = "Support Ticket Received";
-      emailBody = `Hi,\n\nWe've received your support ticket and will respond within 4 business hours.\n\nYou can track the status in your portal at https://elsxglobal.cloud/portal/notifications\n\n— VaultHost Team`;
+      emailBody = `Hi,\n\nWe've received your support ticket. Staff reply on the portal thread. A first-response clock is not published.\n\nYou can track the status in your portal at https://www.elsxglobal.com/portal/notifications\n\n— VaultHost Team`;
     }
 
     // Determine the correct related_type
@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
 
     // If order-approved, also send admin notification
     if (action === "order-approved" && userEmail) {
-      const adminBody = `An order has been approved and activated.\n\nOrder ID: ${orderId}\nPlan: ${planName}\nCustomer: ${to}\n\nView in admin panel: https://elsxglobal.cloud/admin`;
+      const adminBody = `An order has been approved. Fulfillment still records credentials before the customer host is reachable.\n\nOrder ID: ${orderId}\nPlan: ${planName}\nCustomer: ${to}\n\nView in admin panel: https://www.elsxglobal.com/admin`;
       const { error: adminLogError } = await supabase.from("email_log").insert({
         recipient: adminEmail,
         subject: `[Admin] Order Approved — ${planName}`,

@@ -14,7 +14,7 @@ import { listOffices } from '@/lib/locations/registry';
 const CONTACT_INFO = [
   { icon: Mail, label: 'Email', value: CONTACT.email.general, href: `mailto:${CONTACT.email.general}` },
   { icon: Phone, label: 'Phone', value: CONTACT.phone.primary, href: `tel:${CONTACT.phone.primary.replace(/\s/g, '')}` },
-  { icon: MessageSquare, label: 'Response Time', value: 'Reviewed during published hours', href: '#' },
+  { icon: MessageSquare, label: 'Response Time', value: 'Staff review inbound messages. A response clock is not published.', href: '#' },
   { icon: MapPin, label: 'Registered office', value: 'Jabalpur, Madhya Pradesh, India', href: '/locations/jabalpur/' },
 ];
 
@@ -75,7 +75,7 @@ export default function ContactPage() {
         eyebrow="Contact"
         eyebrowIcon={Mail}
         title={<>Let&apos;s Talk About Your Infrastructure</>}
-        description="Whether you need hosting, software, or operations support — inbound messages are reviewed during published hours."
+        description="Whether you need hosting, software, or operations support — staff review inbound messages. A response clock is not published."
       />
 
       <section className="v4-section-sm">
@@ -140,7 +140,7 @@ export default function ContactPage() {
                       <Send className="h-6 w-6 text-good" />
                     </div>
                     <h3 className="text-xl font-semibold text-text-primary-v4">Message Sent</h3>
-                    <p className="mt-2 text-sm text-text-secondary-v4 max-w-sm">Thank you for reaching out. Support will review the message during published hours.</p>
+                    <p className="mt-2 text-sm text-text-secondary-v4 max-w-sm">Thank you for reaching out. Staff will review the message. A response clock is not published.</p>
                     <button
                       onClick={() => { setSubmitted(false); setError(null); setForm({ name: '', email: '', company: '', service: SERVICES[0], message: '' }); }}
                       className="mt-6 px-5 py-2.5 rounded-btn v4-btn-ghost text-sm w-full sm:w-auto"
@@ -151,7 +151,7 @@ export default function ContactPage() {
                 ) : (
                   <>
                     <h3 className="text-lg sm:text-xl font-semibold text-text-primary-v4 mb-1">Send us a message</h3>
-                    <p className="text-sm text-text-muted-v4 mb-6">All fields required. Support reviews inbound messages during published hours.</p>
+                    <p className="text-sm text-text-muted-v4 mb-6">All fields required. Staff review inbound messages. A response clock is not published.</p>
                     
                     {error && (
                       <div className="p-3 mb-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">

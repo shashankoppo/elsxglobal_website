@@ -76,12 +76,18 @@ export function resolvePlan(planId: string, searchParams?: { get: (name: string)
       tier: 'cloud',
       price_monthly: customPrice,
       price_annual: Math.round(customPrice * 12 * 0.833), // 16.7% discount (2 mo free)
-      features: [`${vcpu} vCPUs (AMD EPYC)`, `${ram} GB DDR5 RAM`, `${storage} GB NVMe PCIe 4.0 Storage`, 'Automated Cloud-Init Bootstrapping', 'INR billing', 'Portal credential delivery'],
+      features: [`${vcpu} vCPU labels`, `${ram} GB RAM labels`, `${storage} GB storage labels`, 'Capacity confirmed at fulfillment', 'INR billing', 'Portal credential delivery'],
       short_description: 'Custom configured cloud virtual server instance.',
     };
   }
 
-  // 2. Direct match in CORE_HOSTING_PLANS
+  // 2. Plan registry is the SSOT for every published SKU.
+  const registryPlan = getPlan(cleanId);
+  if (registryPlan) {
+    return planToLegacyShape(registryPlan);
+  }
+
+  // 2a. Direct match in CORE_HOSTING_PLANS aliases
   if (CORE_HOSTING_PLANS[cleanId]) {
     return CORE_HOSTING_PLANS[cleanId];
   }
@@ -118,8 +124,8 @@ export function resolvePlan(planId: string, searchParams?: { get: (name: string)
 
   // 4. Cloud Edge Products in CLOUD_PRICING
   for (const prod of Object.values(CLOUD_PRICING)) {
-    const found = prod.tiers.find(t => t.ctaPlanId === cleanId || t.id === cleanId || t.id.toLowerCase() === cleanId);
-    if (found) {
+    const found = prod.tiers.find(t => t.id === cleanId || t.id.toLowerCase() === cleanId);
+    if (found && getPlan(found.id)) {
       return {
         id: cleanId,
         name: `${prod.productName} ${found.name}`,
@@ -146,7 +152,7 @@ export function resolvePlan(planId: string, searchParams?: { get: (name: string)
     tier: cleanId.includes('vps') ? 'vps' : cleanId.includes('wp') ? 'wordpress' : 'cloud',
     price_monthly: 799,
     price_annual: 639,
-    features: ['High-Frequency NVMe Storage', 'DDoS Protection Included', 'Free SSL & Global CDN', 'Automated Daily Backups', '24/7 Human Support'],
+    features: ['Catalog compute labels', 'Staff fulfillment after payment', 'Ticket review during staff hours'],
     short_description: `Production enterprise hosting plan for ${formattedName || 'VaultHost Cloud'}.`,
   };
 }

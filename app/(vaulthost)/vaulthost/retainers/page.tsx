@@ -88,7 +88,7 @@ const SHIPPED_PATHS = [
   {
     title: 'Registry bullets are labels',
     detail:
-      'Catalog rows still mention chat channels, ticket clocks, architecture reviews, on-call labels, and pipeline ownership. Those strings are registry copy. This landing does not publish them as live capabilities. Quote the plan id and the monthly price. Do not treat a bullet as a staffed operations floor.',
+      'Catalog bullets list monthly staff hours, ticket review, and recorded hour ledgers. A retainer response clock and on-call product are not published. Quote the plan id and the monthly price. Do not treat a bullet as a staffed operations floor.',
   },
   {
     title: 'No 24/7 NOC on this landing',
@@ -158,7 +158,7 @@ export default function VaultRetainersPage() {
             <span className="text-signal">No 24/7 operations floor is published.</span>
           </>
         }
-        description="Support and DevOps retainers sell retainer-support-starter, retainer-support-pro, and retainer-devops. Checkout is INR plus GST on a monthly cycle. After paid fulfillment, remaining hours can appear on /portal/retainers. Staff burn hours. Catalog bullets that mention chat channels, ticket clocks, or on-call labels are registry copy. This landing does not publish a 24/7 NOC or a retainer response SLA. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
+        description="Support and DevOps retainers sell retainer-support-starter, retainer-support-pro, and retainer-devops. Checkout is INR plus GST on a monthly cycle. After paid fulfillment, remaining hours can appear on /portal/retainers. Staff burn hours. Catalog bullets list monthly staff hours. This landing does not publish a 24/7 NOC or a retainer response SLA. Lead reasons are data sovereignty, INR plus GST invoices, and local engineering support."
       >
         <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
           <Link
@@ -320,9 +320,8 @@ export default function VaultRetainersPage() {
                   </p>
                 ) : null}
                 <p className="text-xs text-text-muted-v4 mt-6">
-                  Registry bullets still list chat channels, ticket clocks, reviews, on-call labels, or
-                  pipeline ownership. Those strings are catalog copy. This landing does not publish them
-                  as live capabilities. Hours burn when staff record the work.
+                  Catalog bullets list monthly staff hours. A retainer response clock and on-call product
+                  are not published. Hours burn when staff record the work.
                 </p>
                 <div className="mt-8 flex flex-col sm:flex-row gap-3">
                   <Link
@@ -450,7 +449,7 @@ export default function VaultRetainersPage() {
                   <li>Only three staff-hour SKUs are published. There is no free hour pack.</li>
                   <li>No 24/7 NOC, 24/7 SOC, or published on-call product.</li>
                   <li>No published retainer first-response SLA or response-time guarantee.</li>
-                  <li>Catalog chat, clock, on-call, and pipeline bullets are registry copy, not live capabilities.</li>
+                  <li>Catalog bullets list monthly staff hours. A retainer response clock and on-call product are not published.</li>
                   <li>Customers cannot burn hours. Staff record the ledger.</li>
                   <li>A paid renewal does not auto-open the next month ledger.</li>
                   <li>Unused hours are not a cash refund. Rollover is not published as a live capability.</li>

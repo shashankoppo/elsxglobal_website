@@ -22,6 +22,7 @@ import {
   MAX_AI_KEYS,
 } from '@/lib/ai/gatewayDesk';
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 
 const STARTER = getPlan('ai-gateway-starter');
 const PRO = getPlan('ai-gateway-pro');
@@ -59,8 +60,8 @@ const FAQS = [
     q: 'Which AI SKUs can I buy?',
     a:
       STARTER && PRO
-        ? `${STARTER.name} (${STARTER.id}) is ${paiseToRupees(STARTER.price_monthly_paise)} per month, or ${paiseToRupees(STARTER.price_annual_paise)} per month billed annually. ${PRO.name} (${PRO.id}) is ${paiseToRupees(PRO.price_monthly_paise)} per month, or ${paiseToRupees(PRO.price_annual_paise)} per month billed annually. GST is extra at checkout. Both SKUs are beta.`
-        : 'AI Gateway prices come from the plan registry. GST is extra at checkout.',
+        ? `${STARTER.name} (${STARTER.id}) is ${paiseToRupees(STARTER.price_monthly_paise)} per month, or ${paiseToRupees(STARTER.price_annual_paise)} per month billed annually. ${PRO.name} (${PRO.id}) is ${paiseToRupees(PRO.price_monthly_paise)} per month, or ${paiseToRupees(PRO.price_annual_paise)} per month billed annually. ${CATALOG_TAX_CARD_NOTE}. Both SKUs are beta.`
+        : `AI Gateway prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}.`,
   },
   {
     q: 'Can an agent mutate infrastructure without a human?',

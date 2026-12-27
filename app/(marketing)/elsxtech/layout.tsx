@@ -4,7 +4,7 @@ import { buildMetadata } from '@/lib/metadata';
 export const metadata: Metadata = buildMetadata({
   title: 'ELSxTech — Custom Software, AI & Cloud Engineering Division',
   description:
-    'Intelligence-first engineering for the enterprise: custom software, production AI/ML pipelines, multi-cloud architecture, mobile apps, API platforms, and zero-trust cybersecurity.',
+    'Intelligence-first engineering for the enterprise: custom software, production AI/ML pipelines, VaultHost plan-scoped hosting, mobile apps, API platforms, and cybersecurity scoped to WAF policy desks, session IAM, and incident tickets.',
   path: '/elsxtech',
   keywords: [
     'ELSxTech',

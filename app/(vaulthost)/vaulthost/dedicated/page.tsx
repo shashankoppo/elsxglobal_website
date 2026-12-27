@@ -31,7 +31,7 @@ const CHECKOUT_STEPS = [
   {
     label: '1. Order the catalog SKU',
     detail:
-      'Checkout accepts plan id dedicated-metal. Monthly and annual cycles come from the plan registry. Prices are INR. GST is added on the India billing profile.',
+      'Checkout accepts plan id dedicated-metal. Monthly and annual cycles come from the plan registry. Prices are INR. Tax follows buyer country at checkout.',
   },
   {
     label: '2. Record the host request',
@@ -192,8 +192,8 @@ export default function DedicatedHostingPage() {
                 <p className="text-text-secondary-v4">
                   The plan registry publishes Dedicated Metal. Features on that row are the
                   customer-facing catalog: a dedicated physical host, IPMI or KVM console as a
-                  delivery item, custom RAM and disk by scope, a 10Gbps uplink class, and local
-                  engineering support. Checkout rejects ids that are not in the registry.
+                  delivery item, custom RAM and disk by scope, an uplink class confirmed at
+                  fulfillment, and local engineering support. Checkout rejects ids that are not in the registry.
                 </p>
               </PanelCard>
             </ScrollReveal>

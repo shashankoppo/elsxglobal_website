@@ -644,7 +644,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '8 min',
     difficulty: 'Intermediate',
     excerpt: 'There is no migration job. Use the endpoint and key shown after a paid bucket exists.',
-    tags: ['S3 API', 'Storage', 'Migration', 'AWS'],
+    tags: ['S3 API', 'Storage', 'Migration', 'S3-compatible'],
     date: 'Oct 18, 2026',
   },
   {
@@ -861,7 +861,7 @@ export const KB_ARTICLES: KBArticle[] = [
     readTime: '5 min',
     difficulty: 'Beginner',
     excerpt: 'Use the key created after the bucket exists. Do not invent a hostname.',
-    tags: ['S3 API', 'Object Storage', 'Storage', 'AWS'],
+    tags: ['S3 API', 'Object Storage', 'Storage', 'S3-compatible'],
     date: 'Nov 09, 2026',
   },
   {

@@ -77,7 +77,7 @@ export default function HealthcarePharmaPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid md:grid-cols-2 gap-12 items-center">
           <ScrollReveal>
             <h2 className="text-3xl font-semibold text-text-primary-v4 mb-6">Built for Compliance</h2>
-            <p className="text-text-secondary-v4 mb-8">We engineer systems with security and regulatory compliance baked in from day one. Our development processes adhere to global standards.</p>
+            <p className="text-text-secondary-v4 mb-8">Builds can follow HIPAA-aligned, ABDM, and HL7 FHIR patterns. A BAA is scoped per engagement. A certification is not claimed.</p>
             <div className="flex flex-wrap gap-4">
               {['HIPAA-aligned patterns', 'ISO 27001-aligned', 'ABDM', 'HL7 FHIR'].map(cert => (
                 <span key={cert} className="px-4 py-2 rounded-full border border-hairline bg-ink text-text-primary-v4 font-medium text-sm">

@@ -11,8 +11,8 @@ export default function LogisticsSupplyChainPage() {
     <main className="v4-page">
       <PageHeroV4
         eyebrow="Logistics & Supply Chain"
-        title={<span>From Warehouse to Last Mile — <span className="text-signal">Fully Digitized</span></span>}
-        description="End-to-end supply chain visibility and optimization solutions. We build software that keeps the world moving."
+        title={<span>Warehouse, fleet, and <span className="text-signal">dispatch software</span></span>}
+        description="WMS, TMS, tracking, and routing builds are scoped per engagement. A published fuel-savings percentage is not claimed."
       />
 
       <section className="v4-section bg-ink-surface">
@@ -27,7 +27,7 @@ export default function LogisticsSupplyChainPage() {
                 { icon: Box, title: "Warehouse Mgmt (WMS)", desc: "Automated inventory tracking, putaway, and picking optimization." },
                 { icon: Truck, title: "Transport Mgmt (TMS)", desc: "Freight management, carrier selection, and load optimization." },
                 { icon: MapPin, title: "Fleet Tracking", desc: "Real-time IoT-based vehicle telematics and monitoring." },
-                { icon: Repeat, title: "Route Optimization", desc: "AI-powered algorithms to minimize fuel and maximize delivery speed." },
+                { icon: Repeat, title: "Route Optimization", desc: "Routing software is scoped per engagement. A published fuel-savings percentage is not claimed." },
                 { icon: Users, title: "Vendor Portals", desc: "Collaborative platforms for suppliers, carriers, and 3PL partners." }
               ].map((item, i) => (
                 <PanelCard key={i} className="p-6 flex flex-col items-start gap-4 border border-hairline">

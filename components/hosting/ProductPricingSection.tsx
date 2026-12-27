@@ -36,6 +36,11 @@ export function ProductPricingSection({
     return null;
   }
 
+  const visibleTiers = product.tiers.filter((tier) => {
+    const plan = getPlan(tier.id);
+    return Boolean(plan && plan.is_active !== false && plan.maturity !== 'roadmap');
+  });
+
   return (
     <section className="v4-section border-t border-hairline">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -81,10 +86,18 @@ export function ProductPricingSection({
 
         {/* Tier Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          {product.tiers.map((tier) => {
-            const baseMonthly = Number(tier.monthlyPrice) || 0;
-            const planSlug = tier.ctaPlanId || tier.id;
-            const registryPlan = getPlan(planSlug);
+          {visibleTiers.map((tier) => {
+            const registryPlan = getPlan(tier.id);
+            const baseMonthly = registryPlan
+              ? registryPlan.price_monthly_paise / 100
+              : Number(tier.monthlyPrice) || 0;
+            const annualMonthly = registryPlan
+              ? registryPlan.price_annual_paise / 100
+              : tier.annualPrice;
+            const displayFeatures = registryPlan?.features?.length
+              ? registryPlan.features
+              : tier.features;
+            const displayDescription = registryPlan?.short_description || tier.description;
             const isFree = baseMonthly === 0;
 
             let displayPrice = baseMonthly;
@@ -104,7 +117,7 @@ export function ProductPricingSection({
               } else if (billingCycle === 'annual') {
                 const { annualMonthlyEquivalent, annualTotal } = getAnnualPricing(
                   baseMonthly,
-                  tier.annualPrice
+                  annualMonthly
                 );
                 displayPrice = annualMonthlyEquivalent;
                 suffix = '/mo';
@@ -152,10 +165,10 @@ export function ProductPricingSection({
                 <p className="text-xs text-signal/90 font-medium mb-3 min-h-[18px]">
                   {isFree ? 'Free tier — zero commitment' : cycleNote}
                 </p>
-                <p className="text-text-secondary-v4 text-sm mb-5">{tier.description}</p>
+                <p className="text-text-secondary-v4 text-sm mb-5">{displayDescription}</p>
 
                 <ul className="space-y-2 text-sm text-text-secondary-v4 mb-6 flex-1">
-                  {tier.features.map((feat, idx) => (
+                  {displayFeatures.map((feat, idx) => (
                     <li key={idx} className="flex items-start gap-2">
                       <Check className="h-4 w-4 text-good shrink-0 mt-0.5" />
                       <span>{feat}</span>

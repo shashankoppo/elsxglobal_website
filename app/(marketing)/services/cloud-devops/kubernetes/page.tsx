@@ -16,6 +16,7 @@ import { CONTACT } from '@/lib/contact';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import { listOffices } from '@/lib/locations/registry';
 import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 
 const STARTER = getPlan('containers-starter');
 const PRO = getPlan('containers-pro');
@@ -135,7 +136,7 @@ const FAQS = [
   {
     question: 'What if I need a server instead of inventory records?',
     answer: VPS_STANDARD
-      ? `Buy ${VPS_STANDARD.name} (${VPS_STANDARD.id}) at ${paiseToRupees(VPS_STANDARD.price_monthly_paise)} per month. GST is extra. Wait for staff credentials. That host is compute. It is not a Kubernetes SKU.`
+      ? `Buy ${VPS_STANDARD.name} (${VPS_STANDARD.id}) at ${paiseToRupees(VPS_STANDARD.price_monthly_paise)} per month. ${CATALOG_TAX_CARD_NOTE}. Wait for staff credentials. That host is compute. It is not a Kubernetes SKU.`
       : 'Buy a published VPS SKU from the plan registry. Wait for staff credentials. That host is compute. It is not a Kubernetes SKU.',
   },
   {
@@ -149,8 +150,8 @@ const FAQS = [
           (plan) =>
             `${plan.name} (${plan.id}) is ${paiseToRupees(plan.price_monthly_paise)} per month`
         ).join('. ') +
-        '. GST is extra at checkout. Those SKUs sell namespace inventory. A live cluster is not claimed.'
-      : 'Container prices come from the plan registry. GST extra. They are not a live cluster product.',
+        `. ${CATALOG_TAX_CARD_NOTE}. Those SKUs sell namespace inventory. A live cluster is not claimed.`
+      : `Container prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}. They are not a live cluster product.`,
   },
   {
     question: 'Can staff help with orchestration work?',
@@ -186,7 +187,7 @@ function PlanCard({
             {paiseToRupees(plan.price_monthly_paise)}
             <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
           </div>
-          <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+          <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle · {CATALOG_TAX_CARD_NOTE}</p>
         </div>
         {!monthlyOnly ? (
           <div>
@@ -276,7 +277,7 @@ export default function KubernetesPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_CARD_NOTE}</div>
             </div>
           </div>
         </div>
@@ -401,7 +402,7 @@ export default function KubernetesPage() {
               Adjacent catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs sell
+              Prices are read from the plan registry. {CATALOG_TAX_CARD_NOTE}. These SKUs sell
               namespace inventory or staff hours. They are not a live cluster product.
             </p>
           </ScrollReveal>

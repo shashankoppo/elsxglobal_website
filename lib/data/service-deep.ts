@@ -46,8 +46,8 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
       { value: 'Claims', label: 'Registry only' },
     ],
     features: [
-      { icon: Brain, title: 'Demand Forecasting', desc: 'ML models that predict product demand by SKU, region, and season — reduce stockouts 40% and overstock 30%.' },
-      { icon: Bot, title: 'Churn Prediction', desc: 'Identify at-risk customers 60 days before they leave — trigger retention campaigns automatically.' },
+      { icon: Brain, title: 'Demand Forecasting', desc: 'Forecasting work is scoped per engagement. Outcome percentages are not published.' },
+      { icon: Bot, title: 'Churn Prediction', desc: 'Churn work is scoped per engagement. A published lead-time in days is not claimed.' },
       { icon: Shield, title: 'Risk Scoring', desc: 'Credit risk, fraud detection, and operational risk scoring with explainable AI models.' },
       { icon: Eye, title: 'Trend Analysis', desc: 'Detect emerging trends in sales, customer behavior, and market signals with time-series analysis.' },
       { icon: Database, title: 'Data Pipeline', desc: 'Automated ETL pipelines that ingest, clean, and feature-engineer data from any source.' },
@@ -63,7 +63,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
       { question: 'What data do you need for predictive analytics?', answer: 'We need historical data for your prediction target — typically 12+ months of sales, customer, or operational data. We can also augment with external data sources (weather, economic indicators, market data).' },
       { question: 'How accurate are the predictions?', answer: 'Accuracy depends on data quality and volume. A published accuracy percentage is not claimed. Confidence notes are issued with the model, not as a catalog SLA.' },
       { question: 'Can we use our existing BI tools?', answer: 'Yes. Predictions can be delivered as data feeds or API endpoints that an existing BI tool can consume. Vendor dashboard names are listed in the engagement scope.' },
-      { question: 'How long does implementation take?', answer: 'Typically 6-12 weeks: 2 weeks for data assessment, 4-6 weeks for model development, and 2-4 weeks for production deployment and integration.' },
+      { question: 'How long does implementation take?', answer: 'Duration is scoped after data review. A catalog week count is not published.' },
     ],
     serviceSchemaName: 'Predictive Analytics Platforms',
     serviceSchemaDescription: 'Corporate BI and trend analysis with ML-powered demand, churn, and risk forecasting.',
@@ -138,11 +138,11 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
       { value: 'Claims', label: 'Registry only' },
     ],
     features: [
-      { icon: Eye, title: 'Object Detection', desc: 'Real-time object detection and classification with YOLO, DETR, and custom models — 50ms inference.' },
+      { icon: Eye, title: 'Object Detection', desc: 'Detection work is scoped per engagement. A millisecond inference figure is not published.' },
       { icon: Shield, title: 'Quality Control', desc: 'Automated visual inspection on production lines — detect defects, misalignment, and contamination.' },
-      { icon: Database, title: 'OCR & Document AI', desc: 'Extract text, tables, and structured data from documents, invoices, and forms with 99%+ accuracy.' },
+      { icon: Database, title: 'OCR & Document AI', desc: 'Document extraction is scoped per engagement. A catalog accuracy percentage is not published.' },
       { icon: Bot, title: 'Surveillance AI', desc: 'Anomaly detection, intrusion alerts, and behavioral analysis for security and safety monitoring.' },
-      { icon: Brain, title: 'Medical Imaging', desc: 'AI-assisted diagnosis from X-rays, MRIs, and CT scans — compliant with medical device regulations.' },
+      { icon: Brain, title: 'Medical Imaging', desc: 'Imaging work is scoped per engagement. A medical-device certification is not claimed.' },
       { icon: Workflow, title: 'Edge Deployment', desc: 'Deploy on edge devices (Jetson, Coral, custom hardware) for low-latency, offline inference.' },
     ],
     process: [
@@ -153,9 +153,9 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     ],
     faqs: [
       { question: 'What hardware do I need for computer vision?', answer: 'For cloud deployment, none — we provide the infrastructure. For edge deployment, we support NVIDIA Jetson, Google Coral, Raspberry Pi with Hailo, and custom hardware. We help you select the right device.' },
-      { question: 'How accurate is automated quality control?', answer: 'Our quality control models typically achieve 95-99.5% accuracy depending on defect type. We provide a confusion matrix and false positive/negative rates for your evaluation.' },
-      { question: 'Can you process video streams in real-time?', answer: 'Yes. We support RTSP, RTMP, and WebRTC streams at 30 FPS with 50ms inference latency on edge devices. Cloud processing supports multiple concurrent streams.' },
-      { question: 'Is medical imaging AI compliant?', answer: 'We build medical imaging AI in compliance with IEC 62304 and FDA/CDSCO guidelines. We provide validation data, clinical evaluation reports, and regulatory submission support.' },
+      { question: 'How accurate is automated quality control?', answer: 'Accuracy is measured on the engagement dataset. A catalog accuracy percentage is not published.' },
+      { question: 'Can you process video streams in real-time?', answer: 'Stream processing is scoped per engagement. FPS and millisecond latency figures are not published.' },
+      { question: 'Is medical imaging AI compliant?', answer: 'IEC, FDA, and CDSCO patterns can be scoped in the contract. A device certification is not claimed.' },
     ],
     serviceSchemaName: 'Computer Vision Modules',
     serviceSchemaDescription: 'Visual processing for object detection, quality control, OCR, surveillance, and medical imaging.',
@@ -168,7 +168,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
   'mobile-apps': {
     slug: 'custom-software/mobile-apps',
     title: 'Native & Cross-Platform Mobile Apps',
-    metaTitle: 'Mobile App Development India — iOS & Android from Rs 2L | ELSxGlobal',
+    metaTitle: 'Mobile App Development India — iOS and Android scoped per engagement | ELSxGlobal',
     metaDescription: 'Native application deployment for iOS and Android. Cross-platform development with React Native and Flutter. App Store and Play Store deployment.',
     keywords: ['mobile app development India', 'iOS app development Mumbai', 'Android app development', 'React Native India', 'Flutter development', 'cross-platform apps', 'app development Bangalore', 'native mobile apps'],
     canonical: 'https://elsxglobal.com/services/custom-software/mobile-apps/',
@@ -186,9 +186,9 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     features: [
       { icon: Smartphone, title: 'iOS Development', desc: 'Native Swift/SwiftUI development with App Store deployment and Apple Pay integration.' },
       { icon: Smartphone, title: 'Android Development', desc: 'Native Kotlin/Jetpack development with Play Store deployment and Google Pay integration.' },
-      { icon: Layers, title: 'Cross-Platform', desc: 'React Native and Flutter for shared codebase — 60% code reuse, native performance.' },
+      { icon: Layers, title: 'Cross-Platform', desc: 'Shared-code mobile builds are scoped per engagement. A reuse percentage is not published.' },
       { icon: Database, title: 'Backend & API', desc: 'REST/GraphQL APIs, real-time WebSocket, push notifications, and offline sync.' },
-      { icon: Shield, title: 'Security & Compliance', desc: 'OWASP mobile security, biometric auth, data encryption, and GDPR/HIPAA compliance.' },
+      { icon: Shield, title: 'Security & Compliance', desc: 'Mobile security patterns are scoped per engagement. A HIPAA certification is not claimed.' },
       { icon: Workflow, title: 'DevOps & CI/CD', desc: 'Automated builds, testing, and deployment via Fastlane, Bitrise, and TestFlight.' },
     ],
     process: [
@@ -199,7 +199,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     ],
     faqs: [
       { question: 'Native or cross-platform — which should I choose?', answer: 'Choose native (Swift/Kotlin) for maximum performance, platform-specific features, or AR/ML. Choose cross-platform (React Native/Flutter) for faster development, lower cost, and shared codebase across iOS and Android.' },
-      { question: 'How much does a mobile app cost?', answer: 'MVPs start at Rs 2-5 lakhs. Full-featured apps range Rs 8-25 lakhs. Enterprise apps with backend, admin panel, and integrations range Rs 15-50 lakhs depending on complexity.' },
+      { question: 'How much does a mobile app cost?', answer: 'Mobile builds are quoted after scope review. A catalog rupee band is not published.' },
       { question: 'Do you handle App Store and Play Store submission?', answer: 'Yes. We handle the entire submission process — app store optimization, screenshots, metadata, review responses, and post-launch updates.' },
       { question: 'Do you provide post-launch maintenance?', answer: 'Yes. We offer monthly maintenance retainers that include bug fixes, OS updates, security patches, and feature enhancements.' },
     ],
@@ -219,7 +219,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     canonical: 'https://elsxglobal.com/services/custom-software/saas-architecture/',
     eyebrow: 'Custom Software · SaaS',
     heroTitle: 'SaaS Infrastructure Builds',
-    heroDescription: 'Multi-tenant software planning and development. Subscription billing, tenant isolation, white-label, and architecture that scales from 10 to 10,000 customers.',
+    heroDescription: 'Multi-tenant software planning and development. Subscription billing, tenant isolation, and white-label are scoped per engagement.',
     parentService: 'Custom Software Development',
     parentHref: '/software',
     stats: [
@@ -230,10 +230,10 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     ],
     features: [
       { icon: Layers, title: 'Multi-Tenant Architecture', desc: 'Tenant isolation with shared infrastructure — database-per-tenant or schema-per-tenant strategies.' },
-      { icon: Database, title: 'Subscription Billing', desc: 'Stripe, Razorpay, and Chargebee integration with metered billing, trials, and proration.' },
+      { icon: Database, title: 'Subscription Billing', desc: 'VaultHost checkout uses Razorpay. Other billing connectors are scoped per engagement.' },
       { icon: Shield, title: 'Tenant Security', desc: 'Row-level security, encryption per tenant, and ISO 27001-aligned controls with GDPR and HIPAA patterns.' },
       { icon: Workflow, title: 'White-Label & Custom Domains', desc: 'Enable customers to brand the platform with their logo, colors, and custom domain.' },
-      { icon: Cloud, title: 'Auto-Scaling Infrastructure', desc: 'Kubernetes-based scaling that handles 10 to 10,000 tenants without architecture changes.' },
+      { icon: Cloud, title: 'Capacity', desc: 'Tenant capacity is confirmed at fulfillment. A live Kubernetes fleet is not claimed.' },
       { icon: Boxes, title: 'API & Integration', desc: 'REST/GraphQL APIs, webhooks, Zapier integration, and SDKs for third-party developers.' },
     ],
     process: [
@@ -245,8 +245,8 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     faqs: [
       { question: 'What is multi-tenant architecture?', answer: 'Multi-tenant architecture serves multiple customers (tenants) from a shared infrastructure while keeping their data isolated. It is the standard for SaaS platforms — lower cost, easier maintenance, and faster feature delivery.' },
       { question: 'How do you ensure tenant data isolation?', answer: 'We use row-level security (PostgreSQL RLS), schema-per-tenant, or database-per-tenant depending on your isolation requirements. All options ensure tenants cannot access each other\'s data.' },
-      { question: 'Can you integrate subscription billing?', answer: 'Yes. We integrate Stripe, Razorpay, Chargebee, and custom billing engines. We support metered billing, tiered plans, trials, proration, and dunning management.' },
-      { question: 'How long does it take to build a SaaS platform?', answer: 'MVPs take 12-16 weeks. Full-featured SaaS platforms take 6-9 months. We deliver in agile sprints with weekly demos so you can launch and iterate.' },
+      { question: 'Can you integrate subscription billing?', answer: 'VaultHost checkout uses Razorpay. Other billing connectors, trials, and dunning are scoped per engagement and are not a catalog SKU.' },
+      { question: 'How long does it take to build a SaaS platform?', answer: 'Duration is scoped after discovery. A catalog week or month count is not published.' },
     ],
     serviceSchemaName: 'SaaS Architecture & Multi-Tenant Platforms',
     serviceSchemaDescription: 'Multi-tenant SaaS platform development with subscription billing, tenant isolation, and white-label.',
@@ -518,8 +518,8 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     faqs: [
       { question: 'What is digital transformation consulting?', answer: 'Digital transformation consulting helps organizations use technology to improve operations, customer experience, and business models. We assess, strategize, plan, and support execution of technology initiatives.' },
       { question: 'How is this different from implementation services?', answer: 'Consulting defines the "what" and "why" — strategy, architecture, and roadmap. Implementation delivers the "how" — building, deploying, and integrating. We do both, but you can engage us for either.' },
-      { question: 'Do you provide fractional CIO services?', answer: 'Yes. We provide fractional CIO services for SMEs that need technology leadership but cannot justify a full-time CIO. Typically 1-3 days/week at Rs 1.5-3 lakhs/month.' },
-      { question: 'How long does a consulting engagement take?', answer: 'Assessment and roadmap engagements take 4-8 weeks. Ongoing advisory retainer engagements run 6-12 months. Fractional CIO engagements are ongoing with monthly commitment.' },
+      { question: 'Do you provide fractional CIO services?', answer: 'Fractional CIO coverage is quoted after scope review. A catalog day count or rupee band is not published.' },
+      { question: 'How long does a consulting engagement take?', answer: 'Duration is scoped in the engagement. A catalog week or month count is not published.' },
     ],
     serviceSchemaName: 'Technology Advisory & Consulting',
     serviceSchemaDescription: 'Digital transformation strategy, technology roadmap, and CIO advisory services.',
@@ -563,7 +563,7 @@ export const serviceDeepData: Record<string, ServiceDeepData> = {
     faqs: [
       { question: 'What is the strangler fig pattern?', answer: 'The strangler fig pattern incrementally replaces legacy functionality with new services. New requests route to modern services while old requests fall through to the legacy system. Over time, the new system "strangles" the old one until it can be retired.' },
       { question: 'Should we rewrite or refactor?', answer: 'Refactor (strangler fig) when the legacy code is stable and business logic is well-understood. Rewrite when the code is unmaintainable, the tech stack is end-of-life, or the architecture cannot support future needs. We help you decide per module.' },
-      { question: 'How long does legacy modernization take?', answer: 'Small systems (1-5 modules) take 3-6 months. Medium (10-20 modules) take 6-12 months. Large enterprise modernization (50+ modules) takes 12-36 months with phased delivery.' },
+      { question: 'How long does legacy modernization take?', answer: 'Duration is scoped after discovery. A catalog month count is not published.' },
       { question: 'Can you maintain the legacy system during modernization?', answer: 'Yes. We provide parallel running — the legacy system stays operational while we build and migrate to the new system. Traffic shifts gradually with rollback capability at every step.' },
     ],
     serviceSchemaName: 'Legacy System Modernization',

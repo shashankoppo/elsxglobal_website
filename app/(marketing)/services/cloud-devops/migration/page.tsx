@@ -16,6 +16,7 @@ import { CONTACT } from '@/lib/contact';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
 import { listOffices } from '@/lib/locations/registry';
 import { getActivePlans, getPlan, paiseToRupees } from '@/lib/platform/plan-registry';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 
 const SHARED_STARTER = getPlan('shared-starter');
 const WORDPRESS = getPlan('wordpress-managed');
@@ -154,8 +155,8 @@ const FAQS = [
           (plan) =>
             `${plan.name} (${plan.id}) is ${paiseToRupees(plan.price_monthly_paise)} per month`
         ).join('. ') +
-        '. GST is extra at checkout. Those SKUs sell destination hosting. They are not a migration product.'
-      : 'Hosting prices come from the plan registry. GST extra. They are not a migration SKU.',
+        `. ${CATALOG_TAX_CARD_NOTE}. Those SKUs sell destination hosting. They are not a migration product.`
+      : `Hosting prices come from the plan registry. ${CATALOG_TAX_CARD_NOTE}. They are not a migration SKU.`,
   },
   {
     question: 'Can staff help move a site?',
@@ -191,7 +192,7 @@ function PlanCard({
             {paiseToRupees(plan.price_monthly_paise)}
             <span className="text-sm font-normal text-text-muted-v4"> /mo</span>
           </div>
-          <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle, GST extra</p>
+          <p className="text-xs text-text-muted-v4 mt-1">Monthly cycle · {CATALOG_TAX_CARD_NOTE}</p>
         </div>
         {!monthlyOnly ? (
           <div>
@@ -281,7 +282,7 @@ export default function CloudMigrationPage() {
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">GST at checkout, local support</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_CARD_NOTE}</div>
             </div>
           </div>
         </div>
@@ -408,7 +409,7 @@ export default function CloudMigrationPage() {
               Adjacent catalog rows from the registry
             </h2>
             <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Prices are read from the plan registry. GST is extra at checkout. These SKUs are not a
+              Prices are read from the plan registry. {CATALOG_TAX_CARD_NOTE}. These SKUs are not a
               migration product. They sell destination hosting, DNS or mail inventory, or staff hours.
             </p>
           </ScrollReveal>

@@ -11,16 +11,16 @@ export default function EcommerceRetailPage() {
     <main className="v4-page">
       <PageHeroV4
         eyebrow="E-commerce & Retail"
-        title={<span>Commerce Infrastructure for the <span className="text-signal">Next Decade</span></span>}
-        description="Scalable storefronts, intelligent inventory systems, and omnichannel retail solutions designed for extreme growth and peak traffic."
+        title={<span>Commerce software scoped to <span className="text-signal">your catalog</span></span>}
+        description="Storefront, inventory, and omnichannel retail builds are scoped per engagement. Peak traffic capacity is confirmed on the host you buy, not invented here."
       />
 
       <section className="v4-section bg-ink-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
             <div className="mb-12">
-              <h2 className="text-3xl font-semibold text-text-primary-v4 mb-4">Platforms We Excel In</h2>
-              <p className="text-text-secondary-v4 max-w-2xl">From enterprise custom builds to headless implementations of popular commerce engines.</p>
+              <h2 className="text-3xl font-semibold text-text-primary-v4 mb-4">Commerce build patterns</h2>
+              <p className="text-text-secondary-v4 max-w-2xl">Custom storefronts and headless commerce backends are scoped per engagement.</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[

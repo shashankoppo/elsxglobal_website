@@ -426,7 +426,7 @@ export const KB_STEP_GUIDES: KbStepGuide[] = [
       'Open /portal/support with the task. Staff burn hours. Customers cannot spend hours from the portal.',
       'Ticket pages can show recorded first-reply and resolved timestamps. Those records are not a published retainer response SLA.',
       'A paid renewal extends the service period. It does not, by itself, open the next month ledger.',
-      'Catalog bullets that mention chat channels, ticket clocks, or on-call labels are registry copy. They are not live capabilities.',
+      'Catalog bullets list monthly staff hours. A retainer response clock and on-call product are not published.',
       'If you need scope that is not in the catalog, ask sales. A quote is not a catalog SKU until it is added to the plan registry.',
     ],
   },

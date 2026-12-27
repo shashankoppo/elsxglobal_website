@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
 
   const invoicesQ = session
     .from('hosting_invoices')
-    .select('id, total_amount, status, created_at, user_id')
+    .select('id, total, status, created_at, user_id')
     .eq('user_id', auth.user.id)
     .order('created_at', { ascending: false })
     .limit(50);

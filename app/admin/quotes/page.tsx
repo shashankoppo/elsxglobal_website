@@ -20,10 +20,14 @@ type Quote = {
   tax_profile?: string | null;
   valid_until?: string | null;
   notes?: string | null;
+  checkout_order_id?: string | null;
 };
+
+type Lead = { id: string; email?: string | null; name?: string | null; company?: string | null };
 
 export default function AdminQuotesPage() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [leads, setLeads] = useState<Lead[]>([]);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [msg, setMsg] = useState('');
@@ -37,13 +41,18 @@ export default function AdminQuotesPage() {
     amountInr: '',
     billingCountry: '',
     buyerGstin: '',
-    send: true,
+    send: false,
   });
 
   async function load() {
-    const res = await adminFetch('list-sales-quotes', { limit: 50 });
-    const json = await res.json().catch(() => ({}));
-    setQuotes((json as { quotes?: Quote[] }).quotes || []);
+    const [quoteRes, leadRes] = await Promise.all([
+      adminFetch('list-sales-quotes', { limit: 50 }),
+      adminFetch('get-leads', {}),
+    ]);
+    const quoteJson = await quoteRes.json().catch(() => ({}));
+    const leadJson = await leadRes.json().catch(() => ({}));
+    setQuotes((quoteJson as { quotes?: Quote[] }).quotes || []);
+    setLeads(((leadJson as { data?: Lead[] }).data || []).filter((row) => row.id));
   }
 
   useEffect(() => {
@@ -55,6 +64,12 @@ export default function AdminQuotesPage() {
     const hay = `${q.quote_number} ${q.plan_id || ''} ${q.status} ${q.lead_id || ''} ${q.user_id || ''} ${q.notes || ''}`.toLowerCase();
     return hay.includes(query.trim().toLowerCase());
   });
+
+  function checkoutHref(q: Quote) {
+    const plan = encodeURIComponent(String(q.plan_id || ''));
+    const billing = encodeURIComponent(String(q.billing_cycle || 'monthly'));
+    return `/vaulthost/checkout?plan=${plan}&billing=${billing}&quote=${encodeURIComponent(q.id)}`;
+  }
 
   async function createQuote() {
     setBusy(true);
@@ -76,7 +91,12 @@ export default function AdminQuotesPage() {
       return;
     }
     const checkout = (json as { checkoutHref?: string }).checkoutHref || '';
-    setMsg(`Quote created${checkout ? ` — ${checkout}` : ''}`);
+    const mailed = (json as { mailed?: boolean }).mailed;
+    setMsg(
+      `Quote ${form.send ? 'sent' : 'saved as draft'}${checkout ? ` — ${checkout}` : ''}${
+        form.send ? (mailed ? ' · email sent' : ' · email not sent (SMTP unset or no customer email)') : ''
+      }`
+    );
     await load();
   }
 
@@ -93,18 +113,29 @@ export default function AdminQuotesPage() {
     await load();
   }
 
+  async function copyCheckout(q: Quote) {
+    const href = `${window.location.origin}${checkoutHref(q)}`;
+    try {
+      await navigator.clipboard.writeText(href);
+      setMsg(`Copied ${href}`);
+    } catch {
+      setMsg(href);
+    }
+  }
+
   function inr(paise?: number) {
     return `₹${Math.round(Number(paise || 0) / 100).toLocaleString('en-IN')}`;
   }
 
   return (
-    <div className="p-6 space-y-6 max-w-5xl">
+    <div className="p-6 space-y-6 max-w-6xl">
       <div>
         <h1 className="text-xl font-semibold">Sales quotes</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Lead → quote → checkout. Tax follows the buyer country / tax profile. Missing country
           uses the documented checkout default IN. Non-India buyers are quoted export 0% GST.
           Settlement stays INR. Customer pays via the checkout link (registry plan IDs only).
+          Converted is set from a paid checkout, not by a staff click.
         </p>
       </div>
 
@@ -123,9 +154,11 @@ export default function AdminQuotesPage() {
           className="rounded-md border border-border bg-background px-3 py-2 text-sm"
         >
           <option value="all">All statuses</option>
+          <option value="draft">draft</option>
           <option value="sent">sent</option>
           <option value="accepted">accepted</option>
           <option value="declined">declined</option>
+          <option value="expired">expired</option>
           <option value="converted">converted</option>
         </select>
       </div>
@@ -159,12 +192,19 @@ export default function AdminQuotesPage() {
             </select>
           </label>
           <label className="text-xs space-y-1">
-            <span>Lead ID (optional)</span>
-            <input
+            <span>Lead (optional)</span>
+            <select
               className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
               value={form.leadId}
               onChange={(e) => setForm((f) => ({ ...f, leadId: e.target.value }))}
-            />
+            >
+              <option value="">No lead</option>
+              {leads.map((lead) => (
+                <option key={lead.id} value={lead.id}>
+                  {lead.name || lead.company || lead.email || lead.id}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="text-xs space-y-1">
             <span>Customer (optional)</span>
@@ -208,13 +248,21 @@ export default function AdminQuotesPage() {
             />
           </label>
         </div>
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={form.send}
+            onChange={(e) => setForm((f) => ({ ...f, send: e.target.checked }))}
+          />
+          Mark sent and email the customer when SMTP is configured
+        </label>
         <button
           type="button"
           disabled={busy}
           onClick={() => void createQuote()}
           className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium disabled:opacity-50"
         >
-          Create &amp; mark sent
+          {form.send ? 'Create and mark sent' : 'Save draft'}
         </button>
       </div>
 
@@ -224,6 +272,8 @@ export default function AdminQuotesPage() {
             <tr>
               <th className="p-3">Quote</th>
               <th className="p-3">Plan</th>
+              <th className="p-3">Customer</th>
+              <th className="p-3">Valid until</th>
               <th className="p-3">Tax</th>
               <th className="p-3">Total</th>
               <th className="p-3">Status</th>
@@ -235,6 +285,8 @@ export default function AdminQuotesPage() {
               <tr key={q.id} className="border-t border-border">
                 <td className="p-3 font-mono text-xs">{q.quote_number}</td>
                 <td className="p-3">{q.plan_id}</td>
+                <td className="p-3 font-mono text-xs">{q.user_id ? q.user_id.slice(0, 8) : q.lead_id ? `lead ${String(q.lead_id).slice(0, 8)}` : '—'}</td>
+                <td className="p-3 text-xs">{q.valid_until ? new Date(q.valid_until).toLocaleDateString('en-IN') : '—'}</td>
                 <td className="p-3">
                   {inr(q.tax_paise)}
                   {q.tax_profile ? ` · ${q.tax_profile}` : ''}
@@ -242,34 +294,33 @@ export default function AdminQuotesPage() {
                 </td>
                 <td className="p-3">{inr(q.total_paise)}</td>
                 <td className="p-3">{q.status}</td>
-                <td className="p-3 space-x-2">
-                  <button
-                    type="button"
-                    className="text-xs text-signal underline"
-                    onClick={() => void setStatus(q.id, 'accepted')}
-                  >
+                <td className="p-3 space-x-2 whitespace-nowrap">
+                  <button type="button" className="text-xs text-signal underline" onClick={() => void copyCheckout(q)}>
+                    Copy checkout
+                  </button>
+                  {q.status === 'draft' ? (
+                    <button type="button" className="text-xs text-signal underline" onClick={() => void setStatus(q.id, 'sent')}>
+                      Mark sent
+                    </button>
+                  ) : null}
+                  <button type="button" className="text-xs text-signal underline" onClick={() => void setStatus(q.id, 'accepted')}>
                     Accept
                   </button>
-                  <button
-                    type="button"
-                    className="text-xs text-signal underline"
-                    onClick={() => void setStatus(q.id, 'declined')}
-                  >
+                  <button type="button" className="text-xs text-signal underline" onClick={() => void setStatus(q.id, 'declined')}>
                     Decline
                   </button>
-                  <button
-                    type="button"
-                    className="text-xs text-signal underline"
-                    onClick={() => void setStatus(q.id, 'converted')}
-                  >
-                    Converted
+                  <button type="button" className="text-xs text-signal underline" onClick={() => void setStatus(q.id, 'expired')}>
+                    Expire
                   </button>
+                  {q.checkout_order_id ? (
+                    <span className="text-[11px] text-muted-foreground">order {String(q.checkout_order_id).slice(0, 8)}</span>
+                  ) : null}
                 </td>
               </tr>
             ))}
             {!visible.length ? (
               <tr>
-                <td className="p-4 text-muted-foreground" colSpan={6}>
+                <td className="p-4 text-muted-foreground" colSpan={8}>
                   {quotes.length ? 'No quotes match this filter.' : 'No quotes yet.'}
                 </td>
               </tr>

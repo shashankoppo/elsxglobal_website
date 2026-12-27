@@ -64,7 +64,7 @@ function OrgPanel({ onDone }: { onDone: (msg: string) => void }) {
       </form>
       <div className="sm:col-span-2 space-y-1">
         {orgs.map((o) => (
-          <p key={o.id} className="text-xs font-mono">{o.name} · {o.slug} · {o.id}</p>
+          <p key={o.id} className="text-xs">{o.name} · {o.slug}</p>
         ))}
         {orgs.length === 0 && <p className="text-sm text-muted-foreground">No organizations yet.</p>}
       </div>
@@ -121,7 +121,11 @@ export default function AdminIamPage() {
       <form onSubmit={bind} className="grid gap-2 sm:grid-cols-2 rounded border border-border p-4">
         <h2 className="sm:col-span-2 text-sm font-semibold">Entity binding</h2>
         <AdminUserPicker value={form.user_id} onChange={(id) => setForm({ ...form, user_id: id })} placeholder="User email or UUID" />
-        <input required placeholder="Entity id" value={form.entity_id} onChange={(e) => setForm({ ...form, entity_id: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm" />
+        {form.entity_type === 'customer' ? (
+          <AdminUserPicker value={form.entity_id} onChange={(id) => setForm({ ...form, entity_id: id })} placeholder="Customer email or UUID" />
+        ) : (
+          <input required placeholder="Entity id" value={form.entity_id} onChange={(e) => setForm({ ...form, entity_id: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm" />
+        )}
         <select value={form.entity_type} onChange={(e) => setForm({ ...form, entity_type: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm">
           <option value="customer">customer</option>
           <option value="partner">partner</option>

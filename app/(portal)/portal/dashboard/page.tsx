@@ -108,7 +108,11 @@ export default function PortalDashboardPage() {
           Array.isArray(purchases.invoices)
             ? Promise.resolve({ data: purchases.invoices })
             : supabase.from('hosting_invoices').select('*').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(5),
-          supabase.from('support_tickets').select('id, title, subject, message, description, status, priority, created_at, csat_score').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(5),
+          fetch('/api/portal/support').then(async (res) => {
+            const json = res.ok ? await res.json().catch(() => ({})) : {};
+            const tickets = Array.isArray(json.data?.tickets) ? json.data.tickets : Array.isArray(json.tickets) ? json.tickets : [];
+            return { data: tickets.slice(0, 5) };
+          }),
         ]);
         const openOrders = Array.isArray(purchases.orders) ? purchases.orders : [];
         const serviceOrderIds = new Set((s.data || []).map((row: { order_id?: string }) => row.order_id).filter(Boolean));

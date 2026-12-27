@@ -154,12 +154,12 @@ export function ActionConfirmationModal({
                   maxLength={16}
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value)}
-                  placeholder="e.g. 123456 or 2FA-VERIFIED-2026"
+                  placeholder="6-digit authenticator code"
                   className="w-full px-4 py-3 rounded-xl bg-ink border border-hairline text-base text-text-primary-v4 font-mono tracking-widest text-center focus:border-amber-400 outline-none"
                   autoFocus
                 />
                 <span className="text-[10px] text-text-muted-v4 block text-center">
-                  Demo hint: enter &quot;123456&quot; or &quot;2FA-VERIFIED-2026&quot;
+                  Enter the current authenticator code. Demo bypass codes are not accepted.
                 </span>
               </div>
             </div>

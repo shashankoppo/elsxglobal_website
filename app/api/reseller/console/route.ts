@@ -124,7 +124,23 @@ export async function GET(request: Request) {
     }
 
     const snap = await getConsoleSnapshot(ctx.admin, ctx.reseller);
-    return NextResponse.json(snap);
+    const { getCollaborationSettings } = await import('@/lib/partners/collaborationSettings');
+    const { resellerPanelTier } = await import('@/lib/licensing/tiers');
+    const { getLicenseForHolder } = await import('@/lib/licensing/store');
+    const collab = await getCollaborationSettings(ctx.admin, ctx.reseller.user_id, 'reseller');
+    const loaded = await getLicenseForHolder(ctx.admin, {
+      productId: 'reseller_panel',
+      holderType: 'reseller',
+      holderId: ctx.reseller.id,
+    }).catch(() => ({ license: null as { tier?: string } | null }));
+    const keysAllowed =
+      collab.allow_api_keys !== false &&
+      (!loaded.license || resellerPanelTier(String(loaded.license.tier || 'starter')).features.api_keys !== false);
+    return NextResponse.json({
+      ...snap,
+      apiKeys: keysAllowed ? snap.apiKeys : [],
+      keysAllowed,
+    });
   } catch (e) {
     return domainErrorResponse(e);
   }

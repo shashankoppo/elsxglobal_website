@@ -590,7 +590,8 @@ export async function fulfillOrder(
 
     let invoiceId: string | undefined = existingInvoice?.id;
     if (!existingInvoice) {
-      const invoiceNumber = 'INV-' + Date.now().toString().slice(-8);
+      const { allocateInvoiceNumber } = await import('@/lib/billing/invoiceSeries');
+      const invoiceNumber = await allocateInvoiceNumber(supabaseAdmin, 'INV');
       const invoicePayload = {
         user_id: order.user_id,
         order_id: orderId,

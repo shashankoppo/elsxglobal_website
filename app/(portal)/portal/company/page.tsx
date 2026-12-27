@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react';
 
-type Seat = { id: string; user_id: string; email?: string | null; role: string; created_at: string };
+type Seat = { id: string; user_id: string; email?: string | null; role: string; status?: string; created_at: string };
+type PendingInvite = { id: string; owner_id: string; owner_email?: string | null; role: string; status?: string };
 
 const ROLES = ['viewer', 'billing', 'operator'] as const;
 
 export default function CompanySeatsPage() {
   const [seats, setSeats] = useState<Seat[]>([]);
+  const [pendingInvites, setPendingInvites] = useState<PendingInvite[]>([]);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<(typeof ROLES)[number]>('viewer');
   const [msg, setMsg] = useState('');
@@ -21,6 +23,7 @@ export default function CompanySeatsPage() {
       return;
     }
     setSeats(json.seats || []);
+    setPendingInvites(json.pendingInvites || []);
   }
 
   useEffect(() => {
@@ -68,9 +71,56 @@ export default function CompanySeatsPage() {
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-semibold">Company seats</h1>
       <p className="text-sm text-muted-foreground">
-        Add a person who already has a portal login. Viewers read services. Billing seats read invoices.
-        Operators can run delivered servers. Seats do not create a second invoice.
+        Invite a person who already has a portal login. Access starts after they accept.
+        Viewers read services. Billing seats read invoices. Operators can run delivered servers.
+        Seats do not create a second invoice.
       </p>
+      {pendingInvites.length ? (
+        <div className="rounded border border-border p-3 space-y-2">
+          <p className="text-sm font-medium">Invites waiting for you</p>
+          {pendingInvites.map((invite) => (
+            <div key={invite.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>
+                {invite.owner_email || 'Account owner'} · {invite.role}
+              </span>
+              <span className="flex gap-2">
+                <button
+                  type="button"
+                  className="text-xs underline"
+                  onClick={async () => {
+                    const res = await fetch('/api/portal/company', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ id: invite.id, decision: 'accept' }),
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    setMsg(json.error || (res.ok ? 'Seat accepted.' : 'Could not accept the invite'));
+                    if (res.ok) await load();
+                  }}
+                >
+                  Accept
+                </button>
+                <button
+                  type="button"
+                  className="text-xs text-red-500"
+                  onClick={async () => {
+                    const res = await fetch('/api/portal/company', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ id: invite.id, decision: 'decline' }),
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    setMsg(json.error || (res.ok ? 'Invite declined.' : 'Could not decline the invite'));
+                    if (res.ok) await load();
+                  }}
+                >
+                  Decline
+                </button>
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
       <form onSubmit={addSeat} className="flex flex-wrap gap-2">
         <input
           required
@@ -92,7 +142,7 @@ export default function CompanySeatsPage() {
           ))}
         </select>
         <button className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black" type="submit">
-          Add seat
+          Invite seat
         </button>
       </form>
       {msg && <p className="text-sm">{msg}</p>}
@@ -103,6 +153,8 @@ export default function CompanySeatsPage() {
               <p className="text-sm">{seat.email || 'Portal user'}</p>
               <p className="font-mono text-[11px] text-muted-foreground">{seat.user_id}</p>
               <p className="text-[11px] text-muted-foreground">
+                {seat.status === 'pending' ? 'Waiting for accept' : seat.status === 'declined' ? 'Declined' : 'Active'}
+                {' · '}
                 Added {seat.created_at ? new Date(seat.created_at).toLocaleString('en-IN') : 'recently'}
               </p>
             </div>

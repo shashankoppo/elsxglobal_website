@@ -1,6 +1,7 @@
 import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { ok, err } from '@/lib/core/api-response'
 import { isTicketId } from '@/lib/support/tickets'
+import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,11 +17,12 @@ async function loadOwnTicket(
   auth: { supabase: { from: (t: string) => any /* PostgREST builder — TODO: generate types */ }; userId: string },
   id: string,
 ) {
+  const ownerIds = await listAccessibleOwnerIds(auth.supabase, auth.userId)
   const { data } = await auth.supabase
     .from('support_tickets')
     .select('id, user_id, status')
     .eq('id', id)
-    .eq('user_id', auth.userId)
+    .in('user_id', ownerIds)
     .maybeSingle()
   return data
 }

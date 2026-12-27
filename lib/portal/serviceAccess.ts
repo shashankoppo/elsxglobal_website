@@ -51,12 +51,25 @@ export async function listCompanySeatGrants(
   supabase: AccessClient,
   callerId: string
 ): Promise<Array<{ ownerId: string; role: CustomerAccessRole }>> {
-  const { data } = await supabase
+  const withStatus = await supabase
     .from('iam_bindings')
-    .select('entity_id, role')
+    .select('entity_id, role, status')
     .eq('user_id', callerId)
     .eq('entity_type', 'customer');
-  return (Array.isArray(data) ? data : [])
+  const rows = withStatus.error
+    ? (
+        await supabase
+          .from('iam_bindings')
+          .select('entity_id, role')
+          .eq('user_id', callerId)
+          .eq('entity_type', 'customer')
+      ).data
+    : withStatus.data;
+  return (Array.isArray(rows) ? rows : [])
+    .filter((row) => {
+      const status = String(row.status || 'active').toLowerCase();
+      return status === 'active';
+    })
     .map((row) => {
       const role = asRole(row.role);
       const ownerId = String(row.entity_id || '');

@@ -23,7 +23,7 @@ export default function AdminRetainersPage() {
 
   async function load() {
     if (!userId.trim()) {
-      setMsg('Choose a customer or enter a user UUID');
+      setMsg('Choose a customer first');
       return;
     }
     setBusy(true);
@@ -136,20 +136,31 @@ export default function AdminRetainersPage() {
         <h2 className="text-sm font-semibold">Burn hours</h2>
         <div className="grid sm:grid-cols-2 gap-3">
           <label className="text-xs space-y-1">
-            <span>Ledger ID (or leave empty + planId)</span>
-            <input
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono"
+            <span>Ledger</span>
+            <select
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
               value={burn.ledgerId}
               onChange={(e) => setBurn((b) => ({ ...b, ledgerId: e.target.value }))}
-            />
+            >
+              <option value="">Open a new ledger from the plan</option>
+              {ledgers.map((ledger) => (
+                <option key={ledger.id} value={ledger.id}>
+                  {ledger.plan_id || ledger.id.slice(0, 8)} · {Number(ledger.hours_used || 0)}/{Number(ledger.hours_included || 0)}h
+                </option>
+              ))}
+            </select>
           </label>
           <label className="text-xs space-y-1">
-            <span>Plan ID (if opening ledger)</span>
-            <input
+            <span>Plan (if opening ledger)</span>
+            <select
               className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
               value={burn.planId}
               onChange={(e) => setBurn((b) => ({ ...b, planId: e.target.value }))}
-            />
+            >
+              <option value="retainer-support-starter">retainer-support-starter</option>
+              <option value="retainer-support-pro">retainer-support-pro</option>
+              <option value="retainer-devops">retainer-devops</option>
+            </select>
           </label>
           <label className="text-xs space-y-1">
             <span>Hours</span>

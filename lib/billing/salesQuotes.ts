@@ -179,6 +179,16 @@ export async function updateSalesQuoteStatus(
   status: QuoteStatus,
   extras?: { checkoutOrderId?: string }
 ) {
+  if (status === 'converted' && !extras?.checkoutOrderId) {
+    const { data: existing } = await admin
+      .from('sales_quotes')
+      .select('id, checkout_order_id, status')
+      .eq('id', quoteId)
+      .maybeSingle();
+    if (!existing?.checkout_order_id) {
+      throw new Error('Converted requires a paid checkout order');
+    }
+  }
   const payload: Record<string, unknown> = {
     status,
     updated_at: new Date().toISOString(),

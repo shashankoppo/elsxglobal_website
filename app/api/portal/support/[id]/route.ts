@@ -9,6 +9,9 @@ import {
   toCustomerTicket,
   type SupportTicketRow,
 } from '@/lib/support/tickets'
+import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess'
+
+const CUSTOMER_REPLY_SELECT = 'id, ticket_id, user_id, message, sender_type, is_staff, created_at'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,11 +19,12 @@ async function loadOwnTicket(
   auth: { supabase: { from: (t: string) => any /* PostgREST builder — TODO: generate types */ }; userId: string },
   id: string
 ) {
+  const ownerIds = await listAccessibleOwnerIds(auth.supabase, auth.userId)
   const { data, error } = await auth.supabase
     .from('support_tickets')
     .select(CUSTOMER_TICKET_SELECT)
     .eq('id', id)
-    .eq('user_id', auth.userId)
+    .in('user_id', ownerIds)
     .maybeSingle()
   if (error || !data) return null
   return toCustomerTicket(data as SupportTicketRow)
@@ -38,7 +42,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
 
   const { data: replies, error } = await auth.supabase
     .from('ticket_replies')
-    .select('*')
+    .select(CUSTOMER_REPLY_SELECT)
     .eq('ticket_id', id)
     .order('created_at', { ascending: true })
 

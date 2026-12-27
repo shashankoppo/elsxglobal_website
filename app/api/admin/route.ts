@@ -640,6 +640,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, macro });
     }
 
+    if (action === 'get-invoice-series') {
+      const { readInvoiceSeries } = await import('@/lib/billing/invoiceSeries');
+      const series = await readInvoiceSeries(supabaseAdmin);
+      return NextResponse.json({ ok: true, series });
+    }
+
+    if (action === 'save-invoice-series') {
+      const { saveInvoiceSeries } = await import('@/lib/billing/invoiceSeries');
+      try {
+        const series = await saveInvoiceSeries(supabaseAdmin, {
+          prefix: payload.prefix || payload.seriesPrefix,
+          nextSeq: payload.nextSeq || payload.next_seq,
+        });
+        await logActivity('invoice_series_saved', `Series ${series.prefix} next ${series.next_seq}`, series);
+        return NextResponse.json({ ok: true, series });
+      } catch (seriesErr) {
+        const message = seriesErr instanceof Error ? seriesErr.message : 'Invoice series could not be saved';
+        return NextResponse.json({ error: message }, { status: 400 });
+      }
+    }
+
     if (action === 'get-invoices') {
       const invoices = await resilientList(supabaseAdmin, 'hosting_invoices', 'created_at', false, 500);
       const orderIds = [...new Set((invoices || []).map((row: { order_id?: string }) => row.order_id).filter(Boolean))];
@@ -1615,10 +1636,39 @@ export async function POST(request: Request) {
       await logActivity('sales_quote_created', `Quote ${quote.quote_number} for ${planId}`, {
         quoteId: quote.id,
       });
+      const checkoutHref = quoteCheckoutHref(quote);
+      let mailed = false;
+      if (payload.send && quote.user_id) {
+        try {
+          const { withPgClient } = await import('@/lib/db/pgFallback');
+          const email = await withPgClient(async (client) => {
+            const res = await client.query(
+              `SELECT email FROM auth.users WHERE id = $1::uuid LIMIT 1`,
+              [quote.user_id]
+            );
+            return res.rows?.[0]?.email as string | undefined;
+          }).catch(() => undefined);
+          if (email) {
+            const { deliverMail } = await import('@/lib/mail/transport');
+            const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
+            const href = `${site.replace(/\/$/, '')}${checkoutHref}`;
+            const sent = await deliverMail({
+              to: email,
+              subject: `VaultHost quote ${quote.quote_number}`,
+              text: `Your quote ${quote.quote_number} is ready. Checkout: ${href}`,
+              html: `<p>Your quote ${quote.quote_number} is ready.</p><p><a href="${href}">Open checkout</a></p>`,
+            });
+            mailed = sent.ok;
+          }
+        } catch {
+          mailed = false;
+        }
+      }
       return NextResponse.json({
         ok: true,
         quote,
-        checkoutHref: quoteCheckoutHref(quote),
+        checkoutHref,
+        mailed,
       });
     }
 
@@ -1919,13 +1969,18 @@ export async function POST(request: Request) {
       if (!quoteId || !status) {
         return NextResponse.json({ error: 'quoteId and status required' }, { status: 400 });
       }
-      const quote = await updateSalesQuoteStatus(supabaseAdmin, quoteId, status as never, {
-        checkoutOrderId: payload.checkoutOrderId || payload.checkout_order_id,
-      });
-      await logActivity('sales_quote_updated', `Quote ${quote.quote_number} → ${status}`, {
-        quoteId,
-      });
-      return NextResponse.json({ ok: true, quote });
+      try {
+        const quote = await updateSalesQuoteStatus(supabaseAdmin, quoteId, status as never, {
+          checkoutOrderId: payload.checkoutOrderId || payload.checkout_order_id,
+        });
+        await logActivity('sales_quote_updated', `Quote ${quote.quote_number} → ${status}`, {
+          quoteId,
+        });
+        return NextResponse.json({ ok: true, quote });
+      } catch (quoteErr) {
+        const message = quoteErr instanceof Error ? quoteErr.message : 'Quote update failed';
+        return NextResponse.json({ error: message }, { status: 400 });
+      }
     }
 
     if (action === 'burn-retainer-hours') {

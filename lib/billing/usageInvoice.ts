@@ -8,7 +8,6 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import crypto from 'crypto';
 import {
   CHECKOUT_DEFAULT_COUNTRY,
   presentCheckoutTax,
@@ -209,7 +208,8 @@ export async function invoiceUnbilledUsage(
     const amountInr = Math.round((amountPaise / 100) * 100) / 100;
     const buyer = await loadUsageInvoiceBuyerTax(admin, userId);
     const quote = quoteUsageInvoiceTax(amountInr, buyer);
-    const invoiceNumber = `VH-USAGE-${new Date().toISOString().slice(0, 7).replace('-', '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const { allocateInvoiceNumber } = await import('@/lib/billing/invoiceSeries');
+    const invoiceNumber = await allocateInvoiceNumber(admin, 'VH-USAGE');
 
     const productSummary = Array.from(new Set(userRows.map((r) => r.product_type))).join(', ');
     const { data: inv, error: invErr } = await admin

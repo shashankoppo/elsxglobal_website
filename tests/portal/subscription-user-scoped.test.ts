@@ -191,7 +191,7 @@ describe('subscription route isolation', () => {
     expect(src).not.toMatch(/SERVICE_ROLE/);
     expect(src).not.toMatch(/user_metadata/);
     expect(src).toMatch(/in\('user_id', ownerIds\)/);
-    expect(src).toMatch(/eq\('user_id', data\.user\.id\)/);
+    expect(src).toMatch(/listBillingOwnerIds/);
     expect(src).toMatch(/SUBSCRIPTION_SELECT/);
     expect(src).not.toMatch(/select\('\*'\)/);
     const helper = fs.readFileSync(path.join(ROOT, 'lib/billing/subscriptionLifecycle.ts'), 'utf8');
@@ -364,9 +364,13 @@ describe('POST /api/portal/subscription', () => {
     );
     expect(eqCalls.some((call) => call.col === 'user_id' && call.val === OWNER_ID)).toBe(false);
     expect(
-      eqCalls.some(
+      inCalls.some(
         (call) =>
-          call.table === 'hosting_subscriptions' && call.col === 'user_id' && call.val === OTHER_ID,
+          call.table === 'hosting_subscriptions' &&
+          call.col === 'user_id' &&
+          Array.isArray(call.val) &&
+          call.val.map(String).includes(OTHER_ID) &&
+          !call.val.map(String).includes(OWNER_ID),
       ),
     ).toBe(true);
   });

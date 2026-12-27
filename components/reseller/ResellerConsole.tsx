@@ -1159,6 +1159,9 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
 
       {tab === 'keys' && (
         <section className="space-y-4">
+          {(snap as Snap & { keysAllowed?: boolean }).keysAllowed === false ? (
+            <p className="text-sm text-muted-foreground">API keys are not included on this panel license.</p>
+          ) : (
           <form
             className="grid gap-2 sm:grid-cols-2 max-w-xl"
             onSubmit={async (e) => {
@@ -1217,6 +1220,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               Mint key
             </button>
           </form>
+          )}
           <ul className="text-sm space-y-2">
             {(snap.apiKeys || []).map((k) => (
               <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2">

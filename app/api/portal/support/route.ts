@@ -2,6 +2,7 @@ import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { emitMailEvent } from '@/lib/mail'
 import { ok, err } from '@/lib/core/api-response'
 import { CUSTOMER_TICKET_SELECT, insertSupportTicket, toCustomerTicket, type SupportTicketRow } from '@/lib/support/tickets'
+import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,10 +10,11 @@ export async function GET() {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
 
+  const ownerIds = await listAccessibleOwnerIds(auth.supabase, auth.userId)
   const { data, error } = await auth.supabase
     .from('support_tickets')
     .select(CUSTOMER_TICKET_SELECT)
-    .eq('user_id', auth.userId)
+    .in('user_id', ownerIds)
     .order('created_at', { ascending: false })
     .limit(200)
 

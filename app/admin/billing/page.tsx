@@ -157,6 +157,7 @@ export default function AdminBillingPage() {
   const [taxStateFilter, setTaxStateFilter] = useState('all');
   const [invoiceSeriesPrefix, setInvoiceSeriesPrefix] = useState('VH');
   const [nextInvoiceNum, setNextInvoiceNum] = useState(1);
+  const [invoiceSeriesFy, setInvoiceSeriesFy] = useState('2026-27');
 
   useEffect(() => {
     try {
@@ -336,6 +337,14 @@ export default function AdminBillingPage() {
 
   useEffect(() => {
     refreshBillingData();
+    void adminFetch('get-invoice-series', {}).then(async (res) => {
+      const json = await res.json().catch(() => ({}));
+      const series = (json as { series?: { prefix?: string; fy?: string; next_seq?: number } }).series;
+      if (!res.ok || !series) return;
+      if (series.prefix) setInvoiceSeriesPrefix(series.prefix);
+      if (series.fy) setInvoiceSeriesFy(series.fy);
+      if (series.next_seq) setNextInvoiceNum(series.next_seq);
+    });
   }, []);
 
   // --- OVERVIEW AGGREGATES ---
@@ -1470,7 +1479,7 @@ export default function AdminBillingPage() {
                 </p>
               </div>
               <span className="text-xs font-mono text-signal bg-signal/10 px-2.5 py-1 rounded border border-signal/20">
-                Preview: {invoiceSeriesPrefix}/2026-27/{String(nextInvoiceNum).padStart(4, '0')}
+                Preview: {invoiceSeriesPrefix}/{invoiceSeriesFy}/{String(nextInvoiceNum).padStart(4, '0')}
               </span>
             </div>
 
@@ -1496,14 +1505,26 @@ export default function AdminBillingPage() {
               <div className="flex items-end">
                 <button
                   type="button"
-                  onClick={() =>
-                    showToast(
-                      'Invoice series is preview-only here. Numbering comes from hosting_invoices at issue time — not a local save.'
-                    )
-                  }
-                  className="w-full py-1.5 px-3 rounded bg-ink-surface border border-hairline text-xs font-medium text-text-muted-v4"
+                  onClick={() => {
+                    void adminFetch('save-invoice-series', {
+                      prefix: invoiceSeriesPrefix,
+                      nextSeq: nextInvoiceNum,
+                    }).then(async (res) => {
+                      const json = await res.json().catch(() => ({}));
+                      if (!res.ok) {
+                        showToast((json as { error?: string }).error || 'Invoice series could not be saved');
+                        return;
+                      }
+                      const series = (json as { series?: { prefix?: string; fy?: string; next_seq?: number } }).series;
+                      if (series?.prefix) setInvoiceSeriesPrefix(series.prefix);
+                      if (series?.fy) setInvoiceSeriesFy(series.fy);
+                      if (series?.next_seq) setNextInvoiceNum(series.next_seq);
+                      showToast('Invoice series saved. New invoices use this prefix and sequence.');
+                    });
+                  }}
+                  className="w-full py-1.5 px-3 rounded bg-ink-surface border border-hairline text-xs font-medium text-text-primary-v4"
                 >
-                  Preview only (not persisted)
+                  Save series
                 </button>
               </div>
             </div>

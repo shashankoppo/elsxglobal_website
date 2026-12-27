@@ -24,16 +24,12 @@ export default function InvoicePage() {
         return;
       }
 
-      const { data, error } = await supabase
-        .from('hosting_invoices')
-        .select('*, hosting_orders(*)')
-        .eq('id', params.id as string)
-        .single();
-
-      if (error || !data) {
+      const res = await fetch(`/api/portal/invoices/${encodeURIComponent(String(params.id || ''))}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.invoice) {
         setInvoice(null);
       } else {
-        setInvoice(data);
+        setInvoice(json.invoice);
       }
       setLoading(false);
     };

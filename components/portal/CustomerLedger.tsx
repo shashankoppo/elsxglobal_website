@@ -96,7 +96,12 @@ export function CustomerLedger() {
         Array.isArray(purchases.invoices)
           ? Promise.resolve({ data: purchases.invoices, error: null })
           : supabase.from('hosting_invoices').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
-        supabase.from('usage_records').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(20),
+        fetch('/api/portal/usage/explorer?days=30').then(async (res) => {
+          const json = res.ok ? await res.json().catch(() => ({})) : {};
+          const payload = json.data || json;
+          const records = Array.isArray(payload.records) ? payload.records : [];
+          return { data: records.slice(0, 20), error: res.ok ? null : { message: 'usage' } };
+        }),
         supabase.from('credit_balances').select('balance_paise, lifetime_credited_paise').eq('user_id', user.id).maybeSingle(),
         fetch('/api/portal/credit-notes'),
       ]);

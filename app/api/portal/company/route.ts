@@ -4,7 +4,7 @@ import { createUserScopedClient } from '@/lib/supabase/server';
 export const dynamic = 'force-dynamic';
 
 const ROLES = ['operator', 'billing', 'viewer'] as const;
-const SEAT_SELECT = 'id, user_id, role, created_at';
+const SEAT_SELECT = 'id, user_id, role, status, created_at';
 
 /**
  * Company seats are customer IAM on the signed-in account (entity_id = caller).
@@ -25,6 +25,7 @@ function publicSeat(row: SeatRow, email?: string | null) {
     user_id: row.user_id,
     email: email || null,
     role: row.role,
+    status: row.status || 'active',
     created_at: row.created_at ?? null,
   };
 }
@@ -67,20 +68,48 @@ export async function GET() {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
 
-  const { data: seats, error } = await auth.session
+  const listed = await auth.session
     .from('iam_bindings')
     .select(SEAT_SELECT)
     .eq('entity_type', 'customer')
     .eq('entity_id', auth.userId)
     .order('created_at', { ascending: false });
-  if (error) {
+  const seats = listed.error
+    ? (
+        await auth.session
+          .from('iam_bindings')
+          .select('id, user_id, role, created_at')
+          .eq('entity_type', 'customer')
+          .eq('entity_id', auth.userId)
+          .order('created_at', { ascending: false })
+      ).data
+    : listed.data;
+  if (listed.error && !seats) {
     return NextResponse.json({ error: 'Unable to load company seats' }, { status: 500 });
   }
 
-  const emails = await emailsForUserIds((seats || []).map((row: SeatRow) => String(row.user_id || '')));
+  const pendingListed = await auth.session
+    .from('iam_bindings')
+    .select(SEAT_SELECT)
+    .eq('entity_type', 'customer')
+    .eq('user_id', auth.userId)
+    .eq('status', 'pending');
+  const pendingInvites = pendingListed.error ? [] : pendingListed.data || [];
+
+  const emails = await emailsForUserIds([
+    ...(seats || []).map((row: SeatRow) => String(row.user_id || '')),
+    ...pendingInvites.map((row: SeatRow) => String(row.entity_id || '')),
+  ]);
   return NextResponse.json({
     accountId: auth.userId,
     seats: (seats || []).map((row: SeatRow) => publicSeat(row, emails[String(row.user_id || '')])),
+    pendingInvites: pendingInvites.map((row: SeatRow) => ({
+      id: row.id,
+      owner_id: row.entity_id,
+      owner_email: emails[String(row.entity_id || '')] || null,
+      role: row.role,
+      status: row.status || 'pending',
+    })),
   });
 }
 
@@ -120,14 +149,54 @@ export async function POST(request: Request) {
       entity_id: auth.userId,
       role,
       granted_by: auth.userId,
+      status: 'pending',
     },
     { onConflict: 'user_id,entity_type,entity_id,role' }
   );
-  if (insertError) return NextResponse.json({ error: 'The seat could not be saved' }, { status: 503 });
+  if (insertError) {
+    const retry = await auth.session.from('iam_bindings').upsert(
+      {
+        user_id: memberId,
+        entity_type: 'customer',
+        entity_id: auth.userId,
+        role,
+        granted_by: auth.userId,
+      },
+      { onConflict: 'user_id,entity_type,entity_id,role' }
+    );
+    if (retry.error) return NextResponse.json({ error: 'The seat could not be saved' }, { status: 503 });
+  }
   return NextResponse.json({
     ok: true,
-    message: 'Seat saved. It lets that login read or operate this account. It does not create a separate bill.',
+    message: 'Invite sent. Access starts after that login accepts the seat. It does not create a separate bill.',
   });
+}
+
+export async function PATCH(request: Request) {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
+  const body = await request.json().catch(() => ({}));
+  const seatId = String(body.id || body.seat_id || '').trim();
+  const decision = String(body.decision || body.status || '').trim().toLowerCase();
+  if (!seatId) return NextResponse.json({ error: 'Seat id is required' }, { status: 400 });
+  if (decision !== 'accept' && decision !== 'decline' && decision !== 'active' && decision !== 'declined') {
+    return NextResponse.json({ error: 'Choose accept or decline' }, { status: 400 });
+  }
+  const status = decision === 'accept' || decision === 'active' ? 'active' : 'declined';
+
+  const { data: seat, error } = await auth.session
+    .from('iam_bindings')
+    .update({ status })
+    .eq('id', seatId)
+    .eq('entity_type', 'customer')
+    .eq('user_id', auth.userId)
+    .eq('status', 'pending')
+    .select(SEAT_SELECT)
+    .maybeSingle();
+  if (error) return NextResponse.json({ error: 'The invite could not be updated' }, { status: 503 });
+  if (!seat) return NextResponse.json({ error: 'Pending invite not found' }, { status: 404 });
+  return NextResponse.json({ ok: true, seat: publicSeat(seat as SeatRow) });
 }
 
 export async function PUT(request: Request) {

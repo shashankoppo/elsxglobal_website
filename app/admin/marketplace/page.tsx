@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
+import { getActivePlans } from '@/lib/platform/plan-registry';
 
 type Listing = {
   id?: string;
@@ -107,12 +108,17 @@ export default function AdminMarketplacePage() {
       <div className="rounded-xl border border-border p-4 space-y-3">
         <h2 className="font-medium">Private offer</h2>
         <div className="grid sm:grid-cols-2 gap-2">
-          <input
+          <select
             className="rounded border px-2 py-1.5 text-sm bg-background"
             value={form.planId}
             onChange={(e) => setForm({ ...form, planId: e.target.value })}
-            placeholder="plan_id"
-          />
+          >
+            {getActivePlans().map((plan) => (
+              <option key={plan.id} value={plan.id}>
+                {plan.name} ({plan.id})
+              </option>
+            ))}
+          </select>
           <input
             className="rounded border px-2 py-1.5 text-sm bg-background"
             value={form.amountInr}

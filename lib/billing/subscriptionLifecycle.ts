@@ -30,6 +30,7 @@ export function readRenewalServiceId(order: { renewal_service_id?: unknown; note
 
 type Admin = {
   from: (table: string) => any;
+  rpc?: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message?: string } | null }>;
 };
 
 export async function resolveTenantOrgId(admin: Admin, userId: string, explicitOrgId?: string | null): Promise<string | null> {
@@ -176,7 +177,8 @@ export async function extendPaidRenewal(
     periodEnd,
   });
 
-  const invoiceNumber = `REN-${Date.now().toString().slice(-8)}`;
+  const { allocateInvoiceNumber } = await import('@/lib/billing/invoiceSeries');
+  const invoiceNumber = await allocateInvoiceNumber(admin as never, 'REN');
   await admin.from('hosting_invoices').insert({
     user_id: service.user_id || input.order.user_id,
     order_id: input.order.id,
@@ -229,10 +231,12 @@ export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ open
       .in('status', ['pending', 'draft', 'unpaid'])
       .limit(1);
     if (open && open.length > 0) continue;
+    const { allocateInvoiceNumber } = await import('@/lib/billing/invoiceSeries');
+    const invoiceNumber = await allocateInvoiceNumber(admin as never, 'REN');
     const { error } = await admin.from('hosting_invoices').insert({
       user_id: sub.user_id,
       subscription_id: sub.id,
-      invoice_number: `REN-${String(sub.id).replace(/-/g, '').slice(0, 8)}-${Date.now().toString().slice(-4)}`,
+      invoice_number: invoiceNumber,
       amount: sub.amount || 0,
       tax_amount: 0,
       total: sub.amount || 0,

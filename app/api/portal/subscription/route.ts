@@ -86,16 +86,24 @@ export async function POST(request: Request) {
   const subscriptionId = String(body.subscriptionId || '');
   if (!subscriptionId) return NextResponse.json({ error: 'subscriptionId required' }, { status: 400 });
 
+  const ownerIds = await listBillingOwnerIds(session, data.user.id);
   const { data: sub } = await session
     .from('hosting_subscriptions')
-    .select('id,auto_renew')
+    .select('id,auto_renew,user_id')
     .eq('id', subscriptionId)
-    .eq('user_id', data.user.id)
+    .in('user_id', ownerIds)
     .maybeSingle();
   if (!sub) return NextResponse.json({ error: 'Subscription not found' }, { status: 404 });
+  if (String(sub.user_id) !== data.user.id) {
+    const grants = await import('@/lib/portal/serviceAccess').then((mod) => mod.listCompanySeatGrants(session, data.user.id));
+    const seat = grants.find((row) => row.ownerId === String(sub.user_id));
+    if (!seat || seat.role !== 'billing') {
+      return NextResponse.json({ error: 'Only the owner or a billing seat can change renewal' }, { status: 403 });
+    }
+  }
 
   try {
-    await setSubscriptionAutoRenew(session, subscriptionId, body.autoRenew !== false, data.user.id);
+    await setSubscriptionAutoRenew(session, subscriptionId, body.autoRenew !== false, String(sub.user_id));
   } catch {
     return NextResponse.json({ error: 'Could not update renewal' }, { status: 400 });
   }

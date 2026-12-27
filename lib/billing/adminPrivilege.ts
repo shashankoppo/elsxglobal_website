@@ -153,6 +153,8 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'reply-ticket': 'admin.tickets.write',
   'update-ticket': 'admin.tickets.write',
   'get-invoices': 'admin.orders.read',
+  'get-invoice-series': 'admin.orders.read',
+  'save-invoice-series': 'admin.invoices.write',
   'invoice-detail': 'admin.orders.read',
   'repair-invoice-tax': 'admin.invoices.write',
   'send-invoice-copy': 'admin.invoices.write',

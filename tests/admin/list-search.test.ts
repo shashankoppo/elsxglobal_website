@@ -40,5 +40,14 @@ describe('admin list search applies before truncated pages', () => {
     const src = read('app/api/admin/route.ts');
     expect(src).toMatch(/Unable to load transactions/);
     expect(src).toMatch(/customer_email/);
+    expect(src).toMatch(/pgRowsOrEmpty\('payment_transactions'/);
+    expect(src).toMatch(/Orders could not be loaded/);
+    expect(src).toMatch(/No customer account exists for that email/);
+  });
+
+  it('loads only the active admin desk instead of every list on each navigation', () => {
+    const src = read('app/admin/layout-client.tsx');
+    expect(src).toMatch(/deskId === 'overview' \|\| deskId === 'admin' \|\| deskId === 'orders'/);
+    expect(src).not.toMatch(/void fetchOrders\(\);\n    void fetchTickets\(\);\n    void fetchInvoices\(\);\n    void fetchUsers\(\);/);
   });
 });

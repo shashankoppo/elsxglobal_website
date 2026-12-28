@@ -7,5 +7,7 @@ describe('schemaHealth', () => {
     expect(CRITICAL_TABLES).toContain('site_settings');
     expect(CRITICAL_TABLES).toContain('hosting_orders');
     expect(CRITICAL_TABLES).toContain('admin_users');
+    expect(CRITICAL_TABLES).toContain('transactions');
+    expect(CRITICAL_TABLES).toContain('payment_transactions');
   });
 });

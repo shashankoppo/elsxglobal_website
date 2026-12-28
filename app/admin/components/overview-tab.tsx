@@ -30,6 +30,7 @@ export interface Stats {
   ordersLastWeek?: number;
   ordersTrend?: number;
   newUsersThisWeek?: number;
+  totalUsers?: number;
   revenueByTier?: Record<string, number>;
 }
 

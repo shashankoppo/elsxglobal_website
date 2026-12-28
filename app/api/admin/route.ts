@@ -82,6 +82,29 @@ function isMissingOnionNoticeColumn(err: unknown): boolean {
   return /last_customer_/i.test(msg) || /column .* does not exist/i.test(msg);
 }
 
+function isMissingColumnError(err: unknown): boolean {
+  const msg = String((err as { message?: string })?.message || err || '');
+  const code = String((err as { code?: string })?.code || '');
+  return (
+    code === 'PGRST204' ||
+    code === '42703' ||
+    /Could not find the '.*' column|column .* does not exist/i.test(msg)
+  );
+}
+
+function isDeskReadError(err: unknown): boolean {
+  return isPostgrestUnavailable(err) || isMissingRelationError(err) || isMissingColumnError(err);
+}
+
+async function pgRowsOrEmpty(table: string, limit: number): Promise<Record<string, unknown>[]> {
+  try {
+    const rows = ((await pgListTable(table, 'created_at', false)) || []) as Record<string, unknown>[];
+    return rows.slice(0, limit);
+  } catch {
+    return [];
+  }
+}
+
 
 async function ensureSettingTable(table: string): Promise<void> {
   if (table === 'payment_settings') {
@@ -395,6 +418,15 @@ export async function POST(request: Request) {
 
       const usersList = authUsersRes.data?.users || [];
       const newUsersThisWeek = usersList.filter(u => new Date(u.created_at) >= sevenDaysAgo).length;
+      let totalUsers = usersList.length;
+      try {
+        totalUsers = await withPgClient(async (client) => {
+          const res = await client.query('SELECT count(*)::int AS c FROM auth.users');
+          return Number(res.rows?.[0]?.c || 0);
+        });
+      } catch {
+        totalUsers = usersList.length;
+      }
 
       const revenueByTier: Record<string, number> = {};
       orders.filter(o => o.status !== 'cancelled' && o.status !== 'refunded').forEach(o => {
@@ -419,6 +451,7 @@ export async function POST(request: Request) {
         ordersLastWeek,
         ordersTrend,
         newUsersThisWeek,
+        totalUsers,
         revenueByTier,
       });
     }
@@ -438,8 +471,13 @@ export async function POST(request: Request) {
         const listed = await db;
         if (listed.error) throw listed.error;
         data = (listed.data || []) as Record<string, unknown>[];
-      } catch {
-        data = (await resilientList(supabaseAdmin, 'hosting_orders', 'created_at', false, 800)) as Record<string, unknown>[];
+      } catch (orderErr) {
+        if (isDeskReadError(orderErr)) healPostgrestSchema().catch(() => {});
+        try {
+          data = (await pgListTable('hosting_orders', 'created_at', false)) as Record<string, unknown>[];
+        } catch {
+          return NextResponse.json({ error: 'Orders could not be loaded.' }, { status: 503 });
+        }
       }
       if (query.q && !isUuidLike(query.q)) {
         data = data.filter((row) => haystackMatch(row, query.q, ['id', 'plan_name', 'user_email', 'customer_email', 'domain', 'status', 'razorpay_order_id', 'user_id']));
@@ -4043,11 +4081,15 @@ export async function POST(request: Request) {
         .select(SERVICES_STAFF_SELECT)
         .order('created_at', { ascending: false });
       if (listed.error) {
-        if (isPostgrestUnavailable(listed.error)) {
+        if (isDeskReadError(listed.error)) {
           healPostgrestSchema().catch(() => {});
-          data = ((await pgListTable('hosting_services', 'created_at', false)) || []).map((row) =>
-            stripServicesSecrets(row as Record<string, unknown>),
-          );
+          try {
+            data = ((await pgListTable('hosting_services', 'created_at', false)) || []).map((row) =>
+              stripServicesSecrets(row as Record<string, unknown>),
+            );
+          } catch {
+            return NextResponse.json({ error: 'Services could not be loaded.' }, { status: 503 });
+          }
         } else {
           return NextResponse.json({ error: 'Services could not be loaded.' }, { status: 503 });
         }
@@ -4225,14 +4267,14 @@ export async function POST(request: Request) {
             .order('created_at', { ascending: false })
             .limit(200);
           if (listed.error) {
-            if (isPostgrestUnavailable(listed.error)) {
+            if (isDeskReadError(listed.error)) {
               healPostgrestSchema().catch(() => {});
               const fallback = ((await pgListTable('hosting_services', 'created_at', false)) || [])
                 .slice(0, 200)
                 .map((row) => stripServicesSecrets(row as Record<string, unknown>));
               return NextResponse.json({ data: staffSafeServiceRows(fallback) });
             }
-            return NextResponse.json({ data: [] });
+            return NextResponse.json({ error: 'Services could not be loaded.' }, { status: 503 });
           }
           return NextResponse.json({ data: staffSafeServiceRows(listed.data) });
         }
@@ -6908,15 +6950,31 @@ export async function POST(request: Request) {
         supabaseAdmin.from('payment_transactions').select('*').order('created_at', { ascending: false }).limit(query.limit),
         supabaseAdmin.from('transactions').select('*').order('created_at', { ascending: false }).limit(query.limit),
       ]);
-      if (ptRes.error && txRes.error) {
-        return NextResponse.json({ error: 'Unable to load transactions' }, { status: 503 });
+      let paymentRows = (ptRes.data || []) as Record<string, unknown>[];
+      let ledgerRows = (txRes.data || []) as Record<string, unknown>[];
+      if (ptRes.error) {
+        if (isDeskReadError(ptRes.error)) healPostgrestSchema().catch(() => {});
+        paymentRows = await pgRowsOrEmpty('payment_transactions', query.limit);
       }
-      const { data: failedOrders } = await supabaseAdmin
+      if (txRes.error) {
+        if (isDeskReadError(txRes.error)) healPostgrestSchema().catch(() => {});
+        ledgerRows = await pgRowsOrEmpty('transactions', query.limit);
+      }
+      const failedListed = await supabaseAdmin
         .from('hosting_orders')
         .select('id, user_id, user_email, total, status, created_at, plan_name')
         .eq('status', 'payment_failed')
         .order('created_at', { ascending: false })
         .limit(50);
+      let failedOrders = (failedListed.data || []) as Record<string, unknown>[];
+      if (failedListed.error) {
+        failedOrders = ((await pgRowsOrEmpty('hosting_orders', 800)) as Record<string, unknown>[])
+          .filter((order) => String(order.status || '') === 'payment_failed')
+          .slice(0, 50);
+      }
+      if (ptRes.error && txRes.error && paymentRows.length === 0 && ledgerRows.length === 0 && failedListed.error) {
+        return NextResponse.json({ error: 'Unable to load transactions' }, { status: 503 });
+      }
       const failedRows = (failedOrders || []).map((order) => ({
         id: order.id,
         order_id: order.id,
@@ -6929,7 +6987,7 @@ export async function POST(request: Request) {
         gateway: 'razorpay',
         created_at: order.created_at,
       }));
-      let combined = [...failedRows, ...(ptRes.data || []), ...(txRes.data || [])] as Record<string, unknown>[];
+      let combined = [...failedRows, ...paymentRows, ...ledgerRows] as Record<string, unknown>[];
       if (query.status !== 'all') combined = combined.filter((row) => String(row.status || '') === query.status);
       if (query.q) {
         combined = combined.filter((row) =>
@@ -7013,16 +7071,41 @@ export async function POST(request: Request) {
       } = payload;
 
       let resolvedUserId = user_id;
-      if (!resolvedUserId && user_email) {
-        const { data: usersRes } = await supabaseAdmin.auth.admin.listUsers();
-        const found = (usersRes?.users || []).find(
-          (u) => u.email?.toLowerCase() === String(user_email).trim().toLowerCase()
-        );
-        if (found) resolvedUserId = found.id;
+      const customerEmail = String(user_email || '').trim().toLowerCase();
+      if (!resolvedUserId && customerEmail) {
+        try {
+          const { listAuthUsersPaged } = await import('@/lib/admin/ops-search');
+          const users = await listAuthUsersPaged((opts) => supabaseAdmin.auth.admin.listUsers(opts));
+          const found = users.find((u) => String(u.email || '').toLowerCase() === customerEmail);
+          if (found) resolvedUserId = found.id;
+        } catch {
+          resolvedUserId = resolvedUserId || '';
+        }
+        if (!resolvedUserId) {
+          try {
+            const row = await withPgClient(async (client) => {
+              const res = await client.query(
+                `SELECT id::text AS id FROM auth.users WHERE lower(email) = lower($1) LIMIT 1`,
+                [customerEmail]
+              );
+              return res.rows?.[0] || null;
+            });
+            if (row?.id) resolvedUserId = String(row.id);
+          } catch {
+            resolvedUserId = resolvedUserId || '';
+          }
+        }
       }
 
       if (!resolvedUserId) {
-        return NextResponse.json({ error: 'Valid customer user_id or user_email is required' }, { status: 400 });
+        return NextResponse.json(
+          {
+            error: customerEmail
+              ? 'No customer account exists for that email. Ask the customer to sign up first.'
+              : 'Customer email is required',
+          },
+          { status: 400 }
+        );
       }
 
       const generatedPassword = password || `Vh#${crypto.randomBytes(8).toString('hex')}!`;

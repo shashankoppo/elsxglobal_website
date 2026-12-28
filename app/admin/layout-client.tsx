@@ -423,18 +423,24 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     return () => { isMounted = false; };
   }, []);
 
-  // Fetch data on mount
-  useEffect(() => {
-    refreshAll();
-  }, [refreshAll]);
+  const deskId = (pathname.replace(/\/+$/, '').split('/').pop() || 'overview');
 
   useEffect(() => {
     if (pathname.includes('/login') || pathname.includes('/reset') || pathname.includes('/setup')) return;
-    void fetchOrders();
-    void fetchTickets();
-    void fetchInvoices();
-    void fetchUsers();
-  }, [debouncedSearch, statusFilter, fetchOrders, fetchTickets, fetchInvoices, fetchUsers, pathname]);
+    void fetchStats();
+    void fetchPendingApprovals();
+  }, [pathname, fetchStats, fetchPendingApprovals]);
+
+  useEffect(() => {
+    if (pathname.includes('/login') || pathname.includes('/reset') || pathname.includes('/setup')) return;
+    if (deskId === 'overview' || deskId === 'admin' || deskId === 'orders') void fetchOrders();
+    if (deskId === 'overview' || deskId === 'admin' || deskId === 'tickets') void fetchTickets();
+    if (deskId === 'overview' || deskId === 'admin' || deskId === 'invoices') void fetchInvoices();
+    if (deskId === 'users') void fetchUsers();
+    if (deskId === 'leads') void fetchLeads();
+    if (deskId === 'plans' || deskId === 'hosting-plans') void fetchPlans();
+    if (deskId === 'addons') void fetchAddons();
+  }, [debouncedSearch, statusFilter, deskId, pathname, fetchOrders, fetchTickets, fetchInvoices, fetchUsers, fetchLeads, fetchPlans, fetchAddons]);
 
   usePlatformBus((events) => {
     if (events.some((event) => event.channel === 'sale.quote' || event.channel === 'billing.order' || event.event_type.includes('order'))) {
@@ -571,7 +577,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     tickets: stats?.openTickets || 0,
     invoices: stats?.unpaidInvoices || 0,
     'approval-queue': pendingApprovals,
-    users: users.length,
+    users: stats?.totalUsers || users.length,
   };
   roleNav.forEach((s) => s.items.forEach((item) => {
     if (badgeMap[item.id] !== undefined) item.badge = badgeMap[item.id];

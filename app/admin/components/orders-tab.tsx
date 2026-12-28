@@ -452,7 +452,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
             </div>
           </div>
         </div>
-      ) : orders.length === 0 ? (
+      ) : loadError ? null : orders.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center animate-fade-in bg-muted/5"><CreditCard className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No orders matching criteria.</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden animate-fade-in">

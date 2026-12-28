@@ -98,6 +98,8 @@ describe('admin services credential desk', () => {
     expect(adminRoute).toMatch(/reveal-service-credentials/);
     expect(adminRoute).toMatch(/deliver-credentials/);
     expect(adminRoute).not.toMatch(/list-services[\s\S]{0,400}resilientList\(supabaseAdmin, 'hosting_services'/);
+    expect(adminRoute).toMatch(/list-services[\s\S]{0,900}pgListTable\('hosting_services'/);
+    expect(adminRoute).toMatch(/stripServicesSecrets/);
     const orderDetail = adminRoute.slice(
       adminRoute.indexOf("action === 'order-detail'"),
       adminRoute.indexOf("action === 'get-ticket-replies'"),

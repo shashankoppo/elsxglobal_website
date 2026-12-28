@@ -16,6 +16,8 @@ export const CRITICAL_TABLES = [
   'hosting_plans',
   'hosting_services',
   'admin_users',
+  'transactions',
+  'payment_transactions',
 ] as const;
 
 export type CriticalTable = (typeof CRITICAL_TABLES)[number];

@@ -347,7 +347,7 @@ export function PaymentsTab() {
       </div>
       {loadError && <p className="text-[13px] text-red-400">{loadError}</p>}
       {actionMsg && <p className="text-[13px] text-emerald-400">{actionMsg}</p>}
-      {visible.length === 0 ? (
+      {loadError ? null : visible.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Wallet className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No transactions match this filter.</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">

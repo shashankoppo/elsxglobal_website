@@ -74,8 +74,10 @@ export default function AdminPartnersPage() {
     note: '',
   });
   const [opsNote, setOpsNote] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   async function load() {
+    setLoadError('');
     const [appsRes, resRes, opsRes] = await Promise.all([
       adminFetch('list-partner-applications'),
       adminFetch('list-resellers'),
@@ -84,10 +86,18 @@ export default function AdminPartnersPage() {
     const appsJson = await appsRes.json().catch(() => ({}));
     const resJson = await resRes.json().catch(() => ({}));
     const opsJson = await opsRes.json().catch(() => ({}));
-    setRows((appsJson as { applications?: PartnerApplicationRecord[] }).applications || []);
-    setResellers((resJson as { resellers?: ResellerRow[] }).resellers || []);
-    setOps((opsJson as { items?: PartnerOpsItem[] }).items || []);
-    setProfiles((opsJson as { profiles?: PartnerProgramProfile[] }).profiles || []);
+    const errors = [
+      !appsRes.ok ? ((appsJson as { error?: string }).error || 'Partner applications could not be loaded') : '',
+      !resRes.ok ? ((resJson as { error?: string }).error || 'Reseller accounts could not be loaded') : '',
+      !opsRes.ok ? ((opsJson as { error?: string }).error || 'Partner operations could not be loaded') : '',
+    ].filter(Boolean);
+    if (errors.length) setLoadError(errors.join(' · '));
+    if (appsRes.ok) setRows((appsJson as { applications?: PartnerApplicationRecord[] }).applications || []);
+    if (resRes.ok) setResellers((resJson as { resellers?: ResellerRow[] }).resellers || []);
+    if (opsRes.ok) {
+      setOps((opsJson as { items?: PartnerOpsItem[] }).items || []);
+      setProfiles((opsJson as { profiles?: PartnerProgramProfile[] }).profiles || []);
+    }
   }
 
   useEffect(() => {
@@ -301,6 +311,12 @@ export default function AdminPartnersPage() {
         rows={2}
       />
 
+      {loadError ? (
+        <div className="rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          {loadError}{' '}
+          <button type="button" className="underline" onClick={() => void load()}>Retry</button>
+        </div>
+      ) : null}
       {msg && <p className="text-sm">{msg}</p>}
 
       <section className="rounded border border-border p-4 space-y-3">

@@ -30,6 +30,7 @@ export const PAM_REQUIRED_ACTIONS = new Set([
   'delete-node',
   'bulk-delete-orders',
   'delete-customer-user',
+  'correct-customer-identity',
 ]);
 
 export const PAM_GRANT_MINUTES = 60;

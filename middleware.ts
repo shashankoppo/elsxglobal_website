@@ -195,8 +195,8 @@ export async function middleware(request: NextRequest) {
     const budget = pathname.startsWith('/api/webhooks')
       ? WEBHOOK_RATE_LIMIT
       : pathname.startsWith('/api/checkout')
-        ? CHECKOUT_RATE_LIMIT
-        : PAYMENT_RATE_LIMIT
+        ? { limit: Math.max(CHECKOUT_RATE_LIMIT.limit, 60), windowMs: CHECKOUT_RATE_LIMIT.windowMs }
+        : { limit: Math.max(PAYMENT_RATE_LIMIT.limit, 60), windowMs: PAYMENT_RATE_LIMIT.windowMs }
     const limited = consumeRateLimit(`${pathname}:${ip}`, budget)
     if (!limited.ok) {
       return NextResponse.json(

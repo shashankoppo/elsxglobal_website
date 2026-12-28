@@ -138,6 +138,26 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Filter by plan name, order ID, or user email..." className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
           </div>
+          <button type="button" className="rounded-md border border-border px-2.5 py-1.5 text-[12px]" onClick={() => { setSearchQuery(''); setStatusFilter('all'); }}>Clear all</button>
+          <button
+            type="button"
+            className="rounded-md border border-border px-2.5 py-1.5 text-[12px]"
+            onClick={() => {
+              void adminFetch('bulk-export-desk', { desk: 'orders' }).then(async (res) => {
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) return;
+                const blob = new Blob([String((json as { csv?: string }).csv || '')], { type: 'text/csv' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = String((json as { filename?: string }).filename || 'orders.csv');
+                a.click();
+                URL.revokeObjectURL(url);
+              });
+            }}
+          >
+            Export CSV
+          </button>
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-foreground w-[180px]">
             <option value="all">All Statuses</option>
             <option value="pending_payment">Pending Payment</option>

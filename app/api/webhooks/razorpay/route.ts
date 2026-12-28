@@ -227,6 +227,30 @@ export async function POST(req: Request) {
             payment.order_id
           ).catch(() => {});
         }
+        try {
+          const { data: failedOrder } = await supabaseAdmin
+            .from('hosting_orders')
+            .select('id, user_id, user_email')
+            .eq('razorpay_order_id', payment.order_id)
+            .maybeSingle();
+          if (failedOrder?.id) {
+            const { publishBusEvent } = await import('@/lib/bus/eventBus');
+            await publishBusEvent(supabaseAdmin, {
+              channel: 'billing.order',
+              eventType: 'billing.payment_failed',
+              modelId: 'sale.order',
+              recordId: String(failedOrder.id),
+              payload: {
+                orderId: failedOrder.id,
+                order_id: failedOrder.id,
+                userId: failedOrder.user_id,
+                email: failedOrder.user_email,
+              },
+            });
+          }
+        } catch {
+          /* automation tables exist after migration */
+        }
       }
       return NextResponse.json({ received: true });
     }

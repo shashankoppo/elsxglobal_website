@@ -115,6 +115,21 @@ async function handleRequest(
     return err('FORBIDDEN', `API key is missing scope for ${targetResource}.`, { status: 403 });
   }
 
+  try {
+    const { loadEffectiveAccessRatesFromPg } = await import('@/lib/access/rates');
+    const { consumeRateLimit } = await import('@/lib/http/rateLimit');
+    const rates = await loadEffectiveAccessRatesFromPg({ userId: auth.userId });
+    const limited = consumeRateLimit(`api:${auth.userId}`, { limit: rates.apiRpm, windowMs: 60_000 });
+    if (!limited.ok) {
+      return err('RATE_LIMITED', 'API rate limit exceeded', { status: 429 });
+    }
+    const { consumeAllocation } = await import('@/lib/allocations/service');
+    const { getServiceRoleClient } = await import('@/lib/supabase/service-role');
+    await consumeAllocation(getServiceRoleClient(), { userId: auth.userId, resourceKind: 'api_calls', amount: 1 });
+  } catch {
+    /* defaults apply when policy tables are unavailable */
+  }
+
   const moduleHandler = ROUTE_MAP[targetResource];
   const handlerFn = moduleHandler[method];
 

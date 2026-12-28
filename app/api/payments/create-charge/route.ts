@@ -55,9 +55,18 @@ export async function POST(request: Request) {
     }
 
     const { consumeRateLimit, clientIpFromHeaders, PAYMENT_RATE_LIMIT } = await import('@/lib/http/rateLimit');
+    const { loadEffectiveAccessRatesFromPg, assertWithinUsageCap } = await import('@/lib/access/rates');
+    const rates = await loadEffectiveAccessRatesFromPg({
+      userId: auth.user.id,
+      role: typeof auth.user.app_metadata?.role === 'string' ? auth.user.app_metadata.role : null,
+    });
+    const usageCap = await assertWithinUsageCap(auth.user.id);
+    if (!usageCap.ok) {
+      return NextResponse.json({ error: usageCap.error }, { status: 429 });
+    }
     const limited = consumeRateLimit(
       `create-charge:${clientIpFromHeaders(request.headers)}`,
-      PAYMENT_RATE_LIMIT
+      { limit: rates.paymentRpm || PAYMENT_RATE_LIMIT.limit, windowMs: PAYMENT_RATE_LIMIT.windowMs }
     );
     if (!limited.ok) {
       return NextResponse.json(

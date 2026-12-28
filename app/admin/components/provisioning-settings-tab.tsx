@@ -42,29 +42,37 @@ export function ProvisioningSettingsTab({ showToast }: { showToast: (t: 'success
   const [testingBackend, setTestingBackend] = useState<string | null>(null);
   const [backendStatus, setBackendStatus] = useState<Record<string, BackendTestResult>>({});
   const [showGuideDrawer, setShowGuideDrawer] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
+  const fetchSettings = async () => {
+    setLoading(true);
+    setLoadError('');
+    const res = await adminFetch('get-provisioning-settings');
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setSettings(data.settings || data.data || {});
+    } else {
+      setSettings(null);
+      setLoadError(data.error || 'Provisioning settings could not be loaded');
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
-    const fetchSettings = async () => {
-      const res = await adminFetch('get-provisioning-settings');
-      if (res.ok) {
-        const data = await res.json();
-        setSettings(data.settings || data.data || {});
-      } else {
-        setSettings({});
-      }
-      setLoading(false);
-    };
-    fetchSettings();
+    void fetchSettings();
   }, []);
 
   const handleSave = async () => {
     if (!settings) return;
     setSaving(true);
     const res = await adminFetch('save-provisioning-settings', { settings });
-    if (res.ok) showToast('success', 'Provisioning settings saved');
-    else {
-      const err = await res.json().catch(() => ({}));
-      showToast('error', err.error || 'Save failed');
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) {
+      showToast('success', 'Provisioning settings saved');
+      if (body.settings) setSettings(body.settings);
+      else void fetchSettings();
+    } else {
+      showToast('error', body.error || 'Save failed');
     }
     setSaving(false);
   };
@@ -129,10 +137,19 @@ export function ProvisioningSettingsTab({ showToast }: { showToast: (t: 'success
     setShowSecret(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  if (loading || !settings) {
+  if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (loadError || !settings) {
+    return (
+      <div className="py-16 text-center space-y-3">
+        <p className="text-[13px] text-red-400">{loadError || 'Provisioning settings could not be loaded'}</p>
+        <button type="button" className="underline text-[13px]" onClick={() => void fetchSettings()}>Retry</button>
       </div>
     );
   }
@@ -270,7 +287,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
             <div>
               <label className="text-[13px] font-medium mb-1 block text-muted-foreground">Token Secret</label>
               <div className="relative">
-                <input type={showSecret['proxmox'] ? 'text' : 'password'} value={settings.proxmox_secret || ''} onChange={(e) => setSettings({ ...settings, proxmox_secret: e.target.value })} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className="input-base font-mono text-[13px] py-1.5 pr-10" />
+                <input type={showSecret['proxmox'] ? 'text' : 'password'} value={settings.proxmox_secret || ''} onChange={(e) => setSettings({ ...settings, proxmox_secret: e.target.value, proxmox_token_secret: e.target.value })} placeholder={settings.proxmox_secret_configured || settings.proxmox_token_secret_configured ? 'Secret saved — enter only to replace' : 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'} className="input-base font-mono text-[13px] py-1.5 pr-10" />
                 <button onClick={() => toggleSecret('proxmox')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">{showSecret['proxmox'] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</button>
               </div>
             </div>
@@ -308,7 +325,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
               <div>
                 <label className="text-[13px] font-medium mb-1 block text-muted-foreground">API Secret / Password</label>
                 <div className="relative">
-                  <input type={showSecret['hestia'] ? 'text' : 'password'} value={settings.hestiacp_password || ''} onChange={(e) => setSettings({ ...settings, hestiacp_password: e.target.value })} placeholder="xxxxxxxx" className="input-base text-[13px] py-1.5 pr-10" />
+                  <input type={showSecret['hestia'] ? 'text' : 'password'} value={settings.hestiacp_password || ''} onChange={(e) => setSettings({ ...settings, hestiacp_password: e.target.value })} placeholder={settings.hestiacp_password_configured ? 'Secret saved — enter only to replace' : 'xxxxxxxx'} className="input-base text-[13px] py-1.5 pr-10" />
                   <button onClick={() => toggleSecret('hestia')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">{showSecret['hestia'] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</button>
                 </div>
               </div>

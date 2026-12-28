@@ -30,10 +30,12 @@ export default function PartnerSettingsPage() {
   const [deskOpen, setDeskOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   async function load(prog: PartnerProgramId = program) {
     setSettings(null);
     setMsg('');
+    setLoadError('');
     const [settingsRes, opsRes] = await Promise.all([
       fetch(`/api/portal/partner-settings?program=${prog}`),
       fetch('/api/portal/partner-ops'),
@@ -45,17 +47,7 @@ export default function PartnerSettingsPage() {
     if (settingsRes.ok) {
       setSettings(json.data?.settings || { program: prog, timezone: 'Asia/Kolkata', preferred_locale: 'en-IN', notify_orders: true, notify_payouts: true, notify_deal_rooms: true, allow_customer_invites: false, allow_api_keys: false });
     } else {
-      setSettings({
-        program: prog,
-        timezone: 'Asia/Kolkata',
-        preferred_locale: 'en-IN',
-        notify_orders: true,
-        notify_payouts: true,
-        notify_deal_rooms: true,
-        allow_customer_invites: false,
-        allow_api_keys: false,
-      });
-      setMsg(json.error || 'Failed to load settings');
+      setLoadError(json.error || 'Failed to load settings');
     }
   }
 
@@ -82,6 +74,15 @@ export default function PartnerSettingsPage() {
     }
     setSettings(json.data.settings);
     setMsg('Saved — brand mirrors to reseller kit when linked');
+  }
+
+  if (loadError) {
+    return (
+      <div className="p-6 space-y-3">
+        <p className="text-sm text-red-400">{loadError}</p>
+        <button type="button" className="underline text-sm" onClick={() => void load(program)}>Retry</button>
+      </div>
+    );
   }
 
   if (!settings) {

@@ -31,11 +31,16 @@ export default function PlatformSettingsPage() {
     guacamole_public_url: 'https://lab.elsxglobal.com/guacamole',
   });
   const [msg, setMsg] = useState('');
+  const [msgTone, setMsgTone] = useState<'ok' | 'err'>('ok');
+  const [loading, setLoading] = useState(true);
 
   async function load() {
+    setLoading(true);
     const res = await adminFetch('get-platform-connectivity');
     const json = await res.json().catch(() => ({}));
+    setLoading(false);
     if (!res.ok) {
+      setMsgTone('err');
       setMsg((json as { error?: string }).error || 'Could not read platform status');
       return;
     }
@@ -57,8 +62,25 @@ export default function PlatformSettingsPage() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setMsg('');
+    const port = Number(form.smtp_port);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      setMsgTone('err');
+      setMsg('SMTP port must be a number between 1 and 65535');
+      return;
+    }
+    if (form.smtp_from && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.smtp_from.trim())) {
+      setMsgTone('err');
+      setMsg('From email must be a valid address');
+      return;
+    }
+    if (form.guacamole_public_url && !/^https?:\/\//i.test(form.guacamole_public_url.trim())) {
+      setMsgTone('err');
+      setMsg('Console URL must start with http(s)');
+      return;
+    }
     const res = await adminFetch('save-platform-controls', form);
     const json = await res.json().catch(() => ({}));
+    setMsgTone(res.ok ? 'ok' : 'err');
     setMsg(res.ok ? 'Saved. App mail and console links use these values. Signup mail still uses SMTP on the auth service.' : (json as { error?: string }).error || 'Save failed');
     if (res.ok) load();
   }
@@ -66,10 +88,13 @@ export default function PlatformSettingsPage() {
   useEffect(() => { load(); }, []);
 
   async function reloadSchema() {
+    if (!window.confirm('Reload the PostgREST schema cache now?')) return;
     setMsg('');
     const res = await adminFetch('repair-postgrest');
     const json = await res.json().catch(() => ({}));
-    setMsg(res.ok && (json as { ok?: boolean }).ok !== false ? 'PostgREST schema reload requested.' : 'Schema reload did not complete.');
+    const ok = res.ok && (json as { ok?: boolean }).ok !== false;
+    setMsgTone(ok ? 'ok' : 'err');
+    setMsg(ok ? 'PostgREST schema reload requested.' : ((json as { error?: string }).error || 'Schema reload did not complete.'));
     load();
   }
 
@@ -81,8 +106,11 @@ export default function PlatformSettingsPage() {
           Secrets stay in Coolify. This page shows whether they are present and where to finish them. The browser console is https://lab.elsxglobal.com/guacamole.
         </p>
       </div>
-      {msg && <p className="text-sm">{msg}</p>}
-      {!status && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {msg && <p className={`text-sm ${msgTone === 'err' ? 'text-red-400' : 'text-emerald-400'}`}>{msg}</p>}
+      {loading && !status && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {!loading && !status && (
+        <button type="button" className="underline text-sm" onClick={() => void load()}>Retry</button>
+      )}
       {status && (
         <>
           <form onSubmit={save} className="rounded border border-border p-4 space-y-3 text-sm">

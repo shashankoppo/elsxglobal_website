@@ -33,7 +33,7 @@ export default function AdminStaffPage() {
   const [busy, setBusy] = useState('');
   const [query, setQuery] = useState('');
   const [form, setForm] = useState({ email: '', userId: '', role: 'support_admin' });
-  const canAssign = Boolean(context?.admin?.permissions?.includes('admin.users.write'));
+  const canAssign = context?.admin?.role === 'master';
 
   const load = useCallback(async () => {
     setBusy('load');

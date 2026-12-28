@@ -107,6 +107,18 @@ export const MAIL_EVENTS = {
     audience: 'customer',
     required: ['to', 'subject', 'message'] as const,
   },
+  quote_sent: {
+    id: 'quote_sent',
+    trigger: 'Staff sends a sales quote to the customer',
+    audience: 'customer',
+    required: ['to', 'subject', 'href'] as const,
+  },
+  account_onboarded: {
+    id: 'account_onboarded',
+    trigger: 'Master admin creates a customer account from the onboarding desk',
+    audience: 'customer',
+    required: ['to', 'name'] as const,
+  },
 } as const
 
 export type MailEventId = keyof typeof MAIL_EVENTS
@@ -135,4 +147,6 @@ export type MailEventPayload = {
   replyPreview?: string
   href?: string
   daysLeft?: number
+  quoteNumber?: string
+  totalInr?: string
 }

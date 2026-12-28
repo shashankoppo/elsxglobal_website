@@ -34,6 +34,7 @@ export type AdminPermission =
   | 'admin.tickets.write'
   | 'admin.users.read'
   | 'admin.users.write'
+  | 'admin.users.identity'
   | 'admin.users.suspend'
   | 'admin.users.reset'
   | 'admin.plans.write'
@@ -47,7 +48,8 @@ export type AdminPermission =
   | 'admin.integrations'
   | 'admin.approvals'
   | 'admin.activity'
-  | 'admin.export';
+  | 'admin.export'
+  | 'admin.superuser';
 
 const MASTER_ROLES = new Set(['superadmin', 'admin', 'master_admin', 'master']);
 
@@ -77,6 +79,7 @@ const ROLE_PERMISSIONS: Record<Exclude<AdminRole, 'none'>, ReadonlySet<AdminPerm
     'admin.tickets.write',
     'admin.users.read',
     'admin.users.write',
+    'admin.users.identity',
     'admin.users.suspend',
     'admin.users.reset',
     'admin.plans.write',
@@ -91,6 +94,7 @@ const ROLE_PERMISSIONS: Record<Exclude<AdminRole, 'none'>, ReadonlySet<AdminPerm
     'admin.approvals',
     'admin.activity',
     'admin.export',
+    'admin.superuser',
   ]),
   billing_admin: new Set<AdminPermission>([
     'admin.access',
@@ -143,6 +147,24 @@ const ROLE_PERMISSIONS: Record<Exclude<AdminRole, 'none'>, ReadonlySet<AdminPerm
   ]),
 };
 
+/** Actions only the master / super-user tier may perform. Scoped roles cannot escalate. */
+export const MASTER_ONLY_ACTIONS = new Set([
+  'set-admin-role',
+  'revoke-admin',
+  'onboard-customer-user',
+  'correct-customer-identity',
+  'list-access-rates',
+  'save-access-rate',
+  'delete-access-rate',
+  'create-allocation',
+  'revoke-allocation',
+  'override-allocation',
+  'save-automation-rule',
+  'delete-automation-rule',
+  'bulk-suspend-users',
+  'bulk-delete-orders',
+]);
+
 /** Map admin API `action` strings → required permission. Unlisted actions require master. */
 export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   stats: 'admin.stats',
@@ -163,14 +185,38 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'list-users': 'admin.users.read',
   'get-user-detail': 'admin.users.read',
   'list-admins': 'admin.users.read',
-  'set-admin-role': 'admin.users.write',
-  'revoke-admin': 'admin.users.write',
+  'set-admin-role': 'admin.superuser',
+  'list-access-rates': 'admin.superuser',
+  'save-access-rate': 'admin.superuser',
+  'delete-access-rate': 'admin.superuser',
+  'list-allocations': 'admin.read',
+  'list-allocation-events': 'admin.read',
+  'create-allocation': 'admin.superuser',
+  'revoke-allocation': 'admin.superuser',
+  'override-allocation': 'admin.superuser',
+  'list-automation-rules': 'admin.read',
+  'save-automation-rule': 'admin.superuser',
+  'delete-automation-rule': 'admin.superuser',
+  'ops-health-dashboard': 'admin.read',
+  'list-model-records': 'admin.read',
+  'bulk-suspend-users': 'admin.users.suspend',
+  'bulk-assign-tickets': 'admin.tickets.write',
+  'bulk-export-desk': 'admin.export',
+  'save-mail-template': 'admin.site_settings',
+  'reset-mail-template': 'admin.site_settings',
+  'get-sales-quote': 'admin.invoices.write',
+  'edit-sales-quote': 'admin.invoices.write',
+  'send-sales-quote': 'admin.invoices.write',
+  'download-sales-quote-pdf': 'admin.invoices.write',
+  'revoke-admin': 'admin.superuser',
   'suspend-user': 'admin.users.suspend',
   'unsuspend-user': 'admin.users.suspend',
   'force-logout-user': 'admin.users.suspend',
   'send-password-reset': 'admin.users.reset',
   'create-customer-user': 'admin.users.write',
   'update-customer-user': 'admin.users.write',
+  'onboard-customer-user': 'admin.users.identity',
+  'correct-customer-identity': 'admin.users.identity',
   'delete-customer-user': 'admin.users.write',
   'assign-user-seat': 'admin.users.write',
   'revoke-user-seat': 'admin.users.write',
@@ -287,6 +333,10 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'update-lead': 'admin.invoices.write',
   'get-email-log': 'admin.read',
   'staff-session': 'admin.access',
+  'list-admin-notifications': 'admin.access',
+  'mark-admin-notification': 'admin.access',
+  'dismiss-admin-notification': 'admin.access',
+  'list-plan-revisions': 'admin.read',
   'preview-mail-template': 'admin.read',
   'send-staff-mail': 'admin.tickets.write',
   'unsuppress-mail-recipient': 'admin.site_settings',
@@ -375,9 +425,14 @@ export function permissionsForRole(role: AdminRole): ReadonlySet<AdminPermission
 
 export function canPerformAdminAction(role: AdminRole, action: string): boolean {
   if (role === 'none') return false;
+  if (MASTER_ONLY_ACTIONS.has(action) && role !== 'master') return false;
   if (role === 'master') return true;
   const required = ADMIN_ACTION_PERMISSIONS[action] || 'admin.approvals';
   return permissionsForRole(role).has(required);
+}
+
+export function isMasterRole(role: AdminRole): boolean {
+  return role === 'master';
 }
 
 export function hasAdminPermission(role: AdminRole, permission: AdminPermission): boolean {

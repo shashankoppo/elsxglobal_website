@@ -348,10 +348,18 @@ export function maskPaymentSettingsForAdmin(
   const webhook = nonEmpty(r.razorpay_webhook_secret);
   const stripeSecret = nonEmpty(r.stripe_secret_key);
   const stripeWebhook = nonEmpty(r.stripe_webhook_secret);
+  const bankDetails =
+    r.bank_details && typeof r.bank_details === 'object' ? (r.bank_details as Record<string, unknown>) : {};
 
   return {
     ...r,
     id: 1,
+    bank_details: {
+      account_name: nonEmpty(r.bank_account_name) || nonEmpty(bankDetails.account_name),
+      account_number: nonEmpty(r.bank_account_number) || nonEmpty(bankDetails.account_number),
+      ifsc: nonEmpty(r.bank_ifsc) || nonEmpty(bankDetails.ifsc),
+      bank_name: nonEmpty(r.bank_name) || nonEmpty(bankDetails.bank_name),
+    },
     razorpay_key_id: nonEmpty(r.razorpay_key_id) || (resolved.source === 'env' ? resolved.keyId : ''),
     razorpay_key_secret: MASK_PLACEHOLDER,
     razorpay_key_secret_configured: Boolean(secret) || (resolved.source === 'env' && resolved.secretConfigured),
@@ -435,6 +443,45 @@ export function mergePaymentSettingsForSave(
       row: next,
       error: 'Enable Razorpay requires a Key Secret (enter once; left blank keeps existing)',
     };
+  }
+
+  const incomingBank =
+    incoming.bank_details && typeof incoming.bank_details === 'object'
+      ? (incoming.bank_details as Record<string, unknown>)
+      : null;
+  const prevBank =
+    prev.bank_details && typeof prev.bank_details === 'object' ? (prev.bank_details as Record<string, unknown>) : {};
+  const accountName = incomingBank
+    ? nonEmpty(incoming.bank_account_name) || nonEmpty(incomingBank.account_name)
+    : nonEmpty(incoming.bank_account_name) || nonEmpty(prev.bank_account_name) || nonEmpty(prevBank.account_name);
+  const accountNumber = incomingBank
+    ? nonEmpty(incoming.bank_account_number) || nonEmpty(incomingBank.account_number)
+    : nonEmpty(incoming.bank_account_number) || nonEmpty(prev.bank_account_number) || nonEmpty(prevBank.account_number);
+  const ifsc = incomingBank
+    ? nonEmpty(incoming.bank_ifsc) || nonEmpty(incomingBank.ifsc)
+    : nonEmpty(incoming.bank_ifsc) || nonEmpty(prev.bank_ifsc) || nonEmpty(prevBank.ifsc);
+  const bankName = incomingBank
+    ? nonEmpty(incoming.bank_name) || nonEmpty(incomingBank.bank_name)
+    : nonEmpty(incoming.bank_name) || nonEmpty(prev.bank_name) || nonEmpty(prevBank.bank_name);
+  next.bank_account_name = accountName;
+  next.bank_account_number = accountNumber;
+  next.bank_ifsc = ifsc;
+  next.bank_name = bankName;
+  next.bank_details = {
+    account_name: accountName,
+    account_number: accountNumber,
+    ifsc,
+    bank_name: bankName,
+  };
+
+  if (next.upi_enabled && !nonEmpty(next.upi_id)) {
+    return { row: next, error: 'UPI is enabled but the UPI ID is empty' };
+  }
+  if (next.bank_transfer_enabled && (!accountName || !accountNumber || !ifsc)) {
+    return { row: next, error: 'Bank transfer needs account name, account number, and IFSC' };
+  }
+  if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(ifsc)) {
+    return { row: next, error: 'IFSC must be 11 characters, for example UTIB0000001' };
   }
 
   return { row: next };

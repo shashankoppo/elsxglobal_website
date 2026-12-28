@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { adminFetch, createClient } from './admin-fetch';
+import { CONTACT } from '@/lib/contact';
+import { publicTrustBadges } from '@/lib/site/siteSettings';
 import {
   Loader2, RefreshCw, Search, X as XIcon, Send,
   Users, Receipt, Wallet, TrendingUp, DollarSign, Database as DbIcon,
@@ -350,26 +352,35 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
   const [settings, setSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [showSecret, setShowSecret] = useState(false);
   const [showWebhookSecret, setShowWebhookSecret] = useState(false);
   const [uploadingQr, setUploadingQr] = useState(false);
   const [secretDirty, setSecretDirty] = useState(false);
   const [webhookDirty, setWebhookDirty] = useState(false);
+  const [stripeSecretDirty, setStripeSecretDirty] = useState(false);
+  const [stripeWebhookDirty, setStripeWebhookDirty] = useState(false);
+
+  const fetchSettings = async () => {
+    setLoading(true);
+    setLoadError('');
+    const res = await adminFetch('get-payment-settings');
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setSettings((data as { settings?: Record<string, unknown> }).settings || {});
+      setSecretDirty(false);
+      setWebhookDirty(false);
+      setStripeSecretDirty(false);
+      setStripeWebhookDirty(false);
+    } else {
+      setSettings(null);
+      setLoadError((data as { error?: string }).error || 'Payment settings could not be loaded');
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
-    const fetchSettings = async () => {
-      const res = await adminFetch('get-payment-settings');
-      if (res.ok) {
-        const data = await res.json();
-        setSettings(data.settings || {});
-        setSecretDirty(false);
-        setWebhookDirty(false);
-      } else {
-        setSettings({});
-      }
-      setLoading(false);
-    };
-    fetchSettings();
+    void fetchSettings();
   }, []);
 
   const handleSave = async () => {
@@ -393,6 +404,14 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
       // Omit blank secrets so server preserves existing values
       razorpay_key_secret: secretDirty ? settings.razorpay_key_secret : '',
       razorpay_webhook_secret: webhookDirty ? settings.razorpay_webhook_secret : '',
+      stripe_secret_key: stripeSecretDirty ? settings.stripe_secret_key : '',
+      stripe_webhook_secret: stripeWebhookDirty ? settings.stripe_webhook_secret : '',
+      bank_details: {
+        account_name: settings.bank_details?.account_name || settings.bank_account_name || '',
+        account_number: settings.bank_details?.account_number || settings.bank_account_number || '',
+        ifsc: settings.bank_details?.ifsc || settings.bank_ifsc || '',
+        bank_name: settings.bank_details?.bank_name || settings.bank_name || '',
+      },
     };
     delete payload._health;
     delete payload.razorpay_key_secret_configured;
@@ -408,7 +427,10 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
       if (data.settings) setSettings(data.settings);
       setSecretDirty(false);
       setWebhookDirty(false);
+      setStripeSecretDirty(false);
+      setStripeWebhookDirty(false);
       showToast('success', 'Payment settings saved — checkout will use these credentials');
+      void fetchSettings();
     } else {
       const err = await res.json().catch(() => ({}));
       showToast('error', err.error || 'Save failed');
@@ -437,7 +459,15 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
     }
   };
 
-  if (loading || !settings) return <div className="flex items-center justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+  if (loading) return <div className="flex items-center justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+  if (loadError || !settings) {
+    return (
+      <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-3 text-sm text-red-400 space-y-2">
+        <p>{loadError || 'Payment settings could not be loaded'}</p>
+        <button type="button" className="underline" onClick={() => void fetchSettings()}>Retry</button>
+      </div>
+    );
+  }
 
   const health = settings._health || {};
   const razorpayStatus = health.razorpay_ready
@@ -594,9 +624,12 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
             </label>
             <input
               type="password"
-              value={settings.stripe_secret_key || ''}
-              onChange={(e) => setSettings({ ...settings, stripe_secret_key: e.target.value })}
-              placeholder={settings.stripe_secret_key_configured ? '•••••••• (leave blank to keep)' : 'sk_live_… or sk_test_…'}
+              value={stripeSecretDirty ? (settings.stripe_secret_key || '') : ''}
+              onChange={(e) => {
+                setStripeSecretDirty(true);
+                setSettings({ ...settings, stripe_secret_key: e.target.value });
+              }}
+              placeholder={settings.stripe_secret_key_configured && !stripeSecretDirty ? '•••••••• (leave blank to keep)' : 'sk_live_… or sk_test_…'}
               className="input-base font-mono"
               autoComplete="new-password"
             />
@@ -610,9 +643,12 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
             </label>
             <input
               type="password"
-              value={settings.stripe_webhook_secret || ''}
-              onChange={(e) => setSettings({ ...settings, stripe_webhook_secret: e.target.value })}
-              placeholder={settings.stripe_webhook_secret_configured ? '•••••••• (leave blank to keep)' : 'whsec_…'}
+              value={stripeWebhookDirty ? (settings.stripe_webhook_secret || '') : ''}
+              onChange={(e) => {
+                setStripeWebhookDirty(true);
+                setSettings({ ...settings, stripe_webhook_secret: e.target.value });
+              }}
+              placeholder={settings.stripe_webhook_secret_configured && !stripeWebhookDirty ? '•••••••• (leave blank to keep)' : 'whsec_…'}
               className="input-base font-mono"
               autoComplete="new-password"
             />
@@ -636,7 +672,7 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
               {settings.custom_qr_image_url ? (
                 <div className="flex items-center gap-4"><div className="w-24 h-24 rounded-xl overflow-hidden bg-white border border-border">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={settings.custom_qr_image_url} alt="Custom QR" className="w-full h-full object-contain" /></div><button onClick={() => setSettings({ ...settings, custom_qr_image_url: '' })} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-red-500 hover:bg-red-500/10"><Trash2 className="h-4 w-4" />Remove</button></div>
+                  <img src={settings.custom_qr_image_url} alt="Custom QR" className="w-full h-full object-contain" /></div><button onClick={() => { if (!window.confirm('Remove the custom QR image? Checkout will fall back to the dynamic UPI QR after Save.')) return; setSettings({ ...settings, custom_qr_image_url: '' }); }} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-red-500 hover:bg-red-500/10"><Trash2 className="h-4 w-4" />Remove</button></div>
               ) : (
                 <label className="flex flex-col items-center justify-center w-full h-32 rounded-xl border-2 border-dashed border-border hover:border-primary/50 cursor-pointer transition-colors"><div className="flex flex-col items-center gap-2">{uploadingQr ? <Loader2 className="h-6 w-6 animate-spin text-signal" /> : <Upload className="h-6 w-6 text-zinc-500" />}<span className="text-xs text-zinc-500">{uploadingQr ? 'Uploading...' : 'Upload custom QR (PNG/JPEG, max 2MB)'}</span></div><input type="file" accept="image/*" onChange={handleQrUpload} className="hidden" disabled={uploadingQr} /></label>
               )}
@@ -652,10 +688,10 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
         </div>
         {settings.bank_transfer_enabled && (
           <div className="grid sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-border">
-            <div><label className="text-sm font-medium mb-1.5 block">Account Name</label><input type="text" value={settings.bank_details?.account_name || ''} onChange={(e) => setSettings({ ...settings, bank_details: { ...settings.bank_details, account_name: e.target.value } })} placeholder="ELSxGlobal Pvt Ltd" className="input-base" /></div>
-            <div><label className="text-sm font-medium mb-1.5 block">Account Number</label><input type="text" value={settings.bank_details?.account_number || ''} onChange={(e) => setSettings({ ...settings, bank_details: { ...settings.bank_details, account_number: e.target.value } })} placeholder="0000000000000000" className="input-base font-mono" /></div>
-            <div><label className="text-sm font-medium mb-1.5 block">IFSC Code</label><input type="text" value={settings.bank_details?.ifsc || ''} onChange={(e) => setSettings({ ...settings, bank_details: { ...settings.bank_details, ifsc: e.target.value } })} placeholder="AXIS0000000" className="input-base font-mono" /></div>
-            <div><label className="text-sm font-medium mb-1.5 block">Bank Name</label><input type="text" value={settings.bank_details?.bank_name || ''} onChange={(e) => setSettings({ ...settings, bank_details: { ...settings.bank_details, bank_name: e.target.value } })} placeholder="Axis Bank" className="input-base" /></div>
+            <div><label className="text-sm font-medium mb-1.5 block">Account Name</label><input type="text" value={settings.bank_details?.account_name || settings.bank_account_name || ''} onChange={(e) => setSettings({ ...settings, bank_account_name: e.target.value, bank_details: { ...settings.bank_details, account_name: e.target.value } })} placeholder="ELSxGlobal Pvt Ltd" className="input-base" /></div>
+            <div><label className="text-sm font-medium mb-1.5 block">Account Number</label><input type="text" value={settings.bank_details?.account_number || settings.bank_account_number || ''} onChange={(e) => setSettings({ ...settings, bank_account_number: e.target.value, bank_details: { ...settings.bank_details, account_number: e.target.value } })} placeholder="0000000000000000" className="input-base font-mono" /></div>
+            <div><label className="text-sm font-medium mb-1.5 block">IFSC Code</label><input type="text" value={settings.bank_details?.ifsc || settings.bank_ifsc || ''} onChange={(e) => setSettings({ ...settings, bank_ifsc: e.target.value, bank_details: { ...settings.bank_details, ifsc: e.target.value } })} placeholder="AXIS0000000" className="input-base font-mono" /></div>
+            <div><label className="text-sm font-medium mb-1.5 block">Bank Name</label><input type="text" value={settings.bank_details?.bank_name || settings.bank_name || ''} onChange={(e) => setSettings({ ...settings, bank_name: e.target.value, bank_details: { ...settings.bank_details, bank_name: e.target.value } })} placeholder="Axis Bank" className="input-base" /></div>
           </div>
         )}
       </div>
@@ -693,8 +729,17 @@ export function SiteSettingsTab({ showToast }: { showToast: (t: 'success' | 'err
     if (!settings) return;
     setSaving(true);
     const res = await adminFetch('save-site-settings', { settings });
-    if (res.ok) showToast('success', 'Site settings saved');
-    else { const err = await res.json().catch(() => ({})); showToast('error', err.error || 'Save failed'); }
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) {
+      showToast('success', 'Site settings saved');
+      if ((body as { settings?: Record<string, unknown> }).settings) {
+        setSettings((body as { settings: Record<string, unknown> }).settings);
+      } else {
+        await fetchSettings();
+      }
+    } else {
+      showToast('error', (body as { error?: string }).error || 'Save failed');
+    }
     setSaving(false);
   };
 
@@ -710,7 +755,26 @@ export function SiteSettingsTab({ showToast }: { showToast: (t: 'success' | 'err
 
   return (
     <div className="w-full max-w-5xl">
-      <div className="flex items-center justify-between mb-6"><div><h1 className="text-2xl font-semibold tracking-tight text-white">Site Settings</h1><p className="text-sm text-zinc-500">Organization metadata and trust badge management</p></div><Settings className="h-6 w-6 text-signal" /></div>
+      <div className="flex items-center justify-between mb-6"><div><h1 className="text-2xl font-semibold tracking-tight text-white">Site Settings</h1><p className="text-sm text-zinc-500">Organization metadata and trust badge management. Public contact phones and emails stay on the contact registry.</p></div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => void fetchSettings()} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px]">Refresh</button>
+          <Settings className="h-6 w-6 text-signal" />
+        </div>
+      </div>
+      <div className="v4-panel bg-zinc-900/50 rounded-2xl p-6 mb-6">
+        <h3 className="font-semibold mb-2">Live public preview</h3>
+        <p className="text-xs text-zinc-500 mb-3">Verified + Display badges appear on the marketing footer, VaultHost footer, and checkout after Save.</p>
+        <p className="text-sm font-medium">{settings.org_name || 'Organization name'}</p>
+        <p className="text-xs text-zinc-500">{settings.tagline || 'Tagline appears here'}</p>
+        <p className="text-xs text-zinc-500 mt-2">Public contact stays {CONTACT.email.support} · {CONTACT.phone.primary}</p>
+        <p className="text-xs mt-2">{settings.new_customer_purchases_open === false ? 'New customer purchases are paused.' : 'New customer purchases are open.'}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {publicTrustBadges(settings.trust_badges).map((badge) => (
+            <span key={badge.id} className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-1 text-[11px]">{badge.name}</span>
+          ))}
+          {publicTrustBadges(settings.trust_badges).length === 0 ? <span className="text-xs text-zinc-500">No public badges yet.</span> : null}
+        </div>
+      </div>
       <div className="v4-panel bg-zinc-900/50 rounded-2xl p-6 mb-6">
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -742,7 +806,7 @@ export function SiteSettingsTab({ showToast }: { showToast: (t: 'success' | 'err
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={badge.logo_url} alt={badge.name} className="h-6 w-6 object-contain" />
                 ) : <BadgeCheck className="h-5 w-5 text-signal" />}</div><input type="text" value={badge.name} onChange={(e) => { const badges = [...settings.trust_badges]; badges[idx] = { ...badges[idx], name: e.target.value }; setSettings({ ...settings, trust_badges: badges }); }} className="px-3 py-1.5 rounded-lg bg-background border border-border text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/20" /></div>
-                <button onClick={() => { const badges = [...settings.trust_badges]; badges.splice(idx, 1); setSettings({ ...settings, trust_badges: badges }); }} className="p-2 rounded-lg text-red-500 hover:bg-red-500/10"><Trash2 className="h-4 w-4" /></button>
+                <button onClick={() => { if (!window.confirm(`Remove badge "${badge.name}"? Save to publish the change.`)) return; const badges = [...settings.trust_badges]; badges.splice(idx, 1); setSettings({ ...settings, trust_badges: badges }); }} className="p-2 rounded-lg text-red-500 hover:bg-red-500/10"><Trash2 className="h-4 w-4" /></button>
               </div>
               <div className="grid sm:grid-cols-2 gap-3 mb-3">
                 <input type="text" value={badge.logo_url || ''} onChange={(e) => { const badges = [...settings.trust_badges]; badges[idx] = { ...badges[idx], logo_url: e.target.value }; setSettings({ ...settings, trust_badges: badges }); }} placeholder="Logo URL" className="px-3 py-1.5 rounded-lg bg-background border border-border text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary/20" />

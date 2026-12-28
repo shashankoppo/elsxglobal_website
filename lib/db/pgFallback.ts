@@ -38,6 +38,19 @@ const ALLOWED_TABLES = new Set([
   'organization_members',
   'notifications',
   'notification_preferences',
+  'admin_notifications',
+  'staff_login_events',
+  'hosting_plan_revisions',
+  'sales_quotes',
+  'sales_quote_lines',
+  'sales_quote_revisions',
+  'mail_template_overrides',
+  'platform_bus_events',
+  'access_rate_policies',
+  'resource_allocations',
+  'resource_allocation_events',
+  'automation_rules',
+  'automation_runs',
 ]);
 
 /** Exported for allowlist drift tests (W0.3). */

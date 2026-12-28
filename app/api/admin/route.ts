@@ -425,8 +425,25 @@ export async function POST(request: Request) {
 
     // Orders & Tickets & Invoices
     if (action === 'get-orders') {
-      const data = await resilientList(supabaseAdmin, 'hosting_orders', 'created_at', false, 500);
-      return NextResponse.json({ data });
+      const { parseListQuery, haystackMatch } = await import('@/lib/admin/listQuery');
+      const { isUuidLike } = await import('@/lib/admin/ops-search');
+      const query = parseListQuery(payload, { limit: 500 });
+      let data: Record<string, unknown>[] = [];
+      try {
+        let db = supabaseAdmin.from('hosting_orders').select('*').order('created_at', { ascending: false }).limit(query.q || query.status !== 'all' ? 800 : 500);
+        if (query.status !== 'all') db = db.eq('status', query.status);
+        if (query.q && isUuidLike(query.q)) db = db.eq('id', query.q);
+        const listed = await db;
+        if (listed.error) throw listed.error;
+        data = (listed.data || []) as Record<string, unknown>[];
+      } catch {
+        data = (await resilientList(supabaseAdmin, 'hosting_orders', 'created_at', false, 800)) as Record<string, unknown>[];
+      }
+      if (query.q && !isUuidLike(query.q)) {
+        data = data.filter((row) => haystackMatch(row, query.q, ['id', 'plan_name', 'user_email', 'customer_email', 'domain', 'status', 'razorpay_order_id']));
+      }
+      if (query.status !== 'all') data = data.filter((row) => String(row.status || '') === query.status);
+      return NextResponse.json({ data, meta: { q: query.q, status: query.status, count: data.length } });
     }
     
     if (action === 'order-detail') {
@@ -676,7 +693,9 @@ export async function POST(request: Request) {
     }
 
     if (action === 'get-invoices') {
-      const invoices = await resilientList(supabaseAdmin, 'hosting_invoices', 'created_at', false, 500);
+      const { parseListQuery, haystackMatch } = await import('@/lib/admin/listQuery');
+      const query = parseListQuery(payload, { limit: 500 });
+      const invoices = await resilientList(supabaseAdmin, 'hosting_invoices', 'created_at', false, query.q ? 800 : 500);
       const orderIds = [...new Set((invoices || []).map((row: { order_id?: string }) => row.order_id).filter(Boolean))];
       let orders: Record<string, unknown>[] = [];
       if (orderIds.length) {
@@ -685,7 +704,7 @@ export async function POST(request: Request) {
       }
       const orderMap = new Map(orders.map((o) => [String(o.id), o]));
       const { enrichInvoice, summarizeInvoices } = await import('@/lib/admin/invoiceDesk');
-      const data = (invoices || []).map((inv: Record<string, unknown>) => {
+      let data = (invoices || []).map((inv: Record<string, unknown>) => {
         const order = orderMap.get(String(inv.order_id || '')) || null;
         return {
           ...enrichInvoice(inv, order),
@@ -695,7 +714,15 @@ export async function POST(request: Request) {
           order_buyer_gstin: order?.buyer_gstin ?? null,
         };
       });
-      return NextResponse.json({ data, summary: summarizeInvoices(data) });
+      if (query.q) {
+        data = data.filter((row: Record<string, unknown>) =>
+          haystackMatch(row, query.q, ['id', 'invoice_number', 'order_id', 'customer_email', 'plan_name', 'buyer_gstin', 'user_id', 'status'])
+        );
+      }
+      if (query.status !== 'all') {
+        data = data.filter((row: Record<string, unknown>) => String(row.status || '') === query.status);
+      }
+      return NextResponse.json({ data, summary: summarizeInvoices(data), meta: { q: query.q, status: query.status, count: data.length } });
     }
 
     if (action === 'invoice-detail') {
@@ -834,6 +861,7 @@ export async function POST(request: Request) {
         last_sign_in_at?: string | null;
         banned_until?: string | null;
         app_metadata?: Record<string, unknown>;
+        user_metadata?: Record<string, unknown>;
       };
 
       let authUsers: AuthUserRow[] = [];
@@ -863,7 +891,7 @@ export async function POST(request: Request) {
           const rows = await withPgClient(async (client) => {
             const res = await client.query(
               `SELECT id::text AS id, email, email_confirmed_at, created_at, last_sign_in_at,
-                      banned_until, raw_app_meta_data
+                      banned_until, raw_app_meta_data, raw_user_meta_data
                FROM auth.users
                ORDER BY created_at DESC NULLS LAST
                LIMIT 2000`
@@ -880,6 +908,10 @@ export async function POST(request: Request) {
             app_metadata:
               typeof r.raw_app_meta_data === 'object' && r.raw_app_meta_data
                 ? (r.raw_app_meta_data as Record<string, unknown>)
+                : {},
+            user_metadata:
+              typeof r.raw_user_meta_data === 'object' && r.raw_user_meta_data
+                ? (r.raw_user_meta_data as Record<string, unknown>)
                 : {},
           }));
         } catch (pgErr) {
@@ -915,6 +947,8 @@ export async function POST(request: Request) {
         return {
           user_id: u.id,
           email: u.email,
+          full_name: String(u.user_metadata?.full_name || ''),
+          phone: String(u.user_metadata?.phone || ''),
           email_confirmed_at: u.email_confirmed_at,
           created_at: u.created_at,
           last_sign_in_at: u.last_sign_in_at,
@@ -928,9 +962,19 @@ export async function POST(request: Request) {
         };
       });
 
+      const { parseListQuery, haystackMatch } = await import('@/lib/admin/listQuery');
+      const query = parseListQuery(payload, { limit: 500 });
+      let users = enrichedUsers;
+      if (query.q) {
+        users = users.filter((row) => haystackMatch(row as unknown as Record<string, unknown>, query.q, ['email', 'user_id', 'full_name', 'phone']));
+      }
+      if (query.status === 'suspended') users = users.filter((row) => row.is_suspended);
+      if (query.status === 'unverified') users = users.filter((row) => !row.email_confirmed_at);
+      if (query.status === 'active') users = users.filter((row) => !row.is_suspended);
+
       return NextResponse.json({
-        users: enrichedUsers,
-        meta: { source: listSource, count: enrichedUsers.length, warning: listWarning },
+        users,
+        meta: { source: listSource, count: users.length, warning: listWarning, q: query.q, status: query.status },
       });
     }
 
@@ -947,7 +991,26 @@ export async function POST(request: Request) {
         }
         throw error;
       }
-      return NextResponse.json({ data: data || [] });
+      const { resolveAdminRoleFromAppMetadata, normalizeAdminUsersRole } = await import('@/lib/billing/adminPrivilege');
+      const enriched = [];
+      for (const row of data || []) {
+        let liveRole = normalizeAdminUsersRole(String(row.role || ''));
+        if (row.user_id) {
+          const live = await supabaseAdmin.auth.admin.getUserById(String(row.user_id));
+          if (live.data?.user) {
+            liveRole = resolveAdminRoleFromAppMetadata({
+              email: live.data.user.email,
+              app_metadata: (live.data.user.app_metadata || {}) as Record<string, unknown>,
+            });
+          }
+        }
+        enriched.push({
+          ...row,
+          role: liveRole === 'master' ? 'admin' : liveRole === 'none' ? row.role : liveRole,
+          live_role: liveRole,
+        });
+      }
+      return NextResponse.json({ data: enriched });
     }
 
     if (action === 'set-admin-role') {
@@ -974,6 +1037,15 @@ export async function POST(request: Request) {
         await logActivity('admin_role_assign', `Assigned ${role} to ${result.userId}`, {
           target_user_id: result.userId,
           role,
+        });
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        await publishBusEvent(supabaseAdmin, {
+          channel: 'res.users',
+          eventType: 'staff.role_assigned',
+          modelId: 'res.users',
+          recordId: result.userId,
+          actorUserId: user.id,
+          payload: { role },
         });
         return NextResponse.json({ ok: true, userId: result.userId, role: result.role });
       } catch {
@@ -1003,6 +1075,14 @@ export async function POST(request: Request) {
       }
       await logActivity('admin_role_revoke', `Revoked admin for ${result.userId}`, {
         target_user_id: result.userId,
+      });
+      const { publishBusEvent } = await import('@/lib/bus/eventBus');
+      await publishBusEvent(supabaseAdmin, {
+        channel: 'res.users',
+        eventType: 'staff.role_revoked',
+        modelId: 'res.users',
+        recordId: result.userId,
+        actorUserId: user.id,
       });
       return NextResponse.json({ ok: true, userId: result.userId, role: 'none' });
     }
@@ -1632,6 +1712,7 @@ export async function POST(request: Request) {
       const { createSalesQuote, quoteCheckoutHref } = await import('@/lib/billing/salesQuotes');
       const planId = String(payload.planId || payload.plan_id || '');
       if (!planId) return NextResponse.json({ error: 'planId required' }, { status: 400 });
+      const lines = Array.isArray(payload.lines) ? payload.lines : undefined;
       const quote = await createSalesQuote(supabaseAdmin, {
         leadId: payload.leadId || payload.lead_id || null,
         userId: payload.userId || payload.user_id || null,
@@ -1646,33 +1727,56 @@ export async function POST(request: Request) {
         billingCountry: payload.billingCountry || payload.billing_country || null,
         taxProfile: payload.taxProfile || payload.tax_profile || null,
         buyerGstin: payload.buyerGstin || payload.buyer_gstin || null,
+        discountPaise: payload.discountPaise != null ? Number(payload.discountPaise) : payload.discountInr != null ? Math.round(Number(payload.discountInr) * 100) : 0,
+        customerEmail: payload.customerEmail || payload.customer_email || null,
+        customerName: payload.customerName || payload.customer_name || null,
+        lines: lines as never,
       });
       await logActivity('sales_quote_created', `Quote ${quote.quote_number} for ${planId}`, {
         quoteId: quote.id,
       });
+      const { publishBusEvent } = await import('@/lib/bus/eventBus');
+      await publishBusEvent(supabaseAdmin, {
+        channel: 'sale.quote',
+        eventType: payload.send ? 'quote.sent' : 'quote.created',
+        modelId: 'sale.quote',
+        recordId: String(quote.id),
+        actorUserId: user.id,
+        payload: { quoteNumber: quote.quote_number, status: quote.status },
+      });
       const checkoutHref = quoteCheckoutHref(quote);
       let mailed = false;
-      if (payload.send && quote.user_id) {
+      if (payload.send) {
         try {
-          const { withPgClient } = await import('@/lib/db/pgFallback');
-          const email = await withPgClient(async (client) => {
-            const res = await client.query(
-              `SELECT email FROM auth.users WHERE id = $1::uuid LIMIT 1`,
-              [quote.user_id]
-            );
-            return res.rows?.[0]?.email as string | undefined;
-          }).catch(() => undefined);
-          if (email) {
-            const { deliverMail } = await import('@/lib/mail/transport');
+          let email = String(quote.customer_email || payload.customerEmail || '').trim().toLowerCase();
+          if (!email && quote.user_id) {
+            const { withPgClient } = await import('@/lib/db/pgFallback');
+            email = (await withPgClient(async (client) => {
+              const res = await client.query(
+                `SELECT email FROM auth.users WHERE id = $1::uuid LIMIT 1`,
+                [quote.user_id]
+              );
+              return res.rows?.[0]?.email as string | undefined;
+            }).catch(() => undefined)) || '';
+          }
+          if (!email && quote.lead_id) {
+            const { data: lead } = await supabaseAdmin.from('leads').select('email').eq('id', quote.lead_id).maybeSingle();
+            email = String(lead?.email || '').toLowerCase();
+          }
+          if (email.includes('@')) {
+            const { emitMailEvent } = await import('@/lib/mail');
             const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
             const href = `${site.replace(/\/$/, '')}${checkoutHref}`;
-            const sent = await deliverMail({
+            const sent = await emitMailEvent('quote_sent', {
               to: email,
-              subject: `VaultHost quote ${quote.quote_number}`,
-              text: `Your quote ${quote.quote_number} is ready. Checkout: ${href}`,
-              html: `<p>Your quote ${quote.quote_number} is ready.</p><p><a href="${href}">Open checkout</a></p>`,
+              subject: `Quote ${quote.quote_number}`,
+              quoteNumber: String(quote.quote_number),
+              totalInr: `₹${(Number(quote.total_paise || 0) / 100).toLocaleString('en-IN')}`,
+              planName: String(quote.plan_id || ''),
+              href,
+              message: quote.notes ? String(quote.notes) : undefined,
             });
-            mailed = sent.ok;
+            mailed = sent.sent;
           }
         } catch {
           mailed = false;
@@ -1912,14 +2016,95 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'list-admin-notifications') {
+      const { syncAdminNotifications, collectAdminNotificationDrafts } = await import('@/lib/admin/notifications');
+      await syncAdminNotifications(supabaseAdmin, user.id);
+      try {
+        const drafts = await collectAdminNotificationDrafts(supabaseAdmin);
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        for (const draft of drafts.filter((row) => row.type === 'sla_breach').slice(0, 10)) {
+          const ticketId = String(draft.event_key || '').replace(/^ops\.sla\./, '');
+          const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
+          const { data: recent } = await supabaseAdmin
+            .from('platform_bus_events')
+            .select('id')
+            .eq('event_type', 'ops.sla_breach')
+            .eq('record_id', ticketId)
+            .gte('created_at', since)
+            .limit(1);
+          if (recent && recent.length) continue;
+          await publishBusEvent(supabaseAdmin, {
+            channel: 'ops.ticket',
+            eventType: 'ops.sla_breach',
+            modelId: 'helpdesk.ticket',
+            recordId: ticketId,
+            payload: { ticketId, ticket_id: ticketId },
+          });
+        }
+      } catch {
+        /* automation runs when rules tables exist */
+      }
+      const { data, error } = await supabaseAdmin
+        .from('admin_notifications')
+        .select('id, category, type, title, message, severity, href, read, dismissed, created_at')
+        .eq('user_id', user.id)
+        .eq('dismissed', false)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error) return NextResponse.json({ error: 'Notifications could not be loaded' }, { status: 503 });
+      const rows = data || [];
+      return NextResponse.json({
+        notifications: rows,
+        unreadCount: rows.filter((row: { read?: boolean }) => !row.read).length,
+      });
+    }
+
+    if (action === 'mark-admin-notification') {
+      const patch = { read: true, read_at: new Date().toISOString() };
+      let query = supabaseAdmin.from('admin_notifications').update(patch).eq('user_id', user.id);
+      if (payload.all !== true) {
+        const id = String(payload.id || '');
+        if (!id) return NextResponse.json({ error: 'Notification id is required' }, { status: 400 });
+        query = query.eq('id', id);
+      }
+      const { error } = await query;
+      if (error) return NextResponse.json({ error: 'Notification could not be updated' }, { status: 503 });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'dismiss-admin-notification') {
+      const id = String(payload.id || '');
+      if (!id) return NextResponse.json({ error: 'Notification id is required' }, { status: 400 });
+      const { error } = await supabaseAdmin
+        .from('admin_notifications')
+        .update({ dismissed: true, read: true, read_at: new Date().toISOString() })
+        .eq('user_id', user.id)
+        .eq('id', id);
+      if (error) return NextResponse.json({ error: 'Notification could not be dismissed' }, { status: 503 });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'list-plan-revisions') {
+      const planId = String(payload.planId || payload.id || '');
+      let query = supabaseAdmin
+        .from('hosting_plan_revisions')
+        .select('id, plan_id, snapshot, actor_email, created_at')
+        .order('created_at', { ascending: false })
+        .limit(40);
+      if (planId) query = query.eq('plan_id', planId);
+      const { data, error } = await query;
+      if (error) return NextResponse.json({ error: 'Plan revisions could not be loaded' }, { status: 503 });
+      return NextResponse.json({ data: data || [] });
+    }
+
     if (action === 'preview-mail-template') {
       const event = String(payload.event || payload.template || '');
       const { MAIL_EVENTS } = await import('@/lib/mail/events');
       if (!(event in MAIL_EVENTS)) {
         return NextResponse.json({ error: 'Unknown mail template' }, { status: 400 });
       }
-      const { renderMail } = await import('@/lib/mail/templates');
-      const rendered = renderMail(event as keyof typeof MAIL_EVENTS, {
+      const { renderMailWithOverrides } = await import('@/lib/mail/templateOverrides');
+      const rendered = await renderMailWithOverrides(event as keyof typeof MAIL_EVENTS, {
         to: 'preview@example.com',
         orderId: 'ORD-PREVIEW',
         invoiceId: 'INV-PREVIEW',
@@ -1933,8 +2118,55 @@ export async function POST(request: Request) {
         hostname: 'server.example',
         href: '/portal/',
         daysLeft: 7,
+        quoteNumber: 'Q-PREVIEW',
+        totalInr: `₹${Math.round((PLAN_MAP['vps-standard']?.price_monthly_paise || 0) / 100).toLocaleString('en-IN')}`,
+      }, supabaseAdmin);
+      const { data: override } = await supabaseAdmin
+        .from('mail_template_overrides')
+        .select('event_id, subject, body_html, body_text, updated_at')
+        .eq('event_id', event)
+        .maybeSingle();
+      return NextResponse.json({ ok: true, event, override: override || null, ...rendered });
+    }
+
+    if (action === 'save-mail-template') {
+      const event = String(payload.event || payload.eventId || '');
+      const { MAIL_EVENTS } = await import('@/lib/mail/events');
+      if (!(event in MAIL_EVENTS)) {
+        return NextResponse.json({ error: 'Unknown mail template' }, { status: 400 });
+      }
+      const subject = String(payload.subject || '').trim();
+      const bodyHtml = String(payload.bodyHtml || payload.body_html || '');
+      const bodyText = String(payload.bodyText || payload.body_text || '');
+      if (subject.length < 2) return NextResponse.json({ error: 'Subject is required' }, { status: 400 });
+      const { error } = await supabaseAdmin.from('mail_template_overrides').upsert({
+        event_id: event,
+        subject,
+        body_html: bodyHtml,
+        body_text: bodyText,
+        updated_by: user.id,
+        updated_at: new Date().toISOString(),
       });
-      return NextResponse.json({ ok: true, event, ...rendered });
+      if (error) return NextResponse.json({ error: 'Template could not be saved' }, { status: 503 });
+      await logActivity('mail_template_saved', `Saved mail template ${event}`, { event });
+      const { publishBusEvent } = await import('@/lib/bus/eventBus');
+      await publishBusEvent(supabaseAdmin, {
+        channel: 'mail.template',
+        eventType: 'template.saved',
+        modelId: 'mail.template',
+        recordId: event,
+        actorUserId: user.id,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'reset-mail-template') {
+      const event = String(payload.event || payload.eventId || '');
+      if (!event) return NextResponse.json({ error: 'event required' }, { status: 400 });
+      const { error } = await supabaseAdmin.from('mail_template_overrides').delete().eq('event_id', event);
+      if (error) return NextResponse.json({ error: 'Template could not be reset' }, { status: 503 });
+      await logActivity('mail_template_reset', `Reset mail template ${event}`, { event });
+      return NextResponse.json({ ok: true });
     }
 
     if (action === 'send-staff-mail') {
@@ -1990,9 +2222,139 @@ export async function POST(request: Request) {
         await logActivity('sales_quote_updated', `Quote ${quote.quote_number} → ${status}`, {
           quoteId,
         });
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        await publishBusEvent(supabaseAdmin, {
+          channel: 'sale.quote',
+          eventType: `quote.${status}`,
+          modelId: 'sale.quote',
+          recordId: quoteId,
+          actorUserId: user.id,
+          payload: { quoteNumber: quote.quote_number, status },
+        });
         return NextResponse.json({ ok: true, quote });
       } catch (quoteErr) {
         const message = quoteErr instanceof Error ? quoteErr.message : 'Quote update failed';
+        return NextResponse.json({ error: message }, { status: 400 });
+      }
+    }
+
+    if (action === 'get-sales-quote') {
+      const { loadSalesQuoteBundle } = await import('@/lib/billing/salesQuotes');
+      const quoteId = String(payload.quoteId || payload.quote_id || '');
+      if (!quoteId) return NextResponse.json({ error: 'quoteId required' }, { status: 400 });
+      try {
+        const bundle = await loadSalesQuoteBundle(supabaseAdmin, quoteId);
+        return NextResponse.json({ ok: true, ...bundle });
+      } catch (quoteErr) {
+        const message = quoteErr instanceof Error ? quoteErr.message : 'Quote could not be loaded';
+        return NextResponse.json({ error: message }, { status: 404 });
+      }
+    }
+
+    if (action === 'edit-sales-quote') {
+      const { editSalesQuote } = await import('@/lib/billing/salesQuotes');
+      const quoteId = String(payload.quoteId || payload.quote_id || '');
+      if (!quoteId) return NextResponse.json({ error: 'quoteId required' }, { status: 400 });
+      try {
+        const quote = await editSalesQuote(supabaseAdmin, quoteId, {
+          notes: payload.notes !== undefined ? String(payload.notes || '') : undefined,
+          discountPaise: payload.discountPaise != null ? Number(payload.discountPaise) : payload.discountInr != null ? Math.round(Number(payload.discountInr) * 100) : undefined,
+          billingCountry: payload.billingCountry || payload.billing_country || undefined,
+          buyerGstin: payload.buyerGstin || payload.buyer_gstin || undefined,
+          customerEmail: payload.customerEmail !== undefined ? String(payload.customerEmail || '') : undefined,
+          customerName: payload.customerName !== undefined ? String(payload.customerName || '') : undefined,
+          validDays: payload.validDays != null ? Number(payload.validDays) : undefined,
+          lines: Array.isArray(payload.lines) ? (payload.lines as never) : undefined,
+          actorEmail: user.email,
+        });
+        await logActivity('sales_quote_edited', `Edited quote ${quote.quote_number} v${quote.version}`, { quoteId });
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        await publishBusEvent(supabaseAdmin, {
+          channel: 'sale.quote',
+          eventType: 'quote.edited',
+          modelId: 'sale.quote',
+          recordId: quoteId,
+          actorUserId: user.id,
+        });
+        return NextResponse.json({ ok: true, quote });
+      } catch (quoteErr) {
+        const message = quoteErr instanceof Error ? quoteErr.message : 'Quote edit failed';
+        return NextResponse.json({ error: message }, { status: 400 });
+      }
+    }
+
+    if (action === 'send-sales-quote') {
+      const { loadSalesQuoteBundle, quoteCheckoutHref, updateSalesQuoteStatus } = await import('@/lib/billing/salesQuotes');
+      const quoteId = String(payload.quoteId || payload.quote_id || '');
+      if (!quoteId) return NextResponse.json({ error: 'quoteId required' }, { status: 400 });
+      try {
+        const bundle = await loadSalesQuoteBundle(supabaseAdmin, quoteId);
+        const quote = bundle.quote as Record<string, unknown>;
+        let email = String(payload.email || quote.customer_email || '').trim().toLowerCase();
+        if (!email && quote.user_id) {
+          const { withPgClient } = await import('@/lib/db/pgFallback');
+          email = (await withPgClient(async (client) => {
+            const res = await client.query(`SELECT email FROM auth.users WHERE id = $1::uuid LIMIT 1`, [quote.user_id]);
+            return res.rows?.[0]?.email as string | undefined;
+          }).catch(() => undefined)) || '';
+        }
+        if (!email.includes('@')) {
+          return NextResponse.json({ error: 'A customer email is required to send this quote' }, { status: 400 });
+        }
+        const checkoutHref = quoteCheckoutHref(quote as { plan_id?: string; billing_cycle?: string; id?: string });
+        const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
+        const { emitMailEvent } = await import('@/lib/mail');
+        const sent = await emitMailEvent('quote_sent', {
+          to: email,
+          subject: `Quote ${String(quote.quote_number || '')}`,
+          quoteNumber: String(quote.quote_number || ''),
+          totalInr: `₹${(Number(quote.total_paise || 0) / 100).toLocaleString('en-IN')}`,
+          planName: String(quote.plan_id || ''),
+          href: `${site.replace(/\/$/, '')}${checkoutHref}`,
+          message: quote.notes ? String(quote.notes) : undefined,
+        });
+        if (!sent.sent) {
+          return NextResponse.json({ error: sent.error || 'Quote email was not sent. Check SMTP and the outbox.' }, { status: 400 });
+        }
+        const updated = String(quote.status) === 'draft'
+          ? await updateSalesQuoteStatus(supabaseAdmin, quoteId, 'sent')
+          : quote;
+        await logActivity('sales_quote_sent', `Sent quote ${String(quote.quote_number)} to ${email}`, { quoteId, email });
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        await publishBusEvent(supabaseAdmin, {
+          channel: 'sale.quote',
+          eventType: 'quote.sent',
+          modelId: 'sale.quote',
+          recordId: quoteId,
+          actorUserId: user.id,
+          payload: { email },
+        });
+        return NextResponse.json({ ok: true, quote: updated, mailed: true });
+      } catch (quoteErr) {
+        const message = quoteErr instanceof Error ? quoteErr.message : 'Quote send failed';
+        return NextResponse.json({ error: message }, { status: 400 });
+      }
+    }
+
+    if (action === 'download-sales-quote-pdf') {
+      const { loadSalesQuoteBundle, quoteDocumentLines } = await import('@/lib/billing/salesQuotes');
+      const { buildQuotePdf } = await import('@/lib/billing/quotePdf');
+      const quoteId = String(payload.quoteId || payload.quote_id || '');
+      if (!quoteId) return NextResponse.json({ error: 'quoteId required' }, { status: 400 });
+      try {
+        const bundle = await loadSalesQuoteBundle(supabaseAdmin, quoteId);
+        const quote = bundle.quote as Record<string, unknown>;
+        const pdf = buildQuotePdf({
+          title: `Quote ${String(quote.quote_number || '')}`,
+          lines: quoteDocumentLines({ quote, lines: bundle.lines }),
+        });
+        return NextResponse.json({
+          ok: true,
+          filename: `${String(quote.quote_number || 'quote')}.pdf`,
+          pdfBase64: pdf.toString('base64'),
+        });
+      } catch (quoteErr) {
+        const message = quoteErr instanceof Error ? quoteErr.message : 'PDF could not be generated';
         return NextResponse.json({ error: message }, { status: 400 });
       }
     }
@@ -2681,6 +3043,124 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, userId });
     }
 
+    if (action === 'onboard-customer-user') {
+      if (staffRole !== 'master') {
+        return NextResponse.json({ error: 'Manual onboarding is limited to master admins' }, { status: 403 });
+      }
+      const email = String(payload.email || '').trim().toLowerCase();
+      const fullName = String(payload.fullName || payload.full_name || '').trim();
+      const phone = String(payload.phone || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return NextResponse.json({ error: 'A valid customer email is required' }, { status: 400 });
+      }
+      const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        password: crypto.randomBytes(18).toString('base64url'),
+        email_confirm: payload.confirmEmail === true,
+        user_metadata: {
+          ...(fullName ? { full_name: fullName } : {}),
+          ...(phone ? { phone } : {}),
+        },
+      });
+      if (createErr || !created?.user) {
+        const message = String(createErr?.message || '');
+        if (/already|registered|exists/i.test(message)) {
+          return NextResponse.json({ error: 'That email already has an account' }, { status: 409 });
+        }
+        return NextResponse.json({ error: 'Customer account could not be created. Check Auth SMTP and try again.' }, { status: 503 });
+      }
+      if (payload.sendReset === true) {
+        const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://www.elsxglobal.com';
+        await supabaseAdmin.auth.admin.generateLink({
+          type: 'recovery',
+          email,
+          options: { redirectTo: `${siteUrl.replace(/\/$/, '')}/portal/reset-password/` },
+        });
+      }
+      await logActivity('user_onboard', `Onboarded customer ${email}`, {
+        userId: created.user.id,
+        email,
+        fullName,
+        phone,
+        confirmEmail: payload.confirmEmail === true,
+        actor: user.email,
+      });
+      try {
+        const { emitMailEvent } = await import('@/lib/mail');
+        const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
+        await emitMailEvent('account_onboarded', {
+          to: email,
+          name: fullName || email,
+          href: `${site.replace(/\/$/, '')}/portal/reset-password/`,
+        });
+      } catch {
+        /* Auth SMTP still owns recovery mail */
+      }
+      const { publishBusEvent } = await import('@/lib/bus/eventBus');
+      await publishBusEvent(supabaseAdmin, {
+        channel: 'res.users',
+        eventType: 'user.onboarded',
+        modelId: 'res.users',
+        recordId: created.user.id,
+        actorUserId: user.id,
+        payload: { email, mailed: true },
+      });
+      return NextResponse.json({
+        ok: true,
+        userId: created.user.id,
+        email,
+        message: 'Account created. Password reset mail depends on Auth SMTP.',
+      });
+    }
+
+    if (action === 'correct-customer-identity') {
+      if (staffRole !== 'master') {
+        return NextResponse.json({ error: 'Identity correction is limited to master admins' }, { status: 403 });
+      }
+      const userId = String(payload.userId || '').trim();
+      if (!userId) return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+      const { data: existing, error: getErr } = await supabaseAdmin.auth.admin.getUserById(userId);
+      if (getErr || !existing?.user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      const nextEmail = String(payload.email || '').trim().toLowerCase();
+      const fullName = payload.fullName !== undefined ? String(payload.fullName || '').trim() : undefined;
+      const phone = payload.phone !== undefined ? String(payload.phone || '').trim() : undefined;
+      if (nextEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+        return NextResponse.json({ error: 'A valid email is required' }, { status: 400 });
+      }
+      const patch: Record<string, unknown> = {
+        user_metadata: {
+          ...(existing.user.user_metadata || {}),
+          ...(fullName !== undefined && fullName ? { full_name: fullName } : {}),
+          ...(phone !== undefined && phone ? { phone } : {}),
+        },
+      };
+      if (nextEmail && nextEmail !== String(existing.user.email || '').toLowerCase()) patch.email = nextEmail;
+      if (payload.confirmEmail === true) patch.email_confirm = true;
+      const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, patch);
+      if (updErr) {
+        const message = String(updErr.message || '');
+        if (/already|registered|exists/i.test(message)) {
+          return NextResponse.json({ error: 'That email already has an account' }, { status: 409 });
+        }
+        throw updErr;
+      }
+      await logActivity('user_identity_correct', `Corrected identity for ${existing.user.email}`, {
+        userId,
+        before: {
+          email: existing.user.email,
+          full_name: existing.user.user_metadata?.full_name || null,
+          phone: existing.user.user_metadata?.phone || null,
+        },
+        after: {
+          email: nextEmail || existing.user.email,
+          full_name: fullName ?? existing.user.user_metadata?.full_name ?? null,
+          phone: phone ?? existing.user.user_metadata?.phone ?? null,
+        },
+        actor: user.email,
+      });
+      return NextResponse.json({ ok: true, userId });
+    }
+
     if (action === 'delete-customer-user') {
       const userId = String(payload.userId || '');
       const confirmEmail = String(payload.confirmEmail || '').trim().toLowerCase();
@@ -2735,6 +3215,24 @@ export async function POST(request: Request) {
       if (seatErr || !seatAccount?.user) return NextResponse.json({ error: 'Seat account not found' }, { status: 404 });
       if (ownerId === seatUserId) {
         return NextResponse.json({ error: 'The account owner already has full access' }, { status: 400 });
+      }
+      const { loadEffectiveAccessRates } = await import('@/lib/access/rates');
+      const rates = await loadEffectiveAccessRates(supabaseAdmin, { userId: ownerId });
+      const { count: held } = await supabaseAdmin
+        .from('iam_bindings')
+        .select('id', { count: 'exact', head: true })
+        .eq('entity_id', ownerId)
+        .eq('status', 'active');
+      if ((held || 0) >= rates.seatLimit) {
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        await publishBusEvent(supabaseAdmin, {
+          channel: 'res.seats',
+          eventType: 'quota.exhausted',
+          modelId: 'res.seats',
+          recordId: ownerId,
+          payload: { userId: ownerId, seatLimit: rates.seatLimit },
+        });
+        return NextResponse.json({ error: `Seat limit of ${rates.seatLimit} is already in use` }, { status: 409 });
       }
       const { error: bindErr } = await supabaseAdmin.from('iam_bindings').upsert(
         {
@@ -3153,54 +3651,17 @@ export async function POST(request: Request) {
         orderId = String(tx?.order_id || '');
       }
       if (!orderId) return NextResponse.json({ error: 'Order id is required to collect payment' }, { status: 400 });
-      const { data: order } = await supabaseAdmin
-        .from('hosting_orders')
-        .select('id, user_id, user_email, total, amount_paise, currency, plan_name, status, payment_status')
-        .eq('id', orderId)
-        .maybeSingle();
-      if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
-      const { data: settings } = await supabaseAdmin.from('payment_settings').select('*').eq('id', 1).maybeSingle();
-      const creds = resolveRazorpayCredentials(settings || null);
-      if (!creds.enabled || !creds.keyId || !creds.keySecret) {
-        return NextResponse.json(
-          { error: 'Razorpay is not configured. Collect payment from the Razorpay dashboard or record a manual transfer.' },
-          { status: 409 },
-        );
+      const { createFailedPaymentCollectionLink } = await import('@/lib/billing/failedPaymentRetry');
+      const link = await createFailedPaymentCollectionLink(supabaseAdmin, orderId);
+      if (!link.ok || !link.shortUrl) {
+        const status = link.error === 'Order not found' ? 404 : link.error === 'Razorpay is not configured' ? 409 : 502;
+        return NextResponse.json({ error: link.error || 'Payment link could not be created' }, { status });
       }
-      const amountPaise =
-        Number(order.amount_paise) ||
-        (Number(order.total) > 0 ? Math.round(Number(order.total) * (Number(order.total) < 1000 ? 100 : 1)) : 0);
-      if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
-        return NextResponse.json({ error: 'Order amount is missing' }, { status: 400 });
-      }
-      const authHeader = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
-      const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com';
-      const linkRes = await fetch('https://api.razorpay.com/v1/payment_links', {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${authHeader}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          amount: amountPaise,
-          currency: order.currency || 'INR',
-          description: `VaultHost order ${String(order.plan_name || order.id).slice(0, 80)}`,
-          customer: order.user_email ? { email: order.user_email } : undefined,
-          notify: { email: Boolean(order.user_email), sms: false },
-          callback_url: `${site}/portal/billing`,
-          callback_method: 'get',
-          notes: { order_id: order.id, kind: 'failed_payment_retry' },
-        }),
+      await logActivity('failed_payment_retry', `Created collection link for order ${orderId}`, {
+        orderId,
+        paymentLinkId: link.paymentLinkId || null,
       });
-      const linkJson = (await linkRes.json().catch(() => ({}))) as { short_url?: string; id?: string };
-      if (!linkRes.ok || !linkJson.short_url) {
-        return NextResponse.json({ error: 'Payment link could not be created' }, { status: 502 });
-      }
-      await logActivity('failed_payment_retry', `Created collection link for order ${order.id}`, {
-        orderId: order.id,
-        paymentLinkId: linkJson.id || null,
-      });
-      return NextResponse.json({ ok: true, shortUrl: linkJson.short_url, orderId: order.id });
+      return NextResponse.json({ ok: true, shortUrl: link.shortUrl, orderId });
     }
 
     if (action === 'clear-reseller-brand') {
@@ -3390,6 +3851,14 @@ export async function POST(request: Request) {
         is_popular: rest.is_popular ?? false,
         is_active: rest.is_active ?? true,
       };
+      const { data: previous } = await supabaseAdmin.from('hosting_plans').select('*').eq('id', slug).maybeSingle();
+      if (previous) {
+        await supabaseAdmin.from('hosting_plan_revisions').insert({
+          plan_id: slug,
+          snapshot: previous,
+          actor_email: user.email || null,
+        });
+      }
       const { error } = await supabaseAdmin.from('hosting_plans').upsert(record, { onConflict: 'id' });
       if (error) {
         if (isPostgrestUnavailable(error)) {
@@ -3399,6 +3868,7 @@ export async function POST(request: Request) {
           throw error;
         }
       }
+      await logActivity('plan_save', `Saved plan ${slug}`, { id: slug, previous: Boolean(previous) });
       return NextResponse.json({ ok: true, id: slug });
     }
 
@@ -5950,28 +6420,40 @@ export async function POST(request: Request) {
 
     if (action === 'get-site-settings') {
       const settings = await resilientSingleSetting(supabaseAdmin, 'site_settings');
-      return NextResponse.json({ settings });
+      const { normalizeTrustBadges } = await import('@/lib/site/siteSettings');
+      return NextResponse.json({
+        settings: {
+          ...settings,
+          trust_badges: normalizeTrustBadges(settings?.trust_badges),
+          new_customer_purchases_open: settings?.new_customer_purchases_open !== false,
+        },
+      });
     }
 
     if (action === 'save-site-settings') {
-      const { settings } = payload;
-      await resilientUpsertSetting(supabaseAdmin, 'site_settings', settings);
-      return NextResponse.json({ ok: true });
+      const { sanitizeSiteSettingsForSave } = await import('@/lib/site/siteSettings');
+      const { row, error: siteError } = sanitizeSiteSettingsForSave(payload.settings);
+      if (siteError) return NextResponse.json({ error: siteError }, { status: 400 });
+      await resilientUpsertSetting(supabaseAdmin, 'site_settings', row as Record<string, unknown>);
+      const refreshed = await resilientSingleSetting(supabaseAdmin, 'site_settings');
+      return NextResponse.json({ ok: true, settings: refreshed });
     }
 
     if (action === 'get-provisioning-settings') {
       const settings = await resilientSingleSetting(supabaseAdmin, 'provisioning_settings');
-      return NextResponse.json({ settings });
+      const { maskProvisioningSettingsForAdmin } = await import('@/lib/admin/provisioningSettings');
+      return NextResponse.json({ settings: maskProvisioningSettingsForAdmin(settings) });
     }
 
     if (action === 'save-provisioning-settings') {
-      const { settings } = payload;
-      const row = { ...(settings && typeof settings === 'object' ? settings : {}) } as Record<string, unknown>;
-      if (typeof row.litellm_master_key === 'string') {
+      const existing = await resilientSingleSetting(supabaseAdmin, 'provisioning_settings');
+      const { mergeProvisioningSettingsForSave } = await import('@/lib/admin/provisioningSettings');
+      const row = mergeProvisioningSettingsForSave(existing, payload.settings);
+      if (typeof row.litellm_master_key === 'string' && row.litellm_master_key) {
         const { normalizeLiteLLMMasterKey, looksLikeUnsubstitutedTemplate } = await import(
           '@/lib/ai/litellmConfig'
         );
-        row.litellm_master_key = normalizeLiteLLMMasterKey(row.litellm_master_key);
+        row.litellm_master_key = normalizeLiteLLMMasterKey(String(row.litellm_master_key));
         if (looksLikeUnsubstitutedTemplate(String(row.litellm_master_key))) {
           return NextResponse.json(
             {
@@ -5983,11 +6465,10 @@ export async function POST(request: Request) {
           );
         }
       }
-      if (typeof row.litellm_base_url === 'string') {
-        row.litellm_base_url = String(row.litellm_base_url).trim().replace(/\/+$/, '');
-      }
       await resilientUpsertSetting(supabaseAdmin, 'provisioning_settings', row);
-      return NextResponse.json({ ok: true });
+      const { maskProvisioningSettingsForAdmin } = await import('@/lib/admin/provisioningSettings');
+      const refreshed = await resilientSingleSetting(supabaseAdmin, 'provisioning_settings');
+      return NextResponse.json({ ok: true, settings: maskProvisioningSettingsForAdmin(refreshed) });
     }
 
     if (action === 'get-integrations') {
@@ -5998,6 +6479,13 @@ export async function POST(request: Request) {
 
     if (action === 'save-integrations') {
       const { settings } = payload;
+      if (!settings || typeof settings !== 'object') {
+        return NextResponse.json({ error: 'Invalid integrations payload' }, { status: 400 });
+      }
+      const odooUrl = String((settings as Record<string, unknown>).odoo_url || '').trim();
+      if (odooUrl && !/^https?:\/\//i.test(odooUrl)) {
+        return NextResponse.json({ error: 'Odoo URL must start with http(s)' }, { status: 400 });
+      }
       const records = Object.entries(settings).map(([key, value]) => ({ key, value }));
       if (records.length > 0) {
         const { error } = await supabaseAdmin.from('integrations').upsert(records, { onConflict: 'key' });
@@ -6012,7 +6500,9 @@ export async function POST(request: Request) {
           }
         }
       }
-      return NextResponse.json({ ok: true });
+      const data = await resilientList(supabaseAdmin, 'integrations', 'key', true);
+      const refreshed = (data || []).reduce((acc: Record<string, unknown>, curr: { key: string; value: unknown }) => ({ ...acc, [curr.key]: curr.value }), {});
+      return NextResponse.json({ ok: true, data: refreshed });
     }
 
     if (action === 'get-nodes') {
@@ -6206,6 +6696,9 @@ export async function POST(request: Request) {
     }
 
     if (action === 'bulk-delete-orders') {
+      if (staffRole !== 'master') {
+        return NextResponse.json({ error: 'Bulk delete is limited to master admins' }, { status: 403 });
+      }
       const { orderIds } = payload;
       if (!Array.isArray(orderIds)) throw new Error('orderIds must be an array');
       
@@ -6741,8 +7234,8 @@ export async function POST(request: Request) {
         proxmox: {
           label: 'Proxmox VE',
           url: cfg.proxmox_url ? `${cfg.proxmox_url.replace(/\/+$/, '')}/api2/json/version` : '',
-          headers: cfg.proxmox_token_id && cfg.proxmox_token_secret
-            ? { Authorization: `PVEAPIToken=${cfg.proxmox_token_id}=${cfg.proxmox_token_secret}` }
+          headers: cfg.proxmox_token_id && (cfg.proxmox_token_secret || cfg.proxmox_secret)
+            ? { Authorization: `PVEAPIToken=${cfg.proxmox_token_id}=${cfg.proxmox_token_secret || cfg.proxmox_secret}` }
             : undefined,
         },
         hestiacp: {
@@ -6893,15 +7386,27 @@ export async function POST(request: Request) {
       const { loadPlatformControls, clearPlatformControlsCache } = await import('@/lib/platform/controls');
       const current = await loadPlatformControls();
       const incomingPass = String(payload.smtp_pass || '');
+      const smtpPort = Number(payload.smtp_port || current.smtp_port || 587);
+      if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
+        return NextResponse.json({ error: 'SMTP port must be a number between 1 and 65535' }, { status: 400 });
+      }
+      const smtpFrom = String(payload.smtp_from ?? current.smtp_from).trim();
+      if (smtpFrom && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(smtpFrom)) {
+        return NextResponse.json({ error: 'From email must be a valid address' }, { status: 400 });
+      }
+      const guacamoleUrl = String(payload.guacamole_public_url || 'https://lab.elsxglobal.com/guacamole').trim();
+      if (guacamoleUrl && !/^https?:\/\//i.test(guacamoleUrl)) {
+        return NextResponse.json({ error: 'Console URL must start with http(s)' }, { status: 400 });
+      }
       const row = {
         id: 1,
         smtp_host: String(payload.smtp_host ?? current.smtp_host).trim(),
-        smtp_port: Number(payload.smtp_port || current.smtp_port || 587),
+        smtp_port: smtpPort,
         smtp_user: String(payload.smtp_user ?? current.smtp_user).trim(),
         smtp_pass: incomingPass ? incomingPass : current.smtp_pass,
-        smtp_from: String(payload.smtp_from ?? current.smtp_from).trim(),
+        smtp_from: smtpFrom,
         smtp_sender_name: String(payload.smtp_sender_name ?? current.smtp_sender_name).trim(),
-        guacamole_public_url: String(payload.guacamole_public_url || 'https://lab.elsxglobal.com/guacamole').trim(),
+        guacamole_public_url: guacamoleUrl,
         updated_at: new Date().toISOString(),
       };
       const { error: saveErr } = await supabaseAdmin.from('platform_controls').upsert(row, { onConflict: 'id' });
@@ -7172,8 +7677,8 @@ export async function POST(request: Request) {
       return NextResponse.json({
         counts,
         backendsConfigured: {
-          proxmox: Boolean(cfg.proxmox_url && cfg.proxmox_token_secret),
-          hestiacp: Boolean(cfg.hestiacp_url && cfg.hestiacp_user),
+          proxmox: Boolean(cfg.proxmox_url && (cfg.proxmox_token_secret || cfg.proxmox_secret)),
+          hestiacp: Boolean(cfg.hestiacp_url && (cfg.hestiacp_user || cfg.hestiacp_username)),
           cyberpanel: Boolean(cfg.cyberpanel_url),
           pterodactyl: Boolean(cfg.pterodactyl_url && cfg.pterodactyl_api_key),
           powerdns: Boolean(cfg.powerdns_url || process.env.POWERDNS_URL),
@@ -7199,6 +7704,308 @@ export async function POST(request: Request) {
             'Daily POST /api/platform/notifications/collect via scripts/notification-collect.mjs',
         },
       });
+    }
+
+    if (action === 'list-access-rates') {
+      const { listAccessRatePolicies } = await import('@/lib/access/rates');
+      const policies = await listAccessRatePolicies(supabaseAdmin);
+      return NextResponse.json({ ok: true, policies });
+    }
+
+    if (action === 'save-access-rate') {
+      if (staffRole !== 'master') return NextResponse.json({ error: 'Forbidden: master admin required' }, { status: 403 });
+      const { saveAccessRatePolicy } = await import('@/lib/access/rates');
+      try {
+        const policy = await saveAccessRatePolicy(supabaseAdmin, {
+          scope: String(payload.scope || 'global') as never,
+          scope_key: String(payload.scope_key || '*'),
+          checkout_rpm: payload.checkout_rpm as never,
+          payment_rpm: payload.payment_rpm as never,
+          api_rpm: payload.api_rpm as never,
+          seat_limit: payload.seat_limit as never,
+          usage_cap_paise: payload.usage_cap_paise as never,
+          notes: payload.notes ? String(payload.notes) : null,
+          updatedBy: user.id,
+        });
+        await logActivity('access_rate_saved', `Saved access rate ${policy.scope}:${policy.scope_key}`, policy as never);
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        await publishBusEvent(supabaseAdmin, {
+          channel: 'access.rate',
+          eventType: 'access_rate.saved',
+          modelId: 'access.rate',
+          recordId: String(policy.id || ''),
+          actorUserId: user.id,
+          payload: { scope: policy.scope, scope_key: policy.scope_key },
+        });
+        return NextResponse.json({ ok: true, policy });
+      } catch (rateErr) {
+        return NextResponse.json({ error: rateErr instanceof Error ? rateErr.message : 'Access rate could not be saved' }, { status: 400 });
+      }
+    }
+
+    if (action === 'delete-access-rate') {
+      if (staffRole !== 'master') return NextResponse.json({ error: 'Forbidden: master admin required' }, { status: 403 });
+      const { deleteAccessRatePolicy } = await import('@/lib/access/rates');
+      const id = String(payload.id || '');
+      if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+      await deleteAccessRatePolicy(supabaseAdmin, id);
+      await logActivity('access_rate_deleted', `Deleted access rate ${id}`, { id });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'list-allocations') {
+      const { listAllocations, scopedAllocationKinds } = await import('@/lib/allocations/service');
+      const kinds = scopedAllocationKinds(staffRole);
+      if (kinds && kinds.length === 0) return NextResponse.json({ ok: true, allocations: [] });
+      let allocations = await listAllocations(supabaseAdmin, {
+        recipientUserId: payload.recipientUserId ? String(payload.recipientUserId) : null,
+        resourceKind: payload.resourceKind ? String(payload.resourceKind) : null,
+        q: payload.q ? String(payload.q) : null,
+      });
+      if (kinds) allocations = allocations.filter((row) => kinds.includes(String((row as { resource_kind?: string }).resource_kind || '') as never));
+      return NextResponse.json({ ok: true, allocations });
+    }
+
+    if (action === 'create-allocation') {
+      if (staffRole !== 'master') return NextResponse.json({ error: 'Forbidden: master admin required' }, { status: 403 });
+      const { createAllocation } = await import('@/lib/allocations/service');
+      try {
+        const allocation = await createAllocation(supabaseAdmin, {
+          recipientUserId: String(payload.recipientUserId || ''),
+          recipientKind: payload.recipientKind === 'staff' ? 'staff' : 'customer',
+          resourceKind: String(payload.resourceKind || '') as never,
+          grantMode: String(payload.grantMode || 'one_time') as never,
+          quantity: Number(payload.quantity),
+          unit: payload.unit ? String(payload.unit) : undefined,
+          cycle: payload.cycle ? String(payload.cycle) : null,
+          startsAt: payload.startsAt ? String(payload.startsAt) : null,
+          expiresAt: payload.expiresAt ? String(payload.expiresAt) : null,
+          reason: String(payload.reason || ''),
+          actorUserId: user.id,
+          actorEmail: user.email,
+        });
+        await logActivity('allocation_granted', `Granted ${payload.resourceKind} to ${payload.recipientUserId}`, {
+          allocationId: allocation.id,
+          reason: payload.reason,
+        });
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        await publishBusEvent(supabaseAdmin, {
+          channel: 'resource.allocation',
+          eventType: 'allocation.granted',
+          modelId: 'resource.allocation',
+          recordId: String(allocation.id),
+          actorUserId: user.id,
+          payload: { userId: payload.recipientUserId, resourceKind: payload.resourceKind },
+        });
+        return NextResponse.json({ ok: true, allocation });
+      } catch (allocErr) {
+        return NextResponse.json({ error: allocErr instanceof Error ? allocErr.message : 'Allocation could not be saved' }, { status: 400 });
+      }
+    }
+
+    if (action === 'revoke-allocation') {
+      if (staffRole !== 'master') return NextResponse.json({ error: 'Forbidden: master admin required' }, { status: 403 });
+      const { revokeAllocation } = await import('@/lib/allocations/service');
+      try {
+        const allocation = await revokeAllocation(supabaseAdmin, String(payload.allocationId || ''), {
+          reason: String(payload.reason || ''),
+          actorUserId: user.id,
+          actorEmail: user.email,
+        });
+        await logActivity('allocation_revoked', `Revoked allocation ${payload.allocationId}`, { reason: payload.reason });
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        await publishBusEvent(supabaseAdmin, {
+          channel: 'resource.allocation',
+          eventType: 'allocation.revoked',
+          modelId: 'resource.allocation',
+          recordId: String(payload.allocationId || ''),
+          actorUserId: user.id,
+        });
+        return NextResponse.json({ ok: true, allocation });
+      } catch (allocErr) {
+        return NextResponse.json({ error: allocErr instanceof Error ? allocErr.message : 'Allocation could not be revoked' }, { status: 400 });
+      }
+    }
+
+    if (action === 'override-allocation') {
+      if (staffRole !== 'master') return NextResponse.json({ error: 'Forbidden: master admin required' }, { status: 403 });
+      const { overrideAllocation } = await import('@/lib/allocations/service');
+      try {
+        const allocation = await overrideAllocation(supabaseAdmin, String(payload.allocationId || ''), {
+          remaining: payload.remaining != null ? Number(payload.remaining) : undefined,
+          expiresAt: payload.expiresAt !== undefined ? (payload.expiresAt ? String(payload.expiresAt) : null) : undefined,
+          reason: String(payload.reason || ''),
+          actorUserId: user.id,
+          actorEmail: user.email,
+        });
+        await logActivity('allocation_overridden', `Overrode allocation ${payload.allocationId}`, { reason: payload.reason });
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        await publishBusEvent(supabaseAdmin, {
+          channel: 'resource.allocation',
+          eventType: 'allocation.overridden',
+          modelId: 'resource.allocation',
+          recordId: String(payload.allocationId || ''),
+          actorUserId: user.id,
+        });
+        return NextResponse.json({ ok: true, allocation });
+      } catch (allocErr) {
+        return NextResponse.json({ error: allocErr instanceof Error ? allocErr.message : 'Allocation could not be overridden' }, { status: 400 });
+      }
+    }
+
+    if (action === 'list-allocation-events') {
+      const { loadAllocationEvents } = await import('@/lib/allocations/service');
+      const allocationId = String(payload.allocationId || '');
+      if (!allocationId) return NextResponse.json({ error: 'allocationId required' }, { status: 400 });
+      const events = await loadAllocationEvents(supabaseAdmin, allocationId);
+      return NextResponse.json({ ok: true, events });
+    }
+
+    if (action === 'list-automation-rules') {
+      const { listAutomationRules } = await import('@/lib/automation/engine');
+      try {
+        const data = await listAutomationRules(supabaseAdmin);
+        return NextResponse.json({ ok: true, ...data });
+      } catch (autoErr) {
+        return NextResponse.json({ error: autoErr instanceof Error ? autoErr.message : 'Automation rules could not be loaded' }, { status: 503 });
+      }
+    }
+
+    if (action === 'save-automation-rule') {
+      if (staffRole !== 'master') return NextResponse.json({ error: 'Forbidden: master admin required' }, { status: 403 });
+      const { saveAutomationRule } = await import('@/lib/automation/engine');
+      try {
+        const rule = await saveAutomationRule(supabaseAdmin, {
+          id: payload.id ? String(payload.id) : undefined,
+          name: String(payload.name || ''),
+          enabled: payload.enabled !== false,
+          trigger_event: String(payload.trigger_event || ''),
+          condition: (payload.condition || {}) as Record<string, unknown>,
+          action_type: String(payload.action_type || ''),
+          action_payload: (payload.action_payload || {}) as Record<string, unknown>,
+          createdBy: user.id,
+        });
+        await logActivity('automation_rule_saved', `Saved automation rule ${rule.name}`, { id: rule.id });
+        const { publishBusEvent } = await import('@/lib/bus/eventBus');
+        await publishBusEvent(supabaseAdmin, {
+          channel: 'automation.rule',
+          eventType: 'automation.rule_saved',
+          modelId: 'automation.rule',
+          recordId: String(rule.id),
+          actorUserId: user.id,
+        });
+        return NextResponse.json({ ok: true, rule });
+      } catch (autoErr) {
+        return NextResponse.json({ error: autoErr instanceof Error ? autoErr.message : 'Rule could not be saved' }, { status: 400 });
+      }
+    }
+
+    if (action === 'delete-automation-rule') {
+      if (staffRole !== 'master') return NextResponse.json({ error: 'Forbidden: master admin required' }, { status: 403 });
+      const { deleteAutomationRule } = await import('@/lib/automation/engine');
+      const id = String(payload.id || '');
+      if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+      await deleteAutomationRule(supabaseAdmin, id);
+      await logActivity('automation_rule_deleted', `Deleted automation rule ${id}`, { id });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'list-model-records') {
+      const { getModel } = await import('@/lib/models/registry');
+      const modelId = String(payload.modelId || '');
+      const model = getModel(modelId);
+      if (!model) return NextResponse.json({ error: 'Unknown model' }, { status: 404 });
+      if (model.table === 'auth.users') {
+        const listed = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 20 });
+        const records = (listed.data?.users || []).map((row) => ({
+          id: row.id,
+          email: row.email,
+          created_at: row.created_at,
+        }));
+        return NextResponse.json({ ok: true, modelId, records });
+      }
+      const { data, error } = await supabaseAdmin.from(model.table).select('*').limit(20);
+      if (error) return NextResponse.json({ error: 'Model records could not be loaded' }, { status: 503 });
+      return NextResponse.json({ ok: true, modelId, records: data || [] });
+    }
+
+    if (action === 'ops-health-dashboard') {
+      const { collectHealthSnapshot } = await import('@/lib/health/snapshot');
+      const { listBusEventsSince } = await import('@/lib/bus/eventBus');
+      const { activateDueAllocations } = await import('@/lib/allocations/service');
+      await activateDueAllocations(supabaseAdmin);
+      const snap = await collectHealthSnapshot({ heal: false });
+      const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const busEvents = await listBusEventsSince(supabaseAdmin, since, 100);
+      const { data: jobs } = await supabaseAdmin.from('orchestration_jobs').select('id, state').limit(300);
+      const queued = (jobs || []).filter((job: { state?: string }) => ['queued', 'pending', 'claimed'].includes(String(job.state || ''))).length;
+      const failed = (jobs || []).filter((job: { state?: string }) => String(job.state || '') === 'failed').length;
+      return NextResponse.json({
+        ok: true,
+        health: snap.body,
+        bus: { recent: busEvents.length, lastEventAt: busEvents.length ? busEvents[busEvents.length - 1].created_at : null },
+        queue: { queued, failed },
+        cron: [
+          { id: 'backup', schedule: '0 2 * * *', path: 'scripts/backup.sh', purpose: 'Nightly database dump' },
+          { id: 'health', schedule: '*/5 * * * *', path: 'scripts/health-monitor.sh', purpose: 'Health check and auto-heal' },
+          { id: 'meter', schedule: '0 * * * *', path: 'scripts/meter-collect.mjs', purpose: 'Hourly usage meters' },
+          { id: 'notifications', schedule: '15 6 * * *', path: 'scripts/notification-collect.mjs', purpose: 'Renewal and offer notices' },
+          { id: 'mail', schedule: '*/5 * * * *', path: 'scripts/mail-drain.mjs', purpose: 'Retry failed transactional mail' },
+          { id: 'usage-invoice', schedule: '45 6 * * *', path: 'scripts/usage-invoice.mjs', purpose: 'Unbilled usage invoices' },
+        ],
+      });
+    }
+
+    if (action === 'bulk-suspend-users') {
+      if (staffRole !== 'master') return NextResponse.json({ error: 'Bulk suspend is limited to master admins' }, { status: 403 });
+      const userIds = Array.isArray(payload.userIds) ? payload.userIds.map(String) : [];
+      if (!userIds.length) return NextResponse.json({ error: 'userIds required' }, { status: 400 });
+      let updated = 0;
+      for (const userId of userIds) {
+        if (userId === user.id) continue;
+        const { data: existing } = await supabaseAdmin.auth.admin.getUserById(userId);
+        if (!existing?.user) continue;
+        await supabaseAdmin.auth.admin.updateUserById(userId, {
+          app_metadata: { ...(existing.user.app_metadata || {}), suspended: true, suspended_at: new Date().toISOString(), suspended_by: user.email },
+          ban_duration: '876000h',
+        } as never);
+        updated += 1;
+      }
+      await logActivity('bulk_suspend_users', `Suspended ${updated} accounts`, { userIds });
+      return NextResponse.json({ ok: true, updated });
+    }
+
+    if (action === 'bulk-assign-tickets') {
+      const ticketIds = Array.isArray(payload.ticketIds) ? payload.ticketIds.map(String) : [];
+      const assignedTo = String(payload.assigned_to || payload.assignedTo || '').trim();
+      if (!ticketIds.length || !assignedTo) return NextResponse.json({ error: 'ticketIds and assigned_to required' }, { status: 400 });
+      const { error } = await supabaseAdmin.from('support_tickets').update({ assigned_to: assignedTo, updated_at: new Date().toISOString() }).in('id', ticketIds);
+      if (error) return NextResponse.json({ error: 'Tickets could not be assigned' }, { status: 400 });
+      await logActivity('bulk_assign_tickets', `Assigned ${ticketIds.length} tickets to ${assignedTo}`, { ticketIds, assignedTo });
+      return NextResponse.json({ ok: true, updated: ticketIds.length });
+    }
+
+    if (action === 'bulk-export-desk') {
+      const desk = String(payload.desk || '');
+      if (desk === 'users') {
+        const listed = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 200 });
+        const rows = (listed.data?.users || []).map((row) => [row.id, row.email || '', row.created_at || '']);
+        const csv = ['id,email,created_at', ...rows.map((cols) => cols.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
+        return NextResponse.json({ ok: true, csv, filename: 'users.csv' });
+      }
+      if (desk === 'orders') {
+        const { data } = await supabaseAdmin.from('hosting_orders').select('id, plan_name, status, user_email, total, created_at').order('created_at', { ascending: false }).limit(1000);
+        const rows = (data || []).map((row: Record<string, unknown>) => [row.id, row.plan_name, row.status, row.user_email, row.total, row.created_at]);
+        const csv = ['id,plan,status,email,total,created_at', ...rows.map((cols: unknown[]) => cols.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+        return NextResponse.json({ ok: true, csv, filename: 'orders.csv' });
+      }
+      if (desk === 'tickets') {
+        const { data } = await supabaseAdmin.from('support_tickets').select('id, subject, status, user_email, assigned_to, created_at').order('created_at', { ascending: false }).limit(1000);
+        const rows = (data || []).map((row: Record<string, unknown>) => [row.id, row.subject, row.status, row.user_email, row.assigned_to, row.created_at]);
+        const csv = ['id,subject,status,email,assigned_to,created_at', ...rows.map((cols: unknown[]) => cols.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+        return NextResponse.json({ ok: true, csv, filename: 'tickets.csv' });
+      }
+      return NextResponse.json({ error: 'desk must be users, orders, or tickets' }, { status: 400 });
     }
 
     return NextResponse.json({ error: 'Unknown action: ' + action }, { status: 400 });

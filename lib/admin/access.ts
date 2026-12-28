@@ -48,6 +48,8 @@ export const PERMISSION_LABELS: Record<AdminPermission, string> = {
   'admin.tickets.write': 'Reply to tickets and send staff mail',
   'admin.users.read': 'Read customers and staff roster',
   'admin.users.write': 'Assign staff roles and org IAM',
+  'admin.superuser': 'Master super-user: escalate roles, access rates, and identity',
+  'admin.users.identity': 'Master-only customer onboarding and identity correction',
   'admin.users.suspend': 'Suspend accounts and force logout',
   'admin.users.reset': 'Send password reset',
   'admin.plans.write': 'Edit catalog plans and listings',
@@ -107,6 +109,7 @@ export const NAV_PERMISSION: Record<string, AdminPermission> = {
   'deal-rooms': 'admin.read',
   licenses: 'admin.read',
   users: 'admin.users.read',
+  onboarding: 'admin.users.identity',
   staff: 'admin.users.read',
   access: 'admin.access',
   lifecycle: 'admin.users.read',
@@ -126,6 +129,11 @@ export const NAV_PERMISSION: Record<string, AdminPermission> = {
   payments: 'admin.orders.read',
   leads: 'admin.read',
   activity: 'admin.activity',
+  notifications: 'admin.access',
+  models: 'admin.read',
+  allocations: 'admin.read',
+  automation: 'admin.read',
+  ops: 'admin.read',
   emails: 'admin.read',
   'settings-payment': 'admin.payment_settings',
   'settings-provisioning': 'admin.provision',
@@ -133,6 +141,7 @@ export const NAV_PERMISSION: Record<string, AdminPermission> = {
   'settings-nodes': 'admin.read',
   'settings-site': 'admin.site_settings',
   'settings-platform': 'admin.site_settings',
+  'settings-access': 'admin.superuser',
 };
 
 export function staffRoleLabel(role: AdminRole): string {

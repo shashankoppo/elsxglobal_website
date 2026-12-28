@@ -69,16 +69,7 @@ export async function POST(req: Request) {
     }
 
     const { consumeRateLimit, clientIpFromHeaders, CHECKOUT_RATE_LIMIT } = await import('@/lib/http/rateLimit');
-    const limited = consumeRateLimit(
-      `checkout:${clientIpFromHeaders(req.headers)}`,
-      CHECKOUT_RATE_LIMIT
-    );
-    if (!limited.ok) {
-      return NextResponse.json(
-        { error: 'Too many checkout attempts. Retry shortly.' },
-        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
-      );
-    }
+    const { loadEffectiveAccessRatesFromPg, assertWithinUsageCap } = await import('@/lib/access/rates');
 
     const { normalizeIdempotencyKey, hashCheckoutBody, lookupCheckoutIdempotency, claimCheckoutIdempotency, storeCheckoutIdempotency, releaseCheckoutIdempotency } =
       await import('@/lib/billing/checkoutIdempotency');
@@ -115,6 +106,26 @@ export async function POST(req: Request) {
     } = await supabase.auth.getUser();
     if (authError || !authUser) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
+    const rates = await loadEffectiveAccessRatesFromPg({
+      userId: authUser.id,
+      role: typeof authUser.app_metadata?.role === 'string' ? authUser.app_metadata.role : null,
+      planId,
+    });
+    const limited = consumeRateLimit(
+      `checkout:${authUser.id}:${clientIpFromHeaders(req.headers)}`,
+      { limit: rates.checkoutRpm || CHECKOUT_RATE_LIMIT.limit, windowMs: CHECKOUT_RATE_LIMIT.windowMs }
+    );
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Too many checkout attempts. Retry shortly.' },
+        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
+      );
+    }
+    const usageCap = await assertWithinUsageCap(authUser.id, 0, { planId });
+    if (!usageCap.ok) {
+      return NextResponse.json({ error: usageCap.error }, { status: 429 });
     }
 
     const supabaseDbEarly = supabaseServiceKey

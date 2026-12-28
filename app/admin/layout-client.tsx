@@ -11,8 +11,9 @@ import {
   Users, CreditCard, Package, Wallet, Plus, ShieldCheck, Globe,
   X as XIcon, RefreshCw, Send, Database as DbIcon, Settings,
   ChevronRight, ChevronDown, Search, Tag, Sparkles, ShieldAlert, Zap, HardDrive, Network,
-  IndianRupee, BarChart3, Lock, Gauge, KeyRound, FolderLock
+  IndianRupee, BarChart3, Lock, Gauge, KeyRound, FolderLock, Bell
 } from 'lucide-react';
+import { AdminNotificationBell } from './components/AdminNotificationBell';
 import Link from 'next/link';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { CONTACT } from '@/lib/contact';
@@ -21,6 +22,9 @@ import { canAccessAdminPath, filterAdminNav, staffRoleLabel } from '@/lib/admin/
 import type { AdminRole } from '@/lib/billing/adminPrivilege';
 import { searchAdminNavItems } from '@/lib/console/product-desks';
 import { AdminAssistant } from '@/components/admin/admin-assistant';
+import { AdminCommandPalette } from '@/components/admin/AdminCommandPalette';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { usePlatformBus } from '@/hooks/use-platform-bus';
 
 export type Tab =
   | 'overview' | 'backend' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets'
@@ -30,7 +34,8 @@ export type Tab =
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
   | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'quotes' | 'marketplace' | 'opensource' | 'deal-rooms' | 'apps' | 'referrals' | 'retainers' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
   | 'hosting-power' | 'orchestration' | 'usage' | 'cdn' | 'waf' | 'onion'
-    | 'staff' | 'macros' | 'credit-notes' | 'brand' | 'sync' | 'licenses' | 'vdr' | 'access';
+    | 'staff' | 'macros' | 'credit-notes' | 'brand' | 'sync' | 'licenses' | 'vdr' | 'access' | 'onboarding' | 'notifications'
+    | 'models' | 'allocations' | 'automation' | 'ops' | 'settings-access';
 
 interface AdminInfo { email: string; name: string; role: AdminRole; permissions: string[]; }
 
@@ -87,6 +92,7 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   addons: Plus,
   coupons: Tag,
   users: Users,
+  onboarding: Users,
   staff: Users,
   access: ShieldCheck,
   lifecycle: LifeBuoy,
@@ -107,6 +113,7 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   payments: Wallet,
   leads: DbIcon,
   activity: ShieldCheck,
+  notifications: Bell,
   emails: Send,
   'settings-payment': CreditCard,
   'settings-provisioning': Server,
@@ -114,6 +121,11 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   'settings-nodes': Server,
   'settings-site': Settings,
   'settings-platform': Settings,
+  'settings-access': Gauge,
+  models: DbIcon,
+  allocations: Gauge,
+  automation: Zap,
+  ops: ShieldCheck,
 };
 
 /** Built from lib/admin/nav.ts — do not hand-edit item lists here. */
@@ -169,6 +181,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const [menuFilter, setMenuFilter] = useState('');
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const debouncedSearch = useDebouncedValue(searchQuery, 280);
   const staffRole: AdminRole = admin?.role || 'none';
   const roleNav = useMemo(() => {
     const filtered = filterAdminNav(staffRole);
@@ -189,10 +203,10 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        searchInputRef.current?.focus();
-        setSearchOpen(true);
+        setPaletteOpen(true);
       } else if (e.key === 'Escape') {
         setSearchOpen(false);
+        setPaletteOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -240,9 +254,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }, []);
 
   const fetchOrders = useCallback(async () => {
-    const res = await adminFetch('get-orders');
+    const res = await adminFetch('get-orders', { q: debouncedSearch, status: statusFilter });
     if (res.ok) { const d = await res.json(); setOrders(d.data || []); }
-  }, []);
+  }, [debouncedSearch, statusFilter]);
 
   const fetchPlans = useCallback(async () => {
     const res = await adminFetch('list-plans', {});
@@ -266,18 +280,18 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }, []);
 
   const fetchTickets = useCallback(async () => {
-    const res = await adminFetch('get-tickets');
+    const res = await adminFetch('get-tickets', { q: debouncedSearch, status: statusFilter });
     const d = await res.json().catch(() => ({}));
     if (res.ok) { setTickets((d as { data?: Record<string, unknown>[] }).data || []); return; }
     showToast('error', (d as { error?: string }).error || 'Could not load tickets');
-  }, []);
+  }, [debouncedSearch, statusFilter]);
 
   const fetchInvoices = useCallback(async () => {
-    const res = await adminFetch('get-invoices');
+    const res = await adminFetch('get-invoices', { q: debouncedSearch, status: statusFilter });
     const d = await res.json().catch(() => ({}));
     if (res.ok) { setInvoices((d as { data?: Record<string, unknown>[] }).data || []); return; }
     showToast('error', (d as { error?: string }).error || 'Could not load invoices');
-  }, []);
+  }, [debouncedSearch, statusFilter]);
 
   const fetchLeads = useCallback(async () => {
     const res = await adminFetch('get-leads');
@@ -285,7 +299,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }, []);
 
   const fetchUsers = useCallback(async () => {
-    const res = await adminFetch('list-users');
+    const res = await adminFetch('list-users', { q: debouncedSearch, status: statusFilter });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setUsers(((data as { users?: Record<string, unknown>[] }).users) || []);
@@ -293,7 +307,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     }
     // Keep prior list on transient failure; empty only when we never loaded.
     console.warn('[admin] list-users failed', res.status, (data as { error?: string }).error);
-  }, []);
+  }, [debouncedSearch, statusFilter]);
 
   const fetchPendingApprovals = useCallback(async () => {
     try {
@@ -378,6 +392,26 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshAll();
   }, [refreshAll]);
+
+  useEffect(() => {
+    if (pathname.includes('/login') || pathname.includes('/reset') || pathname.includes('/setup')) return;
+    void fetchOrders();
+    void fetchTickets();
+    void fetchInvoices();
+    void fetchUsers();
+  }, [debouncedSearch, statusFilter, fetchOrders, fetchTickets, fetchInvoices, fetchUsers, pathname]);
+
+  usePlatformBus((events) => {
+    if (events.some((event) => event.channel === 'sale.quote' || event.channel === 'billing.order' || event.event_type.includes('order'))) {
+      void fetchOrders();
+    }
+    if (events.some((event) => event.channel === 'ops.ticket' || event.channel === 'helpdesk.ticket')) {
+      void fetchTickets();
+    }
+    if (events.some((event) => event.channel === 'res.users' || event.event_type.startsWith('user.'))) {
+      void fetchUsers();
+    }
+  }, !pathname.includes('/login') && !pathname.includes('/reset') && !pathname.includes('/setup'));
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -500,6 +534,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     tickets: stats?.openTickets || 0,
     invoices: stats?.unpaidInvoices || 0,
     'approval-queue': pendingApprovals,
+    users: users.length,
   };
   roleNav.forEach((s) => s.items.forEach((item) => {
     if (badgeMap[item.id] !== undefined) item.badge = badgeMap[item.id];
@@ -562,9 +597,12 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         {/* Mobile header */}
         <div className="lg:hidden flex items-center justify-between px-4 h-12 border-b border-hairline bg-background sticky top-0 z-50">
           <Logo />
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 -mr-2 rounded hover:bg-muted/50 transition-colors">
-            {sidebarOpen ? <XIcon className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          <div className="flex items-center gap-1">
+            <AdminNotificationBell onCritical={(title) => showToast('error', title)} />
+            <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 -mr-2 rounded hover:bg-muted/50 transition-colors">
+              {sidebarOpen ? <XIcon className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
 
         <div className="flex min-h-[calc(100dvh-3rem)] lg:h-screen">
@@ -585,7 +623,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
 
-            <div className="console-toolbar px-2 pt-2 shrink-0">
+            <div className="console-toolbar px-2 pt-2 shrink-0 space-y-2">
               <label className="console-search">
                 <Search aria-hidden />
                 <input
@@ -595,6 +633,20 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                   aria-label="Filter admin menu"
                 />
               </label>
+              <div className="flex flex-wrap gap-1 px-1">
+                {canAccessAdminPath(staffRole, '/admin/orders/') ? (
+                  <Link href="/admin/orders/" onClick={() => setSidebarOpen(false)} className="rounded border border-hairline px-1.5 py-0.5 text-[10px] text-text-muted-v4 hover:text-text-primary-v4">Orders</Link>
+                ) : null}
+                {canAccessAdminPath(staffRole, '/admin/tickets/') ? (
+                  <Link href="/admin/tickets/" onClick={() => setSidebarOpen(false)} className="rounded border border-hairline px-1.5 py-0.5 text-[10px] text-text-muted-v4 hover:text-text-primary-v4">Tickets</Link>
+                ) : null}
+                {canAccessAdminPath(staffRole, '/admin/approval-queue/') ? (
+                  <Link href="/admin/approval-queue/" onClick={() => setSidebarOpen(false)} className="rounded border border-hairline px-1.5 py-0.5 text-[10px] text-text-muted-v4 hover:text-text-primary-v4">Approvals</Link>
+                ) : null}
+                {canAccessAdminPath(staffRole, '/admin/onboarding/') ? (
+                  <Link href="/admin/onboarding/" onClick={() => setSidebarOpen(false)} className="rounded border border-hairline px-1.5 py-0.5 text-[10px] text-text-muted-v4 hover:text-text-primary-v4">Onboard</Link>
+                ) : null}
+              </div>
             </div>
 
             <nav className="px-1 py-2 flex-1 overflow-y-auto admin-scroll">
@@ -608,7 +660,10 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                     onClick={() => setCollapsedSections((prev) => ({ ...prev, [section.label]: !prev[section.label] }))}
                   >
                     <span>{section.label}</span>
-                    <ChevronDown className={`h-3 w-3 opacity-60 transition-transform ${collapsed ? '-rotate-90' : ''}`} />
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-[10px] tabular-nums opacity-60">{section.items.length}</span>
+                      <ChevronDown className={`h-3 w-3 opacity-60 transition-transform ${collapsed ? '-rotate-90' : ''}`} />
+                    </span>
                   </button>
                   {collapsed ? null : (
                   <div>
@@ -797,6 +852,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                 <span className="hidden xl:inline-flex items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
                   {staffRoleLabel(staffRole)}
                 </span>
+                <AdminNotificationBell onCritical={(title) => showToast('error', title)} />
                 <button onClick={refreshAll} disabled={refreshing} className="p-1.5 rounded-md text-muted-foreground hover:bg-muted transition-colors disabled:opacity-50" title="Refresh data">
                   <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
                 </button>
@@ -825,6 +881,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </div>
+      <AdminCommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <AdminAssistant />
     </AdminContext.Provider>
   );

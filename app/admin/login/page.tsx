@@ -58,6 +58,11 @@ export default function AdminLoginPage() {
       });
       
       if (signInError) {
+        void fetch('/api/admin/login-event/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, success: false }),
+        }).catch(() => {});
         throw signInError;
       }
 

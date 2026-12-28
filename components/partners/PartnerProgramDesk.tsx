@@ -60,6 +60,11 @@ export function PartnerProgramDesk({ program }: { program: PartnerProgramId }) {
     if (application?.capacity_summary && !loaded?.capacity_summary) {
       fallback.capacity_summary = application.capacity_summary;
     }
+    if (!profileRes.ok && profileRes.status !== 404) {
+      setProfile(null);
+      setLoadError((profileJson as { error?: string }).error || 'Program profile could not be loaded');
+      return;
+    }
     setProfile(loaded || fallback);
     if (!profileRes.ok && profileRes.status !== 401) {
       setMsg((profileJson as { error?: string }).error || 'Profile desk is not ready yet');

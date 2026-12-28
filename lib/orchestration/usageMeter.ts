@@ -155,6 +155,14 @@ export async function recordUsage(
   }
 
   try {
+    const { assertWithinUsageCap } = await import('@/lib/access/rates');
+    const cap = await assertWithinUsageCap(input.userId, row.amount_paise);
+    if (!cap.ok) return { success: false, error: cap.error };
+  } catch {
+    /* usage cap tables exist after migration; default is uncapped */
+  }
+
+  try {
     const { data, error } = await supabase.from('usage_records').insert(row).select().single();
     if (error) {
       console.warn('[usageMeter] insert failed:', error.message);

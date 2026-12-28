@@ -625,7 +625,7 @@ export class ProvisioningEngine {
     const { supabaseAdmin, adapter, externalId, config } = ctx;
     let syncedToBackend = false;
 
-    if (adapter instanceof ProxmoxAdapter && config?.proxmox_url && config?.proxmox_token_secret) {
+    if (adapter instanceof ProxmoxAdapter && config?.proxmox_url && (config?.proxmox_token_secret || config?.proxmox_secret)) {
       const res = await adapter.updateVMConfig(externalId, {
         sshkeys: encodeURIComponent(sshPublicKey.trim()),
       });
@@ -655,7 +655,7 @@ export class ProvisioningEngine {
       : `Vh#${crypto.randomBytes(8).toString('hex')}!`;
     let syncedToBackend = false;
 
-    if (adapter instanceof ProxmoxAdapter && config?.proxmox_url && config?.proxmox_token_secret) {
+    if (adapter instanceof ProxmoxAdapter && config?.proxmox_url && (config?.proxmox_token_secret || config?.proxmox_secret)) {
       const res = await adapter.updateVMConfig(externalId, {
         cipassword: newPassword,
       });
@@ -685,7 +685,7 @@ export class ProvisioningEngine {
     const { supabaseAdmin, adapter, externalId, config } = ctx;
     let syncedToBackend = false;
 
-    if (adapter instanceof ProxmoxAdapter && config?.proxmox_url && config?.proxmox_token_secret) {
+    if (adapter instanceof ProxmoxAdapter && config?.proxmox_url && (config?.proxmox_token_secret || config?.proxmox_secret)) {
       const res = await adapter.updateVMConfig(externalId, {
         name: cleanHost.slice(0, 63),
       });

@@ -66,6 +66,7 @@ export function MailDesk() {
   } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ event: string; subject: string; html: string; text: string } | null>(null);
+  const [templateDraft, setTemplateDraft] = useState({ subject: '', bodyHtml: '', bodyText: '' });
   const [compose, setCompose] = useState({ to: '', subject: '', message: '' });
   const [suppressForm, setSuppressForm] = useState({ email: '', reason: 'manual' });
 
@@ -114,12 +115,35 @@ export function MailDesk() {
       setActionMsg((body as { error?: string }).error || 'Preview failed');
       return;
     }
+    const override = (body as { override?: { subject?: string; body_html?: string; body_text?: string } | null }).override;
     setPreview({
       event,
       subject: String((body as { subject?: string }).subject || event),
       html: String((body as { html?: string }).html || ''),
       text: String((body as { text?: string }).text || ''),
     });
+    setTemplateDraft({
+      subject: String(override?.subject || (body as { subject?: string }).subject || ''),
+      bodyHtml: String(override?.body_html || (body as { html?: string }).html || ''),
+      bodyText: String(override?.body_text || (body as { text?: string }).text || ''),
+    });
+  };
+
+  const saveTemplate = async () => {
+    if (!preview) return;
+    const ok = await runMailAction('save-mail-template', {
+      event: preview.event,
+      subject: templateDraft.subject,
+      bodyHtml: templateDraft.bodyHtml,
+      bodyText: templateDraft.bodyText,
+    });
+    if (ok) await openPreview(preview.event);
+  };
+
+  const resetTemplate = async () => {
+    if (!preview) return;
+    const ok = await runMailAction('reset-mail-template', { event: preview.event });
+    if (ok) await openPreview(preview.event);
   };
 
   useEffect(() => {
@@ -394,7 +418,18 @@ export function MailDesk() {
                 <div className="px-3 py-2 border-b border-white/10 text-[12px] text-slate-200">
                   {preview.event} · {preview.subject}
                 </div>
-                <iframe title="Mail preview" className="w-full h-[420px] bg-[#0b1220]" srcDoc={preview.html} />
+                <iframe title="Mail preview" className="w-full h-[280px] bg-[#0b1220]" srcDoc={preview.html} />
+                {canControl ? (
+                  <div className="p-3 space-y-2 bg-background border-t border-border">
+                    <input className="w-full rounded border border-border bg-background px-3 py-2 text-sm" value={templateDraft.subject} onChange={(e) => setTemplateDraft({ ...templateDraft, subject: e.target.value })} />
+                    <textarea className="w-full min-h-[80px] rounded border border-border bg-background px-3 py-2 text-xs" value={templateDraft.bodyText} onChange={(e) => setTemplateDraft({ ...templateDraft, bodyText: e.target.value })} />
+                    <textarea className="w-full min-h-[80px] rounded border border-border bg-background px-3 py-2 text-xs font-mono" value={templateDraft.bodyHtml} onChange={(e) => setTemplateDraft({ ...templateDraft, bodyHtml: e.target.value })} />
+                    <div className="flex gap-2">
+                      <button type="button" className="rounded-md bg-primary text-primary-foreground px-3 py-1.5 text-xs" disabled={Boolean(busy)} onClick={() => void saveTemplate()}>Save template</button>
+                      <button type="button" className="rounded-md border border-border px-3 py-1.5 text-xs" disabled={Boolean(busy)} onClick={() => void resetTemplate()}>Reset to default</button>
+                    </div>
+                  </div>
+                ) : null}
               </>
             ) : (
               <p className="p-6 text-[13px] text-slate-400">Select a template to render the branded HTML preview.</p>

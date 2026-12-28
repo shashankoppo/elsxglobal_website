@@ -427,7 +427,7 @@ export function CustomerLedger() {
               <p className="text-sm text-text-secondary-v4 mt-1">
                 Each server belongs to the account that paid
                 {organizations.length > 0 ? ', and to an organization when you created one' : ''}.
-                Auto-renew keeps a payable invoice ready. The card is charged only when you complete that checkout. Turning it off leaves the server in place until the period ends.
+                Auto-renew opens a payable invoice before the period ends. If the wallet covers the invoice it is collected automatically; otherwise you pay the Razorpay link. No card is stored on this platform. Turning renewal off leaves the server in place until the period ends.
               </p>
             </div>
             {organizations.length > 0 && (
@@ -472,11 +472,16 @@ export function CustomerLedger() {
                         type="button"
                         className="text-sm text-text-secondary-v4 hover:text-text-primary-v4"
                         onClick={async () => {
-                          await fetch('/api/portal/subscription', {
+                          const res = await fetch('/api/portal/subscription', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ subscriptionId: sub.id, autoRenew: !sub.auto_renew }),
                           });
+                          const json = await res.json().catch(() => ({}));
+                          if (!res.ok) {
+                            setErrors((prev) => [...prev, (json as { error?: string }).error || 'Renewal setting could not be saved']);
+                            return;
+                          }
                           setSubscriptions((rows) => rows.map((row) => row.id === sub.id ? { ...row, auto_renew: !sub.auto_renew, status: sub.auto_renew ? 'cancel_at_period_end' : 'active' } : row));
                         }}
                       >

@@ -119,6 +119,7 @@ function SignupContent() {
       if (error) throw error;
 
       if (data.session) {
+        await fetch('/api/auth/signup-complete/', { method: 'POST' }).catch(() => undefined);
         window.location.href = redirect;
         return;
       }

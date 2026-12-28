@@ -17,6 +17,7 @@ import { VAULTHOST_MENU } from '@/lib/nav-config';
 import { CONTACT } from '@/lib/contact';
 import { HashtagRail } from '@/components/seo/HashtagRail';
 import { AnimatedIcon } from '@/components/seo/AnimatedIcon';
+import { PublicTrustBadges } from '@/components/site/PublicTrustBadges';
 
 function FooterLink({ href, label }: { href: string; label: string }) {
   const isExternal = href.startsWith('http');
@@ -64,6 +65,7 @@ export function VaultHostFooter() {
             <p className="text-sm text-text-secondary-v4 max-w-sm mb-4 leading-relaxed">
               Premium India-first cloud infrastructure with INR+GST billing, local engineering support, and honest capacity claims.
             </p>
+            <PublicTrustBadges className="mb-4" />
             <div className="flex items-center gap-2 mb-4 text-signal">
               <AnimatedIcon icon={Server} className="h-5 w-5" label="VaultHost" />
               <span className="text-xs font-semibold tracking-wide">VaultHost Cloud</span>

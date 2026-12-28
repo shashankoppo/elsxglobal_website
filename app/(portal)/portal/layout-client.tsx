@@ -61,6 +61,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/portal/company': Handshake,
   '/portal/data-room': Shield,
   '/portal/opensource': Layers,
+  '/portal/notifications': Bell,
   '/portal/profile': Shield,
   '/portal/access': Shield,
 };
@@ -198,29 +199,6 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
           </Link>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <Link
-            href="/portal/notifications"
-            className="p-2 rounded-lg hover:bg-muted transition-colors relative text-muted-foreground hover:text-foreground"
-            aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}
-          >
-            <Bell className="h-4 w-4" />
-            {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-signal" />
-            )}
-          </Link>
-
-          <button
-            onClick={() => setUserMenuOpen(!userMenuOpen)}
-            className="flex items-center gap-1 p-1 rounded-lg hover:bg-muted transition-colors"
-            aria-label="User menu"
-          >
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 border border-primary/20">
-              <User className="h-3.5 w-3.5 text-primary" />
-            </div>
-            <ChevronDown className="h-3 w-3 text-muted-foreground" />
-          </button>
-        </div>
       </div>
 
       {/* User dropdown for both mobile & desktop */}
@@ -328,6 +306,14 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
             <p className="px-2.5 pb-1 text-[10px] text-text-muted-v4 truncate" title={user?.email || undefined}>
               {user?.email || '…'}
             </p>
+            <Link href="/portal/notifications" onClick={() => setSidebarOpen(false)} className="console-nav-link">
+              <Bell className="h-3.5 w-3.5" />
+              Notifications
+              {unreadCount > 0 ? <span className="ml-auto text-[10px] text-signal">{unreadCount}</span> : null}
+            </Link>
+            <Link href="/portal/profile" onClick={() => setSidebarOpen(false)} className="console-nav-link">
+              <User className="h-3.5 w-3.5" />Profile
+            </Link>
             <Link href="/vaulthost" className="console-nav-link">
               <Server className="h-3.5 w-3.5" />Browse plans
             </Link>

@@ -111,6 +111,12 @@ export type GoTrueAdminClient = {
       eq: (col: string, val: string) => Promise<{ error: { message: string } | null }>;
     };
     select: (cols: string) => {
+      eq: (col: string, val: string) => {
+        maybeSingle: () => Promise<{
+          data: Record<string, unknown> | null;
+          error: { message: string } | null;
+        }>;
+      };
       order: (col: string, opts?: { ascending?: boolean }) => Promise<{
         data: Record<string, unknown>[] | null;
         error: { message: string } | null;
@@ -190,6 +196,21 @@ export async function syncStaffAdminRole(
       return { ok: false, error: 'Failed to update staff privileges' };
     }
 
+    const verified = await supabaseAdmin.auth.admin.getUserById(userId);
+    const liveMeta = (verified.data.user?.app_metadata || {}) as Record<string, unknown>;
+    const { resolveAdminRoleFromAppMetadata } = await import('@/lib/billing/adminPrivilege');
+    const liveRole = resolveAdminRoleFromAppMetadata({
+      email: verified.data.user?.email,
+      app_metadata: liveMeta,
+    });
+    const expected = opts.role === 'none' ? 'none' : opts.role === 'admin' ? 'master' : opts.role;
+    if (liveRole !== expected) {
+      return {
+        ok: false,
+        error: 'Auth accepted the write, but the live privilege did not match. Retry assign.',
+      };
+    }
+
     if (opts.role === 'none') {
       const { error: deactErr } = await supabaseAdmin
         .from('admin_users')
@@ -203,22 +224,48 @@ export async function syncStaffAdminRole(
       }
     } else if (email) {
       const dbRole = staffRoleToAdminUsersDbRole(opts.role);
-      const { error: upsertErr } = await supabaseAdmin.from('admin_users').upsert(
-        {
-          user_id: userId,
-          email,
-          role: dbRole,
-          is_active: true,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'email' }
-      );
-      if (upsertErr) {
-        console.warn('[adminRoleSync] admin_users upsert warn:', upsertErr.message);
-        return {
-          ok: false,
-          error: 'Privileges were updated in auth, but the staff registry write failed. Retry assign.',
-        };
+      const existing = await supabaseAdmin
+        .from('admin_users')
+        .select('id')
+        .eq('user_id', userId)
+        .maybeSingle?.();
+      const existingId = existing && typeof existing === 'object' && 'data' in existing
+        ? (existing as { data?: { id?: string } | null }).data?.id
+        : undefined;
+      if (existingId) {
+        const { error: updReg } = await supabaseAdmin
+          .from('admin_users')
+          .update({
+            email,
+            role: dbRole,
+            is_active: true,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('user_id', userId);
+        if (updReg) {
+          return {
+            ok: false,
+            error: 'Privileges were updated in auth, but the staff registry write failed. Retry assign.',
+          };
+        }
+      } else {
+        const { error: upsertErr } = await supabaseAdmin.from('admin_users').upsert(
+          {
+            user_id: userId,
+            email,
+            role: dbRole,
+            is_active: true,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'email' }
+        );
+        if (upsertErr) {
+          console.warn('[adminRoleSync] admin_users upsert warn:', upsertErr.message);
+          return {
+            ok: false,
+            error: 'Privileges were updated in auth, but the staff registry write failed. Retry assign.',
+          };
+        }
       }
     }
 

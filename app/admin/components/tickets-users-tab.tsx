@@ -10,6 +10,9 @@ import {
 import { computeSlaClock, formatSlaBadge } from '@/lib/support/sla';
 import { ticketBody, ticketTitle, ticketMatchesQuery, normalizeTicket } from '@/lib/support/tickets';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
+import Link from 'next/link';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { deskQueryFromLocation } from '@/lib/admin/ops-search';
 
 // ─── SERVICES ────────────────────────────────────────────────
 const DEFAULT_MANUAL_FORM = {
@@ -713,6 +716,7 @@ export function UsersTab({
   const [listMeta, setListMeta] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const debouncedSearch = useDebouncedValue(searchQuery, 280);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [detailUserId, setDetailUserId] = useState<string | null>(null);
   const [detail, setDetail] = useState<{
@@ -747,7 +751,7 @@ export function UsersTab({
   const loadUsers = useCallback(async () => {
     setListLoading(true);
     setListError(null);
-    const res = await adminFetch('list-users');
+    const res = await adminFetch('list-users', { q: debouncedSearch, status: statusFilter });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       setListError((body as { error?: string }).error || `Failed to load users (${res.status})`);
@@ -761,16 +765,26 @@ export function UsersTab({
     else if (meta?.source) setListMeta(`${meta.count ?? rows.length} accounts · source ${meta.source}`);
     else setListMeta(`${rows.length} accounts`);
     setListLoading(false);
+  }, [debouncedSearch, statusFilter]);
+
+  useEffect(() => {
+    const { q, user } = deskQueryFromLocation();
+    if (q) setSearchQuery(q);
+    if (user) setDetailUserId(user);
+    const status = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('status') : '';
+    if (status) setStatusFilter(status);
   }, []);
 
   useEffect(() => {
-    if (initialUsers.length > 0) {
+    void loadUsers();
+  }, [loadUsers]);
+
+  useEffect(() => {
+    if (initialUsers.length > 0 && !debouncedSearch && statusFilter === 'all') {
       setUsersList(initialUsers);
       setListLoading(false);
-      return;
     }
-    void loadUsers();
-  }, [initialUsers, loadUsers]);
+  }, [initialUsers, debouncedSearch, statusFilter]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -945,24 +959,37 @@ export function UsersTab({
   const handleBulkSuspend = async () => {
     if (!selectedIds.length) return;
     if (!window.confirm(`Suspend ${selectedIds.length} selected account(s)?`)) return;
-    for (const userId of selectedIds) {
-      const row = usersList.find((u) => String(u.user_id) === userId);
-      if (!row || row.is_suspended) continue;
-      const res = await adminFetch('suspend-user', { userId });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        toast('error', body.error || `Could not suspend ${String(row.email || userId)}`);
-      }
+    const res = await adminFetch('bulk-suspend-users', { userIds: selectedIds });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast('error', (body as { error?: string }).error || 'Bulk suspend failed');
+      return;
     }
-    toast('success', 'Bulk suspend finished');
+    toast('success', `Suspended ${(body as { updated?: number }).updated ?? selectedIds.length} account(s)`);
     setSelectedIds([]);
     void loadUsers();
     onRefresh?.();
   };
 
+  const handleExportUsers = async () => {
+    const res = await adminFetch('bulk-export-desk', { desk: 'users' });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast('error', (body as { error?: string }).error || 'Export failed');
+      return;
+    }
+    const blob = new Blob([String((body as { csv?: string }).csv || '')], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = String((body as { filename?: string }).filename || 'users.csv');
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const filteredUsers = usersList
     .filter((u) => {
-      const hay = `${u.email || ''} ${u.user_id || ''}`.toLowerCase();
+      const hay = `${u.email || ''} ${u.user_id || ''} ${u.full_name || ''} ${u.phone || ''}`.toLowerCase();
       if (searchQuery && !hay.includes(searchQuery.toLowerCase())) return false;
       if (statusFilter === 'suspended' && !u.is_suspended) return false;
       if (statusFilter === 'unverified' && u.email_confirmed_at) return false;
@@ -1058,10 +1085,32 @@ export function UsersTab({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter by email or user id..."
+              placeholder="Filter by email, name, phone, or user id..."
               className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all"
             />
           </div>
+          <button
+            type="button"
+            className="rounded-md border border-border px-2.5 py-1.5 text-[12px]"
+            onClick={() => void handleExportUsers()}
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            className="rounded-md border border-border px-2.5 py-1.5 text-[12px]"
+            onClick={() => {
+              setSearchQuery('');
+              setStatusFilter('all');
+            }}
+          >
+            Clear all
+          </button>
+          {canWrite ? (
+            <Link href={detailUserId ? `/admin/onboarding/?user=${encodeURIComponent(detailUserId)}` : '/admin/onboarding/'} className="text-[12px] underline text-muted-foreground">
+              Correct identity
+            </Link>
+          ) : null}
         </div>
       </div>
 
@@ -1502,6 +1551,8 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
   const [replyLoading, setReplyLoading] = useState(false);
   const [assignDraft, setAssignDraft] = useState<Record<string, string>>({});
   const [notesDraft, setNotesDraft] = useState<Record<string, string>>({});
+  const [selectedTicketIds, setSelectedTicketIds] = useState<string[]>([]);
+  const [bulkAssignee, setBulkAssignee] = useState('');
 
   const loadTicketReplies = async (ticketId: string) => {
     setRepliesError('');
@@ -1586,6 +1637,7 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search subject, customer email, assignee, or ticket id..." className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
         </div>
+        <button type="button" className="rounded-md border border-border px-2.5 py-1.5 text-[12px]" onClick={() => { setSearchQuery(''); setStatusFilter('all'); }}>Clear all</button>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-foreground w-[150px]">
           <option value="all">All Statuses</option><option value="open">Open</option><option value="pending">Pending</option><option value="answered">Answered</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
         </select>
@@ -1601,6 +1653,53 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
             <option key={email} value={email}>{email}</option>
           ))}
         </select>
+        <input
+          value={bulkAssignee}
+          onChange={(e) => setBulkAssignee(e.target.value)}
+          placeholder="Bulk assignee email"
+          className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] w-[180px]"
+        />
+        <button
+          type="button"
+          className="rounded-md border border-border px-2.5 py-1.5 text-[12px]"
+          disabled={!selectedTicketIds.length || !bulkAssignee.trim()}
+          onClick={() => {
+            void adminFetch('bulk-assign-tickets', { ticketIds: selectedTicketIds, assigned_to: bulkAssignee.trim() }).then(async (res) => {
+              const json = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                showToast('error', (json as { error?: string }).error || 'Bulk assign failed');
+                return;
+              }
+              showToast('success', `Assigned ${selectedTicketIds.length} tickets`);
+              setSelectedTicketIds([]);
+              await fetchTickets?.();
+            });
+          }}
+        >
+          Assign {selectedTicketIds.length || ''}
+        </button>
+        <button
+          type="button"
+          className="rounded-md border border-border px-2.5 py-1.5 text-[12px]"
+          onClick={() => {
+            void adminFetch('bulk-export-desk', { desk: 'tickets' }).then(async (res) => {
+              const json = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                showToast('error', (json as { error?: string }).error || 'Export failed');
+                return;
+              }
+              const blob = new Blob([String((json as { csv?: string }).csv || '')], { type: 'text/csv' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = String((json as { filename?: string }).filename || 'tickets.csv');
+              a.click();
+              URL.revokeObjectURL(url);
+            });
+          }}
+        >
+          Export CSV
+        </button>
       </div>
 
       {filteredTickets.length === 0 ? (
@@ -1616,8 +1715,18 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
             });
             const slaLabel = formatSlaBadge(sla);
             return (
-            <div key={ticket.id as string} className="rounded-lg bg-background border border-border shadow-sm hover:border-primary/30 transition-colors">
+            <div key={ticket.id as string} className="rounded-lg bg-background border border-border shadow-sm hover:border-primary/30 transition-colors admin-row-enter">
               <div className="flex items-start justify-between p-3">
+                <label className="pr-2 pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={selectedTicketIds.includes(String(ticket.id))}
+                    onChange={(e) => {
+                      const id = String(ticket.id);
+                      setSelectedTicketIds((prev) => (e.target.checked ? [...prev, id] : prev.filter((row) => row !== id)));
+                    }}
+                  />
+                </label>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <h3 className="text-[13px] font-semibold text-foreground truncate">{ticketTitle(ticket)}</h3>

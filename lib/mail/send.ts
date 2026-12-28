@@ -36,6 +36,8 @@ function relatedType(event: MailEventId): string {
   if (event === 'offer_notice') return 'offer'
   if (event === 'deal_room_invite' || event === 'org_invite' || event === 'reseller_invite') return 'invite'
   if (event === 'staff_notice') return 'staff'
+  if (event === 'quote_sent') return 'quote'
+  if (event === 'account_onboarded') return 'user'
   return 'order'
 }
 
@@ -84,7 +86,8 @@ export async function emitMailEvent(
       return { sent: false, error: 'Recipient missing' }
     }
 
-    const rendered = renderMail(event, payload)
+    const { renderMailWithOverrides } = await import('@/lib/mail/templateOverrides')
+    const rendered = await renderMailWithOverrides(event, payload, adminClient())
     const queued = await enqueueMail({
       idempotencyKey: idempotencyKey(event, payload, to),
       to,
@@ -186,7 +189,8 @@ export async function emitStaffNotice(input: {
   if (subject.length < 3) return { sent: false, error: 'Subject is required' }
   if (message.length < 2) return { sent: false, error: 'Message is required' }
 
-  const rendered = renderMail('staff_notice', { to, subject, message })
+  const { renderMailWithOverrides } = await import('@/lib/mail/templateOverrides')
+  const rendered = await renderMailWithOverrides('staff_notice', { to, subject, message }, adminClient())
   const queued = await enqueueMail({
     idempotencyKey: `staff_notice:${to}:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`.slice(0, 240),
     to,

@@ -67,6 +67,7 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal/sops', label: 'Operating guides', group: 'account' },
   { href: '/vaulthost/kb', label: 'Knowledge base', group: 'account' },
   { href: '/portal/manage', label: 'Manage apps', group: 'account' },
+  { href: '/portal/notifications', label: 'Notifications', group: 'account' },
   { href: '/portal/profile', label: 'Profile & security', group: 'account' },
   { href: '/portal/access', label: 'Access', group: 'account' },
 ] as const;

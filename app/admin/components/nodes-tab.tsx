@@ -12,22 +12,30 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
   const [testing, setTesting] = useState<string | null>(null);
   const [planeBanner, setPlaneBanner] = useState<string>('Loading fulfillment mode…');
   const [effectiveMode, setEffectiveMode] = useState<'manual' | 'auto'>('manual');
+  const [loadError, setLoadError] = useState('');
 
   const fetchNodes = async () => {
     setLoading(true);
+    setLoadError('');
     const [nodesRes, planeRes] = await Promise.all([
       adminFetch('get-nodes'),
       adminFetch('get-fulfillment-plane'),
     ]);
+    const nodesJson = await nodesRes.json().catch(() => ({}));
     if (nodesRes.ok) {
-      const { data } = await nodesRes.json();
-      setNodes(data || []);
+      setNodes(nodesJson.data || []);
+    } else {
+      setNodes([]);
+      setLoadError(nodesJson.error || 'Infrastructure nodes could not be loaded');
     }
     if (planeRes.ok) {
       const json = await planeRes.json();
       const d = json.data || {};
       setPlaneBanner(d.banner || 'MANUAL fulfillment');
       setEffectiveMode(d.effectiveMode === 'auto' ? 'auto' : 'manual');
+    } else {
+      const planeJson = await planeRes.json().catch(() => ({}));
+      setPlaneBanner(planeJson.error || 'Fulfillment mode could not be loaded');
     }
     setLoading(false);
   };
@@ -150,6 +158,11 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
 
       {loading ? (
         <div className="flex items-center justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+      ) : loadError ? (
+        <div className="py-16 text-center space-y-3">
+          <p className="text-[13px] text-red-400">{loadError}</p>
+          <button type="button" className="underline text-[13px]" onClick={() => void fetchNodes()}>Retry</button>
+        </div>
       ) : editing ? (
         <div className="rounded-lg bg-background border border-border shadow-sm p-5 animate-fade-in">
           <div className="flex items-center justify-between mb-6 pb-4 border-b border-border/50">

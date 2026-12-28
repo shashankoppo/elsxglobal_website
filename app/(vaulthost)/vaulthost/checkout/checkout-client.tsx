@@ -26,6 +26,7 @@ import { CA_PROVINCE_OPTIONS, US_STATE_OPTIONS } from '@/lib/billing/countryTaxR
 import { convertInrToChargeCurrency } from '@/lib/billing/fxConvert';
 import { ISO_BILLING_COUNTRIES } from '@/lib/billing/isoBillingCountries';
 import { CONTACT } from '@/lib/contact';
+import { PublicTrustBadges } from '@/components/site/PublicTrustBadges';
 import { getPlan, isBetaPurchasablePlan, planToLegacyShape } from '@/lib/platform/plan-registry';
 import { normalizePlanFeatures } from '@/lib/billing/planFeatures';
 
@@ -1136,6 +1137,7 @@ export function CheckoutClient() {
               </div>
             )}
 
+            <PublicTrustBadges className="mb-3" />
             {/* Pay button with trust badges */}
             {amount === 0 ? (
               <button

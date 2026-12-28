@@ -68,9 +68,9 @@ export function InvoicesDesk({
   const [open, setOpen] = useState<Invoice | null>(null);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
 
-  const loadInvoices = async () => {
+  const loadInvoices = async (nextQuery = query) => {
     setLoading(true);
-    const res = await adminFetch('get-invoices');
+    const res = await adminFetch('get-invoices', { q: nextQuery });
     const json = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) {
@@ -96,10 +96,18 @@ export function InvoicesDesk({
     if (nextSegment && (SEGMENTS as readonly string[]).includes(nextSegment)) {
       setSegment(nextSegment as (typeof SEGMENTS)[number]);
     }
-    void loadInvoices();
+    void loadInvoices(q || '');
     // Load the full desk independently so a silent layout fetch cannot hide invoices.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadInvoices(query);
+    }, 280);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   const liveSummary = useMemo(() => summarizeInvoices(rows), [rows]);
   const cardsSummary = rows.length ? liveSummary : summary || liveSummary;

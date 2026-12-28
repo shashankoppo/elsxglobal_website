@@ -3366,9 +3366,57 @@
   }
 }
 
+.admin-row-enter {
+  animation: admin-row-in 0.22s ease-out both;
+}
+
+@keyframes admin-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.admin-overlay {
+  animation: admin-fade 0.16s ease-out both;
+}
+
+.admin-palette,
+.admin-drawer {
+  animation: admin-scale-in 0.18s ease-out both;
+}
+
+@keyframes admin-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes admin-scale-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.admin-kpi .kpi-count {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.admin-skeleton {
+  background: linear-gradient(90deg, hsl(var(--muted) / 0.35), hsl(var(--muted) / 0.6), hsl(var(--muted) / 0.35));
+  background-size: 200% 100%;
+  animation: admin-skeleton 1.2s ease-in-out infinite;
+}
+
+@keyframes admin-skeleton {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .console-page,
   .admin-page-enter,
+  .admin-row-enter,
+  .admin-overlay,
+  .admin-palette,
+  .admin-drawer,
+  .admin-skeleton,
   .animate-fade-in,
   .animate-fade-up,
   .animate-scale-in,

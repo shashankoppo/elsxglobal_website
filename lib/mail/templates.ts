@@ -309,6 +309,39 @@ export function renderMail(
       )
       return { subject, html, text }
     }
+    case 'quote_sent': {
+      const subject = payload.subject || `Quote ${payload.quoteNumber || ''}`.trim() || 'Your VaultHost quote'
+      const href = payload.href || `${siteUrl()}/vaulthost/checkout`
+      const text = [
+        `Your quote ${payload.quoteNumber || ''} is ready.`,
+        payload.totalInr ? `Payable total: ${payload.totalInr}` : '',
+        payload.message || '',
+        `Open checkout: ${href}`,
+      ]
+        .filter(Boolean)
+        .join('\n')
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Sales quote</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">Your quote is ready. Tax follows the buyer country on the quote. Settlement stays INR.</p>
+         <table role="presentation" style="margin-top:18px;width:100%;">${row('Quote', payload.quoteNumber)}${row('Total', payload.totalInr)}${row('Plan', payload.planName)}</table>
+         ${payload.message ? `<p style="margin:16px 0 0;color:#c5d2e8;white-space:pre-wrap;">${escapeHtml(payload.message)}</p>` : ''}
+         ${cta(href, 'Open checkout')}`
+      )
+      return { subject, html, text }
+    }
+    case 'account_onboarded': {
+      const subject = 'Your ELSxGlobal account is ready'
+      const href = payload.href || `${siteUrl()}/portal/reset-password/`
+      const text = `Hello ${payload.name || ''},\n\nAn operator created your account. Set a password at ${href}`
+      const html = layout(
+        subject,
+        `<h1 style="margin:0 0 12px;font-size:22px;">Account created</h1>
+         <p style="margin:0;color:#c5d2e8;line-height:1.55;">An operator created your ${escapeHtml(CONTACT.company.platform)} account. Use the button to set a password if a reset link was issued.</p>
+         ${cta(href, 'Set password')}`
+      )
+      return { subject, html, text }
+    }
     default: {
       const subject = 'ELSxGlobal notification'
       return { subject, html: layout(subject, '<p>Notification</p>'), text: subject }

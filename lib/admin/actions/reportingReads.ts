@@ -5,13 +5,27 @@
 import { NextResponse } from 'next/server';
 import type { AdminActionHandler } from '@/lib/admin/actions/types';
 
-export const getTickets: AdminActionHandler = async ({ supabaseAdmin, resilientList }) => {
-  const { normalizeTicket } = await import('@/lib/support/tickets');
-  const data = await resilientList(supabaseAdmin, 'support_tickets', 'created_at', false, 200);
-  const tickets = (Array.isArray(data) ? data : []).map((row) =>
+export const getTickets: AdminActionHandler = async ({ supabaseAdmin, payload, resilientList }) => {
+  const { normalizeTicket, ticketMatchesQuery } = await import('@/lib/support/tickets');
+  const { parseListQuery } = await import('@/lib/admin/listQuery');
+  const query = parseListQuery(payload, { limit: 200 });
+  const limit = query.q || query.status !== 'all' ? 500 : query.limit;
+  let data: unknown[] = [];
+  try {
+    let db = supabaseAdmin.from('support_tickets').select('*').order('created_at', { ascending: false }).limit(limit);
+    if (query.status !== 'all') db = db.eq('status', query.status);
+    const listed = await db;
+    if (listed.error) throw listed.error;
+    data = listed.data || [];
+  } catch {
+    data = await resilientList(supabaseAdmin, 'support_tickets', 'created_at', false, limit);
+  }
+  let tickets = (Array.isArray(data) ? data : []).map((row) =>
     normalizeTicket((row || {}) as Record<string, unknown>)
   );
-  return NextResponse.json({ data: tickets });
+  if (query.q) tickets = tickets.filter((ticket) => ticketMatchesQuery(ticket, query.q));
+  if (query.status !== 'all') tickets = tickets.filter((ticket) => ticket.status === query.status);
+  return NextResponse.json({ data: tickets, meta: { q: query.q, status: query.status, count: tickets.length } });
 };
 
 export const listSupportMacros: AdminActionHandler = async ({ supabaseAdmin }) => {
@@ -26,13 +40,20 @@ export const getLeads: AdminActionHandler = async ({ supabaseAdmin, resilientLis
 };
 
 export const listSalesQuotes: AdminActionHandler = async ({ supabaseAdmin, payload }) => {
-  const { data, error } = await supabaseAdmin
+  const { parseListQuery, haystackMatch } = await import('@/lib/admin/listQuery');
+  const query = parseListQuery(payload, { limit: 200 });
+  let db = supabaseAdmin
     .from('sales_quotes')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(Number(payload.limit || 50));
+    .limit(query.q || query.status !== 'all' ? 400 : query.limit);
+  if (query.status !== 'all') db = db.eq('status', query.status);
+  const { data, error } = await db;
   if (error) return NextResponse.json({ error: 'Unable to list quotes' }, { status: 500 });
-  return NextResponse.json({ ok: true, quotes: data || [] });
+  const quotes = (data || []).filter((row: Record<string, unknown>) =>
+    haystackMatch(row, query.q, ['quote_number', 'plan_id', 'status', 'notes', 'customer_email', 'customer_name', 'lead_id', 'user_id', 'id'])
+  );
+  return NextResponse.json({ ok: true, quotes, meta: { q: query.q, status: query.status, count: quotes.length } });
 };
 
 export const marketplaceListListings: AdminActionHandler = async ({ supabaseAdmin, payload }) => {

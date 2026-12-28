@@ -34,6 +34,8 @@ export function PlansDesk({
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [visibility, setVisibility] = useState<'sellable' | 'all' | 'retired'>('all');
+  const [revisions, setRevisions] = useState<Array<Record<string, unknown>>>([]);
+  const [revisionPlan, setRevisionPlan] = useState('');
 
   const loadPlans = async () => {
     const res = await adminFetch('list-plans', {});
@@ -293,6 +295,18 @@ export function PlansDesk({
                             <button className="underline text-[11px]" onClick={() => setEditing(plan)}>Edit</button>
                             <button
                               className="underline text-[11px]"
+                              onClick={() => {
+                                setRevisionPlan(String(plan.id));
+                                void adminFetch('list-plan-revisions', { planId: plan.id }).then(async (res) => {
+                                  const json = await res.json().catch(() => ({}));
+                                  setRevisions(((json as { data?: Array<Record<string, unknown>> }).data) || []);
+                                });
+                              }}
+                            >
+                              Revisions
+                            </button>
+                            <button
+                              className="underline text-[11px]"
                               disabled={actionLoading === plan.id}
                               onClick={() => void toggleActive(plan)}
                             >
@@ -312,6 +326,19 @@ export function PlansDesk({
           ))}
         </div>
       )}
+      {revisionPlan ? (
+        <section className="rounded-lg border border-border p-4 space-y-2">
+          <div className="flex justify-between">
+            <h2 className="text-sm font-semibold">Revisions for {revisionPlan}</h2>
+            <button type="button" className="text-xs underline" onClick={() => { setRevisionPlan(''); setRevisions([]); }}>Close</button>
+          </div>
+          {revisions.length ? revisions.map((row) => (
+            <p key={String(row.id)} className="text-xs text-muted-foreground">
+              {String(row.created_at || '').slice(0, 19)} · {String(row.actor_email || 'staff')}
+            </p>
+          )) : <p className="text-xs text-muted-foreground">No revisions recorded yet.</p>}
+        </section>
+      ) : null}
     </div>
   );
 }

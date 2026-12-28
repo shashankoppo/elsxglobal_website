@@ -8,31 +8,55 @@ export function IntegrationsTab({ showToast }: { showToast: (t: 'success' | 'err
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
+  const fetchSettings = async () => {
+    setLoading(true);
+    setLoadError('');
+    const res = await adminFetch('get-integrations');
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setSettings(data.data || {});
+    } else {
+      setSettings(null);
+      setLoadError(data.error || 'Integrations could not be loaded');
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
-    const fetchSettings = async () => {
-      const res = await adminFetch('get-integrations');
-      if (res.ok) {
-        const data = await res.json();
-        setSettings(data.data || {});
-      } else {
-        setSettings({});
-      }
-      setLoading(false);
-    };
-    fetchSettings();
+    void fetchSettings();
   }, []);
 
   const handleSave = async () => {
     if (!settings) return;
+    const odooUrl = String(settings.odoo_url || '').trim();
+    if (odooUrl && !/^https?:\/\//i.test(odooUrl)) {
+      showToast('error', 'Odoo URL must start with http(s)');
+      return;
+    }
     setSaving(true);
     const res = await adminFetch('save-integrations', { settings });
-    if (res.ok) showToast('success', 'Integrations saved');
-    else { const err = await res.json().catch(() => ({})); showToast('error', err.error || 'Save failed'); }
+    const body = await res.json().catch(() => ({}));
+    if (res.ok) {
+      showToast('success', 'Integrations saved');
+      if (body.data) setSettings(body.data);
+      else void fetchSettings();
+    } else {
+      showToast('error', body.error || 'Save failed');
+    }
     setSaving(false);
   };
 
-  if (loading || !settings) return <div className="flex items-center justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+  if (loading) return <div className="flex items-center justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+  if (loadError || !settings) {
+    return (
+      <div className="py-16 text-center space-y-3">
+        <p className="text-[13px] text-red-400">{loadError || 'Integrations could not be loaded'}</p>
+        <button type="button" className="underline text-[13px]" onClick={() => void fetchSettings()}>Retry</button>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-5xl space-y-4 animate-fade-in">

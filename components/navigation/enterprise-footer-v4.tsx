@@ -12,6 +12,7 @@ import { CONTACT } from '@/lib/contact';
 import { listOffices } from '@/lib/locations/registry';
 import { HashtagRail } from '@/components/seo/HashtagRail';
 import { AnimatedIcon } from '@/components/seo/AnimatedIcon';
+import { PublicTrustBadges } from '@/components/site/PublicTrustBadges';
 
 function FooterLink({ href, label }: { href: string; label: string }) {
   const isExternal = href.startsWith('http');
@@ -109,6 +110,7 @@ export function EnterpriseFooterV4() {
               Enterprise technology partner delivering custom software, cloud, AI,
               and digital solutions across India and globally.
             </p>
+            <PublicTrustBadges className="mb-4" />
 
             <div className="max-w-sm space-y-2">
               <p className="v4-readout text-[10px] uppercase tracking-widest text-text-secondary-v4">

@@ -13,16 +13,7 @@ import {
 export async function POST(req: Request) {
   try {
     const { consumeRateLimit, clientIpFromHeaders, PAYMENT_RATE_LIMIT } = await import('@/lib/http/rateLimit');
-    const limited = consumeRateLimit(
-      `razorpay-create:${clientIpFromHeaders(req.headers)}`,
-      PAYMENT_RATE_LIMIT
-    );
-    if (!limited.ok) {
-      return NextResponse.json(
-        { error: 'Too many payment attempts. Retry shortly.' },
-        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
-      );
-    }
+    const { loadEffectiveAccessRatesFromPg, assertWithinUsageCap } = await import('@/lib/access/rates');
 
     const { orderId, receipt } = await req.json();
     // Settlement is always INR — ignore client currency (international cards FX on issuer side).
@@ -83,6 +74,25 @@ export async function POST(req: Request) {
     const { callerMayBillOwner } = await import('@/lib/portal/serviceAccess');
     if (!(await callerMayBillOwner(userClient, user.id, String(dbOrder.user_id || '')))) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const rates = await loadEffectiveAccessRatesFromPg({
+      userId: user.id,
+      role: typeof user.app_metadata?.role === 'string' ? user.app_metadata.role : null,
+    });
+    const limited = consumeRateLimit(
+      `razorpay-create:${user.id}:${clientIpFromHeaders(req.headers)}`,
+      { limit: rates.paymentRpm || PAYMENT_RATE_LIMIT.limit, windowMs: PAYMENT_RATE_LIMIT.windowMs }
+    );
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Too many payment attempts. Retry shortly.' },
+        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
+      );
+    }
+    const usageCap = await assertWithinUsageCap(user.id);
+    if (!usageCap.ok) {
+      return NextResponse.json({ error: usageCap.error }, { status: 429 });
     }
 
     const status = String(dbOrder.status || '');

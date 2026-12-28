@@ -102,6 +102,7 @@ const BILLING_TABS: BillingTab[] = ['overview', 'subscriptions', 'credits', 'res
 export default function AdminBillingPage() {
   const [activeTab, setActiveTab] = useState<BillingTab>('overview');
   const [isLoading, setIsLoading] = useState(false);
+  const [loadErrors, setLoadErrors] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>([]);
@@ -183,7 +184,9 @@ export default function AdminBillingPage() {
   // Fetch Live Data on mount if APIs are responding
   const refreshBillingData = async () => {
     setIsLoading(true);
+    setLoadErrors([]);
     try {
+      const failed: string[] = [];
       const [subRes, credRes, invRes, txRes, resRes] = await Promise.all([
         fetch('/api/admin/billing/subscriptions?limit=100'),
         fetch('/api/admin/billing/credits?limit=50'),
@@ -193,6 +196,7 @@ export default function AdminBillingPage() {
       ]);
 
       // 1. Live Subscriptions
+      if (!subRes.ok) failed.push('subscriptions');
       if (subRes.ok) {
         const json = await subRes.json();
         if (Array.isArray(json.subscriptions)) {
@@ -241,6 +245,7 @@ export default function AdminBillingPage() {
       }
 
       // 2. Live Credits
+      if (!credRes.ok) failed.push('credits');
       if (credRes.ok) {
         const json = await credRes.json();
         if (Array.isArray(json.ledger)) {
@@ -271,6 +276,7 @@ export default function AdminBillingPage() {
       }
 
       // 3. Live Invoices for GST-R1 Compliance & Unpaid monitoring
+      if (!invRes.ok) failed.push('invoices');
       if (invRes.ok) {
         const invJson = await invRes.json();
         const rows = invJson.data || [];
@@ -283,6 +289,7 @@ export default function AdminBillingPage() {
       }
 
       // 5. Live Failed / Pending Transactions
+      if (!txRes.ok) failed.push('transactions');
       if (txRes.ok) {
         const txJson = await txRes.json();
         const failed = (txJson.data || []).filter((t: any) => ['failed', 'rejected', 'overdue'].includes(String(t.status || '').toLowerCase()));
@@ -303,6 +310,7 @@ export default function AdminBillingPage() {
       }
 
       // 6. Live resellers (dual-track caches)
+      if (!resRes.ok) failed.push('resellers');
       if (resRes.ok) {
         const resJson = await resRes.json();
         const rows = resJson.resellers || [];
@@ -332,9 +340,11 @@ export default function AdminBillingPage() {
         }
       }
 
-      showToast('Billing data synced with live control plane');
+      setLoadErrors(failed);
+      showToast(failed.length ? `Billing loaded with failed sources: ${failed.join(', ')}` : 'Billing data synced with live control plane');
     } catch (e) {
       console.warn('Using baseline billing state:', e);
+      setLoadErrors(['billing']);
       showToast('Billing data could not be loaded');
     } finally {
       setIsLoading(false);
@@ -669,6 +679,13 @@ export default function AdminBillingPage() {
             Real-time usage metering, recurring subscriptions, prepaid credits, reseller margins, and automated GST compliance.
           </p>
         </div>
+
+        {loadErrors.length ? (
+          <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            These billing sources failed to load: {loadErrors.join(', ')}. Empty slices are not a quiet ledger.
+            <button type="button" className="ml-2 underline" onClick={() => void refreshBillingData()}>Retry</button>
+          </div>
+        ) : null}
 
         <div className="flex items-center gap-2.5">
           <button

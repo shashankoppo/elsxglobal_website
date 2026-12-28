@@ -53,10 +53,18 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   const [showManualModal, setShowManualModal] = useState(false);
   const [creatingManual, setCreatingManual] = useState(false);
   const [manualForm, setManualForm] = useState(DEFAULT_MANUAL_FORM);
+  const [loadError, setLoadError] = useState('');
 
   const fetchServices = useCallback(async () => {
     const res = await adminFetch('list-services');
-    if (res.ok) { const data = await res.json(); setServices(data.data || []); }
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setServices((data as { data?: Record<string, unknown>[] }).data || []);
+      setLoadError('');
+    } else {
+      setServices([]);
+      setLoadError((data as { error?: string }).error || 'Could not load services');
+    }
     setLoading(false);
   }, []);
 
@@ -112,6 +120,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   };
 
   const handleServicePower = async (serviceId: string, command: 'start' | 'stop' | 'restart' | 'snapshot' | 'suspend') => {
+    if ((command === 'restart' || command === 'suspend' || command === 'stop') && !window.confirm(`Run ${command} on this service?`)) return;
     setActionLoading(`${command}-${serviceId}`);
     const res = await adminFetch('admin-service-power', { serviceId, command });
     const body = await res.json().catch(() => ({} as { error?: string; message?: string }));
@@ -123,6 +132,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   };
 
   const handleTriggerProvision = async (serviceId: string) => {
+    if (!window.confirm('Trigger provisioning for this service?')) return;
     setActionLoading(`prov-${serviceId}`);
     const res = await adminFetch('trigger-provision', { serviceId });
     const body = await res.json().catch(() => ({} as { error?: string; message?: string }));
@@ -562,6 +572,11 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               </button>
             </div>
           </div>
+        </div>
+      ) : loadError ? (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-[13px] text-red-400 flex items-center justify-between gap-2">
+          <span>{loadError}</span>
+          <button type="button" className="underline" onClick={() => void fetchServices()}>Retry</button>
         </div>
       ) : services.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Server className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No instances provisioned yet. Click &quot;Provision Manual Server / Service&quot; above or approve an order.</p></div>
@@ -1540,8 +1555,11 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
   useEffect(() => {
     void (async () => {
       const res = await adminFetch('list-support-macros', {});
-      if (!res.ok) return;
       const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast('error', (json as { error?: string }).error || 'Support macros could not be loaded');
+        return;
+      }
       setMacros(Array.isArray(json.macros) ? json.macros.filter((m: { active?: boolean }) => m.active !== false) : []);
     })();
   }, []);
@@ -1770,10 +1788,10 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                     <button onClick={() => updateTicketStatus(ticket.id as string, 'pending')} disabled={actionLoading === ticket.id} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 transition-colors">
                       Pending
                     </button>
-                    <button onClick={() => updateTicketStatus(ticket.id as string, 'resolved')} disabled={actionLoading === ticket.id} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-green-500/10 text-green-600 hover:bg-green-500/20 transition-colors">
+                    <button onClick={() => { if (!window.confirm('Resolve this ticket?')) return; updateTicketStatus(ticket.id as string, 'resolved'); }} disabled={actionLoading === ticket.id} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-green-500/10 text-green-600 hover:bg-green-500/20 transition-colors">
                       {actionLoading === ticket.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}Resolve
                     </button>
-                    <button onClick={() => updateTicketStatus(ticket.id as string, 'closed')} disabled={actionLoading === ticket.id} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-muted/50 text-muted-foreground hover:bg-muted transition-colors">
+                    <button onClick={() => { if (!window.confirm('Close this ticket?')) return; updateTicketStatus(ticket.id as string, 'closed'); }} disabled={actionLoading === ticket.id} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-muted/50 text-muted-foreground hover:bg-muted transition-colors">
                       <XIcon className="h-3 w-3" />Close
                     </button>
                   </>

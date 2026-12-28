@@ -11,8 +11,8 @@ export default function AdminPage() {
     showToast, fetchStats, fetchOrders, fetchPlans, fetchAddons, fetchTickets,
     fetchInvoices, fetchLeads, fetchUsers, refreshAll, updateOrderStatus,
     refundOrder, togglePlanActive, deletePlan, toggleAddonActive, deleteAddon,
-    updateTicketStatus, filteredOrders, statusColors
+    updateTicketStatus, filteredOrders, statusColors, leadsError
   } = context;
 
-  return <LeadsTab leads={leads} onRefresh={fetchLeads} statusColors={statusColors} />;
+  return <LeadsTab leads={leads} onRefresh={fetchLeads} statusColors={statusColors} loadError={leadsError} />;
 }

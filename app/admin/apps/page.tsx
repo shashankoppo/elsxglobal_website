@@ -14,11 +14,19 @@ type AppRow = {
 export default function AdminAppsPage() {
   const [apps, setApps] = useState<AppRow[]>([]);
   const [msg, setMsg] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   async function load() {
     const res = await fetch('/api/platform/apps');
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setApps([]);
+      setLoadError(json.error || 'Could not load platform apps');
+      return false;
+    }
+    setLoadError('');
     setApps(json.data?.apps || []);
+    return true;
   }
 
   useEffect(() => {
@@ -53,8 +61,8 @@ export default function AdminAppsPage() {
             className="rounded bg-signal px-3 py-1.5 font-semibold text-black"
             onClick={async () => {
               setMsg('');
-              await load();
-              setMsg('Registry synced');
+              const ok = await load();
+              setMsg(ok ? 'App registry reloaded from /api/platform/apps' : '');
             }}
           >
             Sync registry
@@ -67,6 +75,12 @@ export default function AdminAppsPage() {
           </a>
         </div>
       </div>
+      {loadError ? (
+        <div className="rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400 flex items-center justify-between gap-2">
+          <span>{loadError}</span>
+          <button type="button" className="underline" onClick={() => void load()}>Retry</button>
+        </div>
+      ) : null}
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
       <ul className="space-y-2">
         {apps.map((a) => (

@@ -165,10 +165,31 @@ export default function AdminMacrosPage() {
             <p className="text-[10px] font-mono text-muted-foreground">
               {m.category || '—'} · {m.active ? 'active' : 'inactive'}
             </p>
+            {m.active ? (
+              <button
+                type="button"
+                className="text-xs text-red-500 underline"
+                onClick={async () => {
+                  if (!window.confirm(`Deactivate macro “${m.title}”? Tickets will stop offering it.`)) return;
+                  const res = await adminFetch('save-support-macro', {
+                    id: m.id,
+                    title: m.title,
+                    body: m.body,
+                    category: m.category,
+                    active: false,
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  setMsg(res.ok ? 'Macro deactivated' : (json as { error?: string }).error || 'Could not deactivate macro');
+                  if (res.ok) await load();
+                }}
+              >
+                Deactivate
+              </button>
+            ) : null}
           </li>
         ))}
         {visible.length === 0 && (
-          <p className="text-sm text-muted-foreground">{macros.length ? 'No macros match this search.' : 'No macros yet.'}</p>
+          <p className="text-sm text-muted-foreground">{msg && !macros.length ? 'Macros could not be loaded.' : macros.length ? 'No macros match this search.' : 'No macros yet.'}</p>
         )}
       </ul>
     </div>

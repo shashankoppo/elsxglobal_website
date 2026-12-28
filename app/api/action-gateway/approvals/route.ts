@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getPendingApprovals, approveStaffRequest, rejectStaffRequest } from '@/lib/action-gateway/gateway';
+import { getPendingApprovals, getApprovalHistory, approveStaffRequest, rejectStaffRequest } from '@/lib/action-gateway/gateway';
 import { ActionActor } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { requireAuth, hasValidAdminSecret } from '@/lib/supabase/auth-helpers';
@@ -10,25 +10,25 @@ export async function GET(req: NextRequest) {
   try {
     const isSecretAdmin = hasValidAdminSecret(req);
     let effectiveTenantId: string | undefined;
+    const { searchParams } = new URL(req.url);
+    const scope = searchParams.get('scope') || 'pending';
 
     if (isSecretAdmin) {
-      const { searchParams } = new URL(req.url);
       effectiveTenantId = searchParams.get('tenantId') || undefined;
     } else {
       const auth = await requireAuth();
       if (!auth.ok) return auth.response;
-      const { searchParams } = new URL(req.url);
       // Only admins may inspect arbitrary or global approval queues; non-admins are locked to their own tenant
       effectiveTenantId = auth.user.isAdmin
         ? searchParams.get('tenantId') || undefined
         : auth.tenantId;
     }
 
-    const approvals = await getPendingApprovals(effectiveTenantId);
-    return NextResponse.json({ approvals });
+    const approvals =
+      scope === 'history' ? await getApprovalHistory(effectiveTenantId) : await getPendingApprovals(effectiveTenantId);
+    return NextResponse.json({ approvals, scope: scope === 'history' ? 'history' : 'pending' });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to retrieve approval queue';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: 'Approval queue could not be loaded' }, { status: 500 });
   }
 }
 

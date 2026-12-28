@@ -22,8 +22,15 @@ export default function AdminOpensourcePage() {
       fetch('/api/opensource/catalog').then((r) => r.json()),
     ]);
     const listJson = await listRes.json().catch(() => ({}));
+    if (!listRes.ok) {
+      setRows([]);
+      setCatalog([]);
+      setMsg((listJson as { error?: string }).error || 'Open-source integrations could not be loaded');
+      return;
+    }
     setRows((listJson as { integrations?: Array<Record<string, unknown>> }).integrations || []);
     setCatalog(catRes.data?.catalog || []);
+    setMsg('');
   }
 
   useEffect(() => {

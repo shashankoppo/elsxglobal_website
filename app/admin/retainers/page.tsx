@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
 
 type Ledger = {
   id: string;
+  user_id?: string | null;
   plan_id?: string | null;
   period_start?: string;
   period_end?: string;
@@ -21,22 +22,30 @@ export default function AdminRetainersPage() {
   const [busy, setBusy] = useState(false);
   const [burn, setBurn] = useState({ ledgerId: '', hours: '1', note: '', planId: 'retainer-support-starter' });
 
-  async function load() {
-    if (!userId.trim()) {
-      setMsg('Choose a customer first');
-      return;
-    }
+  async function load(scopeUserId = userId.trim()) {
     setBusy(true);
-    const res = await adminFetch('list-retainer-ledgers', { userId: userId.trim() });
+    const res = await adminFetch('list-retainer-ledgers', scopeUserId ? { userId: scopeUserId } : {});
     const json = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {
+      setLedgers([]);
       setMsg((json as { error?: string }).error || 'Load failed');
       return;
     }
-    setLedgers((json as { ledgers?: Ledger[] }).ledgers || []);
-    setMsg(`Loaded ${(json as { ledgers?: Ledger[] }).ledgers?.length || 0} ledger(s)`);
+    const rows = (json as { ledgers?: Ledger[] }).ledgers || [];
+    setLedgers(rows);
+    setMsg(
+      scopeUserId
+        ? `Loaded ${rows.length} ledger(s) for this customer`
+        : `Loaded ${rows.length} open ledger(s) across customers`
+    );
   }
+
+  useEffect(() => {
+    void load('');
+    // Fleet queue on first paint so staff do not need a UUID first.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function burnHours() {
     setBusy(true);
@@ -78,14 +87,24 @@ export default function AdminRetainersPage() {
           onChange={(id) => setUserId(id)}
           placeholder="Find customer by email or UUID"
         />
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void load()}
-          className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium disabled:opacity-50"
-        >
-          Load ledgers
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void load()}
+            className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium disabled:opacity-50"
+          >
+            Load customer ledgers
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void load('')}
+            className="rounded-md border border-border px-4 py-2 text-sm disabled:opacity-50"
+          >
+            Show fleet queue
+          </button>
+        </div>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border">
@@ -93,6 +112,7 @@ export default function AdminRetainersPage() {
           <thead className="bg-muted/40 text-left">
             <tr>
               <th className="p-3">Ledger</th>
+              <th className="p-3">Customer</th>
               <th className="p-3">Plan</th>
               <th className="p-3">Period</th>
               <th className="p-3">Used / Included</th>
@@ -110,6 +130,11 @@ export default function AdminRetainersPage() {
                   >
                     {l.id.slice(0, 8)}…
                   </button>
+                </td>
+                <td className="p-3 font-mono text-xs">
+                  {l.user_id ? (
+                    <a className="underline" href={`/admin/users/?user=${encodeURIComponent(l.user_id)}`}>{l.user_id.slice(0, 8)}…</a>
+                  ) : userId ? userId.slice(0, 8) : '—'}
                 </td>
                 <td className="p-3">{l.plan_id}</td>
                 <td className="p-3 text-xs">

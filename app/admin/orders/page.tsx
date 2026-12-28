@@ -20,8 +20,8 @@ export default function AdminPage() {
     showToast, fetchStats, fetchOrders, fetchPlans, fetchAddons, fetchTickets,
     fetchInvoices, fetchLeads, fetchUsers, refreshAll, updateOrderStatus,
     refundOrder, togglePlanActive, deletePlan, toggleAddonActive, deleteAddon,
-    updateTicketStatus, filteredOrders, statusColors
+    updateTicketStatus, filteredOrders, statusColors, ordersError
   } = context;
 
-  return <OrdersTab orders={filteredOrders} searchQuery={searchQuery} setSearchQuery={setSearchQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter} actionLoading={actionLoading} updateOrderStatus={updateOrderStatus} refundOrder={refundOrder} statusColors={statusColors} />;
+  return <OrdersTab orders={filteredOrders} searchQuery={searchQuery} setSearchQuery={setSearchQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter} actionLoading={actionLoading} updateOrderStatus={updateOrderStatus} refundOrder={refundOrder} statusColors={statusColors} loadError={ordersError} onRefresh={fetchOrders} />;
 }

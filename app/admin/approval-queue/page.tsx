@@ -20,24 +20,31 @@ export default function AdminApprovalQueuePage() {
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Fetch pending requests
-  const fetchApprovals = async () => {
+  const fetchApprovals = async (scope: 'pending' | 'history' = activeTab) => {
     setLoading(true);
     try {
-      const res = await fetch('/api/action-gateway/approvals');
-      const data = await res.json();
-      if (data.approvals) {
-        setRequests(data.approvals);
+      const res = await fetch(`/api/action-gateway/approvals?scope=${scope}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRequests([]);
+        setStatusMessage({ type: 'error', text: data.error || 'Approval queue could not be loaded' });
+        return;
       }
-    } catch (err) {
-      console.error('Failed to load approvals:', err);
+      setRequests(Array.isArray(data.approvals) ? data.approvals : []);
+    } catch {
+      setRequests([]);
+      setStatusMessage({ type: 'error', text: 'Approval queue could not be loaded' });
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchApprovals();
-  }, []);
+    setSelectedReq(null);
+    void fetchApprovals(activeTab);
+    // Reload when the pending/history tab changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   // Handle staff approval
   const handleApprove = async (requestId: string) => {
@@ -135,7 +142,7 @@ export default function AdminApprovalQueuePage() {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={fetchApprovals}
+            onClick={() => void fetchApprovals()}
             disabled={loading}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-ink-surface-2 hover:bg-ink-surface-2/80 text-text-secondary-v4 border border-hairline transition-colors"
           >
@@ -163,6 +170,11 @@ export default function AdminApprovalQueuePage() {
         </div>
       )}
 
+      <div className="flex gap-2">
+        <button type="button" onClick={() => setActiveTab('pending')} className={`rounded-md px-3 py-1.5 text-sm ${activeTab === 'pending' ? 'bg-signal text-black font-semibold' : 'border border-hairline'}`}>Pending</button>
+        <button type="button" onClick={() => setActiveTab('history')} className={`rounded-md px-3 py-1.5 text-sm ${activeTab === 'history' ? 'bg-signal text-black font-semibold' : 'border border-hairline'}`}>History</button>
+      </div>
+
       {/* Main Content Area */}
       {requests.length === 0 ? (
         <div className="p-12 text-center rounded-2xl bg-ink-surface border border-hairline space-y-4">
@@ -170,9 +182,15 @@ export default function AdminApprovalQueuePage() {
             <ShieldCheck className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-lg font-semibold text-text-primary-v4">Approval Queue is Empty</h3>
+            <h3 className="text-lg font-semibold text-text-primary-v4">
+              {statusMessage?.type === 'error' ? 'Approval queue unavailable' : activeTab === 'history' ? 'No decided requests' : 'Approval Queue is Empty'}
+            </h3>
             <p className="text-sm text-text-muted-v4 max-w-md mx-auto">
-              All AI agents and execution pipelines are currently within safe baseline parameters. No pending Tier 3 destructive mutations.
+              {statusMessage?.type === 'error'
+                ? 'The queue failed to load. Retry instead of treating this as a quiet day.'
+                : activeTab === 'history'
+                  ? 'Approved, rejected, and timed-out requests appear here after staff act.'
+                  : 'All AI agents and execution pipelines are currently within safe baseline parameters. No pending Tier 3 destructive mutations.'}
             </p>
           </div>
         </div>
@@ -181,7 +199,7 @@ export default function AdminApprovalQueuePage() {
           {/* Left Column: Request List */}
           <div className="lg:col-span-1 space-y-3">
             <div className="text-xs font-mono uppercase tracking-wider text-text-muted-v4 px-1">
-              Active Pending Requests ({requests.length})
+              {activeTab === 'history' ? 'Decided requests' : 'Active pending requests'} ({requests.length})
             </div>
             {requests.map((req) => {
               const isSelected = selectedReq?.requestId === req.requestId;
@@ -197,7 +215,7 @@ export default function AdminApprovalQueuePage() {
                 >
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <span className="text-xs font-mono px-2 py-0.5 rounded bg-red-500/10 border border-red-500/20 text-red-400 uppercase font-semibold">
-                      Tier 3 Destructive
+                      {activeTab === 'history' ? req.status : 'Tier 3 Destructive'}
                     </span>
                     <span className="text-xs text-text-muted-v4 font-mono">
                       {new Date(req.requestedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -298,7 +316,14 @@ export default function AdminApprovalQueuePage() {
                   </div>
                 </div>
 
-                {/* Staff Authorization Form */}
+                {activeTab === 'history' ? (
+                  <div className="p-4 rounded-xl bg-ink-surface-2 border border-hairline space-y-2 text-sm">
+                    <p>Status: <span className="font-mono">{selectedReq.status}</span></p>
+                    {selectedReq.rejectionReason ? <p>Reason: {selectedReq.rejectionReason}</p> : null}
+                    {selectedReq.approver1Id ? <p className="font-mono text-xs">First approver {selectedReq.approver1Id}</p> : null}
+                    {selectedReq.approver2Id ? <p className="font-mono text-xs">Second approver {selectedReq.approver2Id}</p> : null}
+                  </div>
+                ) : (
                 <div className="p-4 rounded-xl bg-ink-surface-2 border border-hairline space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-xs font-semibold text-text-primary-v4">
@@ -334,6 +359,7 @@ export default function AdminApprovalQueuePage() {
                     </button>
                   </div>
                 </div>
+                )}
               </div>
             ) : (
               <div className="h-full min-h-[300px] flex items-center justify-center rounded-2xl bg-ink-surface border border-hairline text-sm text-text-muted-v4">

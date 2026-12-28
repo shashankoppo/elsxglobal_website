@@ -62,22 +62,40 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
     partnerOps: Array<Record<string, unknown>>;
     payments: Array<Record<string, unknown>>;
   } | null>(null);
+  const [queueError, setQueueError] = useState('');
+  const [diagnosticsError, setDiagnosticsError] = useState('');
 
   const loadDiagnostics = useCallback(async () => {
     try {
       const res = await adminFetch('system-diagnostics');
-      if (res.ok) setDiagnostics(await res.json());
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setDiagnostics(json as DiagnosticsPayload);
+        setDiagnosticsError('');
+        return;
+      }
+      setDiagnostics(null);
+      setDiagnosticsError((json as { error?: string }).error || 'Diagnostics could not be loaded');
     } catch {
-      // ignore diagnostics error on initial boot
+      setDiagnostics(null);
+      setDiagnosticsError('Diagnostics could not be loaded');
     }
   }, []);
 
   const loadQueue = useCallback(async () => {
     try {
       const res = await adminFetch('ops-queue');
-      if (res.ok) setQueue(await res.json());
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setQueue(json as typeof queue);
+        setQueueError('');
+        return;
+      }
+      setQueue(null);
+      setQueueError((json as { error?: string }).error || 'Work queue could not be loaded');
     } catch {
       setQueue(null);
+      setQueueError('Work queue could not be loaded');
     }
   }, []);
 
@@ -176,6 +194,15 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Today’s work queue</h2>
+        {queueError ? (
+          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
+            <span>{queueError}. Empty cards would hide a failed load.</span>
+            <button type="button" className="underline" onClick={() => void loadQueue()}>Retry</button>
+          </div>
+        ) : null}
+        {diagnosticsError ? (
+          <p className="text-[12px] text-red-400">{diagnosticsError}</p>
+        ) : null}
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {[
             { title: 'Orders to fulfill', href: '/admin/orders/', rows: queue?.orders || [], label: (r: Record<string, unknown>) => `${r.plan_name || 'Order'} · ${r.status}`, rowHref: (r: Record<string, unknown>) => `/admin/orders/?q=${encodeURIComponent(String(r.id || ''))}` },
@@ -192,7 +219,9 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
                 <h3 className="text-[12px] font-semibold">{card.title}</h3>
                 <Link href={card.href} className="text-[11px] text-primary hover:underline">{card.rows.length}</Link>
               </div>
-              {card.rows.length === 0 ? (
+              {queueError ? (
+                <p className="text-[11px] text-red-400">Unavailable</p>
+              ) : card.rows.length === 0 ? (
                 <p className="text-[11px] text-muted-foreground">Clear</p>
               ) : (
                 <ul className="space-y-1">

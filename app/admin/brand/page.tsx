@@ -110,6 +110,7 @@ export default function AdminBrandReviewPage() {
                 disabled={busy}
                 className="rounded border px-3 py-1.5 text-sm text-red-500 disabled:opacity-50"
                 onClick={async () => {
+                  if (!window.confirm(`Clear the brand kit for ${selected.company_name}? Linked customers fall back to platform chrome.`)) return;
                   setBusy(true);
                   const res = await adminFetch('clear-reseller-brand', { resellerId: selected.id });
                   const json = await res.json().catch(() => ({}));

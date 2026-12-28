@@ -86,6 +86,7 @@ export default function AdminUsagePage() {
   }
 
   async function invoiceUnbilled(dryRun: boolean) {
+    if (!dryRun && !window.confirm('Commit invoices for unbilled usage? This writes hosting invoices and does not charge Razorpay.')) return;
     setBusy(dryRun ? 'dry' : 'invoice');
     setMsg('');
     const res = await adminFetch('invoice-unbilled-usage', { dryRun, limit: 500 });

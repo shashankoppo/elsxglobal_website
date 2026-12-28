@@ -46,7 +46,14 @@ export default function AdminSopsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     const res = await fetch('/api/platform/sops?status=all&audience=all&steps=1');
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setSops([]);
+      setMsg(json.error?.message || json.error || 'SOPs could not be loaded');
+      setLoading(false);
+      return;
+    }
+    setMsg('');
     const rows = json.data?.sops || json.sops || [];
     setSops(rows);
     setLoading(false);

@@ -16,6 +16,11 @@ function OrgPanel({ onDone }: { onDone: (msg: string) => void }) {
   async function loadOrgs() {
     const res = await adminFetch('list-organizations');
     const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      onDone((json as { error?: string }).error || 'Organizations could not be loaded');
+      setOrgs([]);
+      return;
+    }
     setOrgs((json as { organizations?: { id: string; name: string; slug: string }[] }).organizations || []);
   }
 
@@ -161,9 +166,22 @@ export default function AdminIamPage() {
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">Bindings</h2>
         {bindings.map((b) => (
-          <p key={`${b.user_id}-${b.entity_type}-${b.entity_id}-${b.role}`} className="text-xs font-mono">
-            {b.user_id} · {b.entity_type}:{b.entity_id} · {b.role}
-          </p>
+          <div key={`${b.user_id}-${b.entity_type}-${b.entity_id}-${b.role}`} className="flex items-center justify-between gap-3 text-xs font-mono">
+            <span>{b.user_id} · {b.entity_type}:{b.entity_id} · {b.role}</span>
+            <button
+              type="button"
+              className="rounded bg-red-500/20 px-2 py-1"
+              onClick={async () => {
+                if (!window.confirm(`Unbind ${b.user_id} from ${b.entity_type}:${b.entity_id}?`)) return;
+                const res = await adminFetch('iam-bind', { ...b, unbind: true });
+                const json = await res.json().catch(() => ({}));
+                setMsg(res.ok ? 'Binding removed' : (json as { error?: string }).error || 'Unbind failed');
+                if (res.ok) load();
+              }}
+            >
+              Unbind
+            </button>
+          </div>
         ))}
         {bindings.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
       </section>
@@ -173,7 +191,13 @@ export default function AdminIamPage() {
           <div key={g.id} className="flex items-center justify-between gap-3 text-xs font-mono">
             <span>{g.user_id} · {g.action} · {g.status} · {g.expires_at || ''}</span>
             {g.status === 'active' && (
-              <button type="button" className="rounded bg-red-500/20 px-2 py-1" onClick={async () => { await adminFetch('pam-revoke', { id: g.id }); load(); }}>Revoke</button>
+              <button type="button" className="rounded bg-red-500/20 px-2 py-1" onClick={async () => {
+                if (!window.confirm('Revoke this PAM grant?')) return;
+                const res = await adminFetch('pam-revoke', { id: g.id });
+                const json = await res.json().catch(() => ({}));
+                setMsg(res.ok ? 'Grant revoked' : (json as { error?: string }).error || 'Revoke failed');
+                if (res.ok) load();
+              }}>Revoke</button>
             )}
           </div>
         ))}

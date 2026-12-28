@@ -23,6 +23,7 @@ const PRODUCTS = ['reseller_panel', 'analytics', 'deal_room', 'vdr', 'dns', 'sto
 export default function AdminLicensesPage() {
   const [rows, setRows] = useState<LicenseRow[]>([]);
   const [msg, setMsg] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState({
     productId: 'analytics',
@@ -36,9 +37,11 @@ export default function AdminLicensesPage() {
     const res = await adminFetch('list-module-licenses');
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setMsg((json as { error?: string }).error || 'Could not load licenses');
+      setRows([]);
+      setLoadError((json as { error?: string }).error || 'Could not load licenses');
       return;
     }
+    setLoadError('');
     setRows((json as { licenses?: LicenseRow[] }).licenses || []);
   }, []);
 
@@ -122,7 +125,9 @@ export default function AdminLicensesPage() {
           Issue license
         </button>
       </form>
-      {rows.length === 0 ? (
+      {loadError ? (
+        <p className="text-sm text-bad">{loadError} <button type="button" className="underline" onClick={() => void load()}>Retry</button></p>
+      ) : rows.length === 0 ? (
         <ConsoleEmpty title="No licenses issued" hint="Issue a license above, or fulfill a license SKU to mint the first row." />
       ) : (
         <div className="overflow-x-auto rounded border border-hairline">
@@ -154,13 +159,13 @@ export default function AdminLicensesPage() {
                       <button type="button" disabled={busy} className="text-[11px] underline" onClick={() => void mutate(row.id, { extendDays: 30 })}>
                         +30d
                       </button>
-                      <button type="button" disabled={busy} className="text-[11px] underline" onClick={() => void mutate(row.id, { status: 'suspended' })}>
+                      <button type="button" disabled={busy} className="text-[11px] underline" onClick={() => { if (!window.confirm('Suspend this license?')) return; void mutate(row.id, { status: 'suspended' }); }}>
                         Suspend
                       </button>
                       <button type="button" disabled={busy} className="text-[11px] underline" onClick={() => void mutate(row.id, { status: 'active' })}>
                         Restore
                       </button>
-                      <button type="button" disabled={busy} className="text-[11px] text-red-500" onClick={() => void mutate(row.id, { status: 'revoked' })}>
+                      <button type="button" disabled={busy} className="text-[11px] text-red-500" onClick={() => { if (!window.confirm('Revoke this license? The holder loses the module until a new license is issued.')) return; void mutate(row.id, { status: 'revoked' }); }}>
                         Revoke
                       </button>
                     </div>

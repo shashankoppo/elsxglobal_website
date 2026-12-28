@@ -39,8 +39,22 @@ export default function AdminMarketplacePage() {
     const syncJson = await syncRes.json().catch(() => ({}));
     const listJson = await listRes.json().catch(() => ({}));
     const offerJson = await offerRes.json().catch(() => ({}));
+    if (!listRes.ok || !offerRes.ok) {
+      setListings([]);
+      setOffers([]);
+      setMsg(
+        (listJson as { error?: string }).error ||
+          (offerJson as { error?: string }).error ||
+          'Marketplace inventory could not be loaded'
+      );
+      return;
+    }
     setListings((listJson as { listings?: Listing[] }).listings || []);
     setOffers((offerJson as { offers?: Array<Record<string, unknown>> }).offers || []);
+    if (!syncRes.ok) {
+      setMsg((syncJson as { error?: string }).error || 'Listings loaded, but seed sync failed');
+      return;
+    }
     if (syncJson.upserted != null) {
       setMsg(`Synced ${syncJson.upserted} first-party listings`);
     }

@@ -92,10 +92,22 @@ export default function AdminCreditNotesPage() {
                 <td className="px-3 py-2 font-mono whitespace-nowrap">
                   {new Date(n.created_at).toLocaleString()}
                 </td>
-                <td className="px-3 py-2 font-mono">{String(n.user_id || '').slice(0, 8)}…</td>
+                <td className="px-3 py-2 font-mono">
+                  {n.user_id ? (
+                    <a className="underline" href={`/admin/users/?user=${encodeURIComponent(n.user_id)}`}>{n.user_id.slice(0, 8)}…</a>
+                  ) : '—'}
+                </td>
                 <td className="px-3 py-2">₹{Number(n.amount || 0).toLocaleString('en-IN')}</td>
-                <td className="px-3 py-2 font-mono">{String(n.order_id || '—').slice(0, 8)}</td>
-                <td className="px-3 py-2 font-mono">{String(n.invoice_id || '—').slice(0, 8)}</td>
+                <td className="px-3 py-2 font-mono">
+                  {n.order_id ? (
+                    <a className="underline" href={`/admin/orders/?q=${encodeURIComponent(n.order_id)}`}>{n.order_id.slice(0, 8)}</a>
+                  ) : '—'}
+                </td>
+                <td className="px-3 py-2 font-mono">
+                  {n.invoice_id ? (
+                    <a className="underline" href={`/admin/invoices/?q=${encodeURIComponent(n.invoice_id)}`}>{n.invoice_id.slice(0, 8)}</a>
+                  ) : '—'}
+                </td>
                 <td className="px-3 py-2 max-w-[12rem] truncate">{n.reason || '—'}</td>
                 <td className="px-3 py-2 font-mono">{n.refund_reference || '—'}</td>
               </tr>

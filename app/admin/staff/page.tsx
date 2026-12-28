@@ -93,6 +93,7 @@ export default function AdminStaffPage() {
   }
 
   async function revoke(userId: string) {
+    if (!window.confirm('Revoke this staff role? Privilege is removed from app_metadata.')) return;
     setBusy(`rev:${userId}`);
     setMsg('');
     const res = await adminFetch('revoke-admin', { userId });
@@ -217,10 +218,14 @@ export default function AdminStaffPage() {
                 </td>
               </tr>
             ))}
-            {filtered.length === 0 ? (
+            {busy === 'load' ? (
+              <tr>
+                <td colSpan={5} className="px-3 py-6 text-muted-foreground">Loading staff roster…</td>
+              </tr>
+            ) : filtered.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-3 py-6 text-muted-foreground">
-                  No staff rows match. Assign a role to an existing account above.
+                  {msg && /fail/i.test(msg) ? msg : 'No staff rows match. Assign a role to an existing account above.'}
                 </td>
               </tr>
             ) : null}

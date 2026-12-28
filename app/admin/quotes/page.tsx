@@ -79,9 +79,14 @@ export default function AdminQuotesPage() {
     const leadJson = await leadRes.json().catch(() => ({}));
     if (!quoteRes.ok) {
       setError((quoteJson as { error?: string }).error || 'Quotes could not be loaded');
+      setQuotes([]);
       return;
     }
-    setError('');
+    if (!leadRes.ok) {
+      setError((leadJson as { error?: string }).error || 'Leads could not be loaded for quote create');
+    } else {
+      setError('');
+    }
     setQuotes((quoteJson as { quotes?: Quote[] }).quotes || []);
     setLeads(((leadJson as { data?: Lead[] }).data || []).filter((row) => row.id));
   }, [debouncedQuery, statusFilter]);
@@ -92,6 +97,8 @@ export default function AdminQuotesPage() {
     const status = params.get('status');
     if (q) setQuery(q);
     if (status) setStatusFilter(status);
+    const leadId = params.get('leadId');
+    if (leadId) setForm((prev) => ({ ...prev, leadId }));
   }, []);
 
   useEffect(() => {

@@ -7,9 +7,10 @@ import {
   Loader2, Check, X as XIcon, Eye, RotateCcw, Search, CreditCard,
 } from 'lucide-react';
 
-export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, setStatusFilter, actionLoading, updateOrderStatus, refundOrder, statusColors }: {
+export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, setStatusFilter, actionLoading, updateOrderStatus, refundOrder, statusColors, loadError, onRefresh }: {
   orders: Record<string, unknown>[]; searchQuery: string; setSearchQuery: (v: string) => void; statusFilter: string; setStatusFilter: (v: string) => void;
-  actionLoading: string | null; updateOrderStatus: (id: string, s: string, manualOnly?: boolean) => void; refundOrder: (id: string, r: string, markOnly?: boolean) => void | Promise<boolean>; statusColors: Record<string, string>;
+  actionLoading: string | null; updateOrderStatus: (id: string, s: string, manualOnly?: boolean) => void | Promise<boolean>; refundOrder: (id: string, r: string, markOnly?: boolean) => void | Promise<boolean>; statusColors: Record<string, string>;
+  loadError?: string; onRefresh?: () => void;
 }) {
   const [detailOrder, setDetailOrder] = useState<Record<string, unknown> | null>(null);
   const [detailData, setDetailData] = useState<any>(null);
@@ -37,8 +38,11 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
   useEffect(() => {
     void (async () => {
       const res = await adminFetch('get-fulfillment-plane', {});
-      if (!res.ok) return;
       const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPlaneBanner((json as { error?: string }).error || 'Fulfillment plane could not be loaded');
+        return;
+      }
       const d = (json as { data?: { banner?: string; effectiveMode?: string } }).data || {};
       setPlaneBanner(d.banner || 'MANUAL fulfillment');
       setEffectiveMode(d.effectiveMode === 'auto' ? 'auto' : 'manual');
@@ -49,8 +53,16 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
+  async function runOrderAction(orderId: string, status: string, manualOnly?: boolean, label?: string) {
+    if (!window.confirm(`${label || `Set order ${orderId.slice(0, 8)} to ${status}`}? This writes the live order.`)) return;
+    const ok = await updateOrderStatus(orderId, status, manualOnly);
+    if (ok && detailOrder && String(detailOrder.id) === orderId) await loadDetail(orderId);
+    onRefresh?.();
+  }
+
   async function bulkUpdate(newStatus: string) {
     if (!selectedIds.length) return;
+    if (!window.confirm(`Set ${selectedIds.length} order(s) to ${newStatus}?`)) return;
     setBulkBusy(true);
     setBulkMsg('');
     const res = await adminFetch('bulk-update-orders', { orderIds: selectedIds, newStatus });
@@ -114,6 +126,12 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
       </div>
 
       {!detailOrder && !refundModal && <OpsToolsBar />}
+      {loadError ? (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
+          <span>{loadError}</span>
+          <button type="button" className="underline" onClick={() => onRefresh?.()}>Retry</button>
+        </div>
+      ) : null}
 
       {!detailOrder && !refundModal && (
         <div
@@ -145,7 +163,10 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
             onClick={() => {
               void adminFetch('bulk-export-desk', { desk: 'orders' }).then(async (res) => {
                 const json = await res.json().catch(() => ({}));
-                if (!res.ok) return;
+                if (!res.ok) {
+                  setBulkMsg((json as { error?: string }).error || 'CSV export failed');
+                  return;
+                }
                 const blob = new Blob([String((json as { csv?: string }).csv || '')], { type: 'text/csv' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
@@ -197,7 +218,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
             <div className="flex flex-wrap items-center gap-2">
               {effectiveMode === 'auto' && (
                 <button
-                  onClick={() => updateOrderStatus(detailData.order.id, 'active', false)}
+                  onClick={() => void runOrderAction(detailData.order.id, 'active', false, 'Approve and auto-provision this order')}
                   disabled={actionLoading === detailData?.order?.id}
                   className="px-3 py-1.5 rounded-md bg-green-600 text-white hover:bg-green-700 text-[12px] font-medium transition-colors"
                 >
@@ -205,7 +226,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                 </button>
               )}
               <button
-                onClick={() => updateOrderStatus(detailData.order.id, 'active', true)}
+                onClick={() => void runOrderAction(detailData.order.id, 'active', true, 'Approve this order for manual setup')}
                 disabled={actionLoading === detailData?.order?.id}
                 className="px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 text-[12px] font-medium transition-colors"
               >
@@ -490,14 +511,14 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                         {(order.status === 'pending_verification' || order.status === 'pending_payment' || order.status === 'pending' || order.status === 'paid') && (
                           <div className="inline-flex items-center gap-1 border-l border-border/50 pl-1 ml-1">
                             {effectiveMode === 'auto' && (
-                              <button onClick={() => updateOrderStatus(order.id as string, 'active', false)} disabled={actionLoading === order.id} className="px-1.5 py-1 rounded bg-green-500/10 hover:bg-green-500/20 text-green-600 text-[10px] font-semibold transition-colors" title="Approve & Auto-Provision">
+                              <button onClick={() => void runOrderAction(order.id as string, 'active', false, 'Approve and auto-provision this order')} disabled={actionLoading === order.id} className="px-1.5 py-1 rounded bg-green-500/10 hover:bg-green-500/20 text-green-600 text-[10px] font-semibold transition-colors" title="Approve & Auto-Provision">
                                 {actionLoading === order.id ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Auto'}
                               </button>
                             )}
-                            <button onClick={() => updateOrderStatus(order.id as string, 'active', true)} disabled={actionLoading === order.id} className="px-1.5 py-1 rounded bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 text-[10px] font-semibold transition-colors" title="Create service for manual setup">
+                            <button onClick={() => void runOrderAction(order.id as string, 'active', true, 'Approve this order for manual setup')} disabled={actionLoading === order.id} className="px-1.5 py-1 rounded bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 text-[10px] font-semibold transition-colors" title="Create service for manual setup">
                               Manual
                             </button>
-                            <button onClick={() => updateOrderStatus(order.id as string, 'cancelled')} disabled={actionLoading === order.id} className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-red-600 transition-colors" title="Reject">
+                            <button onClick={() => void runOrderAction(order.id as string, 'cancelled', false, 'Reject and cancel this order')} disabled={actionLoading === order.id} className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-red-600 transition-colors" title="Reject">
                               <XIcon className="h-3.5 w-3.5" />
                             </button>
                           </div>

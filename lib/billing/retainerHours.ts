@@ -122,6 +122,16 @@ export async function burnRetainerHours(
   };
 }
 
+export async function listOpenRetainerLedgers(client: SupabaseClient) {
+  const { data, error } = await client
+    .from('retainer_hour_ledgers')
+    .select('id, user_id, plan_id, period_start, period_end, hours_included, hours_used, status, service_id')
+    .order('period_end', { ascending: true })
+    .limit(200);
+  if (error) throw new Error('Unable to load retainer hours');
+  return data || [];
+}
+
 export async function listUserRetainerLedgers(client: SupabaseClient, userId: string, ownerIds?: string[]) {
   const ids = ownerIds?.length ? ownerIds : [userId];
   const { data, error } = await client

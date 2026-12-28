@@ -1109,6 +1109,23 @@ export async function POST(request: Request) {
       if (!['owner', 'operator', 'billing', 'viewer'].includes(role) || !entityId || !subjectId) {
         return NextResponse.json({ error: 'user_id, entity_id, and role are required' }, { status: 400 });
       }
+      if (payload.unbind === true) {
+        const { error: unbindErr } = await supabaseAdmin
+          .from('iam_bindings')
+          .delete()
+          .eq('user_id', subjectId)
+          .eq('entity_type', entityType)
+          .eq('entity_id', entityId)
+          .eq('role', role);
+        if (unbindErr) throw unbindErr;
+        await logActivity('iam_unbind', `Unbound ${subjectId} as ${role} on ${entityType}:${entityId}`, {
+          user_id: subjectId,
+          entity_type: entityType,
+          entity_id: entityId,
+          role,
+        });
+        return NextResponse.json({ ok: true, unbound: true });
+      }
       const row = {
         user_id: subjectId,
         entity_type: entityType,
@@ -2384,10 +2401,11 @@ export async function POST(request: Request) {
 
     if (action === 'list-retainer-ledgers') {
       const userId = String(payload.userId || payload.user_id || '');
-      if (!userId) return NextResponse.json({ error: 'userId required' }, { status: 400 });
-      const { listUserRetainerLedgers } = await import('@/lib/billing/retainerHours');
-      const ledgers = await listUserRetainerLedgers(supabaseAdmin, userId);
-      return NextResponse.json({ ok: true, ledgers });
+      const { listUserRetainerLedgers, listOpenRetainerLedgers } = await import('@/lib/billing/retainerHours');
+      const ledgers = userId
+        ? await listUserRetainerLedgers(supabaseAdmin, userId)
+        : await listOpenRetainerLedgers(supabaseAdmin);
+      return NextResponse.json({ ok: true, ledgers, scope: userId ? 'user' : 'fleet' });
     }
 
     if (action === 'create-renewal-payment-links') {
@@ -2463,7 +2481,7 @@ export async function POST(request: Request) {
       let q = supabaseAdmin
         .from('orchestration_jobs')
         .select(
-          'id, job_type, state, attempts, max_attempts, next_run_at, idempotency_key, last_error, created_at, updated_at'
+          'id, job_type, state, attempts, max_attempts, next_run_at, idempotency_key, last_error, payload, step_checkpoint, created_at, updated_at'
         )
         .order('updated_at', { ascending: false })
         .limit(limit);
@@ -2476,14 +2494,27 @@ export async function POST(request: Request) {
     }
 
     if (action === 'process-orchestration-batch') {
-      const { processOrchestrationBatch } = await import('@/lib/modules/orchestration/postClaimWorker');
+      const { processOrchestrationBatch, processOrchestrationJob } = await import('@/lib/modules/orchestration/postClaimWorker');
+      const jobId = String(payload.jobId || payload.job_id || '').trim();
+      if (jobId) {
+        const result = await processOrchestrationJob(supabaseAdmin, jobId);
+        if (!result.ok) {
+          return NextResponse.json({ error: result.error || 'Retry failed' }, { status: 409 });
+        }
+        await logActivity('orchestration_batch', `Retried orchestration job ${jobId}`, {
+          processed: result.processed,
+          jobId,
+        });
+        return NextResponse.json({ ok: true, processed: result.processed, jobId });
+      }
       const limit = Math.min(Number(payload.limit || 5), 25);
       const processed = await processOrchestrationBatch(supabaseAdmin, limit);
       await logActivity('orchestration_batch', `Processed ${processed} orchestration jobs`, {
         processed,
         limit,
+        jobId: null,
       });
-      return NextResponse.json({ ok: true, processed, limit });
+      return NextResponse.json({ ok: true, processed, limit, jobId: null });
     }
 
     if (action === 'run-renewal-reminders') {

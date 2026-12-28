@@ -3,7 +3,7 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { claimJobs, completeJob, failJob, type OrchestrationJob } from './outbox';
+import { claimJobById, claimJobs, completeJob, failJob, requeueJob, type OrchestrationJob } from './outbox';
 import { accrueCommissionForOrder } from '@/lib/modules/reseller/ledger';
 import { getOrderDto, orderTotalToPaise } from '@/lib/modules/billing/orders';
 import { getResellerById } from '@/lib/modules/reseller/service';
@@ -48,22 +48,45 @@ async function runOrderPostClaim(admin: SupabaseClient, job: OrchestrationJob): 
   await completeJob(admin, job.id, checkpoint);
 }
 
+async function runClaimedJob(admin: SupabaseClient, job: OrchestrationJob): Promise<boolean> {
+  try {
+    if (job.job_type === 'order.post_claim') {
+      await runOrderPostClaim(admin, job);
+    } else {
+      await failJob(admin, job, `Unknown job_type ${job.job_type}`);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'job-failed';
+    await failJob(admin, job, msg);
+    return false;
+  }
+}
+
+export async function processOrchestrationJob(
+  admin: SupabaseClient,
+  jobId: string
+): Promise<{ ok: boolean; processed: number; error?: string }> {
+  const requeued = await requeueJob(admin, jobId);
+  if (!requeued) {
+    return { ok: false, processed: 0, error: 'That job is not in failed or dead_letter, so it was not retried' };
+  }
+  const claimed = await claimJobById(admin, jobId);
+  if (!claimed) {
+    return { ok: false, processed: 0, error: 'The job was requeued but could not be claimed for retry' };
+  }
+  const done = await runClaimedJob(admin, claimed);
+  return done
+    ? { ok: true, processed: 1 }
+    : { ok: false, processed: 0, error: claimed.last_error || 'Retry ran and the job failed again' };
+}
+
 export async function processOrchestrationBatch(admin: SupabaseClient, limit = 5): Promise<number> {
   const jobs = await claimJobs(admin, limit);
   let done = 0;
   for (const job of jobs) {
-    try {
-      if (job.job_type === 'order.post_claim') {
-        await runOrderPostClaim(admin, job);
-      } else {
-        await failJob(admin, job, `Unknown job_type ${job.job_type}`);
-        continue;
-      }
-      done += 1;
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : 'job-failed';
-      await failJob(admin, job, msg);
-    }
+    if (await runClaimedJob(admin, job)) done += 1;
   }
   return done;
 }

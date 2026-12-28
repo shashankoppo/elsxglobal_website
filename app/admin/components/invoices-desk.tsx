@@ -142,6 +142,7 @@ export function InvoicesDesk({
   }, [rows, segment, query, from, to]);
 
   const setInvoiceStatus = async (invoiceId: string, status: string) => {
+    if ((status === 'paid' || status === 'void') && !window.confirm(`Mark invoice ${status}? This writes hosting_invoices.`)) return;
     setBusyId(invoiceId);
     const res = await adminFetch('update-invoice-status', { invoiceId, status });
     const err = await res.json().catch(() => ({}));

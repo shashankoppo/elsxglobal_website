@@ -145,6 +145,7 @@ export default function AdminPartnersPage() {
   });
 
   async function review(id: string, status: 'approved' | 'rejected' | 'review') {
+    if (status === 'rejected' && !window.confirm('Reject this partner application?')) return;
     setBusy(`${status}-${id}`);
     const res = await adminFetch('review-partner-application', { id, status, review_note: note });
     const json = await res.json().catch(() => ({}));

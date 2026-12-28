@@ -118,11 +118,13 @@ export function HostingPowerDesk({
   }, [services, query, status]);
 
   const runPower = async (command: 'start' | 'restart' | 'stop' | 'suspend' | 'snapshot') => {
+    if ((command === 'restart' || command === 'stop' || command === 'suspend') && !window.confirm(`Run ${command} on this hosting service?`)) return;
     if (!selected) return;
     if (!powerActionAllowed(selected)) {
       showToast('error', 'Power is not live on this service. Staff-managed rows stay on ticket follow-up.');
       return;
     }
+    if ((command === 'restart' || command === 'stop' || command === 'suspend') && !window.confirm(`Run ${command} on this hosting service?`)) return;
     setBusy(true);
     try {
       const res = await adminFetch('admin-service-power', {

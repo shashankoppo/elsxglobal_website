@@ -12,13 +12,18 @@ export function CouponsTab({ showToast }: { showToast: (t: 'success' | 'error', 
   const [currentCoupon, setCurrentCoupon] = useState<any>(null);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   const fetchCoupons = async () => {
     setLoading(true);
     const res = await adminFetch('list-coupons');
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      const data = await res.json();
-      setCoupons(data.data || []);
+      setCoupons((data as { data?: unknown[] }).data || []);
+      setLoadError('');
+    } else {
+      setCoupons([]);
+      setLoadError((data as { error?: string }).error || 'Could not load coupons');
     }
     setLoading(false);
   };
@@ -82,6 +87,12 @@ export function CouponsTab({ showToast }: { showToast: (t: 'success' | 'error', 
           </button>
         )}
       </div>
+      {loadError ? (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
+          <span>{loadError}</span>
+          <button type="button" className="underline" onClick={() => void fetchCoupons()}>Retry</button>
+        </div>
+      ) : null}
       {!modalOpen && (
         <input
           value={query}

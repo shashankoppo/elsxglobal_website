@@ -40,9 +40,9 @@ export default function AdminVdrPage() {
         description="Staff inventory of first-party data rooms. This desk lists stored rooms only; it does not claim a live third-party VDR fleet."
       />
       {msg ? <p className="text-sm text-bad">{msg}</p> : null}
-      {rooms.length === 0 ? (
+      {rooms.length === 0 && !msg ? (
         <ConsoleEmpty title="No VaultVDR rooms" hint="Customer-created rooms appear here after the first-party VDR migration is applied." />
-      ) : (
+      ) : rooms.length === 0 ? null : (
         <ul className="divide-y divide-hairline rounded border border-hairline">
           {rooms.map((room) => (
             <li key={room.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
@@ -50,13 +50,14 @@ export default function AdminVdrPage() {
                 <p className="text-sm font-medium">{room.title}</p>
                 <p className="text-[11px] text-text-muted-v4">
                   {room.status} · {room.watermark ? 'Watermark' : 'No watermark'} · {room.nda_required ? 'NDA' : 'Open'} · owner{' '}
-                  {room.owner_user_id.slice(0, 8)}
+                  <a className="underline" href={`/admin/users/?user=${encodeURIComponent(room.owner_user_id)}`}>{room.owner_user_id.slice(0, 8)}</a>
                 </p>
               </div>
               <ConsoleBtn
                 type="button"
                 onClick={async () => {
                   const next = room.status === 'closed' ? 'active' : 'closed';
+                  if (!window.confirm(`${next === 'closed' ? 'Close' : 'Reopen'} ${room.title}?`)) return;
                   const res = await adminFetch('update-vdr-room-status', { id: room.id, status: next });
                   const json = await res.json().catch(() => ({}));
                   if (!res.ok) {

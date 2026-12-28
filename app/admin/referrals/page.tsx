@@ -33,6 +33,7 @@ export default function AdminReferralsPage() {
   }, [load]);
 
   async function credit(id: string) {
+    if (!window.confirm('Credit this referral reward to the referrer wallet?')) return;
     setBusy(`credit:${id}`);
     setMsg('');
     const res = await adminFetch('credit-referral-reward', { rewardId: id });

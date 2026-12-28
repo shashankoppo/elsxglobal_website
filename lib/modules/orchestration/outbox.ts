@@ -115,6 +115,48 @@ export async function failJob(
     .eq('id', job.id);
 }
 
+export async function requeueJob(admin: SupabaseClient, jobId: string): Promise<boolean> {
+  const { data, error } = await admin
+    .from('orchestration_jobs')
+    .update({
+      state: 'pending',
+      attempts: 0,
+      next_run_at: new Date().toISOString(),
+      last_error: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', jobId)
+    .in('state', ['failed', 'dead_letter'])
+    .select('id')
+    .maybeSingle();
+  return !error && Boolean(data?.id);
+}
+
+/** Claim one known job after staff retry. Returns null when another worker already took it. */
+export async function claimJobById(admin: SupabaseClient, jobId: string): Promise<OrchestrationJob | null> {
+  const { data: current } = await admin
+    .from('orchestration_jobs')
+    .select('*')
+    .eq('id', jobId)
+    .maybeSingle();
+  if (!current) return null;
+  const job = current as OrchestrationJob;
+  if (job.state !== 'pending' && job.state !== 'failed') return null;
+  const { data, error } = await admin
+    .from('orchestration_jobs')
+    .update({
+      state: 'running',
+      attempts: job.attempts + 1,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', jobId)
+    .in('state', ['pending', 'failed'])
+    .select('*')
+    .maybeSingle();
+  if (error || !data) return null;
+  return data as OrchestrationJob;
+}
+
 export async function enqueueOrderPostClaim(
   admin: SupabaseClient,
   orderId: string,

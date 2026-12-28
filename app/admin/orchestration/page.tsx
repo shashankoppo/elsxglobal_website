@@ -14,6 +14,8 @@ type Job = {
   next_run_at: string;
   idempotency_key: string;
   last_error: string | null;
+  payload?: Record<string, unknown> | null;
+  step_checkpoint?: Record<string, unknown> | null;
   updated_at: string;
 };
 
@@ -23,6 +25,7 @@ export default function AdminOrchestrationPage() {
   const [stateFilter, setStateFilter] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState('');
+  const [openJob, setOpenJob] = useState<Job | null>(null);
 
   const load = useCallback(async () => {
     setBusy('load');
@@ -55,6 +58,23 @@ export default function AdminOrchestrationPage() {
       return;
     }
     setMsg(`Processed ${(json as { processed?: number }).processed ?? 0} job(s)`);
+    await load();
+  }
+
+  async function retryJob(job: Job) {
+    if (!window.confirm(`Retry job ${job.id.slice(0, 8)}? Failed and dead-letter jobs are requeued, then the batch runs.`)) return;
+    setBusy(`retry-${job.id}`);
+    setMsg('');
+    const res = await adminFetch('process-orchestration-batch', { jobId: job.id, limit: 10 });
+    const json = await res.json().catch(() => ({}));
+    setBusy('');
+    if (!res.ok) {
+      setMsg((json as { error?: string }).error || 'Retry failed');
+      await load();
+      return;
+    }
+    setMsg(`Retried ${job.id.slice(0, 8)} · processed ${(json as { processed?: number }).processed ?? 0} job(s)`);
+    setOpenJob(null);
     await load();
   }
 
@@ -122,7 +142,9 @@ export default function AdminOrchestrationPage() {
             {jobs.map((j) => (
               <tr key={j.id} className="border-t border-border align-top">
                 <td className="px-3 py-2 font-mono whitespace-nowrap">
-                  {new Date(j.updated_at).toLocaleString()}
+                  <button type="button" className="underline" onClick={() => setOpenJob(j)}>
+                    {new Date(j.updated_at).toLocaleString()}
+                  </button>
                 </td>
                 <td className="px-3 py-2 font-mono">{j.job_type}</td>
                 <td className="px-3 py-2">{j.state}</td>
@@ -147,6 +169,28 @@ export default function AdminOrchestrationPage() {
           </tbody>
         </table>
       </div>
+      {openJob ? (
+        <div className="rounded-xl border border-border p-4 space-y-2 text-sm">
+          <div className="flex justify-between gap-2">
+            <h2 className="font-semibold">Job {openJob.id}</h2>
+            <button type="button" className="underline" onClick={() => setOpenJob(null)}>Close</button>
+          </div>
+          <p>{openJob.job_type} · {openJob.state} · attempts {openJob.attempts}/{openJob.max_attempts}</p>
+          <p className="text-xs text-muted-foreground">Next run {openJob.next_run_at}</p>
+          {openJob.last_error ? <p className="text-red-400">{openJob.last_error}</p> : null}
+          <pre className="text-[11px] overflow-auto rounded bg-muted/20 p-2">{JSON.stringify({ payload: openJob.payload || {}, checkpoint: openJob.step_checkpoint || {} }, null, 2)}</pre>
+          {(openJob.state === 'failed' || openJob.state === 'dead_letter') ? (
+            <button
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={() => void retryJob(openJob)}
+              className="rounded bg-signal text-black px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
+            >
+              Retry this job
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

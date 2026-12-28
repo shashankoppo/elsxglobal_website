@@ -187,7 +187,9 @@ function mapDbRowToApprovalRequest(row: Record<string, any>): ApprovalRequest {
     status:
       row.status === 'pending'
         ? 'pending_staff_approval'
-        : (row.status as ApprovalRequest['status']),
+        : row.status === 'timed_out' || row.status === 'cancelled'
+          ? 'expired'
+          : (row.status as ApprovalRequest['status']),
     diff: row.diff_preview as DiffPreview,
     requestedAt: row.created_at,
     approver1Id: row.approver1_id ?? undefined,
@@ -543,6 +545,27 @@ export async function getPendingApprovals(tenantId?: string): Promise<ApprovalRe
   const requests = Array.from(pendingApprovals.values()).filter(
     (req) => req.status === 'pending_staff_approval'
   );
+  return tenantId ? requests.filter((req) => req.intent.actor.tenantId === tenantId) : requests;
+}
+
+export async function getApprovalHistory(tenantId?: string): Promise<ApprovalRequest[]> {
+  const db = await getGatewayDb();
+  if (db) {
+    try {
+      let query = db
+        .from('action_gateway_pending_approvals')
+        .select('*')
+        .in('status', ['approved', 'rejected', 'timed_out', 'cancelled'])
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (tenantId) query = query.eq('tenant_id', tenantId);
+      const { data, error } = await query;
+      if (!error && data) return data.map(mapDbRowToApprovalRequest);
+    } catch {
+      /* memory fallback below */
+    }
+  }
+  const requests = Array.from(pendingApprovals.values()).filter((req) => req.status !== 'pending_staff_approval');
   return tenantId ? requests.filter((req) => req.intent.actor.tenantId === tenantId) : requests;
 }
 

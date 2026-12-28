@@ -106,11 +106,12 @@ export function InvoicesTab({ invoices, statusColors, showToast, onRefresh }: { 
 }
 
 // ─── LEADS ───────────────────────────────────────────────────
-export function LeadsTab({ leads, onRefresh, statusColors }: { leads: Record<string, unknown>[]; onRefresh: () => void; statusColors: Record<string, string> }) {
+export function LeadsTab({ leads, onRefresh, statusColors, loadError }: { leads: Record<string, unknown>[]; onRefresh: () => void; statusColors: Record<string, string>; loadError?: string }) {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
+  const [openLead, setOpenLead] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
@@ -157,6 +158,12 @@ export function LeadsTab({ leads, onRefresh, statusColors }: { leads: Record<str
           <option value="converted">converted</option>
         </select>
       </div>
+      {loadError ? (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
+          <span>{loadError}</span>
+          <button type="button" className="underline" onClick={onRefresh}>Retry</button>
+        </div>
+      ) : null}
       {msg && <p className="text-[13px] text-muted-foreground">{msg}</p>}
       <div className="grid grid-cols-4 gap-3">
         {[{ label: 'Total Leads', value: leads.length, icon: Users, color: '#00ffcc' }, { label: 'New', value: leads.filter((l) => (l.status as string) === 'new' || !(l.status as string)).length, icon: TrendingUp, color: '#10b981' }, { label: 'Contacted', value: leads.filter((l) => (l.status as string) === 'contacted').length, icon: Check, color: '#0ea5e9' }, { label: 'Qualified', value: leads.filter((l) => (l.status as string) === 'qualified').length, icon: DollarSign, color: '#f59e0b' }].map((stat) => (
@@ -166,7 +173,7 @@ export function LeadsTab({ leads, onRefresh, statusColors }: { leads: Record<str
           </div>
         ))}
       </div>
-      {visible.length === 0 ? (
+      {loadError ? null : visible.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><DbIcon className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No leads match this filter.</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">
@@ -177,7 +184,9 @@ export function LeadsTab({ leads, onRefresh, statusColors }: { leads: Record<str
             <tbody className="text-[12px]">
               {visible.map((lead) => (
                 <tr key={lead.id as string} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
-                  <td className="px-4 py-2.5 font-medium text-foreground">{(lead.full_name as string) || '—'}</td>
+                  <td className="px-4 py-2.5 font-medium text-foreground">
+                    <button type="button" className="underline" onClick={() => setOpenLead(lead)}>{(lead.full_name as string) || 'Open lead'}</button>
+                  </td>
                   <td className="px-4 py-2.5 text-muted-foreground">{(lead.work_email as string) || '—'}</td>
                   <td className="px-4 py-2.5"><span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-primary/10 text-primary">{(lead.intent as string) || '—'}</span></td>
                   <td className="px-4 py-2.5 text-muted-foreground">{(lead.company as string) || '—'}</td>
@@ -203,6 +212,20 @@ export function LeadsTab({ leads, onRefresh, statusColors }: { leads: Record<str
           </table></div>
         </div>
       )}
+      {openLead ? (
+        <div className="rounded-lg border border-border p-4 space-y-2 text-[13px]">
+          <div className="flex justify-between gap-2">
+            <h2 className="font-semibold">{String(openLead.full_name || 'Lead')}</h2>
+            <button type="button" className="underline" onClick={() => setOpenLead(null)}>Close</button>
+          </div>
+          <p>{String(openLead.work_email || 'No email')} · {String(openLead.company || 'No company')}</p>
+          <p className="text-muted-foreground">{String(openLead.intent || 'No intent')} · {String(openLead.status || 'new')}</p>
+          {openLead.message ? <p>{String(openLead.message)}</p> : null}
+          <a className="text-primary underline" href={`/admin/quotes/?leadId=${encodeURIComponent(String(openLead.id))}`}>
+            Create quote for this lead
+          </a>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -216,6 +239,7 @@ export function PaymentsTab() {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [loadError, setLoadError] = useState('');
+  const [actionMsg, setActionMsg] = useState('');
 
   const fetchTransactions = async () => {
     setLoading(true);
@@ -241,15 +265,23 @@ export function PaymentsTab() {
   }, []);
 
   const handleAction = async (tx: any, action: 'approve' | 'reject') => {
+    const label = action === 'approve'
+      ? 'Approve this payment? This claims and fulfills the linked order.'
+      : 'Reject this payment? The order stays unpaid.';
+    if (!window.confirm(label)) return;
     setProcessingId(tx.id);
     const res = await adminFetch('update-transaction', {
       transactionId: tx.id,
       status: action === 'approve' ? 'approved' : 'failed',
       manualOnly: true,
     });
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const json = await res.json().catch(() => ({}));
       setLoadError((json as { error?: string }).error || 'Transaction update failed');
+      setActionMsg('');
+    } else {
+      setLoadError('');
+      setActionMsg(action === 'approve' ? 'Payment approved. The linked order was claimed for fulfillment.' : 'Payment rejected.');
     }
     await fetchTransactions();
     setProcessingId(null);
@@ -284,6 +316,7 @@ export function PaymentsTab() {
         </select>
       </div>
       {loadError && <p className="text-[13px] text-red-400">{loadError}</p>}
+      {actionMsg && <p className="text-[13px] text-emerald-400">{actionMsg}</p>}
       {visible.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Wallet className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No transactions match this filter.</p></div>
       ) : (

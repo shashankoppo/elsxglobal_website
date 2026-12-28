@@ -17,25 +17,27 @@ export default function AdminConnectorsPage() {
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      try {
-        const res = await fetch('/api/platform/connectors?health=1');
-        const json = await res.json();
-        if (!res.ok) {
-          setErr(json?.error?.message || json?.error || 'Failed to load connector matrix');
-          setRows([]);
-        } else {
-          setRows(json.data?.connectors || json.connectors || []);
-          setErr('');
-        }
-      } catch {
-        setErr('Failed to load connector matrix');
-      } finally {
-        setLoading(false);
+  async function load() {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/platform/connectors?health=1');
+      const json = await res.json();
+      if (!res.ok) {
+        setErr(json?.error?.message || json?.error || 'Failed to load connector matrix');
+        setRows([]);
+      } else {
+        setRows(json.data?.connectors || json.connectors || []);
+        setErr('');
       }
-    })();
+    } catch {
+      setErr('Failed to load connector matrix');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
   }, []);
 
   return (
@@ -47,12 +49,21 @@ export default function AdminConnectorsPage() {
             Live STATUS from the registry. Later/partner slots are not product claims.
           </p>
         </div>
-        <Link
-          href="/admin/billing/?tab=resellers"
-          className="text-xs text-signal border border-hairline rounded px-3 py-1.5 hover:bg-ink-surface"
-        >
-          Open resellers in Billing →
-        </Link>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="text-xs border border-hairline rounded px-3 py-1.5 hover:bg-ink-surface"
+          >
+            Refresh health
+          </button>
+          <Link
+            href="/admin/billing/?tab=resellers"
+            className="text-xs text-signal border border-hairline rounded px-3 py-1.5 hover:bg-ink-surface"
+          >
+            Open resellers in Billing →
+          </Link>
+        </div>
       </div>
 
       {loading && <p className="text-sm text-text-muted-v4">Loading health…</p>}

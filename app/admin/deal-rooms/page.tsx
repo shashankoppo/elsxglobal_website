@@ -132,6 +132,14 @@ export default function AdminDealRoomsPage() {
             <p className="font-mono text-xs">
               {String(r.title)} · {String(r.kind)} · {String(r.status)}
               {r.oss_provider ? ` · oss=${String(r.oss_provider)}` : ''}
+              {r.owner_user_id ? (
+                <>
+                  {' · '}
+                  <a className="underline" href={`/admin/users/?user=${encodeURIComponent(String(r.owner_user_id))}`}>
+                    owner {String(r.owner_user_id).slice(0, 8)}
+                  </a>
+                </>
+              ) : null}
             </p>
             <div className="flex flex-wrap gap-2">
               {['negotiating', 'accepted', 'closed', 'archived'].map((s) => (

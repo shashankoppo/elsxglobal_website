@@ -161,6 +161,10 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const [invoices, setInvoices] = useState<Record<string, unknown>[]>([]);
   const [users, setUsers] = useState<Record<string, unknown>[]>([]);
   const [leads, setLeads] = useState<Record<string, unknown>[]>([]);
+  const [ordersError, setOrdersError] = useState('');
+  const [leadsError, setLeadsError] = useState('');
+  const [addonsError, setAddonsError] = useState('');
+  const [usersError, setUsersError] = useState('');
   const [pendingApprovals, setPendingApprovals] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -250,12 +254,23 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   const fetchStats = useCallback(async () => {
     const res = await adminFetch('stats');
-    if (res.ok) setStats(await res.json());
+    if (res.ok) {
+      setStats(await res.json());
+      return;
+    }
+    showToast('error', 'Could not load overview stats');
   }, []);
 
   const fetchOrders = useCallback(async () => {
     const res = await adminFetch('get-orders', { q: debouncedSearch, status: statusFilter });
-    if (res.ok) { const d = await res.json(); setOrders(d.data || []); }
+    const d = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setOrders((d as { data?: Record<string, unknown>[] }).data || []);
+      setOrdersError('');
+      return;
+    }
+    setOrdersError((d as { error?: string }).error || 'Could not load orders');
+    showToast('error', (d as { error?: string }).error || 'Could not load orders');
   }, [debouncedSearch, statusFilter]);
 
   const fetchPlans = useCallback(async () => {
@@ -271,18 +286,22 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   const fetchAddons = useCallback(async () => {
     const res = await adminFetch('list-addons', {});
+    const d = await res.json().catch(() => ({}));
     if (res.ok) {
-      const d = await res.json();
-      setAddons(d.data || []);
+      setAddons((d as { data?: Record<string, unknown>[] }).data || []);
+      setAddonsError('');
       return;
     }
     setAddons([]);
+    setAddonsError((d as { error?: string }).error || 'Could not load add-ons');
+    showToast('error', (d as { error?: string }).error || 'Could not load add-ons');
   }, []);
 
   const fetchTickets = useCallback(async () => {
     const res = await adminFetch('get-tickets', { q: debouncedSearch, status: statusFilter });
     const d = await res.json().catch(() => ({}));
     if (res.ok) { setTickets((d as { data?: Record<string, unknown>[] }).data || []); return; }
+    setTickets([]);
     showToast('error', (d as { error?: string }).error || 'Could not load tickets');
   }, [debouncedSearch, statusFilter]);
 
@@ -290,12 +309,20 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     const res = await adminFetch('get-invoices', { q: debouncedSearch, status: statusFilter });
     const d = await res.json().catch(() => ({}));
     if (res.ok) { setInvoices((d as { data?: Record<string, unknown>[] }).data || []); return; }
+    setInvoices([]);
     showToast('error', (d as { error?: string }).error || 'Could not load invoices');
   }, [debouncedSearch, statusFilter]);
 
   const fetchLeads = useCallback(async () => {
     const res = await adminFetch('get-leads');
-    if (res.ok) { const d = await res.json(); setLeads(d.data || []); }
+    const d = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setLeads((d as { data?: Record<string, unknown>[] }).data || []);
+      setLeadsError('');
+      return;
+    }
+    setLeadsError((d as { error?: string }).error || 'Could not load leads');
+    showToast('error', (d as { error?: string }).error || 'Could not load leads');
   }, []);
 
   const fetchUsers = useCallback(async () => {
@@ -303,24 +330,25 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setUsers(((data as { users?: Record<string, unknown>[] }).users) || []);
+      setUsersError('');
       return;
     }
-    // Keep prior list on transient failure; empty only when we never loaded.
-    console.warn('[admin] list-users failed', res.status, (data as { error?: string }).error);
+    setUsersError((data as { error?: string }).error || 'Could not load users');
+    showToast('error', (data as { error?: string }).error || 'Could not load users');
   }, [debouncedSearch, statusFilter]);
 
   const fetchPendingApprovals = useCallback(async () => {
     try {
       const res = await fetch('/api/action-gateway/approvals', { credentials: 'include' });
       if (!res.ok) {
-        setPendingApprovals(0);
+        showToast('error', 'Approval badge could not be loaded');
         return;
       }
       const data = await res.json();
       const rows = Array.isArray(data.approvals) ? data.approvals : [];
       setPendingApprovals(rows.filter((r: { status?: string }) => r.status === 'pending_staff_approval' || r.status === 'pending').length);
     } catch {
-      setPendingApprovals(0);
+      showToast('error', 'Approval badge could not be loaded');
     }
   }, []);
 
@@ -433,11 +461,13 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
       );
       fetchOrders();
       fetchStats();
-    } else {
-      const d = await res.json().catch(() => ({}));
-      showToast('error', d.error || 'Failed');
+      setActionLoading(null);
+      return true;
     }
+    const d = await res.json().catch(() => ({}));
+    showToast('error', d.error || 'Failed');
     setActionLoading(null);
+    return false;
   };
 
   const refundOrder = async (orderId: string, reason: string, markOnly?: boolean): Promise<boolean> => {
@@ -562,6 +592,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   const contextValue = {
     admin, loading, stats, orders, plans, addons, tickets, invoices, users, leads,
+    ordersError, leadsError, addonsError, usersError,
     searchQuery, setSearchQuery, statusFilter, setStatusFilter, actionLoading, toast,
     refreshing, globalSearch, setGlobalSearch, showToast, fetchStats, fetchOrders,
     fetchPlans, fetchAddons, fetchTickets, fetchInvoices, fetchLeads, fetchUsers,

@@ -170,6 +170,7 @@ export default function AdminAnalyticsPage() {
                 <ConsoleBtn
                   type="button"
                   onClick={async () => {
+                    if (!window.confirm('Delete this analytics site? Collected events for the site stop resolving.')) return;
                     const res = await fetch(`/api/v1/analytics/sites?id=${encodeURIComponent(selected)}`, { method: 'DELETE' });
                     const json = await res.json().catch(() => ({}));
                     setMsg(res.ok ? 'Site deleted.' : json.error?.message || json.error || 'Delete failed');

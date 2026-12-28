@@ -30,11 +30,12 @@ export type RegistrarReadiness = {
 
 export type RegistrarRecord = {
   provider: string;
-  status: 'registered' | 'failed' | 'pending' | 'renew_failed' | 'staff';
+  status: 'registered' | 'failed' | 'pending' | 'renew_failed' | 'staff' | 'transfer_pending';
   code?: string;
   expires?: string;
   nameservers?: string[];
   privacy?: boolean;
+  locked?: boolean;
   message?: string;
   checked_at: string;
   environment?: 'sandbox' | 'live';
@@ -148,6 +149,7 @@ export function registrarSummary(row: Record<string, unknown> | null | undefined
     expires: text(registrar.expires) || undefined,
     nameservers: Array.isArray(registrar.nameservers) ? registrar.nameservers.map((item) => text(item)).filter(Boolean) : undefined,
     privacy: typeof registrar.privacy === 'boolean' ? registrar.privacy : undefined,
+    locked: typeof registrar.locked === 'boolean' ? registrar.locked : undefined,
     message: text(registrar.message) || undefined,
     checked_at: text(registrar.checked_at) || new Date().toISOString(),
     environment: registrar.environment === 'sandbox' ? 'sandbox' : registrar.environment === 'live' ? 'live' : undefined,
@@ -263,6 +265,7 @@ export async function registerPaidDomain(
       expires: already.expires,
       nameservers: already.nameservers,
       privacy: already.privacy,
+      locked: already.locked,
       message: 'Domain is already in the NameSilo account.',
       checked_at: new Date().toISOString(),
       environment: client.environment,
@@ -286,6 +289,7 @@ export async function registerPaidDomain(
         expires: reconciled.expires,
         nameservers: reconciled.nameservers,
         privacy: reconciled.privacy,
+        locked: reconciled.locked,
         message: 'Registration confirmed after NameSilo returned a pending result.',
         checked_at: new Date().toISOString(),
         environment: client.environment,
@@ -325,6 +329,7 @@ export async function registerPaidDomain(
     expires: info?.expires,
     nameservers: info?.nameservers,
     privacy: info?.privacy ?? true,
+    locked: info?.locked,
     message: note,
     checked_at: new Date().toISOString(),
     environment: client.environment,
@@ -365,6 +370,7 @@ export async function renewPaidDomain(admin: AdminLike, serviceId: string): Prom
     expires: after.data?.expires || before.data?.expires,
     nameservers: after.data?.nameservers || before.data?.nameservers,
     privacy: after.data?.privacy,
+    locked: after.data?.locked ?? before.data?.locked,
     message: 'Renewed at NameSilo.',
     checked_at: new Date().toISOString(),
     environment: client.environment,
@@ -393,6 +399,7 @@ export async function syncDomainService(admin: AdminLike, serviceId: string): Pr
     expires: info.data.expires,
     nameservers: info.data.nameservers,
     privacy: info.data.privacy,
+    locked: info.data.locked,
     message: 'Synced from NameSilo.',
     checked_at: new Date().toISOString(),
     environment: client.environment,

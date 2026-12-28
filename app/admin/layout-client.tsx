@@ -33,7 +33,7 @@ export type Tab =
   | 'cloud' | 'approval-queue' | 'actions' | 'terminal' | 'activity' | 'ai-governance' | 'security'
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
   | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'quotes' | 'marketplace' | 'opensource' | 'deal-rooms' | 'apps' | 'referrals' | 'retainers' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
-  | 'hosting-power' | 'orchestration' | 'usage' | 'cdn' | 'waf' | 'onion'
+  | 'hosting-power' | 'domains' | 'orchestration' | 'usage' | 'cdn' | 'waf' | 'onion'
     | 'staff' | 'macros' | 'credit-notes' | 'brand' | 'sync' | 'licenses' | 'vdr' | 'access' | 'onboarding' | 'notifications'
     | 'models' | 'allocations' | 'automation' | 'ops' | 'settings-access';
 
@@ -62,6 +62,7 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   orders: CreditCard,
   services: Server,
   'hosting-power': Zap,
+  domains: Globe,
   'approval-queue': ShieldCheck,
   actions: ShieldCheck,
   orchestration: Server,

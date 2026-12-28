@@ -20,6 +20,7 @@ import {
   customerOwnsService,
 } from '@/lib/portal/customerServices';
 import { resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
+import { domainLifecycle, domainLifecycleLabel } from '@/lib/domains/lifecycle';
 
 export const dynamic = 'force-dynamic';
 
@@ -197,6 +198,11 @@ async function assembleServiceDetail(
         expires: asText(row.expires) || null,
         message: asText(row.message) || null,
         nameservers: Array.isArray(row.nameservers) ? row.nameservers.map((item) => asText(item)).filter(Boolean) : [],
+        locked: typeof row.locked === 'boolean' ? row.locked : null,
+        lifecycle: (() => {
+          const state = domainLifecycle({ registrarStatus: asText(row.status), expires: asText(row.expires) });
+          return { state, label: domainLifecycleLabel(state) };
+        })(),
       };
     })(),
     console: {

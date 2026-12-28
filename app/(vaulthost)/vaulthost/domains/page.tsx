@@ -173,7 +173,7 @@ export default function VaultDomainsPage() {
                 <p className="text-text-secondary-v4">
                   Privacy is included only when the registrar that fulfills the TLD supports it.
                   The SKU lists that condition. This page does not promise free privacy on every
-                  extension, and it does not run a public WHOIS query tool.
+                  extension. Public registry RDAP is on the WHOIS notes URL and does not return registrant contacts.
                 </p>
               </PanelCard>
             </ScrollReveal>
@@ -313,7 +313,7 @@ export default function VaultDomainsPage() {
                   <li>Pay in INR. {CATALOG_TAX_CARD_NOTE}. Domain SKUs are annual, not monthly compute.</li>
                   <li>Wait while the service stays pending provisioning. Do not expect a live WHOIS row on this page.</li>
                   <li>If you also want zone hosting, buy the DNS plan and follow the desk steps above.</li>
-                  <li>For transfer, unlock and EPP handling is a staff request, not an automated portal pipeline.</li>
+                  <li>For transfer, sign in on the transfer page and submit the authorization code. Staff review it before NameSilo is charged.</li>
                 </ol>
                 <p className="mt-6 text-sm text-text-muted-v4">
                   Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary}
@@ -351,8 +351,8 @@ export default function VaultDomainsPage() {
                   <li>No bundled free SSL, auto-renew guarantee, registry lock, or bulk console for thousands of names.</li>
                   <li>No anycast, BGP DNS, millisecond propagation, or world-fastest DNS claim.</li>
                   <li>No BGP Anycast DNS-01 certificate issuance on this domains plane.</li>
-                  <li>No automated transfer portal, free extra year, or published 5–7 day transfer timer.</li>
-                  <li>No public WHOIS lookup, bulk WHOIS, or privacy detection tool on the WHOIS URL.</li>
+                  <li>No unattended transfer submit, free extra year, or published 5–7 day transfer timer.</li>
+                  <li>The WHOIS URL can read public registry RDAP. It does not publish registrant contact data, bulk WHOIS, or privacy detection.</li>
                   <li>GeoDNS, weighted routing, automatic failover, DNSSEC one-click, and vanity nameservers are not sold as live features here.</li>
                   <li>INR billing stays on registry list prices. {CATALOG_TAX_NOTE} Domain data handling stays on this operator plane.</li>
                 </ul>

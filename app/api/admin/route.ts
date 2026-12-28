@@ -7826,6 +7826,93 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, message: result.message });
     }
 
+    if (action === 'list-domain-services') {
+      const { isDomainService, registrarSummary } = await import('@/lib/domains/registrarDesk');
+      const { domainLifecycle, domainLifecycleLabel } = await import('@/lib/domains/lifecycle');
+      const { pgListTable } = await import('@/lib/db/pgFallback');
+      let rows: Record<string, unknown>[] = [];
+      const listed = await supabaseAdmin
+        .from('hosting_services')
+        .select('id, user_id, domain, hostname, plan_id, plan_name, tier, status, setup_status, specs_json, expires_at, created_at')
+        .order('created_at', { ascending: false })
+        .limit(400);
+      if (listed.error) {
+        try {
+          rows = ((await pgListTable('hosting_services', 'created_at', false)) || []) as Record<string, unknown>[];
+        } catch {
+          return NextResponse.json({ error: 'Domain services could not be loaded.' }, { status: 503 });
+        }
+      } else {
+        rows = (listed.data || []) as Record<string, unknown>[];
+      }
+      const services = rows.filter((row) => isDomainService(row)).map((row) => {
+        const registrar = registrarSummary(row);
+        const lifecycle = domainLifecycle({ registrarStatus: registrar?.status, expires: registrar?.expires });
+        return {
+          id: row.id,
+          user_id: row.user_id,
+          domain: row.domain || row.hostname || null,
+          plan_name: row.plan_name || null,
+          status: row.status || null,
+          setup_status: row.setup_status || null,
+          expires_at: row.expires_at || null,
+          created_at: row.created_at || null,
+          registrar,
+          lifecycle,
+          lifecycleLabel: domainLifecycleLabel(lifecycle),
+        };
+      });
+      return NextResponse.json({ ok: true, services });
+    }
+
+    if (action === 'list-domain-operations') {
+      const { publicDomainOperation } = await import('@/lib/domains/domainControl');
+      const { pgListTable } = await import('@/lib/db/pgFallback');
+      const listed = await supabaseAdmin
+        .from('domain_operations')
+        .select('id, service_id, user_id, domain, operation, status, response_code, response_detail, actor, created_at, completed_at')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      let rows: Record<string, unknown>[] = [];
+      if (listed.error) {
+        try {
+          rows = ((await pgListTable('domain_operations', 'created_at', false)) || []) as Record<string, unknown>[];
+        } catch {
+          return NextResponse.json({ error: 'Domain operations could not be loaded.' }, { status: 503 });
+        }
+      } else {
+        rows = (listed.data || []) as Record<string, unknown>[];
+      }
+      return NextResponse.json({ ok: true, operations: rows.slice(0, 100).map((row) => publicDomainOperation(row)) });
+    }
+
+    if (action === 'domain-control') {
+      const serviceId = String(payload.serviceId || '').trim();
+      const domainAction = String(payload.domainAction || '').trim();
+      if (!serviceId || !domainAction) return NextResponse.json({ error: 'serviceId and domainAction are required' }, { status: 400 });
+      const { runDomainControl } = await import('@/lib/domains/domainControl');
+      const result = await runDomainControl({
+        serviceId,
+        action: domainAction as 'sync' | 'lock' | 'unlock' | 'nameservers' | 'email-auth-code',
+        nameservers: Array.isArray(payload.nameservers) ? payload.nameservers.map(String) : [],
+        actor: 'staff',
+        admin: supabaseAdmin,
+      });
+      await logActivity('domain-control', `${domainAction} ${serviceId}: ${result.message}`, { serviceId, ok: result.ok });
+      if (!result.ok) return NextResponse.json({ error: result.message }, { status: 409 });
+      return NextResponse.json({ ok: true, message: result.message, registrar: result.registrar || null });
+    }
+
+    if (action === 'execute-domain-transfer') {
+      const operationId = String(payload.operationId || '').trim();
+      if (!operationId) return NextResponse.json({ error: 'operationId is required' }, { status: 400 });
+      const { executeDomainTransfer } = await import('@/lib/domains/domainControl');
+      const result = await executeDomainTransfer({ operationId, admin: supabaseAdmin });
+      await logActivity('execute-domain-transfer', `${operationId}: ${result.message}`, { operationId, ok: result.ok });
+      if (!result.ok) return NextResponse.json({ error: result.message }, { status: 409 });
+      return NextResponse.json({ ok: true, message: result.message });
+    }
+
     if (action === 'sync-domain') {
       const serviceId = String(payload.serviceId || payload.service_id || '').trim();
       if (!serviceId) return NextResponse.json({ error: 'serviceId is required' }, { status: 400 });

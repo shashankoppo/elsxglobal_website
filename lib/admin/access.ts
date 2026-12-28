@@ -78,6 +78,7 @@ export const NAV_PERMISSION: Record<string, AdminPermission> = {
   orders: 'admin.orders.read',
   services: 'admin.read',
   'hosting-power': 'admin.read',
+  domains: 'admin.provision',
   'approval-queue': 'admin.approvals',
   actions: 'admin.approvals',
   orchestration: 'admin.read',

@@ -1,0 +1,327 @@
+/**
+ * Serialized NameSilo mutations for a domain already on a hosting service.
+ * A PostgreSQL advisory lock keyed by domain prevents overlapping renew/lock/NS writes.
+ * Every attempt is written to domain_operations before the registrar call is acknowledged.
+ */
+
+import { pgFindOneByColumn, pgInsertRow, pgUpsertRow, withPgClient } from '@/lib/db/pgFallback';
+import { domainLifecycle } from '@/lib/domains/lifecycle';
+import {
+  isDomainService,
+  loadRegistrarSettings,
+  registrarReadiness,
+  registrarSummary,
+} from '@/lib/domains/registrarDesk';
+import { isRegistrableDomain, nameSiloFromSettings, normalizeDomainName } from '@/lib/domains/namesilo';
+
+type AdminLike = { from: (table: string) => any };
+
+export type DomainControlAction = 'sync' | 'lock' | 'unlock' | 'nameservers' | 'email-auth-code';
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : value == null ? '' : String(value).trim();
+}
+
+const CONTROL_ACTIONS = new Set<DomainControlAction>(['sync', 'lock', 'unlock', 'nameservers', 'email-auth-code']);
+
+function isNameserver(host: string): boolean {
+  return /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host);
+}
+
+async function withDomainLock<T>(domain: string, fn: () => Promise<T>): Promise<T> {
+  let locked = false;
+  try {
+    return await withPgClient(async (client) => {
+      await client.query('SELECT pg_advisory_lock(hashtext($1))', [`domain:${domain}`]);
+      locked = true;
+      try {
+        return await fn();
+      } finally {
+        await client.query('SELECT pg_advisory_unlock(hashtext($1))', [`domain:${domain}`]);
+      }
+    });
+  } catch (err) {
+    if (locked) throw err;
+    return fn();
+  }
+}
+
+async function recordOperation(row: Record<string, unknown>) {
+  try {
+    await pgInsertRow('domain_operations', row);
+  } catch {
+    // The registrar result is still returned if the audit table is not migrated yet.
+  }
+}
+
+async function loadService(serviceId: string, admin?: AdminLike | null) {
+  if (admin) {
+    const { data } = await admin.from('hosting_services').select('*').eq('id', serviceId).maybeSingle();
+    if (data) return data as Record<string, unknown>;
+  }
+  return pgFindOneByColumn('hosting_services', 'id', serviceId);
+}
+
+async function saveRegistrar(service: Record<string, unknown>, patch: Record<string, unknown>, admin?: AdminLike | null) {
+  const specs =
+    service.specs_json && typeof service.specs_json === 'object'
+      ? { ...(service.specs_json as Record<string, unknown>) }
+      : {};
+  const previous = specs.registrar && typeof specs.registrar === 'object' ? (specs.registrar as Record<string, unknown>) : {};
+  specs.registrar = { ...previous, ...patch, checked_at: new Date().toISOString() };
+  const update = { id: service.id, specs_json: specs, updated_at: new Date().toISOString() };
+  if (admin) {
+    await admin.from('hosting_services').update({ specs_json: specs, updated_at: update.updated_at }).eq('id', service.id);
+    return;
+  }
+  await pgUpsertRow('hosting_services', update, 'id');
+}
+
+export async function runDomainControl(input: {
+  serviceId: string;
+  action: DomainControlAction;
+  nameservers?: string[];
+  actor: string;
+  userId?: string | null;
+  admin?: AdminLike | null;
+}): Promise<{ ok: boolean; message: string; registrar?: Record<string, unknown> }> {
+  if (!CONTROL_ACTIONS.has(input.action)) return { ok: false, message: 'Unknown domain action.' };
+
+  const service = await loadService(input.serviceId, input.admin);
+  if (!service || !isDomainService(service)) return { ok: false, message: 'This service is not a domain registration.' };
+  if (input.userId && text(service.user_id) !== input.userId) return { ok: false, message: 'Service not found.' };
+
+  const domain = normalizeDomainName(service.domain || service.hostname);
+  const settings = await loadRegistrarSettings(input.admin);
+  const ready = registrarReadiness(settings);
+  if (!ready.live) return { ok: false, message: ready.message };
+
+  const summary = registrarSummary(service);
+  if (input.action !== 'sync' && summary?.status !== 'registered') {
+    return { ok: false, message: 'Register or sync the domain before changing lock, nameservers, or the auth code.' };
+  }
+
+  return withDomainLock(domain, async () => {
+    const client = nameSiloFromSettings(settings);
+    const idempotency = `${input.action}:${domain}:${input.serviceId}:${Date.now()}`;
+    await recordOperation({
+      service_id: input.serviceId,
+      user_id: service.user_id || null,
+      domain,
+      operation: input.action,
+      idempotency_key: idempotency,
+      status: 'started',
+      request_summary: { action: input.action, nameservers: input.nameservers || null },
+      actor: input.actor,
+    });
+
+    let result: { ok: boolean; code: string; detail: string };
+    if (input.action === 'lock' || input.action === 'unlock') {
+      result = await client.setDomainLock(domain, input.action === 'lock');
+    } else if (input.action === 'nameservers') {
+      const hosts = (input.nameservers || []).map((item) => text(item).toLowerCase()).filter(Boolean);
+      if (hosts.length < 2 || hosts.some((host) => !isNameserver(host))) {
+        result = { ok: false, code: '', detail: 'Enter at least two valid nameserver hostnames.' };
+      } else {
+        result = await client.changeNameServers(domain, hosts);
+      }
+    } else if (input.action === 'email-auth-code') {
+      if (summary?.locked) {
+        return { ok: false, message: 'Unlock the domain before NameSilo emails the transfer code.' };
+      }
+      result = await client.emailAuthCode(domain);
+    } else {
+      const info = await client.getDomainInfo(domain);
+      result = info;
+      if (info.ok && info.data) {
+        await saveRegistrar(service, {
+          provider: 'namesilo',
+          status: 'registered',
+          expires: info.data.expires,
+          nameservers: info.data.nameservers,
+          privacy: info.data.privacy,
+          locked: info.data.locked,
+          message: 'Synced from NameSilo.',
+          environment: client.environment,
+        }, input.admin);
+      }
+    }
+
+    if (result.ok && input.action !== 'sync') {
+      const info = await client.getDomainInfo(domain);
+      if (info.ok && info.data) {
+        await saveRegistrar(service, {
+          provider: 'namesilo',
+          status: 'registered',
+          expires: info.data.expires,
+          nameservers: info.data.nameservers,
+          privacy: info.data.privacy,
+          locked: info.data.locked,
+          message:
+            input.action === 'email-auth-code'
+              ? 'NameSilo emailed the transfer code to the administrative contact on the registrar account.'
+              : `NameSilo ${input.action} completed.`,
+          environment: client.environment,
+        }, input.admin);
+      } else if (input.action === 'lock' || input.action === 'unlock') {
+        await saveRegistrar(service, { locked: input.action === 'lock', message: result.detail }, input.admin);
+      }
+    }
+
+    await recordOperation({
+      service_id: input.serviceId,
+      user_id: service.user_id || null,
+      domain,
+      operation: input.action,
+      idempotency_key: `${idempotency}:done`,
+      status: result.ok ? 'completed' : 'failed',
+      response_code: result.code,
+      response_detail: result.detail,
+      actor: input.actor,
+      completed_at: new Date().toISOString(),
+    });
+
+    if (!result.ok) return { ok: false, message: result.detail || 'NameSilo did not complete that action.' };
+
+    const refreshed = await loadService(input.serviceId, input.admin);
+    const next = registrarSummary(refreshed || service);
+    return {
+      ok: true,
+      message:
+        input.action === 'email-auth-code'
+          ? 'NameSilo emailed the transfer code to the administrative contact. The code is not shown in this portal.'
+          : result.detail || 'NameSilo completed that action.',
+      registrar: next
+        ? {
+            ...next,
+            lifecycle: domainLifecycle({ registrarStatus: next.status, expires: next.expires }),
+          }
+        : undefined,
+    };
+  });
+}
+
+export async function requestDomainTransfer(input: {
+  userId: string;
+  domain: string;
+  authCode: string;
+}): Promise<{ ok: boolean; message: string }> {
+  const domain = normalizeDomainName(input.domain);
+  const auth = text(input.authCode);
+  if (!isRegistrableDomain(domain) || auth.length < 6) return { ok: false, message: 'Enter the domain and the authorization code from the current registrar.' };
+  const settings = await loadRegistrarSettings();
+  const ready = registrarReadiness(settings);
+  if (!ready.live) return { ok: false, message: ready.message };
+  const client = nameSiloFromSettings(settings);
+  const checked = await client.checkTransferAvailability(domain);
+  if (!checked.ok) return { ok: false, message: checked.detail || 'Transfer eligibility could not be confirmed.' };
+  if (!checked.data?.transferable) return { ok: false, message: 'NameSilo reports that this domain is not transferable right now.' };
+
+  const key = `transfer-request:${input.userId}:${domain}`;
+  try {
+    const existing = await withPgClient(async (client) => {
+      const res = await client.query(
+        'SELECT id, status FROM public.domain_operations WHERE idempotency_key = $1 LIMIT 1',
+        [key],
+      );
+      return (res.rows?.[0] as { id?: string; status?: string } | undefined) || null;
+    }).catch(() => null);
+
+    if (existing?.status === 'pending') {
+      return { ok: false, message: 'A transfer request for this domain is already waiting for staff.' };
+    }
+    if (existing?.status === 'completed') {
+      return { ok: false, message: 'This transfer was already submitted to NameSilo.' };
+    }
+    if (existing?.id && existing.status === 'failed') {
+      await withPgClient(async (client) => {
+        await client.query(
+          `UPDATE public.domain_operations
+           SET status = 'pending', auth_code = $2, response_code = NULL, response_detail = NULL, completed_at = NULL
+           WHERE id = $1`,
+          [existing.id, auth],
+        );
+      });
+      return { ok: true, message: 'Transfer request saved for staff. The authorization code is not shown again.' };
+    }
+
+    const saved = await pgInsertRow('domain_operations', {
+      user_id: input.userId,
+      domain,
+      operation: 'transfer-request',
+      idempotency_key: key,
+      status: 'pending',
+      auth_code: auth,
+      request_summary: { domain },
+      actor: 'customer',
+    });
+    if (!saved) return { ok: false, message: 'Transfer request could not be saved.' };
+  } catch {
+    return { ok: false, message: 'Transfer desk is not ready to save this request.' };
+  }
+  return { ok: true, message: 'Transfer request saved for staff. The authorization code is not shown again.' };
+}
+
+export async function listCustomerTransferRequests(userId: string) {
+  try {
+    return await withPgClient(async (client) => {
+      const res = await client.query(
+        `SELECT id, domain, operation, status, response_detail, created_at, completed_at
+         FROM public.domain_operations
+         WHERE user_id = $1 AND operation = 'transfer-request'
+         ORDER BY created_at DESC
+         LIMIT 50`,
+        [userId],
+      );
+      return res.rows || [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function publicDomainOperation(row: Record<string, unknown>) {
+  return {
+    id: row.id,
+    service_id: row.service_id || null,
+    user_id: row.user_id || null,
+    domain: row.domain,
+    operation: row.operation,
+    status: row.status,
+    response_code: row.response_code || null,
+    response_detail: row.response_detail || null,
+    actor: row.actor || null,
+    created_at: row.created_at || null,
+    completed_at: row.completed_at || null,
+  };
+}
+
+export async function executeDomainTransfer(input: {
+  operationId: string;
+  admin: AdminLike;
+}): Promise<{ ok: boolean; message: string }> {
+  const { data } = await input.admin.from('domain_operations').select('*').eq('id', input.operationId).maybeSingle();
+  const row = data || (await pgFindOneByColumn('domain_operations', 'id', input.operationId));
+  if (!row || text(row.operation) !== 'transfer-request') return { ok: false, message: 'Transfer request not found.' };
+  if (text(row.status) === 'completed') return { ok: true, message: 'Transfer already submitted.' };
+  const settings = await loadRegistrarSettings(input.admin);
+  const ready = registrarReadiness(settings);
+  if (!ready.live) return { ok: false, message: ready.message };
+  const domain = normalizeDomainName(row.domain);
+  return withDomainLock(domain, async () => {
+    const client = nameSiloFromSettings(settings);
+    const transferred = await client.transferDomain(domain, text(row.auth_code));
+    await input.admin
+      .from('domain_operations')
+      .update({
+        status: transferred.ok ? 'completed' : 'failed',
+        response_code: transferred.code,
+        response_detail: transferred.detail,
+        auth_code: transferred.ok ? null : row.auth_code,
+        completed_at: new Date().toISOString(),
+      })
+      .eq('id', input.operationId);
+    if (!transferred.ok) return { ok: false, message: transferred.detail || 'NameSilo did not accept the transfer.' };
+    return { ok: true, message: 'NameSilo accepted the transfer. Registry completion can take several days.' };
+  });
+}

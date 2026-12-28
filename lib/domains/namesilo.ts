@@ -303,6 +303,56 @@ export class NameSiloClient {
     const result = await this.call('changeNameServers', params);
     return { ...result, data: result.ok ? { domain: name } : undefined };
   }
+
+  async setDomainLock(domain: string, locked: boolean): Promise<NameSiloResult<{ domain: string; locked: boolean }>> {
+    const name = normalizeDomainName(domain);
+    const result = await this.call(locked ? 'domainLock' : 'domainUnlock', { domain: name });
+    const already = locked ? result.code === '252' : result.code === '253';
+    const ok = result.ok || already;
+    return {
+      ...result,
+      ok,
+      detail: already ? (locked ? 'Domain is already locked.' : 'Domain is already unlocked.') : result.detail,
+      data: ok ? { domain: name, locked } : undefined,
+    };
+  }
+
+  async emailAuthCode(domain: string): Promise<NameSiloResult<{ domain: string }>> {
+    const name = normalizeDomainName(domain);
+    const result = await this.call('retrieveAuthCode', { domain: name });
+    return { ...result, data: result.ok ? { domain: name } : undefined };
+  }
+
+  async checkTransferAvailability(domain: string): Promise<NameSiloResult<{ domain: string; transferable: boolean }>> {
+    const name = normalizeDomainName(domain);
+    const result = await this.call('checkTransferAvailability', { domains: name });
+    if (!result.ok || !result.data) return { ...result, data: undefined };
+    const available = asList(result.data.available).map(domainName);
+    return {
+      ...result,
+      data: { domain: name, transferable: available.includes(name) },
+    };
+  }
+
+  async transferDomain(domain: string, authCode: string): Promise<NameSiloResult<{ domain: string; orderAmount: string }>> {
+    const name = normalizeDomainName(domain);
+    const auth = text(authCode);
+    if (auth.length < 6) {
+      return { ok: false, code: '', detail: 'Transfer authorization code is required', pending: false };
+    }
+    const result = await this.call('transferDomain', {
+      domain: name,
+      auth,
+      private: '1',
+      auto_renew: '0',
+    });
+    return {
+      ...result,
+      data: result.ok
+        ? { domain: text(result.data?.domain) || name, orderAmount: text(result.data?.order_amount) }
+        : undefined,
+    };
+  }
 }
 
 export function nameSiloFromSettings(settings: Record<string, unknown> | null | undefined, fetchImpl?: FetchLike): NameSiloClient {

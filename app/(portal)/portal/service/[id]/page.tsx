@@ -8,6 +8,7 @@ import { CONTACT } from '@/lib/contact';
 import { STATIC_IP_ABSENT } from '@/lib/console/accessFields';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty } from '@/components/console/ConsoleKit';
+import { DomainControls } from '@/components/domains/domain-controls';
 import {
   Copy, Check, ExternalLink, Eye, EyeOff, Loader2, RefreshCw, Server, Shield,
 } from 'lucide-react';
@@ -61,6 +62,8 @@ type ServiceDetail = {
     expires: string | null;
     message: string | null;
     nameservers: string[];
+    locked: boolean | null;
+    lifecycle: { state: string; label: string } | null;
   } | null;
   console: { url: string | null; mode: string; reason: string | null; bound: boolean };
   capabilities: {
@@ -395,11 +398,20 @@ export default function ServiceDetailPage() {
           <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
             <Info label="Domain" value={svc.domain || svc.hostname || 'Not recorded'} />
             <Info label="Registrar status" value={detail.registrar?.status || 'Waiting for registration'} />
+            <Info label="Lifecycle" value={detail.registrar?.lifecycle?.label || 'Registrar state is not confirmed'} />
             <Info label="Provider" value={detail.registrar?.provider || 'Not recorded'} />
             <Info label="Registry expiry" value={detail.registrar?.expires || 'Not recorded'} />
+            <Info label="Transfer lock" value={detail.registrar?.locked == null ? 'Not recorded' : detail.registrar.locked ? 'Locked' : 'Unlocked'} />
             <Info label="Nameservers" value={detail.registrar?.nameservers?.length ? detail.registrar.nameservers.join(', ') : 'Not recorded'} />
           </dl>
           <p className="text-sm text-text-secondary-v4">{detail.registrar?.message || 'Registration stays pending until NameSilo or staff confirm the name.'}</p>
+          <DomainControls
+            serviceId={svc.id}
+            nameservers={detail.registrar?.nameservers || []}
+            locked={detail.registrar?.locked ?? null}
+            registered={detail.registrar?.status === 'registered'}
+            onDone={() => void loadDetail({ silent: true })}
+          />
         </section>
       )}
 

@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { createMetadata, createSchemaMarkup } from '@/lib/seo';
 import { HostingSubTierPage } from '@/components/hosting/extended-pages';
+import { RdapLookup } from '@/components/domains/rdap-lookup';
 import { hostingSubTiers } from '@/lib/data/hosting-tiers-extended';
 
 const data = hostingSubTiers['domains-whois'];
@@ -51,6 +52,7 @@ export default function Page() {
         <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: schema }} />
       ))}
       <HostingSubTierPage data={data} />
+      <RdapLookup />
     </>
   );
 }

@@ -2446,6 +2446,7 @@ export async function POST(request: Request) {
           email_confirmed_at: u.email_confirmed_at,
           created_at: u.created_at,
           last_sign_in_at: u.last_sign_in_at,
+          user_metadata: u.user_metadata || {},
           app_metadata: u.app_metadata || {},
           is_suspended: u.app_metadata?.suspended === true || isBanned,
           banned_until: bannedUntil || null,
@@ -2463,6 +2464,28 @@ export async function POST(request: Request) {
         licenses: licensesRes.data || [],
         retainers: retainersRes.data || [],
         wallet: walletRes.data || null,
+        seats_held: bindingsRes.data || [],
+        seats_granted: await (async () => {
+          const { data } = await supabaseAdmin
+            .from('iam_bindings')
+            .select('*')
+            .eq('entity_type', 'customer')
+            .eq('entity_id', userId)
+            .limit(50);
+          return data || [];
+        })(),
+        activity: await (async () => {
+          const { data } = await supabaseAdmin
+            .from('admin_activity_log')
+            .select('id, type, description, admin_email, metadata, created_at')
+            .order('created_at', { ascending: false })
+            .limit(200);
+          return (data || []).filter((row: { description?: string; metadata?: Record<string, unknown> }) => {
+            const meta = row.metadata || {};
+            const hay = `${row.description || ''} ${meta.userId || ''} ${meta.user_id || ''} ${meta.target_user_id || ''} ${meta.email || ''}`;
+            return hay.includes(userId) || (email && hay.toLowerCase().includes(email.toLowerCase()));
+          }).slice(0, 40);
+        })(),
       });
     }
 
@@ -2626,6 +2649,134 @@ export async function POST(request: Request) {
         email,
         message: 'Invite created. Delivery depends on Auth SMTP configuration.',
       });
+    }
+
+    if (action === 'update-customer-user') {
+      const userId = String(payload.userId || '');
+      if (!userId) return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+      const { data: existing, error: getErr } = await supabaseAdmin.auth.admin.getUserById(userId);
+      if (getErr || !existing?.user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+
+      const hasName = payload.fullName !== undefined || payload.full_name !== undefined;
+      const hasPhone = payload.phone !== undefined;
+      const fullName = String(payload.fullName || payload.full_name || '').trim();
+      const phone = String(payload.phone || '').trim();
+      const nextMeta = {
+        ...(existing.user.user_metadata || {}),
+        ...(hasName ? { full_name: fullName } : {}),
+        ...(hasPhone ? { phone } : {}),
+      };
+      const patch: Record<string, unknown> = { user_metadata: nextMeta };
+      if (payload.confirmEmail === true) patch.email_confirm = true;
+
+      const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, patch);
+      if (updErr) throw updErr;
+      await logActivity('user_update', `Updated customer ${existing.user.email}`, {
+        userId,
+        email: existing.user.email,
+        fullName,
+        phone,
+        confirmEmail: payload.confirmEmail === true,
+      });
+      return NextResponse.json({ ok: true, userId });
+    }
+
+    if (action === 'delete-customer-user') {
+      const userId = String(payload.userId || '');
+      const confirmEmail = String(payload.confirmEmail || '').trim().toLowerCase();
+      if (!userId) return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+      if (userId === user.id) {
+        return NextResponse.json({ error: 'Cannot delete your own staff account from this desk' }, { status: 400 });
+      }
+      const { data: existing, error: getErr } = await supabaseAdmin.auth.admin.getUserById(userId);
+      if (getErr || !existing?.user?.email) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      if (existing.user.email.toLowerCase() !== confirmEmail) {
+        return NextResponse.json({ error: 'Type the account email to confirm deletion' }, { status: 400 });
+      }
+      const staffRoleOnUser = String(existing.user.app_metadata?.role || existing.user.app_metadata?.admin_role || '');
+      if (staffRoleOnUser && staffRoleOnUser !== 'none') {
+        return NextResponse.json({ error: 'Revoke the staff role before deleting this account' }, { status: 409 });
+      }
+      const { count } = await supabaseAdmin
+        .from('hosting_services')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .in('status', ['active', 'provisioning', 'pending']);
+      if ((count || 0) > 0) {
+        return NextResponse.json(
+          { error: 'This account still has active or provisioning services. Suspend it or close those services first.' },
+          { status: 409 }
+        );
+      }
+      const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
+      if (delErr) throw delErr;
+      await logActivity('user_delete', `Deleted customer ${existing.user.email}`, {
+        userId,
+        email: existing.user.email,
+      });
+      return NextResponse.json({ ok: true, userId });
+    }
+
+    if (action === 'assign-user-seat') {
+      const ownerId = String(payload.ownerId || payload.entity_id || '');
+      let seatUserId = String(payload.seatUserId || payload.user_id || '').trim();
+      const seatEmail = String(payload.seatEmail || payload.email || '').trim().toLowerCase();
+      const role = String(payload.role || '');
+      if (!seatUserId && seatEmail) {
+        const { data: listed } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        const match = (listed?.users || []).find((row) => String(row.email || '').toLowerCase() === seatEmail);
+        if (!match) return NextResponse.json({ error: 'No account exists for that seat email' }, { status: 404 });
+        seatUserId = match.id;
+      }
+      if (!ownerId || !seatUserId || !['operator', 'billing', 'viewer'].includes(role)) {
+        return NextResponse.json({ error: 'ownerId, seat user id or email, and role operator|billing|viewer are required' }, { status: 400 });
+      }
+      const { data: seatAccount, error: seatErr } = await supabaseAdmin.auth.admin.getUserById(seatUserId);
+      if (seatErr || !seatAccount?.user) return NextResponse.json({ error: 'Seat account not found' }, { status: 404 });
+      if (ownerId === seatUserId) {
+        return NextResponse.json({ error: 'The account owner already has full access' }, { status: 400 });
+      }
+      const { error: bindErr } = await supabaseAdmin.from('iam_bindings').upsert(
+        {
+          user_id: seatUserId,
+          entity_type: 'customer',
+          entity_id: ownerId,
+          role,
+          granted_by: user.id,
+          status: 'active',
+        },
+        { onConflict: 'user_id,entity_type,entity_id,role' }
+      );
+      if (bindErr) throw bindErr;
+      await logActivity('user_seat_assign', `Assigned ${role} seat on ${ownerId} to ${seatUserId}`, {
+        userId: ownerId,
+        seatUserId,
+        role,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'revoke-user-seat') {
+      const bindingId = String(payload.bindingId || '');
+      if (!bindingId) return NextResponse.json({ error: 'bindingId is required' }, { status: 400 });
+      const { data: binding, error: readErr } = await supabaseAdmin
+        .from('iam_bindings')
+        .select('id, user_id, entity_id, role')
+        .eq('id', bindingId)
+        .maybeSingle();
+      if (readErr) throw readErr;
+      if (!binding) return NextResponse.json({ error: 'Seat not found' }, { status: 404 });
+      const { error: updErr } = await supabaseAdmin.from('iam_bindings').update({ status: 'revoked' }).eq('id', bindingId);
+      if (updErr) {
+        const { error: delErr } = await supabaseAdmin.from('iam_bindings').delete().eq('id', bindingId);
+        if (delErr) throw delErr;
+      }
+      await logActivity('user_seat_revoke', `Revoked ${binding.role} seat ${bindingId}`, {
+        userId: binding.entity_id,
+        seatUserId: binding.user_id,
+        bindingId,
+      });
+      return NextResponse.json({ ok: true });
     }
 
     if (action === 'approve-order') {

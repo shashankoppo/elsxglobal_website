@@ -77,6 +77,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   const [customerQuery, setCustomerQuery] = useState('');
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [orderQuery, setOrderQuery] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState('all');
   const [serviceQuery, setServiceQuery] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState('');
   const [selectedServiceId, setSelectedServiceId] = useState('');
@@ -422,6 +423,33 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               </Link>
             </li>
           </ul>
+          <div className="rounded border border-border p-4 space-y-3">
+            <h2 className="text-sm font-medium">Analytics from this office snapshot</h2>
+            <p className="text-xs text-muted-foreground">Counts come from attributed orders and services on this reseller. Empty stays empty.</p>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+              {Object.entries(
+                (snap.orders || []).reduce<Record<string, number>>((acc, order) => {
+                  const status = String(order.status || 'unknown');
+                  acc[status] = (acc[status] || 0) + 1;
+                  return acc;
+                }, {})
+              ).map(([status, count]) => (
+                <button
+                  key={status}
+                  type="button"
+                  className="rounded border border-border px-3 py-2 text-left"
+                  onClick={() => {
+                    setOrderStatusFilter(status);
+                    setTab('orders');
+                  }}
+                >
+                  <span className="block text-xs text-muted-foreground">{status}</span>
+                  <span className="text-lg font-semibold">{count}</span>
+                </button>
+              ))}
+              {!(snap.orders || []).length ? <p className="text-xs text-muted-foreground">No attributed orders yet.</p> : null}
+            </div>
+          </div>
           {(snap.kpis?.ordersPendingPayment ?? 0) > 0 && (
             <div className="rounded border border-amber-500/30 p-3 space-y-2">
               <h2 className="text-sm font-medium">Awaiting customer payment</h2>
@@ -542,6 +570,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                     disabled={blocked}
                     className="text-red-400 underline disabled:opacity-50"
                     onClick={async () => {
+                      if (!window.confirm(`Unlink ${c.email || c.customer_user_id}? Existing orders stay attributed.`)) return;
                       const json = await post({ action: 'unlink_customer', customerUserId: c.customer_user_id });
                       if (json) {
                         setMsg('Customer unlinked. Existing orders stay attributed.');
@@ -796,17 +825,32 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               Create order
             </button>
           </form>
-          <input
-            value={orderQuery}
-            onChange={(e) => setOrderQuery(e.target.value)}
-            placeholder="Search plan, status, or order id"
-            className="rounded border border-border bg-background px-3 py-1.5 text-sm"
-          />
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={orderQuery}
+              onChange={(e) => setOrderQuery(e.target.value)}
+              placeholder="Search plan, status, or order id"
+              className="rounded border border-border bg-background px-3 py-1.5 text-sm"
+            />
+            <select
+              value={orderStatusFilter}
+              onChange={(e) => setOrderStatusFilter(e.target.value)}
+              className="rounded border border-border bg-background px-3 py-1.5 text-sm"
+            >
+              <option value="all">All statuses</option>
+              {Array.from(new Set((snap.orders || []).map((o) => String(o.status || 'unknown')))).map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </div>
           <ul className="text-sm space-y-2">
             {(snap.orders || [])
               .filter((o) => {
                 const hay = `${o.plan_name || ''} ${o.status} ${o.id} ${o.user_id} ${o.user_email || ''} ${o.domain || ''}`.toLowerCase();
-                return hay.includes(orderQuery.trim().toLowerCase());
+                const matchesStatus = orderStatusFilter === 'all' || String(o.status) === orderStatusFilter;
+                return matchesStatus && hay.includes(orderQuery.trim().toLowerCase());
               })
               .map((o) => (
               <li key={o.id} className="border-b border-border/50 pb-2">
@@ -828,6 +872,12 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               </li>
             ))}
             {!snap.orders?.length && <li className="text-muted-foreground">No attributed orders.</li>}
+            {Boolean(snap.orders?.length) &&
+              !(snap.orders || []).some((o) => {
+                const hay = `${o.plan_name || ''} ${o.status} ${o.id} ${o.user_id} ${o.user_email || ''} ${o.domain || ''}`.toLowerCase();
+                const matchesStatus = orderStatusFilter === 'all' || String(o.status) === orderStatusFilter;
+                return matchesStatus && hay.includes(orderQuery.trim().toLowerCase());
+              }) && <li className="text-muted-foreground">No orders match this filter.</li>}
           </ul>
           {selectedOrderId && (() => {
             const order = (snap.orders || []).find((o) => o.id === selectedOrderId);
@@ -856,11 +906,16 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                 </p>
                 {pending && (
                   <p className="text-xs text-muted-foreground">
-                    Ask {customer?.email || 'the linked customer'} to sign in and pay this existing order from{' '}
+                    Next step: ask {customer?.email || 'the linked customer'} to sign in and pay this existing order from{' '}
                     <Link href="/portal/billing/" className="text-signal">
                       Billing
                     </Link>
-                    . A new catalog checkout would create a second order.
+                    . This office cannot mark the order paid. A new catalog checkout would create a second order.
+                  </p>
+                )}
+                {!pending && (
+                  <p className="text-xs text-muted-foreground">
+                    Fulfillment and credentials stay on the customer service desk after payment is claimed.
                   </p>
                 )}
               </div>
@@ -987,6 +1042,33 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               Save slug
             </button>
           </form>
+          {snap.storefront?.href ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-2 text-sm">
+                <a href={snap.storefront.href} target="_blank" rel="noreferrer" className="text-signal underline">
+                  Open live storefront
+                </a>
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(`${window.location.origin}${snap.storefront?.href || ''}`);
+                    setMsgTone('ok');
+                    setMsg('Storefront URL copied');
+                  }}
+                >
+                  Copy URL
+                </button>
+              </div>
+              <iframe
+                title="Live storefront preview"
+                src={snap.storefront.href}
+                className="h-[420px] w-full rounded border border-border bg-background"
+              />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Save a slug to preview the public storefront.</p>
+          )}
         </section>
       )}
 
@@ -1142,6 +1224,22 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
 
       {tab === 'ledger' && (
         <section className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded border border-border p-3">
+              <p className="text-xs text-muted-foreground">Commission payable</p>
+              <p className="text-lg font-semibold">{inr(r.commission_payable_paise || 0)}</p>
+            </div>
+            <div className="rounded border border-border p-3">
+              <p className="text-xs text-muted-foreground">Balance</p>
+              <p className="text-lg font-semibold">{inr(r.balance_paise || 0)}</p>
+            </div>
+            <div className="rounded border border-border p-3">
+              <p className="text-xs text-muted-foreground">Wholesale credit used</p>
+              <p className="text-lg font-semibold">
+                {inr(r.credit_used_paise || 0)} / {inr(r.credit_limit_paise || 0)}
+              </p>
+            </div>
+          </div>
           <div className="flex flex-wrap justify-between items-center gap-2">
             <h2 className="text-lg font-medium">Ledger</h2>
             <div className="flex gap-3 text-sm">

@@ -78,16 +78,20 @@ export default function AdminIamPage() {
   const [msg, setMsg] = useState('');
   const [form, setForm] = useState({ user_id: '', entity_type: 'customer', entity_id: '', role: 'viewer' });
   const [pam, setPam] = useState({ user_id: '', pam_action: 'refund-order', reason: '' });
+  const [loading, setLoading] = useState(true);
 
   async function load() {
+    setLoading(true);
     const res = await adminFetch('iam-list');
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       setMsg((json as { error?: string }).error || 'Load failed');
+      setLoading(false);
       return;
     }
     setBindings((json as { bindings?: Binding[] }).bindings || []);
     setGrants((json as { grants?: Grant[] }).grants || []);
+    setLoading(false);
   }
 
   useEffect(() => { load(); }, []);
@@ -117,6 +121,8 @@ export default function AdminIamPage() {
         </p>
       </div>
       {msg && <p className="text-sm">{msg}</p>}
+      {loading ? <p className="text-sm text-muted-foreground">Loading identity records…</p> : null}
+      {!loading && bindings.length === 0 ? <p className="text-sm text-muted-foreground">No entity bindings yet.</p> : null}
       <OrgPanel onDone={(m) => { setMsg(m); load(); }} />
       <form onSubmit={bind} className="grid gap-2 sm:grid-cols-2 rounded border border-border p-4">
         <h2 className="sm:col-span-2 text-sm font-semibold">Entity binding</h2>

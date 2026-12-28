@@ -29,6 +29,7 @@ export const PAM_REQUIRED_ACTIONS = new Set([
   'save-payment-settings',
   'delete-node',
   'bulk-delete-orders',
+  'delete-customer-user',
 ]);
 
 export const PAM_GRANT_MINUTES = 60;

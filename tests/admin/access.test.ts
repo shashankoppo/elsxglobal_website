@@ -56,6 +56,8 @@ describe('staff desk access', () => {
     expect(canPerformAdminAction('master', 'preview-mail-template')).toBe(true);
     expect(canPerformAdminAction('master', 'create-customer-user')).toBe(true);
     expect(canPerformAdminAction('support_admin', 'create-customer-user')).toBe(false);
+    expect(canPerformAdminAction('master', 'delete-customer-user')).toBe(true);
+    expect(canPerformAdminAction('support_admin', 'update-customer-user')).toBe(false);
     expect(permissionMatrix().some((row) => row.permission === 'admin.tickets.write' && row.roles.support_admin)).toBe(true);
   });
 });

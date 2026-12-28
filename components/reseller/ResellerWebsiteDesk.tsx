@@ -291,6 +291,15 @@ export function ResellerWebsiteDesk({
         </p>
       </div>
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
+      {storefrontHref ? (
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold">Live preview</h2>
+          <p className="text-xs text-muted-foreground">This frame loads the published storefront. Unsaved edits appear after Save website.</p>
+          <iframe title="Website preview" src={storefrontHref} className="h-[420px] w-full rounded border border-border bg-background" />
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Assign a storefront slug to preview the public site.</p>
+      )}
     </section>
   );
 }

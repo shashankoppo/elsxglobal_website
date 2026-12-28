@@ -24,29 +24,37 @@ export default function AdminCloudOverviewPage() {
   const context = useAdmin();
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
     (async () => {
       const next: Record<string, number> = {};
+      const failed: string[] = [];
       await Promise.all(
         PRODUCTS.map(async (p) => {
           const res = await adminFetch('list-cloud-resources', { resource: p.kind });
           if (res.ok) {
             const data = await res.json();
             next[p.kind] = Array.isArray(data.data) ? data.data.length : 0;
-          } else next[p.kind] = 0;
+          } else {
+            failed.push(p.label);
+            next[p.kind] = 0;
+          }
         })
       );
       if (!cancelled) {
         setCounts(next);
+        setLoadError(failed.length ? `Could not load: ${failed.join(', ')}. Counts for those desks stay blank until retry.` : null);
         setLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   if (!context) return null;
 
@@ -58,6 +66,12 @@ export default function AdminCloudOverviewPage() {
         breadcrumbs={[{ href: '/admin/overview/', label: 'Admin' }, { label: 'Fleet overview' }]}
         metrics={PRODUCTS.map((p) => ({ label: p.label, value: loading ? '—' : counts[p.kind] ?? 0 }))}
       />
+      {loadError ? (
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
+          <span>{loadError}</span>
+          <button type="button" className="underline" onClick={() => setReloadKey((n) => n + 1)}>Retry</button>
+        </div>
+      ) : null}
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin" /></div>
       ) : (

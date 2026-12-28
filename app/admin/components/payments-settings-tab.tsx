@@ -668,19 +668,25 @@ export function SiteSettingsTab({ showToast }: { showToast: (t: 'success' | 'err
   const [settings, setSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
+  const fetchSettings = async () => {
+    setLoading(true);
+    setLoadError('');
+    const res = await adminFetch('get-site-settings');
+    if (res.ok) {
+      const data = await res.json();
+      setSettings(data.settings || {});
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setLoadError((data as { error?: string }).error || 'Site settings could not be loaded');
+      setSettings(null);
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
-    const fetchSettings = async () => {
-      const res = await adminFetch('get-site-settings');
-      if (res.ok) {
-        const data = await res.json();
-        setSettings(data.settings || {});
-      } else {
-        setSettings({});
-      }
-      setLoading(false);
-    };
-    fetchSettings();
+    void fetchSettings();
   }, []);
 
   const handleSave = async () => {
@@ -692,7 +698,15 @@ export function SiteSettingsTab({ showToast }: { showToast: (t: 'success' | 'err
     setSaving(false);
   };
 
-  if (loading || !settings) return <div className="flex items-center justify-center py-24"><Loader2 className="h-8 w-8 animate-spin text-signal" /></div>;
+  if (loading) return <div className="flex items-center justify-center py-24"><Loader2 className="h-8 w-8 animate-spin text-signal" /></div>;
+  if (loadError || !settings) {
+    return (
+      <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-3 text-sm text-red-400 space-y-2">
+        <p>{loadError || 'Site settings could not be loaded'}</p>
+        <button type="button" className="underline" onClick={() => void fetchSettings()}>Retry</button>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-5xl">

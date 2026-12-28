@@ -698,12 +698,14 @@ export function UsersTab({
   onRefresh,
   canSuspend = true,
   canCreate = false,
+  canWrite = false,
 }: {
   users: Record<string, unknown>[];
   showToast?: (t: 'success' | 'error', m: string) => void;
   onRefresh?: () => void;
   canSuspend?: boolean;
   canCreate?: boolean;
+  canWrite?: boolean;
 }) {
   const [usersList, setUsersList] = useState(initialUsers);
   const [listLoading, setListLoading] = useState(initialUsers.length === 0);
@@ -727,10 +729,20 @@ export function UsersTab({
     licenses?: Record<string, unknown>[];
     retainers?: Record<string, unknown>[];
     wallet?: Record<string, unknown> | null;
+    seats_held?: Record<string, unknown>[];
+    seats_granted?: Record<string, unknown>[];
+    activity?: Record<string, unknown>[];
   } | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [sortKey, setSortKey] = useState<'email' | 'created' | 'spent'>('created');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [seatUserId, setSeatUserId] = useState('');
+  const [seatRole, setSeatRole] = useState('viewer');
 
   const loadUsers = useCallback(async () => {
     setListLoading(true);
@@ -786,12 +798,19 @@ export function UsersTab({
       setDetailUserId(null);
     } else {
       setDetail(body);
+      const meta = (body.user?.user_metadata || {}) as Record<string, unknown>;
+      setEditName(String(meta.full_name || body.user?.full_name || ''));
+      setEditPhone(String(meta.phone || ''));
+      setDeleteConfirm('');
+      setSeatUserId('');
     }
     setDetailLoading(false);
   };
 
   const handleToggleSuspend = async (row: Record<string, unknown>) => {
     const userId = String(row.user_id || '');
+    const nextLabel = row.is_suspended ? 'reactivate' : 'suspend';
+    if (!window.confirm(`Confirm ${nextLabel} for ${String(row.email || userId)}?`)) return;
     setActionLoading(userId);
     const action = row.is_suspended ? 'unsuspend-user' : 'suspend-user';
     const res = await adminFetch(action, { userId });
@@ -813,6 +832,7 @@ export function UsersTab({
   };
 
   const handlePasswordReset = async (email: string, userId: string) => {
+    if (!window.confirm(`Send a password reset for ${email || userId}?`)) return;
     setActionLoading(`reset-${userId}`);
     const res = await adminFetch('send-password-reset', { userId, email });
     const body = await res.json().catch(() => ({}));
@@ -822,6 +842,7 @@ export function UsersTab({
   };
 
   const handleForceLogout = async (userId: string) => {
+    if (!window.confirm('Revoke every session for this account?')) return;
     setActionLoading(`logout-${userId}`);
     const res = await adminFetch('force-logout-user', { userId });
     const body = await res.json().catch(() => ({}));
@@ -848,14 +869,112 @@ export function UsersTab({
     setInviteBusy(false);
   };
 
-  const filteredUsers = usersList.filter((u) => {
-    const hay = `${u.email || ''} ${u.user_id || ''}`.toLowerCase();
-    if (searchQuery && !hay.includes(searchQuery.toLowerCase())) return false;
-    if (statusFilter === 'suspended' && !u.is_suspended) return false;
-    if (statusFilter === 'unverified' && u.email_confirmed_at) return false;
-    if (statusFilter === 'active' && u.is_suspended) return false;
-    return true;
-  });
+  const handleSaveProfile = async () => {
+    if (!detail?.user?.user_id) return;
+    setActionLoading(`edit-${detail.user.user_id}`);
+    const res = await adminFetch('update-customer-user', {
+      userId: detail.user.user_id,
+      fullName: editName,
+      phone: editPhone,
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) toast('error', body.error || 'Profile update failed');
+    else {
+      toast('success', 'Customer profile saved');
+      void openDetail(String(detail.user.user_id));
+    }
+    setActionLoading(null);
+  };
+
+  const handleConfirmEmail = async () => {
+    if (!detail?.user?.user_id) return;
+    const res = await adminFetch('update-customer-user', { userId: detail.user.user_id, confirmEmail: true });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) toast('error', body.error || 'Could not confirm email');
+    else {
+      toast('success', 'Email marked confirmed');
+      void openDetail(String(detail.user.user_id));
+      void loadUsers();
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!detail?.user?.user_id) return;
+    const res = await adminFetch('delete-customer-user', {
+      userId: detail.user.user_id,
+      confirmEmail: deleteConfirm,
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) toast('error', body.error || 'Delete failed');
+    else {
+      toast('success', 'Customer account deleted');
+      setDetailUserId(null);
+      void loadUsers();
+      onRefresh?.();
+    }
+  };
+
+  const handleAssignSeat = async () => {
+    if (!detail?.user?.user_id || !seatUserId.trim()) return;
+    const seatKey = seatUserId.trim();
+    const res = await adminFetch('assign-user-seat', {
+      ownerId: detail.user.user_id,
+      ...(seatKey.includes('@') ? { seatEmail: seatKey } : { seatUserId: seatKey }),
+      role: seatRole,
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) toast('error', body.error || 'Seat assign failed');
+    else {
+      toast('success', 'Seat assigned');
+      setSeatUserId('');
+      void openDetail(String(detail.user.user_id));
+    }
+  };
+
+  const handleRevokeSeat = async (bindingId: string) => {
+    if (!window.confirm('Revoke this company seat?')) return;
+    const res = await adminFetch('revoke-user-seat', { bindingId });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) toast('error', body.error || 'Seat revoke failed');
+    else {
+      toast('success', 'Seat revoked');
+      if (detail?.user?.user_id) void openDetail(String(detail.user.user_id));
+    }
+  };
+
+  const handleBulkSuspend = async () => {
+    if (!selectedIds.length) return;
+    if (!window.confirm(`Suspend ${selectedIds.length} selected account(s)?`)) return;
+    for (const userId of selectedIds) {
+      const row = usersList.find((u) => String(u.user_id) === userId);
+      if (!row || row.is_suspended) continue;
+      const res = await adminFetch('suspend-user', { userId });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        toast('error', body.error || `Could not suspend ${String(row.email || userId)}`);
+      }
+    }
+    toast('success', 'Bulk suspend finished');
+    setSelectedIds([]);
+    void loadUsers();
+    onRefresh?.();
+  };
+
+  const filteredUsers = usersList
+    .filter((u) => {
+      const hay = `${u.email || ''} ${u.user_id || ''}`.toLowerCase();
+      if (searchQuery && !hay.includes(searchQuery.toLowerCase())) return false;
+      if (statusFilter === 'suspended' && !u.is_suspended) return false;
+      if (statusFilter === 'unverified' && u.email_confirmed_at) return false;
+      if (statusFilter === 'active' && u.is_suspended) return false;
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      if (sortKey === 'email') return String(a.email || '').localeCompare(String(b.email || ''));
+      if (sortKey === 'spent') return Number(b.total_spent || 0) - Number(a.total_spent || 0);
+      return new Date(String(b.created_at || 0)).getTime() - new Date(String(a.created_at || 0)).getTime();
+    });
 
   return (
     <div className="space-y-4 relative">
@@ -915,6 +1034,24 @@ export function UsersTab({
             <option value="suspended">Suspended</option>
             <option value="unverified">Unverified</option>
           </select>
+          <select
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as 'email' | 'created' | 'spent')}
+            className="rounded-md border border-border bg-background px-2 py-1.5 text-[12px]"
+          >
+            <option value="created">Newest</option>
+            <option value="email">Email</option>
+            <option value="spent">Spend</option>
+          </select>
+          {canSuspend && selectedIds.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => void handleBulkSuspend()}
+              className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[12px] font-medium text-amber-600"
+            >
+              Suspend {selectedIds.length}
+            </button>
+          ) : null}
           <div className="relative w-64">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <input
@@ -929,8 +1066,11 @@ export function UsersTab({
       </div>
 
       {listError && (
-        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400">
-          {listError}
+        <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
+          <span>{listError}</span>
+          <button type="button" className="underline" onClick={() => void loadUsers()}>
+            Retry
+          </button>
         </div>
       )}
 
@@ -941,9 +1081,13 @@ export function UsersTab({
       ) : filteredUsers.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5">
           <Users className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
-          <p className="text-[13px] text-muted-foreground">No registered users found.</p>
+          <p className="text-[13px] text-muted-foreground">
+            {usersList.length === 0 ? 'No registered users found.' : 'No accounts match this filter.'}
+          </p>
           <p className="text-[11px] text-muted-foreground mt-2">
-            If accounts exist in GoTrue, check service role key and redeploy after this fix.
+            {usersList.length === 0
+              ? 'Invite a customer, or check Auth if accounts should already exist.'
+              : 'Clear search or status to see the full directory.'}
           </p>
         </div>
       ) : (
@@ -952,6 +1096,16 @@ export function UsersTab({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
+                  <th className="px-4 py-2 font-medium">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all visible accounts"
+                      checked={filteredUsers.length > 0 && selectedIds.length === filteredUsers.length}
+                      onChange={(e) =>
+                        setSelectedIds(e.target.checked ? filteredUsers.map((u) => String(u.user_id)) : [])
+                      }
+                    />
+                  </th>
                   <th className="px-4 py-2 font-medium">User</th>
                   <th className="px-4 py-2 font-medium">Activity</th>
                   <th className="px-4 py-2 font-medium text-right">Usage</th>
@@ -964,6 +1118,17 @@ export function UsersTab({
                     key={(userRow.user_id as string) || i}
                     className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0"
                   >
+                    <td className="px-4 py-2.5">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${String(userRow.email || userRow.user_id)}`}
+                        checked={selectedIds.includes(String(userRow.user_id))}
+                        onChange={(e) => {
+                          const id = String(userRow.user_id);
+                          setSelectedIds((prev) => (e.target.checked ? [...prev, id] : prev.filter((x) => x !== id)));
+                        }}
+                      />
+                    </td>
                     <td className="px-4 py-2.5">
                       <button
                         type="button"
@@ -1082,12 +1247,49 @@ export function UsersTab({
               <>
                 <div className="rounded-lg border border-border p-3 space-y-1">
                   <p className="font-medium">{String(detail.user.email || '—')}</p>
+                  <p className="text-[11px]">
+                    <a href="/admin/staff/" className="underline">Staff role changes live on the staff roster</a>
+                    {' · '}
+                    <a href="/admin/iam/" className="underline">Org and PAM live on Identity</a>
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {detail.user.is_suspended ? 'Suspended' : 'Active'} · Joined{' '}
                     {detail.user.created_at
                       ? new Date(String(detail.user.created_at)).toLocaleString()
                       : '—'}
+                    {' · '}
+                    Last login{' '}
+                    {detail.user.last_sign_in_at
+                      ? new Date(String(detail.user.last_sign_in_at)).toLocaleString()
+                      : 'never'}
+                    {detail.user.email_confirmed_at ? ' · verified' : ' · unverified'}
                   </p>
+                  {canWrite ? (
+                    <div className="grid gap-2 pt-2">
+                      <input
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        placeholder="Full name"
+                        className="rounded border border-border bg-background px-2 py-1.5 text-xs"
+                      />
+                      <input
+                        value={editPhone}
+                        onChange={(e) => setEditPhone(e.target.value)}
+                        placeholder="Phone"
+                        className="rounded border border-border bg-background px-2 py-1.5 text-xs"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => void handleSaveProfile()} className="px-2.5 py-1 rounded text-[11px] font-semibold bg-primary/10 text-primary">
+                          Save profile
+                        </button>
+                        {!detail.user.email_confirmed_at ? (
+                          <button type="button" onClick={() => void handleConfirmEmail()} className="px-2.5 py-1 rounded text-[11px] font-semibold bg-muted">
+                            Mark email confirmed
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
                   <div className="flex flex-wrap gap-2 pt-2">
                     {canSuspend ? (
                     <button
@@ -1147,6 +1349,91 @@ export function UsersTab({
                     </ul>
                   </div>
                 ))}
+                <div className="rounded-lg border border-border overflow-hidden">
+                  <div className="px-3 py-2 bg-muted/30 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Company seats on this account ({(detail.seats_granted || []).length})
+                  </div>
+                  {(detail.seats_granted || []).length === 0 ? (
+                    <p className="px-3 py-3 text-xs text-muted-foreground">No seats granted.</p>
+                  ) : (
+                    <ul className="divide-y divide-border/50 text-xs">
+                      {(detail.seats_granted || []).map((row) => (
+                        <li key={String(row.id)} className="px-3 py-2 flex justify-between gap-2">
+                          <span className="truncate font-mono">
+                            {String(row.user_id)} · {String(row.role)} · {String(row.status || 'active')}
+                          </span>
+                          {canWrite && String(row.status || 'active') !== 'revoked' ? (
+                            <button type="button" className="underline text-red-500" onClick={() => void handleRevokeSeat(String(row.id))}>
+                              Revoke
+                            </button>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {canWrite ? (
+                    <div className="px-3 py-2 flex flex-wrap gap-2 border-t border-border/40">
+                      <input
+                        value={seatUserId}
+                        onChange={(e) => setSeatUserId(e.target.value)}
+                        placeholder="Seat user UUID or email"
+                        className="flex-1 min-w-[160px] rounded border border-border bg-background px-2 py-1 text-xs font-mono"
+                      />
+                      <select value={seatRole} onChange={(e) => setSeatRole(e.target.value)} className="rounded border border-border bg-background px-2 py-1 text-xs">
+                        <option value="viewer">viewer</option>
+                        <option value="billing">billing</option>
+                        <option value="operator">operator</option>
+                      </select>
+                      <button type="button" onClick={() => void handleAssignSeat()} className="px-2 py-1 rounded text-[11px] font-semibold bg-primary/10 text-primary">
+                        Assign seat
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="rounded-lg border border-border overflow-hidden">
+                  <div className="px-3 py-2 bg-muted/30 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Staff activity ({(detail.activity || []).length})
+                  </div>
+                  {(detail.activity || []).length === 0 ? (
+                    <p className="px-3 py-3 text-xs text-muted-foreground">No staff actions recorded for this account yet.</p>
+                  ) : (
+                    <ul className="divide-y divide-border/50 text-xs">
+                      {(detail.activity || []).map((row) => (
+                        <li key={String(row.id)} className="px-3 py-2">
+                          <p>{String(row.description || row.type)}</p>
+                          <p className="text-muted-foreground">
+                            {String(row.admin_email || '')} · {row.created_at ? new Date(String(row.created_at)).toLocaleString() : ''}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {canWrite ? (
+                  <div className="rounded-lg border border-red-500/30 p-3 space-y-2">
+                    <p className="text-xs font-semibold text-red-500">Delete account</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Type the email to confirm. Deletion is blocked while services are active or provisioning, and while a staff role remains. Non-master staff also need a live PAM grant.
+                    </p>
+                    <input
+                      value={deleteConfirm}
+                      onChange={(e) => setDeleteConfirm(e.target.value)}
+                      placeholder={String(detail.user.email || 'email')}
+                      className="w-full rounded border border-border bg-background px-2 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete()}
+                      disabled={deleteConfirm.trim().toLowerCase() !== String(detail.user.email || '').toLowerCase()}
+                      className="px-2.5 py-1 rounded text-[11px] font-semibold bg-red-500/10 text-red-600 disabled:opacity-40"
+                    >
+                      Delete customer
+                    </button>
+                  </div>
+                ) : null}
+
                 {[
                   { title: 'Credit notes', rows: detail.credit_notes || [], cols: ['amount', 'reason', 'refund_reference'] },
                   { title: 'Tickets', rows: detail.tickets, cols: ['subject', 'status', 'first_response_at', 'resolved_at'] },
@@ -1277,12 +1564,22 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between pb-4 border-b border-border/50">
-        <div>
-          <h1 className="text-xl font-semibold text-foreground">Support Queue</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Assign owners, set priority, keep internal notes, reply, and close with auditability</p>
-        </div>
-      </div>
+      <ConsolePageHeader
+        title="Support queue"
+        description="Assign owners, set priority, keep internal notes, reply, and close with auditability."
+        breadcrumbs={[{ href: '/admin/overview/', label: 'Admin' }, { label: 'Support' }]}
+        metrics={[
+          { label: 'Visible', value: filteredTickets.length },
+          { label: 'Open', value: normalizedTickets.filter((t) => t.status === 'open').length, tone: 'warn' },
+        ]}
+        actions={
+          fetchTickets ? (
+            <button type="button" onClick={() => void fetchTickets()} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[12px]">
+              Refresh
+            </button>
+          ) : null
+        }
+      />
 
       <div className="flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">

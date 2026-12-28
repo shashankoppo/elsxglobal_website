@@ -2575,6 +2575,59 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'create-customer-user') {
+      const email = String(payload.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return NextResponse.json({ error: 'A valid customer email is required' }, { status: 400 });
+      }
+
+      const siteUrl =
+        process.env.NEXT_PUBLIC_SITE_URL ||
+        process.env.NEXT_PUBLIC_SUPABASE_URL ||
+        'https://www.elsxglobal.com';
+      const redirectTo = `${siteUrl.replace(/\/$/, '')}/portal/reset-password/`;
+
+      const { data: invited, error: inviteErr } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
+        redirectTo,
+      });
+
+      if (inviteErr) {
+        const message = String(inviteErr.message || '');
+        if (/already|registered|exists/i.test(message)) {
+          return NextResponse.json({ error: 'That email already has an account' }, { status: 409 });
+        }
+        const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+          email,
+          password: crypto.randomBytes(18).toString('base64url'),
+          email_confirm: false,
+        });
+        if (createErr || !created?.user) {
+          return NextResponse.json(
+            { error: 'Customer account could not be created. Check Auth SMTP and try again.' },
+            { status: 503 }
+          );
+        }
+        await logActivity('user_create', `Created customer ${email}`, { userId: created.user.id, email });
+        return NextResponse.json({
+          ok: true,
+          userId: created.user.id,
+          email,
+          message: 'Account created. Invite mail depends on Auth SMTP. Send a password reset if they cannot sign in.',
+        });
+      }
+
+      await logActivity('user_invite', `Invited customer ${email}`, {
+        userId: invited?.user?.id,
+        email,
+      });
+      return NextResponse.json({
+        ok: true,
+        userId: invited?.user?.id || null,
+        email,
+        message: 'Invite created. Delivery depends on Auth SMTP configuration.',
+      });
+    }
+
     if (action === 'approve-order') {
       const { orderId, newStatus, manualOnly } = payload;
       if (!orderId) return NextResponse.json({ error: 'orderId is required' }, { status: 400 });

@@ -128,8 +128,8 @@ export default function Page() {
                 The signed-in action create_email_account refuses the request until credentials are
                 delivered. A service with no domain cannot host a mailbox. The configured mail
                 adapter creates the account on the panel. If the panel rejects the request, the
-                email_accounts row is not written. The current service desk does not show a mailbox
-                form.
+                email_accounts row is not written. The signed-in service desk shows a mailbox form
+                after credentials and a domain exist.
               </p>
             </PanelCard>
             <PanelCard className="v4-panel p-6">

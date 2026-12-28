@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { computeSlaClock, formatSlaBadge } from '@/lib/support/sla';
 import { ticketBody, ticketTitle, ticketMatchesQuery, normalizeTicket } from '@/lib/support/tickets';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 
 // ─── SERVICES ────────────────────────────────────────────────
 const DEFAULT_MANUAL_FORM = {
@@ -696,11 +697,13 @@ export function UsersTab({
   showToast,
   onRefresh,
   canSuspend = true,
+  canCreate = false,
 }: {
   users: Record<string, unknown>[];
   showToast?: (t: 'success' | 'error', m: string) => void;
   onRefresh?: () => void;
   canSuspend?: boolean;
+  canCreate?: boolean;
 }) {
   const [usersList, setUsersList] = useState(initialUsers);
   const [listLoading, setListLoading] = useState(initialUsers.length === 0);
@@ -726,6 +729,8 @@ export function UsersTab({
     wallet?: Record<string, unknown> | null;
   } | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteBusy, setInviteBusy] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setListLoading(true);
@@ -825,6 +830,24 @@ export function UsersTab({
     setActionLoading(null);
   };
 
+  const handleInvite = async (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    const email = inviteEmail.trim().toLowerCase();
+    if (!email) return;
+    setInviteBusy(true);
+    const res = await adminFetch('create-customer-user', { email });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast('error', body.error || 'Customer invite failed');
+    } else {
+      toast('success', body.message || 'Customer invite created');
+      setInviteEmail('');
+      void loadUsers();
+      onRefresh?.();
+    }
+    setInviteBusy(false);
+  };
+
   const filteredUsers = usersList.filter((u) => {
     const hay = `${u.email || ''} ${u.user_id || ''}`.toLowerCase();
     if (searchQuery && !hay.includes(searchQuery.toLowerCase())) return false;
@@ -836,15 +859,16 @@ export function UsersTab({
 
   return (
     <div className="space-y-4 relative">
-      <div className="flex items-center justify-between pb-4 border-b border-border/50">
-        <div>
-          <h1 className="text-xl font-semibold text-foreground">Identity & Access</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">
-            Suspend, reset credentials, and inspect customer orders/services
-          </p>
-          {listMeta && <p className="text-[11px] text-muted-foreground mt-1 font-mono">{listMeta}</p>}
-        </div>
-        <div className="flex items-center gap-2">
+      <ConsolePageHeader
+        title="Users"
+        description="Invite a customer, inspect the account tree, suspend access, and send a password reset. Invite delivery depends on Auth SMTP."
+        breadcrumbs={[{ href: '/admin/overview/', label: 'Admin' }, { label: 'Users' }]}
+        metrics={[
+          { label: 'Accounts', value: usersList.length },
+          { label: 'Suspended', value: usersList.filter((u) => u.is_suspended).length, tone: 'warn' },
+          { label: 'Unverified', value: usersList.filter((u) => !u.email_confirmed_at).length },
+        ]}
+        actions={
           <button
             type="button"
             onClick={() => { void loadUsers(); onRefresh?.(); }}
@@ -853,6 +877,34 @@ export function UsersTab({
             <RefreshCw className={`h-3.5 w-3.5 ${listLoading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
+        }
+      />
+      {listMeta && <p className="text-[11px] text-muted-foreground font-mono">{listMeta}</p>}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {canCreate ? (
+          <form onSubmit={(e) => void handleInvite(e)} className="flex flex-wrap items-center gap-2">
+            <input
+              type="email"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="Invite customer email"
+              className="w-64 rounded-md border border-border bg-background px-3 py-1.5 text-[13px]"
+              required
+            />
+            <button
+              type="submit"
+              disabled={inviteBusy}
+              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground disabled:opacity-50"
+            >
+              {inviteBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+              Invite customer
+            </button>
+          </form>
+        ) : (
+          <p className="text-[12px] text-muted-foreground">Customer invites need a master or IAM write role.</p>
+        )}
+        <div className="flex items-center gap-2">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAdmin } from '../layout-client';
 import { adminFetch } from '../components/admin-fetch';
 import { Loader2, Zap, HardDrive, Network, Lock, Server, Database, Globe, Bot } from 'lucide-react';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 
 const PRODUCTS = [
   { kind: 'workers', label: 'Edge Workers', href: '/admin/workers/', icon: Zap },
@@ -51,12 +52,12 @@ export default function AdminCloudOverviewPage() {
 
   return (
     <div className="space-y-4">
-      <div className="pb-4 border-b border-border/50">
-        <h1 className="text-xl font-semibold">Fleet Overview</h1>
-        <p className="text-[13px] text-muted-foreground mt-1">
-          Live resource counts from PostgreSQL — synchronized with dedicated product consoles. Zero means empty, never demo.
-        </p>
-      </div>
+      <ConsolePageHeader
+        title="Fleet overview"
+        description="Live resource counts from PostgreSQL. Zero means empty inventory, never demo rows."
+        breadcrumbs={[{ href: '/admin/overview/', label: 'Admin' }, { label: 'Fleet overview' }]}
+        metrics={PRODUCTS.map((p) => ({ label: p.label, value: loading ? '—' : counts[p.kind] ?? 0 }))}
+      />
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin" /></div>
       ) : (

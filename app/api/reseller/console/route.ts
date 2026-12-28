@@ -28,7 +28,7 @@ export const dynamic = 'force-dynamic';
 function domainErrorResponse(e: unknown) {
   if (e instanceof DomainError) {
     const problem = problemFromDomainError(e);
-    return NextResponse.json(problem, { status: e.status });
+    return NextResponse.json({ ...problem, error: problem.detail }, { status: e.status });
   }
   return NextResponse.json({ error: 'Unexpected error' }, { status: 500 });
 }
@@ -183,7 +183,10 @@ export async function POST(request: Request) {
 
     const ctx = await ownReseller();
     if ('error' in ctx && ctx.error) return ctx.error;
-    const action = String(body?.action || 'link_customer');
+    const action = String(body?.action || (body?.email ? 'link_customer' : ''));
+    if (!action) {
+      return NextResponse.json({ error: 'A reseller action is required', detail: 'A reseller action is required' }, { status: 400 });
+    }
 
     if (action === 'preview_invite' || action === 'accept_invite') {
       return withIdempotency(
@@ -450,12 +453,16 @@ export async function POST(request: Request) {
           return { status: 200, body: { ok: true } };
         }
 
-        const linked = await linkCustomerByEmail(ctx.admin, {
-          resellerId: reseller.id,
-          email: String(body.email || ''),
-          actorUserId: ctx.user.id,
-        });
-        return { status: 200, body: { ok: true, customer_user_id: linked.customer_user_id } };
+        if (action === 'link_customer') {
+          const linked = await linkCustomerByEmail(ctx.admin, {
+            resellerId: reseller.id,
+            email: String(body.email || ''),
+            actorUserId: ctx.user.id,
+          });
+          return { status: 200, body: { ok: true, customer_user_id: linked.customer_user_id } };
+        }
+
+        throw new DomainError('validation', `Unknown reseller action: ${action}`, 400);
       }
     );
   } catch (e) {

@@ -26,10 +26,15 @@ export function resolvePublicOrigin(headers: Headers, fallbackUrl: string): stri
   }
 
   const forwardedProto = firstHeaderValue(headers.get('x-forwarded-proto')).toLowerCase();
-  const proto =
+  let proto =
     forwardedProto === 'http' || forwardedProto === 'https'
       ? forwardedProto
       : parsedFallback.protocol.replace(/:$/, '') || 'https';
+
+  const publicHost = resolvedHost.split(':')[0]?.toLowerCase() ?? '';
+  if (proto === 'http' && (publicHost === 'elsxglobal.com' || publicHost.endsWith('.elsxglobal.com'))) {
+    proto = 'https';
+  }
 
   return `${proto}://${resolvedHost}`;
 }

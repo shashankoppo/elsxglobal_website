@@ -154,7 +154,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
   {
     title: 'Customers',
     items: [
-      { id: 'users', href: '/admin/users/', label: 'Users', manages: 'Customers, roles, suspend, password reset' },
+      { id: 'users', href: '/admin/users/', label: 'Users', manages: 'Invite customers, inspect 360, suspend, password reset' },
       {
         id: 'staff',
         href: '/admin/staff/',

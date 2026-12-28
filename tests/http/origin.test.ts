@@ -24,7 +24,7 @@ describe('resolvePublicOrigin', () => {
     });
 
     expect(resolvePublicOrigin(headers, 'http://0.0.0.0:80/portal')).toBe(
-      'http://elsxglobal.com'
+      'https://elsxglobal.com'
     );
   });
 

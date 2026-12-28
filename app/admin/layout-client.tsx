@@ -580,7 +580,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                 </div>
                 <span className="flex flex-col leading-tight">
                   <span className="font-semibold text-[13px] tracking-tight text-text-primary-v4">ELSxGlobal</span>
-                  <span className="text-[10px] uppercase tracking-[0.14em] text-text-muted-v4">Control plane</span>
+                  <span className="text-[10px] uppercase tracking-[0.14em] text-text-muted-v4">Management console</span>
                 </span>
               </Link>
             </div>
@@ -666,7 +666,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-1.5 text-[12.5px]">
                 <span className="text-text-muted-v4">ELSxGlobal</span>
                 <ChevronRight className="h-3 w-3 text-text-muted-v4 opacity-50" />
-                <span className="text-text-muted-v4">Control plane</span>
+                <span className="text-text-muted-v4">Management console</span>
                 <ChevronRight className="h-3 w-3 text-text-muted-v4 opacity-50" />
                 <span className="text-text-primary-v4 font-medium">{activeLabel}</span>
               </div>
@@ -806,7 +806,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
             {/* Page content */}
             <main className="flex-1 p-4 sm:p-5 w-full min-w-0 overflow-auto">
-              <div key={activeTabId} className="admin-page-enter console-page max-w-6xl">
+              <div key={activeTabId} className="admin-page-enter console-page w-full max-w-[1600px]">
                 {deskAllowed ? (
                   children
                 ) : (

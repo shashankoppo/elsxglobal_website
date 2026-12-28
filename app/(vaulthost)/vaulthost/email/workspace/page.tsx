@@ -136,9 +136,9 @@ export default function Page() {
               <p className="text-sm text-text-secondary-v4 leading-relaxed">
                 After credentials exist, staff or the signed-in create_email_account action can
                 create each local part on the stored domain. The action uses the panel username on
-                the service. An awaiting-credentials row cannot create mailboxes. The current
-                service desk does not show a mailbox form. Passwords are hashed and are not
-                returned on list payloads.
+                the service. An awaiting-credentials row cannot create mailboxes. The signed-in
+                service desk shows that mailbox form after credentials and a domain exist. Passwords
+                are hashed and are not returned on list payloads.
               </p>
             </PanelCard>
             <PanelCard className="v4-panel p-6">

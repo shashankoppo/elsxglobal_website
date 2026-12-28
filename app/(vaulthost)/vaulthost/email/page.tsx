@@ -558,7 +558,7 @@ export default function EmailHostingPage() {
                   <li>No four-tier Starter, Business, Pro, or Enterprise per-mailbox catalog. Two active SKUs are published.</li>
                   <li>No per-mailbox checkout price. Registry prices are plan prices in INR. {CATALOG_TAX_CARD_NOTE}.</li>
                   <li>No unlimited mailboxes, no 50 GB default on every plan, and no 5-minute DNS instant setup clock.</li>
-                  <li>No mailbox form on the current service desk. Staff or the signed-in action create mailboxes after credentials.</li>
+                  <li>The signed-in service desk shows a mailbox form after credentials are delivered and a domain is saved. Catalog mailbox counts stay labels.</li>
                   <li>No live global mail fleet, dedicated outbound address, legal-hold archive, or financial mailbox SLA.</li>
                   <li>No free migration clock and no zero-downtime cutover claim on this landing.</li>
                   <li>No claim that platform SMTP is already delivering order or auth mail.</li>

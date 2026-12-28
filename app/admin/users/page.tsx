@@ -20,6 +20,7 @@ export default function AdminPage() {
       showToast={showToast}
       onRefresh={fetchUsers}
       canSuspend={Boolean(admin?.permissions?.includes('admin.users.suspend') || admin?.role === 'master')}
+      canCreate={Boolean(admin?.permissions?.includes('admin.users.write') || admin?.role === 'master')}
     />
   );
 }

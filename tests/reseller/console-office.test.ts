@@ -10,6 +10,7 @@ import {
 import {
   classifyResellerConsoleResponse,
   newResellerIdempotencyKey,
+  readResellerApiError,
 } from '@/lib/modules/reseller/console-session';
 import { formatInrFromPaise, presentResellerCommerce } from '@/lib/modules/reseller/tax-presentation';
 import type { ResellerAccount } from '@/lib/modules/reseller/types';
@@ -129,6 +130,14 @@ describe('reseller console session gates', () => {
     const key = newResellerIdempotencyKey();
     expect(key.length).toBeGreaterThanOrEqual(8);
     expect(key.length).toBeLessThanOrEqual(128);
+  });
+
+  it('surfaces DomainError detail and HTML failures instead of Request failed', () => {
+    expect(readResellerApiError(400, JSON.stringify({ detail: 'That storefront slug is reserved' }))).toBe(
+      'That storefront slug is reserved'
+    );
+    expect(readResellerApiError(401, JSON.stringify({ error: 'Unauthorized' }))).toBe('Sign in again to continue.');
+    expect(readResellerApiError(502, '<html>bad gateway</html>')).toMatch(/HTTP 502/);
   });
 });
 

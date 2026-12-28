@@ -13,6 +13,7 @@ import { RESELLER_CONSOLE_TABS, isResellerConsoleTab } from '@/lib/modules/resel
 import {
   classifyResellerConsoleResponse,
   newResellerIdempotencyKey,
+  readResellerApiError,
 } from '@/lib/modules/reseller/console-session';
 import { formatInrFromPaise, presentResellerBuyerTax } from '@/lib/modules/reseller/tax-presentation';
 import type {
@@ -29,6 +30,15 @@ type Snap = ResellerConsoleSnapshot;
 const TABS = RESELLER_CONSOLE_TABS.map((item) => ({ id: item.tab, label: item.label }));
 const RESELLER_CONSOLE_API = '/api/reseller/console/';
 
+function previewStorefrontSlug(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
+
 export function ResellerConsole({ office = false }: { office?: boolean }) {
   const searchParams = useSearchParams();
   const tabFromQuery = searchParams.get('tab') || '';
@@ -36,6 +46,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   const [snap, setSnap] = useState<Snap | null | undefined>(undefined);
   const [gate, setGate] = useState<ResellerConsoleGate>('loading');
   const [msg, setMsg] = useState('');
+  const [msgTone, setMsgTone] = useState<'ok' | 'error'>('ok');
   const [email, setEmail] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteToken, setInviteToken] = useState('');
@@ -76,7 +87,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(RESELLER_CONSOLE_API);
+      const res = await fetch(RESELLER_CONSOLE_API, { credentials: 'include', cache: 'no-store' });
       const json = (await res.json().catch(() => null)) as Partial<Snap> | { error?: string } | null;
       const classified = classifyResellerConsoleResponse({ status: res.status, body: json });
       setGate(classified.gate);
@@ -120,20 +131,36 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
 
   async function post(body: Record<string, unknown>): Promise<any> /* reseller console JSON is action-shaped */ {
     setMsg('');
-    const res = await fetch(RESELLER_CONSOLE_API, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': newResellerIdempotencyKey(),
-      },
-      body: JSON.stringify(body),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setMsg(json.detail || json.error || 'Request failed');
+    setMsgTone('ok');
+    try {
+      const res = await fetch(RESELLER_CONSOLE_API, {
+        method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': newResellerIdempotencyKey(),
+        },
+        body: JSON.stringify(body),
+      });
+      const raw = await res.text();
+      let json: Record<string, unknown> = {};
+      try {
+        json = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      } catch {
+        json = {};
+      }
+      if (!res.ok) {
+        setMsgTone('error');
+        setMsg(readResellerApiError(res.status, raw));
+        return null;
+      }
+      return json;
+    } catch {
+      setMsgTone('error');
+      setMsg('The console could not reach the server. Check the connection and retry.');
       return null;
     }
-    return json;
   }
 
   const siteConfig = useMemo(
@@ -266,7 +293,18 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
       {blocked && (
         <p className="text-sm text-amber-400">Account not active — mutations are closed until staff reactivate.</p>
       )}
-      {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+      {msg && (
+        <p
+          className={`rounded-md border px-3 py-2 text-sm ${
+            msgTone === 'error'
+              ? 'border-red-500/30 bg-red-500/10 text-red-400'
+              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+          }`}
+          role="status"
+        >
+          {msg}
+        </p>
+      )}
       {inviteToken && (
         <div className="text-xs break-all rounded border border-border bg-muted/30 p-2 space-y-1">
           <p>Share this accept link with the invited email. The token is shown once.</p>
@@ -424,7 +462,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             className="flex flex-wrap gap-2"
             onSubmit={async (e) => {
               e.preventDefault();
-              const json = await post({ email });
+              const json = await post({ action: 'link_customer', email });
               if (json) {
                 setMsg('Customer linked');
                 setEmail('');
@@ -642,6 +680,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             onSubmit={async (e) => {
               e.preventDefault();
               if (orderTax.gstinError) {
+                setMsgTone('error');
                 setMsg(orderTax.gstinError);
                 return;
               }
@@ -922,6 +961,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               e.preventDefault();
               const json = await post({ action: 'save_storefront', slug: slugDraft });
               if (json?.slug) {
+                setMsgTone('ok');
                 setMsg(`Storefront saved at /r/${json.slug}/`);
                 load();
               }
@@ -934,6 +974,11 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               placeholder="your-brand"
               className="flex-1 min-w-[180px] rounded border border-border bg-background px-3 py-2 text-sm font-mono"
             />
+            {slugDraft.trim() ? (
+              <p className="w-full text-xs text-muted-foreground">
+                Saved path becomes <span className="font-mono text-foreground">/r/{previewStorefrontSlug(slugDraft) || '…'}/</span>
+              </p>
+            ) : null}
             <button
               type="submit"
               disabled={blocked}
@@ -1367,6 +1412,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             onSubmit={async (e) => {
               e.preventDefault();
               if (snap?.reseller?.license?.features?.webhooks === false) {
+                setMsgTone('error');
                 setMsg('Webhooks require a Pro or Business reseller license');
                 return;
               }

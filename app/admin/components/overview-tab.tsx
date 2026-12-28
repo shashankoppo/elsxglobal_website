@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { adminFetch } from './admin-fetch';
 import { OpsToolsBar } from './ops-tools-bar';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ADMIN_NAV } from '@/lib/admin/nav';
 import { filterAdminNav } from '@/lib/admin/access';
 import type { AdminRole } from '@/lib/billing/adminPrivilege';
@@ -155,16 +156,23 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-border/50">
-        <div>
-          <h1 className="text-xl font-semibold text-foreground">Operations home</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Work queues first, then live counts from orders, services, tickets, and invoices</p>
-        </div>
-        <button onClick={handleRefreshAll} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium transition-colors">
-          <RefreshCw className="h-3.5 w-3.5" />Refresh
-        </button>
-      </div>
+      <ConsolePageHeader
+        title="Operations home"
+        description="Work queues first, then live counts from orders, services, tickets, and invoices. Empty queues stay empty."
+        breadcrumbs={[{ label: 'Admin' }, { label: 'Overview' }]}
+        metrics={[
+          { label: 'Pending orders', value: stats?.pendingOrders ?? '—', tone: stats?.pendingOrders ? 'warn' : 'good' },
+          { label: 'Open tickets', value: stats?.openTickets ?? '—', tone: stats?.openTickets ? 'warn' : 'good' },
+          { label: 'Unpaid invoices', value: stats?.unpaidInvoices ?? '—', tone: stats?.unpaidInvoices ? 'bad' : 'good' },
+          { label: 'Active services', value: stats?.activeServices ?? '—' },
+          { label: 'Revenue', value: stats ? `Rs ${stats.totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—' },
+        ]}
+        actions={
+          <button onClick={handleRefreshAll} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium transition-colors">
+            <RefreshCw className="h-3.5 w-3.5" />Refresh
+          </button>
+        }
+      />
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Today’s work queue</h2>
@@ -200,22 +208,24 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
         </div>
       </section>
 
-      <div className="space-y-4">
-        <h2 className="text-sm font-semibold">Manage the platform</h2>
-        {moduleGroups.map((group) => (
-          <div key={group.title}>
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">{group.title}</p>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-              {group.items.map((mod) => (
-                <Link key={mod.href} href={mod.href} className="rounded-lg border border-border px-3 py-2 hover:border-primary block">
-                  <div className="text-[13px] font-medium">{mod.label}</div>
-                  <p className="text-[11px] text-muted-foreground">{mod.manages}</p>
-                </Link>
-              ))}
+      <details className="rounded-lg border border-border p-3">
+        <summary className="cursor-pointer text-sm font-semibold">All desks</summary>
+        <div className="mt-3 space-y-4">
+          {moduleGroups.map((group) => (
+            <div key={group.title}>
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">{group.title}</p>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                {group.items.map((mod) => (
+                  <Link key={mod.href} href={mod.href} className="rounded-lg border border-border px-3 py-2 hover:border-primary block">
+                    <div className="text-[13px] font-medium">{mod.label}</div>
+                    <p className="text-[11px] text-muted-foreground">{mod.manages}</p>
+                  </Link>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </details>
 
       {/* Primary stat cards */}
       <div className="grid grid-cols-4 gap-3">

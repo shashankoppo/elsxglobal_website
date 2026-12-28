@@ -4,7 +4,7 @@
 
 import crypto from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { IdempotencyConflictError, IdempotencyRequiredError } from '@/lib/modules/errors';
+import { DomainError, IdempotencyConflictError, IdempotencyRequiredError } from '@/lib/modules/errors';
 
 export function requireIdempotencyKey(headerValue: string | null): string {
   const key = (headerValue || '').trim();
@@ -28,12 +28,15 @@ export async function beginIdempotent(
 ): Promise<{ hit: true; status: number; body: unknown } | { hit: false; keyHash: string; requestHash: string }> {
   const keyHash = hashKey(opts.rawKey);
   const requestHash = hashPayload(opts.payload);
-  const { data: existing } = await admin
+  const { data: existing, error: readError } = await admin
     .from('idempotency_keys')
     .select('request_hash, response_status, response_body, expires_at')
     .eq('scope', opts.scope)
     .eq('key_hash', keyHash)
     .maybeSingle();
+  if (readError) {
+    throw new DomainError('unavailable', 'Idempotency store is unavailable', 503);
+  }
 
   if (existing) {
     if (existing.expires_at && new Date(existing.expires_at).getTime() < Date.now()) {
@@ -45,7 +48,7 @@ export async function beginIdempotent(
     }
   }
 
-  await admin.from('idempotency_keys').upsert(
+  const { error: writeError } = await admin.from('idempotency_keys').upsert(
     {
       scope: opts.scope,
       key_hash: keyHash,
@@ -54,6 +57,9 @@ export async function beginIdempotent(
     },
     { onConflict: 'scope,key_hash' }
   );
+  if (writeError) {
+    throw new DomainError('unavailable', 'Idempotency store is unavailable', 503);
+  }
 
   return { hit: false, keyHash, requestHash };
 }

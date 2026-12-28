@@ -42,10 +42,11 @@ describe('portal and admin management workflows', () => {
     expect(read('app/admin/iam/page.tsx')).toMatch(/iam-list/);
   });
 
-  it('lets staff correct commercial created dates and collect with wallet remainder', () => {
-    expect(read('app/admin/components/tickets-users-tab.tsx')).toMatch(/update-record-created-at/);
+  it('lets staff correct commercial issued dates and collect with wallet remainder', () => {
+    expect(read('app/admin/components/tickets-users-tab.tsx')).toMatch(/update-record-issued-at/);
     expect(read('app/admin/components/tickets-users-tab.tsx')).toMatch(/entity: 'service'/);
-    expect(read('app/api/admin/route.ts')).toMatch(/update-record-created-at/);
+    expect(read('app/api/admin/route.ts')).toMatch(/update-record-issued-at/);
+    expect(read('app/api/admin/route.ts')).toMatch(/Save the issued date instead/);
     expect(read('lib/billing/collectInvoice.ts')).toMatch(/wallet_applied_paise/);
   });
 

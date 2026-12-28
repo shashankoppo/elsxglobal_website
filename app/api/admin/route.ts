@@ -6725,8 +6725,9 @@ export async function POST(request: Request) {
     if (action === 'update-service') {
       const validatedPayload = updateServiceSchema.parse(payload);
       const { serviceId, action: _action, ...updates } = validatedPayload;
-      // Created-date corrections use update-record-created-at so activity log times stay on the save clock.
+      // Created stays the original row timestamp. Commercial corrections use issued_at.
       delete (updates as Record<string, unknown>).created_at;
+      delete (updates as Record<string, unknown>).issued_at;
       const { data: before } = await supabaseAdmin
         .from('hosting_services')
         .select('id,user_id,status,setup_status,plan_name,hostname,domain,ip_address,username,ssh_port,web_console_url,control_panel_url,order_id,created_at')
@@ -6825,6 +6826,13 @@ export async function POST(request: Request) {
     }
 
     if (action === 'update-record-created-at') {
+      return NextResponse.json(
+        { error: 'Created is the original record time. Save the issued date instead.' },
+        { status: 409 },
+      );
+    }
+
+    if (action === 'update-record-issued-at') {
       const { parseCommercialCreatedAt, CREATED_AT_ENTITIES } = await import('@/lib/admin/createdAt');
       const entity = String(payload.entity || '') as keyof typeof CREATED_AT_ENTITIES;
       const recordId = String(payload.id || payload.recordId || '').trim();
@@ -6835,34 +6843,35 @@ export async function POST(request: Request) {
       if (!hasAdminPermission(staffRole, spec.permission)) {
         return NextResponse.json({ error: 'Forbidden: insufficient admin role for this action' }, { status: 403 });
       }
-      const parsedCreated = parseCommercialCreatedAt(payload.createdAt || payload.created_at);
-      if ('error' in parsedCreated) {
-        return NextResponse.json({ error: parsedCreated.error }, { status: 400 });
+      const parsedIssued = parseCommercialCreatedAt(payload.issuedAt || payload.issued_at || payload.createdAt);
+      if ('error' in parsedIssued) {
+        return NextResponse.json({ error: parsedIssued.error.replace('Created date', 'Issued date') }, { status: 400 });
       }
       const { data: before } = await supabaseAdmin
         .from(spec.table)
-        .select('id, created_at')
+        .select('id, created_at, issued_at')
         .eq('id', recordId)
         .maybeSingle();
       if (!before?.id) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
       const { error } = await supabaseAdmin
         .from(spec.table)
-        .update({ created_at: parsedCreated.iso })
+        .update({ issued_at: parsedIssued.iso })
         .eq('id', recordId);
       if (error) {
         if (isPostgrestUnavailable(error)) {
-          await pgUpsertRow(spec.table, { id: recordId, created_at: parsedCreated.iso }, 'id');
+          await pgUpsertRow(spec.table, { id: recordId, issued_at: parsedIssued.iso }, 'id');
         } else {
           throw error;
         }
       }
-      await logActivity('record_created_at', `Corrected ${entity} created date`, {
+      await logActivity('record_issued_at', `Corrected ${entity} issued date`, {
         entity,
         recordId,
-        previousCreatedAt: before.created_at || null,
-        createdAt: parsedCreated.iso,
+        createdAt: before.created_at || null,
+        previousIssuedAt: before.issued_at || null,
+        issuedAt: parsedIssued.iso,
       });
-      return NextResponse.json({ ok: true, created_at: parsedCreated.iso });
+      return NextResponse.json({ ok: true, issued_at: parsedIssued.iso, created_at: before.created_at || null });
     }
 
     // Settings — never echo full Razorpay/Stripe secrets to the admin client
@@ -7602,6 +7611,7 @@ export async function POST(request: Request) {
           manual_setup_notes: manual_setup_notes || 'Provisioned manually via VaultHost Admin Console.',
           next_renewal_at: renewalAt,
           renewal_date: renewalAt,
+          issued_at: new Date().toISOString(),
         })
         .select(SERVICES_STAFF_SELECT)
         .single();
@@ -7833,7 +7843,7 @@ export async function POST(request: Request) {
       let rows: Record<string, unknown>[] = [];
       const listed = await supabaseAdmin
         .from('hosting_services')
-        .select('id, user_id, domain, hostname, plan_id, plan_name, tier, status, setup_status, specs_json, expires_at, created_at')
+        .select('id, user_id, domain, hostname, plan_id, plan_name, tier, status, setup_status, specs_json, expires_at, created_at, issued_at, renewal_date, next_renewal_at, billing_cycle')
         .order('created_at', { ascending: false })
         .limit(400);
       if (listed.error) {
@@ -7857,6 +7867,9 @@ export async function POST(request: Request) {
           setup_status: row.setup_status || null,
           expires_at: row.expires_at || null,
           created_at: row.created_at || null,
+          issued_at: row.issued_at || row.created_at || null,
+          renewal_date: row.renewal_date || row.next_renewal_at || null,
+          billing_cycle: row.billing_cycle || null,
           registrar,
           lifecycle,
           lifecycleLabel: domainLifecycleLabel(lifecycle),

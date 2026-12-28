@@ -156,6 +156,8 @@ async function assembleServiceDetail(
       billingCycle: billingCycleLabel(billingCycle),
       createdAt: service.created_at || null,
       createdLabel: formatIstDate(service.created_at),
+      issuedAt: service.issued_at || service.created_at || null,
+      issuedLabel: formatIstDate(service.issued_at || service.created_at),
       renewsAt: service.next_renewal_at || service.renewal_date || null,
       renewsLabel: formatIstDate(service.next_renewal_at || service.renewal_date),
       location: asText(service.location) || asText(order?.server_location) || null,

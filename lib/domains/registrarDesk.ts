@@ -273,7 +273,13 @@ export async function registerPaidDomain(
     return { ok: true, message: 'Domain is already registered.' };
   }
 
-  const registered = await client.registerDomain(domain, 1);
+  const { domainYearsFromTermMonths } = await import('@/lib/admin/renewalTerm');
+  let years = 1;
+  if (service.order_id) {
+    const { data: order } = await admin.from('hosting_orders').select('term_months').eq('id', service.order_id).maybeSingle();
+    years = domainYearsFromTermMonths(order?.term_months);
+  }
+  const registered = await client.registerDomain(domain, years);
   if (!registered.ok) {
     const reconciled = registered.pending ? await reconcileRegistered(client, domain) : null;
     if (reconciled) {
@@ -337,7 +343,7 @@ export async function registerPaidDomain(
   return { ok: true, message: note };
 }
 
-export async function renewPaidDomain(admin: AdminLike, serviceId: string): Promise<{ ok: boolean; message: string }> {
+export async function renewPaidDomain(admin: AdminLike, serviceId: string, years = 1): Promise<{ ok: boolean; message: string }> {
   const { data: service } = await admin.from('hosting_services').select('*').eq('id', serviceId).maybeSingle();
   if (!service || !isDomainService(service)) return { ok: true, message: 'Not a domain service.' };
   const domain = normalizeDomainName(service.domain || service.hostname);
@@ -348,7 +354,7 @@ export async function renewPaidDomain(admin: AdminLike, serviceId: string): Prom
   }
   const client = nameSiloFromSettings(settings);
   const before = await client.getDomainInfo(domain);
-  const renewed = await client.renewDomain(domain, 1);
+  const renewed = await client.renewDomain(domain, Math.min(10, Math.max(1, Math.trunc(Number(years) || 1))));
   const after = await client.getDomainInfo(domain);
   const expiryMoved = Boolean(before.data?.expires && after.data?.expires && before.data.expires !== after.data.expires);
   if (!renewed.ok && !expiryMoved) {

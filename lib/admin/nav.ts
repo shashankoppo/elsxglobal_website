@@ -47,7 +47,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
       { id: 'orders', href: '/admin/orders/', label: 'Orders', manages: 'Approve, provision, and refund purchases', badgeable: true },
       { id: 'services', href: '/admin/services/', label: 'Services', manages: 'Provisioned servers and credential delivery', badgeable: true },
       { id: 'hosting-power', href: '/admin/hosting-power/', label: 'Service power', manages: 'Staff inventory of hosting services, fulfillment mode, and adapter power status without customer passwords' },
-      { id: 'domains', href: '/admin/domains/', label: 'Domain operations', manages: 'NameSilo lock, nameservers, auth-code email, sync, and staff transfer submit' },
+      { id: 'domains', href: '/admin/domains/', label: 'Domain operations', manages: 'NameSilo lock, nameservers, auth-code email, sync, staff transfer submit, issued and renewal dates' },
       { id: 'invoices', href: '/admin/invoices/', label: 'Invoices', manages: 'Invoice status and GST source rows', badgeable: true },
       { id: 'credit-notes', href: '/admin/credit-notes/', label: 'Credit notes', manages: 'Exceptional refund credit-note desk' },
       { id: 'payments', href: '/admin/payments/', label: 'Transactions', manages: 'Payment records' },

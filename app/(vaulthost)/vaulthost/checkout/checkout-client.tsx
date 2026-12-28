@@ -53,6 +53,7 @@ export function CheckoutClient() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [termMonths, setTermMonths] = useState<MonthlyTermMonths>(1);
+  const [termYears, setTermYears] = useState(1);
   const [loading, setLoading] = useState(true);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [domain, setDomain] = useState('');
@@ -153,6 +154,10 @@ export function CheckoutClient() {
         if (rawBilling) {
           setBillingCycle(normalizeCycle(rawBilling));
         }
+        const rawYears = Number(searchParams.get('years') || 1);
+        if (Number.isFinite(rawYears)) setTermYears(Math.min(10, Math.max(1, Math.trunc(rawYears))));
+        const rawDomain = String(searchParams.get('domain') || '').trim();
+        if (rawDomain) setDomain(rawDomain);
 
         if (planId === 'custom') {
           const vcpu = Number(searchParams.get('vcpu') || 4);
@@ -302,6 +307,7 @@ export function CheckoutClient() {
     addonMonthlyTotal: addonTotal,
     billingCycle,
     termMonths,
+    termYears: registryPlan?.category === 'domains' ? termYears : 1,
     planTier: plan?.tier,
     coupon,
     availableCreditInr: walletBalanceInr,
@@ -395,7 +401,7 @@ export function CheckoutClient() {
       typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
         : `chk_${Date.now()}_${Math.random().toString(16).slice(2)}`;
-  }, [planId, billingCycle, termMonths, panel, includeGst, useCredits, coupon?.code, addonsKey, billingCountry, billingRegion, buyerGstin]);
+  }, [planId, billingCycle, termMonths, termYears, panel, includeGst, useCredits, coupon?.code, addonsKey, billingCountry, billingRegion, buyerGstin]);
 
   const handleCreateOrder = async () => {
     if (!user) {
@@ -433,6 +439,7 @@ export function CheckoutClient() {
           planTier: plan.tier,
           billingCycle,
           termMonths: billingCycle === 'monthly' ? termMonths : undefined,
+          termYears: registryPlan?.category === 'domains' ? termYears : undefined,
           domain,
           os,
           one_click_app: oneClickApp || '',
@@ -1240,12 +1247,47 @@ export function CheckoutClient() {
 
               {/* Billing cycle toggle (hidden for fixed annual domain/SSL products) */}
               {math.isFixedAnnualProduct ? (
-                <div className="mb-4 p-3 rounded-xl border border-primary/30 bg-primary/5 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold">Term: 1 Year Registration</p>
-                    <p className="text-[11px] text-muted-foreground">Standard ICANN / Registry annual term</p>
+                <div className="mb-4 space-y-3">
+                  <div className="p-3 rounded-xl border border-primary/30 bg-primary/5 flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-semibold">
+                        Term: {registryPlan?.category === 'domains' ? `${termYears} year${termYears > 1 ? 's' : ''}` : '1 Year'}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {registryPlan?.category === 'domains'
+                          ? 'Catalog registration is priced per year. Checkout multiplies that year price by the selected term. NameSilo may refuse a term the TLD does not sell.'
+                          : 'SSL products stay on a one-year term.'}
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono font-semibold text-primary">
+                      {registryPlan?.category === 'domains' ? `${termYears} yr` : '1 Year'}
+                    </span>
                   </div>
-                  <span className="text-xs font-mono font-semibold text-primary">1 Year</span>
+                  {registryPlan?.category === 'domains' ? (
+                    <div>
+                      <label className="text-sm font-medium mb-2 block">Registration years (1–10)</label>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {Array.from({ length: 10 }, (_, i) => i + 1).map((years) => (
+                          <button
+                            key={years}
+                            type="button"
+                            onClick={() => setTermYears(years)}
+                            className={`p-2 rounded-lg border-2 text-center transition-all ${
+                              termYears === years
+                                ? 'border-primary bg-primary/10 shadow-sm'
+                                : 'border-border/60 hover:border-border'
+                            }`}
+                          >
+                            <p className="text-xs font-semibold">{years}</p>
+                            <p className="text-[10px] text-muted-foreground">{years === 1 ? 'yr' : 'yrs'}</p>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-2">
+                        You pay the catalog year price × {termYears}. Renewal later uses the same year count you buy here.
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
               ) : (
                 <div className="mb-4">
@@ -1312,7 +1354,7 @@ export function CheckoutClient() {
               {/* Price breakdown */}
               <div className="space-y-2 mb-4 pb-4 border-b border-border">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Base ({math.isFixedAnnualProduct ? '1 Year' : billingCycle === 'monthly' ? `${termMonths} mo` : cycle.label})</span>
+                  <span className="text-muted-foreground">Base ({math.isFixedAnnualProduct ? (registryPlan?.category === 'domains' ? `${termYears} year${termYears > 1 ? 's' : ''}` : '1 Year') : billingCycle === 'monthly' ? `${termMonths} mo` : cycle.label})</span>
                   <span>
                     {billingCycle === 'pay_as_you_go' && !math.isFixedAnnualProduct
                       ? `₹${math.hourlyRate}/hr (cap ₹${math.baseTermAmount.toLocaleString('en-IN')})`
@@ -1410,7 +1452,9 @@ export function CheckoutClient() {
                     {billingCycle === 'pay_as_you_go' && !math.isFixedAnnualProduct
                       ? `prepaid cap ₹${amount.toLocaleString('en-IN')}/mo`
                       : math.isFixedAnnualProduct
-                        ? 'for 1 year registration'
+                        ? (registryPlan?.category === 'domains'
+                          ? `for ${termYears} year${termYears > 1 ? 's' : ''} registration`
+                          : 'for 1 year')
                         : `per ${cycle.suffix}`}
                   </p>
                 </div>

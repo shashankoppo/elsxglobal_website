@@ -315,6 +315,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'update-service': 'admin.services.write',
   'attach-service-customer': 'admin.services.write',
   'update-record-created-at': 'admin.read',
+  'update-record-issued-at': 'admin.read',
   'get-payment-settings': 'admin.payment_settings',
   'save-payment-settings': 'admin.payment_settings',
   'get-site-settings': 'admin.site_settings',

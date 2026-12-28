@@ -11,7 +11,8 @@ export type ProductDeskId =
   | 'licenses'
   | 'dns'
   | 'storage'
-  | 'workers';
+  | 'workers'
+  | 'domains';
 
 export interface ProductDesk {
   id: ProductDeskId;
@@ -92,6 +93,20 @@ export const PRODUCT_DESKS: readonly ProductDesk[] = [
     tabs: [
       { href: '/portal/licenses', label: 'My licenses' },
       { href: '/portal/marketplace', label: 'Modules' },
+    ],
+  },
+  {
+    id: 'domains',
+    name: 'Domains',
+    kicker: 'Registrar desk',
+    summary: 'Names on this account after payment. Lock, nameservers, transfer-code email, and renewal go through the NameSilo adapter when it is live. This is not an ICANN registrar console.',
+    portalHref: '/portal/domains',
+    adminHref: '/admin/domains/',
+    licenseProductId: 'domains',
+    tabs: [
+      { href: '/portal/domains', label: 'My domains' },
+      { href: '/portal/cloud/dns', label: 'DNS' },
+      { href: '/vaulthost/domains', label: 'Catalog' },
     ],
   },
 ];

@@ -9,6 +9,8 @@ type DomainService = {
   domain: string | null;
   plan_name: string | null;
   status: string | null;
+  issued_at?: string | null;
+  renewal_date?: string | null;
   registrar: {
     status?: string;
     expires?: string;
@@ -142,6 +144,13 @@ export function DomainDesk({ showToast }: { showToast: (t: 'success' | 'error', 
               <p className="text-sm font-medium">{selected.domain}</p>
               <p className="text-[12px] text-muted-foreground">{selected.registrar?.message || selected.lifecycleLabel}</p>
               <p className="text-[12px]">Expiry: {selected.registrar?.expires || 'Not recorded'} · Lock: {selected.registrar?.locked == null ? 'Unknown' : selected.registrar.locked ? 'Locked' : 'Unlocked'}</p>
+              <p className="text-[12px] text-muted-foreground">
+                Issued: {selected.issued_at ? new Date(selected.issued_at).toLocaleString('en-IN') : 'Not recorded'} ·
+                Renews: {selected.renewal_date ? new Date(selected.renewal_date).toLocaleDateString('en-IN') : 'Not recorded'}
+              </p>
+              <p className="text-[12px]">
+                <a className="underline" href={`/admin/services/?q=${encodeURIComponent(selected.domain || selected.id)}`}>Open service desk for issued and renewal dates</a>
+              </p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={Boolean(busy)} onClick={() => void run('sync')} className="px-3 py-1.5 rounded-md bg-muted text-[12px]">Sync</button>
                 <button type="button" disabled={Boolean(busy)} onClick={() => void run(selected.registrar?.locked ? 'unlock' : 'lock')} className="px-3 py-1.5 rounded-md bg-muted text-[12px]">

@@ -94,7 +94,7 @@ export default function VaultDomainsPage() {
             <span className="text-signal">DNS lives on a separate desk.</span>
           </>
         }
-        description="Buy a one-year domain registration SKU in INR. Tax follows the buyer billing country. Availability is checked against NameSilo only when that registrar is enabled and the API key answers. Zones and records are created later on the signed-in DNS desk. Public resolution depends on registrar nameserver delegation. This is not a global anycast DNS network, and it is not a BGP DNS-01 certificate plane."
+        description="Buy a catalog domain registration SKU in INR for 1 to 10 years. Tax follows the buyer billing country. Availability is checked against NameSilo only when that registrar is enabled and the API key answers. After payment, lock, nameservers, and renewal sit on the signed-in Domains desk. Zones and records are created later on the DNS desk. Public resolution depends on registrar nameserver delegation. This is not a global anycast DNS network, and it is not a BGP DNS-01 certificate plane."
       />
 
       <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
@@ -107,8 +107,8 @@ export default function VaultDomainsPage() {
               <div className="text-xs sm:text-sm text-text-muted-v4">Catalog TLD SKUs</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">1 year</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Annual registration</div>
+              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">1–10 yr</div>
+              <div className="text-xs sm:text-sm text-text-muted-v4">Checkout term</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Staff</div>
@@ -149,8 +149,8 @@ export default function VaultDomainsPage() {
                 <Globe className="w-8 h-8 text-signal mb-4" />
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Catalog checkout</h3>
                 <p className="text-text-secondary-v4">
-                  Each TLD is a plan-registry SKU billed annually. Checkout asks for the domain
-                  name. Payment is Razorpay. PCI-DSS compliant payment processing is via Razorpay.
+                  Each TLD is a plan-registry SKU priced per year. Checkout asks for the domain
+                  name and a 1–10 year term. Payment is Razorpay. PCI-DSS compliant payment processing is via Razorpay.
                   Enter the full name at checkout. The availability check marks a name available or taken only when NameSilo answers.
                 </p>
               </PanelCard>
@@ -308,10 +308,11 @@ export default function VaultDomainsPage() {
                   How to buy a catalog TLD
                 </h2>
                 <ol className="space-y-4 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
-                  <li>Pick a TLD from the catalog table. Prices come from the plan registry in paise.</li>
-                  <li>Sign in, open checkout, and type the domain you want registered.</li>
-                  <li>Pay in INR. {CATALOG_TAX_CARD_NOTE}. Domain SKUs are annual, not monthly compute.</li>
+                  <li>Pick a TLD from the catalog table. Prices come from the plan registry in paise per year.</li>
+                  <li>Sign in, open checkout, type the domain, and choose 1–10 years. The payable total is the year price times that term.</li>
+                  <li>Pay in INR. {CATALOG_TAX_CARD_NOTE}. Domain SKUs are term products, not monthly compute.</li>
                   <li>Wait while the service stays pending provisioning. Do not expect a live WHOIS row on this page.</li>
+                  <li>After delivery, open Portal → Domains to lock the name, save nameservers, email a transfer code, and renew.</li>
                   <li>If you also want zone hosting, buy the DNS plan and follow the desk steps above.</li>
                   <li>For transfer, sign in on the transfer page and submit the authorization code. Staff review it before NameSilo is charged.</li>
                 </ol>
@@ -319,6 +320,12 @@ export default function VaultDomainsPage() {
                   Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary}
                 </p>
                 <div className="flex flex-wrap gap-4 mt-6">
+                  <Link
+                    href="/portal/domains/"
+                    className="inline-flex items-center gap-2 text-sm text-signal"
+                  >
+                    Open the Domains desk <ArrowRight className="h-4 w-4" />
+                  </Link>
                   <Link
                     href="/portal/cloud/dns/"
                     className="inline-flex items-center gap-2 text-sm text-signal"
@@ -368,9 +375,9 @@ export default function VaultDomainsPage() {
             Catalog TLD registration SKUs
           </h2>
           <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-8">
-            One-year registration from the plan registry. {CATALOG_TAX_CARD_NOTE}. Renewal and
-            transfer amounts are confirmed at fulfillment. Checkout still needs the exact domain
-            typed in.
+            One-year catalog price from the plan registry. Checkout can buy 1–10 years at that
+            year price. {CATALOG_TAX_CARD_NOTE}. Transfer amounts are confirmed at fulfillment.
+            Checkout still needs the exact domain typed in.
           </p>
           <div className="overflow-x-auto rounded-2xl border border-hairline bg-ink">
             <table className="w-full text-sm">
@@ -399,7 +406,7 @@ export default function VaultDomainsPage() {
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       <Link
-                        href={`/vaulthost/checkout/?plan=${plan.id}&billing=annual`}
+                        href={`/vaulthost/checkout/?plan=${plan.id}&billing=annual&years=1`}
                         className="v4-btn-primary text-xs px-3.5 py-1.5 rounded-btn inline-block font-medium hover:opacity-90"
                       >
                         Checkout

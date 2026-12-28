@@ -13,7 +13,8 @@ import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import Link from 'next/link';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { deskQueryFromLocation } from '@/lib/admin/ops-search';
-import { CreatedAtEditor } from '@/components/admin/CreatedAtEditor';
+import { IssuedAtEditor } from '@/components/admin/IssuedAtEditor';
+import { RenewalTermControls } from '@/components/admin/RenewalTermControls';
 import { isBoundConsoleUrl } from '@/lib/console/guacamole';
 import { serviceCapabilities } from '@/lib/portal/serviceDetail';
 
@@ -516,6 +517,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                     ],
                     ['Renews', editingService.renewal_date ? new Date(String(editingService.renewal_date)).toLocaleDateString('en-IN') : 'Not set'],
                     ['Created', editingService.created_at ? new Date(String(editingService.created_at)).toLocaleString('en-IN') : ''],
+                    ['Issued', (editingService.issued_at || editingService.created_at) ? new Date(String(editingService.issued_at || editingService.created_at)).toLocaleString('en-IN') : ''],
                     ['Registrar', [editingService.registrar_provider, editingService.registrar_status, editingService.registrar_expires].filter(Boolean).join(' · ') || 'Not registered yet'],
                     ['Registrar note', String(editingService.registrar_message || '—')],
                   ] as Array<[string, string]>
@@ -607,38 +609,51 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   <option value="awaiting_ip">Awaiting IP Allocation</option>
                 </select>
               </div>
-              <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Renewal Date</label>
-                <input type="date" value={editingService.renewal_date ? new Date(editingService.renewal_date as string).toISOString().slice(0, 10) : ''} onChange={(e) => setEditingService({ ...editingService, renewal_date: new Date(e.target.value).toISOString() })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
-              </div>
+              <RenewalTermControls
+                renewalDate={editingService.renewal_date}
+                issuedAt={editingService.issued_at || editingService.created_at}
+                onChange={(iso) => setEditingService({ ...editingService, renewal_date: iso, next_renewal_at: iso })}
+              />
               <div className="sm:col-span-2">
-                <CreatedAtEditor
-                  value={editingService.created_at}
-                  onChange={(iso) => setEditingService({ ...editingService, created_at: iso })}
+                <IssuedAtEditor
+                  createdAt={editingService.created_at}
+                  issuedAt={editingService.issued_at || editingService.created_at}
+                  onChange={(iso) => setEditingService({ ...editingService, issued_at: iso })}
                   saving={createdAtSaving}
                   onSave={() => {
                     void (async () => {
                       setCreatedAtSaving(true);
                       setCreatedAtMsg('');
-                      const res = await adminFetch('update-record-created-at', {
+                      const res = await adminFetch('update-record-issued-at', {
                         entity: 'service',
                         id: editingService.id,
-                        createdAt: editingService.created_at,
+                        issuedAt: editingService.issued_at || editingService.created_at,
                       });
-                      const json = await res.json().catch(() => ({} as { error?: string; created_at?: string }));
+                      const json = await res.json().catch(() => ({} as { error?: string; issued_at?: string; created_at?: string }));
                       setCreatedAtSaving(false);
                       if (!res.ok) {
-                        setCreatedAtMsg(json.error || 'Created date could not be saved');
+                        setCreatedAtMsg(json.error || 'Issued date could not be saved');
                         return;
                       }
-                      setCreatedAtMsg('Created date saved. Activity log times stay on the original save clock.');
-                      setEditingService({ ...editingService, created_at: json.created_at || editingService.created_at });
+                      setCreatedAtMsg('Issued date saved. Created and activity log times stay unchanged.');
+                      setEditingService({
+                        ...editingService,
+                        issued_at: json.issued_at || editingService.issued_at,
+                        created_at: json.created_at || editingService.created_at,
+                      });
                       void fetchServices({ quiet: true });
                       void loadServiceActivity(String(editingService.id || ''));
                     })();
                   }}
                 />
                 {createdAtMsg ? <p className="text-[12px] text-muted-foreground mt-1">{createdAtMsg}</p> : null}
+                {String(editingService.tier || '') === 'domain' || /domain registration$/i.test(String(editingService.plan_name || '')) ? (
+                  <p className="text-[12px] mt-2">
+                    <a href={`/admin/domains/?q=${encodeURIComponent(String(editingService.domain || editingService.hostname || ''))}`} className="underline">
+                      Open domain operations for this name
+                    </a>
+                  </p>
+                ) : null}
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Hostname (FQDN)</label>

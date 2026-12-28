@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { adminFetch } from './admin-fetch';
-import { CreatedAtEditor } from '@/components/admin/CreatedAtEditor';
+import { IssuedAtEditor } from '@/components/admin/IssuedAtEditor';
 import { OpsToolsBar } from './ops-tools-bar';
 import {
   Loader2, Check, X as XIcon, Eye, RotateCcw, Search, CreditCard,
@@ -105,7 +105,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
       const data = await res.json();
       setDetailData(data);
       setDetailOrder(data.order);
-      setCreatedAtDraft(String(data.order?.created_at || ''));
+      setCreatedAtDraft(String(data.order?.issued_at || data.order?.created_at || ''));
       setCreatedAtMsg('');
     } else {
       setDetailData(null);
@@ -267,26 +267,27 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Region</p><p className="text-foreground">{detailData.order.server_location || '—'}</p></div>
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Created At</p><p className="text-foreground whitespace-nowrap">{new Date(detailData.order.created_at).toLocaleString()}</p></div>
               </div>
-              <CreatedAtEditor
-                value={createdAtDraft || detailData.order.created_at}
+              <IssuedAtEditor
+                createdAt={detailData.order.created_at}
+                issuedAt={createdAtDraft || detailData.order.issued_at || detailData.order.created_at}
                 onChange={setCreatedAtDraft}
                 saving={createdAtSaving}
                 onSave={() => {
                   void (async () => {
                     setCreatedAtSaving(true);
                     setCreatedAtMsg('');
-                    const res = await adminFetch('update-record-created-at', {
+                    const res = await adminFetch('update-record-issued-at', {
                       entity: 'order',
                       id: detailData.order.id,
-                      createdAt: createdAtDraft || detailData.order.created_at,
+                      issuedAt: createdAtDraft || detailData.order.issued_at || detailData.order.created_at,
                     });
                     const json = await res.json().catch(() => ({}));
                     setCreatedAtSaving(false);
                     if (!res.ok) {
-                      setCreatedAtMsg((json as { error?: string }).error || 'Created date could not be saved');
+                      setCreatedAtMsg((json as { error?: string }).error || 'Issued date could not be saved');
                       return;
                     }
-                    setCreatedAtMsg('Created date saved. Activity log time is unchanged.');
+                    setCreatedAtMsg('Issued date saved. Created and activity log times stay unchanged.');
                     await loadDetail(String(detailData.order.id));
                     onRefresh?.();
                   })();

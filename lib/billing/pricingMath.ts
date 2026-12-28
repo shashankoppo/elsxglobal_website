@@ -160,6 +160,8 @@ export interface CheckoutMathInput {
   billingCycle: CanonicalBillingCycle;
   /** 1–5 when billingCycle is monthly; ignored for 6/12/PAYG. */
   termMonths?: number | null;
+  /** 1–10 registration years for domain SKUs. Ignored for other products. */
+  termYears?: number | null;
   planTier?: string | null;
   coupon?: { discount_type: string; discount_value: number } | null;
   availableCreditInr?: number;
@@ -198,8 +200,11 @@ export function calculateCheckoutTotals(input: CheckoutMathInput): CheckoutMathR
   // Domain registrations & SSL certificates are billed per year (1 unit = 1 yr registration)
   // Monthly cycle: customer picks prepaid term 1–5 months (no "all monthly" flat list).
   const termMonths = normalizeTermMonths(input.billingCycle, input.termMonths);
+  const domainYears = String(input.planTier || '').toLowerCase() === 'domain' || String(input.planTier || '').toLowerCase() === 'domains'
+    ? Math.min(10, Math.max(1, Math.trunc(Number(input.termYears) || 1)))
+    : 1;
   const effectiveMultiplier = fixedAnnual
-    ? 1
+    ? domainYears
     : input.billingCycle === 'monthly'
       ? termMonths
       : cycle.multiplier;

@@ -38,6 +38,7 @@ type ServiceDetail = {
     tier: string | null;
     billingCycle: string;
     createdLabel: string;
+    issuedLabel?: string;
     renewsLabel: string;
     location: string | null;
     osTemplate: string | null;
@@ -384,6 +385,7 @@ export default function ServiceDetailPage() {
           <Info label="Setup" value={svc.setupStatus || 'Not recorded'} />
           <Info label="Billing cycle" value={svc.billingCycle} />
           <Info label="Created" value={svc.createdLabel} />
+          <Info label="Issued" value={svc.issuedLabel || svc.createdLabel} />
           <Info label="Renews" value={svc.renewsLabel} />
           <Info label="Location" value={svc.location || 'Not recorded'} />
           <Info label="Operating system" value={svc.osTemplate || 'Chosen when the server is saved'} />

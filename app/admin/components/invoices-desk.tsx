@@ -10,7 +10,7 @@ import {
   summarizeInvoices,
 } from '@/lib/admin/invoiceDesk';
 import { RefreshCw } from 'lucide-react';
-import { CreatedAtEditor } from '@/components/admin/CreatedAtEditor';
+import { IssuedAtEditor } from '@/components/admin/IssuedAtEditor';
 
 type Invoice = Record<string, unknown>;
 
@@ -174,7 +174,7 @@ export function InvoicesDesk({
       setDetail(payload);
       if (payload.invoice) {
         setOpen(payload.invoice);
-        setCreatedAtDraft(String(payload.invoice.created_at || ''));
+        setCreatedAtDraft(String(payload.invoice.issued_at || payload.invoice.created_at || ''));
       }
     } else {
       showToast('error', (json as { error?: string }).error || 'Could not open invoice');
@@ -436,30 +436,36 @@ export function InvoicesDesk({
               <div><dt className="text-muted-foreground">Payment</dt><dd>{String(open.payment_status || order?.payment_status || '—')}</dd></div>
               <div><dt className="text-muted-foreground">Country</dt><dd>{String(open.billing_country || '—')}</dd></div>
               <div><dt className="text-muted-foreground">Created</dt><dd>{open.created_at ? new Date(String(open.created_at)).toLocaleString('en-IN') : '—'}</dd></div>
+              <div><dt className="text-muted-foreground">Issued</dt><dd>{open.issued_at || open.created_at ? new Date(String(open.issued_at || open.created_at)).toLocaleString('en-IN') : '—'}</dd></div>
               <div><dt className="text-muted-foreground">Wallet applied</dt><dd>{open.wallet_applied_paise ? `₹${(Number(open.wallet_applied_paise) / 100).toLocaleString('en-IN')}` : '—'}</dd></div>
               <div><dt className="text-muted-foreground">Amount due</dt><dd>{formatInvoiceInr(Math.max(0, Number(open.display_total ?? open.total ?? 0) - Math.max(0, Number(open.wallet_applied_paise || 0)) / 100))}</dd></div>
             </dl>
-            <CreatedAtEditor
-              value={createdAtDraft || open.created_at}
+            <IssuedAtEditor
+              createdAt={open.created_at}
+              issuedAt={createdAtDraft || open.issued_at || open.created_at}
               onChange={setCreatedAtDraft}
               saving={createdAtSaving}
               onSave={() => {
                 void (async () => {
                   setCreatedAtSaving(true);
-                  const res = await adminFetch('update-record-created-at', {
+                  const res = await adminFetch('update-record-issued-at', {
                     entity: 'invoice',
                     id: open.id,
-                    createdAt: createdAtDraft || open.created_at,
+                    issuedAt: createdAtDraft || open.issued_at || open.created_at,
                   });
                   const json = await res.json().catch(() => ({}));
                   setCreatedAtSaving(false);
                   if (!res.ok) {
-                    showToast('error', (json as { error?: string }).error || 'Created date could not be saved');
+                    showToast('error', (json as { error?: string }).error || 'Issued date could not be saved');
                     return;
                   }
-                  showToast('success', 'Invoice created date saved. Activity log time is unchanged.');
+                  showToast('success', 'Invoice issued date saved. Created and activity log times stay unchanged.');
                   await loadInvoices();
-                  void openInvoice({ ...open, created_at: (json as { created_at?: string }).created_at || createdAtDraft });
+                  void openInvoice({
+                    ...open,
+                    issued_at: (json as { issued_at?: string }).issued_at || createdAtDraft,
+                    created_at: (json as { created_at?: string }).created_at || open.created_at,
+                  });
                 })();
               }}
             />

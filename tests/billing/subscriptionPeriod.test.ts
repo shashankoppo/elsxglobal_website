@@ -12,6 +12,11 @@ describe('subscription period', () => {
     expect(next.toISOString().slice(0, 10)).toBe('2027-03-01');
   });
 
+  it('adds two years when an annual term is 24 months', () => {
+    const next = addBillingPeriod(new Date('2026-03-01T00:00:00.000Z'), 'annual', 24);
+    expect(next.toISOString().slice(0, 10)).toBe('2028-03-01');
+  });
+
   it('reads a renewal server id from checkout notes when the column is empty', () => {
     const id = '105e951f-3cc6-4cd1-b1db-bba909019609';
     expect(readRenewalServiceId({ notes: JSON.stringify({ renewal_service_id: id }) })).toBe(id);

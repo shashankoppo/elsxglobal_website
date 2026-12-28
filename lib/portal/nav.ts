@@ -25,6 +25,7 @@ export const PORTAL_NAV_GROUPS: ReadonlyArray<{ id: PortalNavGroup; label: strin
 export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal', label: 'Dashboard', group: 'home' },
   { href: '/portal/service', label: 'My services', group: 'hosting' },
+  { href: '/portal/domains', label: 'Domains', group: 'hosting' },
   { href: '/portal/deploy', label: 'Install on a server', group: 'hosting' },
   { href: '/portal/cloud', label: 'Cloud overview', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/workers', label: 'Edge Workers', group: 'cloud', appId: 'cloud' },
@@ -98,7 +99,7 @@ export function searchPortalNav(query: string, enabledIds: Set<string> | null): 
 }
 
 export function portalNavGroupForPath(pathname: string): PortalNavGroup {
-  const match = PORTAL_NAV.find((item) => item.href !== '/portal' && pathname.startsWith(item.href));
+  const match = PORTAL_NAV.find((item) => item.href !== '/portal' && (pathname === item.href || pathname.startsWith(`${item.href}/`) || pathname.startsWith(item.href)));
   if (match) return match.group;
   if (pathname.startsWith('/portal/cloud') || pathname.startsWith('/portal/analytics')) return 'cloud';
   if (pathname.startsWith('/portal/licenses')) return 'billing';

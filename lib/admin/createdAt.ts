@@ -1,6 +1,6 @@
 /**
- * Staff corrections for commercial created_at timestamps.
- * Audit log rows keep the time the correction was saved.
+ * Staff corrections for commercial issued dates.
+ * created_at stays the original row timestamp. Audit log rows keep the save clock.
  */
 
 const MIN_MS = Date.parse('1990-01-01T00:00:00.000Z');

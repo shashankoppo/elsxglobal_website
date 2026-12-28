@@ -7,6 +7,7 @@ describe('dedicated product desks', () => {
     expect(getProductDesk('analytics')?.name).toBe('VaultAnalytics');
     expect(getProductDesk('vdr')?.portalHref).toBe('/portal/vdr');
     expect(getProductDesk('licenses')?.adminHref).toBe('/admin/licenses/');
+    expect(getProductDesk('domains')?.portalHref).toBe('/portal/domains');
     const blob = JSON.stringify(PRODUCT_DESKS);
     expect(blob).not.toMatch(/Mixpanel|ConeShare|AWS|GCP|Cloudflare/i);
   });

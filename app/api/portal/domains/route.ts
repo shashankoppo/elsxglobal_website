@@ -2,16 +2,84 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { consumeRateLimit } from '@/lib/http/rateLimit';
 import { runDomainControl, requestDomainTransfer, listCustomerTransferRequests, type DomainControlAction } from '@/lib/domains/domainControl';
+import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect';
+import { isDomainService, registrarSummary } from '@/lib/domains/registrarDesk';
+import { domainLifecycle, domainLifecycleLabel } from '@/lib/domains/lifecycle';
+import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess';
 
 export const dynamic = 'force-dynamic';
 
 const ACTIONS = new Set<DomainControlAction>(['sync', 'lock', 'unlock', 'nameservers', 'email-auth-code']);
 
+type ServiceRow = Record<string, unknown>;
+
+function mergeById(rows: ServiceRow[]): ServiceRow[] {
+  const map = new Map<string, ServiceRow>();
+  for (const row of rows) {
+    const id = String(row.id || '');
+    if (id && !map.has(id)) map.set(id, row);
+  }
+  return Array.from(map.values());
+}
+
 export async function GET() {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   const transfers = await listCustomerTransferRequests(auth.userId);
-  return NextResponse.json({ transfers });
+  const ownerIds = await listAccessibleOwnerIds(auth.supabase, auth.userId);
+  const seatOwnerIds = ownerIds.filter((id) => id !== auth.userId);
+  const { data: memberships } = await auth.supabase
+    .from('organization_members')
+    .select('org_id')
+    .eq('user_id', auth.userId)
+    .eq('status', 'active');
+  const orgIds = Array.from(new Set((memberships || []).map((row: { org_id?: string }) => row.org_id).filter(Boolean))) as string[];
+
+  const [own, seats, orgs] = await Promise.all([
+    auth.supabase.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).eq('user_id', auth.userId).order('created_at', { ascending: false }).limit(100),
+    seatOwnerIds.length
+      ? auth.supabase.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(100)
+      : Promise.resolve({ data: [] as ServiceRow[] }),
+    orgIds.length
+      ? auth.supabase.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).in('org_id', orgIds).order('created_at', { ascending: false }).limit(100)
+      : Promise.resolve({ data: [] as ServiceRow[] }),
+  ]);
+
+  const services = mergeById([
+    ...((own.data || []) as ServiceRow[]),
+    ...((seats.data || []) as ServiceRow[]),
+    ...((orgs.data || []) as ServiceRow[]),
+  ])
+    .filter((row) => isDomainService(row))
+    .map((row) => {
+      const registrar = registrarSummary(row);
+      const lifecycle = domainLifecycle({ registrarStatus: registrar?.status, expires: registrar?.expires });
+      return {
+        id: row.id,
+        domain: row.domain || row.hostname || null,
+        plan_id: row.plan_id || null,
+        plan_name: row.plan_name || null,
+        status: row.status || null,
+        setup_status: row.setup_status || null,
+        created_at: row.created_at || null,
+        issued_at: row.issued_at || row.created_at || null,
+        renewal_date: row.renewal_date || row.next_renewal_at || null,
+        registrar: registrar
+          ? {
+              status: registrar.status,
+              expires: registrar.expires || null,
+              locked: registrar.locked ?? null,
+              nameservers: registrar.nameservers || [],
+              message: registrar.message || null,
+              provider: registrar.provider,
+            }
+          : null,
+        lifecycle,
+        lifecycleLabel: domainLifecycleLabel(lifecycle),
+      };
+    });
+
+  return NextResponse.json({ transfers, services });
 }
 
 export async function POST(req: Request) {

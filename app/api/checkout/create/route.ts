@@ -38,6 +38,7 @@ export async function POST(req: Request) {
       planTier,
       billingCycle,
       termMonths,
+      termYears,
       domain,
       os,
       one_click_app,
@@ -388,8 +389,12 @@ export async function POST(req: Request) {
       }
     }
 
-    const normalizedCycle = normalizeCycle(billingCycle);
-    const resolvedTermMonths = normalizeTermMonths(normalizedCycle, termMonths);
+    const { getPlan: lookupCatalogPlan } = await import('@/lib/platform/plan-registry');
+    const catalogPlan = planId === 'custom' ? null : lookupCatalogPlan(planId);
+    const isDomainSku = catalogPlan?.category === 'domains' || String(resolvedTier || '').toLowerCase() === 'domain';
+    const domainYears = isDomainSku ? Math.min(10, Math.max(1, Math.trunc(Number(termYears) || 1))) : 1;
+    const normalizedCycle = isDomainSku ? 'annual' : normalizeCycle(billingCycle);
+    const resolvedTermMonths = isDomainSku ? domainYears * 12 : normalizeTermMonths(normalizedCycle, termMonths);
     const panelMonthly = 0;
     const addonMonthlyTotal = addons.reduce(
       (sum: number, id: string) => sum + (addonMap.get(id) || 0),
@@ -454,6 +459,7 @@ export async function POST(req: Request) {
       addonMonthlyTotal,
       billingCycle: normalizedCycle,
       termMonths: resolvedTermMonths,
+      termYears: domainYears,
       planTier: resolvedTier,
       coupon: validCoupon,
       availableCreditInr,
@@ -554,6 +560,7 @@ export async function POST(req: Request) {
         credit_applied: math.creditApplied,
         hourly_rate: math.hourlyRate,
         term_months: resolvedTermMonths,
+        term_years: isDomainSku ? domainYears : null,
         billing_mode: normalizedCycle === 'pay_as_you_go' ? 'hourly_metered' : 'commitment',
         tax_profile: taxProfile.id,
         tax_rate: taxProfile.rate,
@@ -569,6 +576,7 @@ export async function POST(req: Request) {
         reseller_slug: resellerSlug || null,
       }),
       status: 'pending_payment',
+      issued_at: new Date().toISOString(),
       user_id: orderOwnerId,
       org_id: resolvedOrgId,
       renewal_service_id: requestedRenewalServiceId || null,

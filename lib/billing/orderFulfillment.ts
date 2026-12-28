@@ -412,7 +412,8 @@ export async function fulfillOrder(
       });
       if (renewed.success) {
         const { renewPaidDomain } = await import('@/lib/domains/registrarDesk');
-        await renewPaidDomain(supabaseAdmin, renewalServiceId).catch((err) => {
+        const { domainYearsFromTermMonths } = await import('@/lib/admin/renewalTerm');
+        await renewPaidDomain(supabaseAdmin, renewalServiceId, domainYearsFromTermMonths(order.term_months)).catch((err) => {
           console.warn('[fulfillOrder] domain renewal warn:', err instanceof Error ? err.message : err);
         });
       }
@@ -512,16 +513,12 @@ export async function fulfillOrder(
     const { resolveTenantOrgId, ensureHostingSubscription } = await import('@/lib/billing/subscriptionLifecycle');
     const tenantOrgId = await resolveTenantOrgId(supabaseAdmin, String(order.user_id || ''), order.org_id || null).catch(() => order.org_id || null);
 
-    const renewalDate = new Date();
-    if (order.billing_cycle === 'annual') {
-      renewalDate.setFullYear(renewalDate.getFullYear() + 1);
-    } else if (order.billing_cycle === 'semi_annual') {
-      renewalDate.setMonth(renewalDate.getMonth() + 6);
-    } else {
-      // Monthly prepaid: honour term_months (1–5); default 1
-      const months = Math.min(5, Math.max(1, Number(order.term_months) || 1));
-      renewalDate.setMonth(renewalDate.getMonth() + months);
-    }
+    const { addBillingPeriod } = await import('@/lib/billing/subscriptionLifecycle');
+    const renewalDate = addBillingPeriod(
+      new Date(),
+      String(order.billing_cycle || 'monthly'),
+      Number(order.term_months) || (order.billing_cycle === 'annual' ? 12 : 1),
+    );
 
     // Check if a service record already exists for this order (idempotency)
     let existingServiceId: string | null = null;
@@ -552,6 +549,7 @@ export async function fulfillOrder(
         status: 'pending_provisioning',
         renewal_date: renewalIso,
         next_renewal_at: renewalIso,
+        issued_at: new Date().toISOString(),
         domain: order.domain || null,
         hostname: config.hostname || order.domain || null,
         os_template: config.os_selection || order.os_selection || 'ubuntu-22.04',
@@ -635,6 +633,7 @@ export async function fulfillOrder(
         due_date: new Date().toISOString(),
         paid_date: new Date().toISOString(),
         paid_at: new Date().toISOString(),
+        issued_at: new Date().toISOString(),
       };
       const { data: createdInvoice, error: invoiceError } = await supabaseAdmin
         .from('hosting_invoices')

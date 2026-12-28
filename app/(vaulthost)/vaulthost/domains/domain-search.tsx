@@ -60,7 +60,7 @@ export function DomainSearch() {
           {result.available && result.domain ? (
             <>
               {' '}
-              <Link href={`/vaulthost/checkout/?plan=domain-${result.domain.split('.').slice(1).join('')}&billing=annual`} className="text-signal">
+              <Link href={`/vaulthost/checkout/?plan=domain-${result.domain.split('.').slice(1).join('')}&billing=annual&domain=${encodeURIComponent(result.domain)}`} className="text-signal">
                 Open checkout
               </Link>
             </>

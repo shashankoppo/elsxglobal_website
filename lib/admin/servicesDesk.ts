@@ -18,7 +18,7 @@ const SECRET_KEYS =
 
 /** Explicit staff columns. Credential fields stay out of list and search payloads. */
 export const SERVICES_STAFF_SELECT =
-  'id, user_id, org_id, reseller_id, order_id, plan_id, plan_name, hostname, domain, status, setup_status, provisioning_mode, adapter, location, ip_address, ipv6_address, os_template, billing_cycle, tier, web_console_url, control_panel_url, ssh_port, external_id, node_id, specs_json, created_at, updated_at, next_renewal_at, renewal_date';
+  'id, user_id, org_id, reseller_id, order_id, plan_id, plan_name, hostname, domain, status, setup_status, provisioning_mode, adapter, location, ip_address, ipv6_address, os_template, billing_cycle, tier, web_console_url, control_panel_url, ssh_port, external_id, node_id, specs_json, created_at, issued_at, updated_at, next_renewal_at, renewal_date';
 
 /** On-demand reveal columns. Used only by the dedicated staff reveal action. */
 export const SERVICES_REVEAL_SELECT =

@@ -7,7 +7,7 @@
 
 /** Explicit list columns. Credential fields stay out of purchases and dashboards. */
 export const CUSTOMER_SERVICE_LIST_SELECT =
-  'id, user_id, org_id, order_id, plan_id, plan_name, hostname, domain, status, setup_status, provisioning_mode, adapter, location, ip_address, ipv6_address, os_template, billing_cycle, tier, web_console_url, control_panel_url, ssh_port, specs_json, created_at, updated_at, next_renewal_at, renewal_date';
+  'id, user_id, org_id, order_id, plan_id, plan_name, hostname, domain, status, setup_status, provisioning_mode, adapter, location, ip_address, ipv6_address, os_template, billing_cycle, tier, web_console_url, control_panel_url, ssh_port, specs_json, created_at, issued_at, updated_at, next_renewal_at, renewal_date';
 
 /**
  * Owner service-desk columns. Credential fields are selected so the detail

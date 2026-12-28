@@ -7,7 +7,10 @@
 
 export function addBillingPeriod(start: Date, cycle: string, termMonths?: number): Date {
   const next = new Date(start.getTime());
-  if (cycle === 'annual') next.setUTCFullYear(next.getUTCFullYear() + 1);
+  if (cycle === 'annual') {
+    const years = Math.min(10, Math.max(1, Math.round((Number(termMonths) || 12) / 12) || 1));
+    next.setUTCFullYear(next.getUTCFullYear() + years);
+  }
   else if (cycle === 'semi_annual') next.setUTCMonth(next.getUTCMonth() + 6);
   else {
     const months = Math.min(5, Math.max(1, Number(termMonths) || 1));

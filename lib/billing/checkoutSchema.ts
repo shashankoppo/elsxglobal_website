@@ -7,6 +7,8 @@ export const checkoutSchema = z.object({
   billingCycle: z.enum(['pay_as_you_go', 'payg', 'monthly', 'semi_annual', 'annual']).default('monthly'),
   /** Prepaid months when billingCycle is monthly (1–5). Ignored for 6/12/PAYG. */
   termMonths: z.coerce.number().int().min(1).max(5).optional().default(1),
+  /** Domain registration or renewal years. Ignored for other SKUs. */
+  termYears: z.coerce.number().int().min(1).max(10).optional().default(1),
   domain: z.string()
     .regex(/^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/, 'Invalid domain name format')
     .optional()

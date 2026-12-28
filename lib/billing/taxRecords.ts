@@ -18,15 +18,22 @@ export async function writeTaxRecordForInvoice(admin: TaxAdmin, invoiceId: strin
   const id = String(invoiceId || '').trim();
   if (!id) return false;
 
-  const { data: invoice } = await admin
+  const withPaidDate = await admin
     .from('hosting_invoices')
     .select('id, user_id, tax_amount, buyer_gstin, status, paid_at, paid_date, created_at')
     .eq('id', id)
     .maybeSingle();
+  const invoice = withPaidDate.error
+    ? (await admin
+        .from('hosting_invoices')
+        .select('id, user_id, tax_amount, buyer_gstin, status, paid_at, created_at')
+        .eq('id', id)
+        .maybeSingle()).data
+    : withPaidDate.data;
   if (!invoice?.id || !invoice.user_id) return false;
 
   const status = String(invoice.status || '').toLowerCase();
-  if (['void', 'cancelled', 'draft'].includes(status)) return false;
+  if (!['paid', 'refunded'].includes(status)) return false;
 
   const taxInr = Number(invoice.tax_amount);
   if (!Number.isFinite(taxInr) || taxInr <= 0) return false;

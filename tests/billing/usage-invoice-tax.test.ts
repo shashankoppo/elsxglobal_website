@@ -3,8 +3,10 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CHECKOUT_DEFAULT_COUNTRY } from '@/lib/billing/checkoutTaxPresentation';
 import { resolveTaxProfile, taxAmountForProfile } from '@/lib/billing/taxProfiles';
+import { renewalPeriodApplied } from '@/lib/billing/subscriptionLifecycle';
 import {
   invoiceUnbilledUsage,
+  quoteInclusivePeriodTax,
   quoteUsageInvoiceTax,
   USAGE_INVOICE_DEFAULT_COUNTRY,
 } from '@/lib/billing/usageInvoice';
@@ -132,6 +134,19 @@ describe('usage invoice buyer-country tax', () => {
       billing_country: 'AE',
       tax_profile: 'VAT_AE',
     });
+  });
+
+  it('treats a renewal as applied only after the server period moves past the invoice due date', () => {
+    expect(renewalPeriodApplied('2027-01-31T00:00:00.000Z', '2026-12-31T00:00:00.000Z')).toBe(true);
+    expect(renewalPeriodApplied('2026-12-31T00:00:00.000Z', '2026-12-31T00:00:00.000Z')).toBe(false);
+  });
+
+  it('does not tax a GST-inclusive renewal total a second time', () => {
+    const first = quoteUsageInvoiceTax(2960, { billingCountry: 'IN' });
+    const renewal = quoteInclusivePeriodTax(first.totalInr, { billingCountry: 'IN' });
+    expect(renewal.amountInr).toBe(2960);
+    expect(renewal.taxInr).toBe(first.taxInr);
+    expect(renewal.totalInr).toBe(first.totalInr);
   });
 
   it('does not keep a blanket 18% multiplier in the usage invoice writer', () => {

@@ -349,7 +349,7 @@ export async function POST(request: Request) {
         supabaseAdmin.from('admin_users').select('id', { count: 'exact' }),
         supabaseAdmin.from('hosting_plans').select('id', { count: 'exact' }).eq('is_active', true),
         supabaseAdmin.from('support_tickets').select('id', { count: 'exact' }).eq('status', 'open'),
-        supabaseAdmin.from('hosting_invoices').select('id', { count: 'exact' }).neq('status', 'paid'),
+        supabaseAdmin.from('hosting_invoices').select('id', { count: 'exact' }).in('status', ['pending', 'draft', 'unpaid', 'overdue']),
         supabaseAdmin.from('hosting_services').select('id', { count: 'exact' }).in('status', ['active', 'provisioning']),
         supabaseAdmin.auth.admin.listUsers()
       ]);
@@ -368,7 +368,7 @@ export async function POST(request: Request) {
               client.query('SELECT total, status, created_at, plan_name FROM public.hosting_orders'),
               client.query('SELECT count(*)::int AS c FROM public.hosting_plans WHERE is_active = true'),
               client.query("SELECT count(*)::int AS c FROM public.support_tickets WHERE status = 'open'"),
-              client.query("SELECT count(*)::int AS c FROM public.hosting_invoices WHERE status <> 'paid'"),
+              client.query("SELECT count(*)::int AS c FROM public.hosting_invoices WHERE status IN ('pending','draft','unpaid','overdue')"),
               client.query("SELECT count(*)::int AS c FROM public.hosting_services WHERE status IN ('active', 'provisioning')"),
             ]);
             return {
@@ -3832,10 +3832,12 @@ export async function POST(request: Request) {
         creditNoteId = pgNote?.id ? String(pgNote.id) : null;
       }
 
+      let resellerSyncWarning: string | null = null;
       try {
         const { syncResellerBooksAfterRefund } = await import('@/lib/modules/reseller/refundSync');
         await syncResellerBooksAfterRefund(supabaseAdmin, order, user.id);
       } catch (syncErr) {
+        resellerSyncWarning = 'Order marked refunded; reseller commission or wholesale credit was not reversed.';
         console.warn('[refund-order] reseller book sync failed', syncErr instanceof Error ? syncErr.message : syncErr);
       }
 
@@ -3854,9 +3856,10 @@ export async function POST(request: Request) {
         creditNoteId,
         invoiceId: creditInvoiceId,
         bookkeepingWarning:
-          !creditNoteId || !creditInvoiceId
+          resellerSyncWarning
+          || (!creditNoteId || !creditInvoiceId
             ? 'Order marked refunded; credit note/invoice bookkeeping incomplete — check Credit Notes desk.'
-            : null,
+            : null),
       });
     }
 
@@ -7446,8 +7449,34 @@ export async function POST(request: Request) {
           orderId = txUpdate.data.order_id;
         }
       }
+      if (!orderId) {
+        const { data: orderRow } = await supabaseAdmin
+          .from('hosting_orders')
+          .select('id')
+          .eq('id', transactionId)
+          .maybeSingle();
+        if (orderRow?.id) orderId = String(orderRow.id);
+      }
+      if (status === 'approved' && !orderId) {
+        return NextResponse.json({ error: 'No linked order was found for this payment.' }, { status: 404 });
+      }
 
       if (status === 'approved' && orderId) {
+        const { data: current } = await supabaseAdmin
+          .from('hosting_orders')
+          .select('id, status, payment_proof_url, payment_status')
+          .eq('id', orderId)
+          .maybeSingle();
+        const orderStatus = String(current?.status || '');
+        const paidAlready = ['paid', 'provisioning', 'active', 'approved'].includes(orderStatus)
+          || String(current?.payment_status || '') === 'paid';
+        const proofReady = orderStatus === 'pending_verification' && Boolean(String(current?.payment_proof_url || '').trim());
+        if (!paidAlready && !proofReady) {
+          return NextResponse.json(
+            { error: 'Approve after Razorpay capture or a submitted UPI/bank proof. Unpaid orders stay unpaid.' },
+            { status: 409 },
+          );
+        }
         const fulfilled = await fulfillOrder(orderId, 'manual_transfer', transactionId, {
           manualOnly: Boolean(payload.manualOnly),
         });

@@ -16,6 +16,13 @@ export function addBillingPeriod(start: Date, cycle: string, termMonths?: number
   return next;
 }
 
+/** True when the server period already moved past the invoice due date that opened this renewal. */
+export function renewalPeriodApplied(serviceEnd: unknown, invoiceDue: unknown): boolean {
+  const endMs = serviceEnd ? new Date(String(serviceEnd)).getTime() : NaN;
+  const dueMs = invoiceDue ? new Date(String(invoiceDue)).getTime() : NaN;
+  return Number.isFinite(endMs) && Number.isFinite(dueMs) && endMs > dueMs;
+}
+
 export function readRenewalServiceId(order: { renewal_service_id?: unknown; notes?: unknown }): string {
   const column = typeof order.renewal_service_id === 'string' ? order.renewal_service_id.trim() : '';
   if (column) return column;
@@ -127,6 +134,7 @@ export async function extendPaidRenewal(
 
   const cycle = String(input.order.billing_cycle || service.billing_cycle || 'monthly');
   const termMonths = Number(input.order.term_months) || 1;
+  const currentEnd = service.next_renewal_at || service.renewal_date;
 
   try {
     const { mapPlanToLicenseSku } = await import('@/lib/licensing/skuMap');
@@ -151,12 +159,52 @@ export async function extendPaidRenewal(
     }
   }
 
-  const currentEnd = service.next_renewal_at || service.renewal_date;
+  let settleInvoiceId = String(input.settleInvoiceId || '').trim();
+  let settleDueDate: unknown = currentEnd;
+  if (!settleInvoiceId && input.order.id) {
+    const { data: paidForOrder } = await admin
+      .from('hosting_invoices')
+      .select('id, status, due_date')
+      .eq('order_id', input.order.id)
+      .eq('status', 'paid')
+      .limit(1);
+    const paidRow = Array.isArray(paidForOrder) ? paidForOrder[0] : null;
+    if (paidRow?.id) {
+      if (!paidRow.due_date || renewalPeriodApplied(currentEnd, paidRow.due_date)) {
+        return {
+          success: true,
+          message: 'Renewal already settled for this order.',
+          serviceId: service.id as string,
+        };
+      }
+      settleInvoiceId = String(paidRow.id);
+      settleDueDate = paidRow.due_date;
+    }
+  }
+  if (settleInvoiceId) {
+    const { data: existingInv } = await admin
+      .from('hosting_invoices')
+      .select('id, status, due_date')
+      .eq('id', settleInvoiceId)
+      .maybeSingle();
+    if (!existingInv?.id) {
+      return { success: false, error: 'Renewal invoice could not be claimed' };
+    }
+    settleDueDate = existingInv.due_date || currentEnd;
+    if (String(existingInv.status || '') === 'paid' && (!existingInv.due_date || renewalPeriodApplied(currentEnd, existingInv.due_date))) {
+      return {
+        success: true,
+        message: 'Renewal invoice already settled.',
+        serviceId: service.id as string,
+      };
+    }
+  }
+
   const base = currentEnd ? new Date(String(currentEnd)) : new Date();
   const start = !Number.isNaN(base.getTime()) && base.getTime() > Date.now() ? base : new Date();
   const periodEnd = addBillingPeriod(start, cycle, termMonths).toISOString();
 
-  await admin
+  let periodQuery = admin
     .from('hosting_services')
     .update({
       renewal_date: periodEnd,
@@ -165,6 +213,23 @@ export async function extendPaidRenewal(
       updated_at: new Date().toISOString(),
     })
     .eq('id', service.id);
+  if (service.next_renewal_at) periodQuery = periodQuery.eq('next_renewal_at', service.next_renewal_at);
+  else if (service.renewal_date) periodQuery = periodQuery.eq('renewal_date', service.renewal_date);
+  const { data: moved, error: periodErr } = await periodQuery.select('id').maybeSingle();
+  if (periodErr) {
+    return { success: false, error: 'Renewal period could not be extended' };
+  }
+  if (!moved?.id) {
+    const { data: latest } = await admin
+      .from('hosting_services')
+      .select('next_renewal_at, renewal_date')
+      .eq('id', service.id)
+      .maybeSingle();
+    const latestEnd = latest?.next_renewal_at || latest?.renewal_date;
+    if (!renewalPeriodApplied(latestEnd, settleDueDate)) {
+      return { success: false, error: 'Renewal period could not be extended' };
+    }
+  }
 
   const subscriptionId = await ensureHostingSubscription(admin, {
     userId: String(service.user_id || input.order.user_id),
@@ -178,19 +243,19 @@ export async function extendPaidRenewal(
     periodEnd,
   });
 
-  const settleInvoiceId = String(input.settleInvoiceId || '').trim();
   if (settleInvoiceId) {
+    const paidAt = new Date().toISOString();
     await admin
       .from('hosting_invoices')
       .update({
         status: 'paid',
         payment_method: input.paymentMethod,
         transaction_id: input.transactionId,
-        paid_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        paid_at: paidAt,
+        updated_at: paidAt,
       })
       .eq('id', settleInvoiceId)
-      .in('status', ['pending', 'draft', 'unpaid', 'overdue']);
+      .in('status', ['pending', 'draft', 'unpaid', 'overdue', 'paid']);
     const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
     await writeTaxRecordForInvoice(admin as never, settleInvoiceId).catch(() => false);
   } else {
@@ -208,7 +273,7 @@ export async function extendPaidRenewal(
       status: 'paid',
       payment_method: input.paymentMethod,
       transaction_id: input.transactionId,
-      due_date: periodEnd,
+      due_date: currentEnd || periodEnd,
       paid_at: new Date().toISOString(),
     }).select('id').maybeSingle();
     if (createdRenewal?.id) {
@@ -239,7 +304,7 @@ export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ open
   horizon.setUTCDate(horizon.getUTCDate() + 8);
   const { data: subs } = await admin
     .from('hosting_subscriptions')
-    .select('id,user_id,service_id,plan_name,amount,current_period_end,auto_renew,status')
+    .select('id,user_id,service_id,plan_name,amount,amount_paise,current_period_end,auto_renew,status')
     .eq('auto_renew', true)
     .lte('current_period_end', horizon.toISOString())
     .limit(200);
@@ -256,11 +321,11 @@ export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ open
       .limit(1);
     if (open && open.length > 0) continue;
     const { allocateInvoiceNumber } = await import('@/lib/billing/invoiceSeries');
-    const { loadUsageInvoiceBuyerTax, quoteUsageInvoiceTax } = await import('@/lib/billing/usageInvoice');
+    const { loadUsageInvoiceBuyerTax, quoteInclusivePeriodTax } = await import('@/lib/billing/usageInvoice');
     const invoiceNumber = await allocateInvoiceNumber(admin as never, 'REN');
-    const amountInr = Number(sub.amount || 0);
+    const inclusiveInr = Number(sub.amount || 0) || Math.round(Number(sub.amount_paise || 0)) / 100;
     const buyer = await loadUsageInvoiceBuyerTax(admin as never, String(sub.user_id));
-    const quote = quoteUsageInvoiceTax(amountInr, buyer);
+    const quote = quoteInclusivePeriodTax(inclusiveInr, buyer);
     const { data: created, error } = await admin.from('hosting_invoices').insert({
       user_id: sub.user_id,
       subscription_id: sub.id,
@@ -275,13 +340,7 @@ export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ open
       status: 'pending',
       due_date: sub.current_period_end,
     }).select('id').maybeSingle();
-    if (!error) {
-      opened += 1;
-      if (created?.id) {
-        const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
-        await writeTaxRecordForInvoice(admin as never, String(created.id)).catch(() => false);
-      }
-    }
+    if (!error) opened += 1;
   }
   return { opened };
 }

@@ -169,6 +169,9 @@ export async function POST(req: Request) {
           { status: 403 }
         );
       }
+    } else {
+      const { resolveTenantOrgId } = await import('@/lib/billing/subscriptionLifecycle');
+      resolvedOrgId = await resolveTenantOrgId(supabaseDbEarly, authUser.id);
     }
 
     let renewalOwnerId: string | null = null;
@@ -197,6 +200,29 @@ export async function POST(req: Request) {
       }
       if (!renewSvc || (!ownsService && !orgMatch)) {
         return NextResponse.json({ error: 'That server is not on this account.' }, { status: 403 });
+      }
+      const { data: renewSub } = await supabaseDbEarly
+        .from('hosting_subscriptions')
+        .select('id')
+        .eq('service_id', requestedRenewalServiceId)
+        .maybeSingle();
+      if (renewSub?.id) {
+        const { data: openRenewal } = await supabaseDbEarly
+          .from('hosting_invoices')
+          .select('id')
+          .eq('subscription_id', renewSub.id)
+          .in('status', ['pending', 'draft', 'unpaid', 'overdue'])
+          .limit(1)
+          .maybeSingle();
+        if (openRenewal?.id) {
+          return NextResponse.json(
+            {
+              error: 'Pay the open renewal invoice for this server. A second checkout would charge the same period again.',
+              invoice_id: openRenewal.id,
+            },
+            { status: 409 },
+          );
+        }
       }
     }
 

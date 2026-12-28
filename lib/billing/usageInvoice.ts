@@ -102,6 +102,39 @@ export function quoteUsageInvoiceTax(
   };
 }
 
+/**
+ * Subscription.amount is the GST-inclusive period price copied from order.total.
+ * Reverse the stored tax profile so a renewal invoice does not tax that total again.
+ */
+export function quoteInclusivePeriodTax(
+  inclusiveTotalInr: number,
+  buyer: UsageInvoiceBuyerTax = {}
+): UsageInvoiceTaxQuote {
+  const totalInr = Math.max(0, Math.round((Number(inclusiveTotalInr) || 0) * 100) / 100);
+  const probe = quoteUsageInvoiceTax(0, buyer);
+  const profile = resolveTaxProfile({
+    billingCountry: probe.billingCountry,
+    gstin: probe.buyerGstin || undefined,
+    taxProfile: probe.taxProfileId,
+  });
+  if (profile.rate <= 0 || totalInr <= 0) {
+    return { ...probe, amountInr: totalInr, taxInr: 0, totalInr };
+  }
+
+  const guess = Math.round((totalInr / (1 + profile.rate)) * 100) / 100;
+  for (let cents = -200; cents <= 200; cents += 1) {
+    const taxable = Math.max(0, Math.round((guess + cents / 100) * 100) / 100);
+    const taxInr = taxAmountForProfile(taxable, profile);
+    const reconstructed = Math.round((taxable + taxInr) * 100) / 100;
+    if (reconstructed === totalInr) {
+      return { ...probe, amountInr: taxable, taxInr, totalInr };
+    }
+  }
+
+  const taxInr = Math.max(0, Math.round((totalInr - guess) * 100) / 100);
+  return { ...probe, amountInr: Math.round((totalInr - taxInr) * 100) / 100, taxInr, totalInr };
+}
+
 function buyerTaxFromStoredRow(row: StoredBuyerTaxRow | null | undefined): UsageInvoiceBuyerTax | null {
   if (!row) return null;
   const billingCountry = storedBillingCountry(row.billing_country);
@@ -238,8 +271,6 @@ export async function invoiceUnbilledUsage(
       continue;
     }
     invoiceIds.push(String(inv.id));
-    const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
-    await writeTaxRecordForInvoice(admin, String(inv.id)).catch(() => false);
 
     const ids = userRows.map((r) => r.id);
     await admin.from('usage_records').update({ invoiced: true }).in('id', ids);

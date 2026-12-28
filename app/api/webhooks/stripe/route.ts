@@ -80,7 +80,7 @@ export async function POST(req: Request) {
       }
 
       if (!orderId) {
-        return settle({ error: 'Order not found', received: false }, 404);
+        return settle({ error: 'Order not found', received: false }, 503);
       }
 
       const { data: order } = await admin
@@ -89,7 +89,7 @@ export async function POST(req: Request) {
         .eq('id', orderId)
         .maybeSingle();
       if (!order) {
-        return settle({ error: 'Order not found', received: false }, 404);
+        return settle({ error: 'Order not found', received: false }, 503);
       }
       const { amountsMatch, stripePaidMinor, expectedStripeMinor } = await import('@/lib/billing/paymentAmount');
       const paidCurrency = String(obj.currency || '').toUpperCase();

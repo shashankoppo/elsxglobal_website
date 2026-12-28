@@ -74,8 +74,8 @@ export async function POST(req: Request) {
       amount: order.total || 0,
       currency: 'INR',
       status: 'pending',
-      payment_method: paymentMethod,
-      metadata: { proofUrl },
+      gateway: paymentMethod,
+      metadata: { proofUrl, payment_method: paymentMethod },
     });
 
     return NextResponse.json({ success: true, message: 'Payment submitted for verification' });

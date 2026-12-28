@@ -50,14 +50,32 @@ export async function claimWebhookEvent(
     if (String(error.code) === '23505' || /duplicate|unique/i.test(error.message || '')) {
       const { data } = await admin
         .from('payment_webhook_events')
-        .select('status')
+        .select('status, created_at')
         .eq('provider', provider)
         .eq('event_id', eventId)
         .maybeSingle();
       if (String(data?.status || '') === 'processed') {
         return { claimed: false, duplicate: true, eventId };
       }
-      return { claimed: true, duplicate: false, retry: true, eventId };
+      const createdAt = data?.created_at ? new Date(String(data.created_at)).getTime() : 0;
+      const stale = !createdAt || Date.now() - createdAt >= 120_000;
+      if (!stale) {
+        return { claimed: false, duplicate: false, failed: true, eventId };
+      }
+      const cutoff = new Date(Date.now() - 120_000).toISOString();
+      const takenAt = new Date().toISOString();
+      let takeQuery = admin
+        .from('payment_webhook_events')
+        .update({ created_at: takenAt, status: 'processing' })
+        .eq('provider', provider)
+        .eq('event_id', eventId)
+        .eq('status', 'processing');
+      takeQuery = createdAt ? takeQuery.lte('created_at', cutoff) : takeQuery.is('created_at', null);
+      const { data: taken } = await takeQuery.select('event_id').maybeSingle();
+      if (taken?.event_id) {
+        return { claimed: true, duplicate: false, retry: true, eventId };
+      }
+      return { claimed: false, duplicate: false, failed: true, eventId };
     }
     console.warn('[webhookEvents] insert failed', error.message);
     return { claimed: false, duplicate: false, failed: true, eventId };

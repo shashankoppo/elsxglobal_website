@@ -166,6 +166,14 @@ export async function POST(req: Request) {
     if (updateErr) {
       await pgUpdateWhere('hosting_orders', { razorpay_order_id: order.id }, 'id', orderId).catch(() => {});
     }
+    const { data: persisted } = await supabaseAdmin
+      .from('hosting_orders')
+      .select('razorpay_order_id')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (String(persisted?.razorpay_order_id || '') !== String(order.id)) {
+      return NextResponse.json({ error: 'Unable to start payment. Contact support.' }, { status: 503 });
+    }
 
     return NextResponse.json({
       id: order.id,

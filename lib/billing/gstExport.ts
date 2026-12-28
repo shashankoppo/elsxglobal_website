@@ -190,7 +190,7 @@ export function buildGstExportRows(
 
   for (const inv of invoices) {
     const status = String(inv.status || '').toLowerCase();
-    if (['void', 'cancelled', 'draft', 'unpaid'].includes(status)) continue;
+    if (!['paid', 'refunded'].includes(status)) continue;
 
     const created = inv.paid_at || inv.paid_date || inv.created_at || '';
     const invPeriod = taxPeriodFromIso(created);

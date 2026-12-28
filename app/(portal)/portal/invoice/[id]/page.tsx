@@ -75,6 +75,10 @@ export default function InvoicePage() {
       ? Number(order.total)
       : null;
   const status = (invoice.status || 'unknown').toUpperCase();
+  const walletAppliedPaise = Math.max(0, Math.round(Number(invoice.wallet_applied_paise || 0)));
+  const amountDue = totalAmount == null || !Number.isFinite(totalAmount)
+    ? null
+    : Math.max(0, totalAmount - walletAppliedPaise / 100);
 
   let orderNotes: any = {};
   try {
@@ -217,6 +221,22 @@ export default function InvoicePage() {
                   : `${symbol}${totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`}
               </span>
             </div>
+            {walletAppliedPaise > 0 ? (
+              <div className="flex justify-between py-2 text-sm text-gray-500">
+                <span>Wallet applied</span>
+                <span className="font-mono">
+                  {symbol}{(walletAppliedPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
+            ) : null}
+            {amountDue != null && !['PAID', 'VOID', 'CANCELLED', 'REFUNDED'].includes(status) ? (
+              <div className="flex justify-between py-2 text-sm font-semibold">
+                <span>Amount due</span>
+                <span className="font-mono">
+                  {symbol}{amountDue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+                </span>
+              </div>
+            ) : null}
           </div>
         </div>
 

@@ -27,6 +27,14 @@ const indiaInvoice = {
 };
 
 describe('GSTR-1 export uses stored tax only', () => {
+  it('omits unpaid pending invoices from GSTR-1', () => {
+    const rows = buildGstExportRows(
+      [{ ...indiaInvoice, id: 'inv-pending', status: 'pending' }],
+      { taxPeriod: '2026-12' }
+    );
+    expect(rows).toHaveLength(0);
+  });
+
   it('exports India GST rows from stored amount and stored tax_amount', () => {
     const rows = buildGstExportRows([indiaInvoice], { taxPeriod: '2026-12' });
 

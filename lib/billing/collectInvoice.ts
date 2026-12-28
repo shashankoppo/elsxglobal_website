@@ -151,6 +151,10 @@ export async function collectPendingInvoice(
   }
   const invoiceStatus = String(invoiceRow?.status || '');
   if (invoiceStatus === 'paid') {
+    if (invoiceRow?.subscription_id) {
+      const extended = await extendInvoiceService(admin, invoiceId, userId);
+      if (!extended) return { invoiceId, collected: false, method: 'none' };
+    }
     return { invoiceId, collected: true, method: 'wallet' };
   }
   if (invoiceStatus && !['pending', 'draft', 'unpaid', 'overdue'].includes(invoiceStatus)) {

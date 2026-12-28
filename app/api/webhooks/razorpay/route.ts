@@ -195,7 +195,7 @@ export async function POST(req: Request) {
         console.error(
           `Razorpay webhook: payment ${razorpay_payment_id} captured for order ${razorpay_order_id} but no matching internal order found`
         );
-        return settle({ error: 'Order not found', received: false }, 404);
+        return settle({ error: 'Order not found', received: false }, 503);
       }
 
       const { inrToPaise, amountsMatch, razorpayPaidPaise } = await import('@/lib/billing/paymentAmount');

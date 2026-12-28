@@ -54,4 +54,18 @@ describe('payment integrity and collection sync', () => {
     expect(read('app/api/webhooks/razorpay/route.ts')).toMatch(/Renewal payment link not found[\s\S]*503/);
     expect(read('lib/orchestration/meterCollectors.ts')).toMatch(/product_type/);
   });
+
+  it('keeps renewal GST inclusive, paid-only tax books, and unpaid desk gates', () => {
+    expect(read('lib/billing/subscriptionLifecycle.ts')).toMatch(/quoteInclusivePeriodTax/);
+    expect(read('lib/billing/gstExport.ts')).toMatch(/\['paid', 'refunded'\]/);
+    expect(read('lib/billing/taxRecords.ts')).toMatch(/\['paid', 'refunded'\]/);
+    expect(read('app/api/payments/create-charge/route.ts')).toMatch(/pending_verification/);
+    expect(read('app/api/admin/route.ts')).toMatch(/No linked order was found/);
+    expect(read('app/api/checkout/create/route.ts')).toMatch(/Pay the open renewal invoice/);
+    expect(read('app/(portal)/portal/invoice/[id]/page.tsx')).toMatch(/Amount due/);
+    expect(read('lib/modules/reseller/createOrder.ts')).toMatch(/credit:reversal/);
+    expect(read('lib/billing/subscriptionLifecycle.ts')).toMatch(/renewalPeriodApplied/);
+    expect(read('lib/billing/collectInvoice.ts')).toMatch(/invoiceStatus === 'paid'/);
+    expect(read('app/api/webhooks/stripe/route.ts')).toMatch(/Order not found[\s\S]*503/);
+  });
 });

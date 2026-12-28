@@ -386,11 +386,29 @@ export async function fulfillOrder(
     const { readRenewalServiceId, extendPaidRenewal } = await import('@/lib/billing/subscriptionLifecycle');
     const renewalServiceId = readRenewalServiceId(order);
     if (renewalServiceId) {
+      const { data: sub } = await supabaseAdmin
+        .from('hosting_subscriptions')
+        .select('id')
+        .eq('service_id', renewalServiceId)
+        .maybeSingle();
+      let settleInvoiceId: string | null = null;
+      if (sub?.id) {
+        const { data: openInv } = await supabaseAdmin
+          .from('hosting_invoices')
+          .select('id')
+          .eq('subscription_id', sub.id)
+          .in('status', ['pending', 'draft', 'unpaid', 'overdue'])
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        settleInvoiceId = openInv?.id ? String(openInv.id) : null;
+      }
       return extendPaidRenewal(supabaseAdmin, {
         order,
         serviceId: renewalServiceId,
         paymentMethod,
         transactionId,
+        settleInvoiceId,
       });
     }
 

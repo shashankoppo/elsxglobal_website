@@ -113,6 +113,12 @@ export async function POST(request: Request) {
     if (['paid', 'provisioning', 'active', 'completed'].includes(st)) {
       return NextResponse.json({ error: 'Order already paid' }, { status: 409 });
     }
+    if (st === 'pending_verification') {
+      return NextResponse.json(
+        { error: 'This order already has a payment proof waiting for staff review.' },
+        { status: 409 },
+      );
+    }
 
     const { consumeRateLimit, clientIpFromHeaders, PAYMENT_RATE_LIMIT } = await import('@/lib/http/rateLimit');
     const { loadEffectiveAccessRatesFromPg, assertWithinUsageCap } = await import('@/lib/access/rates');

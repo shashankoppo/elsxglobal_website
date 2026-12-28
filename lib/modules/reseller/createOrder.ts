@@ -7,7 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError, InsufficientCreditError } from '@/lib/modules/errors';
 import { getPlan } from '@/lib/platform/plan-registry';
-import { drawdownCredit } from './ledger';
+import { drawdownCredit, postLedgerEntry } from './ledger';
 import { quoteResellerOrderTax } from './order-tax';
 import { getResellerById } from './service';
 import { dispatchResellerWebhook } from './webhooks';
@@ -233,6 +233,16 @@ export async function createResellerCustomerOrder(
       p_order_id: orderId,
     });
     if (claimErr) {
+      await postLedgerEntry(admin, {
+        resellerId: input.resellerId,
+        accountType: 'credit',
+        entryType: 'repayment',
+        amountPaise: -Math.abs(totalPaise),
+        idempotencyKey: `credit:reversal:${orderId}`,
+        referenceType: 'order',
+        referenceId: orderId,
+        note: 'Wholesale credit reversed because the order claim failed',
+      }).catch(() => null);
       throw new DomainError('validation', 'Credit drawn but order claim failed — contact support', 503);
     }
     const claimedOk = Array.isArray(claimedRow) ? claimedRow[0] : claimedRow;
@@ -247,6 +257,16 @@ export async function createResellerCustomerOrder(
         /* fulfillment may be manual — order is claimed */
       }
     } else {
+      await postLedgerEntry(admin, {
+        resellerId: input.resellerId,
+        accountType: 'credit',
+        entryType: 'repayment',
+        amountPaise: -Math.abs(totalPaise),
+        idempotencyKey: `credit:reversal:${orderId}`,
+        referenceType: 'order',
+        referenceId: orderId,
+        note: 'Wholesale credit reversed because the order claim did not win',
+      });
       status = 'pending_payment';
       paymentPath = 'wholesale_credit';
     }

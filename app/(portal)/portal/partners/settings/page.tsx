@@ -45,7 +45,7 @@ export default function PartnerSettingsPage() {
     const openPrograms = ((opsJson as { data?: { openPrograms?: string[] } }).data?.openPrograms || []) as string[];
     setDeskOpen(openPrograms.includes(prog));
     if (settingsRes.ok) {
-      setSettings(json.data?.settings || { program: prog, timezone: 'Asia/Kolkata', preferred_locale: 'en-IN', notify_orders: true, notify_payouts: true, notify_deal_rooms: true, allow_customer_invites: false, allow_api_keys: false });
+      setSettings(json.data?.settings || { program: prog, timezone: 'Asia/Kolkata', preferred_locale: 'en-IN', notify_orders: true, notify_payouts: true, notify_deal_rooms: true, allow_customer_invites: true, allow_api_keys: true });
     } else {
       setLoadError(json.error || 'Failed to load settings');
     }

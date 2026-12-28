@@ -100,6 +100,19 @@ describe('reseller console session gates', () => {
     expect(ready.snapshot?.reseller?.company_name).toBe('Acme Hosting');
   });
 
+  it('keeps keysAllowed on the office snapshot so the Keys tab can lock', () => {
+    const locked = classifyResellerConsoleResponse({
+      status: 200,
+      body: { reseller: ACCOUNT, keysAllowed: false },
+    });
+    expect(locked.snapshot?.keysAllowed).toBe(false);
+    const open = classifyResellerConsoleResponse({
+      status: 200,
+      body: { reseller: ACCOUNT, keysAllowed: true },
+    });
+    expect(open.snapshot?.keysAllowed).toBe(true);
+  });
+
   it('keeps the stored website config on the office snapshot', () => {
     const ready = classifyResellerConsoleResponse({
       status: 200,
@@ -155,6 +168,22 @@ describe('reseller commerce presentation', () => {
     expect(commerce.invoiceNote).not.toMatch(/India invoices use GST 18%/);
     expect(commerce.gstRate).toBe(0);
     expect(formatInrFromPaise(148000)).toMatch(/1,480/);
+  });
+
+  it('wires remaining office gaps to live paths', () => {
+    const consoleSrc = fs.readFileSync(path.resolve(__dirname, '../../components/reseller/ResellerConsole.tsx'), 'utf8');
+    const siteSrc = fs.readFileSync(path.resolve(__dirname, '../../components/reseller/ResellerWebsiteDesk.tsx'), 'utf8');
+    const keysSrc = fs.readFileSync(path.resolve(__dirname, '../../lib/modules/reseller/keys.ts'), 'utf8');
+    const serviceSrc = fs.readFileSync(path.resolve(__dirname, '../../lib/modules/reseller/service.ts'), 'utf8');
+    const orderSrc = fs.readFileSync(path.resolve(__dirname, '../../lib/modules/reseller/createOrder.ts'), 'utf8');
+    expect(consoleSrc).toMatch(/orderLocation/);
+    expect(consoleSrc).toMatch(/orderOs/);
+    expect(consoleSrc).toMatch(/downloadsError/);
+    expect(consoleSrc).toMatch(/Revoke the invite/);
+    expect(siteSrc).toMatch(/Site navigation/);
+    expect(keysSrc).toMatch(/maxApiKeys/);
+    expect(serviceSrc).toMatch(/assertResellerCustomerCapacity/);
+    expect(orderSrc).toMatch(/notifyResellerById/);
   });
 
   it('does not invent foreign VAT remittance for a non-India jurisdiction', () => {

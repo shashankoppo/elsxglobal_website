@@ -173,9 +173,41 @@ export function ResellerWebsiteDesk({
         </label>
         {!licenseHideBrand && (
           <p className="text-xs text-muted-foreground lg:col-span-2">
-            Hiding the platform brand requires a Pro or Business panel license.
+            Hiding the platform brand requires a Pro or Business panel license.{' '}
+            <Link href="/vaulthost/checkout?plan=reseller-panel-license-pro&billing=monthly" className="text-signal underline">
+              Upgrade to Pro
+            </Link>
           </p>
         )}
+        <div className="lg:col-span-2 space-y-2">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">Site navigation</p>
+          {config.nav.map((item, index) => (
+            <div key={index} className="grid gap-2 sm:grid-cols-2">
+              <input
+                value={item.label}
+                disabled={blocked}
+                onChange={(e) => {
+                  const nav = config.nav.slice();
+                  nav[index] = { ...item, label: e.target.value };
+                  setConfig({ ...config, nav });
+                }}
+                className="rounded border border-border bg-background px-3 py-2 text-sm"
+                aria-label={`Navigation label ${index + 1}`}
+              />
+              <input
+                value={item.href}
+                disabled={blocked}
+                onChange={(e) => {
+                  const nav = config.nav.slice();
+                  nav[index] = { ...item, href: e.target.value };
+                  setConfig({ ...config, nav });
+                }}
+                className="rounded border border-border bg-background px-3 py-2 text-sm"
+                aria-label={`Navigation href ${index + 1}`}
+              />
+            </div>
+          ))}
+        </div>
         <div className="lg:col-span-2 space-y-2">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Feature cards</p>
           {config.featureCards.map((card, index) => (
@@ -216,7 +248,16 @@ export function ResellerWebsiteDesk({
         <h2 className="text-sm font-semibold">Custom domain</h2>
         <p className="text-xs text-muted-foreground">{domain.note}</p>
         {!licenseCustomDomain && (
-          <p className="text-xs text-amber-400">Custom domains require a Pro or Business panel license.</p>
+          <p className="text-xs text-amber-400">
+            Custom domains require a Pro or Business panel license.{' '}
+            <Link href="/vaulthost/checkout?plan=reseller-panel-license-pro&billing=monthly" className="underline">
+              Upgrade to Pro
+            </Link>
+            {' · '}
+            <Link href="/vaulthost/checkout?plan=reseller-panel-license-business&billing=monthly" className="underline">
+              Upgrade to Business
+            </Link>
+          </p>
         )}
         <div className="flex flex-wrap gap-2">
           <input

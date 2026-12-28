@@ -58,6 +58,23 @@ export async function mintResellerKey(
   if (name.length < 2) throw new DomainError('validation', 'Key name is required');
   if (!KIND_SCOPES[opts.kind]) throw new DomainError('validation', 'Invalid key kind');
 
+  const { getLicenseForHolder } = await import('@/lib/licensing/store');
+  const { resellerPanelTier } = await import('@/lib/licensing/tiers');
+  const loaded = await getLicenseForHolder(admin, {
+    productId: 'reseller_panel',
+    holderType: 'reseller',
+    holderId: opts.resellerId,
+  }).catch(() => ({ license: null as { tier?: string } | null }));
+  const maxApiKeys = resellerPanelTier(String(loaded.license?.tier || 'starter')).maxApiKeys;
+  const { count } = await admin
+    .from('api_keys')
+    .select('id', { count: 'exact', head: true })
+    .eq('reseller_id', opts.resellerId)
+    .eq('is_active', true);
+  if ((count || 0) >= maxApiKeys) {
+    throw new DomainError('forbidden', `This panel license allows ${maxApiKeys} active API keys`, 403);
+  }
+
   const raw = `vh_rs_${crypto.randomBytes(24).toString('hex')}`;
   const keyHash = crypto.createHash('sha256').update(raw).digest('hex');
   const prefix = raw.slice(0, 12);

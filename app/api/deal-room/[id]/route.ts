@@ -157,6 +157,13 @@ export async function POST(req: Request, ctx: Ctx) {
         message: `You were invited to the deal room “${room.title}”. Sign in with this email and accept with invite token ${token}. The token is shown once.`,
         href: `${site}/portal/deal-room/${room.id}/?invite=${encodeURIComponent(token)}`,
       }).catch(() => null);
+      const { notifyPartnerIfEnabled } = await import('@/lib/partners/notifyPartner');
+      void notifyPartnerIfEnabled(admin, {
+        userId: auth.user.id,
+        kind: 'deal_rooms',
+        subject: `Deal room invite sent: ${room.title}`,
+        message: `You invited ${String(part.email || body.email || 'a participant')} to ${room.title}.`,
+      });
       return NextResponse.json({
         data: { participant: safe, invite_token: token || null },
         error: null,

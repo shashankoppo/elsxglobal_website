@@ -345,7 +345,37 @@ export async function attributeCheckoutToReseller(opts: {
   if (resolved.user_id === opts.buyerUserId) return { resellerId: resolved.id, slug: resolved.slug };
   try {
     const { withPgClient } = await import('@/lib/db/pgFallback');
+    const { resellerPanelTier } = await import('@/lib/licensing/tiers');
     await withPgClient(async (client) => {
+      const existing = await client.query(
+        `SELECT id FROM public.reseller_customers
+         WHERE reseller_id = $1::uuid AND customer_user_id = $2::uuid
+         LIMIT 1`,
+        [resolved.id, opts.buyerUserId]
+      );
+      if (existing.rowCount) return;
+      let tier: string | null = null;
+      try {
+        const license = await client.query(
+          `SELECT tier FROM public.module_licenses
+           WHERE product_id = 'reseller_panel' AND holder_type = 'reseller' AND holder_id = $1::uuid
+           LIMIT 1`,
+          [resolved.id]
+        );
+        tier = license.rows[0]?.tier ? String(license.rows[0].tier) : null;
+      } catch {
+        tier = null;
+      }
+      if (tier) {
+        const maxCustomers = resellerPanelTier(tier).maxCustomers;
+        if (maxCustomers > 0) {
+          const counted = await client.query(
+            `SELECT COUNT(*)::int AS n FROM public.reseller_customers WHERE reseller_id = $1::uuid`,
+            [resolved.id]
+          );
+          if (Number(counted.rows[0]?.n || 0) >= maxCustomers) return;
+        }
+      }
       await client.query(
         `INSERT INTO public.reseller_customers (reseller_id, customer_user_id)
          VALUES ($1::uuid, $2::uuid)
@@ -354,7 +384,7 @@ export async function attributeCheckoutToReseller(opts: {
       );
     });
   } catch {
-    /* link is best-effort; order stamp still records attribution */
+    /* cap or link failure leaves the order stamp; do not bypass the customer cap */
   }
   return { resellerId: resolved.id, slug: resolved.slug };
 }

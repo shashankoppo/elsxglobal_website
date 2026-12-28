@@ -208,6 +208,7 @@ export interface ResellerConsoleSnapshot {
     note: string;
     catalogPath: string;
   };
+  keysAllowed?: boolean;
   blocked?: boolean;
 }
 

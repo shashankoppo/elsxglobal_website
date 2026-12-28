@@ -115,6 +115,35 @@ export async function assertActiveReseller(reseller: ResellerAccount | null): Pr
   return reseller;
 }
 
+export async function assertResellerCustomerCapacity(
+  admin: SupabaseClient,
+  resellerId: string,
+  customerUserId?: string
+): Promise<void> {
+  if (customerUserId) {
+    const { data: existing } = await admin
+      .from('reseller_customers')
+      .select('id')
+      .eq('reseller_id', resellerId)
+      .eq('customer_user_id', customerUserId)
+      .maybeSingle();
+    if (existing) return;
+  }
+  const reseller = await getResellerById(admin, resellerId);
+  const { resellerPanelTier } = await import('@/lib/licensing/tiers');
+  const maxCustomers = reseller?.license?.tier
+    ? resellerPanelTier(String(reseller.license.tier)).maxCustomers
+    : 0;
+  if (maxCustomers <= 0) return;
+  const { count } = await admin
+    .from('reseller_customers')
+    .select('id', { count: 'exact', head: true })
+    .eq('reseller_id', resellerId);
+  if ((count || 0) >= maxCustomers) {
+    throw new DomainError('forbidden', 'This reseller license customer cap is reached', 403);
+  }
+}
+
 export async function linkCustomerByEmail(
   admin: SupabaseClient,
   opts: { resellerId: string; email: string; actorUserId: string }
@@ -137,6 +166,8 @@ export async function linkCustomerByEmail(
   if (customerId === opts.actorUserId) {
     throw new DomainError('validation', 'You cannot link your own login as a customer');
   }
+
+  await assertResellerCustomerCapacity(admin, opts.resellerId, customerId);
 
   const { error } = await admin.from('reseller_customers').upsert(
     { reseller_id: opts.resellerId, customer_user_id: customerId },
@@ -306,6 +337,8 @@ export async function acceptInvite(
   if (invite.accepted_user_id && invite.accepted_user_id !== opts.userId) {
     throw new DomainError('validation', 'This invite was already accepted by another account');
   }
+
+  await assertResellerCustomerCapacity(admin, String(invite.reseller_id), opts.userId);
 
   const { error: linkErr } = await admin.from('reseller_customers').upsert(
     { reseller_id: invite.reseller_id, customer_user_id: opts.userId },
@@ -575,6 +608,15 @@ export async function recordStaffPayout(
       bank_utr: opts.bankUtr || null,
     },
   }).catch(() => {});
+
+  const { notifyResellerById } = await import('@/lib/partners/notifyPartner');
+  void notifyResellerById(
+    admin,
+    opts.resellerId,
+    'payouts',
+    'Reseller payout recorded',
+    `Staff recorded a payout. Gross ${opts.grossPaise} paise. No bank transfer was sent from this desk.`
+  );
 
   return { payoutId: data.id, ledger };
 }

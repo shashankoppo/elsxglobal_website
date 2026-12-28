@@ -120,6 +120,7 @@ function normalizeSnapshot(body: Partial<ResellerConsoleSnapshot>): ResellerCons
     audit: body.audit || [],
     commerce: body.commerce,
     connectors: body.connectors,
+    keysAllowed: body.keysAllowed,
     blocked: body.blocked,
   };
 }

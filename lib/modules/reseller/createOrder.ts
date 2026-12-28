@@ -11,6 +11,7 @@ import { drawdownCredit } from './ledger';
 import { quoteResellerOrderTax } from './order-tax';
 import { getResellerById } from './service';
 import { dispatchResellerWebhook } from './webhooks';
+import { isResellerOrderLocation, isResellerOrderOs } from './order-options';
 
 export type ResellerOrderCreateInput = {
   resellerId: string;
@@ -66,6 +67,14 @@ export async function createResellerCustomerOrder(
   const cycle = input.billingCycle === 'annual' ? 'annual' : 'monthly';
   const plan = getPlan(input.planId);
   if (!plan) throw new DomainError('not_found', `Plan ${input.planId} not found`, 404);
+  const location = String(input.location || 'pune').trim().toLowerCase();
+  const os = String(input.os || 'ubuntu-22.04').trim().toLowerCase();
+  if (!isResellerOrderLocation(location)) {
+    throw new DomainError('validation', 'Choose a VaultHost self-serve deploy location: pune, delhi, or mumbai');
+  }
+  if (!isResellerOrderOs(os)) {
+    throw new DomainError('validation', 'Choose a checkout operating system image');
+  }
 
   const taxQuote = quoteResellerOrderTax({
     planId: input.planId,
@@ -148,8 +157,8 @@ export async function createResellerCustomerOrder(
   const notes = {
     source: 'reseller_order_create',
     reseller_id: input.resellerId,
-    os_selection: input.os || 'ubuntu-22.04',
-    server_location: input.location || 'pune',
+    os_selection: os,
+    server_location: location,
     billing_cycle: cycle,
     payment_path: wantCredit ? 'wholesale_credit' : 'razorpay',
     tax_profile: taxQuote.taxProfileId,
@@ -174,8 +183,8 @@ export async function createResellerCustomerOrder(
     buyer_gstin: String(input.buyerGstin || '').trim() || null,
     place_of_supply: taxQuote.billingCountry === 'IN' ? 'IN' : taxQuote.billingCountry,
     domain: input.domain || null,
-    os_selection: input.os || 'ubuntu-22.04',
-    server_location: input.location || 'pune',
+    os_selection: os,
+    server_location: location,
     user_email: customerEmail,
     user_id: customerUserId,
     reseller_id: input.resellerId,
@@ -257,6 +266,15 @@ export async function createResellerCustomerOrder(
       payment_path: paymentPath,
     },
   }).catch(() => {});
+
+  const { notifyResellerById } = await import('@/lib/partners/notifyPartner');
+  void notifyResellerById(
+    admin,
+    input.resellerId,
+    'orders',
+    `Reseller order ${orderId.slice(0, 8)} created`,
+    `${plan.name} for ${customerEmail} is ${status}. Customer pays from portal Billing unless wholesale credit claimed it.`
+  );
 
   if (claimed) {
     void dispatchResellerWebhook(admin, {

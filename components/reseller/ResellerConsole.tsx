@@ -21,6 +21,7 @@ import type {
   ResellerConsoleSnapshot,
   ResellerConsoleTab,
 } from '@/lib/modules/reseller/types';
+import { RESELLER_ORDER_LOCATIONS, RESELLER_ORDER_OS } from '@/lib/modules/reseller/order-options';
 
 export type ResellerTab = ResellerConsoleTab;
 
@@ -59,6 +60,8 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   const [orderCycle, setOrderCycle] = useState<'monthly' | 'annual'>('monthly');
   const [orderCustomerId, setOrderCustomerId] = useState('');
   const [orderDomain, setOrderDomain] = useState('');
+  const [orderLocation, setOrderLocation] = useState('pune');
+  const [orderOs, setOrderOs] = useState('ubuntu-22.04');
   const [orderBillingCountry, setOrderBillingCountry] = useState('IN');
   const [orderBuyerGstin, setOrderBuyerGstin] = useState('');
   const [useCredit, setUseCredit] = useState(false);
@@ -73,6 +76,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
   const [webhookSecretOnce, setWebhookSecretOnce] = useState('');
   const [slugDraft, setSlugDraft] = useState('');
   const [downloads, setDownloads] = useState<Array<{ id: string; name: string; href: string; description: string }>>([]);
+  const [downloadsError, setDownloadsError] = useState('');
   const [syncNote, setSyncNote] = useState('');
   const [customerQuery, setCustomerQuery] = useState('');
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
@@ -113,10 +117,21 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
 
   useEffect(() => {
     if (tab !== 'downloads' && tab !== 'modules') return;
+    setDownloadsError('');
     fetch('/api/downloads')
-      .then((r) => r.json())
-      .then((j) => setDownloads(j.data?.artifacts || []))
-      .catch(() => setDownloads([]));
+      .then(async (r) => {
+        const json = await r.json().catch(() => null);
+        if (!r.ok) {
+          setDownloads([]);
+          setDownloadsError(String(json?.error || json?.detail || `Downloads failed (HTTP ${r.status}).`));
+          return;
+        }
+        setDownloads(json?.data?.artifacts || []);
+      })
+      .catch(() => {
+        setDownloads([]);
+        setDownloadsError('Downloads could not be loaded. Retry from Sync.');
+      });
   }, [tab]);
 
   useEffect(() => {
@@ -273,6 +288,18 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               : null
           }
         />
+        {String(r.license?.tier || 'starter') === 'starter' ? (
+          <p className="text-sm text-muted-foreground">
+            Starter licenses cap customers and API keys and do not include webhooks or custom domains.{' '}
+            <Link href="/vaulthost/checkout?plan=reseller-panel-license-pro&billing=monthly" className="text-signal underline">
+              Upgrade to Pro
+            </Link>
+            {' · '}
+            <Link href="/vaulthost/checkout?plan=reseller-panel-license-business&billing=monthly" className="text-signal underline">
+              Upgrade to Business
+            </Link>
+          </p>
+        ) : null}
         <p className="text-sm flex flex-wrap gap-3">
           {!office && (
             <Link href="/reseller/" className="text-signal">
@@ -683,6 +710,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                         disabled={blocked}
                         className="text-red-400 underline disabled:opacity-50"
                         onClick={async () => {
+                          if (!window.confirm(`Revoke the invite for ${i.email}? The old accept link stops working.`)) return;
                           const json = await post({ action: 'revoke_invite', inviteId: i.id });
                           if (json) {
                             setMsg('Invite revoked');
@@ -719,6 +747,8 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                 billingCycle: orderCycle,
                 customerUserId: orderCustomerId,
                 domain: orderDomain || undefined,
+                location: orderLocation,
+                os: orderOs,
                 billingCountry: orderBillingCountry.trim().toUpperCase() || 'IN',
                 buyerGstin: orderBillingCountry.trim().toUpperCase() === 'IN' ? orderBuyerGstin.trim() || undefined : undefined,
                 useCredit,
@@ -785,6 +815,32 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               placeholder="Domain (optional)"
               className="rounded border border-border bg-background px-3 py-2 text-sm"
             />
+            <select
+              disabled={blocked}
+              value={orderLocation}
+              onChange={(e) => setOrderLocation(e.target.value)}
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+              aria-label="Deploy location"
+            >
+              {RESELLER_ORDER_LOCATIONS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <select
+              disabled={blocked}
+              value={orderOs}
+              onChange={(e) => setOrderOs(e.target.value)}
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
+              aria-label="Operating system"
+            >
+              {RESELLER_ORDER_OS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
             <input
               disabled={blocked}
               value={orderBillingCountry}
@@ -1093,6 +1149,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
           <p className="text-sm text-muted-foreground">
             Download first-party module kits, then enable entitlements in the customer portal Modules desk.
           </p>
+          {downloadsError ? <p className="text-sm text-rose-400">{downloadsError}</p> : null}
           <ul className="space-y-2 text-sm">
             {downloads
               .filter((d) => d.id.startsWith('module-') || d.id.startsWith('app-'))
@@ -1117,6 +1174,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
             TypeScript SDK, OpenAPI, app packs, and module kits. The SDK is not published on npm. Go, Python, and
             Terraform providers are not shipped.
           </p>
+          {downloadsError ? <p className="text-sm text-rose-400">{downloadsError}</p> : null}
           <ul className="space-y-2 text-sm">
             {downloads.map((d) => (
               <li key={d.id} className="rounded border border-border p-3">
@@ -1146,6 +1204,13 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               await load();
               const res = await fetch('/api/downloads');
               const json = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                setDownloads([]);
+                setDownloadsError(String(json?.error || json?.detail || `Downloads failed (HTTP ${res.status}).`));
+                setSyncNote(`Refresh failed at ${new Date().toLocaleString('en-IN')}. Catalog reload ran; download packs did not.`);
+                return;
+              }
+              setDownloadsError('');
               setDownloads(json.data?.artifacts || []);
               setSyncNote(`Refreshed ${new Date().toLocaleString('en-IN')} · ${(json.data?.artifacts || []).length} download packs`);
             }}
@@ -1313,8 +1378,29 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
 
       {tab === 'keys' && (
         <section className="space-y-4">
-          {(snap as Snap & { keysAllowed?: boolean }).keysAllowed === false ? (
-            <p className="text-sm text-muted-foreground">API keys are not included on this panel license.</p>
+          {snap.keysAllowed === false ? (
+            <p className="text-sm text-muted-foreground">
+              {snap.reseller?.license?.features?.api_keys === false ? (
+                <>
+                  API keys are not included on this panel license.{' '}
+                  <Link href="/vaulthost/checkout?plan=reseller-panel-license-pro&billing=monthly" className="text-signal underline">
+                    Upgrade to Pro
+                  </Link>
+                  {' · '}
+                  <Link href="/vaulthost/checkout?plan=reseller-panel-license-business&billing=monthly" className="text-signal underline">
+                    Upgrade to Business
+                  </Link>
+                </>
+              ) : (
+                <>
+                  API keys are disabled in{' '}
+                  <Link href="/portal/partners/settings?program=reseller" className="text-signal underline">
+                    partner settings
+                  </Link>
+                  .
+                </>
+              )}
+            </p>
           ) : (
           <form
             className="grid gap-2 sm:grid-cols-2 max-w-xl"
@@ -1397,6 +1483,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                     disabled={blocked}
                     className="text-xs text-rose-400"
                     onClick={async () => {
+                      if (!window.confirm(`Revoke key ${k.name} (${k.key_prefix}…)? Existing integrations using it will stop.`)) return;
                       const json = await post({ action: 'revoke_key', keyId: k.id });
                       if (json) {
                         setMsg('Key revoked');
@@ -1497,7 +1584,14 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
           </p>
           {snap?.reseller?.license?.features?.webhooks === false ? (
             <p className="text-sm text-amber-300">
-              Starter reseller licenses do not include webhooks. Upgrade to Pro or Business to register an endpoint.
+              Starter reseller licenses do not include webhooks.{' '}
+              <Link href="/vaulthost/checkout?plan=reseller-panel-license-pro&billing=monthly" className="underline">
+                Upgrade to Pro
+              </Link>
+              {' · '}
+              <Link href="/vaulthost/checkout?plan=reseller-panel-license-business&billing=monthly" className="underline">
+                Upgrade to Business
+              </Link>
             </p>
           ) : null}
           {webhookSecretOnce && (
@@ -1566,6 +1660,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                     disabled={blocked}
                     className="text-xs text-rose-400"
                     onClick={async () => {
+                      if (!window.confirm(`Revoke webhook ${ep.url}? Deliveries to this endpoint stop.`)) return;
                       const json = await post({ action: 'revoke_webhook', endpointId: ep.id });
                       if (json) {
                         setMsg('Webhook revoked');
@@ -1667,6 +1762,9 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               <a className="text-signal" href="/api/platform/connectors">
                 Connector catalog JSON
               </a>
+              {snap.connectors?.note ? (
+                <p className="text-xs text-muted-foreground mt-1">{snap.connectors.note}</p>
+              ) : null}
             </li>
             <li>
               <a className="text-signal" href="/api/openapi">

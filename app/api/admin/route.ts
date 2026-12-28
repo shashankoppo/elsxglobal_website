@@ -833,7 +833,7 @@ export async function POST(request: Request) {
       if (!invoiceId || !status) {
         return NextResponse.json({ error: 'invoiceId and status required' }, { status: 400 });
       }
-      const allowed = ['draft', 'unpaid', 'paid', 'void', 'overdue', 'cancelled'];
+      const allowed = ['draft', 'unpaid', 'pending', 'paid', 'void', 'overdue', 'cancelled'];
       if (!allowed.includes(status)) {
         return NextResponse.json({ error: 'Invalid invoice status' }, { status: 400 });
       }
@@ -3863,6 +3863,12 @@ export async function POST(request: Request) {
       const slug =
         id ||
         `${planData.tier}-${planData.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`;
+      const { PLAN_MAP } = await import('@/lib/platform/plan-registry');
+      const registryPlan = PLAN_MAP[slug];
+      const monthlyRupees = registryPlan ? registryPlan.price_monthly_paise / 100 : rest.price_monthly;
+      const annualRupees = registryPlan
+        ? getAnnualPricing(monthlyRupees, registryPlan.price_annual_paise / 100).annualTotal
+        : rest.price_annual || getAnnualPricing(rest.price_monthly).annualTotal;
       const record = {
         id: slug,
         slug,
@@ -3870,8 +3876,10 @@ export async function POST(request: Request) {
         tier: rest.tier,
         category: (payload.category as string) || rest.tier,
         provisioning_type: (payload.provisioning_type as string) || 'manual',
-        price_monthly: rest.price_monthly,
-        price_annual: rest.price_annual || getAnnualPricing(rest.price_monthly).annualTotal,
+        price_monthly: monthlyRupees,
+        price_annual: annualRupees,
+        price_monthly_paise: registryPlan ? registryPlan.price_monthly_paise : Math.round(Number(monthlyRupees) * 100),
+        price_annual_paise: registryPlan ? registryPlan.price_annual_paise : Math.round(Number(annualRupees) * 100 / 12),
         cpu: rest.cpu ?? null,
         ram: rest.ram ?? null,
         storage: rest.storage ?? null,
@@ -6889,7 +6897,25 @@ export async function POST(request: Request) {
         supabaseAdmin.from('payment_transactions').select('*').order('created_at', { ascending: false }).limit(100),
         supabaseAdmin.from('transactions').select('*').order('created_at', { ascending: false }).limit(100),
       ]);
-      const combined = [...(ptRes.data || []), ...(txRes.data || [])];
+      const { data: failedOrders } = await supabaseAdmin
+        .from('hosting_orders')
+        .select('id, user_id, user_email, total, status, created_at, plan_name')
+        .eq('status', 'payment_failed')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      const failedRows = (failedOrders || []).map((order) => ({
+        id: order.id,
+        order_id: order.id,
+        user_id: order.user_id,
+        customer_email: order.user_email,
+        amount: order.total,
+        amount_paise: Math.round(Number(order.total || 0) * 100),
+        status: 'failed',
+        notes: `Order ${order.plan_name || order.id} payment_failed`,
+        gateway: 'razorpay',
+        created_at: order.created_at,
+      }));
+      const combined = [...failedRows, ...(ptRes.data || []), ...(txRes.data || [])];
       return NextResponse.json({ data: combined });
     }
 
@@ -7522,8 +7548,10 @@ export async function POST(request: Request) {
           name: p.name,
           tier: p.tier,
           category: registry.category,
-          price_monthly: p.price_monthly,
-          price_annual: getAnnualPricing(p.price_monthly, p.price_annual).annualTotal,
+          price_monthly: registry.price_monthly_paise / 100,
+          price_annual: getAnnualPricing(registry.price_monthly_paise / 100, registry.price_annual_paise / 100).annualTotal,
+          price_monthly_paise: registry.price_monthly_paise,
+          price_annual_paise: registry.price_annual_paise,
           cpu: feats.find((f) => /vcpu|core/i.test(f)) || null,
           ram: feats.find((f) => /\bram\b/i.test(f)) || null,
           storage: feats.find((f) => /nvme|ssd|storage|raid/i.test(f)) || null,
@@ -7546,8 +7574,14 @@ export async function POST(request: Request) {
             name: `${prod.productName} ${t.name}`,
             tier: prod.productId,
             category: registry?.category || prod.productId,
-            price_monthly: t.monthlyPrice,
-            price_annual: t.monthlyPrice === 0 ? 0 : getAnnualPricing(t.monthlyPrice, t.annualPrice * 12).annualTotal,
+            price_monthly: registry ? registry.price_monthly_paise / 100 : t.monthlyPrice,
+            price_annual: registry
+              ? getAnnualPricing(registry.price_monthly_paise / 100, registry.price_annual_paise / 100).annualTotal
+              : t.monthlyPrice === 0
+                ? 0
+                : getAnnualPricing(t.monthlyPrice, t.annualPrice * 12).annualTotal,
+            price_monthly_paise: registry ? registry.price_monthly_paise : Math.round(Number(t.monthlyPrice) * 100),
+            price_annual_paise: registry ? registry.price_annual_paise : Math.round(Number(t.annualPrice || 0) * 100),
             short_description: t.description,
             features: t.features,
             is_popular: Boolean(t.highlighted),

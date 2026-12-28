@@ -203,7 +203,7 @@ export function PlansDesk({
             <button onClick={() => setEditing(null)} className="text-[13px] underline">Back to catalog</button>
           </div>
           {editing.registry ? (
-            <p className="text-[12px] text-amber-300">This SKU is in the plan registry. Price changes here can drift until the next catalog sync. Prefer editing the registry for live prices.</p>
+            <p className="text-[12px] text-amber-300">This SKU is in the plan registry. Prices stay locked to registry paise. Edit the registry, then sync the catalog.</p>
           ) : null}
           {editing.missing_from_db ? (
             <p className="text-[12px] text-amber-300">This registry SKU is not in hosting_plans yet. Save or Sync catalog to publish it.</p>
@@ -227,8 +227,11 @@ export function PlansDesk({
               </select>
             </Field>
             <Field label="Sort"><input type="number" className="input-base text-[13px] py-1.5" value={Number(editing.sort_order || 0)} onChange={(e) => setEditing({ ...editing, sort_order: Number(e.target.value) })} /></Field>
-            <Field label="Monthly ₹"><input type="number" className="input-base text-[13px] py-1.5" value={Number(editing.price_monthly || 0)} onChange={(e) => setEditing({ ...editing, price_monthly: Number(e.target.value) })} /></Field>
-            <Field label="Annual ₹"><input type="number" className="input-base text-[13px] py-1.5" value={Number(editing.price_annual || 0)} onChange={(e) => setEditing({ ...editing, price_annual: Number(e.target.value) })} /></Field>
+            <Field label="Monthly ₹"><input type="number" disabled={Boolean(editing.id && editing.registry_monthly != null)} className="input-base text-[13px] py-1.5" value={Number(editing.price_monthly || 0)} onChange={(e) => setEditing({ ...editing, price_monthly: Number(e.target.value) })} /></Field>
+            <Field label="Annual ₹"><input type="number" disabled={Boolean(editing.id && editing.registry_monthly != null)} className="input-base text-[13px] py-1.5" value={Number(editing.price_annual || 0)} onChange={(e) => setEditing({ ...editing, price_annual: Number(e.target.value) })} /></Field>
+            {editing.id && editing.registry_monthly != null ? (
+              <p className="sm:col-span-2 text-[11px] text-muted-foreground">Catalog prices come from the plan registry. Change paise there, then sync.</p>
+            ) : null}
             <Field label="CPU"><input className="input-base text-[13px] py-1.5" value={String(editing.cpu || '')} onChange={(e) => setEditing({ ...editing, cpu: e.target.value })} /></Field>
             <Field label="RAM"><input className="input-base text-[13px] py-1.5" value={String(editing.ram || '')} onChange={(e) => setEditing({ ...editing, ram: e.target.value })} /></Field>
             <Field label="Storage"><input className="input-base text-[13px] py-1.5" value={String(editing.storage || '')} onChange={(e) => setEditing({ ...editing, storage: e.target.value })} /></Field>

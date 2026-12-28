@@ -144,6 +144,44 @@ export async function createRenewalPaymentLinks(
       result.created += 1;
       continue;
     }
+    if (collected.method === 'payment_link' && collected.shortUrl) {
+      const { persistCollectionLink, findOpenCollectionLink } = await import('@/lib/billing/collectionLinks');
+      const already = await findOpenCollectionLink(admin, {
+        serviceId: String(sub.service_id),
+        reminderDay,
+      });
+      if (!already) {
+        const open = await findOpenCollectionLink(admin, { invoiceId: String(inv.id) });
+        if (open?.razorpay_payment_link_id) {
+          await persistCollectionLink(admin, {
+            userId: String(sub.user_id),
+            serviceId: String(sub.service_id),
+            invoiceId: String(inv.id),
+            reminderDay,
+            amountPaise,
+            razorpayPaymentLinkId: String(open.razorpay_payment_link_id),
+            shortUrl: collected.shortUrl,
+            referenceId: String(open.reference_id || inv.id).slice(0, 40),
+            kind: 'renewal',
+            status: email ? 'sent' : 'created',
+          });
+        }
+      }
+      result.created += 1;
+      result.links.push({ serviceId: String(sub.service_id), shortUrl: collected.shortUrl });
+      if (email) {
+        const { emitMailEvent } = await import('@/lib/mail');
+        void emitMailEvent('renewal_reminder', {
+          to: email,
+          serviceId: String(sub.service_id),
+          planName: String(sub.plan_name || 'VaultHost'),
+          daysLeft: reminderDay,
+          href: collected.shortUrl,
+        });
+        result.sent += 1;
+      }
+      continue;
+    }
 
     const referenceId = `ren-${String(sub.service_id).replace(/-/g, '').slice(0, 12)}`;
     const link = await createRazorpayPaymentLink({

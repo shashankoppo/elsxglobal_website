@@ -26,6 +26,14 @@ describe('fail-closed claim and payments', () => {
     expect(read('lib/billing/orderFulfillment.ts')).toMatch(/pending_verification/);
   });
 
+  it('failed payment retry claim accepts payment_failed', () => {
+    const sql = read('supabase/migrations/20261229070000_invoice_collection_links.sql');
+    expect(sql).toMatch(/payment_failed/);
+    expect(read('lib/billing/orderFulfillment.ts')).toMatch(/payment_failed/);
+    expect(read('lib/billing/failedPaymentRetry.ts')).toMatch(/inrToPaise/);
+    expect(read('lib/billing/collectInvoice.ts')).toMatch(/usage/);
+  });
+
   it('stripe confirm requires payment_status paid', () => {
     const src = read('app/api/payments/stripe-confirm/route.ts');
     expect(src).toMatch(/payment_status \|\| ''\) !== 'paid'/);

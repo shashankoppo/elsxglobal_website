@@ -16,6 +16,7 @@ import {
 import { subscriptionDisplayPaise } from '@/lib/billing/subscriptionAmount';
 import { PLAN_REGISTRY } from '@/lib/platform/plan-registry';
 import { PayOrderButton } from '@/components/portal/PayOrderButton';
+import { PayInvoiceButton } from '@/components/portal/PayInvoiceButton';
 import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
 
 type Row = Record<string, unknown>;
@@ -347,9 +348,14 @@ export function CustomerLedger() {
                       )}
                       <span>{formatWhen(invoice.created_at)}</span>
                     </div>
-                    <Link href={`/portal/invoice/${invoice.id}`} className="text-sm text-signal hover:underline">
-                      Open invoice
-                    </Link>
+                    <div className="flex flex-wrap gap-3">
+                      <Link href={`/portal/invoice/${invoice.id}`} className="text-sm text-signal hover:underline">
+                        Open invoice
+                      </Link>
+                      {!['paid', 'void', 'cancelled', 'refunded'].includes(status) ? (
+                        <PayInvoiceButton invoiceId={String(invoice.id)} />
+                      ) : null}
+                    </div>
                   </article>
                 );
               })

@@ -288,20 +288,20 @@ export async function POST(req: Request) {
         planData = await pgFindOneByColumn('hosting_plans', 'id', planId).catch(() => null);
       }
 
-      if (planData && (planData.price_monthly != null || planData.price_monthly_paise != null)) {
-        dbPlanExists = true;
-        baseMonthly =
-          planData.price_monthly != null
-            ? Number(planData.price_monthly)
-            : Number(planData.price_monthly_paise) / 100;
-        if (planData.tier) resolvedTier = planData.tier;
-      } else {
-        const registryPlan = getPlan(planId);
-        if (!registryPlan) {
-          return NextResponse.json({ error: `Unknown plan: ${planId}` }, { status: 400 });
-        }
+      const registryPlan = getPlan(planId);
+      if (registryPlan) {
+        dbPlanExists = Boolean(planData);
         baseMonthly = registryPlan.price_monthly_paise / 100;
         resolvedTier = registryPlan.tier || resolvedTier;
+      } else if (planData && (planData.price_monthly_paise != null || planData.price_monthly != null)) {
+        dbPlanExists = true;
+        baseMonthly =
+          planData.price_monthly_paise != null
+            ? Number(planData.price_monthly_paise) / 100
+            : Number(planData.price_monthly);
+        if (planData.tier) resolvedTier = planData.tier;
+      } else {
+        return NextResponse.json({ error: `Unknown plan: ${planId}` }, { status: 400 });
       }
     }
 

@@ -119,7 +119,7 @@ export function InvoicesDesk({
       if (segment === 'invoices' && kind !== 'invoice') return false;
       if (segment === 'credit-notes' && kind !== 'credit') return false;
       if (segment === 'tax-missing' && !inv.tax_missing) return false;
-      if (segment === 'unpaid' && !['unpaid', 'draft', 'overdue'].includes(status)) return false;
+      if (segment === 'unpaid' && !['unpaid', 'draft', 'overdue', 'pending'].includes(status)) return false;
       if (
         segment !== 'all' &&
         segment !== 'invoices' &&
@@ -356,7 +356,7 @@ export function InvoicesDesk({
                       <td className="px-3 py-2 text-right">
                         <div className="inline-flex gap-1">
                           <button type="button" className="px-2 py-1 rounded bg-muted text-[10px]" onClick={() => void openInvoice(inv)}>Open</button>
-                          {['unpaid', 'draft', 'overdue'].includes(status) && (
+                          {['unpaid', 'draft', 'overdue', 'pending'].includes(status) && (
                             <button type="button" disabled={busyId === inv.id} className="px-2 py-1 rounded bg-green-500/10 text-green-500 text-[10px]" onClick={() => void setInvoiceStatus(String(inv.id), 'paid')}>
                               Mark paid
                             </button>
@@ -419,7 +419,10 @@ export function InvoicesDesk({
                   Copy stored tax
                 </button>
               ) : null}
-              {['unpaid', 'draft'].includes(invoiceSegment(open.status)) ? (
+              {['unpaid', 'draft', 'overdue', 'pending'].includes(String(open.status || '').toLowerCase()) ? (
+                <button type="button" className="rounded bg-green-500/10 text-green-500 px-3 py-1.5 text-[12px]" disabled={busyId === open.id} onClick={() => void setInvoiceStatus(String(open.id), 'paid')}>Mark paid</button>
+              ) : null}
+              {['unpaid', 'draft', 'pending'].includes(String(open.status || '').toLowerCase()) ? (
                 <button type="button" className="rounded border border-border px-3 py-1.5 text-[12px]" onClick={() => void setInvoiceStatus(String(open.id), 'overdue')}>Mark overdue</button>
               ) : null}
               {open.order_id ? (

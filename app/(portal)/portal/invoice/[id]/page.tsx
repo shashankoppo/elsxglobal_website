@@ -7,6 +7,7 @@ import { Logo } from '@/components/ui/logo';
 import { Download, ArrowLeft, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { CONTACT } from '@/lib/contact';
+import { PayInvoiceButton } from '@/components/portal/PayInvoiceButton';
 import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
 
 export default function InvoicePage() {
@@ -95,6 +96,12 @@ export default function InvoicePage() {
               <Download className="h-4 w-4" /> Download Official Receipt
             </a>
           )}
+          {!['paid', 'void', 'cancelled', 'refunded'].includes(String(invoice.status || '').toLowerCase()) ? (
+            <PayInvoiceButton
+              invoiceId={String(invoice.id)}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700"
+            />
+          ) : null}
           <button onClick={handlePrint} className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
             <Printer className="h-4 w-4" /> Print / Save as PDF
           </button>
@@ -163,7 +170,7 @@ export default function InvoicePage() {
                     </p>
                   )}
                   {order.billing_cycle === 'pay_as_you_go' && orderNotes.hourly_rate && (
-                    <p className="text-gray-500 text-xs mt-0.5">Metered Rate: ₹{orderNotes.hourly_rate}/hr (30-day prepaid cap)</p>
+                    <p className="text-gray-500 text-xs mt-0.5">Prepaid 30-day term. Display rate ₹{orderNotes.hourly_rate}/hr is monthly price ÷ hours. Unused hours are not credited.</p>
                   )}
                 </td>
                 <td className="py-4 text-right capitalize">{(order.billing_cycle || 'monthly').replace(/_/g, ' ')}</td>

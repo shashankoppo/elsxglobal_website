@@ -200,6 +200,7 @@ export async function invoiceUnbilledUsage(
 
   const invoiceIds: string[] = [];
   let totalPaise = 0;
+  let recordsInvoiced = 0;
 
   for (const [userId, userRows] of byUser) {
     const amountPaise = userRows.reduce((s, r) => s + Number(r.amount_paise || 0), 0);
@@ -240,6 +241,7 @@ export async function invoiceUnbilledUsage(
 
     const ids = userRows.map((r) => r.id);
     await admin.from('usage_records').update({ invoiced: true }).in('id', ids);
+    recordsInvoiced += ids.length;
 
     try {
       const { collectPendingInvoice } = await import('@/lib/billing/collectInvoice');
@@ -255,7 +257,7 @@ export async function invoiceUnbilledUsage(
 
   return {
     invoiceIds,
-    recordsInvoiced: list.length,
+    recordsInvoiced,
     totalPaise,
     users: byUser.size,
   };

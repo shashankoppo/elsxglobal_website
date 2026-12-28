@@ -62,6 +62,18 @@ export async function findRenewalPaymentLink(
     if (data) return data as Record<string, unknown>;
   }
 
+  const orderRef = noteString(input.notes, 'order_id');
+  if (orderRef) {
+    const { data: orderLink } = await admin
+      .from('renewal_payment_links')
+      .select('*')
+      .eq('order_id', orderRef)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (orderLink) return orderLink as Record<string, unknown>;
+  }
+
   const invoiceRef =
     String(input.referenceId || '').trim() ||
     noteString(input.notes, 'invoice_id') ||
@@ -115,6 +127,52 @@ export async function fulfillRenewalPaymentLink(
   }
 
   const serviceId = String(link.service_id || '');
+  const kind = String(link.kind || '');
+  const orderId = String(link.order_id || noteString(input.notes, 'order_id') || '');
+
+  if (!serviceId && orderId && (kind === 'failed_payment_retry' || noteString(input.notes, 'kind') === 'failed_payment_retry')) {
+    const { fulfillOrder } = await import('@/lib/billing/orderFulfillment');
+    const fulfilled = await fulfillOrder(orderId, 'razorpay_payment_link', String(input.paymentId || link.razorpay_payment_link_id || ''));
+    if (!fulfilled.success) {
+      return { handled: true, success: false, error: fulfilled.error || 'Order fulfillment failed', status: 503 };
+    }
+    if (link.id) {
+      await admin
+        .from('renewal_payment_links')
+        .update({
+          status: 'paid',
+          razorpay_payment_id: input.paymentId || null,
+          razorpay_order_id: input.razorpayOrderId || null,
+        })
+        .eq('id', link.id);
+    }
+    return { handled: true, success: true };
+  }
+
+  if (!serviceId && link.invoice_id) {
+    await admin
+      .from('hosting_invoices')
+      .update({
+        status: 'paid',
+        payment_method: 'razorpay_payment_link',
+        paid_at: new Date().toISOString(),
+        transaction_id: input.paymentId || null,
+      })
+      .eq('id', link.invoice_id)
+      .in('status', ['pending', 'draft', 'unpaid', 'overdue']);
+    if (link.id) {
+      await admin
+        .from('renewal_payment_links')
+        .update({
+          status: 'paid',
+          razorpay_payment_id: input.paymentId || null,
+          razorpay_order_id: input.razorpayOrderId || null,
+        })
+        .eq('id', link.id);
+    }
+    return { handled: true, success: true };
+  }
+
   if (!serviceId) {
     return { handled: true, success: false, error: 'Renewal link is missing a service', status: 409 };
   }
@@ -179,7 +237,7 @@ export async function fulfillRenewalPaymentLink(
         transaction_id: input.paymentId || null,
       })
       .eq('id', link.invoice_id)
-      .in('status', ['pending', 'draft', 'unpaid']);
+      .in('status', ['pending', 'draft', 'unpaid', 'overdue']);
   }
 
   return { handled: true, success: true };

@@ -49,8 +49,9 @@ describe('renewal, claim retry, payment links, proxmox start', () => {
   });
 
   it('persists auto-collect payment links and matches invoice reference_id', () => {
-    expect(read('lib/billing/collectInvoice.ts')).toMatch(/renewal_payment_links/);
-    expect(read('lib/billing/collectInvoice.ts')).toMatch(/reference_id: invoiceId/);
+    expect(read('lib/billing/collectionLinks.ts')).toMatch(/renewal_payment_links/);
+    expect(read('lib/billing/collectInvoice.ts')).toMatch(/persistCollectionLink/);
+    expect(read('lib/billing/collectInvoice.ts')).toMatch(/reference_id: referenceId/);
     expect(read('lib/billing/renewalLinkPay.ts')).toMatch(/invoiceRef/);
     expect(read('lib/billing/renewalLinkPay.ts')).toMatch(/Amount mismatch/);
   });

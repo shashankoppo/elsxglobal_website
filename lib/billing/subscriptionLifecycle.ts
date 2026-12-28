@@ -200,7 +200,7 @@ export async function extendPaidRenewal(
       .from('hosting_invoices')
       .update({ status: 'void', updated_at: new Date().toISOString() })
       .eq('subscription_id', subscriptionId)
-      .in('status', ['pending', 'draft', 'unpaid']);
+      .in('status', ['pending', 'draft', 'unpaid', 'overdue']);
   }
 
   return {
@@ -228,19 +228,26 @@ export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ open
       .from('hosting_invoices')
       .select('id')
       .eq('subscription_id', sub.id)
-      .in('status', ['pending', 'draft', 'unpaid'])
+      .in('status', ['pending', 'draft', 'unpaid', 'overdue'])
       .limit(1);
     if (open && open.length > 0) continue;
     const { allocateInvoiceNumber } = await import('@/lib/billing/invoiceSeries');
+    const { loadUsageInvoiceBuyerTax, quoteUsageInvoiceTax } = await import('@/lib/billing/usageInvoice');
     const invoiceNumber = await allocateInvoiceNumber(admin as never, 'REN');
+    const amountInr = Number(sub.amount || 0);
+    const buyer = await loadUsageInvoiceBuyerTax(admin as never, String(sub.user_id));
+    const quote = quoteUsageInvoiceTax(amountInr, buyer);
     const { error } = await admin.from('hosting_invoices').insert({
       user_id: sub.user_id,
       subscription_id: sub.id,
       invoice_number: invoiceNumber,
-      amount: sub.amount || 0,
-      tax_amount: 0,
-      total: sub.amount || 0,
+      amount: quote.amountInr,
+      tax_amount: quote.taxInr,
+      total: quote.totalInr,
       currency: 'INR',
+      billing_country: quote.billingCountry,
+      tax_profile: quote.taxProfileId,
+      buyer_gstin: quote.buyerGstin,
       status: 'pending',
       due_date: sub.current_period_end,
     });

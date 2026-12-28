@@ -105,6 +105,9 @@ export async function POST(request: Request) {
     const previousLifetime = currentBalanceRecord ? Number(currentBalanceRecord.lifetime_credited_paise) || 0 : 0;
 
     const balanceAfterPaise = previousBalance + deltaPaise;
+    if (balanceAfterPaise < 0) {
+      return NextResponse.json({ error: 'Wallet debit would overdraft the customer balance' }, { status: 409 });
+    }
     const newLifetimeCredited = deltaPaise > 0 ? previousLifetime + deltaPaise : previousLifetime;
 
     // 2. Insert ledger record

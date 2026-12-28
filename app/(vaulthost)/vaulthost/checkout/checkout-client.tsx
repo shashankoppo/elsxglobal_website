@@ -1255,7 +1255,7 @@ export function CheckoutClient() {
                   </div>
                   {billingCycle === 'pay_as_you_go' && (
                     <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
-                      Pay As You Go authorizes a 30-day prepaid cap (₹{math.subtotalBeforeCoupon.toLocaleString('en-IN')}). Usage meters at <span className="font-mono text-foreground">₹{math.hourlyRate}/hr</span>; unused balance stays in your wallet.
+                      Pay As You Go bills the same 30-day prepaid amount as monthly (₹{math.subtotalBeforeCoupon.toLocaleString('en-IN')}). The ₹{math.hourlyRate}/hr figure is the monthly price divided across the term. Unused hours are not credited to the wallet.
                     </p>
                   )}
                   {billingCycle === 'monthly' && (

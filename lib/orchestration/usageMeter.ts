@@ -156,7 +156,7 @@ export async function recordUsage(
 
   try {
     const { assertWithinUsageCap } = await import('@/lib/access/rates');
-    const cap = await assertWithinUsageCap(input.userId, row.amount_paise);
+    const cap = await assertWithinUsageCap(input.userId, row.amount_paise, {}, supabase as never);
     if (!cap.ok) return { success: false, error: cap.error };
   } catch {
     /* usage cap tables exist after migration; default is uncapped */

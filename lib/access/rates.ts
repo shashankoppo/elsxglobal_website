@@ -143,8 +143,23 @@ export async function deleteAccessRatePolicy(admin: RateClient, id: string): Pro
   if (error) throw new Error('Access rate could not be deleted');
 }
 
-export async function monthUsagePaise(userId: string): Promise<number> {
+export async function monthUsagePaise(userId: string, admin?: RateClient): Promise<number> {
   if (!userId) return 0;
+  if (admin) {
+    try {
+      const monthStart = new Date();
+      monthStart.setUTCDate(1);
+      monthStart.setUTCHours(0, 0, 0, 0);
+      const { data } = await admin
+        .from('usage_records')
+        .select('amount_paise')
+        .eq('user_id', userId)
+        .gte('created_at', monthStart.toISOString());
+      return (data || []).reduce((sum, row) => sum + Math.max(0, Math.round(Number(row.amount_paise || 0))), 0);
+    } catch {
+      return 0;
+    }
+  }
   try {
     const { withPgClient } = await import('@/lib/db/pgFallback');
     return await withPgClient(async (client) => {
@@ -165,11 +180,14 @@ export async function monthUsagePaise(userId: string): Promise<number> {
 export async function assertWithinUsageCap(
   userId: string,
   extraPaise = 0,
-  keys: { role?: string | null; planId?: string | null } = {}
+  keys: { role?: string | null; planId?: string | null } = {},
+  admin?: RateClient
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const rates = await loadEffectiveAccessRatesFromPg({ userId, role: keys.role, planId: keys.planId });
+  const rates = admin
+    ? await loadEffectiveAccessRates(admin, { userId, role: keys.role, planId: keys.planId })
+    : await loadEffectiveAccessRatesFromPg({ userId, role: keys.role, planId: keys.planId });
   if (rates.usageCapPaise == null) return { ok: true };
-  const used = await monthUsagePaise(userId);
+  const used = await monthUsagePaise(userId, admin);
   if (used + Math.max(0, extraPaise) > rates.usageCapPaise) {
     return { ok: false, error: 'This account has reached its metered usage cap for the month.' };
   }

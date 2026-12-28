@@ -1,13 +1,14 @@
 /**
  * Collect a pending invoice: wallet first, then an automatic Razorpay payment link.
  * Does not invent a card charge when no saved instrument exists.
- * Wallet collection extends the related service period before the invoice is marked paid.
+ * Renewal invoices extend the related service. Usage invoices mark paid without a service period.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveRazorpayCredentials } from '@/lib/billing/paymentSettings';
 import { inrToPaise } from '@/lib/billing/paymentAmount';
 import { extendPaidRenewal } from '@/lib/billing/subscriptionLifecycle';
+import { findOpenCollectionLink, persistCollectionLink, writeWalletLedger } from '@/lib/billing/collectionLinks';
 
 export type CollectResult = {
   invoiceId: string;
@@ -84,6 +85,25 @@ async function extendInvoiceService(
   return extended.success === true;
 }
 
+async function markInvoicePaid(
+  admin: SupabaseClient,
+  invoiceId: string,
+  paymentMethod: string
+): Promise<boolean> {
+  const { data: paid } = await admin
+    .from('hosting_invoices')
+    .update({
+      status: 'paid',
+      payment_method: paymentMethod,
+      paid_at: new Date().toISOString(),
+    })
+    .eq('id', invoiceId)
+    .in('status', ['pending', 'draft', 'unpaid', 'overdue'])
+    .select('id')
+    .maybeSingle();
+  return Boolean(paid?.id);
+}
+
 export async function collectPendingInvoice(
   admin: SupabaseClient,
   invoice: { id: string; user_id: string; total?: number | null; user_email?: string | null }
@@ -95,32 +115,52 @@ export async function collectPendingInvoice(
     return { invoiceId, collected: false, method: 'none' };
   }
 
+  const { data: invoiceRow } = await admin
+    .from('hosting_invoices')
+    .select('id, subscription_id, user_id, order_id, status, payment_method')
+    .eq('id', invoiceId)
+    .maybeSingle();
+  const invoiceStatus = String(invoiceRow?.status || '');
+  if (invoiceStatus === 'paid') {
+    return { invoiceId, collected: true, method: 'wallet' };
+  }
+  if (invoiceStatus && !['pending', 'draft', 'unpaid', 'overdue'].includes(invoiceStatus)) {
+    return { invoiceId, collected: false, method: 'none' };
+  }
+
+  const isRenewal = Boolean(invoiceRow?.subscription_id);
   const balance = await walletBalancePaise(admin, userId);
   if (balance >= totalPaise) {
     const { debitWalletPaise, creditWalletPaise } = await import('@/lib/billing/atomicCommit');
     const debit = await debitWalletPaise(admin, userId, totalPaise);
     if (debit.ok) {
-      const extended = await extendInvoiceService(admin, invoiceId, userId);
-      if (!extended) {
+      if (isRenewal) {
+        const extended = await extendInvoiceService(admin, invoiceId, userId);
+        if (!extended) {
+          await creditWalletPaise(admin, userId, totalPaise);
+          return { invoiceId, collected: false, method: 'none' };
+        }
+      }
+      const paid = await markInvoicePaid(admin, invoiceId, 'wallet_auto');
+      if (!paid) {
         await creditWalletPaise(admin, userId, totalPaise);
         return { invoiceId, collected: false, method: 'none' };
       }
-      const { data: paid } = await admin
-        .from('hosting_invoices')
-        .update({
-          status: 'paid',
-          payment_method: 'wallet_auto',
-          paid_at: new Date().toISOString(),
-        })
-        .eq('id', invoiceId)
-        .in('status', ['pending', 'draft', 'unpaid'])
-        .select('id')
-        .maybeSingle();
-      if (!paid?.id) {
-        return { invoiceId, collected: false, method: 'none' };
-      }
+      await writeWalletLedger(admin, {
+        userId,
+        amountPaise: -totalPaise,
+        balanceAfterPaise: debit.balanceAfter,
+        type: 'usage_deduction',
+        description: `Wallet collection for invoice ${invoiceId}`,
+        referenceId: invoiceId,
+      });
       return { invoiceId, collected: true, method: 'wallet' };
     }
+  }
+
+  const existing = await findOpenCollectionLink(admin, { invoiceId });
+  if (existing?.short_url) {
+    return { invoiceId, collected: false, method: 'payment_link', shortUrl: String(existing.short_url) };
   }
 
   const { data: settings } = await admin.from('payment_settings').select('*').eq('id', 1).maybeSingle();
@@ -131,6 +171,7 @@ export async function collectPendingInvoice(
 
   const site = String(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com').replace(/\/$/, '');
   const auth = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
+  const referenceId = invoiceId.replace(/-/g, '').slice(0, 40);
   const res = await fetch('https://api.razorpay.com/v1/payment_links', {
     method: 'POST',
     headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
@@ -139,12 +180,17 @@ export async function collectPendingInvoice(
       currency: 'INR',
       accept_partial: false,
       description: `VaultHost invoice ${invoiceId}`.slice(0, 200),
-      reference_id: invoiceId.slice(0, 40),
+      reference_id: referenceId,
       reminder_enable: true,
       notify: { email: true, sms: false },
       customer: invoice.user_email ? { email: invoice.user_email } : undefined,
       callback_url: `${site}/portal/billing/`,
       callback_method: 'get',
+      notes: {
+        kind: isRenewal ? 'renewal' : 'usage',
+        invoice_id: invoiceId,
+        reference_id: referenceId,
+      },
     }),
   });
   if (!res.ok) return { invoiceId, collected: false, method: 'none' };
@@ -158,11 +204,6 @@ export async function collectPendingInvoice(
     .eq('id', invoiceId);
 
   if (json.id) {
-    const { data: invoiceRow } = await admin
-      .from('hosting_invoices')
-      .select('id, subscription_id, user_id')
-      .eq('id', invoiceId)
-      .maybeSingle();
     let serviceId: string | null = null;
     if (invoiceRow?.subscription_id) {
       const { data: sub } = await admin
@@ -172,22 +213,18 @@ export async function collectPendingInvoice(
         .maybeSingle();
       serviceId = sub?.service_id ? String(sub.service_id) : null;
     }
-    if (serviceId) {
-      const { error: persistErr } = await admin.from('renewal_payment_links').insert({
-        service_id: serviceId,
-        user_id: invoiceRow?.user_id || userId,
-        invoice_id: invoiceId,
-        reminder_day: 0,
-        amount_paise: totalPaise,
-        razorpay_payment_link_id: json.id,
-        short_url: json.short_url || null,
-        reference_id: invoiceId.slice(0, 40),
-        status: 'created',
-      });
-      if (persistErr) {
-        console.warn('[collectInvoice] renewal_payment_links persist failed');
-      }
-    }
+    await persistCollectionLink(admin, {
+      userId: String(invoiceRow?.user_id || userId),
+      invoiceId,
+      orderId: invoiceRow?.order_id ? String(invoiceRow.order_id) : null,
+      serviceId,
+      reminderDay: 0,
+      amountPaise: totalPaise,
+      razorpayPaymentLinkId: json.id,
+      shortUrl: json.short_url || null,
+      referenceId,
+      kind: isRenewal ? 'renewal' : 'usage',
+    });
   }
 
   return { invoiceId, collected: false, method: 'payment_link', shortUrl: json.short_url || null };

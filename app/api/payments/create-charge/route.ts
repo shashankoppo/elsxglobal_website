@@ -19,13 +19,45 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => ({}))) as {
     order_id?: string;
+    invoice_id?: string;
     provider?: string;
   };
   const orderId = String(body.order_id || '').trim();
-  if (!orderId) return NextResponse.json({ error: 'order_id required' }, { status: 400 });
+  const invoiceId = String(body.invoice_id || '').trim();
+  if (!orderId && !invoiceId) return NextResponse.json({ error: 'order_id or invoice_id required' }, { status: 400 });
 
   try {
     const admin = createServiceClient();
+    if (invoiceId) {
+      const { data: invoice } = await admin
+        .from('hosting_invoices')
+        .select('id, user_id, total, status')
+        .eq('id', invoiceId)
+        .maybeSingle();
+      if (!invoice) return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
+      const { callerMayBillOwner } = await import('@/lib/portal/serviceAccess');
+      if (!(await callerMayBillOwner(supabase, auth.user.id, String(invoice.user_id || '')))) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      if (String(invoice.status) === 'paid') {
+        return NextResponse.json({ error: 'Invoice already paid' }, { status: 409 });
+      }
+      const { collectPendingInvoice } = await import('@/lib/billing/collectInvoice');
+      const collected = await collectPendingInvoice(admin, {
+        id: String(invoice.id),
+        user_id: String(invoice.user_id),
+        total: Number(invoice.total || 0),
+        user_email: auth.user.email || null,
+      });
+      if (collected.collected) {
+        return NextResponse.json({ ok: true, collected: true, method: collected.method });
+      }
+      if (collected.shortUrl) {
+        return NextResponse.json({ ok: true, collected: false, shortUrl: collected.shortUrl });
+      }
+      return NextResponse.json({ error: 'Payment link could not be created' }, { status: 502 });
+    }
+    if (!orderId) return NextResponse.json({ error: 'order_id required' }, { status: 400 });
     let order: Record<string, unknown> | null = null;
     const full = await admin
       .from('hosting_orders')

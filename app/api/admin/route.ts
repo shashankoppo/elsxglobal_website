@@ -864,6 +864,8 @@ export async function POST(request: Request) {
         .eq('id', invoiceId);
       if (error) throw error;
       await logActivity('invoice_tax_repair', `Repaired GST on ${invoice.invoice_number}`, { invoiceId, tax: gst.tax, source: gst.source });
+      const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
+      await writeTaxRecordForInvoice(supabaseAdmin, invoiceId).catch(() => false);
       return NextResponse.json({
         ok: true,
         message: `GST set to ₹${gst.tax.toLocaleString('en-IN')} from ${gst.source}. Settlement stays INR.`,
@@ -915,6 +917,43 @@ export async function POST(request: Request) {
         updated_at: new Date().toISOString(),
       };
       if (status === 'paid') updates.paid_at = new Date().toISOString();
+      if (status === 'paid') updates.payment_method = 'staff_recorded';
+      const staffTxn = String(payload.transactionId || payload.transaction_id || '').trim();
+      if (status === 'paid' && staffTxn) updates.transaction_id = staffTxn.slice(0, 80);
+      if (status === 'paid') {
+        const { data: invoice } = await supabaseAdmin
+          .from('hosting_invoices')
+          .select('id, user_id, subscription_id, order_id, total, status')
+          .eq('id', invoiceId)
+          .maybeSingle();
+        if (invoice?.subscription_id && String(invoice.status || '') !== 'paid') {
+          const { data: sub } = await supabaseAdmin
+            .from('hosting_subscriptions')
+            .select('service_id, plan_name, billing_cycle')
+            .eq('id', invoice.subscription_id)
+            .maybeSingle();
+          if (sub?.service_id) {
+            const { extendPaidRenewal } = await import('@/lib/billing/subscriptionLifecycle');
+            const extended = await extendPaidRenewal(supabaseAdmin, {
+              order: {
+                id: invoice.order_id || invoice.id,
+                user_id: invoice.user_id,
+                plan_name: sub.plan_name,
+                billing_cycle: sub.billing_cycle || 'monthly',
+                term_months: 1,
+                total: invoice.total,
+              },
+              serviceId: String(sub.service_id),
+              paymentMethod: 'staff_recorded',
+              transactionId: staffTxn || `staff-${invoiceId}`,
+              settleInvoiceId: invoiceId,
+            });
+            if (!extended.success) {
+              return NextResponse.json({ error: extended.error || 'Renewal period could not be extended' }, { status: 409 });
+            }
+          }
+        }
+      }
       const { data, error } = await supabaseAdmin
         .from('hosting_invoices')
         .update(updates)
@@ -922,6 +961,10 @@ export async function POST(request: Request) {
         .select('*')
         .maybeSingle();
       if (error) throw error;
+      if (status === 'paid') {
+        const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
+        await writeTaxRecordForInvoice(supabaseAdmin, String(invoiceId)).catch(() => false);
+      }
       return NextResponse.json({ ok: true, data });
     }
 
@@ -1743,6 +1786,31 @@ export async function POST(request: Request) {
         });
       } catch (payoutErr) {
         const message = payoutErr instanceof Error ? payoutErr.message : 'Payout was not recorded';
+        return NextResponse.json({ error: message }, { status: 400 });
+      }
+    }
+
+    if (action === 'record-reseller-repayment') {
+      const { recordStaffRepayment } = await import('@/lib/modules/reseller/service');
+      try {
+        const result = await recordStaffRepayment(supabaseAdmin, {
+          resellerId: String(payload.resellerId || payload.id || ''),
+          amountPaise: Number(payload.amountPaise ?? payload.amount_paise),
+          bankUtr: payload.bankUtr ? String(payload.bankUtr) : undefined,
+          note: String(payload.note || ''),
+          recordedBy: user.id,
+        });
+        await logActivity('reseller_repayment', `Recorded wholesale repayment for reseller ${payload.resellerId || payload.id}`, {
+          resellerId: payload.resellerId || payload.id,
+          amountPaise: Number(payload.amountPaise ?? payload.amount_paise),
+        });
+        return NextResponse.json({
+          ok: true,
+          ledgerId: result.ledger.id,
+          message: 'Wholesale repayment recorded. Credit used was reduced. No bank transfer was sent.',
+        });
+      } catch (repayErr) {
+        const message = repayErr instanceof Error ? repayErr.message : 'Repayment was not recorded';
         return NextResponse.json({ error: message }, { status: 400 });
       }
     }
@@ -3461,6 +3529,21 @@ export async function POST(request: Request) {
       if (!orderId) return NextResponse.json({ error: 'orderId is required' }, { status: 400 });
 
       if (newStatus === 'active' || newStatus === 'provisioning' || newStatus === 'approved' || newStatus === 'paid') {
+        const { data: current } = await supabaseAdmin
+          .from('hosting_orders')
+          .select('id, status, payment_proof_url, payment_status')
+          .eq('id', orderId)
+          .maybeSingle();
+        const status = String(current?.status || '');
+        const paidAlready = ['paid', 'provisioning', 'active', 'approved'].includes(status)
+          || String(current?.payment_status || '') === 'paid';
+        const proofReady = status === 'pending_verification' && Boolean(String(current?.payment_proof_url || '').trim());
+        if (!paidAlready && !proofReady) {
+          return NextResponse.json(
+            { error: 'Approve after Razorpay capture or a submitted UPI/bank proof. Unpaid orders stay unpaid.' },
+            { status: 409 },
+          );
+        }
         const res = await fulfillOrder(orderId, 'admin_approval', `ADM-${Date.now()}`, {
           manualOnly: Boolean(manualOnly),
         });
@@ -3747,6 +3830,13 @@ export async function POST(request: Request) {
           return null;
         });
         creditNoteId = pgNote?.id ? String(pgNote.id) : null;
+      }
+
+      try {
+        const { syncResellerBooksAfterRefund } = await import('@/lib/modules/reseller/refundSync');
+        await syncResellerBooksAfterRefund(supabaseAdmin, order, user.id);
+      } catch (syncErr) {
+        console.warn('[refund-order] reseller book sync failed', syncErr instanceof Error ? syncErr.message : syncErr);
       }
 
       await logActivity('order_refund', `Refunded order ${orderId}`, {

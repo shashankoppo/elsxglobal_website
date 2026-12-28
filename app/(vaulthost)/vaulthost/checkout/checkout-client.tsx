@@ -249,10 +249,24 @@ export function CheckoutClient() {
 
         if (authUser) {
           try {
+            const { data: grants } = await supabase
+              .from('iam_bindings')
+              .select('entity_id, role, status')
+              .eq('user_id', authUser.id)
+              .eq('entity_type', 'customer');
+            const billingOwners = (grants || [])
+              .filter((row: { role?: string; status?: string }) => {
+                const role = String(row.role || '').toLowerCase();
+                const status = String(row.status || 'active').toLowerCase();
+                return status === 'active' && (role === 'billing' || role === 'operator');
+              })
+              .map((row: { entity_id?: string }) => String(row.entity_id || ''))
+              .filter(Boolean);
+            const walletOwner = billingOwners.length === 1 ? billingOwners[0] : authUser.id;
             const { data: cb } = await supabase
               .from('credit_balances')
               .select('balance_paise')
-              .eq('user_id', authUser.id)
+              .eq('user_id', walletOwner)
               .maybeSingle();
             if (cb?.balance_paise && cb.balance_paise > 0) {
               setWalletBalanceInr(Math.floor(cb.balance_paise / 100));
@@ -377,6 +391,10 @@ export function CheckoutClient() {
   useEffect(() => {
     setOrderId(null);
     setFulfilledImmediately(false);
+    checkoutIdempotencyKey.current =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `chk_${Date.now()}_${Math.random().toString(16).slice(2)}`;
   }, [planId, billingCycle, termMonths, panel, includeGst, useCredits, coupon?.code, addonsKey, billingCountry, billingRegion, buyerGstin]);
 
   const handleCreateOrder = async () => {

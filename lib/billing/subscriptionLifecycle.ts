@@ -112,6 +112,7 @@ export async function extendPaidRenewal(
     serviceId: string;
     paymentMethod: string;
     transactionId: string;
+    settleInvoiceId?: string | null;
   }
 ) {
   const { data: service, error } = await admin
@@ -177,30 +178,53 @@ export async function extendPaidRenewal(
     periodEnd,
   });
 
-  const { allocateInvoiceNumber } = await import('@/lib/billing/invoiceSeries');
-  const invoiceNumber = await allocateInvoiceNumber(admin as never, 'REN');
-  await admin.from('hosting_invoices').insert({
-    user_id: service.user_id || input.order.user_id,
-    order_id: input.order.id,
-    subscription_id: subscriptionId,
-    invoice_number: invoiceNumber,
-    amount: input.order.subtotal ?? input.order.total,
-    tax_amount: input.order.tax_amount || 0,
-    total: input.order.total,
-    currency: 'INR',
-    status: 'paid',
-    payment_method: input.paymentMethod,
-    transaction_id: input.transactionId,
-    due_date: periodEnd,
-    paid_at: new Date().toISOString(),
-  });
+  const settleInvoiceId = String(input.settleInvoiceId || '').trim();
+  if (settleInvoiceId) {
+    await admin
+      .from('hosting_invoices')
+      .update({
+        status: 'paid',
+        payment_method: input.paymentMethod,
+        transaction_id: input.transactionId,
+        paid_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', settleInvoiceId)
+      .in('status', ['pending', 'draft', 'unpaid', 'overdue']);
+    const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
+    await writeTaxRecordForInvoice(admin as never, settleInvoiceId).catch(() => false);
+  } else {
+    const { allocateInvoiceNumber } = await import('@/lib/billing/invoiceSeries');
+    const invoiceNumber = await allocateInvoiceNumber(admin as never, 'REN');
+    const { data: createdRenewal } = await admin.from('hosting_invoices').insert({
+      user_id: service.user_id || input.order.user_id,
+      order_id: input.order.id,
+      subscription_id: subscriptionId,
+      invoice_number: invoiceNumber,
+      amount: input.order.subtotal ?? input.order.total,
+      tax_amount: input.order.tax_amount || 0,
+      total: input.order.total,
+      currency: 'INR',
+      status: 'paid',
+      payment_method: input.paymentMethod,
+      transaction_id: input.transactionId,
+      due_date: periodEnd,
+      paid_at: new Date().toISOString(),
+    }).select('id').maybeSingle();
+    if (createdRenewal?.id) {
+      const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
+      await writeTaxRecordForInvoice(admin as never, String(createdRenewal.id)).catch(() => false);
+    }
+  }
 
   if (subscriptionId) {
-    await admin
+    let voidOpen = admin
       .from('hosting_invoices')
       .update({ status: 'void', updated_at: new Date().toISOString() })
       .eq('subscription_id', subscriptionId)
       .in('status', ['pending', 'draft', 'unpaid', 'overdue']);
+    if (settleInvoiceId) voidOpen = voidOpen.neq('id', settleInvoiceId);
+    await voidOpen;
   }
 
   return {
@@ -223,7 +247,7 @@ export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ open
   let opened = 0;
   for (const sub of subs || []) {
     if (!sub.user_id || !sub.id) continue;
-    if (sub.status === 'cancelled') continue;
+    if (['cancelled', 'expired', 'cancel_at_period_end', 'paused'].includes(String(sub.status || ''))) continue;
     const { data: open } = await admin
       .from('hosting_invoices')
       .select('id')
@@ -237,7 +261,7 @@ export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ open
     const amountInr = Number(sub.amount || 0);
     const buyer = await loadUsageInvoiceBuyerTax(admin as never, String(sub.user_id));
     const quote = quoteUsageInvoiceTax(amountInr, buyer);
-    const { error } = await admin.from('hosting_invoices').insert({
+    const { data: created, error } = await admin.from('hosting_invoices').insert({
       user_id: sub.user_id,
       subscription_id: sub.id,
       invoice_number: invoiceNumber,
@@ -250,8 +274,14 @@ export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ open
       buyer_gstin: quote.buyerGstin,
       status: 'pending',
       due_date: sub.current_period_end,
-    });
-    if (!error) opened += 1;
+    }).select('id').maybeSingle();
+    if (!error) {
+      opened += 1;
+      if (created?.id) {
+        const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
+        await writeTaxRecordForInvoice(admin as never, String(created.id)).catch(() => false);
+      }
+    }
   }
   return { opened };
 }

@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
 import { loadPaymentSettingsRow } from '@/lib/billing/paymentSettings';
 import { verifyStripeWebhookSignature } from '@/lib/payments';
-import { claimWebhookEvent } from '@/lib/billing/webhookEvents';
+import { claimWebhookEvent, finishWebhookEvent } from '@/lib/billing/webhookEvents';
 
 export async function POST(req: Request) {
   try {
@@ -56,11 +56,15 @@ export async function POST(req: Request) {
     if (claim.failed || !claim.claimed) {
       return NextResponse.json({ error: 'Webhook claim unavailable', received: false }, { status: 503 });
     }
+    const settle = async (body: Record<string, unknown>, status = 200) => {
+      if (status < 500) await finishWebhookEvent(admin, 'stripe', claim.eventId, 'processed');
+      return NextResponse.json(body, { status });
+    };
 
     if (event.type === 'payment_intent.succeeded' || event.type === 'checkout.session.completed') {
       const obj = event.data?.object || {};
       if (event.type === 'checkout.session.completed' && String(obj.payment_status || '') !== 'paid') {
-        return NextResponse.json({ error: 'Payment is not complete', received: false }, { status: 409 });
+        return settle({ error: 'Payment is not complete', received: false }, 409);
       }
       const piId = String(obj.payment_intent || obj.id || '');
       const meta = (obj.metadata || {}) as Record<string, string>;
@@ -76,7 +80,7 @@ export async function POST(req: Request) {
       }
 
       if (!orderId) {
-        return NextResponse.json({ error: 'Order not found', received: false }, { status: 404 });
+        return settle({ error: 'Order not found', received: false }, 404);
       }
 
       const { data: order } = await admin
@@ -85,7 +89,7 @@ export async function POST(req: Request) {
         .eq('id', orderId)
         .maybeSingle();
       if (!order) {
-        return NextResponse.json({ error: 'Order not found', received: false }, { status: 404 });
+        return settle({ error: 'Order not found', received: false }, 404);
       }
       const { amountsMatch, stripePaidMinor, expectedStripeMinor } = await import('@/lib/billing/paymentAmount');
       const paidCurrency = String(obj.currency || '').toUpperCase();
@@ -94,30 +98,24 @@ export async function POST(req: Request) {
       const expectedMinor = expectedStripeMinor(order);
       if (paidCurrency && paidCurrency !== expectedCurrency) {
         console.error('[stripe webhook] currency mismatch', { orderId, paidCurrency, expectedCurrency });
-        return NextResponse.json({ error: 'Currency mismatch', received: false }, { status: 409 });
+        return settle({ error: 'Currency mismatch', received: false }, 409);
       }
       if (!amountsMatch(paidMinor, expectedMinor)) {
         console.error('[stripe webhook] amount mismatch', { orderId, paidMinor, expectedMinor });
-        return NextResponse.json({ error: 'Amount mismatch', received: false }, { status: 409 });
+        return settle({ error: 'Amount mismatch', received: false }, 409);
       }
 
       const result = await fulfillOrder(orderId, 'stripe', piId);
       if (result.failClosed) {
-        return NextResponse.json(
-          { error: 'Claim path temporarily unavailable', received: false },
-          { status: 503 }
-        );
+        return settle({ error: 'Claim path temporarily unavailable', received: false }, 503);
       }
       if (!result.success) {
-        return NextResponse.json(
-          { error: 'Fulfillment failed', received: false },
-          { status: 503 }
-        );
+        return settle({ error: 'Fulfillment failed', received: false }, 503);
       }
-      return NextResponse.json({ received: true, fulfilled: true });
+      return settle({ received: true, fulfilled: true });
     }
 
-    return NextResponse.json({ received: true });
+    return settle({ received: true });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error('Stripe webhook error:', msg);

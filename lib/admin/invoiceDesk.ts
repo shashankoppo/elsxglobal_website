@@ -188,7 +188,8 @@ export function summarizeInvoices(rows: InvoiceRow[]) {
       summary.refunded += 1;
     } else {
       summary.unpaid += 1;
-      summary.outstandingTotal += total;
+      const applied = Math.max(0, Math.round(Number(row.wallet_applied_paise || 0))) / 100;
+      summary.outstandingTotal += Math.max(0, total - applied);
     }
     if (row.tax_missing) summary.taxMissing += 1;
   }

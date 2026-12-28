@@ -40,6 +40,25 @@ export async function expireDueSubscriptions(
   for (const row of rows) {
     const autoRenew = row.auto_renew !== false && String(row.status || '') !== 'cancel_at_period_end';
     if (autoRenew && String(row.status || '') !== 'paused') {
+      const periodEnd = row.current_period_end ? new Date(String(row.current_period_end)).getTime() : 0;
+      const overdueMs = periodEnd ? now.getTime() - periodEnd : 0;
+      const { data: openInvoice } = await admin
+        .from('hosting_invoices')
+        .select('id')
+        .eq('subscription_id', row.id)
+        .in('status', ['pending', 'draft', 'unpaid', 'overdue'])
+        .limit(1)
+        .maybeSingle();
+      if (openInvoice?.id && overdueMs >= 3 * 86_400_000 && String(row.status || '') !== 'past_due') {
+        await admin
+          .from('hosting_subscriptions')
+          .update({ status: 'past_due', updated_at: now.toISOString() })
+          .eq('id', row.id);
+      }
+      if (openInvoice?.id && overdueMs >= 7 * 86_400_000 && row.service_id) {
+        const command = await runAdminServiceCommand(admin, { serviceId: String(row.service_id), command: 'suspend' });
+        if (command.ok) suspended += 1;
+      }
       skipped += 1;
       continue;
     }

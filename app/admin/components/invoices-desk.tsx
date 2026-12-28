@@ -146,8 +146,14 @@ export function InvoicesDesk({
 
   const setInvoiceStatus = async (invoiceId: string, status: string) => {
     if ((status === 'paid' || status === 'void') && !window.confirm(`Mark invoice ${status}? This writes hosting_invoices.`)) return;
+    let transactionId = '';
+    if (status === 'paid') {
+      const utr = window.prompt('Optional UTR or payment reference for this staff-recorded payment. Leave blank if none.', '');
+      if (utr === null) return;
+      transactionId = utr.trim();
+    }
     setBusyId(invoiceId);
-    const res = await adminFetch('update-invoice-status', { invoiceId, status });
+    const res = await adminFetch('update-invoice-status', { invoiceId, status, transactionId });
     const err = await res.json().catch(() => ({}));
     setBusyId(null);
     if (!res.ok) {
@@ -262,6 +268,7 @@ export function InvoicesDesk({
     { label: 'Credit notes', value: cardsSummary?.credits ?? 0 },
     { label: 'Paid', value: cardsSummary?.paid ?? 0 },
     { label: 'Outstanding', value: cardsSummary?.unpaid ?? 0 },
+    { label: 'Amount due', value: formatInvoiceInr(cardsSummary?.outstandingTotal ?? 0) },
     { label: 'Tax missing', value: cardsSummary?.taxMissing ?? 0 },
     { label: 'Paid total', value: formatInvoiceInr(cardsSummary?.paidTotal ?? 0) },
   ];
@@ -295,7 +302,7 @@ export function InvoicesDesk({
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-300">{loadError}</div>
       ) : null}
 
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
+      <div className="grid grid-cols-2 md:grid-cols-7 gap-2">
         {cards.map((card) => (
           <div key={card.label} className="rounded-lg border border-border bg-muted/10 px-3 py-2">
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{card.label}</p>
@@ -430,6 +437,7 @@ export function InvoicesDesk({
               <div><dt className="text-muted-foreground">Country</dt><dd>{String(open.billing_country || '—')}</dd></div>
               <div><dt className="text-muted-foreground">Created</dt><dd>{open.created_at ? new Date(String(open.created_at)).toLocaleString('en-IN') : '—'}</dd></div>
               <div><dt className="text-muted-foreground">Wallet applied</dt><dd>{open.wallet_applied_paise ? `₹${(Number(open.wallet_applied_paise) / 100).toLocaleString('en-IN')}` : '—'}</dd></div>
+              <div><dt className="text-muted-foreground">Amount due</dt><dd>{formatInvoiceInr(Math.max(0, Number(open.display_total ?? open.total ?? 0) - Math.max(0, Number(open.wallet_applied_paise || 0)) / 100))}</dd></div>
             </dl>
             <CreatedAtEditor
               value={createdAtDraft || open.created_at}

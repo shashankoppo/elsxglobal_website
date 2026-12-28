@@ -6,6 +6,7 @@ import { Loader2, RefreshCw } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
+import { PayInvoiceButton } from '@/components/portal/PayInvoiceButton';
 import { CONTACT } from '@/lib/contact';
 import { formatDateTime, formatInr, formatPaise } from '@/lib/i18n';
 import { USAGE_PERIOD_DAYS, USAGE_PRODUCT_CATALOG } from '@/lib/usage/explorer';
@@ -223,7 +224,7 @@ export default function PortalUsageExplorerPage() {
       {!loading && data ? (
         <>
           <p className="text-xs text-text-muted-v4">
-            {data.tax.note} Uninvoiced usage is not auto-charged.{' '}
+            {data.tax.note} Closed usage invoices collect from the wallet first, then a Razorpay payment link.{' '}
             <Link href="/portal/billing" className="text-signal underline">
               Open invoices
             </Link>
@@ -371,7 +372,7 @@ export default function PortalUsageExplorerPage() {
               <>
                 {usageInvoices.length === 0 ? (
                   <p className="text-sm text-text-muted-v4 rounded-lg border border-dashed border-hairline p-4">
-                    No usage invoices are stored yet. Staff close uninvoiced meters with invoice-unbilled-usage.{' '}
+                    No usage invoices are stored yet. The daily usage job closes meters into a payable invoice.{' '}
                     <Link href="/portal/billing" className="text-signal underline">
                       Billing
                     </Link>
@@ -391,9 +392,14 @@ export default function PortalUsageExplorerPage() {
                               : ' · tax not yet stored'}
                           </p>
                         </div>
-                        <Link href={`/portal/invoice/${inv.id}`} className="text-signal underline">
-                          Open invoice
-                        </Link>
+                        <div className="flex flex-wrap gap-3">
+                          <Link href={`/portal/invoice/${inv.id}`} className="text-signal underline">
+                            Open invoice
+                          </Link>
+                          {!['paid', 'void', 'cancelled', 'refunded'].includes(String(inv.status || '').toLowerCase()) ? (
+                            <PayInvoiceButton invoiceId={inv.id} />
+                          ) : null}
+                        </div>
                       </article>
                     );
                   })

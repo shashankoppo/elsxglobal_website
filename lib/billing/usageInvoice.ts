@@ -238,6 +238,8 @@ export async function invoiceUnbilledUsage(
       continue;
     }
     invoiceIds.push(String(inv.id));
+    const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
+    await writeTaxRecordForInvoice(admin, String(inv.id)).catch(() => false);
 
     const ids = userRows.map((r) => r.id);
     await admin.from('usage_records').update({ invoiced: true }).in('id', ids);

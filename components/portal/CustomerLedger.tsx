@@ -233,6 +233,26 @@ export function CustomerLedger() {
         </div>
       </div>
 
+      {!loading && (
+        <div className="rounded-lg border border-hairline bg-ink p-5 space-y-1">
+          <p className="text-sm text-text-muted-v4">Amount due</p>
+          <p className="text-2xl font-bold text-text-primary-v4">
+            {formatInr(
+              invoices
+                .filter((invoice) => isUnpaidStatus(rowStatus(invoice)))
+                .reduce((sum, invoice) => {
+                  const totalPaise = Math.round(Number(invoiceRupees(invoice) || 0) * 100);
+                  const applied = Math.max(0, Math.round(Number(invoice.wallet_applied_paise || 0)));
+                  return sum + Math.max(0, totalPaise - applied) / 100;
+                }, 0),
+            )}
+          </p>
+          <p className="text-xs text-text-muted-v4">
+            Unpaid invoices collect from the wallet first. Any remainder is paid with a Razorpay link. No card is stored.
+          </p>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
         <label className="text-sm text-text-secondary-v4 flex items-center gap-2">
           Status
@@ -363,6 +383,9 @@ export function CustomerLedger() {
                       )}
                       <span>{formatWhen(invoice.created_at)}</span>
                       {invoice.due_date ? <span>Due {formatWhen(invoice.due_date)}</span> : null}
+                      {Number(invoice.wallet_applied_paise || 0) > 0 ? (
+                        <span>Wallet applied {formatPaiseAsInr(invoice.wallet_applied_paise)}</span>
+                      ) : null}
                     </div>
                     <div className="flex flex-wrap gap-3">
                       <Link href={`/portal/invoice/${invoice.id}`} className="text-sm text-signal hover:underline">
@@ -486,9 +509,14 @@ export function CustomerLedger() {
                 const plan =
                   PLAN_REGISTRY.find((item) => item.id === sub.plan_id) ||
                   PLAN_REGISTRY.find((item) => item.name === sub.plan_name);
-                const renewHref = plan && sub.service_id
-                  ? `/vaulthost/checkout?plan=${plan.id}&renewal=${sub.service_id}`
-                  : '/portal/billing';
+                const openRenewal = invoices.find((invoice) =>
+                  String(invoice.subscription_id || '') === String(sub.id) && isUnpaidStatus(rowStatus(invoice)),
+                );
+                const renewHref = openRenewal
+                  ? `/portal/invoice/${String(openRenewal.id)}`
+                  : plan && sub.service_id
+                    ? `/vaulthost/checkout?plan=${plan.id}&renewal=${sub.service_id}`
+                    : '/portal/billing';
                 return (
                   <article key={String(sub.id)} className="rounded-lg border border-hairline p-4 space-y-2">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -504,7 +532,10 @@ export function CustomerLedger() {
                         : 'Auto-renew is off. This server stays until the period ends, then it is not invoiced again until you turn renewal back on.'}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      <Link href={renewHref} className="text-sm text-signal hover:underline">Pay the next period</Link>
+                      <Link href={renewHref} className="text-sm text-signal hover:underline">
+                        {openRenewal ? 'Pay the open renewal invoice' : 'Pay the next period'}
+                      </Link>
+                      {openRenewal ? <PayInvoiceButton invoiceId={String(openRenewal.id)} /> : null}
                       <button
                         type="button"
                         className="text-sm text-text-secondary-v4 hover:text-text-primary-v4"

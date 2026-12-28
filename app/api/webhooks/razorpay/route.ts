@@ -9,7 +9,7 @@ import {
   pgFindOneByColumn,
   pgUpdateWhere,
 } from '@/lib/db/pgFallback';
-import { claimWebhookEvent } from '@/lib/billing/webhookEvents';
+import { claimWebhookEvent, finishWebhookEvent } from '@/lib/billing/webhookEvents';
 
 export async function POST(req: Request) {
   try {
@@ -77,6 +77,10 @@ export async function POST(req: Request) {
     if (claim.failed || !claim.claimed) {
       return NextResponse.json({ error: 'Webhook claim unavailable', received: false }, { status: 503 });
     }
+    const settle = async (body: Record<string, unknown>, status = 200) => {
+      if (status < 500) await finishWebhookEvent(supabaseAdmin, 'razorpay', claim.eventId, 'processed');
+      return NextResponse.json(body, { status });
+    };
 
     if (event.event === 'payment_link.paid' || event.event === 'payment.captured') {
       const payment = event.payload?.payment?.entity;
@@ -93,20 +97,20 @@ export async function POST(req: Request) {
         });
         if (paid.handled) {
           if (!paid.success) {
-            return NextResponse.json(
+            return settle(
               { error: paid.error || 'Renewal payment could not be applied', received: false },
-              { status: paid.status || 503 }
+              paid.status || 503,
             );
           }
-          return NextResponse.json({ received: true, fulfilled: true, renewal: true });
+          return settle({ received: true, fulfilled: true, renewal: true });
         }
         if (event.event === 'payment_link.paid') {
-          return NextResponse.json({ error: 'Renewal payment link not found', received: false }, { status: 404 });
+          return settle({ error: 'Renewal payment link not found', received: false }, 503);
         }
       }
 
       if (!payment?.id || !payment.order_id) {
-        return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
+        return settle({ error: 'Invalid payload' }, 400);
       }
 
       const razorpay_payment_id = payment.id;
@@ -165,12 +169,12 @@ export async function POST(req: Request) {
         });
         if (paid.handled) {
           if (!paid.success) {
-            return NextResponse.json(
+            return settle(
               { error: paid.error || 'Renewal payment could not be applied', received: false },
-              { status: paid.status || 503 }
+              paid.status || 503,
             );
           }
-          return NextResponse.json({ received: true, fulfilled: true, renewal: true });
+          return settle({ received: true, fulfilled: true, renewal: true });
         }
         const { settleWalletTopup } = await import('@/lib/billing/walletTopup');
         const { razorpayPaidPaise } = await import('@/lib/billing/paymentAmount');
@@ -181,17 +185,17 @@ export async function POST(req: Request) {
         });
         if (topup.handled) {
           if (!topup.success) {
-            return NextResponse.json(
+            return settle(
               { error: topup.error || 'Wallet top-up could not be applied', received: false },
-              { status: topup.status || 503 }
+              topup.status || 503,
             );
           }
-          return NextResponse.json({ received: true, fulfilled: true, wallet: true });
+          return settle({ received: true, fulfilled: true, wallet: true });
         }
         console.error(
           `Razorpay webhook: payment ${razorpay_payment_id} captured for order ${razorpay_order_id} but no matching internal order found`
         );
-        return NextResponse.json({ error: 'Order not found', received: false }, { status: 404 });
+        return settle({ error: 'Order not found', received: false }, 404);
       }
 
       const { inrToPaise, amountsMatch, razorpayPaidPaise } = await import('@/lib/billing/paymentAmount');
@@ -203,7 +207,7 @@ export async function POST(req: Request) {
           paidPaise,
           expectedPaise,
         });
-        return NextResponse.json({ error: 'Amount mismatch', received: false }, { status: 409 });
+        return settle({ error: 'Amount mismatch', received: false }, 409);
       }
 
       const result = await fulfillOrder(String(matchedOrder.id), 'razorpay', razorpay_payment_id);
@@ -211,19 +215,13 @@ export async function POST(req: Request) {
 
       // W1.0: strict claim fail-closed → 503 so Razorpay retries (do not ack as fulfilled)
       if (result.failClosed) {
-        return NextResponse.json(
-          { error: 'Claim path temporarily unavailable', received: false },
-          { status: 503 }
-        );
+        return settle({ error: 'Claim path temporarily unavailable', received: false }, 503);
       }
       if (!result.success) {
-        return NextResponse.json(
-          { error: 'Fulfillment failed', received: false },
-          { status: 503 }
-        );
+        return settle({ error: 'Fulfillment failed', received: false }, 503);
       }
 
-      return NextResponse.json({ received: true, fulfilled: true });
+      return settle({ received: true, fulfilled: true });
     }
 
     if (event.event === 'payment.failed') {
@@ -268,10 +266,10 @@ export async function POST(req: Request) {
           /* automation tables exist after migration */
         }
       }
-      return NextResponse.json({ received: true });
+      return settle({ received: true });
     }
 
-    return NextResponse.json({ received: true });
+    return settle({ received: true });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error('Razorpay webhook error:', msg);

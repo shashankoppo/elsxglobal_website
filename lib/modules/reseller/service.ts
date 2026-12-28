@@ -6,7 +6,7 @@
 import crypto from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DomainError } from '@/lib/modules/errors';
-import { listLedger, postPayoutLedger, type LedgerEntry } from './ledger';
+import { listLedger, postPayoutLedger, repayCredit, type LedgerEntry } from './ledger';
 import { listOrdersForReseller } from '@/lib/modules/billing/orders';
 import { listServicesForReseller } from '@/lib/modules/billing/services';
 import { getResellerCatalog } from './catalog';
@@ -619,6 +619,42 @@ export async function recordStaffPayout(
   );
 
   return { payoutId: data.id, ledger };
+}
+
+export async function recordStaffRepayment(
+  admin: SupabaseClient,
+  opts: {
+    resellerId: string;
+    amountPaise: number;
+    bankUtr?: string;
+    note: string;
+    recordedBy: string;
+  }
+): Promise<{ ledger: LedgerEntry }> {
+  const note = opts.note.trim();
+  if (note.length < 8) throw new DomainError('validation', 'A repayment note of at least 8 characters is required');
+  if (!Number.isInteger(opts.amountPaise) || opts.amountPaise <= 0) {
+    throw new DomainError('validation', 'amount_paise must be a positive integer');
+  }
+  const { data: reseller } = await admin
+    .from('resellers')
+    .select('id, credit_used_paise')
+    .eq('id', opts.resellerId)
+    .maybeSingle();
+  if (!reseller?.id) throw new DomainError('not_found', 'Reseller not found', 404);
+  const used = Math.max(0, Math.round(Number(reseller.credit_used_paise || 0)));
+  if (opts.amountPaise > used) {
+    throw new DomainError('validation', 'Repayment cannot exceed wholesale credit used');
+  }
+  const repaymentKey = String(opts.bankUtr || '').trim() || `${opts.resellerId}:${Date.now()}`;
+  const ledger = await repayCredit(admin, {
+    resellerId: opts.resellerId,
+    amountPaise: opts.amountPaise,
+    repaymentKey,
+    createdBy: opts.recordedBy,
+    note,
+  });
+  return { ledger };
 }
 
 export function ledgerToCsv(

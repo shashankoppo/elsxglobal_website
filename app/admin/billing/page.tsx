@@ -153,6 +153,11 @@ export default function AdminBillingPage() {
     bankUtr: '',
     note: 'Monthly commission settlement',
   });
+  const [repaymentForm, setRepaymentForm] = useState({
+    amountInr: 0,
+    bankUtr: '',
+    note: 'Wholesale credit repayment received',
+  });
 
   // Subscription Action Modal
   const [actionSubscription, setActionSubscription] = useState<SubscriptionItem | null>(null);
@@ -1994,6 +1999,54 @@ export default function AdminBillingPage() {
                 />
                 <button type="submit" className="rounded bg-signal px-3 py-1.5 text-xs font-semibold text-black">
                   Record payout
+                </button>
+              </form>
+
+              <form
+                className="space-y-2 border border-hairline rounded p-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const res = await adminFetch('record-reseller-repayment', {
+                    resellerId: viewingReseller.id,
+                    amountPaise: Math.round(Number(repaymentForm.amountInr) * 100),
+                    bankUtr: repaymentForm.bankUtr,
+                    note: repaymentForm.note,
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  if (res.ok) {
+                    showToast('Wholesale repayment recorded. No bank transfer sent.');
+                    refreshBillingData();
+                  } else {
+                    showToast(json.error || 'Repayment failed');
+                  }
+                }}
+              >
+                <p className="font-semibold text-text-primary-v4">Record wholesale repayment</p>
+                <p className="text-text-muted-v4">Reduces credit used. Staff records the INR receipt. No bank debit is sent.</p>
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="Amount ₹"
+                  className="w-full rounded border border-hairline bg-ink px-2 py-1"
+                  value={repaymentForm.amountInr || ''}
+                  onChange={(e) => setRepaymentForm((p) => ({ ...p, amountInr: Number(e.target.value) }))}
+                />
+                <input
+                  placeholder="Bank UTR (optional until transfer)"
+                  className="w-full rounded border border-hairline bg-ink px-2 py-1"
+                  value={repaymentForm.bankUtr}
+                  onChange={(e) => setRepaymentForm((p) => ({ ...p, bankUtr: e.target.value }))}
+                />
+                <input
+                  required
+                  minLength={8}
+                  placeholder="Note (min 8 chars)"
+                  className="w-full rounded border border-hairline bg-ink px-2 py-1"
+                  value={repaymentForm.note}
+                  onChange={(e) => setRepaymentForm((p) => ({ ...p, note: e.target.value }))}
+                />
+                <button type="submit" className="rounded bg-signal px-3 py-1.5 text-xs font-semibold text-black">
+                  Record repayment
                 </button>
               </form>
             </div>

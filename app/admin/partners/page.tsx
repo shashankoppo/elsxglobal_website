@@ -73,6 +73,12 @@ export default function AdminPartnersPage() {
     bankUtr: '',
     note: '',
   });
+  const [repayment, setRepayment] = useState({
+    resellerId: '',
+    amountInr: '',
+    bankUtr: '',
+    note: '',
+  });
   const [opsNote, setOpsNote] = useState('');
   const [loadError, setLoadError] = useState('');
 
@@ -728,6 +734,72 @@ export default function AdminPartnersPage() {
         />
         <button type="submit" className="sm:col-span-3 w-fit rounded bg-signal px-3 py-2 text-sm font-semibold text-black">
           Record payout
+        </button>
+      </form>
+
+      <form
+        className="grid gap-2 sm:grid-cols-3 rounded border border-border p-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!/^[0-9a-f-]{36}$/i.test(repayment.resellerId)) {
+            setMsg('Pick a reseller from the list — repayments use the reseller UUID.');
+            return;
+          }
+          const res = await adminFetch('record-reseller-repayment', {
+            resellerId: repayment.resellerId,
+            amountPaise: Math.round(Number(repayment.amountInr) * 100),
+            bankUtr: repayment.bankUtr,
+            note: repayment.note,
+          });
+          const json = await res.json().catch(() => ({}));
+          setMsg((json as { message?: string; error?: string }).message || (json as { error?: string }).error || 'Repayment was not recorded');
+          if (res.ok) {
+            setRepayment({ resellerId: '', amountInr: '', bankUtr: '', note: '' });
+            await load();
+            if (detail) await openDetail(detail.reseller.id);
+          }
+        }}
+      >
+        <h2 className="sm:col-span-3 text-sm font-semibold">Record a wholesale repayment</h2>
+        <p className="sm:col-span-3 text-xs text-muted-foreground">
+          Staff-recorded INR repayment against wholesale credit used. No bank transfer is sent from this desk.
+        </p>
+        <select
+          required
+          value={repayment.resellerId}
+          onChange={(e) => setRepayment({ ...repayment, resellerId: e.target.value })}
+          className="rounded border border-border bg-background px-3 py-2 text-sm"
+        >
+          <option value="">Select reseller…</option>
+          {resellers.map((r) => (
+            <option key={r.id} value={r.id}>
+              {(r.company_name || r.contact_email || r.id).slice(0, 48)}
+            </option>
+          ))}
+        </select>
+        <input
+          required
+          value={repayment.amountInr}
+          onChange={(e) => setRepayment({ ...repayment, amountInr: e.target.value })}
+          placeholder="Amount ₹"
+          className="rounded border border-border bg-background px-3 py-2 text-sm"
+        />
+        <input
+          value={repayment.bankUtr}
+          onChange={(e) => setRepayment({ ...repayment, bankUtr: e.target.value })}
+          placeholder="Bank UTR (optional until transfer)"
+          className="rounded border border-border bg-background px-3 py-2 text-sm"
+        />
+        <input
+          required
+          minLength={8}
+          value={repayment.note}
+          onChange={(e) => setRepayment({ ...repayment, note: e.target.value })}
+          placeholder="What was received, and how"
+          className="sm:col-span-3 rounded border border-border bg-background px-3 py-2 text-sm"
+        />
+        <button type="submit" className="sm:col-span-3 w-fit rounded bg-signal px-3 py-2 text-sm font-semibold text-black">
+          Record repayment
         </button>
       </form>
     </div>

@@ -226,7 +226,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
           <div className="flex flex-wrap items-center justify-between gap-2 p-4 border-b border-border/50 bg-muted/10">
             <h3 className="text-[14px] font-semibold text-foreground">Order Configuration &amp; Fulfillment</h3>
             <div className="flex flex-wrap items-center gap-2">
-              {effectiveMode === 'auto' && (
+              {['pending_verification', 'paid', 'provisioning'].includes(String(detailData?.order?.status || '')) && effectiveMode === 'auto' && (
                 <button
                   onClick={() => void runOrderAction(detailData.order.id, 'active', false, 'Approve and auto-provision this order')}
                   disabled={actionLoading === detailData?.order?.id}
@@ -235,6 +235,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                   Approve &amp; Auto-Provision
                 </button>
               )}
+              {['pending_verification', 'paid', 'provisioning'].includes(String(detailData?.order?.status || '')) ? (
               <button
                 onClick={() => void runOrderAction(detailData.order.id, 'active', true, 'Approve this order for manual setup')}
                 disabled={actionLoading === detailData?.order?.id}
@@ -242,6 +243,9 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
               >
                 {effectiveMode === 'manual' ? 'Create service for manual setup' : 'Approve & Manual Setup'}
               </button>
+              ) : (
+                <p className="text-[12px] text-muted-foreground">Waiting for Razorpay capture or UPI/bank proof before this order can be approved.</p>
+              )}
               <button onClick={() => setDetailOrder(null)} className="px-3 py-1.5 rounded-md bg-muted text-muted-foreground hover:text-foreground text-[12px] font-medium transition-colors">
                 &larr; Back to List
               </button>
@@ -544,7 +548,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                         <button onClick={() => loadDetail(order.id as string)} className="p-1 rounded bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Inspect & Setup">
                           <Eye className="h-3.5 w-3.5" />
                         </button>
-                        {(order.status === 'pending_verification' || order.status === 'pending_payment' || order.status === 'pending' || order.status === 'paid') && (
+                        {(order.status === 'pending_verification' || order.status === 'paid') && (
                           <div className="inline-flex items-center gap-1 border-l border-border/50 pl-1 ml-1">
                             {effectiveMode === 'auto' && (
                               <button onClick={() => void runOrderAction(order.id as string, 'active', false, 'Approve and auto-provision this order')} disabled={actionLoading === order.id} className="px-1.5 py-1 rounded bg-green-500/10 hover:bg-green-500/20 text-green-600 text-[10px] font-semibold transition-colors" title="Approve & Auto-Provision">
@@ -558,6 +562,11 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                               <XIcon className="h-3.5 w-3.5" />
                             </button>
                           </div>
+                        )}
+                        {(order.status === 'pending_payment' || order.status === 'pending' || order.status === 'payment_failed') && (
+                          <button onClick={() => void runOrderAction(order.id as string, 'cancelled', false, 'Reject and cancel this order')} disabled={actionLoading === order.id} className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-red-600 transition-colors" title="Cancel unpaid order">
+                            <XIcon className="h-3.5 w-3.5" />
+                          </button>
                         )}
                         {(order.status === 'paid' || order.status === 'active') && (
                           <div className="inline-flex items-center border-l border-border/50 pl-1 ml-1">

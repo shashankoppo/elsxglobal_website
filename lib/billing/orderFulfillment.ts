@@ -627,6 +627,10 @@ export async function fulfillOrder(
         invoiceId = createdInvoice.id;
       }
     }
+    if (invoiceId) {
+      const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
+      await writeTaxRecordForInvoice(supabaseAdmin, String(invoiceId)).catch(() => false);
+    }
 
     // 6. Trigger automated provisioning only when infra is available
     const { isHelperApp } = await import('@/lib/deploy/proxmox-helper');

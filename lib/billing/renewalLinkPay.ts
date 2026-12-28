@@ -81,7 +81,7 @@ export async function findRenewalPaymentLink(
   if (invoiceRef) {
     const { data: invoice } = await admin
       .from('hosting_invoices')
-      .select('id, subscription_id, user_id, total, status')
+      .select('id, subscription_id, user_id, total, status, wallet_applied_paise')
       .eq('id', invoiceRef)
       .maybeSingle();
     if (invoice?.id) {
@@ -95,12 +95,13 @@ export async function findRenewalPaymentLink(
         serviceId = sub?.service_id ? String(sub.service_id) : null;
       }
       const { inrToPaise } = await import('@/lib/billing/paymentAmount');
+      const applied = Math.max(0, Math.round(Number(invoice.wallet_applied_paise || 0)));
       return {
         id: invoice.id,
         invoice_id: invoice.id,
         service_id: serviceId,
         user_id: invoice.user_id,
-        amount_paise: inrToPaise(invoice.total),
+        amount_paise: Math.max(0, inrToPaise(invoice.total) - applied),
         status: invoice.status === 'paid' ? 'paid' : 'created',
         razorpay_payment_link_id: input.paymentLinkId || null,
       };
@@ -160,6 +161,8 @@ export async function fulfillRenewalPaymentLink(
       })
       .eq('id', link.invoice_id)
       .in('status', ['pending', 'draft', 'unpaid', 'overdue']);
+    const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
+    await writeTaxRecordForInvoice(admin, String(link.invoice_id)).catch(() => false);
     if (link.id) {
       await admin
         .from('renewal_payment_links')
@@ -201,7 +204,7 @@ export async function fulfillRenewalPaymentLink(
       .select('id, user_id, org_id, plan_id, plan_name, billing_cycle, term_months, total, notes')
       .eq('id', service.order_id)
       .maybeSingle();
-    if (order) sourceOrder = { ...sourceOrder, ...order };
+    if (order) sourceOrder = { ...sourceOrder, ...order, total: expected / 100 };
   }
 
   const extended = await extendPaidRenewal(admin, {
@@ -209,6 +212,7 @@ export async function fulfillRenewalPaymentLink(
     serviceId,
     paymentMethod: 'razorpay_payment_link',
     transactionId: String(input.paymentId || link.razorpay_payment_link_id || ''),
+    settleInvoiceId: link.invoice_id ? String(link.invoice_id) : null,
   });
   if (!extended.success) {
     return { handled: true, success: false, error: extended.error || 'Renewal extend failed', status: 503 };
@@ -238,6 +242,8 @@ export async function fulfillRenewalPaymentLink(
       })
       .eq('id', link.invoice_id)
       .in('status', ['pending', 'draft', 'unpaid', 'overdue']);
+    const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
+    await writeTaxRecordForInvoice(admin, String(link.invoice_id)).catch(() => false);
   }
 
   return { handled: true, success: true };

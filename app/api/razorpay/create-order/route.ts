@@ -99,6 +99,12 @@ export async function POST(req: Request) {
     if (status === 'paid' || status === 'provisioning' || status === 'active') {
       return NextResponse.json({ error: 'Order is already paid' }, { status: 400 });
     }
+    if (status === 'pending_verification') {
+      return NextResponse.json(
+        { error: 'This order already has a payment proof waiting for staff review.' },
+        { status: 409 },
+      );
+    }
 
     const amountInr = Number(dbOrder.total);
     if (!amountInr || amountInr <= 0) {

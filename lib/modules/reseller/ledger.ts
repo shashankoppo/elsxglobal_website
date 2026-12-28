@@ -141,6 +141,29 @@ export async function drawdownCredit(
   });
 }
 
+export async function repayCredit(
+  admin: SupabaseClient,
+  opts: {
+    resellerId: string;
+    amountPaise: number;
+    repaymentKey: string;
+    createdBy?: string;
+    note?: string;
+  }
+): Promise<LedgerEntry> {
+  return postLedgerEntry(admin, {
+    resellerId: opts.resellerId,
+    accountType: 'credit',
+    entryType: 'repayment',
+    amountPaise: -Math.abs(opts.amountPaise),
+    idempotencyKey: `credit:repayment:${opts.repaymentKey}`,
+    referenceType: 'manual',
+    referenceId: opts.repaymentKey,
+    createdBy: opts.createdBy,
+    note: opts.note || 'Staff-recorded wholesale repayment',
+  });
+}
+
 export async function postPayoutLedger(
   admin: SupabaseClient,
   opts: {

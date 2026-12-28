@@ -61,7 +61,7 @@ async function extendInvoiceService(
       .select('id, user_id, org_id, plan_id, plan_name, billing_cycle, term_months, total')
       .eq('id', invoice.order_id)
       .maybeSingle();
-    if (source) order = { ...order, ...source };
+    if (source) order = { ...order, ...source, total: Number(invoice.total || source.total || 0) };
   } else if (sub.service_id) {
     const { data: service } = await admin
       .from('hosting_services')
@@ -83,6 +83,7 @@ async function extendInvoiceService(
     serviceId: String(sub.service_id),
     paymentMethod: 'wallet_auto',
     transactionId: `wallet-${invoiceId}`,
+    settleInvoiceId: invoiceId,
   });
   return extended.success === true;
 }
@@ -92,7 +93,7 @@ async function markInvoicePaid(
   invoiceId: string,
   paymentMethod: string
 ): Promise<boolean> {
-  const { data: paid } = await admin
+  const { data: updated } = await admin
     .from('hosting_invoices')
     .update({
       status: 'paid',
@@ -103,7 +104,22 @@ async function markInvoicePaid(
     .in('status', ['pending', 'draft', 'unpaid', 'overdue'])
     .select('id')
     .maybeSingle();
-  return Boolean(paid?.id);
+  if (updated?.id) {
+    const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
+    await writeTaxRecordForInvoice(admin, invoiceId).catch(() => false);
+    return true;
+  }
+  const { data: existing } = await admin
+    .from('hosting_invoices')
+    .select('id, status')
+    .eq('id', invoiceId)
+    .maybeSingle();
+  const alreadyPaid = String(existing?.status || '') === 'paid';
+  if (alreadyPaid) {
+    const { writeTaxRecordForInvoice } = await import('@/lib/billing/taxRecords');
+    await writeTaxRecordForInvoice(admin, invoiceId).catch(() => false);
+  }
+  return alreadyPaid;
 }
 
 export async function collectPendingInvoice(
@@ -282,11 +298,21 @@ export async function collectPendingInvoice(
   const site = String(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com').replace(/\/$/, '');
   const auth = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
   const referenceId = `${invoiceId.replace(/-/g, '').slice(0, 32)}${remainderPaise}`.slice(0, 40);
+  if (remainderPaise > 0 && remainderPaise < 100) {
+    return {
+      invoiceId,
+      collected: false,
+      method: partialResult ? 'wallet_partial' : 'none',
+      walletAppliedPaise: appliedNow,
+      remainderPaise,
+    };
+  }
+
   const res = await fetch('https://api.razorpay.com/v1/payment_links', {
     method: 'POST',
     headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      amount: Math.max(100, remainderPaise),
+      amount: remainderPaise,
       currency: 'INR',
       accept_partial: false,
       description: `VaultHost invoice ${invoiceId}`.slice(0, 200),

@@ -59,6 +59,10 @@ describe('admin invoice desk', () => {
     expect(summary.void).toBe(1);
     expect(summary.credits).toBe(1);
     expect(summary.paidTotal).toBe(100);
+    const due = summarizeInvoices([
+      enrichInvoice({ invoice_number: 'INV-2', status: 'pending', total: 100, wallet_applied_paise: 2500, tax_amount: 18, currency: 'INR' }),
+    ]);
+    expect(due.outstandingTotal).toBe(75);
     expect(invoicesToCsv([enrichInvoice({ invoice_number: 'INV-1', status: 'paid', total: 100 })])).toContain('INV-1');
   });
 });

@@ -397,7 +397,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Credit utilization</p>
               <p className="text-2xl font-semibold mt-1">{snap.kpis?.creditUtilizationPct ?? 0}%</p>
               <p className="text-xs text-muted-foreground mt-1">
-                {inr(r.credit_used_paise ?? 0)} / {inr(r.credit_limit_paise)}
+                {inr(r.credit_used_paise ?? 0)} / {inr(r.credit_limit_paise)}. Staff record wholesale repayments. No bank auto-debit.
               </p>
             </div>
             <div className="rounded border border-border p-4">
@@ -1360,7 +1360,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
           <h3 className="text-sm font-medium">Payouts (GST / TDS)</h3>
           <p className="text-xs text-muted-foreground">
             Staff record these rows in INR. An optional UTR is stored after a manual transfer. Automatic bank payout is
-            not shipped.
+            not shipped. Wholesale credit used falls when staff record a repayment.
           </p>
           <ul className="text-sm space-y-2">
             {(snap.payouts || []).map((p) => (

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { PanelCard } from '@/components/ui/panel-card';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
@@ -117,6 +118,10 @@ export default function AdminBillingPage() {
   // Subscriptions Filter & Search
   const [subStatusFilter, setSubStatusFilter] = useState<string>('all');
   const [subSearchQuery, setSubSearchQuery] = useState('');
+  const debouncedSubSearch = useDebouncedValue(subSearchQuery, 280);
+  const [subPage, setSubPage] = useState(1);
+  const [subTotalPages, setSubTotalPages] = useState(1);
+  const [subTotal, setSubTotal] = useState(0);
   const [selectedSubIds, setSelectedSubIds] = useState<string[]>([]);
 
   // Credits & Refunds Modals
@@ -188,7 +193,7 @@ export default function AdminBillingPage() {
     try {
       const failed: string[] = [];
       const [subRes, credRes, invRes, txRes, resRes] = await Promise.all([
-        fetch('/api/admin/billing/subscriptions?limit=100'),
+        fetch(`/api/admin/billing/subscriptions?limit=20&page=${subPage}&status=${encodeURIComponent(subStatusFilter)}&search=${encodeURIComponent(debouncedSubSearch)}`),
         fetch('/api/admin/billing/credits?limit=50'),
         adminFetch('get-invoices'),
         adminFetch('get-transactions'),
@@ -219,6 +224,8 @@ export default function AdminBillingPage() {
             cancelAtPeriodEnd: s.auto_renew === false,
           }));
           setSubscriptions(mapped);
+          setSubTotalPages(Math.max(1, Number(json.pagination?.totalPages || 1)));
+          setSubTotal(Number(json.pagination?.total || mapped.length));
 
           const now = Date.now();
           const week = now + 7 * 24 * 60 * 60 * 1000;
@@ -352,7 +359,14 @@ export default function AdminBillingPage() {
   };
 
   useEffect(() => {
+    setSubPage(1);
+  }, [debouncedSubSearch, subStatusFilter]);
+
+  useEffect(() => {
     refreshBillingData();
+  }, [subPage, debouncedSubSearch, subStatusFilter]);
+
+  useEffect(() => {
     void adminFetch('get-invoice-series', {}).then(async (res) => {
       const json = await res.json().catch(() => ({}));
       const series = (json as { series?: { prefix?: string; fy?: string; next_seq?: number } }).series;
@@ -1133,6 +1147,13 @@ export default function AdminBillingPage() {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="flex items-center justify-between text-xs text-text-muted-v4">
+            <span>{subTotal} subscription{subTotal === 1 ? '' : 's'} · page {subPage} of {subTotalPages}</span>
+            <div className="flex gap-2">
+              <button type="button" disabled={subPage <= 1} onClick={() => setSubPage((p) => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-md border border-hairline disabled:opacity-40">Previous</button>
+              <button type="button" disabled={subPage >= subTotalPages} onClick={() => setSubPage((p) => p + 1)} className="px-3 py-1.5 rounded-md border border-hairline disabled:opacity-40">Next</button>
+            </div>
           </div>
         </div>
       )}

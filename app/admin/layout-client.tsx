@@ -187,6 +187,13 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const debouncedSearch = useDebouncedValue(searchQuery, 280);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    setSearchQuery(String(params.get('q') || ''));
+    setStatusFilter(String(params.get('status') || 'all') || 'all');
+  }, [pathname]);
   const staffRole: AdminRole = admin?.role || 'none';
   const roleNav = useMemo(() => {
     const filtered = filterAdminNav(staffRole);
@@ -576,7 +583,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
       || String(o.plan_name || '').toLowerCase().includes(needle)
       || String(o.id || '').toLowerCase().includes(needle)
       || String(o.domain || '').toLowerCase().includes(needle)
-      || String(o.user_email || o.customer_email || '').toLowerCase().includes(needle);
+      || String(o.user_email || o.customer_email || '').toLowerCase().includes(needle)
+      || String(o.user_id || '').toLowerCase().includes(needle);
     const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
     return matchesSearch && matchesStatus;
   });

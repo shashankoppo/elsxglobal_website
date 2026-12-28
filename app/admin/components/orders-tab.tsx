@@ -181,13 +181,17 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
           </button>
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-foreground w-[180px]">
             <option value="all">All Statuses</option>
+            <option value="pending">Pending</option>
             <option value="pending_payment">Pending Payment</option>
             <option value="pending_verification">Pending Verification</option>
+            <option value="processing">Processing</option>
+            <option value="provisioning">Provisioning</option>
             <option value="paid">Paid</option>
             <option value="active">Active</option>
             <option value="cancelled">Cancelled</option>
             <option value="refunded">Refunded</option>
             <option value="failed">Failed</option>
+            <option value="payment_failed">Payment Failed</option>
           </select>
         </div>
       )}

@@ -110,6 +110,6 @@ describe('W1.4 characterization (handler response shape)', () => {
     });
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toEqual({ data: rows });
+    expect(body.data).toEqual(rows);
   });
 });

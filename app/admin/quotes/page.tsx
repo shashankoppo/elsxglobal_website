@@ -31,7 +31,7 @@ type Quote = {
 };
 
 type Line = { description: string; quantity: string; unitInr: string };
-type Lead = { id: string; email?: string | null; name?: string | null; company?: string | null };
+type Lead = { id: string; email?: string | null; name?: string | null; company?: string | null; work_email?: string | null; full_name?: string | null };
 
 const emptyLine = (): Line => ({ description: '', quantity: '1', unitInr: '' });
 
@@ -73,7 +73,7 @@ export default function AdminQuotesPage() {
   const load = useCallback(async () => {
     const [quoteRes, leadRes] = await Promise.all([
       adminFetch('list-sales-quotes', { q: debouncedQuery, status: statusFilter, limit: 200 }),
-      adminFetch('get-leads', {}),
+      adminFetch('get-leads', { limit: 200 }),
     ]);
     const quoteJson = await quoteRes.json().catch(() => ({}));
     const leadJson = await leadRes.json().catch(() => ({}));
@@ -88,7 +88,15 @@ export default function AdminQuotesPage() {
       setError('');
     }
     setQuotes((quoteJson as { quotes?: Quote[] }).quotes || []);
-    setLeads(((leadJson as { data?: Lead[] }).data || []).filter((row) => row.id));
+    setLeads(
+      ((leadJson as { data?: Lead[] }).data || [])
+        .filter((row) => row.id)
+        .map((row) => ({
+          ...row,
+          email: row.work_email || row.email || null,
+          name: row.full_name || row.name || null,
+        }))
+    );
   }, [debouncedQuery, statusFilter]);
 
   useEffect(() => {

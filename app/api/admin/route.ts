@@ -430,9 +430,11 @@ export async function POST(request: Request) {
       const query = parseListQuery(payload, { limit: 500 });
       let data: Record<string, unknown>[] = [];
       try {
+        const { ilikeOr } = await import('@/lib/admin/listQuery');
         let db = supabaseAdmin.from('hosting_orders').select('*').order('created_at', { ascending: false }).limit(query.q || query.status !== 'all' ? 800 : 500);
         if (query.status !== 'all') db = db.eq('status', query.status);
-        if (query.q && isUuidLike(query.q)) db = db.eq('id', query.q);
+        if (query.q && isUuidLike(query.q)) db = db.or(`id.eq.${query.q},user_id.eq.${query.q}`);
+        else if (query.q) db = db.or(ilikeOr(['plan_name', 'user_email', 'domain', 'status', 'razorpay_order_id'], query.q));
         const listed = await db;
         if (listed.error) throw listed.error;
         data = (listed.data || []) as Record<string, unknown>[];
@@ -440,7 +442,7 @@ export async function POST(request: Request) {
         data = (await resilientList(supabaseAdmin, 'hosting_orders', 'created_at', false, 800)) as Record<string, unknown>[];
       }
       if (query.q && !isUuidLike(query.q)) {
-        data = data.filter((row) => haystackMatch(row, query.q, ['id', 'plan_name', 'user_email', 'customer_email', 'domain', 'status', 'razorpay_order_id']));
+        data = data.filter((row) => haystackMatch(row, query.q, ['id', 'plan_name', 'user_email', 'customer_email', 'domain', 'status', 'razorpay_order_id', 'user_id']));
       }
       if (query.status !== 'all') data = data.filter((row) => String(row.status || '') === query.status);
       return NextResponse.json({ data, meta: { q: query.q, status: query.status, count: data.length } });
@@ -2436,7 +2438,9 @@ export async function POST(request: Request) {
       const limit = Math.min(Number(payload.limit || 100), 500);
       const days = Math.min(Math.max(Number(payload.days || 30), 1), 90);
       const productType = typeof payload.productType === 'string' ? payload.productType.trim() : '';
-      const search = typeof payload.q === 'string' ? payload.q.trim().slice(0, 80).toLowerCase() : '';
+      const { sanitizeAdminSearch, isUuidLike } = await import('@/lib/admin/ops-search');
+      const { ilikeOr } = await import('@/lib/admin/listQuery');
+      const search = sanitizeAdminSearch(payload.q).toLowerCase();
       const since = new Date();
       since.setUTCDate(since.getUTCDate() - days);
       let usageQuery = supabaseAdmin
@@ -2449,6 +2453,11 @@ export async function POST(request: Request) {
         .limit(limit);
       if (productType && productType !== 'all' && /^[a-z0-9_]{1,40}$/i.test(productType)) {
         usageQuery = usageQuery.eq('product_type', productType);
+      }
+      if (search) {
+        usageQuery = isUuidLike(search)
+          ? usageQuery.or(`id.eq.${search},user_id.eq.${search}`)
+          : usageQuery.or(ilikeOr(['product_type', 'unit'], search));
       }
       const { data: rows, error: usageErr } = await usageQuery;
       if (usageErr) {
@@ -6893,10 +6902,15 @@ export async function POST(request: Request) {
     }
 
     if (action === 'get-transactions') {
+      const { parseListQuery, haystackMatch } = await import('@/lib/admin/listQuery');
+      const query = parseListQuery(payload, { limit: 200 });
       const [ptRes, txRes] = await Promise.all([
-        supabaseAdmin.from('payment_transactions').select('*').order('created_at', { ascending: false }).limit(100),
-        supabaseAdmin.from('transactions').select('*').order('created_at', { ascending: false }).limit(100),
+        supabaseAdmin.from('payment_transactions').select('*').order('created_at', { ascending: false }).limit(query.limit),
+        supabaseAdmin.from('transactions').select('*').order('created_at', { ascending: false }).limit(query.limit),
       ]);
+      if (ptRes.error && txRes.error) {
+        return NextResponse.json({ error: 'Unable to load transactions' }, { status: 503 });
+      }
       const { data: failedOrders } = await supabaseAdmin
         .from('hosting_orders')
         .select('id, user_id, user_email, total, status, created_at, plan_name')
@@ -6915,8 +6929,14 @@ export async function POST(request: Request) {
         gateway: 'razorpay',
         created_at: order.created_at,
       }));
-      const combined = [...failedRows, ...(ptRes.data || []), ...(txRes.data || [])];
-      return NextResponse.json({ data: combined });
+      let combined = [...failedRows, ...(ptRes.data || []), ...(txRes.data || [])] as Record<string, unknown>[];
+      if (query.status !== 'all') combined = combined.filter((row) => String(row.status || '') === query.status);
+      if (query.q) {
+        combined = combined.filter((row) =>
+          haystackMatch(row, query.q, ['id', 'order_id', 'gateway', 'status', 'amount', 'customer_email', 'user_email', 'notes', 'user_id'])
+        );
+      }
+      return NextResponse.json({ data: combined, meta: { q: query.q, status: query.status, count: combined.length } });
     }
 
     if (action === 'update-transaction') {

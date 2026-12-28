@@ -12,8 +12,12 @@ export const getTickets: AdminActionHandler = async ({ supabaseAdmin, payload, r
   const limit = query.q || query.status !== 'all' ? 500 : query.limit;
   let data: unknown[] = [];
   try {
+    const { ilikeOr } = await import('@/lib/admin/listQuery');
+    const { isUuidLike } = await import('@/lib/admin/ops-search');
     let db = supabaseAdmin.from('support_tickets').select('*').order('created_at', { ascending: false }).limit(limit);
     if (query.status !== 'all') db = db.eq('status', query.status);
+    if (query.q && isUuidLike(query.q)) db = db.or(`id.eq.${query.q},user_id.eq.${query.q}`);
+    else if (query.q) db = db.or(ilikeOr(['subject', 'user_email', 'status', 'assigned_to', 'priority'], query.q));
     const listed = await db;
     if (listed.error) throw listed.error;
     data = listed.data || [];
@@ -34,20 +38,46 @@ export const listSupportMacros: AdminActionHandler = async ({ supabaseAdmin }) =
   return NextResponse.json({ macros });
 };
 
-export const getLeads: AdminActionHandler = async ({ supabaseAdmin, resilientList }) => {
-  const data = await resilientList(supabaseAdmin, 'leads', 'created_at', false, 100);
-  return NextResponse.json({ data });
+export const getLeads: AdminActionHandler = async ({ supabaseAdmin, payload, resilientList }) => {
+  const { parseListQuery, ilikeOr, haystackMatch } = await import('@/lib/admin/listQuery');
+  const { isUuidLike } = await import('@/lib/admin/ops-search');
+  const query = parseListQuery(payload, { limit: 200 });
+  if (!query.q && query.status === 'all') {
+    const data = await resilientList(supabaseAdmin, 'leads', 'created_at', false, query.limit);
+    return NextResponse.json({ data, meta: { q: query.q, status: query.status, count: data.length } });
+  }
+  let db = supabaseAdmin.from('leads').select('*').order('created_at', { ascending: false }).limit(query.q || query.status !== 'all' ? 500 : query.limit);
+  if (query.status !== 'all') db = db.eq('status', query.status);
+  if (query.q && isUuidLike(query.q)) db = db.eq('id', query.q);
+  else if (query.q) db = db.or(ilikeOr(['full_name', 'work_email', 'company', 'intent', 'status'], query.q));
+  const listed = await db;
+  if (listed.error) {
+    const fallback = await resilientList(supabaseAdmin, 'leads', 'created_at', false, 500);
+    const data = (fallback as Record<string, unknown>[]).filter((row) => {
+      if (query.status !== 'all' && String(row.status || 'new') !== query.status) return false;
+      return haystackMatch(row, query.q, ['id', 'full_name', 'work_email', 'company', 'intent', 'status']);
+    });
+    return NextResponse.json({ data, meta: { q: query.q, status: query.status, count: data.length } });
+  }
+  const data = ((listed.data || []) as Record<string, unknown>[]).filter((row) =>
+    haystackMatch(row, query.q, ['id', 'full_name', 'work_email', 'company', 'intent', 'status'])
+  );
+  return NextResponse.json({ data, meta: { q: query.q, status: query.status, count: data.length } });
 };
 
 export const listSalesQuotes: AdminActionHandler = async ({ supabaseAdmin, payload }) => {
   const { parseListQuery, haystackMatch } = await import('@/lib/admin/listQuery');
   const query = parseListQuery(payload, { limit: 200 });
+  const { ilikeOr } = await import('@/lib/admin/listQuery');
+  const { isUuidLike } = await import('@/lib/admin/ops-search');
   let db = supabaseAdmin
     .from('sales_quotes')
     .select('*')
     .order('created_at', { ascending: false })
     .limit(query.q || query.status !== 'all' ? 400 : query.limit);
   if (query.status !== 'all') db = db.eq('status', query.status);
+  if (query.q && isUuidLike(query.q)) db = db.or(`id.eq.${query.q},lead_id.eq.${query.q},user_id.eq.${query.q}`);
+  else if (query.q) db = db.or(ilikeOr(['quote_number', 'plan_id', 'status', 'notes', 'customer_email', 'customer_name'], query.q));
   const { data, error } = await db;
   if (error) return NextResponse.json({ error: 'Unable to list quotes' }, { status: 500 });
   const quotes = (data || []).filter((row: Record<string, unknown>) =>

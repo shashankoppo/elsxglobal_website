@@ -43,6 +43,28 @@ function periodAmountPaise(plan: NonNullable<ReturnType<typeof getPlan>>, cycle:
   return Math.round(plan.price_monthly_paise);
 }
 
+async function applySubscriptionSearch(
+  admin: { from: (table: string) => any },
+  query: any,
+  search: string
+) {
+  if (!search) return query;
+  if (isUuidLike(search)) {
+    return query.or(`id.eq.${search},user_id.eq.${search},order_id.eq.${search},service_id.eq.${search}`);
+  }
+  const parts = [`plan_id.ilike.%${search}%`, `plan_name.ilike.%${search}%`];
+  const { data: orders } = await admin
+    .from('hosting_orders')
+    .select('id, user_id')
+    .ilike('user_email', `%${search}%`)
+    .limit(200);
+  const orderIds = Array.from(new Set((orders || []).map((row: { id?: string }) => String(row.id || '')).filter(Boolean)));
+  const userIds = Array.from(new Set((orders || []).map((row: { user_id?: string }) => String(row.user_id || '')).filter(Boolean)));
+  if (orderIds.length) parts.push(`order_id.in.(${orderIds.join(',')})`);
+  if (userIds.length) parts.push(`user_id.in.(${userIds.join(',')})`);
+  return query.or(parts.join(','));
+}
+
 export async function GET(request: Request) {
   const auth = await verifyAdminRequest(request);
   if (!auth.authorized || !auth.supabaseAdmin) {
@@ -68,13 +90,7 @@ export async function GET(request: Request) {
       query = query.eq('status', statusFilter);
     }
 
-    if (search) {
-      if (isUuidLike(search)) {
-        query = query.or(`id.eq.${search},user_id.eq.${search},order_id.eq.${search},service_id.eq.${search}`);
-      } else {
-        query = query.or(`plan_id.ilike.%${search}%,plan_name.ilike.%${search}%`);
-      }
-    }
+    query = await applySubscriptionSearch(auth.supabaseAdmin, query, search);
 
     query = query.range(offset, offset + limit - 1);
 
@@ -92,13 +108,7 @@ export async function GET(request: Request) {
         )
         .order('created_at', { ascending: false });
       if (statusFilter && statusFilter !== 'all') fallback = fallback.eq('status', statusFilter);
-      if (search) {
-        if (isUuidLike(search)) {
-          fallback = fallback.or(`id.eq.${search},user_id.eq.${search},order_id.eq.${search},service_id.eq.${search}`);
-        } else {
-          fallback = fallback.or(`plan_id.ilike.%${search}%,plan_name.ilike.%${search}%`);
-        }
-      }
+      fallback = await applySubscriptionSearch(auth.supabaseAdmin, fallback, search);
       fallback = fallback.range(offset, offset + limit - 1);
       const retry = await fallback;
       subscriptions = (retry.data || null) as SubscriptionRow[] | null;

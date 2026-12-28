@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { adminFetch, createClient } from './admin-fetch';
 import { CONTACT } from '@/lib/contact';
 import { publicTrustBadges } from '@/lib/site/siteSettings';
@@ -109,9 +110,16 @@ export function InvoicesTab({ invoices, statusColors, showToast, onRefresh }: { 
 export function LeadsTab({ leads, onRefresh, statusColors, loadError }: { leads: Record<string, unknown>[]; onRefresh: () => void; statusColors: Record<string, string>; loadError?: string }) {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const debouncedQuery = useDebouncedValue(query, 280);
+  const [rows, setRows] = useState(leads);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   const [openLead, setOpenLead] = useState<Record<string, unknown> | null>(null);
+  const [searchError, setSearchError] = useState('');
+
+  useEffect(() => {
+    setRows(leads);
+  }, [leads]);
 
   useEffect(() => {
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
@@ -121,7 +129,25 @@ export function LeadsTab({ leads, onRefresh, statusColors, loadError }: { leads:
     if (status) setStatusFilter(status);
   }, []);
 
-  const visible = leads.filter((lead) => {
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const res = await adminFetch('get-leads', { q: debouncedQuery, status: statusFilter, limit: 200 });
+      const json = await res.json().catch(() => ({}));
+      if (cancelled) return;
+      if (!res.ok) {
+        setSearchError((json as { error?: string }).error || 'Leads could not be searched');
+        return;
+      }
+      setSearchError('');
+      setRows(((json as { data?: Record<string, unknown>[] }).data || []) as Record<string, unknown>[]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedQuery, statusFilter]);
+
+  const visible = rows.filter((lead) => {
     if (statusFilter !== 'all' && String(lead.status || 'new') !== statusFilter) return false;
     const hay = `${lead.full_name || ''} ${lead.work_email || ''} ${lead.company || ''} ${lead.intent || ''} ${lead.status || ''}`.toLowerCase();
     return hay.includes(query.trim().toLowerCase());
@@ -158,23 +184,23 @@ export function LeadsTab({ leads, onRefresh, statusColors, loadError }: { leads:
           <option value="converted">converted</option>
         </select>
       </div>
-      {loadError ? (
+      {loadError || searchError ? (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
-          <span>{loadError}</span>
+          <span>{loadError || searchError}</span>
           <button type="button" className="underline" onClick={onRefresh}>Retry</button>
         </div>
       ) : null}
       {msg && <p className="text-[13px] text-muted-foreground">{msg}</p>}
       <div className="grid grid-cols-4 gap-3">
-        {[{ label: 'Total Leads', value: leads.length, icon: Users, color: '#00ffcc' }, { label: 'New', value: leads.filter((l) => (l.status as string) === 'new' || !(l.status as string)).length, icon: TrendingUp, color: '#10b981' }, { label: 'Contacted', value: leads.filter((l) => (l.status as string) === 'contacted').length, icon: Check, color: '#0ea5e9' }, { label: 'Qualified', value: leads.filter((l) => (l.status as string) === 'qualified').length, icon: DollarSign, color: '#f59e0b' }].map((stat) => (
+        {[{ label: 'Total Leads', value: rows.length, icon: Users, color: '#00ffcc' }, { label: 'New', value: rows.filter((l) => (l.status as string) === 'new' || !(l.status as string)).length, icon: TrendingUp, color: '#10b981' }, { label: 'Contacted', value: rows.filter((l) => (l.status as string) === 'contacted').length, icon: Check, color: '#0ea5e9' }, { label: 'Qualified', value: rows.filter((l) => (l.status as string) === 'qualified').length, icon: DollarSign, color: '#f59e0b' }].map((stat) => (
           <div key={stat.label} className="p-3 rounded-lg bg-muted/20 border border-border/50 flex items-center justify-between">
             <div className="flex items-center gap-2.5"><stat.icon className="h-4 w-4" style={{ color: stat.color }} /><span className="text-[13px] text-muted-foreground">{stat.label}</span></div>
             <span className="text-[15px] font-semibold text-foreground">{stat.value}</span>
           </div>
         ))}
       </div>
-      {loadError ? null : visible.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><DbIcon className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No leads match this filter.</p></div>
+      {loadError || searchError ? null : visible.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><DbIcon className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">{rows.length === 0 && !query && statusFilter === 'all' ? 'No leads yet.' : 'No leads match this filter.'}</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">
           <div className="overflow-x-auto"><table className="w-full text-left border-collapse">
@@ -238,13 +264,13 @@ export function PaymentsTab() {
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const debouncedQuery = useDebouncedValue(query, 280);
   const [loadError, setLoadError] = useState('');
   const [actionMsg, setActionMsg] = useState('');
 
-  const fetchTransactions = async () => {
-    setLoading(true);
+  const fetchTransactions = useCallback(async (q = debouncedQuery, status = statusFilter) => {
     setLoadError('');
-    const res = await adminFetch('get-transactions');
+    const res = await adminFetch('get-transactions', { q, status, limit: 200 });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       setLoadError((json as { error?: string }).error || 'Unable to load transactions');
@@ -253,7 +279,7 @@ export function PaymentsTab() {
       setTransactions((json as { data?: unknown[] }).data || []);
     }
     setLoading(false);
-  };
+  }, [debouncedQuery, statusFilter]);
 
   useEffect(() => {
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
@@ -261,8 +287,12 @@ export function PaymentsTab() {
     const status = params?.get('status') || '';
     if (q) setQuery(q);
     if (status) setStatusFilter(status);
-    void fetchTransactions();
   }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    void fetchTransactions(debouncedQuery, statusFilter);
+  }, [debouncedQuery, statusFilter, fetchTransactions]);
 
   const handleAction = async (tx: any, action: 'approve' | 'reject') => {
     const label = action === 'approve'
@@ -289,7 +319,7 @@ export function PaymentsTab() {
 
   const visible = transactions.filter((tx) => {
     if (statusFilter !== 'all' && String(tx.status || '') !== statusFilter) return false;
-    const hay = `${tx.id || ''} ${tx.order_id || ''} ${tx.gateway || ''} ${tx.status || ''} ${tx.amount || ''}`.toLowerCase();
+    const hay = `${tx.id || ''} ${tx.order_id || ''} ${tx.gateway || ''} ${tx.status || ''} ${tx.amount || ''} ${tx.customer_email || ''} ${tx.user_email || ''}`.toLowerCase();
     return hay.includes(query.trim().toLowerCase());
   });
 
@@ -304,7 +334,7 @@ export function PaymentsTab() {
         <button type="button" onClick={() => void fetchTransactions()} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium">Refresh</button>
       </div>
       <div className="flex flex-wrap gap-2">
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search order, gateway, status, or amount" className="flex-1 min-w-[220px] rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search order, email, gateway, status, or amount" className="flex-1 min-w-[220px] rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-md border border-border bg-background px-3 py-1.5 text-[13px]">
           <option value="all">All statuses</option>
           <option value="pending">pending</option>

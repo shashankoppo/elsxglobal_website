@@ -262,7 +262,9 @@ export default function AdminUsagePage() {
                 <td colSpan={6} className="px-3 py-6 text-muted-foreground">
                   {USAGE_PRODUCT_CATALOG.find((p) => p.id === product)?.coverage === 'unmetered'
                     ? `${USAGE_PRODUCT_CATALOG.find((p) => p.id === product)?.label} is not metered. No synthetic zeros are shown as telemetry.`
-                    : 'No usage_records in this window. Empty after collect means no active storage/tunnels or AI token writes — not a zeroed cost chart.'}
+                    : appliedSearch
+                      ? 'No usage records match this search in the selected window.'
+                      : 'No usage_records in this window. Empty after collect means no active storage/tunnels or AI token writes — not a zeroed cost chart.'}
                 </td>
               </tr>
             )}

@@ -107,6 +107,7 @@ const GROUPS: HubGroup[] = [
       { title: 'Deal rooms', href: '/vaulthost/deal-room/', blurb: 'Signed-in notes; files on storage', planId: 'vdr-coneshare-starter' },
       { title: 'Reseller', href: '/vaulthost/reseller/', blurb: 'Staff-authorized office; list-price storefront', planId: 'reseller-hosting-starter' },
       { title: 'Partner API', href: '/vaulthost/partner-api/', blurb: 'Reseller HTTP API after staff authorization' },
+      { title: 'SKU pages', href: '/vaulthost/plans/', blurb: 'Dedicated landing for every active plan' },
       { title: 'Pricing', href: '/vaulthost/pricing/', blurb: 'Plan-registry SKUs, tax follows buyer country' },
       { title: 'Compare Plans', href: '/vaulthost/compare/', blurb: 'Catalog and shipped desks' },
       { title: 'Add-ons', href: '/vaulthost/addons/', blurb: 'Registry SKUs beside hosting' },

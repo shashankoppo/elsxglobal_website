@@ -393,7 +393,9 @@ export default function VaultDomainsPage() {
                 {DOMAIN_PLANS.map((plan) => (
                   <tr key={plan.id} className={plan.is_popular ? 'bg-signal/5' : ''}>
                     <td className="py-3.5 px-4 font-bold text-text-primary-v4">
-                      {tldFromPlanName(plan.name)}
+                      <Link href={`/vaulthost/domains/${plan.id.replace(/^domain-/, '')}/`} className="hover:text-signal">
+                        {tldFromPlanName(plan.name)}
+                      </Link>
                       {plan.is_popular ? (
                         <span className="ml-2 text-[10px] bg-signal text-ink font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider">
                           Popular

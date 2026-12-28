@@ -4,8 +4,10 @@ import {
   buildFaqJsonLd,
   buildHowToJsonLd,
   buildMetadata,
+  buildProductJsonLd,
   buildServiceJsonLd,
 } from '@/lib/metadata'
+import { getPlan } from '@/lib/platform/plan-registry'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { getServiceLanding, type ServiceLanding } from '@/lib/seo/service-catalog'
 
@@ -79,6 +81,22 @@ export function ServiceSeo({ path }: { path: string }) {
         steps: service.steps,
       })
     )
+  }
+  if (service.planId) {
+    const plan = getPlan(service.planId)
+    if (plan) {
+      const annual = plan.category === 'domains' || !(plan.available_billing_cycles ?? ['monthly']).includes('monthly')
+      data.push(
+        buildProductJsonLd({
+          name: plan.name,
+          description: service.description,
+          path: service.path,
+          sku: plan.id,
+          pricePaise: annual ? plan.price_annual_paise : plan.price_monthly_paise,
+          billing: annual ? 'annual' : 'monthly',
+        })
+      )
+    }
   }
   return <JsonLd data={data} />
 }

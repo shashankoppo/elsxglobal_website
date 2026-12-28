@@ -1,12 +1,18 @@
+'use client'
+
+import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, CheckCircle2 } from 'lucide-react'
+import { ArrowRight, CheckCircle2, ChevronDown } from 'lucide-react'
+import { AnimatedIcon } from '@/components/seo/AnimatedIcon'
+import { ScrollReveal } from '@/components/ui/scroll-reveal'
 import { CONTACT } from '@/lib/contact'
-import { getPlan } from '@/lib/platform/plan-registry'
+import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry'
 import type { ServiceLanding as ServiceLandingModel } from '@/lib/seo/service-catalog'
 import { getServiceLanding } from '@/lib/seo/service-catalog'
 
 export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
   const plan = service.planId ? getPlan(service.planId) : undefined
+  const [openFaq, setOpenFaq] = useState(0)
   const hubPaths = new Set(['/vaulthost/services', '/sops', '/manuals'])
   const related = service.related
     .filter((path) => !hubPaths.has(path))
@@ -19,18 +25,25 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
         '/docs/api': 'API manual',
         '/vaulthost/kb': 'Knowledge base',
         '/vaulthost/services': 'All VaultHost services',
+        '/vaulthost/plans': 'Every catalog SKU',
         '/software': 'Custom software',
         '/cloud': 'Cloud infrastructure',
         '/ai-solutions': 'AI solutions',
         '/erp-crm': 'ERP and CRM',
         '/elsxconsultancy': 'Consultancy',
+        '/elsxtech': 'ELSxTech division',
+        '/elsxbpo': 'ELSxBPO division',
+        '/elsxkpo': 'ELSxKPO division',
+        '/contact': 'Contact',
       }
       return { path, title: labels[path] || path }
     })
     .slice(0, 8)
 
   const priceLabel = plan
-    ? `From ₹${(plan.price_monthly_paise / 100).toLocaleString('en-IN')}/mo`
+    ? plan.category === 'domains'
+      ? `${paiseToRupees(plan.price_annual_paise)} / year`
+      : `${paiseToRupees(plan.price_monthly_paise)} / mo`
     : null
 
   return (
@@ -38,49 +51,51 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
       <section className="relative overflow-hidden border-b border-hairline">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(56,189,248,0.14),_transparent_55%)]" />
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
-          <div className="max-w-3xl space-y-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-full border border-signal/30 bg-signal/10 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-signal">
-                {service.eyebrow}
-              </span>
-              {service.maturity === 'beta' && (
-                <span className="inline-flex items-center rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-amber-200">
-                  Beta
+          <ScrollReveal>
+            <div className="max-w-3xl space-y-6">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border border-signal/30 bg-signal/10 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-signal">
+                  {service.eyebrow}
                 </span>
+                {service.maturity === 'beta' && (
+                  <span className="inline-flex items-center rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-amber-200">
+                    Beta
+                  </span>
+                )}
+                {priceLabel && (
+                  <span className="inline-flex items-center rounded-full border border-hairline px-3 py-1 text-[11px] uppercase tracking-[0.14em] text-text-secondary-v4">
+                    {priceLabel}
+                  </span>
+                )}
+              </div>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.08] tracking-tight">
+                {service.headline}
+              </h1>
+              <p className="text-text-secondary-v4 text-lg sm:text-xl leading-relaxed max-w-2xl">{service.intro}</p>
+              {service.honesty && (
+                <p className="text-sm text-text-secondary-v4 border border-hairline rounded-xl bg-ink-surface/60 p-4 max-w-2xl">
+                  {service.honesty}
+                </p>
               )}
-              {priceLabel && (
-                <span className="inline-flex items-center rounded-full border border-hairline px-3 py-1 text-[11px] uppercase tracking-[0.14em] text-text-secondary-v4">
-                  {priceLabel}
-                </span>
-              )}
-            </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.08] tracking-tight">
-              {service.headline}
-            </h1>
-            <p className="text-text-secondary-v4 text-lg sm:text-xl leading-relaxed max-w-2xl">{service.intro}</p>
-            {service.honesty && (
-              <p className="text-sm text-text-secondary-v4 border border-hairline rounded-xl bg-ink-surface/60 p-4 max-w-2xl">
-                {service.honesty}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-3 pt-2">
-              <Link
-                href={service.primaryCta.href}
-                className="inline-flex items-center gap-2 rounded-lg bg-signal px-5 py-3 text-sm font-semibold text-black"
-              >
-                {service.primaryCta.label}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              {service.secondaryCta && (
+              <div className="flex flex-wrap gap-3 pt-2">
                 <Link
-                  href={service.secondaryCta.href}
-                  className="inline-flex items-center rounded-lg border border-hairline px-5 py-3 text-sm font-medium"
+                  href={service.primaryCta.href}
+                  className="inline-flex items-center gap-2 rounded-lg bg-signal px-5 py-3 text-sm font-semibold text-black"
                 >
-                  {service.secondaryCta.label}
+                  {service.primaryCta.label}
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
-              )}
+                {service.secondaryCta && (
+                  <Link
+                    href={service.secondaryCta.href}
+                    className="inline-flex items-center rounded-lg border border-hairline px-5 py-3 text-sm font-medium"
+                  >
+                    {service.secondaryCta.label}
+                  </Link>
+                )}
+              </div>
             </div>
-          </div>
+          </ScrollReveal>
         </div>
       </section>
 
@@ -89,15 +104,17 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
             <div className="max-w-2xl space-y-2">
               <p className="text-xs uppercase tracking-[0.18em] text-signal">What you get</p>
-              <h2 className="text-2xl sm:text-3xl font-semibold">Built as a VaultHost product</h2>
+              <h2 className="text-2xl sm:text-3xl font-semibold">Shipped scope, written plainly</h2>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
-              {service.features.map((feature) => (
-                <article key={feature.title} className="rounded-2xl border border-hairline bg-ink-surface/40 p-6 space-y-3">
-                  <CheckCircle2 className="h-5 w-5 text-signal" />
-                  <h3 className="font-semibold text-lg">{feature.title}</h3>
-                  <p className="text-sm text-text-secondary-v4 leading-relaxed">{feature.body}</p>
-                </article>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {service.features.map((feature, index) => (
+                <ScrollReveal key={feature.title} delay={index * 60}>
+                  <article className="rounded-2xl border border-hairline bg-ink-surface/40 p-6 space-y-3 h-full hover:border-signal/30 transition-colors">
+                    <AnimatedIcon icon={CheckCircle2} className="h-5 w-5 text-signal" />
+                    <h3 className="font-semibold text-lg">{feature.title}</h3>
+                    <p className="text-sm text-text-secondary-v4 leading-relaxed">{feature.body}</p>
+                  </article>
+                </ScrollReveal>
               ))}
             </div>
           </div>
@@ -109,9 +126,9 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
             <div className="max-w-2xl space-y-2">
               <p className="text-xs uppercase tracking-[0.18em] text-signal">How it works</p>
-              <h2 className="text-2xl sm:text-3xl font-semibold">Three steps to start</h2>
+              <h2 className="text-2xl sm:text-3xl font-semibold">A short path with one next action</h2>
             </div>
-            <ol className="grid gap-4 md:grid-cols-3">
+            <ol className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               {service.steps.map((step, index) => (
                 <li key={step.name} className="rounded-2xl border border-hairline p-6 space-y-3">
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-signal/15 text-sm font-semibold text-signal">
@@ -133,13 +150,24 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
               <p className="text-xs uppercase tracking-[0.18em] text-signal">FAQ</p>
               <h2 className="text-2xl sm:text-3xl font-semibold">Questions, answered plainly</h2>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              {service.faqs.map((faq) => (
-                <article key={faq.question} className="rounded-2xl border border-hairline p-6">
-                  <h3 className="font-medium">{faq.question}</h3>
-                  <p className="text-sm text-text-secondary-v4 mt-2 leading-relaxed">{faq.answer}</p>
-                </article>
-              ))}
+            <div className="space-y-3">
+              {service.faqs.map((faq, index) => {
+                const open = openFaq === index
+                return (
+                  <article key={faq.question} className="rounded-2xl border border-hairline">
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between gap-4 p-5 text-left"
+                      aria-expanded={open}
+                      onClick={() => setOpenFaq(open ? -1 : index)}
+                    >
+                      <h3 className="font-medium">{faq.question}</h3>
+                      <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+                    </button>
+                    {open ? <p className="px-5 pb-5 text-sm text-text-secondary-v4 leading-relaxed">{faq.answer}</p> : null}
+                  </article>
+                )
+              })}
             </div>
           </div>
         </section>
@@ -151,7 +179,7 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
             <div className="space-y-2 max-w-xl">
               <h2 className="text-2xl font-semibold">Ready when you are</h2>
               <p className="text-sm text-text-secondary-v4">
-                Start from the portal, or talk to sales if you want the plan scoped for your team.
+                Start from the primary action, or talk to sales if you want the plan scoped for your team.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">

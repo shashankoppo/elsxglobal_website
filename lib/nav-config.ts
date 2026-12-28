@@ -28,6 +28,7 @@ export const ENTERPRISE_MENU: NavMenu = {
     {
       heading: 'Development',
       items: [
+        { label: 'Start a project', href: '/start', desc: 'Software, website, or email brief', icon: FileText },
         { label: 'Custom Software', href: '/software', desc: 'Enterprise applications', icon: FileText },
         { label: 'Website Development', href: '/website-development', desc: 'Web & e-commerce', icon: Globe },
         { label: 'Mobile Apps', href: '/services/custom-software/mobile-apps', desc: 'iOS & Android', icon: Smartphone },
@@ -223,6 +224,7 @@ export const COMPANY_MENU: NavMenu = {
         { label: 'Blog', href: '/blog', desc: 'Insights & articles', icon: BookOpen },
         { label: 'Resources Hub', href: '/resources', desc: 'Published guides', icon: FileText },
         { label: 'Compare Services', href: '/compare', desc: 'Find your fit', icon: Server },
+        { label: 'Why VaultHost', href: '/why-vaulthost', desc: 'Operating model, not a price smear', icon: Server },
         { label: 'Partners', href: '/partners', desc: 'Apply, then staff authorize', icon: Handshake },
       ],
     },

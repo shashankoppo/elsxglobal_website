@@ -76,7 +76,13 @@ export default function ContactPage() {
         eyebrowIcon={Mail}
         title={<>Let&apos;s Talk About Your Infrastructure</>}
         description="Whether you need hosting, software, or operations support — staff review inbound messages. A response clock is not published."
-      />
+      >
+        <div className="mt-6 flex justify-center">
+          <Link href="/start/" className="inline-flex items-center gap-2 text-sm text-signal">
+            Send a software, website, or email project brief <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </PageHeroV4>
 
       <section className="v4-section-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

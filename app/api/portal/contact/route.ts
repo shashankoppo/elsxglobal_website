@@ -19,6 +19,11 @@ export async function POST(request: Request) {
     const company = String(body.company || '').trim()
     const service = String(body.service || body.service_interest || '').trim()
     const message = String(body.message || '').trim()
+    const projectType = String(body.projectType || '').trim()
+    const timeline = String(body.timeline || '').trim()
+    const budgetBand = String(body.budgetBand || '').trim()
+    const sourceRaw = String(body.source || 'contact_form').trim() || 'contact_form'
+    const source = sourceRaw === 'project_brief' ? 'project_brief' : 'contact_form'
 
     if (!name || !email.includes('@') || message.length < 8) {
       return err('VALIDATION_ERROR', 'Name, email, and a short message are required', { status: 400 })
@@ -31,9 +36,14 @@ export async function POST(request: Request) {
       company: company || null,
       intent: service || 'contact',
       message,
-      source: 'contact_form',
+      source,
       status: 'new',
-      metadata: service ? { service_interest: service } : null,
+      metadata: {
+        ...(service ? { service_interest: service } : {}),
+        ...(projectType ? { project_type: projectType } : {}),
+        ...(timeline ? { timeline } : {}),
+        ...(budgetBand ? { budget_band: budgetBand } : {}),
+      },
     })
 
     if (insertError) {

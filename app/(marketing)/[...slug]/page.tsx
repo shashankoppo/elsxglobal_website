@@ -1,17 +1,14 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowRight, Sparkles, ChevronRight, Building2, Cpu, BarChart3, Globe, Phone } from 'lucide-react';
-import { PageHeroV4 } from '@/components/ui/page-hero-v4';
-import { PanelCard } from '@/components/ui/panel-card';
-import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import { buildMetadata } from '@/lib/metadata';
+import { ServiceLanding } from '@/components/seo/ServiceLanding';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { buildFaqJsonLd, buildHowToJsonLd, buildMetadata, buildServiceJsonLd } from '@/lib/metadata';
 import { OFFICE_REGISTRY } from '@/lib/locations/registry';
 import {
-  services as seoServices,
   industries as seoIndustries,
   locations as seoLocations,
 } from '@/lib/seo';
+import type { ServiceLanding as ServiceLandingModel } from '@/lib/seo/service-catalog';
 
 interface CatchAllEntry {
   category: string;
@@ -24,77 +21,6 @@ interface CatchAllEntry {
 }
 
 const VALID_SLUGS: Record<string, CatchAllEntry> = {
-  // Division & service overview slugs linked from /services and /compare
-  'services/tech': {
-    category: 'Services',
-    eyebrowTitle: 'ELSxTech',
-    displayTitle: 'ELSxTech Solutions',
-    metaTitle: 'ELSxTech — Custom Software, AI & Cloud Engineering',
-    description:
-      'Full-cycle custom software development, enterprise AI/ML integration, cloud migration, and cybersecurity scoped to WAF policy desks, session IAM, and incident tickets. No 24/7 SOC SKU.',
-    topicLabel: 'ELSxTech engineering',
-    keywords: ['ELSxTech', 'custom software development', 'enterprise AI', 'cloud migration', 'cybersecurity'],
-  },
-  'services/bpo': {
-    category: 'Services',
-    eyebrowTitle: 'ELSxBPO',
-    displayTitle: 'ELSxBPO Solutions',
-    metaTitle: 'ELSxBPO — AI-Augmented Business Process Outsourcing',
-    description:
-      'Omnichannel customer support, technical helpdesk, RPA workflows, and back-office operations. Coverage hours are scoped per engagement.',
-    topicLabel: 'ELSxBPO operations',
-    keywords: ['ELSxBPO', 'business process outsourcing', 'RPA automation', 'contact center'],
-  },
-  'services/kpo': {
-    category: 'Services',
-    eyebrowTitle: 'ELSxKPO',
-    displayTitle: 'ELSxKPO Solutions',
-    metaTitle: 'ELSxKPO — Knowledge Process & Predictive Analytics',
-    description:
-      'Market and financial research, predictive analytics, risk management, and decision intelligence turning enterprise data into action.',
-    topicLabel: 'ELSxKPO analytics',
-    keywords: ['ELSxKPO', 'knowledge process outsourcing', 'predictive analytics', 'financial modeling'],
-  },
-  'services/consultancy': {
-    category: 'Services',
-    eyebrowTitle: 'ELSxConsultancy',
-    displayTitle: 'ELSxConsultancy Solutions',
-    metaTitle: 'ELSxConsultancy — Enterprise Digital Transformation Advisory',
-    description:
-      'Digital transformation strategy, IT architecture consulting, process automation, and change management for enterprise modernization.',
-    topicLabel: 'digital transformation consultancy',
-    keywords: ['ELSxConsultancy', 'digital transformation consulting', 'IT architecture strategy'],
-  },
-  'services/custom-software': {
-    category: 'Services',
-    eyebrowTitle: 'Custom Software',
-    displayTitle: 'Custom Software Development',
-    metaTitle: seoServices.software.title,
-    description: seoServices.software.description,
-    topicLabel: 'custom software',
-    keywords: seoServices.software.keywords,
-  },
-
-  // Top-level service slugs defined in sitemap & SEO catalog
-  'digital-marketing': {
-    category: 'Solutions',
-    eyebrowTitle: 'Digital Marketing',
-    displayTitle: 'Digital Marketing Services',
-    metaTitle: seoServices.digitalMarketing.title,
-    description: seoServices.digitalMarketing.description,
-    topicLabel: 'digital marketing',
-    keywords: seoServices.digitalMarketing.keywords,
-  },
-  'bpo-kpo': {
-    category: 'Solutions',
-    eyebrowTitle: 'BPO & KPO',
-    displayTitle: 'BPO & KPO Services',
-    metaTitle: seoServices.bpo.title,
-    description: seoServices.bpo.description,
-    topicLabel: 'BPO & KPO',
-    keywords: seoServices.bpo.keywords,
-  },
-
   // Industry slugs linked from /industries, nav config, and sitemap
   'industries/healthcare': {
     category: 'Industries',
@@ -324,12 +250,58 @@ export function generateMetadata({ params }: { params: { slug: string[] } }): Me
   });
 }
 
-const PILLARS = [
-  { name: 'ELSxTech', desc: 'Custom Software, AI & Cloud', href: '/elsxtech', icon: Cpu, color: 'text-blue-400' },
-  { name: 'ELSxBPO', desc: 'Business Process Outsourcing', href: '/elsxbpo', icon: Building2, color: 'text-purple-400' },
-  { name: 'ELSxKPO', desc: 'Data & Knowledge Analytics', href: '/elsxkpo', icon: BarChart3, color: 'text-emerald-400' },
-  { name: 'ELSxConsultancy', desc: 'Digital Transformation', href: '/elsxconsultancy', icon: Globe, color: 'text-amber-400' },
-];
+function landingFromCatchAll(key: string, entry: CatchAllEntry, unpublishedLocation: boolean): ServiceLandingModel {
+  const path = `/${key}`;
+  const description = unpublishedLocation
+    ? `${entry.eyebrowTitle} is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city. Contact support in India for delivery.`
+    : entry.description;
+  return {
+    slug: key.replace(/\//g, '-'),
+    path,
+    group: 'enterprise',
+    title: unpublishedLocation ? `Service coverage for ${entry.eyebrowTitle}` : entry.metaTitle,
+    description,
+    keywords: unpublishedLocation ? [`ELSxGlobal ${entry.eyebrowTitle}`, 'service coverage'] : entry.keywords ?? [entry.topicLabel],
+    eyebrow: `${entry.category} · ${entry.eyebrowTitle}`,
+    headline: unpublishedLocation ? `Service coverage for ${entry.eyebrowTitle}` : entry.displayTitle,
+    intro: description,
+    maturity: 'ga',
+    honesty: unpublishedLocation
+      ? `${entry.eyebrowTitle} is a coverage note. Published offices stay in the location registry.`
+      : `This ${entry.topicLabel} landing is scoped per engagement. A contact lead is not a provisioned server or a staffed floor.`,
+    features: [
+      { title: `${entry.eyebrowTitle} scope`, body: description },
+      { title: 'ELSxTech delivery', body: 'Custom software, AI, cloud desks, and security tickets. No 24/7 SOC SKU.' },
+      { title: 'ELSxBPO and ELSxKPO', body: 'Operations queues and research work. Hours and methods are scoped per engagement.' },
+      { title: 'Consultancy', body: 'Architecture and transformation advice. Hosting, if needed, checks out from VaultHost SKUs.' },
+    ],
+    steps: [
+      { name: 'Read this landing', text: `Confirm the ${entry.topicLabel} scope on ${path}.` },
+      { name: 'Talk to sales', text: 'Share the outcome you need. Staff confirm hours, data access, and whether a VaultHost SKU is required.' },
+      { name: 'Start the scoped work', text: 'Delivery begins after the engagement is agreed. This page does not auto-provision a desk.' },
+    ],
+    faqs: [
+      {
+        question: `What does the ${entry.eyebrowTitle} page cover?`,
+        answer: description,
+      },
+      {
+        question: 'Does this page invent a local office?',
+        answer: unpublishedLocation
+          ? 'No. This city is a service-coverage note. Contact support in India for delivery.'
+          : 'Published offices stay in the location registry. This landing does not invent a street address or local phone.',
+      },
+      {
+        question: 'Where do I start?',
+        answer: 'Open /contact and describe the work. If hosting is required, checkout a VaultHost plan-registry SKU in INR.',
+      },
+    ],
+    primaryCta: { href: '/contact/', label: 'Talk to sales' },
+    secondaryCta: { href: key.startsWith('locations/') ? '/locations/' : '/industries/', label: key.startsWith('locations/') ? 'Published locations' : 'Industry landings' },
+    related: ['/services', '/elsxtech', '/elsxbpo', '/elsxkpo', '/elsxconsultancy', '/contact'],
+    noIndex: unpublishedLocation,
+  };
+}
 
 export default function GenericCatchAllPage({ params }: { params: { slug: string[] } }) {
   const { key, entry } = resolveSlugEntry(params.slug);
@@ -338,76 +310,27 @@ export default function GenericCatchAllPage({ params }: { params: { slug: string
   }
   const locationId = key.startsWith('locations/') ? key.slice('locations/'.length) : '';
   const unpublishedLocation = Boolean(locationId) && !OFFICE_REGISTRY[locationId];
-  const description = unpublishedLocation
-    ? `${entry.eyebrowTitle} is a service-coverage note. ELSxGlobal does not publish an office, street address, or local phone for this city. Contact support in India for delivery.`
-    : entry.description;
+  const landing = landingFromCatchAll(key, entry, unpublishedLocation);
 
   return (
-    <div className="v4-page">
-      <PageHeroV4
-        eyebrow={`${entry.category} › ${entry.eyebrowTitle}`}
-        eyebrowIcon={Sparkles}
-        title={<>{unpublishedLocation ? `Service coverage for ${entry.eyebrowTitle}` : entry.displayTitle}</>}
-        description={description}
-      >
-        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
-          <Link href="/contact" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm">
-            <Phone className="h-4 w-4" /> Schedule a Consultation
-          </Link>
-          <Link href="/services" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm">
-            View All Services
-          </Link>
-        </div>
-      </PageHeroV4>
-
-      <section className="v4-section-sm bg-ink-surface border-t border-hairline">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6">
-          <ScrollReveal className="text-center mb-10">
-            <h2 className="text-2xl font-bold text-text-primary-v4">Explore ELSxGlobal&apos;s Core Divisions</h2>
-            <p className="mt-3 text-text-secondary-v4">
-              {unpublishedLocation
-                ? `${entry.eyebrowTitle} coverage is delivered from published offices and India support.`
-                : `Our ${entry.topicLabel} expertise is delivered across all four transformation pillars.`}
-            </p>
-          </ScrollReveal>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {PILLARS.map((p, i) => (
-              <ScrollReveal key={p.name} animation="fade-up" delay={i * 80}>
-                <Link href={p.href} className="block h-full group">
-                  <PanelCard className="p-5 h-full flex flex-col gap-4 border border-hairline group-hover:border-signal/30 transition-colors bg-ink-surface-2 min-h-[160px]">
-                    <p.icon className={`h-6 w-6 ${p.color}`} />
-                    <div>
-                      <h3 className="text-base font-semibold text-text-primary-v4 group-hover:text-signal transition-colors">{p.name}</h3>
-                      <p className="text-sm text-text-secondary-v4 mt-1">{p.desc}</p>
-                    </div>
-                    <div className="mt-auto flex items-center text-xs font-medium text-signal opacity-0 group-hover:opacity-100 transition-all -translate-x-1 group-hover:translate-x-0 duration-200">
-                      Explore <ChevronRight className="h-3 w-3 ml-1" />
-                    </div>
-                  </PanelCard>
-                </Link>
-              </ScrollReveal>
-            ))}
-          </div>
-
-          <ScrollReveal className="mt-12 text-center">
-            <div className="inline-flex flex-col sm:flex-row items-center gap-4 p-6 rounded-2xl border border-hairline bg-ink-surface-2">
-              <div className="text-left">
-                <p className="text-sm font-semibold text-text-primary-v4">Not sure where to start?</p>
-                <p className="text-sm text-text-secondary-v4 mt-1">
-                  Talk to a solution advisor — no commitment required.
-                </p>
-              </div>
-              <Link
-                href="/contact"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm shrink-0 whitespace-nowrap"
-              >
-                Talk to an Advisor <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </ScrollReveal>
-        </div>
-      </section>
-    </div>
+    <>
+      <JsonLd
+        data={[
+          buildServiceJsonLd({
+            name: landing.title,
+            description: landing.description,
+            path: landing.path,
+            category: entry.category,
+          }),
+          buildFaqJsonLd(landing.faqs),
+          buildHowToJsonLd({
+            name: landing.title,
+            description: landing.intro,
+            steps: landing.steps,
+          }),
+        ]}
+      />
+      <ServiceLanding service={landing} />
+    </>
   );
 }

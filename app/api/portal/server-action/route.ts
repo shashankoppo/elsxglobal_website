@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { PowerDNSClient } from '@/lib/dns/powerdns';
-import { provisionMailbox } from '@/lib/provisioning/mail';
+import { deleteMailbox, provisionMailbox } from '@/lib/provisioning/mail';
 import { publicPanelError } from '@/lib/http/public-error';
 import { metricsPayloadLeaksSecret } from '@/lib/provisioning/metricsSelect';
 import {
@@ -640,13 +640,35 @@ export async function POST(request: Request) {
       case 'delete_email_account': {
         const accountId = asText(body.accountId || body.id);
         if (!accountId) return jsonError('accountId required', 400);
+        if (!customerMayReceiveCredentials(service, auth.userId, loaded.access)) {
+          return jsonError('Credentials for this server have not been delivered yet.', 409);
+        }
+        const { data: mailbox, error: loadErr } = await auth.supabase
+          .from('email_accounts')
+          .select('id, user_id, domain, local_part')
+          .eq('id', accountId)
+          .eq('user_id', ownerId)
+          .maybeSingle();
+        if (loadErr) return jsonError('The mailbox could not be loaded.', 500);
+        if (!mailbox) return jsonError('Mailbox not found', 404);
+        const domainName = asText((mailbox as { domain?: string }).domain);
+        const localPart = asText((mailbox as { local_part?: string }).local_part);
+        if (!domainName || !localPart) return jsonError('The mailbox record is incomplete.', 400);
+        const mailAdapterResult = await deleteMailbox(
+          domainName,
+          localPart,
+          asText(service.username) || undefined,
+        );
+        if (!mailAdapterResult.success) {
+          return jsonError(mailAdapterResult.error || 'The mail panel did not remove the mailbox', 502);
+        }
         const { error: delErr } = await auth.supabase
           .from('email_accounts')
           .delete()
           .eq('id', accountId)
           .eq('user_id', ownerId);
         if (delErr) return jsonError('The mailbox was not removed.', 500);
-        return NextResponse.json({ ok: true, message: 'Mailbox record removed.' });
+        return NextResponse.json({ ok: true, message: 'Mailbox removed from the mail panel and this desk.' });
       }
 
       case 'delete_dns_record': {

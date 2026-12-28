@@ -106,7 +106,7 @@ export default function SaaSArchitecturePage() {
           <ScrollReveal>
             <h2 className="text-3xl font-bold text-text-primary-v4 mb-6">Start building your SaaS today</h2>
             <div className="flex flex-col sm:flex-row justify-center gap-4">
-              <Link href="/contact" className="v4-btn-primary">
+              <Link href="/start" className="v4-btn-primary">
                 Book a Tech Strategy Call
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Link>

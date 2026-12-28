@@ -86,6 +86,7 @@
 ## Key routes
 - /vaulthost/services — grouped shipped VaultHost landings; registry prices where shown
 - /vaulthost/pricing — plan-registry SKUs, INR+GST
+- /vaulthost/plans and /vaulthost/plans/{planId} — dedicated landing for every active non-domain SKU; domain TLDs use /vaulthost/domains/{tld}. Prices stay registry paise. Fulfillment stays staff or adapter.
 - /vaulthost/deal-room — signed-in deal rooms; VaultVDR bind needs a configured adapter; files on storage
 - /partners — apply with tax identity; staff authorize the reseller office
 - /vaulthost/reseller — authorized partner office; list-price storefront after staff authorize
@@ -93,6 +94,8 @@
 - /sops — shipped customer, partner, and staff procedures
 - /manuals — how to use shipped products; /sops names who runs procedures
 - /services — enterprise services hub
+- /start — project brief for software, websites, applications, email, or hosting. A submit stores a lead. It is not a signed contract.
+- /why-vaulthost — operating-model comparison against typical alternative categories. No competitor price table.
 - /services/custom-software/mobile-apps /services/ai-ml/generative-ai /services/cloud-devops/cybersecurity /services/cloud-devops/migration /services/cloud-devops/kubernetes — division landings
 - /software /ai-solutions /cloud /cybersecurity /elsxbpo /elsxkpo — service divisions
 - /docs — shipped docs index: customer, developer, API notes with limits, partner HTTP, assistants, manuals, sops

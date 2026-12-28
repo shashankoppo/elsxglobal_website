@@ -212,7 +212,7 @@ export default function SoftwareDevelopmentPage() {
           <h2 className="v4-display text-3xl font-bold mb-6">Ready to build something extraordinary?</h2>
           <p className="text-text-secondary-v4 mb-8 text-lg">Partner with our expert engineering team to bring your software vision to life.</p>
           <motion.div animate={{ scale: [1, 1.05, 1], boxShadow: ['0 0 0px rgba(20,255,200,0)', '0 0 20px rgba(20,255,200,0.5)', '0 0 0px rgba(20,255,200,0)'] }} transition={{ repeat: Infinity, duration: 2 }} className="inline-block rounded-btn">
-            <Link href="/contact" className="v4-btn-primary rounded-btn inline-flex items-center px-8 py-4 text-lg bg-gradient-to-r from-signal to-primary border-none">
+            <Link href="/start" className="v4-btn-primary rounded-btn inline-flex items-center px-8 py-4 text-lg bg-gradient-to-r from-signal to-primary border-none">
               Start your project <ArrowRight className="w-5 h-5 ml-2" />
             </Link>
           </motion.div>

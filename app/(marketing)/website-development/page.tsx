@@ -129,7 +129,7 @@ export default function WebsiteDevelopmentPage() {
           <h2 className="v4-display text-3xl font-bold mb-4">Is your current website underperforming?</h2>
           <p className="text-text-secondary-v4 mb-8 text-lg max-w-2xl mx-auto">Let our experts analyze your architecture, performance, and conversion funnels.</p>
           <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="inline-block">
-            <Link href="/contact" className="v4-btn-primary rounded-btn inline-flex items-center justify-center px-8 py-4 text-lg bg-signal text-ink font-semibold">
+            <Link href="/start" className="v4-btn-primary rounded-btn inline-flex items-center justify-center px-8 py-4 text-lg bg-signal text-ink font-semibold">
               Request a website briefing <ArrowRight className="w-5 h-5 ml-2" />
             </Link>
           </motion.div>

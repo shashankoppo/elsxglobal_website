@@ -26,6 +26,7 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal', label: 'Dashboard', group: 'home' },
   { href: '/portal/service', label: 'My services', group: 'hosting' },
   { href: '/portal/domains', label: 'Domains', group: 'hosting' },
+  { href: '/portal/email', label: 'Email mailboxes', group: 'hosting' },
   { href: '/portal/deploy', label: 'Install on a server', group: 'hosting' },
   { href: '/portal/cloud', label: 'Cloud overview', group: 'cloud', appId: 'cloud' },
   { href: '/portal/cloud/workers', label: 'Edge Workers', group: 'cloud', appId: 'cloud' },

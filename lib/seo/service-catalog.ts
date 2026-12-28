@@ -5,6 +5,8 @@
  */
 
 import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation'
+import { listMarketingLandings } from '@/lib/seo/marketing-landings'
+import { getProductLanding, listProductLandings } from '@/lib/seo/product-landings'
 
 export type ServiceMaturity = 'ga' | 'beta' | 'roadmap'
 
@@ -603,7 +605,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/domains',
     'Domain Names',
-    'Catalog TLD registration SKUs on VaultHost. Checkout does not search availability. DNS zones are a separate desk and need registrar delegation.',
+    'Catalog TLD registration SKUs on VaultHost. Availability is checked when the registrar API answers. Checkout buys 1–10 years. DNS zones are a separate desk and need registrar delegation.',
     'network',
     { keywords: ['VaultHost domains', 'domain registration INR', 'TLD checkout India'] }
   ),
@@ -960,6 +962,41 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting('/vaulthost/kb', 'Knowledge Base', 'Customer guides for VaultHost.', 'knowledge'),
   seoExisting(
+    '/vaulthost/plans',
+    'VaultHost SKU catalog — dedicated page for every active plan',
+    'Every active plan-registry SKU has a dedicated landing with the registry price, checkout path, fulfillment notes, and portal desk. Domain TLDs use /vaulthost/domains/{tld}.',
+    'platform',
+    { keywords: ['VaultHost SKU catalog', 'plan registry landings', 'dedicated product pages', 'INR checkout SKUs'] }
+  ),
+  seoExisting(
+    '/vaulthost/domains/transfer',
+    'Domain transfer request — staff review before NameSilo submit',
+    'Sign in to submit a domain transfer authorization code. Staff review the request before NameSilo is charged. This is not an ICANN EPP pipeline.',
+    'network',
+    { keywords: ['domain transfer VaultHost', 'authorization code transfer', 'NameSilo transfer review'] }
+  ),
+  seoExisting(
+    '/vaulthost/domains/whois',
+    'WHOIS notes — public registry RDAP, not a VaultHost registrar lookup',
+    'This URL can read a public registry RDAP record. VaultHost is not the registrar of record and does not publish registrant contact data.',
+    'network',
+    { keywords: ['WHOIS RDAP VaultHost', 'public registry lookup', 'domain registrar record'] }
+  ),
+  seoExisting(
+    '/vaulthost/ssl/wildcard',
+    'Wildcard certificates on VaultHost — staff request, no wildcard SKU',
+    'Wildcard coverage is a staff request on a paid service. ssl-dv-starter is a DV request SKU and does not include a wildcard price.',
+    'network',
+    { keywords: ['wildcard certificate VaultHost', 'staff-issued wildcard', 'subdomain HTTPS notes'] }
+  ),
+  seoExisting(
+    '/vaulthost/ssl/comodo',
+    'Organization-validated certificates on VaultHost — staff request',
+    'There is no OV or EV SKU in the plan registry. Ask staff after a paid hosting service exists. No warranty amount is published here.',
+    'network',
+    { keywords: ['organization validated certificate', 'OV SSL staff request', 'VaultHost SSL notes'] }
+  ),
+  seoExisting(
     '/vaulthost/migration',
     'Migration — no migration SKU; destination hosting and staff conversation',
     'VaultHost has no migration catalog SKU, no signed-in migration desk, and no live copy or cutover plane. Buy a destination hosting SKU, wait for staff credentials, then move content yourself or scope staff hours. DNS inventory, mail, and certificates are separate. A contact lead is not a job.',
@@ -1254,12 +1291,28 @@ function seoExisting(
     headline: title,
     intro: description,
     maturity: 'ga',
-    features: [],
-    steps: [],
+    features: [
+      { title: 'Published scope', body: description },
+      { title: 'Catalog and honesty', body: 'Prices, where sold, come from the plan registry. This landing does not invent a live global fleet or an unsourced SLA.' },
+      { title: 'Management after start', body: `Customer work continues on the signed-in portal. Staff desks stay behind staff sign-in. ${CONTACT_LINE}` },
+    ],
+    steps: [
+      { name: 'Read this landing', text: `Open ${path} and confirm the shipped scope before you buy or request work.` },
+      { name: 'Take the next action', text: 'Sign in to checkout, the portal, or contact sales. Tax follows the buyer billing country on VaultHost checkout.' },
+      { name: 'Manage after fulfillment', text: 'Credentials, inventory, and tickets appear on the matching portal or staff desk after they are recorded.' },
+    ],
     faqs: [
       {
         question: `How do I start with ${title}?`,
         answer: `Open ${path}, review the plan, then sign in to checkout or the portal. ${CONTACT_LINE}`,
+      },
+      {
+        question: `Where do I manage ${title} after I start?`,
+        answer: 'Sign in to the portal desk for this account. Staff fulfillment and inventory stay on the matching admin desk.',
+      },
+      {
+        question: 'Does this page invent a live global fleet?',
+        answer: 'No. Hosting SKUs wait for staff fulfillment or an adapter. Cloud desks store signed-in inventory until an adapter reports runtime.',
       },
     ],
     primaryCta: { href: path, label: `Open ${title}` },
@@ -1436,13 +1489,14 @@ for (const item of [
   ...KNOWLEDGE_HUBS,
   ...ENTERPRISE_SERVICE_SEO,
   ...DOCS_SEO,
+  ...listMarketingLandings(),
 ]) {
   BY_PATH.set(item.path, item)
 }
 
 export function getServiceLanding(path: string): ServiceLanding | undefined {
   const normalized = path.replace(/\/+$/, '') || '/'
-  return BY_PATH.get(normalized)
+  return BY_PATH.get(normalized) ?? getProductLanding(normalized)
 }
 
 export function listCatalogPages(): ServiceLanding[] {
@@ -1469,6 +1523,8 @@ export function listServiceSeoRoutes(): Array<{ path: string; changeFrequency: '
     ...SERVICE_LANDINGS.filter((s) => s.slug === 'services-hub'),
     ...listEnterpriseLandings(),
     ...listDocsLandings(),
+    ...listMarketingLandings(),
+    ...listProductLandings(),
   ]
   for (const item of items) {
     if (item.noIndex || paths.has(item.path)) continue

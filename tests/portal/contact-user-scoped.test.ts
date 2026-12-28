@@ -97,6 +97,29 @@ describe('portal contact without service role', () => {
       source: 'contact_form',
       status: 'new',
     });
+  });
+
+  it('stores a project brief lead with scoped metadata', async () => {
+    const { POST } = await import('@/app/api/portal/contact/route');
+    const res = await POST(postRequest({
+      ...validBody,
+      service: 'Website development',
+      projectType: 'Website development',
+      timeline: 'This quarter',
+      budgetBand: 'Need a scoped quote',
+      source: 'project_brief',
+    }));
+    expect(res.status).toBe(200);
+    expect(insert.mock.calls[0][0]).toMatchObject({
+      intent: 'Website development',
+      source: 'project_brief',
+      metadata: {
+        service_interest: 'Website development',
+        project_type: 'Website development',
+        timeline: 'This quarter',
+        budget_band: 'Need a scoped quote',
+      },
+    });
     expect(emitMailEvent).toHaveBeenCalledWith(
       'contact_lead',
       expect.objectContaining({

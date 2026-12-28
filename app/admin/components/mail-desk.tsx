@@ -5,7 +5,7 @@ import { Loader2, RefreshCw, Send } from 'lucide-react';
 import { adminFetch } from './admin-fetch';
 import { useAdmin } from '../layout-client';
 
-type TabId = 'queue' | 'log' | 'templates' | 'compose' | 'suppressions';
+type TabId = 'queue' | 'log' | 'templates' | 'compose' | 'suppressions' | 'mailboxes';
 
 type MailRow = {
   id: string;
@@ -31,12 +31,24 @@ type SuppressionRow = {
   created_at?: string;
 };
 
+type MailboxRow = {
+  id: string;
+  user_id?: string;
+  domain?: string;
+  local_part?: string;
+  forward_to?: string | null;
+  storage_quota_mb?: number | null;
+  status?: string | null;
+  created_at?: string;
+};
+
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: 'queue', label: 'Outbox' },
   { id: 'log', label: 'Send log' },
   { id: 'templates', label: 'Templates' },
   { id: 'compose', label: 'Compose' },
   { id: 'suppressions', label: 'Suppressions' },
+  { id: 'mailboxes', label: 'Mailboxes' },
 ];
 
 export function MailDesk() {
@@ -61,9 +73,13 @@ export function MailDesk() {
     resendSet?: boolean;
     queued?: number;
     dead?: number;
+    mailboxAdapter?: string;
+    mailboxCount?: number;
     authServiceNote?: string;
     configureHref?: string;
   } | null>(null);
+  const [mailboxes, setMailboxes] = useState<MailboxRow[]>([]);
+  const [mailboxSearch, setMailboxSearch] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ event: string; subject: string; html: string; text: string } | null>(null);
   const [templateDraft, setTemplateDraft] = useState({ subject: '', bodyHtml: '', bodyText: '' });
@@ -81,11 +97,13 @@ export function MailDesk() {
       setOutbox([]);
       setTemplates([]);
       setSuppressions([]);
+      setMailboxes([]);
     } else {
       setEmails((body as { data?: MailRow[] }).data || []);
       setOutbox((body as { outbox?: MailRow[] }).outbox || []);
       setTemplates((body as { templates?: TemplateRow[] }).templates || []);
       setSuppressions((body as { suppressions?: SuppressionRow[] }).suppressions || []);
+      setMailboxes((body as { mailboxes?: MailboxRow[] }).mailboxes || []);
       setMailStatus((body as { mail?: typeof mailStatus }).mail || null);
     }
     setLoading(false);
@@ -237,7 +255,9 @@ export function MailDesk() {
             : 'App mail transport is not configured — queued mail stays on the outbox until SMTP_HOST or RESEND_API_KEY is set.'}{' '}
           SMTP: {mailStatus.smtpHostSet ? 'yes' : 'no'} · Resend: {mailStatus.resendSet ? 'yes' : 'no'}
           {typeof mailStatus.queued === 'number' ? ` · queued/failed ${mailStatus.queued}` : ''}
-          {typeof mailStatus.dead === 'number' ? ` · dead ${mailStatus.dead}` : ''}. {mailStatus.authServiceNote}{' '}
+          {typeof mailStatus.dead === 'number' ? ` · dead ${mailStatus.dead}` : ''}
+          {mailStatus.mailboxAdapter ? ` · mailbox adapter ${mailStatus.mailboxAdapter}` : ''}
+          {typeof mailStatus.mailboxCount === 'number' ? ` · mailbox rows ${mailStatus.mailboxCount}` : ''}. {mailStatus.authServiceNote}{' '}
           <a href={mailStatus.configureHref || '/admin/settings-platform/'} className="underline">
             Email &amp; API settings
           </a>
@@ -499,6 +519,59 @@ export function MailDesk() {
         ) : (
           <p className="text-sm text-muted-foreground">Your role can read the mail log. Compose requires support or master access.</p>
         )
+      ) : null}
+
+      {tab === 'mailboxes' ? (
+        <div className="space-y-3">
+          <p className="text-[13px] text-muted-foreground">
+            Inventory of email_accounts rows. Passwords are not listed. Create still goes through the panel adapter after credentials and a domain exist. Adapter {mailStatus?.mailboxAdapter || 'unconfigured'} is the current shared mail panel setting.
+          </p>
+          <input
+            type="text"
+            value={mailboxSearch}
+            onChange={(e) => setMailboxSearch(e.target.value)}
+            placeholder="Filter by address, domain, or forward"
+            className="w-full px-3 py-1.5 rounded-md bg-background border border-border text-[13px]"
+          />
+          <div className="rounded-lg border border-border overflow-hidden">
+            <table className="w-full text-left text-[12px]">
+              <thead>
+                <tr className="border-b border-border/50 bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <th className="px-3 py-2">Address</th>
+                  <th className="px-3 py-2">Forward</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2">Quota MB</th>
+                  <th className="px-3 py-2">Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mailboxes.filter((row) => {
+                  const hay = `${row.local_part || ''}@${row.domain || ''} ${row.forward_to || ''} ${row.status || ''}`.toLowerCase();
+                  return hay.includes(mailboxSearch.trim().toLowerCase());
+                }).length === 0 ? (
+                  <tr>
+                    <td className="px-3 py-4 text-muted-foreground" colSpan={5}>No mailbox rows stored.</td>
+                  </tr>
+                ) : (
+                  mailboxes
+                    .filter((row) => {
+                      const hay = `${row.local_part || ''}@${row.domain || ''} ${row.forward_to || ''} ${row.status || ''}`.toLowerCase();
+                      return hay.includes(mailboxSearch.trim().toLowerCase());
+                    })
+                    .map((row) => (
+                    <tr key={row.id} className="border-b border-border/40">
+                      <td className="px-3 py-2">{row.local_part}@{row.domain}</td>
+                      <td className="px-3 py-2">{row.forward_to || '—'}</td>
+                      <td className="px-3 py-2">{row.status || '—'}</td>
+                      <td className="px-3 py-2">{row.storage_quota_mb ?? '—'}</td>
+                      <td className="px-3 py-2">{row.created_at ? new Date(row.created_at).toLocaleString() : '—'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : null}
 
       {tab === 'suppressions' ? (

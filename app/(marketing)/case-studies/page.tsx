@@ -26,7 +26,8 @@ export default function CaseStudiesPage() {
             <p className="text-sm text-text-secondary-v4 max-w-3xl">
               We retired placeholder case studies with fictitious authors and unverified metrics. These briefs describe
               real product boundaries (VaultHost, reseller ledger, Action Gateway, VaultAnalytics) you can verify in the
-              control plane and KB.
+              control plane and KB.{' '}
+              <Link href="/start/" className="text-signal font-semibold">Send a project brief</Link> if you want a scoped conversation after reading these references.
             </p>
 
             <div className="grid gap-6 lg:grid-cols-2">

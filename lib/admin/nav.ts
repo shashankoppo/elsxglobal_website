@@ -118,7 +118,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
       { id: 'connectors', href: '/admin/connectors/', label: 'Connectors', manages: 'Universal connector registry + health' },
       { id: 'sops', href: '/admin/sops/', label: 'Runbooks', manages: 'Platform runbooks synced to registry + DB' },
       { id: 'terminal', href: '/admin/terminal/', label: 'System terminal', manages: 'Audited health, mail, console, and API commands' },
-      { id: 'emails', href: '/admin/emails/', label: 'Mail desk', manages: 'Templates, compose, outbox, suppressions, and send log' },
+      { id: 'emails', href: '/admin/emails/', label: 'Mail desk', manages: 'Templates, compose, outbox, suppressions, send log, and mailbox inventory' },
       { id: 'allocations', href: '/admin/allocations/', label: 'Allocations', manages: 'Grant, override, and revoke resource quotas with audit' },
       { id: 'automation', href: '/admin/automation/', label: 'Automation', manages: 'Event, condition, and action rules' },
       { id: 'ops', href: '/admin/ops/', label: 'Ops health', manages: 'Database, API, bus, queue, and cron visibility' },

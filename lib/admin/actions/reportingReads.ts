@@ -196,10 +196,22 @@ export const getEmailLog: AdminActionHandler = async ({ supabaseAdmin }) => {
   const smtpControls = Boolean((controls.smtp_host || '').trim());
   const ready = await resolveMailTransportReady();
   const rows = outbox || [];
+  const { data: mailboxes } = await supabaseAdmin
+    .from('email_accounts')
+    .select('id, user_id, domain, local_part, forward_to, storage_quota_mb, storage_used_mb, status, created_at')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  const { data: settings } = await supabaseAdmin
+    .from('provisioning_settings')
+    .select('default_shared_adapter')
+    .eq('id', 1)
+    .maybeSingle();
+  const adapterId = String((settings as { default_shared_adapter?: string } | null)?.default_shared_adapter || '').trim();
   return NextResponse.json({
     data: data || [],
     outbox: rows,
     suppressions: suppressions || [],
+    mailboxes: mailboxes || [],
     templates: Object.values(MAIL_EVENTS).map((event) => ({
       id: event.id,
       trigger: event.trigger,
@@ -212,6 +224,8 @@ export const getEmailLog: AdminActionHandler = async ({ supabaseAdmin }) => {
       resendSet: resendEnv,
       queued: rows.filter((r: { status?: string }) => r.status === 'queued' || r.status === 'failed').length,
       dead: rows.filter((r: { status?: string }) => r.status === 'dead').length,
+      mailboxAdapter: adapterId || 'unconfigured',
+      mailboxCount: (mailboxes || []).length,
       authServiceNote:
         'Signup / magic-link / recovery mail requires the same SMTP_* on the Coolify auth service, not only the app.',
       configureHref: '/admin/settings-platform/',

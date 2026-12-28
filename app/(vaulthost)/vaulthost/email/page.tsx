@@ -79,7 +79,7 @@ const MAILBOX_FACTS = [
   {
     title: 'Staff or the signed-in action',
     detail:
-      'The signed-in service page publishes a mailbox form after credentials are delivered and a domain is saved. Staff can also create mailboxes on the panel when they deliver the host. This landing is not a live global mail fleet.',
+      'The signed-in /portal/email desk publishes a mailbox form after credentials are delivered and a domain is saved. Create and remove both talk to the configured panel adapter. Staff can also create mailboxes on the panel when they deliver the host. This landing is not a live global mail fleet.',
   },
 ];
 
@@ -465,6 +465,9 @@ export default function EmailHostingPage() {
             support.
           </p>
           <div className="flex flex-wrap justify-center gap-4 mt-6">
+            <Link href="/portal/email/" className="inline-flex items-center gap-2 text-sm text-signal">
+              Portal mailbox desk <ArrowRight className="h-4 w-4" />
+            </Link>
             <Link href="/portal/service/" className="inline-flex items-center gap-2 text-sm text-signal">
               Portal services <ArrowRight className="h-4 w-4" />
             </Link>

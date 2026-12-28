@@ -17,6 +17,7 @@ import { IssuedAtEditor } from '@/components/admin/IssuedAtEditor';
 import { RenewalTermControls } from '@/components/admin/RenewalTermControls';
 import { isBoundConsoleUrl } from '@/lib/console/guacamole';
 import { serviceCapabilities } from '@/lib/portal/serviceDetail';
+import { serviceDeskSituation } from '@/lib/admin/serviceDeskSituation';
 
 // ─── SERVICES ────────────────────────────────────────────────
 const DEFAULT_MANUAL_FORM = {
@@ -61,6 +62,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   const [serviceActivity, setServiceActivity] = useState<Array<Record<string, unknown>>>([]);
   const [createdAtSaving, setCreatedAtSaving] = useState(false);
   const [createdAtMsg, setCreatedAtMsg] = useState('');
+  const [customerEditOpen, setCustomerEditOpen] = useState(false);
 
   const fetchServices = useCallback(async (opts?: { quiet?: boolean }) => {
     if (!opts?.quiet) setLoading((prev) => prev);
@@ -115,6 +117,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
     setCredentialsRevealed(false);
     setServiceActivity([]);
     setCreatedAtMsg('');
+    setCustomerEditOpen(false);
   };
 
   const loadServiceActivity = async (serviceId: string) => {
@@ -134,6 +137,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
     setCredentialsRevealed(false);
     setRevealLoading(true);
     setCreatedAtMsg('');
+    setCustomerEditOpen(!String(service.customer_email || '').includes('@'));
     void loadServiceActivity(String(service.id || ''));
     const res = await adminFetch('reveal-service-credentials', { serviceId: service.id });
     const body = await res.json().catch(() => ({} as { data?: Record<string, unknown>; error?: string }));
@@ -476,74 +480,71 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
         </div>
       )}
 
-      {editingService ? (
+      {editingService ? (() => {
+        const situation = serviceDeskSituation(editingService);
+        const hostLabel = String(editingService.hostname || editingService.domain || editingService.order_domain || 'Hostname not saved');
+        const customerLabel = String(editingService.customer_email || '').includes('@')
+          ? String(editingService.customer_email)
+          : 'No customer attached';
+        return (
         <div className="rounded-lg bg-background border border-border shadow-sm animate-fade-in">
           <div className="flex items-center justify-between p-4 border-b border-border/50 bg-muted/10">
-            <h3 className="text-[14px] font-semibold text-foreground">Review and maintain this server</h3>
+            <div>
+              <h3 className="text-[14px] font-semibold text-foreground">
+                {situation.kind === 'domain' ? 'Maintain this domain' : situation.kind === 'email' ? 'Maintain this email service' : 'Maintain this server'}
+              </h3>
+              <p className="text-[12px] text-muted-foreground mt-0.5">{String(editingService.plan_name || '')} · {hostLabel}</p>
+            </div>
             <button onClick={closeEditor} className="px-3 py-1.5 rounded-md bg-muted text-muted-foreground hover:text-foreground text-[12px] font-medium transition-colors">
               &larr; Back
             </button>
           </div>
-          <div className="p-4">
-            <div className="mb-4 rounded-md border border-border bg-muted/10 p-3 text-[12px]">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">Stored record</p>
-              <div className="grid sm:grid-cols-3 gap-3">
-                {(
-                  [
-                    ['Plan', String(editingService.plan_name || '')],
-                    ['Service id', String(editingService.id || '')],
-                    ['Customer', String(editingService.customer_email || 'Account email not resolved yet')],
-                    ['User id', String(editingService.customer_user_id || editingService.user_id || '')],
-                    ['Order', String(editingService.order_id || '')],
-                    ['Order status', String(editingService.order_status || '')],
-                    [
-                      'Billing',
-                      [editingService.order_billing_cycle, editingService.order_total != null ? `₹${Number(editingService.order_total).toLocaleString('en-IN')}` : '']
-                        .filter(Boolean)
-                        .join(' · '),
-                    ],
-                    ['Payment', String(editingService.order_payment || '')],
-                    ['OS', String(editingService.os_template || editingService.order_os || '')],
-                    ['Region', String(editingService.location || editingService.order_region || '')],
-                    ['Hostname', String(editingService.hostname || editingService.domain || editingService.order_domain || 'Not saved')],
-                    ['Static IPv4', String(editingService.ip_address || 'Not included — optional add-on')],
-                    ['IPv6', String(editingService.ipv6_address || 'Not saved')],
-                    ['SSH', [credentialsRevealed ? (editingService.username || 'root') : 'Reveal to view login', editingService.ssh_port || 22].join(' · port ')],
-                    ['Credentials', String(editingService.credential_label || (editingService.credential_pending ? 'Pending delivery' : editingService.credential_delivered ? 'Delivered' : ''))],
-                    ['Guacamole', isBoundConsoleUrl(editingService.web_console_url) ? String(editingService.web_console_url) : 'Not bound'],
-                    [
-                      'Mode',
-                      [editingService.provisioning_mode, editingService.setup_status, editingService.status].filter(Boolean).join(' · '),
-                    ],
-                    ['Renews', editingService.renewal_date ? new Date(String(editingService.renewal_date)).toLocaleDateString('en-IN') : 'Not set'],
-                    ['Created', editingService.created_at ? new Date(String(editingService.created_at)).toLocaleString('en-IN') : ''],
-                    ['Issued', (editingService.issued_at || editingService.created_at) ? new Date(String(editingService.issued_at || editingService.created_at)).toLocaleString('en-IN') : ''],
-                    ['Registrar', [editingService.registrar_provider, editingService.registrar_status, editingService.registrar_expires].filter(Boolean).join(' · ') || 'Not registered yet'],
-                    ['Registrar note', String(editingService.registrar_message || '—')],
-                  ] as Array<[string, string]>
-                ).map(([label, value]) => (
-                  <div key={label}>
-                    <p className="text-[10px] uppercase text-muted-foreground">{label}</p>
-                    <p className="font-mono break-all text-foreground">{value || '—'}</p>
-                  </div>
-                ))}
+          <div className="p-4 space-y-4">
+            <div className="rounded-md border border-border bg-muted/10 p-3">
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${svcStatusColors[editingService.status as string] || svcStatusColors.active}`}>
+                  {String(editingService.status || 'unknown')}
+                </span>
+                <span className="rounded border border-border px-2 py-0.5">{customerLabel}</span>
+                <span className="rounded border border-border px-2 py-0.5">
+                  Renews {editingService.renewal_date ? new Date(String(editingService.renewal_date)).toLocaleDateString('en-IN') : 'not set'}
+                </span>
+                {situation.showHostLogin ? (
+                  <span className="rounded border border-border px-2 py-0.5">
+                    {String(editingService.credential_label || (editingService.credential_pending ? 'Credentials pending' : 'Credentials recorded'))}
+                  </span>
+                ) : null}
+                {situation.kind === 'domain' ? (
+                  <span className="rounded border border-border px-2 py-0.5">
+                    Registrar {[editingService.registrar_provider, editingService.registrar_status].filter(Boolean).join(' · ') || 'not registered yet'}
+                  </span>
+                ) : (
+                  <>
+                    <span className="rounded border border-border px-2 py-0.5">
+                      Power: {serviceCapabilities(editingService).powerLive ? 'hypervisor' : 'record only'}
+                    </span>
+                    <span className="rounded border border-border px-2 py-0.5">
+                      Console: {serviceCapabilities(editingService).consoleBound || isBoundConsoleUrl(editingService.web_console_url) ? 'bound' : 'Not bound'}
+                    </span>
+                  </>
+                )}
               </div>
-              {credentialsRevealed && editingService.manual_setup_notes ? (
-                <p className="mt-3 text-muted-foreground whitespace-pre-wrap">{String(editingService.manual_setup_notes)}</p>
-              ) : null}
-              <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
-                <span className="rounded border border-border px-2 py-0.5">
-                  Power: {serviceCapabilities(editingService).powerLive ? 'hypervisor' : 'record only'}
-                </span>
-                <span className="rounded border border-border px-2 py-0.5">
-                  Console: {serviceCapabilities(editingService).consoleBound || isBoundConsoleUrl(editingService.web_console_url) ? 'bound' : 'not bound'}
-                </span>
-                <span className="rounded border border-border px-2 py-0.5">
-                  Provision: {serviceCapabilities(editingService).staffManaged ? 'manual / staff' : 'adapter'}
-                </span>
-              </div>
+              <p className="mt-2 text-[13px] text-foreground">{situation.nextAction}</p>
+              <details className="mt-2 text-[12px] text-muted-foreground">
+                <summary className="cursor-pointer">Record identifiers</summary>
+                <div className="mt-2 grid sm:grid-cols-2 gap-2 font-mono">
+                  <p>Service {String(editingService.id || '')}</p>
+                  <p>User {String(editingService.customer_user_id || editingService.user_id || 'none')}</p>
+                  <p>Order {String(editingService.order_id || 'none')}</p>
+                  <p>Created {editingService.created_at ? new Date(String(editingService.created_at)).toLocaleString('en-IN') : '—'}</p>
+                  {editingService.location || editingService.order_region ? <p>Region {String(editingService.location || editingService.order_region)}</p> : null}
+                  {situation.kind === 'domain' && editingService.registrar_message ? <p>Registrar note {String(editingService.registrar_message)}</p> : null}
+                </div>
+              </details>
             </div>
-            <div className="mb-4 grid sm:grid-cols-[1fr_auto] gap-2 items-end">
+
+            {customerEditOpen || situation.needsCustomer ? (
+            <div className="grid sm:grid-cols-[1fr_auto] gap-2 items-end">
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Customer email</label>
                 <input
@@ -571,6 +572,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                       return;
                     }
                     showToast('success', 'Customer attached to this server');
+                    setCustomerEditOpen(false);
                     setEditingService({
                       ...editingService,
                       customer_email: (body as { customer_email?: string }).customer_email || editingService.customer_email,
@@ -585,7 +587,13 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 Attach customer
               </button>
             </div>
-            <div className="grid sm:grid-cols-3 gap-4">
+            ) : (
+              <button type="button" onClick={() => setCustomerEditOpen(true)} className="text-[12px] text-muted-foreground underline">
+                Change customer
+              </button>
+            )}
+
+            <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Status</label>
                 <select value={(editingService.status as string) || 'active'} onChange={(e) => setEditingService({ ...editingService, status: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all">
@@ -593,93 +601,114 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 </select>
               </div>
               <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Provisioning Mode</label>
-                <select value={(editingService.provisioning_mode as string) || 'automated'} onChange={(e) => setEditingService({ ...editingService, provisioning_mode: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]">
-                  <option value="automated">Automated</option><option value="manual">Manual</option><option value="byo">BYO / External</option><option value="hybrid">Hybrid</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Setup Status</label>
-                <select value={(editingService.setup_status as string) || 'ready'} onChange={(e) => setEditingService({ ...editingService, setup_status: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]">
-                  <option value="ready">Ready</option>
-                  <option value="awaiting_credentials">Awaiting Credentials</option>
-                  <option value="awaiting_setup">Awaiting Setup</option>
-                  <option value="pending_manual">Pending Manual Setup</option>
-                  <option value="configuring">Configuring</option>
-                  <option value="awaiting_ip">Awaiting IP Allocation</option>
-                </select>
-              </div>
-              <RenewalTermControls
-                renewalDate={editingService.renewal_date}
-                issuedAt={editingService.issued_at || editingService.created_at}
-                onChange={(iso) => setEditingService({ ...editingService, renewal_date: iso, next_renewal_at: iso })}
-              />
-              <div className="sm:col-span-2">
-                <IssuedAtEditor
-                  createdAt={editingService.created_at}
-                  issuedAt={editingService.issued_at || editingService.created_at}
-                  onChange={(iso) => setEditingService({ ...editingService, issued_at: iso })}
-                  saving={createdAtSaving}
-                  onSave={() => {
-                    void (async () => {
-                      setCreatedAtSaving(true);
-                      setCreatedAtMsg('');
-                      const res = await adminFetch('update-record-issued-at', {
-                        entity: 'service',
-                        id: editingService.id,
-                        issuedAt: editingService.issued_at || editingService.created_at,
-                      });
-                      const json = await res.json().catch(() => ({} as { error?: string; issued_at?: string; created_at?: string }));
-                      setCreatedAtSaving(false);
-                      if (!res.ok) {
-                        setCreatedAtMsg(json.error || 'Issued date could not be saved');
-                        return;
-                      }
-                      setCreatedAtMsg('Issued date saved. Created and activity log times stay unchanged.');
-                      setEditingService({
-                        ...editingService,
-                        issued_at: json.issued_at || editingService.issued_at,
-                        created_at: json.created_at || editingService.created_at,
-                      });
-                      void fetchServices({ quiet: true });
-                      void loadServiceActivity(String(editingService.id || ''));
-                    })();
-                  }}
-                />
-                {createdAtMsg ? <p className="text-[12px] text-muted-foreground mt-1">{createdAtMsg}</p> : null}
-                {String(editingService.tier || '') === 'domain' || /domain registration$/i.test(String(editingService.plan_name || '')) ? (
-                  <p className="text-[12px] mt-2">
-                    <a href={`/admin/domains/?q=${encodeURIComponent(String(editingService.domain || editingService.hostname || ''))}`} className="underline">
-                      Open domain operations for this name
-                    </a>
-                  </p>
-                ) : null}
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Hostname (FQDN)</label>
-                <input type="text" value={(editingService.hostname as string) || ''} onChange={(e) => setEditingService({ ...editingService, hostname: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">OS Template</label>
-                <input type="text" value={(editingService.os_template as string) || ''} onChange={(e) => setEditingService({ ...editingService, os_template: e.target.value })} placeholder="ubuntu-24.04" className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Static IPv4 (optional add-on)</label>
-                <input type="text" value={(editingService.ip_address as string) || ''} onChange={(e) => setEditingService({ ...editingService, ip_address: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">IPv6 Address</label>
-                <input type="text" value={(editingService.ipv6_address as string) || ''} onChange={(e) => setEditingService({ ...editingService, ipv6_address: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Control Panel URL</label>
-                <input type="text" value={(editingService.control_panel_url as string) || ''} onChange={(e) => setEditingService({ ...editingService, control_panel_url: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
+                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">{situation.kind === 'domain' ? 'Domain name' : 'Hostname (FQDN)'}</label>
+                <input type="text" value={(editingService.hostname as string) || (editingService.domain as string) || ''} onChange={(e) => setEditingService({ ...editingService, hostname: e.target.value, domain: situation.kind === 'domain' ? e.target.value : editingService.domain })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
               </div>
             </div>
 
-            <div className="mt-4 pt-4 border-t border-border/50">
-              <h4 className="text-[12px] font-semibold text-foreground mb-3 uppercase tracking-wider">Connection Credentials &amp; Notes</h4>
-              <p className="text-[12px] text-muted-foreground mb-3">
+            <details className="rounded-md border border-border p-3" open={Boolean(editingService.credential_pending) && situation.showHostLogin}>
+              <summary className="cursor-pointer text-[12px] font-semibold uppercase tracking-wider">Lifecycle and dates</summary>
+              <div className="mt-3 grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Provisioning Mode</label>
+                  <select value={(editingService.provisioning_mode as string) || 'automated'} onChange={(e) => setEditingService({ ...editingService, provisioning_mode: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]">
+                    <option value="automated">Automated</option><option value="manual">Manual</option><option value="byo">BYO / External</option><option value="hybrid">Hybrid</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Setup Status</label>
+                  <select value={(editingService.setup_status as string) || 'ready'} onChange={(e) => setEditingService({ ...editingService, setup_status: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]">
+                    <option value="ready">Ready</option>
+                    <option value="awaiting_credentials">Awaiting Credentials</option>
+                    <option value="awaiting_setup">Awaiting Setup</option>
+                    <option value="pending_manual">Pending Manual Setup</option>
+                    <option value="configuring">Configuring</option>
+                    <option value="awaiting_ip">Awaiting IP Allocation</option>
+                  </select>
+                </div>
+                <RenewalTermControls
+                  renewalDate={editingService.renewal_date}
+                  issuedAt={editingService.issued_at || editingService.created_at}
+                  onChange={(iso) => setEditingService({ ...editingService, renewal_date: iso, next_renewal_at: iso })}
+                />
+                <div className="sm:col-span-2">
+                  <IssuedAtEditor
+                    createdAt={editingService.created_at}
+                    issuedAt={editingService.issued_at || editingService.created_at}
+                    onChange={(iso) => setEditingService({ ...editingService, issued_at: iso })}
+                    saving={createdAtSaving}
+                    onSave={() => {
+                      void (async () => {
+                        setCreatedAtSaving(true);
+                        setCreatedAtMsg('');
+                        const res = await adminFetch('update-record-issued-at', {
+                          entity: 'service',
+                          id: editingService.id,
+                          issuedAt: editingService.issued_at || editingService.created_at,
+                        });
+                        const json = await res.json().catch(() => ({} as { error?: string; issued_at?: string; created_at?: string }));
+                        setCreatedAtSaving(false);
+                        if (!res.ok) {
+                          setCreatedAtMsg(json.error || 'Issued date could not be saved');
+                          return;
+                        }
+                        setCreatedAtMsg('Issued date saved. Created and activity log times stay unchanged.');
+                        setEditingService({
+                          ...editingService,
+                          issued_at: json.issued_at || editingService.issued_at,
+                          created_at: json.created_at || editingService.created_at,
+                        });
+                        void fetchServices({ quiet: true });
+                        void loadServiceActivity(String(editingService.id || ''));
+                      })();
+                    }}
+                  />
+                  {createdAtMsg ? <p className="text-[12px] text-muted-foreground mt-1">{createdAtMsg}</p> : null}
+                </div>
+              </div>
+            </details>
+
+            {situation.kind === 'domain' ? (
+              <p className="text-[12px]">
+                <a href={`/admin/domains/?q=${encodeURIComponent(String(editingService.domain || editingService.hostname || ''))}`} className="underline">
+                  Open domain operations for this name
+                </a>
+              </p>
+            ) : (
+              <details className="rounded-md border border-border p-3" open={situation.hasIpv4 || situation.showOs}>
+                <summary className="cursor-pointer text-[12px] font-semibold uppercase tracking-wider">Host record</summary>
+                <div className="mt-3 grid sm:grid-cols-2 gap-4">
+                  {situation.showOs ? (
+                    <div>
+                      <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">OS Template</label>
+                      <input type="text" value={(editingService.os_template as string) || ''} onChange={(e) => setEditingService({ ...editingService, os_template: e.target.value })} placeholder="ubuntu-24.04" className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
+                    </div>
+                  ) : null}
+                  <div>
+                    <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Static IPv4 (optional add-on)</label>
+                    <input type="text" value={(editingService.ip_address as string) || ''} onChange={(e) => setEditingService({ ...editingService, ip_address: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
+                  </div>
+                  <details className="sm:col-span-2" open={situation.hasIpv6 || situation.hasPanel}>
+                    <summary className="cursor-pointer text-[12px] text-muted-foreground">Optional IPv6 and panel URL</summary>
+                    <div className="mt-3 grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">IPv6 Address</label>
+                        <input type="text" value={(editingService.ipv6_address as string) || ''} onChange={(e) => setEditingService({ ...editingService, ipv6_address: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Control Panel URL</label>
+                        <input type="text" value={(editingService.control_panel_url as string) || ''} onChange={(e) => setEditingService({ ...editingService, control_panel_url: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
+                      </div>
+                    </div>
+                  </details>
+                </div>
+              </details>
+            )}
+
+            {situation.showHostLogin ? (
+            <details className="rounded-md border border-border p-3" open={Boolean(editingService.credential_pending) || credentialsRevealed}>
+              <summary className="cursor-pointer text-[12px] font-semibold uppercase tracking-wider">Connection credentials and notes</summary>
+              <p className="text-[12px] text-muted-foreground mt-3 mb-3">
                 {revealLoading
                   ? 'Loading stored credentials for this service…'
                   : credentialsRevealed
@@ -708,11 +737,12 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   <textarea rows={2} value={(editingService.manual_setup_notes as string) || ''} onChange={(e) => setEditingService({ ...editingService, manual_setup_notes: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[12px]" />
                 </div>
               </div>
-            </div>
+            </details>
+            ) : null}
 
-            <div className="mt-4 pt-4 border-t border-border/50">
-              <h4 className="text-[12px] font-semibold text-foreground mb-2 uppercase tracking-wider">Service activity</h4>
-              <p className="text-[11px] text-muted-foreground mb-2">These timestamps are when staff saved the action. Correcting the commercial created date does not rewrite this log.</p>
+            <details className="rounded-md border border-border p-3">
+              <summary className="cursor-pointer text-[12px] font-semibold uppercase tracking-wider">Service activity</summary>
+              <p className="text-[11px] text-muted-foreground mt-2 mb-2">These timestamps are when staff saved the action. Correcting the commercial created date does not rewrite this log.</p>
               {serviceActivity.length === 0 ? (
                 <p className="text-[12px] text-muted-foreground">No staff activity recorded for this server yet.</p>
               ) : (
@@ -728,7 +758,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   ))}
                 </ul>
               )}
-            </div>
+            </details>
 
             {(/domain registration$/i.test(String(editingService.plan_name || '')) || String(editingService.tier || '') === 'domain') && (
               <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap gap-2">
@@ -778,6 +808,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
             )}
 
             <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
+              {situation.showHostLogin ? (
               <button
                 onClick={deliverCredentials}
                 disabled={saving}
@@ -786,13 +817,15 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               >
                 {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <KeyRound className="h-3 w-3" />} Deliver credentials
               </button>
+              ) : null}
               <button onClick={saveServiceEdit} disabled={saving} className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors min-w-[120px]">
                 {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />} Save Changes
               </button>
             </div>
           </div>
         </div>
-      ) : loadError && services.length === 0 ? (
+        );
+      })() : loadError && services.length === 0 ? (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-[13px] text-red-400 flex items-center justify-between gap-2">
           <span>{loadError}</span>
           <button type="button" className="underline" onClick={() => void fetchServices()}>Retry</button>
@@ -855,6 +888,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   const id = service.id as string;
                   const mode = (service.provisioning_mode as string) || 'automated';
                   const caps = serviceCapabilities(service);
+                  const situation = serviceDeskSituation(service);
                   const pending = ['pending_provisioning', 'provisioning', 'pending'].includes(String(service.status || ''));
                   return (
                     <tr key={id} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
@@ -864,7 +898,9 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                           <p className="text-[11px] text-muted-foreground font-mono">
                             {(service.hostname as string) || (service.domain as string) || 'Hostname not saved'}
                           </p>
-                          <p className="text-[10px] text-muted-foreground">{String(service.os_template || service.order_os || '')}</p>
+                          {situation.showOs && (service.os_template || service.order_os) ? (
+                            <p className="text-[10px] text-muted-foreground">{String(service.os_template || service.order_os || '')}</p>
+                          ) : null}
                         </button>
                       </td>
                       <td className="px-4 py-2.5">
@@ -889,7 +925,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                         </p>
                       </td>
                       <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
-                        <div>{(service.ip_address as string) || 'No static IPv4'}</div>
+                        <div>{(service.ip_address as string) || (situation.kind === 'domain' ? String(service.domain || service.hostname || 'Domain') : '—')}</div>
                         <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-muted text-[9px] uppercase tracking-wider font-sans">
                           {mode}
                         </span>
@@ -917,6 +953,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                           <button onClick={() => { void openService(service); }} className="p-1 rounded bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Configure &amp; Edit Credentials">
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
+                          {situation.showPower ? (
+                            <>
                           <button onClick={() => handleServicePower(id, 'start')} disabled={pending || actionLoading === `start-${id}`} className="p-1 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 transition-colors disabled:opacity-40" title={caps.powerLive ? 'Start on hypervisor' : 'Record start — machine is not contacted'}>
                             {actionLoading === `start-${id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                           </button>
@@ -929,6 +967,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                           <button onClick={() => handleTriggerProvision(id)} disabled={caps.staffManaged || actionLoading === `prov-${id}`} className="p-1 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 transition-colors disabled:opacity-40" title={caps.staffManaged ? 'Manual fulfillment — deliver credentials instead' : 'Trigger Auto-Provisioning'}>
                             {actionLoading === `prov-${id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
                           </button>
+                            </>
+                          ) : null}
                           <div className="inline-flex items-center border-l border-border/50 pl-1 ml-1">
                             {service.status === 'active' ? (
                               <button onClick={() => handleServicePower(id, 'suspend')} disabled={actionLoading === `suspend-${id}`} className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-red-600 transition-colors" title="Suspend">

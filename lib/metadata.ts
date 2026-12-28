@@ -236,6 +236,42 @@ export function buildServiceJsonLd(input: {
   }
 }
 
+export function buildProductJsonLd(input: {
+  name: string
+  description: string
+  path: string
+  sku: string
+  pricePaise: number
+  billing: 'monthly' | 'annual'
+}): Record<string, unknown> {
+  const price = (input.pricePaise / 100).toFixed(2)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: input.name,
+    description: input.description,
+    sku: input.sku,
+    url: absoluteUrl(input.path),
+    brand: {
+      '@type': 'Brand',
+      name: VAULTHOST_BRAND,
+    },
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'INR',
+      price,
+      url: absoluteUrl(input.path),
+      availability: 'https://schema.org/InStock',
+      priceSpecification: {
+        '@type': 'UnitPriceSpecification',
+        priceCurrency: 'INR',
+        price,
+        unitText: input.billing === 'annual' ? 'YEAR' : 'MONTH',
+      },
+    },
+  }
+}
+
 export function buildHowToJsonLd(input: {
   name: string
   description: string

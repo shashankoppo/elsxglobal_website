@@ -104,7 +104,7 @@ export default function MobileAppsPage() {
             <h2 className="text-3xl font-bold text-text-primary-v4 mb-6">Ready to build your next mobile app?</h2>
             <p className="text-text-secondary-v4 text-lg max-w-2xl mx-auto mb-8">Let's discuss your mobile strategy and see how we can bring your vision to life.</p>
             <div className="flex flex-col sm:flex-row justify-center gap-4">
-              <Link href="/contact" className="v4-btn-primary">
+              <Link href="/start" className="v4-btn-primary">
                 Schedule a Consultation
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Link>

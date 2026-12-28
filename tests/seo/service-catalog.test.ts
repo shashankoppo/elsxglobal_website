@@ -70,6 +70,9 @@ describe('service catalog SEO', () => {
       '/services/ai-ml/generative-ai',
       '/docs/api',
       '/vaulthost/vps',
+      '/vaulthost/plans',
+      '/vaulthost/email',
+      '/services/tech',
     ]) {
       expect(paths.has(path)).toBe(true);
     }

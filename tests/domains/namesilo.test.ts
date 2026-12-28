@@ -1,0 +1,65 @@
+import { describe, expect, it, vi } from 'vitest';
+import { NameSiloClient, normalizeDomainName } from '@/lib/domains/namesilo';
+import { assertDomainCheckout, registrarReadiness } from '@/lib/domains/registrarDesk';
+
+function jsonResponse(reply: Record<string, unknown>) {
+  return new Response(JSON.stringify({ reply }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+}
+
+describe('NameSilo client', () => {
+  it('normalizes domains and never puts the API key in the error text', async () => {
+    expect(normalizeDomainName(' HTTPS://WWW.Example.COM/path ')).toBe('example.com');
+    const fetchImpl = vi.fn(async () => jsonResponse({ code: '110', detail: 'Invalid API key secret-key-value' }));
+    const client = new NameSiloClient({ apiKey: 'secret-key-value' }, fetchImpl as unknown as typeof fetch);
+    const balance = await client.getAccountBalance();
+    expect(balance.ok).toBe(false);
+    expect(balance.detail).not.toContain('secret-key-value');
+    const called = String((fetchImpl.mock.calls as unknown as Array<[string]>)[0]?.[0] || '');
+    expect(called).toContain('https://www.namesilo.com/api/getAccountBalance');
+    expect(called).toContain('key=secret-key-value');
+  });
+
+  it('reads available, unavailable, and premium rows from one availability reply', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({
+        code: 300,
+        detail: 'success',
+        available: [{ domain: 'free-name.com', price: '9.99', premium: 0 }],
+        unavailable: { domain: 'taken-name.com' },
+        invalid: { domain: 'bad name.com' },
+      })
+    );
+    const client = new NameSiloClient({ apiKey: 'k', sandbox: true }, fetchImpl as unknown as typeof fetch);
+    const checked = await client.checkAvailability(['free-name.com', 'taken-name.com']);
+    expect(String((fetchImpl.mock.calls as unknown as Array<[string]>)[0]?.[0] || '')).toContain('https://sandbox.namesilo.com/api/checkRegisterAvailability');
+    expect(checked.data).toEqual([
+      { domain: 'free-name.com', available: true, premium: false, invalid: false },
+      { domain: 'taken-name.com', available: false, premium: false, invalid: false },
+    ]);
+  });
+
+  it('treats 301 and 302 as successful registration and turns registrar auto-renew off', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ code: '301', detail: 'success', domain: 'example.com', order_amount: '8.99' }));
+    const client = new NameSiloClient({ apiKey: 'k' }, fetchImpl as unknown as typeof fetch);
+    const registered = await client.registerDomain('example.com', 1);
+    expect(registered.ok).toBe(true);
+    expect(registered.code).toBe('301');
+    const called = String((fetchImpl.mock.calls as unknown as Array<[string]>)[0]?.[0] || '');
+    expect(called).toContain('auto_renew=0');
+    expect(called).toContain('private=1');
+  });
+});
+
+describe('registrar readiness and checkout gate', () => {
+  it('does not call NameSilo live until purchasing is enabled and the key is saved', () => {
+    expect(registrarReadiness({ domains_enabled: true, domains_provider: 'namesilo' }).live).toBe(false);
+    expect(registrarReadiness({ domains_enabled: true, domains_provider: 'namesilo', domains_api_key: 'k' }).live).toBe(true);
+    expect(registrarReadiness({ domains_enabled: true, domains_provider: 'namecheap', namecheap_api_user: 'u', namecheap_api_key: 'k' }).live).toBe(false);
+  });
+
+  it('requires the catalog TLD before payment', async () => {
+    const gate = await assertDomainCheckout({ planId: 'domain-com', domain: 'example.net' });
+    expect(gate.ok).toBe(false);
+    if (!gate.ok) expect(gate.status).toBe(400);
+  });
+});

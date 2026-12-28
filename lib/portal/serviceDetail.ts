@@ -67,9 +67,19 @@ export function serviceConsoleBound(service: ServiceRow): boolean {
   return Boolean(connectionId);
 }
 
+export function isDomainServiceRecord(service: ServiceRow): boolean {
+  if (asText(service.tier).toLowerCase() === 'domain') return true;
+  if (/domain registration$/i.test(asText(service.plan_name))) return true;
+  const planId = asText(service.plan_id);
+  return Boolean(planId && getPlan(planId)?.category === 'domains');
+}
+
 export function credentialState(service: ServiceRow): CredentialState {
   const status = asText(service.status).toLowerCase();
   const setup = asText(service.setup_status).toLowerCase();
+  if (isDomainServiceRecord(service) && (status === 'active' || setup === 'ready' || setup === 'delivered')) {
+    return 'not_applicable';
+  }
   if (status === 'pending_payment' || status === 'pending' || setup === 'awaiting_activation') {
     return 'awaiting_payment';
   }

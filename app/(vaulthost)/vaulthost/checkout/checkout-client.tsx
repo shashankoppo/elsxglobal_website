@@ -777,6 +777,11 @@ export function CheckoutClient() {
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
+                  {math.isFixedAnnualProduct && registryPlan?.category === 'domains' ? (
+                    <p className="text-xs text-muted-foreground mt-1.5">
+                      Use the full name for this TLD. If NameSilo purchasing is live, checkout refuses a taken or premium name before payment.
+                    </p>
+                  ) : null}
                 </div>
                 {!math.isFixedAnnualProduct && needsServerConfig && (
                   <div>

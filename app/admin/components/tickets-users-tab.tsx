@@ -516,6 +516,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                     ],
                     ['Renews', editingService.renewal_date ? new Date(String(editingService.renewal_date)).toLocaleDateString('en-IN') : 'Not set'],
                     ['Created', editingService.created_at ? new Date(String(editingService.created_at)).toLocaleString('en-IN') : ''],
+                    ['Registrar', [editingService.registrar_provider, editingService.registrar_status, editingService.registrar_expires].filter(Boolean).join(' · ') || 'Not registered yet'],
+                    ['Registrar note', String(editingService.registrar_message || '—')],
                   ] as Array<[string, string]>
                 ).map(([label, value]) => (
                   <div key={label}>
@@ -712,6 +714,53 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 </ul>
               )}
             </div>
+
+            {(/domain registration$/i.test(String(editingService.plan_name || '')) || String(editingService.tier || '') === 'domain') && (
+              <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    void (async () => {
+                      setSaving(true);
+                      const res = await adminFetch('register-domain', { serviceId: editingService.id });
+                      const body = await res.json().catch(() => ({}));
+                      setSaving(false);
+                      if (!res.ok) {
+                        showToast('error', (body as { error?: string }).error || 'Domain registration did not complete');
+                        return;
+                      }
+                      showToast('success', (body as { message?: string }).message || 'Domain registered');
+                      void fetchServices();
+                    })();
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-muted text-[12px] font-medium"
+                >
+                  Register at NameSilo
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    void (async () => {
+                      setSaving(true);
+                      const res = await adminFetch('sync-domain', { serviceId: editingService.id });
+                      const body = await res.json().catch(() => ({}));
+                      setSaving(false);
+                      if (!res.ok) {
+                        showToast('error', (body as { error?: string }).error || 'NameSilo sync did not complete');
+                        return;
+                      }
+                      showToast('success', (body as { message?: string }).message || 'Synced from NameSilo');
+                      void fetchServices();
+                    })();
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-muted text-[12px] font-medium"
+                >
+                  Sync from NameSilo
+                </button>
+              </div>
+            )}
 
             <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
               <button

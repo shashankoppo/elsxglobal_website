@@ -403,13 +403,20 @@ export async function fulfillOrder(
           .maybeSingle();
         settleInvoiceId = openInv?.id ? String(openInv.id) : null;
       }
-      return extendPaidRenewal(supabaseAdmin, {
+      const renewed = await extendPaidRenewal(supabaseAdmin, {
         order,
         serviceId: renewalServiceId,
         paymentMethod,
         transactionId,
         settleInvoiceId,
       });
+      if (renewed.success) {
+        const { renewPaidDomain } = await import('@/lib/domains/registrarDesk');
+        await renewPaidDomain(supabaseAdmin, renewalServiceId).catch((err) => {
+          console.warn('[fulfillOrder] domain renewal warn:', err instanceof Error ? err.message : err);
+        });
+      }
+      return renewed;
     }
 
     // 2. Parse Notes for configuration
@@ -538,6 +545,7 @@ export async function fulfillOrder(
         order_id: orderId,
         org_id: tenantOrgId || null,
         reseller_id: (order.reseller_id as string | null) || null,
+        plan_id: order.plan_id || null,
         plan_name: order.plan_name,
         tier: order.plan_tier || 'cloud',
         billing_cycle: order.billing_cycle,
@@ -653,7 +661,20 @@ export async function fulfillOrder(
     // 6. Trigger automated provisioning only when infra is available
     const { isHelperApp } = await import('@/lib/deploy/proxmox-helper');
     const helperSelected = isHelperApp(String(config.one_click_app || ''));
-    if (serviceId && (!manualOnly || helperSelected)) {
+    const { getPlan } = await import('@/lib/platform/plan-registry');
+    const domainOrder = getPlan(String(order.plan_id || ''))?.category === 'domains' || String(order.plan_tier || '') === 'domain';
+    let domainRegistered = false;
+    if (serviceId && domainOrder) {
+      const { registerPaidDomain } = await import('@/lib/domains/registrarDesk');
+      const registered = await registerPaidDomain(supabaseAdmin, serviceId).catch((err) => ({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Domain registration failed',
+      }));
+      domainRegistered = registered.ok;
+      if (!registered.ok) {
+        console.warn(`[fulfillOrder] domain registration pending for ${serviceId}: ${registered.message}`);
+      }
+    } else if (serviceId && (!manualOnly || helperSelected)) {
       ProvisioningEngine.provisionService(serviceId).catch((err) => {
         console.error(`Background provisioning failed for service ${serviceId}:`, err);
         // Keep order paid; flip service to manual awaiting credentials so launch is not blocked
@@ -696,7 +717,7 @@ export async function fulfillOrder(
         planName: order.plan_name,
         email: String(userEmail),
       });
-      if (manualOnly) {
+      if (manualOnly && !domainRegistered) {
         await recordMail('awaiting_credentials', {
           to: String(userEmail),
           orderId,

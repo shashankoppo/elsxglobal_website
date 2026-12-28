@@ -6951,6 +6951,11 @@ export async function POST(request: Request) {
       const existing = await resilientSingleSetting(supabaseAdmin, 'provisioning_settings');
       const { mergeProvisioningSettingsForSave } = await import('@/lib/admin/provisioningSettings');
       const row = mergeProvisioningSettingsForSave(existing, payload.settings);
+      const { registrarReadiness } = await import('@/lib/domains/registrarDesk');
+      const registrar = registrarReadiness(row);
+      if (registrar.enabled && !registrar.configured) {
+        return NextResponse.json({ ok: false, error: registrar.message }, { status: 400 });
+      }
       if (typeof row.litellm_master_key === 'string' && row.litellm_master_key) {
         const { normalizeLiteLLMMasterKey, looksLikeUnsubstitutedTemplate } = await import(
           '@/lib/ai/litellmConfig'
@@ -7811,6 +7816,26 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === 'register-domain') {
+      const serviceId = String(payload.serviceId || payload.service_id || '').trim();
+      if (!serviceId) return NextResponse.json({ error: 'serviceId is required' }, { status: 400 });
+      const { registerPaidDomain } = await import('@/lib/domains/registrarDesk');
+      const result = await registerPaidDomain(supabaseAdmin, serviceId);
+      await logActivity('register-domain', `register-domain ${serviceId}: ${result.message}`, { serviceId, ok: result.ok });
+      if (!result.ok) return NextResponse.json({ error: result.message }, { status: 409 });
+      return NextResponse.json({ ok: true, message: result.message });
+    }
+
+    if (action === 'sync-domain') {
+      const serviceId = String(payload.serviceId || payload.service_id || '').trim();
+      if (!serviceId) return NextResponse.json({ error: 'serviceId is required' }, { status: 400 });
+      const { syncDomainService } = await import('@/lib/domains/registrarDesk');
+      const result = await syncDomainService(supabaseAdmin, serviceId);
+      await logActivity('sync-domain', `sync-domain ${serviceId}: ${result.message}`, { serviceId, ok: result.ok });
+      if (!result.ok) return NextResponse.json({ error: result.message }, { status: 409 });
+      return NextResponse.json({ ok: true, message: result.message });
+    }
+
     if (action === 'test-backend-service') {
       const { backend } = payload;
       const { data: settings } = await supabaseAdmin
@@ -7819,6 +7844,11 @@ export async function POST(request: Request) {
         .eq('id', 1)
         .maybeSingle();
       const cfg = settings || {};
+      const backendKeyEarly = String(backend || '').toLowerCase();
+      if (backendKeyEarly === 'namesilo' || backendKeyEarly === 'namecheap' || backendKeyEarly === 'resellerclub' || backendKeyEarly === 'registrar') {
+        const { probeRegistrar } = await import('@/lib/domains/registrarDesk');
+        return NextResponse.json(await probeRegistrar(cfg as Record<string, unknown>, backendKeyEarly));
+      }
 
       const targets: Record<
         string,
@@ -8297,6 +8327,7 @@ export async function POST(request: Request) {
           k3s: Boolean(cfg.k3s_api_url || process.env.K3S_API_URL),
           workerd: Boolean(cfg.workerd_api_url || process.env.WORKERD_API_URL),
           namecheap: Boolean(cfg.namecheap_api_user),
+          namesilo: Boolean(cfg.domains_enabled && cfg.domains_api_key && (cfg.domains_provider || 'namesilo') === 'namesilo'),
           odoo: Boolean(cfg.odoo_url),
           smtp: smtpReady,
           guacamole: guacamoleConfigured(),

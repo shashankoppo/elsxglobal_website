@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { checkoutSchema } from '@/lib/billing/checkoutSchema';
+import { normalizeDomainName } from '@/lib/domains/namesilo';
 import {
   calculateCheckoutTotals,
   calculateCustomComputeMonthly,
@@ -315,6 +316,13 @@ export async function POST(req: Request) {
       }
 
       const registryPlan = getPlan(planId);
+      if (registryPlan?.category === 'domains') {
+        const { assertDomainCheckout } = await import('@/lib/domains/registrarDesk');
+        const domainGate = await assertDomainCheckout({ planId, domain: domain || '', admin: supabaseDb });
+        if (!domainGate.ok) {
+          return NextResponse.json({ error: domainGate.error }, { status: domainGate.status });
+        }
+      }
       if (registryPlan) {
         dbPlanExists = Boolean(planData);
         baseMonthly = registryPlan.price_monthly_paise / 100;
@@ -523,7 +531,7 @@ export async function POST(req: Request) {
       charge_amount_minor: chargeQuote.chargeAmountMinor,
       buyer_gstin: String(buyer_gstin || '').trim() || null,
       place_of_supply: billingCountryNorm === 'IN' ? 'IN' : billingCountryNorm,
-      domain: domain || null,
+      domain: domain ? normalizeDomainName(domain) || null : null,
       os_selection: os || 'ubuntu-22.04',
       panel_selection: panel || 'none',
       server_location: deployLocation || 'pune',

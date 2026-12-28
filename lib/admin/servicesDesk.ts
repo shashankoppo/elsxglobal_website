@@ -18,7 +18,7 @@ const SECRET_KEYS =
 
 /** Explicit staff columns. Credential fields stay out of list and search payloads. */
 export const SERVICES_STAFF_SELECT =
-  'id, user_id, org_id, reseller_id, order_id, plan_id, plan_name, hostname, domain, status, setup_status, provisioning_mode, adapter, location, ip_address, ipv6_address, os_template, billing_cycle, tier, web_console_url, control_panel_url, ssh_port, external_id, node_id, created_at, updated_at, next_renewal_at, renewal_date';
+  'id, user_id, org_id, reseller_id, order_id, plan_id, plan_name, hostname, domain, status, setup_status, provisioning_mode, adapter, location, ip_address, ipv6_address, os_template, billing_cycle, tier, web_console_url, control_panel_url, ssh_port, external_id, node_id, specs_json, created_at, updated_at, next_renewal_at, renewal_date';
 
 /** On-demand reveal columns. Used only by the dedicated staff reveal action. */
 export const SERVICES_REVEAL_SELECT =
@@ -36,9 +36,15 @@ export function credentialFlags(row: Record<string, unknown>) {
   const state = credentialState(row);
   const pending = state === 'awaiting_credentials' || state === 'awaiting_payment';
   const delivered = state === 'delivered';
+  const domainRecord = /domain registration$/i.test(String(row.plan_name || '')) || String(row.tier || '') === 'domain';
+  const credentialLabel = domainRecord && state === 'awaiting_credentials'
+    ? 'Waiting for registrar or staff to complete registration'
+    : domainRecord && state === 'not_applicable'
+      ? 'Domain record; no server login'
+      : credentialStateLabel(state);
   return {
     credential_state: state,
-    credential_label: credentialStateLabel(state),
+    credential_label: credentialLabel,
     credential_pending: pending,
     credential_delivered: delivered,
   };
@@ -49,9 +55,16 @@ export function mapStaffServiceListRow(
   extras: Record<string, unknown> = {},
 ): Record<string, unknown> {
   const safe = stripServicesSecrets(row);
+  const specs = row.specs_json && typeof row.specs_json === 'object' ? (row.specs_json as Record<string, unknown>) : null;
+  const registrar = specs?.registrar && typeof specs.registrar === 'object' ? (specs.registrar as Record<string, unknown>) : null;
   return {
     ...safe,
     ...credentialFlags(row),
+    registrar_status: registrar ? String(registrar.status || '') : '',
+    registrar_provider: registrar ? String(registrar.provider || '') : '',
+    registrar_expires: registrar ? String(registrar.expires || '') : '',
+    registrar_message: registrar ? String(registrar.message || '') : '',
+    registrar_nameservers: registrar && Array.isArray(registrar.nameservers) ? registrar.nameservers : [],
     ...extras,
   };
 }

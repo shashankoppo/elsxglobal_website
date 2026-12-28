@@ -34,6 +34,7 @@ type ServiceDetail = {
     setupStatus: string | null;
     provisioningMode: string;
     adapter: string | null;
+    tier: string | null;
     billingCycle: string;
     createdLabel: string;
     renewsLabel: string;
@@ -54,6 +55,13 @@ type ServiceDetail = {
     notes: string | null;
     deliveredByStaff: boolean;
   };
+  registrar: {
+    provider: string | null;
+    status: string | null;
+    expires: string | null;
+    message: string | null;
+    nameservers: string[];
+  } | null;
   console: { url: string | null; mode: string; reason: string | null; bound: boolean };
   capabilities: {
     powerLive: boolean;
@@ -351,7 +359,7 @@ export default function ServiceDetailPage() {
         }
         metrics={[
           { label: 'Status', value: svc.status },
-          { label: 'Credentials', value: detail.credentials.deliveredByStaff ? 'Delivered' : 'Pending' },
+          { label: 'Credentials', value: detail.credentials.state === 'not_applicable' ? 'Not a server login' : detail.credentials.deliveredByStaff ? 'Delivered' : 'Pending' },
           { label: 'Billing', value: svc.billingCycle },
         ]}
       />
@@ -380,6 +388,20 @@ export default function ServiceDetailPage() {
           <Info label="Plan size" value={`${svc.allocation.vcpu} · ${svc.allocation.ram} · ${svc.allocation.disk}`} />
         </dl>
       </section>
+
+      {(svc.tier === 'domain' || /domain registration$/i.test(svc.planName)) && (
+        <section className="v4-panel rounded-2xl p-6 space-y-4">
+          <h2 className="text-sm font-semibold text-text-primary-v4">Registrar</h2>
+          <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+            <Info label="Domain" value={svc.domain || svc.hostname || 'Not recorded'} />
+            <Info label="Registrar status" value={detail.registrar?.status || 'Waiting for registration'} />
+            <Info label="Provider" value={detail.registrar?.provider || 'Not recorded'} />
+            <Info label="Registry expiry" value={detail.registrar?.expires || 'Not recorded'} />
+            <Info label="Nameservers" value={detail.registrar?.nameservers?.length ? detail.registrar.nameservers.join(', ') : 'Not recorded'} />
+          </dl>
+          <p className="text-sm text-text-secondary-v4">{detail.registrar?.message || 'Registration stays pending until NameSilo or staff confirm the name.'}</p>
+        </section>
+      )}
 
       <section className="v4-panel rounded-2xl p-6 space-y-4">
         <h2 className="text-sm font-semibold text-text-primary-v4">Credentials delivery</h2>

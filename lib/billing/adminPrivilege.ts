@@ -356,6 +356,8 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'update-transaction': 'admin.orders.write',
   'create-manual-service': 'admin.provision',
   'trigger-provision': 'admin.provision',
+  'register-domain': 'admin.provision',
+  'sync-domain': 'admin.provision',
   'admin-service-power': 'admin.services.write',
   'test-backend-service': 'admin.diagnostics',
   'sync-litellm-models': 'admin.diagnostics',

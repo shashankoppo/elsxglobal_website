@@ -16,27 +16,20 @@ export class NameSiloAdapter implements DomainRegistrarAdapter {
     this.config = config;
   }
 
-  async registerDomain(domain: string, contactData: Record<string, any>) {
-    console.log(`[NameSilo] Registering domain ${domain}`);
-    if (!this.config.domains_api_key) {
-      throw new Error('NameSilo API key is not configured');
-    }
-    
-    const url = `https://www.namesilo.com/api/registerDomain?version=1&type=xml&key=${this.config.domains_api_key}&domain=${domain}&years=1&private=1&auto_renew=1`;
-    const res = await fetch(url);
-    const text = await res.text();
-    
-    if (text.includes('<code>300</code>')) {
-      return { success: true, data: { status: 'active', domain } };
-    } else {
-      const errorMatch = text.match(/<detail>(.*?)<\/detail>/);
-      throw new Error(`NameSilo Error: ${errorMatch?.[1] || 'Registration failed'}`);
-    }
+  async registerDomain(domain: string, _contactData: Record<string, any>) {
+    const { nameSiloFromSettings } = await import('@/lib/domains/namesilo');
+    const client = nameSiloFromSettings(this.config);
+    const result = await client.registerDomain(domain, 1);
+    if (!result.ok) return { success: false, error: result.detail || 'Registration failed' };
+    return { success: true, data: { status: 'active', domain, code: result.code } };
   }
 
   async renewDomain(domain: string, years: number) {
-    console.log(`[NameSilo] Renewing domain ${domain} for ${years} years`);
-    return { success: true };
+    const { nameSiloFromSettings } = await import('@/lib/domains/namesilo');
+    const client = nameSiloFromSettings(this.config);
+    const result = await client.renewDomain(domain, years);
+    if (!result.ok) return { success: false, error: result.detail || 'Renewal failed' };
+    return { success: true, data: { domain, years } };
   }
 }
 

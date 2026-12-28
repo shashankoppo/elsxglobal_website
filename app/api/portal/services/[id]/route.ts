@@ -7,6 +7,7 @@ import {
   credentialState,
   credentialStateLabel,
   formatIstDate,
+  isDomainServiceRecord,
   isUuid,
   planAllocation,
   serviceCapabilities,
@@ -150,6 +151,7 @@ async function assembleServiceDetail(
       setupStatus: asText(service.setup_status) || null,
       provisioningMode: asText(service.provisioning_mode) || 'manual',
       adapter: asText(service.adapter) || null,
+      tier: asText(service.tier) || null,
       billingCycle: billingCycleLabel(billingCycle),
       createdAt: service.created_at || null,
       createdLabel: formatIstDate(service.created_at),
@@ -170,12 +172,33 @@ async function assembleServiceDetail(
     },
     credentials: {
       state: credentials,
-      label: credentialStateLabel(credentials),
+      label:
+        isDomainServiceRecord(service) && credentials === 'not_applicable'
+          ? 'Domain record; no server login'
+          : isDomainServiceRecord(service) && credentials === 'awaiting_credentials'
+            ? 'Waiting for registrar or staff to complete registration'
+            : credentialStateLabel(credentials),
       login: showSecrets ? access.login || asText(service.username) || null : null,
       password: showSecrets ? access.password || null : null,
       notes: showSecrets ? access.remainder || null : null,
       deliveredByStaff: credentials === 'delivered',
     },
+    registrar: (() => {
+      const specs = service.specs_json && typeof service.specs_json === 'object'
+        ? (service.specs_json as Record<string, unknown>)
+        : null;
+      const row = specs?.registrar && typeof specs.registrar === 'object'
+        ? (specs.registrar as Record<string, unknown>)
+        : null;
+      if (!row) return null;
+      return {
+        provider: asText(row.provider) || null,
+        status: asText(row.status) || null,
+        expires: asText(row.expires) || null,
+        message: asText(row.message) || null,
+        nameservers: Array.isArray(row.nameservers) ? row.nameservers.map((item) => asText(item)).filter(Boolean) : [],
+      };
+    })(),
     console: {
       url: launch.url,
       mode: launch.mode,

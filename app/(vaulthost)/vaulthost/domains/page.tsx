@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { DomainSearch } from './domain-search';
 import { PageHeroV4 } from '@/components/ui/page-hero-v4';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
@@ -50,7 +51,7 @@ const ORDER_STATUSES = [
   {
     label: 'Staff or registrar adapter',
     detail:
-      'Fulfillment uses the configured registrar adapter when domain purchasing is enabled, otherwise staff complete the registration. Availability is confirmed then, not by a public search box.',
+                  'Fulfillment registers the name at NameSilo when domain purchasing is enabled and the API key is saved. Otherwise staff complete the registration. A public check runs only while that registrar answers.',
   },
   {
     label: 'Active only after delivery',
@@ -93,7 +94,7 @@ export default function VaultDomainsPage() {
             <span className="text-signal">DNS lives on a separate desk.</span>
           </>
         }
-        description="Buy a one-year domain registration SKU in INR. Tax follows the buyer billing country. This page does not run a live registrar search. Zones and records are created later on the signed-in DNS desk. Public resolution depends on registrar nameserver delegation. This is not a global anycast DNS network, and it is not a BGP DNS-01 certificate plane."
+        description="Buy a one-year domain registration SKU in INR. Tax follows the buyer billing country. Availability is checked against NameSilo only when that registrar is enabled and the API key answers. Zones and records are created later on the signed-in DNS desk. Public resolution depends on registrar nameserver delegation. This is not a global anycast DNS network, and it is not a BGP DNS-01 certificate plane."
       />
 
       <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
@@ -121,6 +122,12 @@ export default function VaultDomainsPage() {
         </div>
       </div>
 
+      <div className="py-10">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+          <DomainSearch />
+        </div>
+      </div>
+
       <div className="py-12 sm:py-16 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal>
@@ -144,7 +151,7 @@ export default function VaultDomainsPage() {
                 <p className="text-text-secondary-v4">
                   Each TLD is a plan-registry SKU billed annually. Checkout asks for the domain
                   name. Payment is Razorpay. PCI-DSS compliant payment processing is via Razorpay.
-                  Enter the full name at checkout. This landing does not mark names available or taken.
+                  Enter the full name at checkout. The availability check marks a name available or taken only when NameSilo answers.
                 </p>
               </PanelCard>
             </ScrollReveal>
@@ -340,7 +347,7 @@ export default function VaultDomainsPage() {
               <PanelCard className="v4-panel p-6">
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this product</h3>
                 <ul className="space-y-3 text-sm text-text-secondary-v4">
-                  <li>No live availability search, unpublished TLD catalog size, or fake taken/available results.</li>
+                  <li>No fake taken or available results. A live check runs only when the NameSilo API answers.</li>
                   <li>No bundled free SSL, auto-renew guarantee, registry lock, or bulk console for thousands of names.</li>
                   <li>No anycast, BGP DNS, millisecond propagation, or world-fastest DNS claim.</li>
                   <li>No BGP Anycast DNS-01 certificate issuance on this domains plane.</li>

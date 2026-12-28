@@ -743,11 +743,19 @@ ansible-playbook -i inventory.yml deploy-services.yml
             <Globe className="h-4 w-4 text-muted-foreground" />
             <div>
               <h3 className="font-medium text-[13px]">Domain Registrar Integration</h3>
-              <p className="text-[11px] text-muted-foreground">{settings.domains_enabled ? 'Active for Domain Purchasing' : 'Disabled'}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {!settings.domains_enabled
+                  ? 'Disabled — staff complete registration'
+                  : (settings.domains_provider || 'namesilo') === 'namesilo'
+                    ? settings.domains_api_key_configured
+                      ? `NameSilo key saved${settings.namesilo_sandbox ? ' · sandbox' : ' · live'}`
+                      : 'NameSilo selected — API key not saved'
+                    : `${settings.domains_provider} selected — automatic registration uses NameSilo`}
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-3">
-            {renderTestButton('namecheap')}
+            {renderTestButton(settings.domains_provider || 'namesilo')}
             <ToggleSwitch checked={settings.domains_enabled} onChange={(v: boolean) => setSettings({ ...settings, domains_enabled: v })} />
           </div>
         </div>
@@ -762,21 +770,57 @@ ansible-playbook -i inventory.yml deploy-services.yml
                 <option value="namecheap">Namecheap</option>
               </select>
             </div>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[13px] font-medium mb-1 block text-muted-foreground">Reseller Username / ID</label>
-                <input type="text" value={settings.domains_username || ''} onChange={(e) => setSettings({ ...settings, domains_username: e.target.value })} placeholder="user123" className="input-base text-[13px] py-1.5" />
-              </div>
-              <div>
-                <label className="text-[13px] font-medium mb-1 block text-muted-foreground">API Key</label>
-                <div className="relative">
-                  <input type={showSecret['domain'] ? 'text' : 'password'} value={settings.domains_api_key || ''} onChange={(e) => setSettings({ ...settings, domains_api_key: e.target.value })} placeholder="xxxxxxxxxxxxxxxx" className="input-base text-[13px] py-1.5 pr-10" />
-                  <button onClick={() => toggleSecret('domain')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">{showSecret['domain'] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</button>
+            {(settings.domains_provider || 'namesilo') === 'namesilo' && (
+              <div className="space-y-3">
+                <p className="text-[11px] text-muted-foreground">
+                  NameSilo uses the API key only. Create it in API Manager, allow this server IP, and keep account funds for registrations. Registrations use the default contact profile on the NameSilo account. Registrar auto-renew stays off; customer renewals are billed here first.
+                </p>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="text-[12px] font-semibold text-foreground">Sandbox</h4>
+                    <p className="text-[11px] text-muted-foreground">Sandbox needs a separate NameSilo sandbox key. A live key fails on sandbox.</p>
+                  </div>
+                  <ToggleSwitch
+                    checked={Boolean(settings.namesilo_sandbox)}
+                    onChange={(v: boolean) => setSettings({ ...settings, namesilo_sandbox: v })}
+                  />
+                </div>
+                <div>
+                  <label className="text-[13px] font-medium mb-1 block text-muted-foreground">NameSilo API Key</label>
+                  <div className="relative">
+                    <input
+                      type={showSecret['domain'] ? 'text' : 'password'}
+                      value={settings.domains_api_key || ''}
+                      onChange={(e) => setSettings({ ...settings, domains_api_key: e.target.value })}
+                      placeholder={settings.domains_api_key_configured ? 'Saved — leave blank to keep' : 'Paste the NameSilo API key'}
+                      className="input-base text-[13px] py-1.5 pr-10"
+                    />
+                    <button onClick={() => toggleSecret('domain')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">{showSecret['domain'] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</button>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {settings.domains_api_key_configured ? 'API key is saved.' : 'API key is not saved.'}
+                  </p>
                 </div>
               </div>
-            </div>
+            )}
+            {(settings.domains_provider || 'namesilo') === 'resellerclub' && (
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[13px] font-medium mb-1 block text-muted-foreground">Reseller Username / ID</label>
+                  <input type="text" value={settings.domains_username || ''} onChange={(e) => setSettings({ ...settings, domains_username: e.target.value })} placeholder="Reseller id" className="input-base text-[13px] py-1.5" />
+                </div>
+                <div>
+                  <label className="text-[13px] font-medium mb-1 block text-muted-foreground">API Key</label>
+                  <div className="relative">
+                    <input type={showSecret['domain'] ? 'text' : 'password'} value={settings.domains_api_key || ''} onChange={(e) => setSettings({ ...settings, domains_api_key: e.target.value })} placeholder={settings.domains_api_key_configured ? 'Saved — leave blank to keep' : 'API key'} className="input-base text-[13px] py-1.5 pr-10" />
+                    <button onClick={() => toggleSecret('domain')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">{showSecret['domain'] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</button>
+                  </div>
+                </div>
+                <p className="sm:col-span-2 text-[11px] text-muted-foreground">ResellerClub credentials can be stored. Automatic registration on this desk runs through NameSilo.</p>
+              </div>
+            )}
 
-            {/* Namecheap Specific Configuration */}
+            {(settings.domains_provider || 'namesilo') === 'namecheap' && (
             <div className="mt-4 pt-3 border-t border-border/50 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
@@ -830,7 +874,9 @@ ansible-playbook -i inventory.yml deploy-services.yml
                   </button>
                 </div>
               </div>
+              <p className="text-[11px] text-muted-foreground">Namecheap credentials can be stored. Automatic registration on this desk runs through NameSilo.</p>
             </div>
+            )}
           </div>
         )}
       </div>

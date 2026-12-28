@@ -10,6 +10,7 @@ import {
   summarizeInvoices,
 } from '@/lib/admin/invoiceDesk';
 import { RefreshCw } from 'lucide-react';
+import { CreatedAtEditor } from '@/components/admin/CreatedAtEditor';
 
 type Invoice = Record<string, unknown>;
 
@@ -67,6 +68,8 @@ export function InvoicesDesk({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [open, setOpen] = useState<Invoice | null>(null);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
+  const [createdAtDraft, setCreatedAtDraft] = useState('');
+  const [createdAtSaving, setCreatedAtSaving] = useState(false);
 
   const loadInvoices = async (nextQuery = query) => {
     setLoading(true);
@@ -163,7 +166,10 @@ export function InvoicesDesk({
     if (res.ok) {
       const payload = json as { invoice?: Invoice; order?: Invoice; creditNotes?: Invoice[] };
       setDetail(payload);
-      if (payload.invoice) setOpen(payload.invoice);
+      if (payload.invoice) {
+        setOpen(payload.invoice);
+        setCreatedAtDraft(String(payload.invoice.created_at || ''));
+      }
     } else {
       showToast('error', (json as { error?: string }).error || 'Could not open invoice');
     }
@@ -181,6 +187,24 @@ export function InvoicesDesk({
     showToast('success', (json as { message?: string }).message || 'GST recorded on this invoice');
     await loadInvoices();
     if (open?.id === invoiceId) void openInvoice({ ...open, id: invoiceId });
+  };
+
+  const collectInvoice = async (invoiceId: string) => {
+    if (!window.confirm('Collect this invoice from the wallet, or issue a Razorpay payment link if the wallet cannot cover it?')) return;
+    setBusyId(invoiceId);
+    const res = await adminFetch('collect-invoice', { invoiceId });
+    const json = await res.json().catch(() => ({}));
+    setBusyId(null);
+    if (!res.ok) {
+      showToast('error', (json as { error?: string }).error || 'Invoice collection failed');
+      return;
+    }
+    const payload = json as { message?: string; shortUrl?: string | null };
+    showToast('success', payload.message || 'Collection attempted');
+    if (payload.shortUrl) {
+      window.open(payload.shortUrl, '_blank', 'noopener,noreferrer');
+    }
+    await loadInvoices();
   };
 
   const sendCopy = async (invoiceId: string) => {
@@ -357,9 +381,14 @@ export function InvoicesDesk({
                         <div className="inline-flex gap-1">
                           <button type="button" className="px-2 py-1 rounded bg-muted text-[10px]" onClick={() => void openInvoice(inv)}>Open</button>
                           {['unpaid', 'draft', 'overdue', 'pending'].includes(status) && (
-                            <button type="button" disabled={busyId === inv.id} className="px-2 py-1 rounded bg-green-500/10 text-green-500 text-[10px]" onClick={() => void setInvoiceStatus(String(inv.id), 'paid')}>
-                              Mark paid
-                            </button>
+                            <>
+                              <button type="button" disabled={busyId === inv.id} className="px-2 py-1 rounded bg-signal/20 text-signal text-[10px]" onClick={() => void collectInvoice(String(inv.id))}>
+                                Collect
+                              </button>
+                              <button type="button" disabled={busyId === inv.id} className="px-2 py-1 rounded bg-green-500/10 text-green-500 text-[10px]" onClick={() => void setInvoiceStatus(String(inv.id), 'paid')}>
+                                Mark paid
+                              </button>
+                            </>
                           )}
                           {status !== 'void' && status !== 'paid' && status !== 'refunded' && (
                             <button type="button" disabled={busyId === inv.id} className="px-2 py-1 rounded bg-muted text-[10px]" onClick={() => void setInvoiceStatus(String(inv.id), 'void')}>
@@ -399,7 +428,33 @@ export function InvoicesDesk({
               <div><dt className="text-muted-foreground">Status</dt><dd className="uppercase">{String(open.status)}</dd></div>
               <div><dt className="text-muted-foreground">Payment</dt><dd>{String(open.payment_status || order?.payment_status || '—')}</dd></div>
               <div><dt className="text-muted-foreground">Country</dt><dd>{String(open.billing_country || '—')}</dd></div>
+              <div><dt className="text-muted-foreground">Created</dt><dd>{open.created_at ? new Date(String(open.created_at)).toLocaleString('en-IN') : '—'}</dd></div>
+              <div><dt className="text-muted-foreground">Wallet applied</dt><dd>{open.wallet_applied_paise ? `₹${(Number(open.wallet_applied_paise) / 100).toLocaleString('en-IN')}` : '—'}</dd></div>
             </dl>
+            <CreatedAtEditor
+              value={createdAtDraft || open.created_at}
+              onChange={setCreatedAtDraft}
+              saving={createdAtSaving}
+              onSave={() => {
+                void (async () => {
+                  setCreatedAtSaving(true);
+                  const res = await adminFetch('update-record-created-at', {
+                    entity: 'invoice',
+                    id: open.id,
+                    createdAt: createdAtDraft || open.created_at,
+                  });
+                  const json = await res.json().catch(() => ({}));
+                  setCreatedAtSaving(false);
+                  if (!res.ok) {
+                    showToast('error', (json as { error?: string }).error || 'Created date could not be saved');
+                    return;
+                  }
+                  showToast('success', 'Invoice created date saved. Activity log time is unchanged.');
+                  await loadInvoices();
+                  void openInvoice({ ...open, created_at: (json as { created_at?: string }).created_at || createdAtDraft });
+                })();
+              }}
+            />
             {open.invoice_note ? (
               <p className="text-[12px] text-muted-foreground">{String(open.invoice_note)}</p>
             ) : null}
@@ -420,7 +475,10 @@ export function InvoicesDesk({
                 </button>
               ) : null}
               {['unpaid', 'draft', 'overdue', 'pending'].includes(String(open.status || '').toLowerCase()) ? (
-                <button type="button" className="rounded bg-green-500/10 text-green-500 px-3 py-1.5 text-[12px]" disabled={busyId === open.id} onClick={() => void setInvoiceStatus(String(open.id), 'paid')}>Mark paid</button>
+                <>
+                  <button type="button" className="rounded bg-signal/20 text-signal px-3 py-1.5 text-[12px]" disabled={busyId === open.id} onClick={() => void collectInvoice(String(open.id))}>Collect</button>
+                  <button type="button" className="rounded bg-green-500/10 text-green-500 px-3 py-1.5 text-[12px]" disabled={busyId === open.id} onClick={() => void setInvoiceStatus(String(open.id), 'paid')}>Mark paid</button>
+                </>
               ) : null}
               {['unpaid', 'draft', 'pending'].includes(String(open.status || '').toLowerCase()) ? (
                 <button type="button" className="rounded border border-border px-3 py-1.5 text-[12px]" onClick={() => void setInvoiceStatus(String(open.id), 'overdue')}>Mark overdue</button>

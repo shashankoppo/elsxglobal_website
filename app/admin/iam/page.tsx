@@ -84,10 +84,11 @@ export default function AdminIamPage() {
   const [form, setForm] = useState({ user_id: '', entity_type: 'customer', entity_id: '', role: 'viewer' });
   const [pam, setPam] = useState({ user_id: '', pam_action: 'refund-order', reason: '' });
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
 
-  async function load() {
+  async function load(q = query) {
     setLoading(true);
-    const res = await adminFetch('iam-list');
+    const res = await adminFetch('iam-list', { q });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       setMsg((json as { error?: string }).error || 'Load failed');
@@ -126,6 +127,21 @@ export default function AdminIamPage() {
         </p>
       </div>
       {msg && <p className="text-sm">{msg}</p>}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void load(query);
+        }}
+      >
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search user, entity, role, or grant"
+          className="w-full max-w-md rounded border border-border bg-background px-3 py-2 text-sm"
+        />
+        <button type="submit" className="rounded border border-border px-3 py-2 text-sm">Search</button>
+      </form>
       {loading ? <p className="text-sm text-muted-foreground">Loading identity records…</p> : null}
       {!loading && bindings.length === 0 ? <p className="text-sm text-muted-foreground">No entity bindings yet.</p> : null}
       <OrgPanel onDone={(m) => { setMsg(m); load(); }} />

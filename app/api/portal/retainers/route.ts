@@ -19,6 +19,17 @@ export async function GET() {
     const { listAccessibleOwnerIds } = await import('@/lib/portal/serviceAccess');
     const ownerIds = await listAccessibleOwnerIds(supabase, auth.user.id);
     const ledgers = await listUserRetainerLedgers(supabase, auth.user.id, ownerIds);
+    const ledgerIds = ledgers.map((l) => String(l.id)).filter(Boolean);
+    let entries: Array<Record<string, unknown>> = [];
+    if (ledgerIds.length) {
+      const listed = await supabase
+        .from('retainer_hour_entries')
+        .select('id, ledger_id, hours, note, created_at')
+        .in('ledger_id', ledgerIds)
+        .order('created_at', { ascending: false })
+        .limit(80);
+      if (!listed.error) entries = (listed.data || []) as Array<Record<string, unknown>>;
+    }
     return NextResponse.json({
       data: ledgers.map((l) => ({
         id: l.id,
@@ -30,6 +41,7 @@ export async function GET() {
         status: l.status,
         service_id: l.service_id,
         remaining: Math.max(0, Number(l.hours_included) - Number(l.hours_used)),
+        entries: entries.filter((row) => String(row.ledger_id) === String(l.id)),
       })),
       error: null,
     });

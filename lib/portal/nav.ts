@@ -45,6 +45,7 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal/cloud/pages', label: 'VaultPages', group: 'cloud', appId: 'cloud' },
   { href: '/portal/billing', label: 'Billing', group: 'billing', appId: 'commerce' },
   { href: '/portal/invoice', label: 'Invoices', group: 'billing', appId: 'commerce' },
+  { href: '/portal/quotes', label: 'Quotes', group: 'billing', appId: 'commerce' },
   { href: '/portal/usage', label: 'Usage & cost', group: 'billing', appId: 'usage' },
   { href: '/portal/credit-notes', label: 'Credit notes', group: 'billing', appId: 'commerce' },
   { href: '/portal/retainers', label: 'Retainer hours', group: 'billing', appId: 'commerce' },

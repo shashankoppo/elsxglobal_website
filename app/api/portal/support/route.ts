@@ -11,12 +11,23 @@ export async function GET() {
   if (!auth.ok) return auth.response
 
   const ownerIds = await listAccessibleOwnerIds(auth.supabase, auth.userId)
-  const { data, error } = await auth.supabase
+  let { data, error } = await auth.supabase
     .from('support_tickets')
     .select(CUSTOMER_TICKET_SELECT)
     .in('user_id', ownerIds)
     .order('created_at', { ascending: false })
     .limit(200)
+
+  if (error && /service_id/i.test(String(error.message || ''))) {
+    const retry = await auth.supabase
+      .from('support_tickets')
+      .select('id, user_id, user_email, title, subject, message, description, status, priority, category, created_at, updated_at, first_response_at, resolved_at, csat_score, csat_comment')
+      .in('user_id', ownerIds)
+      .order('created_at', { ascending: false })
+      .limit(200)
+    data = (retry.data || []) as typeof data
+    error = retry.error
+  }
 
   if (error) {
     return err('TICKET_LIST_FAILED', 'Support tickets could not be loaded', { status: 500 })
@@ -52,6 +63,23 @@ export async function POST(request: Request) {
       return err('FORBIDDEN', 'Operator seat required to open a ticket on this account', { status: 403 })
     }
 
+    const serviceId = String(body.service_id || body.serviceId || '').trim()
+    if (serviceId) {
+      const { resolveCustomerServiceAccess } = await import('@/lib/portal/serviceAccess')
+      const { data: service } = await auth.supabase
+        .from('hosting_services')
+        .select('id, user_id')
+        .eq('id', serviceId)
+        .maybeSingle()
+      if (!service) {
+        return err('NOT_FOUND', 'That service is not on this account', { status: 404 })
+      }
+      const access = await resolveCustomerServiceAccess(auth.supabase, service as Record<string, unknown>, auth.userId)
+      if (!access.allowed || !access.mayRead) {
+        return err('NOT_FOUND', 'That service is not on this account', { status: 404 })
+      }
+    }
+
     let ownerEmail = auth.user.email || null
     if (ownerId !== auth.userId) {
       try {
@@ -72,6 +100,7 @@ export async function POST(request: Request) {
       subject: title,
       description: message,
       priority,
+      serviceId: serviceId || null,
     })
 
     if (created.failed || !created.ticket) {

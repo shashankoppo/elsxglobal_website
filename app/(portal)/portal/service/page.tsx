@@ -49,6 +49,7 @@ export default function ServicesManagementPage() {
   const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'stopped' | 'setup'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [loadError, setLoadError] = useState('');
 
   // Direct Access modal (replaces static canned terminal with real SSH/Console/SFTP credentials)
   const [accessSvc, setAccessSvc] = useState<ServiceItem | null>(null);
@@ -113,6 +114,7 @@ export default function ServicesManagementPage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
@@ -121,6 +123,11 @@ export default function ServicesManagementPage() {
       if (user) {
         const purchasesRes = await fetch('/api/portal/purchases');
         const purchases = purchasesRes.ok ? await purchasesRes.json().catch(() => ({})) : {};
+        if (!purchasesRes.ok) {
+          setLoadError('Services could not be loaded.');
+          setServices([]);
+          return;
+        }
         const [{ data }, { data: orders }] = await Promise.all([
           Array.isArray(purchases.services)
             ? Promise.resolve({ data: purchases.services })
@@ -187,6 +194,7 @@ export default function ServicesManagementPage() {
       setServices(dbServices);
     } catch {
       setServices([]);
+      setLoadError('Services could not be loaded.');
     } finally {
       setLoading(false);
     }
@@ -454,6 +462,12 @@ export default function ServicesManagementPage() {
       {loading ? (
         <div className="flex items-center justify-center p-12">
           <Loader2 className="w-8 h-8 text-signal animate-spin" />
+        </div>
+      ) : loadError ? (
+        <div className="text-center py-12 border border-hairline rounded-xl bg-ink-surface">
+          <h3 className="text-lg font-bold text-text-primary-v4">Services could not be loaded</h3>
+          <p className="text-text-secondary-v4 text-sm mt-1 mb-5">{loadError}</p>
+          <button onClick={() => void loadData()} className="v4-btn-secondary px-4 py-2 text-xs">Retry</button>
         </div>
       ) : filteredServices.length === 0 ? (
         <div className="text-center py-12 border border-hairline rounded-xl bg-ink-surface">

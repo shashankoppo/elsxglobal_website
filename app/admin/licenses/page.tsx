@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminProductHeader } from '@/components/console/ProductConsole';
 import { ConsoleEmpty } from '@/components/console/ConsoleKit';
@@ -25,6 +25,9 @@ export default function AdminLicensesPage() {
   const [msg, setMsg] = useState('');
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState('');
+  const queryRef = useRef(query);
+  queryRef.current = query;
   const [issue, setIssue] = useState({
     productId: 'analytics',
     holderType: 'user',
@@ -33,8 +36,8 @@ export default function AdminLicensesPage() {
     termDays: '365',
   });
 
-  const load = useCallback(async () => {
-    const res = await adminFetch('list-module-licenses');
+  const load = useCallback(async (q?: string) => {
+    const res = await adminFetch('list-module-licenses', { q: q ?? queryRef.current });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       setRows([]);
@@ -84,6 +87,21 @@ export default function AdminLicensesPage() {
         description="Issue, extend, suspend, or revoke licenses. Empty means none have been issued yet."
       />
       {msg ? <p className="text-sm text-bad">{msg}</p> : null}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void load(query);
+        }}
+      >
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search product, holder, SKU, or status"
+          className="w-full max-w-md rounded border border-hairline bg-background px-2 py-1.5 text-sm"
+        />
+        <button type="submit" className="rounded border border-hairline px-3 py-1.5 text-sm">Search</button>
+      </form>
       <form onSubmit={issueLicense} className="grid gap-2 rounded border border-hairline p-3 md:grid-cols-5">
         <select
           value={issue.productId}
@@ -128,7 +146,7 @@ export default function AdminLicensesPage() {
       {loadError ? (
         <p className="text-sm text-bad">{loadError} <button type="button" className="underline" onClick={() => void load()}>Retry</button></p>
       ) : rows.length === 0 ? (
-        <ConsoleEmpty title="No licenses issued" hint="Issue a license above, or fulfill a license SKU to mint the first row." />
+        <ConsoleEmpty title={query ? 'No licenses match this search' : 'No licenses issued'} hint="Issue a license above, or fulfill a license SKU to mint the first row." />
       ) : (
         <div className="overflow-x-auto rounded border border-hairline">
           <table className="w-full text-left text-[12.5px]">

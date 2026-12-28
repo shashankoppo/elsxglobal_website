@@ -51,6 +51,8 @@ const ALLOWED_TABLES = new Set([
   'resource_allocation_events',
   'automation_rules',
   'automation_runs',
+  'wallet_topups',
+  'renewal_payment_links',
 ]);
 
 /** Exported for allowlist drift tests (W0.3). */

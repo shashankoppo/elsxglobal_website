@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { adminFetch } from './admin-fetch';
+import { CreatedAtEditor } from '@/components/admin/CreatedAtEditor';
 import { OpsToolsBar } from './ops-tools-bar';
 import {
   Loader2, Check, X as XIcon, Eye, RotateCcw, Search, CreditCard,
@@ -34,6 +35,9 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMsg, setBulkMsg] = useState('');
+  const [createdAtDraft, setCreatedAtDraft] = useState('');
+  const [createdAtSaving, setCreatedAtSaving] = useState(false);
+  const [createdAtMsg, setCreatedAtMsg] = useState('');
 
   useEffect(() => {
     void (async () => {
@@ -101,6 +105,8 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
       const data = await res.json();
       setDetailData(data);
       setDetailOrder(data.order);
+      setCreatedAtDraft(String(data.order?.created_at || ''));
+      setCreatedAtMsg('');
     } else {
       setDetailData(null);
     }
@@ -257,6 +263,32 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Region</p><p className="text-foreground">{detailData.order.server_location || '—'}</p></div>
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Created At</p><p className="text-foreground whitespace-nowrap">{new Date(detailData.order.created_at).toLocaleString()}</p></div>
               </div>
+              <CreatedAtEditor
+                value={createdAtDraft || detailData.order.created_at}
+                onChange={setCreatedAtDraft}
+                saving={createdAtSaving}
+                onSave={() => {
+                  void (async () => {
+                    setCreatedAtSaving(true);
+                    setCreatedAtMsg('');
+                    const res = await adminFetch('update-record-created-at', {
+                      entity: 'order',
+                      id: detailData.order.id,
+                      createdAt: createdAtDraft || detailData.order.created_at,
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    setCreatedAtSaving(false);
+                    if (!res.ok) {
+                      setCreatedAtMsg((json as { error?: string }).error || 'Created date could not be saved');
+                      return;
+                    }
+                    setCreatedAtMsg('Created date saved. Activity log time is unchanged.');
+                    await loadDetail(String(detailData.order.id));
+                    onRefresh?.();
+                  })();
+                }}
+              />
+              {createdAtMsg ? <p className="text-[12px] text-muted-foreground">{createdAtMsg}</p> : null}
 
               {(parsedNotes.custom_vcpu || parsedNotes.custom_ram || parsedNotes.custom_storage || parsedNotes.ssh_public_key || parsedNotes.coupon_code) && (
                 <div className="p-3 rounded-lg bg-muted/10 border border-border/50 text-[12px] grid sm:grid-cols-2 lg:grid-cols-4 gap-4">

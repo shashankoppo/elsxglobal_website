@@ -79,10 +79,22 @@ export async function POST(request: Request) {
     )
   }
 
+  let expiry = { scanned: 0, expired: 0, suspended: 0, skipped: 0 }
+  try {
+    const { expireDueSubscriptions } = await import('@/lib/billing/expireSubscriptions')
+    expiry = await expireDueSubscriptions(supabaseAdmin)
+  } catch (e) {
+    console.warn(
+      '[notifications/collect] period-end expiry skipped',
+      e instanceof Error ? e.message : e
+    )
+  }
+
   return ok({
     ...result,
     budgets,
     mail,
+    expiry,
     message:
       result.sent === 0
         ? 'No renewal reminders due (honest empty)'

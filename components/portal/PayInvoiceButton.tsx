@@ -8,7 +8,7 @@ type Props = {
   className?: string;
 };
 
-/** Collect an unpaid invoice from wallet when it covers the total, otherwise open a Razorpay payment link. */
+/** Collect an unpaid invoice from wallet when it covers the total, apply a partial wallet debit, otherwise open a Razorpay payment link. */
 export function PayInvoiceButton({
   invoiceId,
   label = 'Pay invoice',

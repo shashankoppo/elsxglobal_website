@@ -172,6 +172,22 @@ export async function POST(req: Request) {
           }
           return NextResponse.json({ received: true, fulfilled: true, renewal: true });
         }
+        const { settleWalletTopup } = await import('@/lib/billing/walletTopup');
+        const { razorpayPaidPaise } = await import('@/lib/billing/paymentAmount');
+        const topup = await settleWalletTopup(supabaseAdmin, {
+          razorpayOrderId: razorpay_order_id,
+          paymentId: razorpay_payment_id,
+          paidPaise: razorpayPaidPaise(payment),
+        });
+        if (topup.handled) {
+          if (!topup.success) {
+            return NextResponse.json(
+              { error: topup.error || 'Wallet top-up could not be applied', received: false },
+              { status: topup.status || 503 }
+            );
+          }
+          return NextResponse.json({ received: true, fulfilled: true, wallet: true });
+        }
         console.error(
           `Razorpay webhook: payment ${razorpay_payment_id} captured for order ${razorpay_order_id} but no matching internal order found`
         );

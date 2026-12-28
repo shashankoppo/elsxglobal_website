@@ -83,6 +83,7 @@ export default function PortalDashboardPage() {
   const [services, setServices] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     const init = async () => {
@@ -126,8 +127,12 @@ export default function PortalDashboardPage() {
             created_at: o.created_at,
           }));
         s = { data: [...orderCards, ...(s.data || [])] };
+        if (!purchasesRes.ok && !(s.data || []).length && !(inv.data || []).length) {
+          setLoadError('Dashboard records could not be loaded.');
+        }
       } catch (err) {
         console.error('Failed to fetch dashboard data:', err);
+        setLoadError('Dashboard records could not be loaded.');
         s = { data: [] };
         inv = { data: [] };
         t = { data: [] };
@@ -198,6 +203,10 @@ export default function PortalDashboardPage() {
           </div>
         </div>
       </motion.div>
+
+      {loadError ? (
+        <p className="text-sm text-error">{loadError} Live account rows are hidden until this load succeeds.</p>
+      ) : null}
 
       <motion.div variants={fadeUp} className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {[

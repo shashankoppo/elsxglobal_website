@@ -471,7 +471,7 @@ export default function AdminBillingPage() {
         showToast(json.error || `Subscription ${pendingAction} failed`);
         return;
       }
-      showToast(`Subscription ${actionSubscription.id} updated: ${pendingAction}`);
+      showToast(json.serviceNote ? `${pendingAction}: ${json.serviceNote}` : `Subscription ${actionSubscription.id} updated: ${pendingAction}`);
       await refreshBillingData();
     } catch {
       showToast('Subscription update failed — network or server error');
@@ -1029,6 +1029,23 @@ export default function AdminBillingPage() {
               >
                 <Send className="w-3.5 h-3.5" />
                 Send Reminders
+              </button>
+              <button
+                onClick={async () => {
+                  const res = await adminFetch('expire-due-subscriptions', {});
+                  const json = await res.json().catch(() => ({}));
+                  if (res.ok) {
+                    showToast(
+                      `Expiry collector: scanned ${json.scanned ?? 0}, expired ${json.expired ?? 0}, suspended ${json.suspended ?? 0}`
+                    );
+                    await refreshBillingData();
+                  } else {
+                    showToast(json.error || 'Expiry collector failed');
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-ink-surface border border-hairline hover:border-hairline-2 text-xs font-medium text-text-primary-v4 transition-colors"
+              >
+                Expire ended terms
               </button>
               <button
                 onClick={() => setOfferOpen(true)}

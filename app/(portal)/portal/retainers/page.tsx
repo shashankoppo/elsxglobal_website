@@ -12,6 +12,7 @@ type Ledger = {
   period_end?: string | null;
   status?: string | null;
   plan_id?: string | null;
+  entries?: Array<{ id: string; hours: number; note?: string | null; created_at?: string | null }>;
 };
 
 export default function PortalRetainersPage() {
@@ -67,6 +68,17 @@ export default function PortalRetainersPage() {
                 {l.period_start ? new Date(l.period_start).toLocaleDateString() : '—'} →{' '}
                 {l.period_end ? new Date(l.period_end).toLocaleDateString() : '—'}
               </p>
+            )}
+            {(l.entries || []).length > 0 ? (
+              <ul className="pt-2 space-y-1 text-xs text-muted-foreground">
+                {(l.entries || []).map((entry) => (
+                  <li key={entry.id}>
+                    {entry.hours}h · {entry.note || 'Hours recorded'} · {entry.created_at ? new Date(entry.created_at).toLocaleString('en-IN') : ''}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">No burn history is stored for this period yet.</p>
             )}
           </div>
         ))}

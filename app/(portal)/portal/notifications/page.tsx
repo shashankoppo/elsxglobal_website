@@ -38,6 +38,7 @@ export default function NotificationsPage() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [prefsSaving, setPrefsSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     async function fetchNotifications() {
@@ -52,6 +53,12 @@ export default function NotificationsPage() {
           setLoading(false);
           return;
         }
+        if (!listRes.ok) {
+          setNotifications([]);
+          setLoadError('Notifications could not be loaded.');
+          return;
+        }
+        setLoadError('');
         const listJson = listRes.ok ? await listRes.json().catch(() => ({})) : {};
         const data = listJson?.data?.notifications || listJson?.notifications || [];
         setUserId(listRes.ok ? 'session' : null);
@@ -90,6 +97,7 @@ export default function NotificationsPage() {
       } catch (e) {
         console.warn('Real notifications fetch error:', e);
         setNotifications([]);
+        setLoadError('Notifications could not be loaded.');
       } finally {
         setLoading(false);
       }
@@ -221,6 +229,11 @@ export default function NotificationsPage() {
             {loading ? (
               <div className="p-12 rounded-2xl bg-ink-surface border border-hairline text-center text-xs text-text-secondary-v4">
                 Loading…
+              </div>
+            ) : loadError ? (
+              <div className="p-12 rounded-2xl bg-ink-surface border border-hairline text-center">
+                <h3 className="text-sm font-bold text-text-primary-v4 mb-1">Notifications could not be loaded</h3>
+                <p className="text-xs text-text-secondary-v4">{loadError}</p>
               </div>
             ) : filteredNotifs.length === 0 ? (
               <div className="p-12 rounded-2xl bg-ink-surface border border-hairline text-center">

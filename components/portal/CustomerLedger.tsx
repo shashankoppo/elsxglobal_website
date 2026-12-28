@@ -17,6 +17,7 @@ import { subscriptionDisplayPaise } from '@/lib/billing/subscriptionAmount';
 import { PLAN_REGISTRY } from '@/lib/platform/plan-registry';
 import { PayOrderButton } from '@/components/portal/PayOrderButton';
 import { PayInvoiceButton } from '@/components/portal/PayInvoiceButton';
+import { WalletTopupButton } from '@/components/portal/WalletTopupButton';
 import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
 
 type Row = Record<string, unknown>;
@@ -66,7 +67,9 @@ export function CustomerLedger() {
   const [subscriptions, setSubscriptions] = useState<Row[]>([]);
   const [organizations, setOrganizations] = useState<Row[]>([]);
   const [wallet, setWallet] = useState<Row | null>(null);
+  const [walletLedger, setWalletLedger] = useState<Row[]>([]);
   const [walletState, setWalletState] = useState<'loading' | 'ready' | 'empty' | 'unavailable'>('loading');
+  const [walletOwnerId, setWalletOwnerId] = useState('');
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState<string[]>([]);
   const [range, setRange] = useState<RangeKey>('all');
@@ -118,11 +121,19 @@ export function CustomerLedger() {
             .map((row: { entity_id?: string }) => String(row.entity_id || ''))
             .filter(Boolean);
           const walletOwner = billingOwners.length === 1 ? billingOwners[0] : user.id;
-          return supabase
+          setWalletOwnerId(walletOwner);
+          const balanceRes = await supabase
             .from('credit_balances')
             .select('balance_paise, lifetime_credited_paise')
             .eq('user_id', walletOwner)
             .maybeSingle();
+          const ledgerRes = await supabase
+            .from('credit_ledger')
+            .select('id, amount_paise, balance_after_paise, type, description, created_at')
+            .eq('user_id', walletOwner)
+            .order('created_at', { ascending: false })
+            .limit(20);
+          return { ...balanceRes, ledger: ledgerRes.error ? [] : ledgerRes.data || [] };
         })(),
         fetch('/api/portal/credit-notes'),
       ]);
@@ -149,8 +160,12 @@ export function CustomerLedger() {
       if (walletRes.error) setWalletState('unavailable');
       else if (walletRes.data) {
         setWallet(walletRes.data);
+        setWalletLedger(Array.isArray((walletRes as { ledger?: Row[] }).ledger) ? (walletRes as { ledger?: Row[] }).ledger || [] : []);
         setWalletState('ready');
-      } else setWalletState('empty');
+      } else {
+        setWalletLedger(Array.isArray((walletRes as { ledger?: Row[] }).ledger) ? (walletRes as { ledger?: Row[] }).ledger || [] : []);
+        setWalletState('empty');
+      }
 
       setSubscriptions(Array.isArray(purchases.subscriptions) ? purchases.subscriptions : []);
       setOrganizations(Array.isArray(purchases.organizations) ? purchases.organizations : []);
@@ -347,6 +362,7 @@ export function CustomerLedger() {
                         <span>Tax unavailable</span>
                       )}
                       <span>{formatWhen(invoice.created_at)}</span>
+                      {invoice.due_date ? <span>Due {formatWhen(invoice.due_date)}</span> : null}
                     </div>
                     <div className="flex flex-wrap gap-3">
                       <Link href={`/portal/invoice/${invoice.id}`} className="text-sm text-signal hover:underline">
@@ -424,7 +440,22 @@ export function CustomerLedger() {
             {walletState === 'unavailable' && (
               <p className="text-sm text-text-muted-v4">Wallet balance could not be loaded.</p>
             )}
-            <p className="text-xs text-text-muted-v4">Wallet top-up is not enabled. New services are paid at checkout.</p>
+            <p className="text-xs text-text-muted-v4">
+              Top up this wallet with Razorpay. Invoice collection uses the wallet first, including a partial balance, then a payment link for the remainder.
+            </p>
+            {walletState !== 'unavailable' ? <WalletTopupButton ownerUserId={walletOwnerId || undefined} /> : null}
+            {walletLedger.length > 0 ? (
+              <ul className="pt-2 space-y-2">
+                {walletLedger.map((row) => (
+                  <li key={String(row.id)} className="text-xs text-text-secondary-v4 flex justify-between gap-3">
+                    <span>{String(row.description || row.type || 'Wallet movement')} · {formatWhen(row.created_at)}</span>
+                    <span className="font-mono">{formatPaiseAsInr(row.amount_paise) || '—'}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : walletState === 'ready' || walletState === 'empty' ? (
+              <p className="text-xs text-text-muted-v4">No wallet movements are stored yet.</p>
+            ) : null}
           </section>
 
           <section className="rounded-lg border border-hairline bg-ink p-5 space-y-4">

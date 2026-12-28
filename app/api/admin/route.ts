@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
 import {
   canPerformAdminAction,
+  hasAdminPermission,
   isMasterAdminFromAppMetadata,
   resolveAdminRoleFromAppMetadata,
   type AdminRole,
@@ -892,6 +893,59 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, data });
     }
 
+    if (action === 'collect-invoice') {
+      const invoiceId = String(payload.invoiceId || payload.invoice_id || '').trim();
+      if (!invoiceId) {
+        return NextResponse.json({ error: 'invoiceId required' }, { status: 400 });
+      }
+      const { data: invoice, error: invoiceErr } = await supabaseAdmin
+        .from('hosting_invoices')
+        .select('id, user_id, total, status, order_id')
+        .eq('id', invoiceId)
+        .maybeSingle();
+      if (invoiceErr || !invoice) {
+        return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
+      }
+      let userEmail: string | null = null;
+      if (invoice.order_id) {
+        const { data: order } = await supabaseAdmin
+          .from('hosting_orders')
+          .select('user_email')
+          .eq('id', invoice.order_id)
+          .maybeSingle();
+        userEmail = order?.user_email ? String(order.user_email) : null;
+      }
+      const { collectPendingInvoice } = await import('@/lib/billing/collectInvoice');
+      const collected = await collectPendingInvoice(supabaseAdmin, {
+        id: String(invoice.id),
+        user_id: String(invoice.user_id),
+        total: invoice.total,
+        user_email: userEmail,
+      });
+      await logActivity('collect_invoice', `Collect invoice ${invoiceId}: ${collected.method}`, {
+        invoiceId,
+        method: collected.method,
+        collected: collected.collected,
+      });
+      return NextResponse.json({
+        ok: true,
+        collected: collected.collected,
+        method: collected.method,
+        shortUrl: collected.shortUrl || null,
+        walletAppliedPaise: collected.walletAppliedPaise || 0,
+        remainderPaise: collected.remainderPaise || 0,
+        message: collected.collected
+          ? 'Invoice collected from the wallet.'
+          : collected.method === 'wallet_partial' && collected.shortUrl
+            ? 'Wallet covered part of this invoice. A Razorpay payment link is ready for the remainder.'
+            : collected.shortUrl
+              ? 'Wallet did not cover this invoice. A Razorpay payment link is ready.'
+              : collected.method === 'wallet_partial'
+                ? 'Wallet covered part of this invoice. The remainder still needs a payment method.'
+                : 'Invoice was not collected. Check wallet balance and Razorpay settings.',
+      });
+    }
+
     if (action === 'list-users') {
       type AuthUserRow = {
         id: string;
@@ -1128,11 +1182,19 @@ export async function POST(request: Request) {
     }
 
     if (action === 'iam-list') {
+      const { parseListQuery, haystackMatch } = await import('@/lib/admin/listQuery');
+      const query = parseListQuery(payload, { limit: 300 });
       const [bindings, grants] = await Promise.all([
-        resilientList(supabaseAdmin, 'iam_bindings', 'created_at', false),
-        resilientList(supabaseAdmin, 'pam_grants', 'created_at', false),
+        resilientList(supabaseAdmin, 'iam_bindings', 'created_at', false, query.q ? 800 : 300),
+        resilientList(supabaseAdmin, 'pam_grants', 'created_at', false, query.q ? 800 : 300),
       ]);
-      return NextResponse.json({ bindings: bindings || [], grants: grants || [] });
+      const bindingRows = ((bindings || []) as Record<string, unknown>[]).filter((row) =>
+        haystackMatch(row, query.q, ['user_id', 'entity_type', 'entity_id', 'role', 'status']),
+      );
+      const grantRows = ((grants || []) as Record<string, unknown>[]).filter((row) =>
+        haystackMatch(row, query.q, ['user_id', 'action', 'status', 'reason']),
+      );
+      return NextResponse.json({ bindings: bindingRows, grants: grantRows, meta: { q: query.q } });
     }
 
     if (action === 'iam-bind') {
@@ -2571,6 +2633,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, ...result });
     }
 
+    if (action === 'expire-due-subscriptions') {
+      const { expireDueSubscriptions } = await import('@/lib/billing/expireSubscriptions');
+      const result = await expireDueSubscriptions(supabaseAdmin);
+      await logActivity('expire_due_subscriptions', 'Period-end expiry collector ran', result);
+      return NextResponse.json({ ok: true, ...result });
+    }
+
     if (action === 'publish-offer') {
       const title = String(payload.title || '').trim();
       const body = String(payload.body || payload.message || '').trim();
@@ -3759,29 +3828,39 @@ export async function POST(request: Request) {
     }
 
     if (action === 'list-module-licenses') {
+      const { parseListQuery, haystackMatch } = await import('@/lib/admin/listQuery');
+      const query = parseListQuery(payload, { limit: 300 });
       const { data, error: listErr } = await supabaseAdmin
         .from('module_licenses')
         .select(
           'id, product_id, holder_type, holder_id, tier, status, expires_at, grace_until, seats, sku_id, white_label_enabled, hide_platform_brand'
         )
         .order('expires_at', { ascending: true })
-        .limit(200);
+        .limit(query.q ? 800 : 300);
       if (listErr) {
         return NextResponse.json({ licenses: [], error: 'License inventory unavailable' }, { status: 503 });
       }
-      return NextResponse.json({ licenses: data || [] });
+      const licenses = ((data || []) as Record<string, unknown>[]).filter((row) =>
+        haystackMatch(row, query.q, ['id', 'product_id', 'holder_type', 'holder_id', 'tier', 'status', 'sku_id']),
+      );
+      return NextResponse.json({ licenses, meta: { q: query.q, count: licenses.length } });
     }
 
     if (action === 'list-vdr-rooms') {
+      const { parseListQuery, haystackMatch } = await import('@/lib/admin/listQuery');
+      const query = parseListQuery(payload, { limit: 300 });
       const { data, error: listErr } = await supabaseAdmin
         .from('vdr_rooms')
         .select('id, owner_user_id, title, nda_required, watermark, status, created_at')
         .order('created_at', { ascending: false })
-        .limit(200);
+        .limit(query.q ? 800 : 300);
       if (listErr) {
         return NextResponse.json({ rooms: [], error: 'VaultVDR inventory unavailable' }, { status: 503 });
       }
-      return NextResponse.json({ rooms: data || [] });
+      const rooms = ((data || []) as Record<string, unknown>[]).filter((row) =>
+        haystackMatch(row, query.q, ['id', 'owner_user_id', 'title', 'status']),
+      );
+      return NextResponse.json({ rooms, meta: { q: query.q, count: rooms.length } });
     }
 
     if (action === 'update-vdr-room-status') {
@@ -6413,11 +6492,27 @@ export async function POST(request: Request) {
     if (action === 'update-service') {
       const validatedPayload = updateServiceSchema.parse(payload);
       const { serviceId, action: _action, ...updates } = validatedPayload;
+      const { parseCommercialCreatedAt } = await import('@/lib/admin/createdAt');
+      let nextCreatedAt: string | null = null;
+      if (updates.created_at !== undefined) {
+        const parsedCreated = parseCommercialCreatedAt(updates.created_at);
+        if ('error' in parsedCreated) {
+          return NextResponse.json({ error: parsedCreated.error }, { status: 400 });
+        }
+        nextCreatedAt = parsedCreated.iso;
+        updates.created_at = parsedCreated.iso;
+      }
       const { data: before } = await supabaseAdmin
         .from('hosting_services')
-        .select('id,user_id,status,setup_status,plan_name,hostname,domain,ip_address,username,ssh_port,web_console_url,control_panel_url,order_id')
+        .select('id,user_id,status,setup_status,plan_name,hostname,domain,ip_address,username,ssh_port,web_console_url,control_panel_url,order_id,created_at')
         .eq('id', serviceId)
         .maybeSingle();
+      const previousCreatedMs = before?.created_at ? new Date(String(before.created_at)).getTime() : NaN;
+      const nextCreatedMs = nextCreatedAt ? new Date(nextCreatedAt).getTime() : NaN;
+      if (nextCreatedAt && Number.isFinite(previousCreatedMs) && Math.abs(previousCreatedMs - nextCreatedMs) < 1000) {
+        delete updates.created_at;
+        nextCreatedAt = null;
+      }
       // Credential delivery: IP without explicit setup_status promotes pending services to ready
       if (updates.ip_address && updates.setup_status === undefined) {
         updates.setup_status = 'ready';
@@ -6457,7 +6552,55 @@ export async function POST(request: Request) {
           controlPanelUrl: (updates.control_panel_url as string) || before.control_panel_url || null,
         });
       }
+      if (nextCreatedAt && String(before?.created_at || '') !== nextCreatedAt) {
+        await logActivity('service_created_at', `Corrected created date for service ${serviceId}`, {
+          serviceId,
+          previousCreatedAt: before?.created_at || null,
+          createdAt: nextCreatedAt,
+        });
+      }
       return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'update-record-created-at') {
+      const { parseCommercialCreatedAt, CREATED_AT_ENTITIES } = await import('@/lib/admin/createdAt');
+      const entity = String(payload.entity || '') as keyof typeof CREATED_AT_ENTITIES;
+      const recordId = String(payload.id || payload.recordId || '').trim();
+      const spec = CREATED_AT_ENTITIES[entity];
+      if (!spec || !recordId) {
+        return NextResponse.json({ error: 'entity and id are required' }, { status: 400 });
+      }
+      if (!hasAdminPermission(staffRole, spec.permission)) {
+        return NextResponse.json({ error: 'Forbidden: insufficient admin role for this action' }, { status: 403 });
+      }
+      const parsedCreated = parseCommercialCreatedAt(payload.createdAt || payload.created_at);
+      if ('error' in parsedCreated) {
+        return NextResponse.json({ error: parsedCreated.error }, { status: 400 });
+      }
+      const { data: before } = await supabaseAdmin
+        .from(spec.table)
+        .select('id, created_at')
+        .eq('id', recordId)
+        .maybeSingle();
+      if (!before?.id) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
+      const { error } = await supabaseAdmin
+        .from(spec.table)
+        .update({ created_at: parsedCreated.iso })
+        .eq('id', recordId);
+      if (error) {
+        if (isPostgrestUnavailable(error)) {
+          await pgUpsertRow(spec.table, { id: recordId, created_at: parsedCreated.iso }, 'id');
+        } else {
+          throw error;
+        }
+      }
+      await logActivity('record_created_at', `Corrected ${entity} created date`, {
+        entity,
+        recordId,
+        previousCreatedAt: before.created_at || null,
+        createdAt: parsedCreated.iso,
+      });
+      return NextResponse.json({ ok: true, created_at: parsedCreated.iso });
     }
 
     // Settings — never echo full Razorpay/Stripe secrets to the admin client
@@ -6502,6 +6645,13 @@ export async function POST(request: Request) {
       }
       await resilientUpsertSetting(supabaseAdmin, 'payment_settings', row as Record<string, unknown>);
       const refreshed = await resilientSingleSetting(supabaseAdmin, 'payment_settings');
+      await logActivity('payment_settings_saved', 'Updated payment gateway settings', {
+        razorpay_enabled: Boolean((row as { razorpay_enabled?: unknown }).razorpay_enabled),
+        upi_enabled: Boolean((row as { upi_enabled?: unknown }).upi_enabled),
+        bank_transfer_enabled: Boolean((row as { bank_transfer_enabled?: unknown }).bank_transfer_enabled),
+        stripe_enabled: Boolean((row as { stripe_enabled?: unknown }).stripe_enabled),
+        razorpay_mode: String((row as { razorpay_mode?: unknown }).razorpay_mode || ''),
+      });
       return NextResponse.json({
         ok: true,
         settings: maskPaymentSettingsForAdmin(refreshed),

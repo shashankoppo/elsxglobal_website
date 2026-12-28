@@ -21,13 +21,41 @@ export async function POST(request: Request) {
     order_id?: string;
     invoice_id?: string;
     provider?: string;
+    wallet_topup_paise?: number;
+    owner_user_id?: string;
   };
   const orderId = String(body.order_id || '').trim();
   const invoiceId = String(body.invoice_id || '').trim();
-  if (!orderId && !invoiceId) return NextResponse.json({ error: 'order_id or invoice_id required' }, { status: 400 });
+  const topupPaise = Math.round(Number(body.wallet_topup_paise || 0));
+  if (!orderId && !invoiceId && topupPaise <= 0) {
+    return NextResponse.json({ error: 'order_id, invoice_id, or wallet_topup_paise required' }, { status: 400 });
+  }
 
   try {
     const admin = createServiceClient();
+    if (topupPaise > 0) {
+      const ownerUserId = String(body.owner_user_id || auth.user.id).trim() || auth.user.id;
+      const { callerMayBillOwner } = await import('@/lib/portal/serviceAccess');
+      if (!(await callerMayBillOwner(supabase, auth.user.id, ownerUserId))) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      const { createWalletTopupCharge } = await import('@/lib/billing/walletTopup');
+      const created = await createWalletTopupCharge(admin, {
+        walletUserId: ownerUserId,
+        payerUserId: auth.user.id,
+        amountPaise: topupPaise,
+        customerEmail: auth.user.email || null,
+      });
+      if (!created.ok) return NextResponse.json({ error: created.error }, { status: created.status });
+      return NextResponse.json({
+        ok: true,
+        topupId: created.topupId,
+        id: created.razorpayOrderId,
+        amount: created.amount,
+        currency: created.currency,
+        key_id: created.keyId,
+      });
+    }
     if (invoiceId) {
       const { data: invoice } = await admin
         .from('hosting_invoices')

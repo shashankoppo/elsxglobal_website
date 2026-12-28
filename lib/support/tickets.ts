@@ -75,7 +75,7 @@ export function normalizeTicket(row: SupportTicketRow): NormalizedTicket {
 
 /** Customer-visible ticket fields. Staff-only columns stay off the portal payload. */
 export const CUSTOMER_TICKET_SELECT =
-  'id, user_id, user_email, title, subject, message, description, status, priority, category, created_at, updated_at, first_response_at, resolved_at, csat_score, csat_comment'
+  'id, user_id, user_email, title, subject, message, description, status, priority, category, service_id, created_at, updated_at, first_response_at, resolved_at, csat_score, csat_comment'
 
 export function toCustomerTicket(row: SupportTicketRow): NormalizedTicket {
   const ticket = normalizeTicket(row)
@@ -125,6 +125,7 @@ function writePayloads(input: {
   subject: string
   description: string
   priority: string
+  serviceId?: string | null
 }): Record<string, unknown>[] {
   const core = {
     user_id: input.userId,
@@ -132,6 +133,7 @@ function writePayloads(input: {
     description: input.description,
     priority: input.priority,
     status: 'open',
+    ...(input.serviceId ? { service_id: input.serviceId } : {}),
   }
   const titled = {
     ...core,
@@ -155,6 +157,7 @@ export async function insertSupportTicket(
     subject: string
     description: string
     priority?: string
+    serviceId?: string | null
   }
 ): Promise<{ ticket: NormalizedTicket | null; failed: boolean }> {
   const subject = input.subject.trim()
@@ -166,12 +169,28 @@ export async function insertSupportTicket(
     subject,
     description,
     priority,
+    serviceId: input.serviceId && isTicketId(input.serviceId) ? input.serviceId : null,
   })
 
   for (const payload of payloads) {
     const { data, error } = await sb.from('support_tickets').insert(payload).select('*').single()
     if (!error && data) {
       return { ticket: normalizeTicket(data as SupportTicketRow), failed: false }
+    }
+  }
+  if (input.serviceId) {
+    const withoutLink = writePayloads({
+      userId: input.userId,
+      userEmail: input.userEmail || null,
+      subject,
+      description,
+      priority,
+    })
+    for (const payload of withoutLink) {
+      const { data, error } = await sb.from('support_tickets').insert(payload).select('*').single()
+      if (!error && data) {
+        return { ticket: normalizeTicket(data as SupportTicketRow), failed: false }
+      }
     }
   }
   return { ticket: null, failed: true }

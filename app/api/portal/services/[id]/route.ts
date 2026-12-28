@@ -192,12 +192,67 @@ async function assembleServiceDetail(
         }
       : null,
     invoices: invoicesRes.data || [],
+    hostInventory: await loadHostInventory(supabase, service),
     links: {
       billing: '/portal/billing',
       invoices: '/portal/invoice',
-      support: '/portal/support',
+      support: `/portal/support?service=${encodeURIComponent(String(service.id))}`,
       services: '/portal/service',
       console: `/portal/service/${service.id}/console`,
     },
   };
+}
+
+async function loadHostInventory(
+  supabase: { from: (table: string) => any /* PostgREST builder — TODO: generate types */ },
+  service: ServiceRow,
+) {
+  const ownerId = asText(service.user_id);
+  const domain = asText(service.domain) || asText(service.hostname);
+  const empty = { mailboxes: [] as Array<Record<string, unknown>>, dnsRecords: [] as Array<Record<string, unknown>>, certificates: [] as Array<Record<string, unknown>> };
+  if (!ownerId) return empty;
+  try {
+    const [mail, certs] = await Promise.all([
+      domain
+        ? supabase
+            .from('email_accounts')
+            .select('id, domain, local_part, forward_to, storage_quota_mb, storage_used_mb, status, created_at')
+            .eq('user_id', ownerId)
+            .eq('domain', domain)
+            .order('created_at', { ascending: false })
+            .limit(50)
+        : Promise.resolve({ data: [] }),
+      supabase
+        .from('certificate_requests')
+        .select('id, domain, status, detail, created_at')
+        .eq('service_id', service.id)
+        .order('created_at', { ascending: false })
+        .limit(20),
+    ]);
+    let dnsRecords: Array<Record<string, unknown>> = [];
+    if (domain) {
+      const { data: zone } = await supabase
+        .from('dns_zones')
+        .select('id')
+        .eq('user_id', ownerId)
+        .eq('domain', domain)
+        .maybeSingle();
+      if (zone?.id) {
+        const listed = await supabase
+          .from('dns_records')
+          .select('id, type, name, value, ttl, priority, created_at')
+          .eq('zone_id', zone.id)
+          .order('created_at', { ascending: false })
+          .limit(50);
+        dnsRecords = (listed.data || []) as Array<Record<string, unknown>>;
+      }
+    }
+    return {
+      mailboxes: (mail.data || []) as Array<Record<string, unknown>>,
+      dnsRecords,
+      certificates: (certs.data || []) as Array<Record<string, unknown>>,
+    };
+  } catch {
+    return empty;
+  }
 }

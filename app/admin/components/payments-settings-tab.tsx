@@ -552,6 +552,24 @@ export function PaymentSettingsTab({ showToast }: { showToast: (t: 'success' | '
         </button>
       </div>
 
+      <div className="rounded-xl border border-border/60 bg-muted/10 p-4 space-y-3 text-[12px]">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Who can pay</p>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div><p className="font-medium text-foreground">Account owner</p><p className="text-muted-foreground">Checkout, wallet top-up, invoice pay, UPI or bank proof.</p></div>
+          <div><p className="font-medium text-foreground">Billing or operator seat</p><p className="text-muted-foreground">Pays the owner wallet and owner invoices. No second invoice is created.</p></div>
+          <div><p className="font-medium text-foreground">Viewer seat</p><p className="text-muted-foreground">Reads invoices. Payment stays with the owner or a billing seat.</p></div>
+          <div><p className="font-medium text-foreground">Reseller</p><p className="text-muted-foreground">Wholesale credit, or the customer completes Razorpay checkout.</p></div>
+          <div><p className="font-medium text-foreground">Partner</p><p className="text-muted-foreground">Delivery work is billed through the customer order and invoice desks.</p></div>
+          <div><p className="font-medium text-foreground">Staff</p><p className="text-muted-foreground">Collect invoice, approve UPI/bank proof, issue wallet credit, refund.</p></div>
+        </div>
+        <p className="text-muted-foreground">
+          Invoice collection uses the wallet first, including a partial wallet debit, then a Razorpay payment link for the remainder.
+          {' '}<a href="/admin/billing/" className="underline">Billing</a>
+          {' · '}<a href="/admin/invoices/" className="underline">Invoices</a>
+          {' · '}<a href="/admin/payments/" className="underline">Payment proofs</a>
+        </p>
+      </div>
+
       <div className="rounded-xl border border-border/60 bg-muted/10 p-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-[12px]">
         <div>
           <p className="text-muted-foreground text-[10px] uppercase tracking-wider mb-1">Razorpay checkout</p>

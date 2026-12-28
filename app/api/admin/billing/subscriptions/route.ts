@@ -194,7 +194,7 @@ export async function POST(request: Request) {
 
     const { data: subscription, error: fetchError } = await auth.supabaseAdmin
       .from('hosting_subscriptions')
-      .select('id, user_id, plan_id, plan_name, billing_cycle, status, amount, amount_paise, auto_renew')
+      .select('id, user_id, plan_id, plan_name, billing_cycle, status, amount, amount_paise, auto_renew, service_id')
       .eq('id', subscriptionId)
       .maybeSingle();
 
@@ -241,11 +241,35 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Subscription could not be updated' }, { status: 400 });
     }
 
+    let serviceNote: string | null = null;
+    const serviceId = subscription.service_id ? String(subscription.service_id) : '';
+    if (serviceId && (action === 'pause' || action === 'resume' || action === 'upgrade' || action === 'downgrade')) {
+      if (action === 'upgrade' || action === 'downgrade') {
+        await auth.supabaseAdmin
+          .from('hosting_services')
+          .update({
+            plan_id: updatePayload.plan_id,
+            plan_name: updatePayload.plan_name,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', serviceId);
+        serviceNote = 'Linked service plan label updated. Hypervisor resize stays staff-managed.';
+      } else {
+        const { runAdminServiceCommand } = await import('@/lib/admin/serviceOps');
+        const command = await runAdminServiceCommand(auth.supabaseAdmin, {
+          serviceId,
+          command: action === 'pause' ? 'suspend' : 'start',
+        });
+        serviceNote = command.message;
+      }
+    }
+
     return NextResponse.json({
       success: true,
       action,
       subscription: presentSubscription(updated as SubscriptionRow),
       reason: reason || null,
+      serviceNote,
     });
   } catch {
     console.error('Subscriptions POST error');

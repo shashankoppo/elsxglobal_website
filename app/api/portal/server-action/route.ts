@@ -594,6 +594,61 @@ export async function POST(request: Request) {
         });
       }
 
+      case 'list_host_inventory': {
+        const domainName = asText(service.domain) || asText(service.hostname);
+        const mail = domainName
+          ? await auth.supabase
+              .from('email_accounts')
+              .select('id, domain, local_part, forward_to, storage_quota_mb, storage_used_mb, status, created_at')
+              .eq('user_id', ownerId)
+              .eq('domain', domainName)
+              .order('created_at', { ascending: false })
+              .limit(50)
+          : { data: [], error: null };
+        const certs = await auth.supabase
+          .from('certificate_requests')
+          .select('id, domain, status, detail, created_at')
+          .eq('service_id', service.id)
+          .order('created_at', { ascending: false })
+          .limit(20);
+        let dnsRecords: Array<Record<string, unknown>> = [];
+        if (domainName) {
+          const { data: zone } = await auth.supabase
+            .from('dns_zones')
+            .select('id')
+            .eq('user_id', ownerId)
+            .eq('domain', domainName)
+            .maybeSingle();
+          if (zone?.id) {
+            const listed = await auth.supabase
+              .from('dns_records')
+              .select('id, type, name, value, ttl, priority, created_at')
+              .eq('zone_id', zone.id)
+              .order('created_at', { ascending: false })
+              .limit(50);
+            dnsRecords = (listed.data || []) as Array<Record<string, unknown>>;
+          }
+        }
+        return NextResponse.json({
+          ok: true,
+          mailboxes: mail.data || [],
+          dnsRecords,
+          certificates: certs.data || [],
+        });
+      }
+
+      case 'delete_email_account': {
+        const accountId = asText(body.accountId || body.id);
+        if (!accountId) return jsonError('accountId required', 400);
+        const { error: delErr } = await auth.supabase
+          .from('email_accounts')
+          .delete()
+          .eq('id', accountId)
+          .eq('user_id', ownerId);
+        if (delErr) return jsonError('The mailbox was not removed.', 500);
+        return NextResponse.json({ ok: true, message: 'Mailbox record removed.' });
+      }
+
       case 'delete_dns_record': {
         const recordId = asText(body.recordId);
         if (!recordId) return jsonError('recordId required', 400);

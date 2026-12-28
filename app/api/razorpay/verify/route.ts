@@ -90,7 +90,37 @@ export async function POST(req: Request) {
     }
 
     if (!order) {
-      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+      const { data: topupRow } = await supabaseAdmin
+        .from('wallet_topups')
+        .select('id, user_id, payer_user_id, razorpay_order_id')
+        .eq('id', orderId)
+        .maybeSingle();
+      if (!topupRow?.id) {
+        return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+      }
+      const { callerMayBillOwner } = await import('@/lib/portal/serviceAccess');
+      const ownerId = String(topupRow.user_id || '');
+      if (!(await callerMayBillOwner(session, user.id, ownerId)) && String(topupRow.payer_user_id || '') !== user.id) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+      const payment = await fetchRazorpayPayment(String(razorpay_payment_id));
+      if (!payment || payment.order_id !== razorpay_order_id) {
+        return NextResponse.json({ error: 'Payment could not be confirmed with the gateway.' }, { status: 409 });
+      }
+      if (!['captured', 'authorized'].includes(payment.status)) {
+        return NextResponse.json({ error: 'Payment is not captured.' }, { status: 409 });
+      }
+      const { settleWalletTopup } = await import('@/lib/billing/walletTopup');
+      const topup = await settleWalletTopup(supabaseAdmin, {
+        topupId: String(orderId),
+        razorpayOrderId: String(razorpay_order_id),
+        paymentId: String(razorpay_payment_id),
+        paidPaise: Number(payment.amount || 0),
+      });
+      if (!topup.success) {
+        return NextResponse.json({ error: topup.error || 'Wallet top-up could not be applied' }, { status: topup.status || 503 });
+      }
+      return NextResponse.json({ success: true, message: 'Wallet top-up credited' });
     }
 
     const { callerMayBillOwner } = await import('@/lib/portal/serviceAccess');

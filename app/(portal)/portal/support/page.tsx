@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Loader2, Plus } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
@@ -19,7 +20,9 @@ function apiError(payload: unknown, fallback: string) {
 const STATUS_FILTERS = ['all', 'open', 'pending', 'answered', 'in_progress', 'resolved', 'closed'] as const;
 const PRIORITY_FILTERS = ['all', 'low', 'medium', 'normal', 'high', 'critical', 'urgent'] as const;
 
-export default function SupportTicketsPage() {
+function SupportTicketsDesk() {
+  const searchParams = useSearchParams();
+  const linkedServiceId = String(searchParams.get('service') || '').trim();
   const [tickets, setTickets] = useState<NormalizedTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -66,6 +69,13 @@ export default function SupportTicketsPage() {
     void loadTickets();
   }, [loadTickets]);
 
+  useEffect(() => {
+    if (!linkedServiceId) return;
+    setShowNew(true);
+    setTitle((prev) => prev || 'Help with this server');
+    setMessage((prev) => prev || `Please help with service ${linkedServiceId}.`);
+  }, [linkedServiceId]);
+
   const visible = useMemo(() => {
     return tickets.filter((ticket) => {
       if (statusFilter !== 'all' && String(ticket.status).toLowerCase() !== statusFilter) return false;
@@ -93,6 +103,7 @@ export default function SupportTicketsPage() {
           message: message.trim(),
           priority,
           ...(ownerId ? { owner_id: ownerId } : {}),
+          ...(linkedServiceId ? { service_id: linkedServiceId } : {}),
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -288,5 +299,13 @@ export default function SupportTicketsPage() {
         Guides: <Link href="/vaulthost/kb" className="text-signal hover:underline">knowledge base</Link>
       </p>
     </div>
+  );
+}
+
+export default function SupportTicketsPage() {
+  return (
+    <Suspense fallback={<p className="text-sm text-text-muted-v4">Loading support…</p>}>
+      <SupportTicketsDesk />
+    </Suspense>
   );
 }

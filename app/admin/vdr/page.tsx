@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminProductHeader } from '@/components/console/ProductConsole';
 import { ConsoleBtn, ConsoleEmpty } from '@/components/console/ConsoleKit';
@@ -18,9 +18,12 @@ type Room = {
 export default function AdminVdrPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [msg, setMsg] = useState('');
+  const [query, setQuery] = useState('');
+  const queryRef = useRef(query);
+  queryRef.current = query;
 
-  const load = useCallback(async () => {
-    const res = await adminFetch('list-vdr-rooms');
+  const load = useCallback(async (q?: string) => {
+    const res = await adminFetch('list-vdr-rooms', { q: q ?? queryRef.current });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       setMsg((json as { error?: string }).error || 'Could not load VaultVDR rooms');
@@ -40,8 +43,23 @@ export default function AdminVdrPage() {
         description="Staff inventory of first-party data rooms. This desk lists stored rooms only; it does not claim a live third-party VDR fleet."
       />
       {msg ? <p className="text-sm text-bad">{msg}</p> : null}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void load(query);
+        }}
+      >
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search room title, owner, or status"
+          className="w-full max-w-md rounded border border-hairline bg-background px-2 py-1.5 text-sm"
+        />
+        <button type="submit" className="rounded border border-hairline px-3 py-1.5 text-sm">Search</button>
+      </form>
       {rooms.length === 0 && !msg ? (
-        <ConsoleEmpty title="No VaultVDR rooms" hint="Customer-created rooms appear here after the first-party VDR migration is applied." />
+        <ConsoleEmpty title={query ? 'No VaultVDR rooms match this search' : 'No VaultVDR rooms'} hint="Customer-created rooms appear here after the first-party VDR migration is applied." />
       ) : rooms.length === 0 ? null : (
         <ul className="divide-y divide-hairline rounded border border-hairline">
           {rooms.map((room) => (

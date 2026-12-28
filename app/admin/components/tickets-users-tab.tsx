@@ -13,6 +13,7 @@ import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import Link from 'next/link';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { deskQueryFromLocation } from '@/lib/admin/ops-search';
+import { CreatedAtEditor } from '@/components/admin/CreatedAtEditor';
 
 // ─── SERVICES ────────────────────────────────────────────────
 const DEFAULT_MANUAL_FORM = {
@@ -115,7 +116,10 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
     setActionLoading(serviceId);
     const res = await adminFetch('update-service', { serviceId, ...updates });
     if (res.ok) { showToast('success', 'Service updated'); fetchServices(); onRefresh(); }
-    else showToast('error', 'Update failed');
+    else {
+      const err = await res.json().catch(() => ({}));
+      showToast('error', (err as { error?: string }).error || 'Update failed');
+    }
     setActionLoading(null);
   };
 
@@ -188,6 +192,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
       status: editingService.status,
       renewal_date: editingService.renewal_date,
       next_renewal_at: editingService.renewal_date,
+      created_at: editingService.created_at,
       hostname: editingService.hostname,
       ip_address: editingService.ip_address,
       ipv6_address: editingService.ipv6_address,
@@ -502,6 +507,12 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Renewal Date</label>
                 <input type="date" value={editingService.renewal_date ? new Date(editingService.renewal_date as string).toISOString().slice(0, 10) : ''} onChange={(e) => setEditingService({ ...editingService, renewal_date: new Date(e.target.value).toISOString() })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
+              </div>
+              <div className="sm:col-span-2">
+                <CreatedAtEditor
+                  value={editingService.created_at}
+                  onChange={(iso) => setEditingService({ ...editingService, created_at: iso })}
+                />
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Hostname (FQDN)</label>

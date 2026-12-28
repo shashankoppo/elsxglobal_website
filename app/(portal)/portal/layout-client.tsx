@@ -41,6 +41,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/portal/credit-notes': Receipt,
   '/portal/usage': Receipt,
   '/portal/invoice': Receipt,
+  '/portal/quotes': Receipt,
   '/portal/support': Mail,
   '/portal/lifecycle': Shield,
   '/vaulthost/kb': Mail,

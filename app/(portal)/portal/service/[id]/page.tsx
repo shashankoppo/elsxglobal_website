@@ -65,6 +65,11 @@ type ServiceDetail = {
   };
   order: { id: string; status: string | null; paymentStatus: string | null; billingCycle: string } | null;
   invoices: InvoiceRow[];
+  hostInventory?: {
+    mailboxes: Array<Record<string, unknown>>;
+    dnsRecords: Array<Record<string, unknown>>;
+    certificates: Array<Record<string, unknown>>;
+  };
   links: { billing: string; invoices: string; support: string; services: string; console: string };
 };
 
@@ -127,6 +132,11 @@ export default function ServiceDetailPage() {
   const [dnsName, setDnsName] = useState('@');
   const [dnsValue, setDnsValue] = useState('');
   const [hostActionBusy, setHostActionBusy] = useState(false);
+  const [sshPublicKey, setSshPublicKey] = useState('');
+  const [hostnameDraft, setHostnameDraft] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [revealedPassword, setRevealedPassword] = useState('');
+  const [snapshotName, setSnapshotName] = useState('');
 
   const copy = async (value: string, key: string) => {
     await navigator.clipboard.writeText(value);
@@ -134,8 +144,8 @@ export default function ServiceDetailPage() {
     setTimeout(() => setCopied(''), 1600);
   };
 
-  const loadDetail = useCallback(async () => {
-    setLoading(true);
+  const loadDetail = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     setError('');
     try {
       const supabase = createClient();
@@ -229,11 +239,15 @@ export default function ServiceDetailPage() {
         return;
       }
       setActionMessage(typeof json.message === 'string' ? json.message : 'Host action saved.');
+      if (typeof json.password === 'string' && json.password) setRevealedPassword(json.password);
       if (action === 'create_email_account') {
         setMailboxLocal('');
         setMailboxPassword('');
       }
       if (action === 'add_dns_record') setDnsValue('');
+      if (action === 'update_ssh_key') setSshPublicKey('');
+      if (action === 'reset_password') setResetPassword('');
+      await loadDetail({ silent: true });
     } catch {
       setActionMessage('That host action did not complete.');
     } finally {
@@ -473,8 +487,95 @@ export default function ServiceDetailPage() {
             >
               Request certificate
             </button>
+            {(detail.hostInventory?.mailboxes || []).length > 0 ? (
+              <ul className="space-y-2 text-sm">
+                {(detail.hostInventory?.mailboxes || []).map((row) => (
+                  <li key={String(row.id)} className="flex items-center justify-between gap-2 rounded-xl border border-hairline px-3 py-2">
+                    <span>{String(row.local_part || '')}@{String(row.domain || '')}</span>
+                    <button type="button" disabled={hostActionBusy} className="text-xs text-error" onClick={() => void runHostAction('delete_email_account', { accountId: row.id })}>
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-text-muted-v4">No mailboxes are stored for this domain yet.</p>
+            )}
+            {(detail.hostInventory?.dnsRecords || []).length > 0 ? (
+              <ul className="space-y-2 text-sm">
+                {(detail.hostInventory?.dnsRecords || []).map((row) => (
+                  <li key={String(row.id)} className="flex items-center justify-between gap-2 rounded-xl border border-hairline px-3 py-2">
+                    <span>{String(row.type || '')} {String(row.name || '')} → {String(row.value || '')}</span>
+                    <button type="button" disabled={hostActionBusy} className="text-xs text-error" onClick={() => void runHostAction('delete_dns_record', { recordId: row.id })}>
+                      Delete
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-text-muted-v4">No DNS records are stored for this domain yet.</p>
+            )}
+            {(detail.hostInventory?.certificates || []).length > 0 ? (
+              <ul className="space-y-1 text-xs text-text-secondary-v4">
+                {(detail.hostInventory?.certificates || []).map((row) => (
+                  <li key={String(row.id)}>{String(row.domain || '')} · {String(row.status || '')}</li>
+                ))}
+              </ul>
+            ) : null}
           </div>
         )}
+      </section>
+
+      <section className="v4-panel rounded-2xl p-6 space-y-4">
+        <h2 className="text-sm font-semibold text-text-primary-v4">Access and hostname</h2>
+        <p className="text-sm text-text-secondary-v4">
+          These actions call the signed-in server-action desk. Password reset needs delivered credentials and a live panel adapter. SSH keys and hostname are saved on this service.
+        </p>
+        <form
+          className="grid sm:grid-cols-[1fr_auto] gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runHostAction('update_hostname', { hostname: hostnameDraft || svc.hostname || '' });
+          }}
+        >
+          <input className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" placeholder={svc.hostname || 'hostname'} value={hostnameDraft} onChange={(e) => setHostnameDraft(e.target.value)} />
+          <button type="submit" disabled={hostActionBusy || !(hostnameDraft || svc.hostname)} className="v4-btn-secondary px-3 py-2 text-xs">Save hostname</button>
+        </form>
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runHostAction('update_ssh_key', { sshPublicKey });
+          }}
+        >
+          <textarea className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm min-h-[72px]" placeholder="ssh-ed25519 AAAA... comment" value={sshPublicKey} onChange={(e) => setSshPublicKey(e.target.value)} />
+          <button type="submit" disabled={hostActionBusy || !sshPublicKey.trim()} className="v4-btn-secondary px-3 py-2 text-xs">
+            {svc.sshPublicKeySaved ? 'Replace SSH public key' : 'Save SSH public key'}
+          </button>
+        </form>
+        <form
+          className="grid sm:grid-cols-[1fr_auto] gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runHostAction('reset_password', resetPassword.trim() ? { newPassword: resetPassword.trim() } : {});
+          }}
+        >
+          <input className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" type="password" placeholder="Optional new password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} />
+          <button type="submit" disabled={hostActionBusy} className="v4-btn-secondary px-3 py-2 text-xs">Reset password</button>
+        </form>
+        {revealedPassword ? (
+          <p className="text-xs text-text-secondary-v4">New password (shown once): <span className="font-mono">{revealedPassword}</span></p>
+        ) : null}
+        <form
+          className="grid sm:grid-cols-[1fr_auto] gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void runHostAction('snapshot', { snapshotName: snapshotName || undefined });
+          }}
+        >
+          <input className="w-full rounded-xl border border-hairline bg-ink px-3 py-2 text-sm" placeholder="snapshot name" value={snapshotName} onChange={(e) => setSnapshotName(e.target.value)} />
+          <button type="submit" disabled={hostActionBusy} className="v4-btn-secondary px-3 py-2 text-xs">Request snapshot</button>
+        </form>
       </section>
 
       <section className="v4-panel rounded-2xl p-6 space-y-4">
@@ -544,7 +645,7 @@ export default function ServiceDetailPage() {
         <div className="flex flex-wrap gap-2">
           <Link href="/portal/invoice" className="console-btn">All invoices</Link>
           <Link href="/portal/billing" className="console-btn">Billing</Link>
-          <Link href="/portal/support" className="console-btn">Open support</Link>
+          <Link href={`/portal/support?service=${encodeURIComponent(svc.id)}`} className="console-btn">Open support</Link>
         </div>
         <p className="text-xs text-text-muted-v4">
           Engineering support: {CONTACT.email.support} · {CONTACT.phone.primary}

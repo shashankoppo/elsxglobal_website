@@ -13,8 +13,10 @@ import { findOpenCollectionLink, persistCollectionLink, writeWalletLedger } from
 export type CollectResult = {
   invoiceId: string;
   collected: boolean;
-  method: 'wallet' | 'payment_link' | 'none';
+  method: 'wallet' | 'wallet_partial' | 'payment_link' | 'none';
   shortUrl?: string | null;
+  walletAppliedPaise?: number;
+  remainderPaise?: number;
 };
 
 async function walletBalancePaise(admin: SupabaseClient, userId: string): Promise<number> {
@@ -115,11 +117,22 @@ export async function collectPendingInvoice(
     return { invoiceId, collected: false, method: 'none' };
   }
 
-  const { data: invoiceRow } = await admin
+  let invoiceRow: Record<string, unknown> | null = null;
+  const withWallet = await admin
     .from('hosting_invoices')
-    .select('id, subscription_id, user_id, order_id, status, payment_method')
+    .select('id, subscription_id, user_id, order_id, status, payment_method, wallet_applied_paise')
     .eq('id', invoiceId)
     .maybeSingle();
+  if (!withWallet.error && withWallet.data) {
+    invoiceRow = withWallet.data as Record<string, unknown>;
+  } else {
+    const fallback = await admin
+      .from('hosting_invoices')
+      .select('id, subscription_id, user_id, order_id, status, payment_method')
+      .eq('id', invoiceId)
+      .maybeSingle();
+    invoiceRow = (fallback.data as Record<string, unknown> | null) || null;
+  }
   const invoiceStatus = String(invoiceRow?.status || '');
   if (invoiceStatus === 'paid') {
     return { invoiceId, collected: true, method: 'wallet' };
@@ -129,54 +142,151 @@ export async function collectPendingInvoice(
   }
 
   const isRenewal = Boolean(invoiceRow?.subscription_id);
-  const balance = await walletBalancePaise(admin, userId);
-  if (balance >= totalPaise) {
-    const { debitWalletPaise, creditWalletPaise } = await import('@/lib/billing/atomicCommit');
-    const debit = await debitWalletPaise(admin, userId, totalPaise);
-    if (debit.ok) {
-      if (isRenewal) {
-        const extended = await extendInvoiceService(admin, invoiceId, userId);
-        if (!extended) {
-          await creditWalletPaise(admin, userId, totalPaise);
-          return { invoiceId, collected: false, method: 'none' };
-        }
-      }
-      const paid = await markInvoicePaid(admin, invoiceId, 'wallet_auto');
-      if (!paid) {
-        await creditWalletPaise(admin, userId, totalPaise);
-        return { invoiceId, collected: false, method: 'none' };
-      }
-      await writeWalletLedger(admin, {
-        userId,
-        amountPaise: -totalPaise,
-        balanceAfterPaise: debit.balanceAfter,
-        type: 'usage_deduction',
-        description: `Wallet collection for invoice ${invoiceId}`,
-        referenceId: invoiceId,
-      });
-      return { invoiceId, collected: true, method: 'wallet' };
+  const walletApplied = Math.max(0, Math.round(Number(invoiceRow?.wallet_applied_paise || 0)));
+  const duePaise = Math.max(0, totalPaise - walletApplied);
+  if (duePaise <= 0) {
+    if (isRenewal) {
+      const extended = await extendInvoiceService(admin, invoiceId, userId);
+      if (!extended) return { invoiceId, collected: false, method: 'none', walletAppliedPaise: walletApplied };
     }
+    const paid = await markInvoicePaid(admin, invoiceId, 'wallet_auto');
+    return { invoiceId, collected: paid, method: paid ? 'wallet' : 'none', walletAppliedPaise: walletApplied };
   }
 
-  const existing = await findOpenCollectionLink(admin, { invoiceId });
-  if (existing?.short_url) {
-    return { invoiceId, collected: false, method: 'payment_link', shortUrl: String(existing.short_url) };
+  const { debitWalletPaise, creditWalletPaise } = await import('@/lib/billing/atomicCommit');
+  const balance = await walletBalancePaise(admin, userId);
+
+  async function finishWalletCollection(debitPaise: number, nextApplied: number): Promise<CollectResult | null> {
+    const debit = await debitWalletPaise(admin, userId, debitPaise);
+    if (!debit.ok) return null;
+    if (nextApplied >= totalPaise && isRenewal) {
+      const extended = await extendInvoiceService(admin, invoiceId, userId);
+      if (!extended) {
+        await creditWalletPaise(admin, userId, debitPaise);
+        return { invoiceId, collected: false, method: 'none' };
+      }
+    }
+    if (nextApplied >= totalPaise) {
+      const paid = await markInvoicePaid(admin, invoiceId, 'wallet_auto');
+      if (!paid) {
+        await creditWalletPaise(admin, userId, debitPaise);
+        return { invoiceId, collected: false, method: 'none' };
+      }
+    } else {
+      await admin
+        .from('hosting_invoices')
+        .update({ wallet_applied_paise: nextApplied, payment_method: 'wallet_partial' })
+        .eq('id', invoiceId);
+    }
+    await writeWalletLedger(admin, {
+      userId,
+      amountPaise: -debitPaise,
+      balanceAfterPaise: debit.balanceAfter,
+      type: 'usage_deduction',
+      description: `Wallet collection for invoice ${invoiceId}`,
+      referenceId: invoiceId,
+    });
+    if (nextApplied >= totalPaise) {
+      return { invoiceId, collected: true, method: 'wallet', walletAppliedPaise: nextApplied, remainderPaise: 0 };
+    }
+    return {
+      invoiceId,
+      collected: false,
+      method: 'wallet_partial',
+      walletAppliedPaise: nextApplied,
+      remainderPaise: totalPaise - nextApplied,
+    };
+  }
+
+  if (balance >= duePaise) {
+    const finished = await finishWalletCollection(duePaise, walletApplied + duePaise);
+    if (finished?.collected) {
+      const open = await findOpenCollectionLink(admin, { invoiceId });
+      if (open?.razorpay_payment_link_id) {
+        const { data: settings } = await admin.from('payment_settings').select('*').eq('id', 1).maybeSingle();
+        const creds = resolveRazorpayCredentials(settings || null);
+        if (creds.keyId && creds.keySecret) {
+          const auth = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
+          const cancelled = await fetch(
+            `https://api.razorpay.com/v1/payment_links/${String(open.razorpay_payment_link_id)}/cancel`,
+            { method: 'POST', headers: { Authorization: `Basic ${auth}` } }
+          );
+          if (cancelled.ok && open.id) {
+            await admin.from('renewal_payment_links').update({ status: 'cancelled' }).eq('id', open.id);
+          }
+        }
+      }
+      return finished;
+    }
+    if (finished) return finished;
+  }
+
+  let appliedNow = walletApplied;
+  let remainderPaise = duePaise;
+  let partialResult: CollectResult | null = null;
+  if (balance > 0 && balance < duePaise) {
+    partialResult = await finishWalletCollection(balance, walletApplied + balance);
+    if (partialResult?.method === 'wallet_partial') {
+      appliedNow = Number(partialResult.walletAppliedPaise || walletApplied + balance);
+      remainderPaise = Math.max(0, totalPaise - appliedNow);
+    } else if (partialResult) {
+      return partialResult;
+    }
   }
 
   const { data: settings } = await admin.from('payment_settings').select('*').eq('id', 1).maybeSingle();
   const creds = resolveRazorpayCredentials(settings || null);
+
+  const existing = await findOpenCollectionLink(admin, { invoiceId });
+  const existingAmount = Math.round(Number(existing?.amount_paise || 0));
+  if (existing?.short_url && existingAmount === remainderPaise) {
+    return {
+      invoiceId,
+      collected: false,
+      method: partialResult ? 'wallet_partial' : 'payment_link',
+      shortUrl: String(existing.short_url),
+      walletAppliedPaise: appliedNow,
+      remainderPaise,
+    };
+  }
+  if (existing?.razorpay_payment_link_id && creds.keyId && creds.keySecret) {
+    const auth = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
+    const cancelled = await fetch(
+      `https://api.razorpay.com/v1/payment_links/${String(existing.razorpay_payment_link_id)}/cancel`,
+      { method: 'POST', headers: { Authorization: `Basic ${auth}` } }
+    );
+    if (cancelled.ok && existing.id) {
+      await admin.from('renewal_payment_links').update({ status: 'cancelled' }).eq('id', existing.id);
+    } else if (existing.short_url) {
+      return {
+        invoiceId,
+        collected: false,
+        method: 'payment_link',
+        shortUrl: String(existing.short_url),
+        walletAppliedPaise: appliedNow,
+        remainderPaise: existingAmount || remainderPaise,
+      };
+    }
+  }
+
   if (!creds.enabled || !creds.keyId || !creds.keySecret) {
-    return { invoiceId, collected: false, method: 'none' };
+    return {
+      invoiceId,
+      collected: false,
+      method: partialResult ? 'wallet_partial' : 'none',
+      walletAppliedPaise: appliedNow,
+      remainderPaise,
+    };
   }
 
   const site = String(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.elsxglobal.com').replace(/\/$/, '');
   const auth = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
-  const referenceId = invoiceId.replace(/-/g, '').slice(0, 40);
+  const referenceId = `${invoiceId.replace(/-/g, '').slice(0, 32)}${remainderPaise}`.slice(0, 40);
   const res = await fetch('https://api.razorpay.com/v1/payment_links', {
     method: 'POST',
     headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      amount: Math.max(100, totalPaise),
+      amount: Math.max(100, remainderPaise),
       currency: 'INR',
       accept_partial: false,
       description: `VaultHost invoice ${invoiceId}`.slice(0, 200),
@@ -190,15 +300,24 @@ export async function collectPendingInvoice(
         kind: isRenewal ? 'renewal' : 'usage',
         invoice_id: invoiceId,
         reference_id: referenceId,
+        wallet_applied_paise: String(appliedNow),
       },
     }),
   });
-  if (!res.ok) return { invoiceId, collected: false, method: 'none' };
+  if (!res.ok) {
+    return {
+      invoiceId,
+      collected: false,
+      method: partialResult ? 'wallet_partial' : 'none',
+      walletAppliedPaise: appliedNow,
+      remainderPaise,
+    };
+  }
   const json = (await res.json()) as { id?: string; short_url?: string };
   await admin
     .from('hosting_invoices')
     .update({
-      payment_method: 'razorpay_auto_link',
+      payment_method: appliedNow > 0 ? 'wallet_partial' : 'razorpay_auto_link',
       notes: json.short_url || null,
     })
     .eq('id', invoiceId);
@@ -219,7 +338,7 @@ export async function collectPendingInvoice(
       orderId: invoiceRow?.order_id ? String(invoiceRow.order_id) : null,
       serviceId,
       reminderDay: 0,
-      amountPaise: totalPaise,
+      amountPaise: remainderPaise,
       razorpayPaymentLinkId: json.id,
       shortUrl: json.short_url || null,
       referenceId,
@@ -227,5 +346,12 @@ export async function collectPendingInvoice(
     });
   }
 
-  return { invoiceId, collected: false, method: 'payment_link', shortUrl: json.short_url || null };
+  return {
+    invoiceId,
+    collected: false,
+    method: partialResult ? 'wallet_partial' : 'payment_link',
+    shortUrl: json.short_url || null,
+    walletAppliedPaise: appliedNow,
+    remainderPaise,
+  };
 }

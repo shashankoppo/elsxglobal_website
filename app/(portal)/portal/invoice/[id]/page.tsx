@@ -46,7 +46,7 @@ export default function InvoicePage() {
 
   if (!invoice) return (
     <div className="flex flex-col items-center justify-center min-h-screen">
-      <h1 className="text-2xl font-bold mb-4">Invoice Not Found</h1>
+      <h1 className="text-2xl font-bold mb-4">Invoice could not be loaded</h1>
       <Link href="/portal/dashboard" className="text-primary hover:underline">Return to Dashboard</Link>
     </div>
   );
@@ -124,6 +124,9 @@ export default function InvoicePage() {
             <h1 className="text-4xl font-light text-gray-300 mb-2 tracking-widest uppercase">Invoice</h1>
             <p className="text-sm font-semibold"># {invoiceNumber}</p>
             <p className="text-sm text-gray-500 mt-1">Date: {issueDate}</p>
+            {invoice.due_date ? (
+              <p className="text-sm text-gray-500 mt-0.5">Due: {new Date(invoice.due_date).toLocaleDateString('en-IN')}</p>
+            ) : null}
             {invoice.transaction_id && (
               <p className="text-xs text-gray-500 mt-0.5 font-mono">Txn: {invoice.transaction_id}</p>
             )}

@@ -147,11 +147,12 @@ export const getActivityLog: AdminActionHandler = async ({
 }) => {
   const limit = Math.min(Number(payload.limit) || 100, 200);
   const typeFilter = payload.type ? String(payload.type) : null;
+  const serviceId = payload.serviceId ? String(payload.serviceId).trim() : '';
   let query = supabaseAdmin
     .from('admin_activity_log')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(limit);
+    .limit(serviceId ? 200 : limit);
   if (typeFilter) query = query.eq('type', typeFilter);
   const { data, error } = await query;
   if (error && isPostgrestUnavailable(error)) {
@@ -159,7 +160,15 @@ export const getActivityLog: AdminActionHandler = async ({
     return NextResponse.json({ data: [] });
   }
   if (error) throw error;
-  return NextResponse.json({ data: data || [] });
+  const rows = Array.isArray(data) ? data : [];
+  const filtered = serviceId
+    ? rows.filter((row: { metadata?: Record<string, unknown> | null; description?: string | null }) => {
+        const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+        return String(meta.serviceId || meta.service_id || '') === serviceId
+          || String(row.description || '').includes(serviceId);
+      }).slice(0, limit)
+    : rows;
+  return NextResponse.json({ data: filtered });
 };
 
 export const getEmailLog: AdminActionHandler = async ({ supabaseAdmin }) => {

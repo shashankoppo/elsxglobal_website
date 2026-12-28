@@ -145,6 +145,10 @@ describe('admin services credential desk', () => {
     expect(desk).toMatch(/list-services/);
     expect(desk).toMatch(/reveal-service-credentials/);
     expect(desk).toMatch(/deliver-credentials/);
+    expect(desk).toMatch(/Not bound/);
+    expect(desk).toMatch(/record only/);
+    expect(desk).toMatch(/update-record-created-at/);
+    expect(desk).not.toMatch(/lab\.elsxglobal\.com\/guacamole'\)/);
     expect(desk).not.toMatch(/setEditingService\(service\)/);
     expect(canPerformAdminAction('ops_admin', 'list-services')).toBe(true);
     expect(canPerformAdminAction('readonly_admin', 'list-services')).toBe(true);

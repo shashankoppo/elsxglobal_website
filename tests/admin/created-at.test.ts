@@ -24,6 +24,10 @@ describe('commercial created_at corrections', () => {
     expect(read('app/api/admin/route.ts')).toMatch(/update-record-created-at/);
     expect(read('app/api/admin/route.ts')).toMatch(/created_at: new Date\(\)\.toISOString\(\)/);
     expect(read('app/admin/components/tickets-users-tab.tsx')).toMatch(/CreatedAtEditor/);
+    expect(read('app/admin/components/tickets-users-tab.tsx')).toMatch(/update-record-created-at/);
+    expect(read('app/admin/components/tickets-users-tab.tsx')).toMatch(/entity: 'service'/);
+    expect(read('app/api/admin/route.ts')).toMatch(/Created-date corrections use update-record-created-at/);
+    expect(read('app/admin/components/tickets-users-tab.tsx')).toMatch(/Service activity/);
     expect(read('app/admin/components/orders-tab.tsx')).toMatch(/update-record-created-at/);
     expect(read('app/admin/components/invoices-desk.tsx')).toMatch(/update-record-created-at/);
   });

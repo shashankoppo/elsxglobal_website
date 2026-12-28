@@ -12,6 +12,7 @@ import { PanelCard } from '@/components/ui/panel-card';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { resolveAccessFields, STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
+import { isBoundConsoleUrl } from '@/lib/console/guacamole';
 import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect';
 
 interface ServiceItem {
@@ -587,9 +588,9 @@ export default function ServicesManagementPage() {
                       <KeyRound className="w-3.5 h-3.5 text-signal" />
                       <span>Credentials</span>
                     </button>
-                    {svc.web_console_url && (
+                    {isBoundConsoleUrl(svc.web_console_url) && (
                       <a
-                        href={svc.web_console_url}
+                        href={String(svc.web_console_url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="px-3 py-1.5 v4-btn-secondary rounded-lg text-xs flex items-center gap-1.5"

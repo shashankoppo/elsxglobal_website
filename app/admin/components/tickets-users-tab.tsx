@@ -14,6 +14,8 @@ import Link from 'next/link';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { deskQueryFromLocation } from '@/lib/admin/ops-search';
 import { CreatedAtEditor } from '@/components/admin/CreatedAtEditor';
+import { isBoundConsoleUrl } from '@/lib/console/guacamole';
+import { serviceCapabilities } from '@/lib/portal/serviceDetail';
 
 // ─── SERVICES ────────────────────────────────────────────────
 const DEFAULT_MANUAL_FORM = {
@@ -55,6 +57,9 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   const [creatingManual, setCreatingManual] = useState(false);
   const [manualForm, setManualForm] = useState(DEFAULT_MANUAL_FORM);
   const [loadError, setLoadError] = useState('');
+  const [serviceActivity, setServiceActivity] = useState<Array<Record<string, unknown>>>([]);
+  const [createdAtSaving, setCreatedAtSaving] = useState(false);
+  const [createdAtMsg, setCreatedAtMsg] = useState('');
 
   const fetchServices = useCallback(async (opts?: { quiet?: boolean }) => {
     if (!opts?.quiet) setLoading((prev) => prev);
@@ -107,6 +112,14 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   const closeEditor = () => {
     setEditingService(null);
     setCredentialsRevealed(false);
+    setServiceActivity([]);
+    setCreatedAtMsg('');
+  };
+
+  const loadServiceActivity = async (serviceId: string) => {
+    const res = await adminFetch('get-activity-log', { serviceId, limit: 40 });
+    const body = await res.json().catch(() => ({} as { data?: Array<Record<string, unknown>> }));
+    setServiceActivity(res.ok ? body.data || [] : []);
   };
 
   const openService = async (service: Record<string, unknown>) => {
@@ -119,6 +132,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
     });
     setCredentialsRevealed(false);
     setRevealLoading(true);
+    setCreatedAtMsg('');
+    void loadServiceActivity(String(service.id || ''));
     const res = await adminFetch('reveal-service-credentials', { serviceId: service.id });
     const body = await res.json().catch(() => ({} as { data?: Record<string, unknown>; error?: string }));
     if (res.ok && body.data) {
@@ -142,11 +157,16 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   };
 
   const handleServicePower = async (serviceId: string, command: 'start' | 'stop' | 'restart' | 'snapshot' | 'suspend') => {
-    if ((command === 'restart' || command === 'suspend' || command === 'stop') && !window.confirm(`Run ${command} on this service?`)) return;
+    const service = services.find((row) => String(row.id) === serviceId) || editingService;
+    const live = service ? serviceCapabilities(service).powerLive : false;
+    const confirmText = live
+      ? `Run ${command} on the hypervisor for this service?`
+      : `${command} will update the stored record only. This instance is staff-managed, so the machine is not contacted. Continue?`;
+    if (!window.confirm(confirmText)) return;
     setActionLoading(`${command}-${serviceId}`);
     const res = await adminFetch('admin-service-power', { serviceId, command });
     const body = await res.json().catch(() => ({} as { error?: string; message?: string }));
-    if (res.ok) { showToast('success', body.message || `Command "${command}" executed`); fetchServices(); onRefresh(); }
+    if (res.ok) { showToast('success', body.message || `Command "${command}" executed`); fetchServices(); onRefresh(); if (editingService?.id === serviceId) void loadServiceActivity(serviceId); }
     else {
       showToast('error', body.error || body.message || `Failed to run ${command}`);
     }
@@ -154,6 +174,11 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   };
 
   const handleTriggerProvision = async (serviceId: string) => {
+    const service = services.find((row) => String(row.id) === serviceId);
+    if (service && serviceCapabilities(service).staffManaged) {
+      showToast('error', 'This server is on manual fulfillment. Deliver credentials instead of auto-provisioning.');
+      return;
+    }
     if (!window.confirm('Trigger provisioning for this service?')) return;
     setActionLoading(`prov-${serviceId}`);
     const res = await adminFetch('trigger-provision', { serviceId });
@@ -214,7 +239,6 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
       status: editingService.status,
       renewal_date: editingService.renewal_date,
       next_renewal_at: editingService.renewal_date,
-      created_at: editingService.created_at,
       hostname: editingService.hostname,
       ip_address: editingService.ip_address,
       ipv6_address: editingService.ipv6_address,
@@ -297,7 +321,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border/50">
         <div>
           <h1 className="text-xl font-semibold text-foreground">Compute &amp; Dedicated Instances</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Power buttons talk to the host when an external id is bound. Manual instances update the record and say so. Pending rows need credentials delivered or provision triggered first.</p>
+          <p className="text-[13px] text-muted-foreground mt-1">Live power and auto-provision run only when a hypervisor adapter is bound. Manual and hybrid-without-adapter rows update the record and say so. A browser console appears only after a session URL or connection id is saved.</p>
         </div>
         {!editingService && (
           <div className="flex items-center gap-2">
@@ -485,7 +509,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                     ['IPv6', String(editingService.ipv6_address || 'Not saved')],
                     ['SSH', [credentialsRevealed ? (editingService.username || 'root') : 'Reveal to view login', editingService.ssh_port || 22].join(' · port ')],
                     ['Credentials', String(editingService.credential_label || (editingService.credential_pending ? 'Pending delivery' : editingService.credential_delivered ? 'Delivered' : ''))],
-                    ['Guacamole', String(editingService.web_console_url || 'lab.elsxglobal.com/guacamole')],
+                    ['Guacamole', isBoundConsoleUrl(editingService.web_console_url) ? String(editingService.web_console_url) : 'Not bound'],
                     [
                       'Mode',
                       [editingService.provisioning_mode, editingService.setup_status, editingService.status].filter(Boolean).join(' · '),
@@ -503,6 +527,17 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               {credentialsRevealed && editingService.manual_setup_notes ? (
                 <p className="mt-3 text-muted-foreground whitespace-pre-wrap">{String(editingService.manual_setup_notes)}</p>
               ) : null}
+              <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
+                <span className="rounded border border-border px-2 py-0.5">
+                  Power: {serviceCapabilities(editingService).powerLive ? 'hypervisor' : 'record only'}
+                </span>
+                <span className="rounded border border-border px-2 py-0.5">
+                  Console: {serviceCapabilities(editingService).consoleBound || isBoundConsoleUrl(editingService.web_console_url) ? 'bound' : 'not bound'}
+                </span>
+                <span className="rounded border border-border px-2 py-0.5">
+                  Provision: {serviceCapabilities(editingService).staffManaged ? 'manual / staff' : 'adapter'}
+                </span>
+              </div>
             </div>
             <div className="mb-4 grid sm:grid-cols-[1fr_auto] gap-2 items-end">
               <div>
@@ -578,7 +613,30 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 <CreatedAtEditor
                   value={editingService.created_at}
                   onChange={(iso) => setEditingService({ ...editingService, created_at: iso })}
+                  saving={createdAtSaving}
+                  onSave={() => {
+                    void (async () => {
+                      setCreatedAtSaving(true);
+                      setCreatedAtMsg('');
+                      const res = await adminFetch('update-record-created-at', {
+                        entity: 'service',
+                        id: editingService.id,
+                        createdAt: editingService.created_at,
+                      });
+                      const json = await res.json().catch(() => ({} as { error?: string; created_at?: string }));
+                      setCreatedAtSaving(false);
+                      if (!res.ok) {
+                        setCreatedAtMsg(json.error || 'Created date could not be saved');
+                        return;
+                      }
+                      setCreatedAtMsg('Created date saved. Activity log times stay on the original save clock.');
+                      setEditingService({ ...editingService, created_at: json.created_at || editingService.created_at });
+                      void fetchServices({ quiet: true });
+                      void loadServiceActivity(String(editingService.id || ''));
+                    })();
+                  }}
                 />
+                {createdAtMsg ? <p className="text-[12px] text-muted-foreground mt-1">{createdAtMsg}</p> : null}
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Hostname (FQDN)</label>
@@ -635,12 +693,32 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               </div>
             </div>
 
+            <div className="mt-4 pt-4 border-t border-border/50">
+              <h4 className="text-[12px] font-semibold text-foreground mb-2 uppercase tracking-wider">Service activity</h4>
+              <p className="text-[11px] text-muted-foreground mb-2">These timestamps are when staff saved the action. Correcting the commercial created date does not rewrite this log.</p>
+              {serviceActivity.length === 0 ? (
+                <p className="text-[12px] text-muted-foreground">No staff activity recorded for this server yet.</p>
+              ) : (
+                <ul className="space-y-1.5 max-h-40 overflow-y-auto">
+                  {serviceActivity.map((row) => (
+                    <li key={String(row.id)} className="text-[12px] text-muted-foreground">
+                      <span className="font-mono">{row.created_at ? new Date(String(row.created_at)).toLocaleString('en-IN') : '—'}</span>
+                      {' · '}
+                      <span className="text-foreground">{String(row.type || 'event')}</span>
+                      {' · '}
+                      {String(row.description || '')}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
             <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
               <button
                 onClick={deliverCredentials}
                 disabled={saving}
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-emerald-600 text-white text-[12px] font-medium hover:bg-emerald-600/90 disabled:opacity-50 transition-colors"
-                title="Marks ready, builds Guacamole URL, emails + notifies customer"
+                title="Marks ready, emails + notifies customer. A console URL is stored only when a session is bound."
               >
                 {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <KeyRound className="h-3 w-3" />} Deliver credentials
               </button>
@@ -712,6 +790,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 {visibleServices.map((service) => {
                   const id = service.id as string;
                   const mode = (service.provisioning_mode as string) || 'automated';
+                  const caps = serviceCapabilities(service);
+                  const pending = ['pending_provisioning', 'provisioning', 'pending'].includes(String(service.status || ''));
                   return (
                     <tr key={id} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
                       <td className="px-4 py-2.5">
@@ -773,16 +853,16 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                           <button onClick={() => { void openService(service); }} className="p-1 rounded bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Configure &amp; Edit Credentials">
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
-                          <button onClick={() => handleServicePower(id, 'start')} disabled={actionLoading === `start-${id}`} className="p-1 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 transition-colors" title="Start / Power On">
+                          <button onClick={() => handleServicePower(id, 'start')} disabled={pending || actionLoading === `start-${id}`} className="p-1 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 transition-colors disabled:opacity-40" title={caps.powerLive ? 'Start on hypervisor' : 'Record start — machine is not contacted'}>
                             {actionLoading === `start-${id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                           </button>
-                          <button onClick={() => handleServicePower(id, 'restart')} disabled={actionLoading === `restart-${id}`} className="p-1 rounded bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 transition-colors" title="Reboot Instance">
+                          <button onClick={() => handleServicePower(id, 'restart')} disabled={pending || actionLoading === `restart-${id}`} className="p-1 rounded bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 transition-colors disabled:opacity-40" title={caps.powerLive ? 'Reboot on hypervisor' : 'Record reboot — machine is not contacted'}>
                             {actionLoading === `restart-${id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
                           </button>
-                          <button onClick={() => handleServicePower(id, 'snapshot')} disabled={actionLoading === `snapshot-${id}`} className="p-1 rounded bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 transition-colors" title="Create Snapshot">
+                          <button onClick={() => handleServicePower(id, 'snapshot')} disabled={pending || actionLoading === `snapshot-${id}`} className="p-1 rounded bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 transition-colors disabled:opacity-40" title={caps.powerLive ? 'Snapshot on hypervisor' : 'Record snapshot request — no hypervisor snapshot'}>
                             {actionLoading === `snapshot-${id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
                           </button>
-                          <button onClick={() => handleTriggerProvision(id)} disabled={actionLoading === `prov-${id}`} className="p-1 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 transition-colors" title="Trigger Auto-Provisioning">
+                          <button onClick={() => handleTriggerProvision(id)} disabled={caps.staffManaged || actionLoading === `prov-${id}`} className="p-1 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 transition-colors disabled:opacity-40" title={caps.staffManaged ? 'Manual fulfillment — deliver credentials instead' : 'Trigger Auto-Provisioning'}>
                             {actionLoading === `prov-${id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
                           </button>
                           <div className="inline-flex items-center border-l border-border/50 pl-1 ml-1">

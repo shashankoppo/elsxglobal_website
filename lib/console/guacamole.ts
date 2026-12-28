@@ -62,21 +62,40 @@ export function guacamoleEmbedEnabled(): boolean {
   return process.env.GUACAMOLE_EMBED_ENABLED !== 'false'
 }
 
+/** True when the URL opens a specific console session, not the generic Guacamole homepage. */
+export function isBoundConsoleUrl(value: unknown): boolean {
+  const raw = String(value || '').trim()
+  if (!/^https?:\/\//i.test(raw)) return false
+  const normalized = normalizeGuacamoleUrl(raw)
+  try {
+    const url = new URL(normalized)
+    if ((url.hash || '').includes('/client/')) return true
+    if (url.searchParams.get('connection') || url.searchParams.get('id')) return true
+    const path = url.pathname.replace(/\/+$/, '') || '/'
+    return path !== '/guacamole' && path !== '/'
+  } catch {
+    return false
+  }
+}
+
 /**
  * Build a customer-facing console URL.
  * Accepts an absolute Guacamole client URL, or a connection id/name to append.
+ * A bare gateway URL is not a bound session for this server.
  */
 export function buildGuacamoleLaunchUrl(input: {
   absoluteUrl?: string | null
   connectionId?: string | null
 }): string | null {
   const absolute = String(input.absoluteUrl || '').trim()
-  if (/^https?:\/\//i.test(absolute)) return normalizeGuacamoleUrl(absolute)
-
-  const base = getGuacamolePublicUrl()
   const connectionId = String(input.connectionId || '').trim()
+  if (/^https?:\/\//i.test(absolute) && isBoundConsoleUrl(absolute)) {
+    return normalizeGuacamoleUrl(absolute)
+  }
+
+  if (!connectionId) return null
+  const base = getGuacamolePublicUrl()
   if (!base) return null
-  if (!connectionId) return base
 
   // Standard Guacamole webapp client hash route.
   const encoded = encodeURIComponent(connectionId)
@@ -106,7 +125,8 @@ export function resolveServiceConsole(service: {
     (typeof specs.guacamole_connection === 'string' && specs.guacamole_connection) ||
     null
 
-  const absoluteUrl = typeof absolute === 'string' && /^https?:\/\//i.test(absolute.trim()) ? absolute.trim() : null
+  const rawAbsolute = typeof absolute === 'string' && /^https?:\/\//i.test(absolute.trim()) ? absolute.trim() : null
+  const absoluteUrl = rawAbsolute && isBoundConsoleUrl(rawAbsolute) ? rawAbsolute : null
   if (!absoluteUrl && !connectionId) {
     return {
       url: null,

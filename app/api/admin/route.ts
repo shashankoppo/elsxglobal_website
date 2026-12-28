@@ -2773,6 +2773,7 @@ export async function POST(request: Request) {
         .select('id,user_id,order_id,plan_name,hostname,ip_address,username,ssh_port,web_console_url,control_panel_url,specs_json,access_endpoints')
         .eq('id', serviceId)
         .maybeSingle();
+      const { isBoundConsoleUrl } = await import('@/lib/console/guacamole');
       const guacUrl = buildGuacamoleLaunchUrl({
         absoluteUrl: payload.web_console_url || payload.guacamole_url || existingService?.web_console_url,
         connectionId: payload.guacamole_connection_id || payload.guacamole_connection,
@@ -2802,7 +2803,11 @@ export async function POST(request: Request) {
       ] as const) {
         if (payload[key] !== undefined) updates[key] = payload[key];
       }
-      if (guacUrl && !updates.web_console_url) updates.web_console_url = guacUrl;
+      if (updates.web_console_url && !isBoundConsoleUrl(updates.web_console_url)) {
+        updates.web_console_url = guacUrl;
+      } else if (guacUrl && !updates.web_console_url) {
+        updates.web_console_url = guacUrl;
+      }
       const priorSpecs =
         existingService?.specs_json && typeof existingService.specs_json === 'object'
           ? (existingService.specs_json as Record<string, unknown>)
@@ -6720,27 +6725,13 @@ export async function POST(request: Request) {
     if (action === 'update-service') {
       const validatedPayload = updateServiceSchema.parse(payload);
       const { serviceId, action: _action, ...updates } = validatedPayload;
-      const { parseCommercialCreatedAt } = await import('@/lib/admin/createdAt');
-      let nextCreatedAt: string | null = null;
-      if (updates.created_at !== undefined) {
-        const parsedCreated = parseCommercialCreatedAt(updates.created_at);
-        if ('error' in parsedCreated) {
-          return NextResponse.json({ error: parsedCreated.error }, { status: 400 });
-        }
-        nextCreatedAt = parsedCreated.iso;
-        updates.created_at = parsedCreated.iso;
-      }
+      // Created-date corrections use update-record-created-at so activity log times stay on the save clock.
+      delete (updates as Record<string, unknown>).created_at;
       const { data: before } = await supabaseAdmin
         .from('hosting_services')
         .select('id,user_id,status,setup_status,plan_name,hostname,domain,ip_address,username,ssh_port,web_console_url,control_panel_url,order_id,created_at')
         .eq('id', serviceId)
         .maybeSingle();
-      const previousCreatedMs = before?.created_at ? new Date(String(before.created_at)).getTime() : NaN;
-      const nextCreatedMs = nextCreatedAt ? new Date(nextCreatedAt).getTime() : NaN;
-      if (nextCreatedAt && Number.isFinite(previousCreatedMs) && Math.abs(previousCreatedMs - nextCreatedMs) < 1000) {
-        delete updates.created_at;
-        nextCreatedAt = null;
-      }
       // Credential delivery: IP without explicit setup_status promotes pending services to ready
       if (updates.ip_address && updates.setup_status === undefined) {
         updates.setup_status = 'ready';
@@ -6778,13 +6769,6 @@ export async function POST(request: Request) {
           sshPort: Number(updates.ssh_port || before.ssh_port || 22) || 22,
           webConsoleUrl: (updates.web_console_url as string) || before.web_console_url || null,
           controlPanelUrl: (updates.control_panel_url as string) || before.control_panel_url || null,
-        });
-      }
-      if (nextCreatedAt && String(before?.created_at || '') !== nextCreatedAt) {
-        await logActivity('service_created_at', `Corrected created date for service ${serviceId}`, {
-          serviceId,
-          previousCreatedAt: before?.created_at || null,
-          createdAt: nextCreatedAt,
         });
       }
       return NextResponse.json({ ok: true });
@@ -7559,11 +7543,12 @@ export async function POST(request: Request) {
 
       const generatedPassword = password || `Vh#${crypto.randomBytes(8).toString('hex')}!`;
       const { buildGuacamoleLaunchUrl } = await import('@/lib/console/guacamole');
+      const { isBoundConsoleUrl } = await import('@/lib/console/guacamole');
       const guacUrl = buildGuacamoleLaunchUrl({
         absoluteUrl: web_console_url || payload.guacamole_url,
         connectionId: payload.guacamole_connection_id || payload.guacamole_connection,
       });
-      const consoleUrl = guacUrl || web_console_url || null;
+      const consoleUrl = guacUrl || (isBoundConsoleUrl(web_console_url) ? web_console_url : null);
       const endpoints = {
         ...(typeof access_endpoints === 'object' && access_endpoints ? access_endpoints : {}),
         ...(ip_address ? { ssh: `ssh ${username}@${ip_address} -p ${Number(ssh_port) || 22}` } : {}),

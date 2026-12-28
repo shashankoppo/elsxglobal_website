@@ -43,7 +43,8 @@ describe('portal and admin management workflows', () => {
   });
 
   it('lets staff correct commercial created dates and collect with wallet remainder', () => {
-    expect(read('app/admin/components/tickets-users-tab.tsx')).toMatch(/created_at: editingService.created_at/);
+    expect(read('app/admin/components/tickets-users-tab.tsx')).toMatch(/update-record-created-at/);
+    expect(read('app/admin/components/tickets-users-tab.tsx')).toMatch(/entity: 'service'/);
     expect(read('app/api/admin/route.ts')).toMatch(/update-record-created-at/);
     expect(read('lib/billing/collectInvoice.ts')).toMatch(/wallet_applied_paise/);
   });

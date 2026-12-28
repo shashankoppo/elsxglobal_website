@@ -96,6 +96,7 @@ vi.mock('@/lib/billing/subscriptionLifecycle', () => ({
 
 vi.mock('@/lib/console/guacamole', () => ({
   resolveServiceConsole: () => ({ url: null, mode: 'none', reason: null }),
+  isBoundConsoleUrl: (value: unknown) => /^https?:\/\//i.test(String(value || '')) && /\/#\/client\//.test(String(value || '')),
 }));
 
 const ownerUser = {

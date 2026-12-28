@@ -47,9 +47,17 @@ describe('portal service detail honesty', () => {
 
   it('does not treat a generic Guacamole homepage as this server console', () => {
     expect(serviceConsoleBound({ hostname: 'node.example' })).toBe(false);
+    expect(serviceConsoleBound({ web_console_url: 'https://lab.elsxglobal.com/guacamole' })).toBe(false);
     const launch = resolveServiceConsole({ web_console_url: null, access_endpoints: null, specs_json: null });
     expect(launch.url).toBeNull();
     expect(launch.mode).toBe('none');
+    const generic = resolveServiceConsole({
+      web_console_url: 'https://lab.elsxglobal.com/guacamole',
+      access_endpoints: null,
+      specs_json: null,
+    });
+    expect(generic.url).toBeNull();
+    expect(generic.mode).toBe('none');
   });
 
   it('binds console only when the service has a URL or connection id', () => {

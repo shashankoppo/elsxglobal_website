@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MAIL_EVENTS } from '@/lib/mail/events'
 import { renderMail } from '@/lib/mail/templates'
-import { buildGuacamoleLaunchUrl } from '@/lib/console/guacamole'
+import { buildGuacamoleLaunchUrl, isBoundConsoleUrl } from '@/lib/console/guacamole'
 
 describe('mail catalog', () => {
   it('lists the lifecycle events used in production', () => {
@@ -36,7 +36,8 @@ describe('mail catalog', () => {
       planName: 'VPS Standard',
     })
     expect(withoutIp.text).toContain('not included')
-    expect(withoutIp.html).toContain('lab.elsxglobal.com/guacamole')
+    expect(withoutIp.html).toContain('Not bound yet')
+    expect(withoutIp.html).not.toContain('Open Guacamole')
   })
 
   it('escapes staff notice HTML and keeps the branded layout', () => {
@@ -61,16 +62,14 @@ describe('guacamole launch urls', () => {
     ).toBe('https://lab.elsxglobal.com/guacamole/#/client/MQBj')
   })
 
-  it('defaults to the lab Guacamole base', () => {
-    expect(buildGuacamoleLaunchUrl({})).toBe('https://lab.elsxglobal.com/guacamole')
+  it('does not treat the generic Guacamole homepage as a bound server console', () => {
+    expect(buildGuacamoleLaunchUrl({})).toBeNull()
+    expect(isBoundConsoleUrl('https://lab.elsxglobal.com/guacamole')).toBe(false)
+    expect(isBoundConsoleUrl('https://lab.elsxglobal.com/guacamole/#/client/MQBj')).toBe(true)
   })
 
-  it('corrects the misspelled path and a bare lab host', () => {
-    expect(buildGuacamoleLaunchUrl({ absoluteUrl: 'https://lab.elsxglobal.com/guacamoloe' })).toBe(
-      'https://lab.elsxglobal.com/guacamole'
-    )
-    expect(buildGuacamoleLaunchUrl({ absoluteUrl: 'https://lab.elsxglobal.com' })).toBe(
-      'https://lab.elsxglobal.com/guacamole'
-    )
+  it('does not launch a misspelled or bare gateway as this server console', () => {
+    expect(buildGuacamoleLaunchUrl({ absoluteUrl: 'https://lab.elsxglobal.com/guacamoloe' })).toBeNull()
+    expect(buildGuacamoleLaunchUrl({ absoluteUrl: 'https://lab.elsxglobal.com' })).toBeNull()
   })
 })

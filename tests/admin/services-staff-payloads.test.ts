@@ -105,6 +105,7 @@ vi.mock('@/lib/notifications', () => ({
 
 vi.mock('@/lib/console/guacamole', () => ({
   buildGuacamoleLaunchUrl: () => null,
+  isBoundConsoleUrl: () => false,
 }));
 
 const staffUser = {

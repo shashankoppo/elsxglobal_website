@@ -56,20 +56,38 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
   const [manualForm, setManualForm] = useState(DEFAULT_MANUAL_FORM);
   const [loadError, setLoadError] = useState('');
 
-  const fetchServices = useCallback(async () => {
+  const fetchServices = useCallback(async (opts?: { quiet?: boolean }) => {
+    if (!opts?.quiet) setLoading((prev) => prev);
     const res = await adminFetch('list-services');
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      setServices((data as { data?: Record<string, unknown>[] }).data || []);
+      const rows = (data as { data?: Record<string, unknown>[] }).data || [];
+      setServices(rows);
       setLoadError('');
+      const missingEmail = rows.some((row) => String(row.user_id || row.customer_user_id || '') && !String(row.customer_email || '').includes('@'));
+      if (missingEmail && !opts?.quiet) {
+        window.setTimeout(() => { void fetchServices({ quiet: true }); }, 600);
+      }
     } else {
-      setServices([]);
       setLoadError((data as { error?: string }).error || 'Could not load services');
+      if (!opts?.quiet) setServices((prev) => prev);
     }
     setLoading(false);
   }, []);
 
-  useEffect(() => { fetchServices(); }, [fetchServices]);
+  useEffect(() => { void fetchServices(); }, [fetchServices]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void fetchServices({ quiet: true });
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [fetchServices]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -162,6 +180,10 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
       return;
     }
 
+    if (!String(manualForm.user_email || '').includes('@')) {
+      showToast('error', 'Customer email is required so the server stays attached to the account');
+      return;
+    }
     setCreatingManual(true);
     const res = await adminFetch('create-manual-service', {
       ...manualForm,
@@ -258,7 +280,9 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
 
   const needle = serviceQuery.trim().toLowerCase();
   const visibleServices = services.filter((service) => {
-    if (serviceStatus !== 'all' && String(service.status || '') !== serviceStatus) return false;
+    if (serviceStatus === 'needs_customer') {
+      if (String(service.customer_email || '').includes('@') && (service.customer_user_id || service.user_id)) return false;
+    } else if (serviceStatus !== 'all' && String(service.status || '') !== serviceStatus) return false;
     if (!needle) return true;
     const hay = [
       service.plan_name, service.hostname, service.domain, service.ip_address, service.customer_email,
@@ -288,7 +312,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
             >
               <Plus className="h-3.5 w-3.5" /> Provision Manual Server / Service
             </button>
-            <button onClick={fetchServices} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium transition-colors">
+            <button onClick={() => { void fetchServices(); }} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium transition-colors">
               <RefreshCw className="h-3.5 w-3.5" />Refresh
             </button>
           </div>
@@ -314,7 +338,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Order ID (Optional)</label>
-                <input type="text" value={manualForm.order_id} onChange={(e) => setManualForm({ ...manualForm, order_id: e.target.value })} placeholder="UUID to mark active" className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
+                <input type="text" value={manualForm.order_id} onChange={(e) => setManualForm({ ...manualForm, order_id: e.target.value })} placeholder="Blank creates a linked customer order" className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Service Tier</label>
@@ -443,7 +467,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   [
                     ['Plan', String(editingService.plan_name || '')],
                     ['Service id', String(editingService.id || '')],
-                    ['Customer', String(editingService.customer_email || 'Not stored on the order')],
+                    ['Customer', String(editingService.customer_email || 'Account email not resolved yet')],
                     ['User id', String(editingService.customer_user_id || editingService.user_id || '')],
                     ['Order', String(editingService.order_id || '')],
                     ['Order status', String(editingService.order_status || '')],
@@ -479,6 +503,48 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               {credentialsRevealed && editingService.manual_setup_notes ? (
                 <p className="mt-3 text-muted-foreground whitespace-pre-wrap">{String(editingService.manual_setup_notes)}</p>
               ) : null}
+            </div>
+            <div className="mb-4 grid sm:grid-cols-[1fr_auto] gap-2 items-end">
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Customer email</label>
+                <input
+                  type="email"
+                  value={String(editingService.customer_email || '')}
+                  onChange={(e) => setEditingService({ ...editingService, customer_email: e.target.value })}
+                  placeholder="customer@company.com"
+                  className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  void (async () => {
+                    setSaving(true);
+                    const res = await adminFetch('attach-service-customer', {
+                      serviceId: editingService.id,
+                      email: editingService.customer_email,
+                    });
+                    const body = await res.json().catch(() => ({}));
+                    setSaving(false);
+                    if (!res.ok) {
+                      showToast('error', (body as { error?: string }).error || 'Customer could not be attached');
+                      return;
+                    }
+                    showToast('success', 'Customer attached to this server');
+                    setEditingService({
+                      ...editingService,
+                      customer_email: (body as { customer_email?: string }).customer_email || editingService.customer_email,
+                      user_id: (body as { user_id?: string }).user_id || editingService.user_id,
+                      order_id: (body as { order_id?: string }).order_id || editingService.order_id,
+                    });
+                    void fetchServices({ quiet: true });
+                  })();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-medium disabled:opacity-50"
+              >
+                Attach customer
+              </button>
             </div>
             <div className="grid sm:grid-cols-3 gap-4">
               <div>
@@ -584,12 +650,20 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
             </div>
           </div>
         </div>
-      ) : loadError ? (
+      ) : loadError && services.length === 0 ? (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-[13px] text-red-400 flex items-center justify-between gap-2">
           <span>{loadError}</span>
           <button type="button" className="underline" onClick={() => void fetchServices()}>Retry</button>
         </div>
-      ) : services.length === 0 ? (
+      ) : (
+        <>
+        {loadError ? (
+          <div className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400 flex items-center justify-between gap-2">
+            <span>{loadError}</span>
+            <button type="button" className="underline" onClick={() => void fetchServices()}>Retry</button>
+          </div>
+        ) : null}
+        {services.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Server className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No instances provisioned yet. Click &quot;Provision Manual Server / Service&quot; above or approve an order.</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden animate-fade-in">
@@ -605,6 +679,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
             </div>
             <select value={serviceStatus} onChange={(e) => setServiceStatus(e.target.value)} className="bg-background border border-border rounded-md px-2 py-1.5 text-[12px]">
               <option value="all">All statuses</option>
+              <option value="needs_customer">Needs customer</option>
               <option value="active">Active</option>
               <option value="pending_provisioning">Pending provisioning</option>
               <option value="provisioning">Provisioning</option>
@@ -649,7 +724,22 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                         </button>
                       </td>
                       <td className="px-4 py-2.5">
-                        <p className="text-foreground">{(service.customer_email as string) || 'No email on the order'}</p>
+                        {String(service.customer_email || '').includes('@') ? (
+                          <Link
+                            href={`/admin/users/?q=${encodeURIComponent(String(service.customer_email))}`}
+                            className="text-foreground hover:underline"
+                          >
+                            {String(service.customer_email)}
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => { void openService(service); }}
+                            className="text-left text-amber-400 hover:underline"
+                          >
+                            {service.customer_user_id || service.user_id ? 'Account email unresolved — attach' : 'No customer attached — attach'}
+                          </button>
+                        )}
                         <p className="text-[10px] font-mono text-muted-foreground truncate max-w-[180px]" title={String(service.customer_user_id || service.user_id || '')}>
                           {String(service.customer_user_id || service.user_id || 'no user id')}
                         </p>
@@ -715,6 +805,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
             </table>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

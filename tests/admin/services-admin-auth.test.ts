@@ -10,10 +10,14 @@ function queryChain(result: QueryResult) {
   const self = () => q;
   q.select = vi.fn(self);
   q.eq = vi.fn(self);
+  q.in = vi.fn(async () => result);
+  q.update = vi.fn(self);
   q.order = vi.fn(() => Promise.resolve(result));
   q.limit = vi.fn(async () => result);
   q.maybeSingle = vi.fn(async () => result);
   q.insert = vi.fn(async () => ({ data: null, error: null }));
+  q.then = (resolve: (value: QueryResult) => unknown, reject?: (reason: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve, reject);
   return q;
 }
 

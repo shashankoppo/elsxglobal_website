@@ -364,7 +364,7 @@ export function InvoicesDesk({
                         </button>
                         <p className="text-[10px] text-muted-foreground uppercase">{invoiceKind(inv) === 'credit' ? 'Credit note' : 'Tax invoice'}</p>
                       </td>
-                      <td className="px-3 py-2">{String(inv.customer_email || 'No email on order')}</td>
+                      <td className="px-3 py-2">{String(inv.customer_email || (inv.user_id ? 'Account email unresolved' : 'No customer attached'))}</td>
                       <td className="px-3 py-2">{String(inv.plan_name || '—')}</td>
                       <td className="px-3 py-2 text-right">{formatInvoiceInr(inv.display_amount ?? inv.amount)}</td>
                       <td className="px-3 py-2 text-right">

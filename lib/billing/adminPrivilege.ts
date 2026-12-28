@@ -312,6 +312,7 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'resend-onion-mail': 'admin.cloud.write',
   'delete-cloud-resource': 'admin.cloud.write',
   'update-service': 'admin.services.write',
+  'attach-service-customer': 'admin.services.write',
   'update-record-created-at': 'admin.read',
   'get-payment-settings': 'admin.payment_settings',
   'save-payment-settings': 'admin.payment_settings',

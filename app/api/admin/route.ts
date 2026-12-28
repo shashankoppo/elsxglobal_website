@@ -484,6 +484,22 @@ export async function POST(request: Request) {
         data = data.filter((row) => haystackMatch(row, query.q, ['id', 'plan_name', 'user_email', 'customer_email', 'domain', 'status', 'razorpay_order_id', 'user_id']));
       }
       if (query.status !== 'all') data = data.filter((row) => String(row.status || '') === query.status);
+      const missingOrderUsers = [
+        ...new Set(
+          data
+            .filter((row) => !String(row.user_email || '').includes('@'))
+            .map((row) => String(row.user_id || ''))
+            .filter(Boolean),
+        ),
+      ];
+      if (missingOrderUsers.length) {
+        const { loadAuthEmailsByUserId, normalizeCustomerEmail } = await import('@/lib/admin/serviceCustomer');
+        const authEmails = await loadAuthEmailsByUserId(supabaseAdmin, missingOrderUsers);
+        data = data.map((row) => {
+          const email = normalizeCustomerEmail(row.user_email) || authEmails.get(String(row.user_id || '')) || '';
+          return email ? { ...row, user_email: email, customer_email: email } : row;
+        });
+      }
       return NextResponse.json({ data, meta: { q: query.q, status: query.status, count: data.length } });
     }
     
@@ -755,6 +771,22 @@ export async function POST(request: Request) {
           order_buyer_gstin: order?.buyer_gstin ?? null,
         };
       });
+      const missingInvoiceUsers = [
+        ...new Set(
+          data
+            .filter((row: Record<string, unknown>) => !String(row.customer_email || '').includes('@'))
+            .map((row: Record<string, unknown>) => String(row.user_id || ''))
+            .filter((id: string) => Boolean(id)),
+        ),
+      ] as string[];
+      if (missingInvoiceUsers.length) {
+        const { loadAuthEmailsByUserId } = await import('@/lib/admin/serviceCustomer');
+        const authEmails = await loadAuthEmailsByUserId(supabaseAdmin, missingInvoiceUsers);
+        data = data.map((row: Record<string, unknown>) => ({
+          ...row,
+          customer_email: String(row.customer_email || '') || authEmails.get(String(row.user_id || '')) || null,
+        }));
+      }
       if (query.q) {
         data = data.filter((row: Record<string, unknown>) =>
           haystackMatch(row, query.q, ['id', 'invoice_number', 'order_id', 'customer_email', 'plan_name', 'buyer_gstin', 'user_id', 'status'])
@@ -4154,6 +4186,13 @@ export async function POST(request: Request) {
       const { SERVICES_STAFF_SELECT, mapStaffServiceListRow, stripServicesSecrets } = await import(
         '@/lib/admin/servicesDesk'
       );
+      const {
+        ORDER_CUSTOMER_SELECT,
+        loadAuthEmailsByUserId,
+        normalizeCustomerEmail,
+        pickOrderForService,
+        resolveServiceCustomerEmail,
+      } = await import('@/lib/admin/serviceCustomer');
       let data: Record<string, unknown>[] = [];
       const listed = await supabaseAdmin
         .from('hosting_services')
@@ -4175,35 +4214,131 @@ export async function POST(request: Request) {
       } else {
         data = (listed.data || []) as Record<string, unknown>[];
       }
-      const orders = await resilientList(supabaseAdmin, 'hosting_orders', 'created_at', false);
-      const orderById = new Map<string, Record<string, unknown>>(
-        (orders || []).map((order: Record<string, unknown>) => [String(order.id), order])
-      );
+
+      const orderIds = [...new Set(data.map((row) => String(row.order_id || '')).filter(Boolean))];
+      const userIds = [...new Set(data.map((row) => String(row.user_id || '')).filter(Boolean))];
+      let orders: Record<string, unknown>[] = [];
+      const loadOrders = async (column: 'id' | 'user_id', values: string[]) => {
+        if (!values.length) return [] as Record<string, unknown>[];
+        const asRows = (value: unknown) => (Array.isArray(value) ? (value as Record<string, unknown>[]) : []);
+        try {
+          const listedOrders = await supabaseAdmin.from('hosting_orders').select(ORDER_CUSTOMER_SELECT).in(column, values);
+          if (!listedOrders.error) return asRows(listedOrders.data);
+          if (isDeskReadError(listedOrders.error)) {
+            healPostgrestSchema().catch(() => {});
+            const fallback = await supabaseAdmin
+              .from('hosting_orders')
+              .select('id, user_id, user_email, status, billing_cycle, total, payment_method, domain, created_at')
+              .in(column, values);
+            if (!fallback.error) return asRows(fallback.data);
+          }
+        } catch {
+          /* Direct PG fallback below. */
+        }
+        try {
+          const all = ((await pgListTable('hosting_orders', 'created_at', false)) || []) as Record<string, unknown>[];
+          const wanted = new Set(values);
+          return all.filter((row) => wanted.has(String(row[column] || '')));
+        } catch {
+          return [];
+        }
+      };
+      const [ordersByIdRows, ordersByUserRows] = await Promise.all([
+        loadOrders('id', orderIds),
+        loadOrders('user_id', userIds),
+      ]);
+      const orderSeen = new Set<string>();
+      for (const order of [...ordersByIdRows, ...ordersByUserRows]) {
+        const id = String(order.id || '');
+        if (!id || orderSeen.has(id)) continue;
+        orderSeen.add(id);
+        orders.push(order);
+      }
       const emailByUser = new Map<string, string>();
-      for (const order of orders || []) {
-        const uid = String((order as Record<string, unknown>).user_id || '');
-        const email = String((order as Record<string, unknown>).user_email || '');
+      for (const order of orders) {
+        const uid = String(order.user_id || '');
+        const email = normalizeCustomerEmail(order.user_email);
         if (uid && email && !emailByUser.has(uid)) emailByUser.set(uid, email);
       }
+      const inferredUserIds = [
+        ...new Set(
+          data
+            .map((service) => {
+              const order = pickOrderForService(service, orders);
+              return String(service.user_id || order?.user_id || '');
+            })
+            .filter(Boolean),
+        ),
+      ];
+      const missingUserIds = inferredUserIds.filter((id) => !emailByUser.has(id));
+      const authEmails = await loadAuthEmailsByUserId(supabaseAdmin, missingUserIds);
+      for (const [uid, email] of authEmails) {
+        if (!emailByUser.has(uid)) emailByUser.set(uid, email);
+      }
+      const repairs: Array<{ id: string; user_email: string }> = [];
+      for (const order of orders) {
+        if (normalizeCustomerEmail(order.user_email)) continue;
+        const email = emailByUser.get(String(order.user_id || '')) || '';
+        if (email && order.id) repairs.push({ id: String(order.id), user_email: email });
+      }
+      if (repairs.length) {
+        const repaired = new Map(repairs.map((row) => [row.id, row.user_email]));
+        for (const order of orders) {
+          const email = repaired.get(String(order.id || ''));
+          if (email) order.user_email = email;
+        }
+        await Promise.all(
+          repairs.map((row) =>
+            supabaseAdmin.from('hosting_orders').update({ user_email: row.user_email }).eq('id', row.id),
+          ),
+        );
+      }
+      const serviceRepairs: Array<{ id: string; user_id?: string; order_id?: string }> = [];
       const enriched = (data || []).map((service: Record<string, unknown>) => {
-        const order = orderById.get(String(service.order_id || ''));
+        const order = pickOrderForService(service, orders);
         const userId = String(service.user_id || order?.user_id || '');
-        return mapStaffServiceListRow(service, {
-          customer_user_id: userId,
-          customer_email:
-            (order && String(order['user_email'] || '')) ||
-            emailByUser.get(userId) ||
-            '',
-          order_status: order ? String(order['status'] || '') : '',
-          order_billing_cycle: order ? String(order['billing_cycle'] || '') : '',
-          order_total: order ? order['total'] ?? null : null,
-          order_os: order ? String(order['os_selection'] || '') : '',
-          order_region: order ? String(order['server_location'] || '') : '',
-          order_payment: order ? String(order['payment_method'] || '') : '',
-          order_domain: order ? String(order['domain'] || '') : '',
-          order_created: order ? String(order['created_at'] || '') : '',
-        });
+        const orderId = String(service.order_id || order?.id || '');
+        if (service.id && ((!service.user_id && userId) || (!service.order_id && orderId))) {
+          serviceRepairs.push({
+            id: String(service.id),
+            ...(userId ? { user_id: userId } : {}),
+            ...(orderId ? { order_id: orderId } : {}),
+          });
+        }
+        return mapStaffServiceListRow(
+          { ...service, user_id: userId || service.user_id, order_id: orderId || service.order_id },
+          {
+            customer_user_id: userId,
+            customer_email: resolveServiceCustomerEmail({
+              orderEmail: order?.user_email,
+              userId,
+              emailByUser,
+              authEmails,
+            }),
+            order_status: order ? String(order['status'] || '') : '',
+            order_billing_cycle: order ? String(order['billing_cycle'] || '') : '',
+            order_total: order ? order['total'] ?? null : null,
+            order_os: order ? String(order['os_selection'] || '') : '',
+            order_region: order ? String(order['server_location'] || '') : '',
+            order_payment: order ? String(order['payment_method'] || '') : '',
+            order_domain: order ? String(order['domain'] || '') : '',
+            order_created: order ? String(order['created_at'] || '') : '',
+          },
+        );
       });
+      if (serviceRepairs.length) {
+        await Promise.all(
+          serviceRepairs.map((row) =>
+            supabaseAdmin
+              .from('hosting_services')
+              .update({
+                ...(row.user_id ? { user_id: row.user_id } : {}),
+                ...(row.order_id ? { order_id: row.order_id } : {}),
+              })
+              .eq('id', row.id),
+          ),
+        );
+      }
       return NextResponse.json({ data: enriched });
     }
 
@@ -6562,6 +6697,56 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (action === 'attach-service-customer') {
+      const serviceId = String(payload.serviceId || payload.service_id || '').trim();
+      const { findAuthUserIdByEmail, loadAuthEmailsByUserId, normalizeCustomerEmail, ensureCustomerOrder } =
+        await import('@/lib/admin/serviceCustomer');
+      const email = normalizeCustomerEmail(payload.email || payload.user_email || payload.customer_email);
+      if (!serviceId || !email) {
+        return NextResponse.json({ error: 'serviceId and customer email are required' }, { status: 400 });
+      }
+      const { data: service } = await supabaseAdmin
+        .from('hosting_services')
+        .select('id, user_id, order_id, plan_name, tier, domain, hostname')
+        .eq('id', serviceId)
+        .maybeSingle();
+      if (!service?.id) return NextResponse.json({ error: 'Service not found' }, { status: 404 });
+      const userId = await findAuthUserIdByEmail(supabaseAdmin, email);
+      if (!userId) {
+        return NextResponse.json(
+          { error: 'No customer account exists for that email. Ask the customer to sign up first.' },
+          { status: 400 },
+        );
+      }
+      const orderId = await ensureCustomerOrder(supabaseAdmin, {
+        userId,
+        email,
+        orderId: service.order_id ? String(service.order_id) : null,
+        planName: String(service.plan_name || 'Manual Dedicated Server'),
+        tier: String(service.tier || 'dedicated'),
+        domain: service.domain ? String(service.domain) : null,
+        hostname: service.hostname ? String(service.hostname) : null,
+      });
+      const { error } = await supabaseAdmin
+        .from('hosting_services')
+        .update({ user_id: userId, order_id: orderId || service.order_id || null })
+        .eq('id', serviceId);
+      if (error) throw error;
+      await logActivity('service_customer_attach', `Attached ${email} to service ${serviceId}`, {
+        serviceId,
+        userId,
+        orderId,
+        previousUserId: service.user_id || null,
+      });
+      const authEmails = await loadAuthEmailsByUserId(supabaseAdmin, [userId]);
+      return NextResponse.json({
+        ok: true,
+        user_id: userId,
+        customer_email: authEmails.get(userId) || email,
+        order_id: orderId,
+      });
+    }
+
     if (action === 'update-record-created-at') {
       const { parseCommercialCreatedAt, CREATED_AT_ENTITIES } = await import('@/lib/admin/createdAt');
       const entity = String(payload.entity || '') as keyof typeof CREATED_AT_ENTITIES;
@@ -7221,30 +7406,15 @@ export async function POST(request: Request) {
       } = payload;
 
       let resolvedUserId = user_id;
-      const customerEmail = String(user_email || '').trim().toLowerCase();
+      const { findAuthUserIdByEmail, loadAuthEmailsByUserId, normalizeCustomerEmail, ensureCustomerOrder } =
+        await import('@/lib/admin/serviceCustomer');
+      let customerEmail = normalizeCustomerEmail(user_email);
       if (!resolvedUserId && customerEmail) {
-        try {
-          const { listAuthUsersPaged } = await import('@/lib/admin/ops-search');
-          const users = await listAuthUsersPaged((opts) => supabaseAdmin.auth.admin.listUsers(opts));
-          const found = users.find((u) => String(u.email || '').toLowerCase() === customerEmail);
-          if (found) resolvedUserId = found.id;
-        } catch {
-          resolvedUserId = resolvedUserId || '';
-        }
-        if (!resolvedUserId) {
-          try {
-            const row = await withPgClient(async (client) => {
-              const res = await client.query(
-                `SELECT id::text AS id FROM auth.users WHERE lower(email) = lower($1) LIMIT 1`,
-                [customerEmail]
-              );
-              return res.rows?.[0] || null;
-            });
-            if (row?.id) resolvedUserId = String(row.id);
-          } catch {
-            resolvedUserId = resolvedUserId || '';
-          }
-        }
+        resolvedUserId = await findAuthUserIdByEmail(supabaseAdmin, customerEmail);
+      }
+      if (resolvedUserId && !customerEmail) {
+        const authEmails = await loadAuthEmailsByUserId(supabaseAdmin, [String(resolvedUserId)]);
+        customerEmail = authEmails.get(String(resolvedUserId)) || '';
       }
 
       if (!resolvedUserId) {
@@ -7257,6 +7427,16 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+
+      const linkedOrderId = await ensureCustomerOrder(supabaseAdmin, {
+        userId: String(resolvedUserId),
+        email: customerEmail,
+        orderId: order_id || null,
+        planName: String(plan_name),
+        tier: String(tier),
+        domain: domain || null,
+        hostname: hostname || null,
+      });
 
       const generatedPassword = password || `Vh#${crypto.randomBytes(8).toString('hex')}!`;
       const { buildGuacamoleLaunchUrl } = await import('@/lib/console/guacamole');
@@ -7279,7 +7459,7 @@ export async function POST(request: Request) {
         .from('hosting_services')
         .insert({
           user_id: resolvedUserId,
-          order_id: order_id || null,
+          order_id: linkedOrderId || order_id || null,
           plan_name,
           tier,
           domain: domain || hostname || null,
@@ -7319,11 +7499,16 @@ export async function POST(request: Request) {
 
       if (createErr) throw createErr;
 
-      if (order_id) {
+      if (linkedOrderId || order_id) {
         await supabaseAdmin
           .from('hosting_orders')
-          .update({ status: 'active', updated_at: new Date().toISOString() })
-          .eq('id', order_id);
+          .update({
+            status: 'active',
+            user_id: resolvedUserId,
+            ...(customerEmail ? { user_email: customerEmail } : {}),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', linkedOrderId || order_id);
       }
 
       {
@@ -7338,7 +7523,7 @@ export async function POST(request: Request) {
           void emitMailEvent('credentials_delivered', {
             to,
             serviceId: String(created.id),
-            orderId: order_id ? String(order_id) : '',
+            orderId: linkedOrderId || (order_id ? String(order_id) : ''),
             planName: String(plan_name),
             hostname: hostname || domain || null,
             ipAddress: ip_address || null,

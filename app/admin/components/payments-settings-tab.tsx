@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { adminFetch, createClient } from './admin-fetch';
 import { CONTACT } from '@/lib/contact';
-import { publicTrustBadges } from '@/lib/site/siteSettings';
+import { publicTrustBadges } from '@/lib/site/siteSettingsPublic';
 import {
   Loader2, RefreshCw, Search, X as XIcon, Send,
   Users, Receipt, Wallet, TrendingUp, DollarSign, Database as DbIcon,

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mergePaymentSettingsForSave, maskPaymentSettingsForAdmin } from '@/lib/billing/paymentSettings';
 import { maskProvisioningSettingsForAdmin, mergeProvisioningSettingsForSave } from '@/lib/admin/provisioningSettings';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { publicTrustBadges, sanitizeSiteSettingsForSave, toPublicSiteSettings } from '@/lib/site/siteSettings';
 
 describe('settings round-trips', () => {
@@ -57,5 +59,13 @@ describe('settings round-trips', () => {
     );
     expect(saved.proxmox_token_secret).toBe('keep-me');
     expect(saved.hestiacp_user).toBe('ops');
+  });
+
+  it('keeps the admin settings client off the Postgres fallback module', () => {
+    const tab = readFileSync(resolve(process.cwd(), 'app/admin/components/payments-settings-tab.tsx'), 'utf8');
+    const shared = readFileSync(resolve(process.cwd(), 'lib/site/siteSettingsPublic.ts'), 'utf8');
+    expect(tab).toMatch(/siteSettingsPublic/);
+    expect(tab).not.toMatch(/from '@\/lib\/site\/siteSettings'/);
+    expect(shared).not.toMatch(/pgFallback/);
   });
 });

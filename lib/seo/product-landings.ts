@@ -163,11 +163,11 @@ function landingForPlan(plan: PlanDefinition): ProductLanding {
   const tld = plan.category === 'domains' ? plan.name.replace(/\s+Domain Registration$/i, '') : ''
   const title =
     plan.category === 'domains'
-      ? `${tld} domain registration — ${priceLabel}`
+      ? `${tld} domain registration and pricing`
       : `${plan.name} — ${categoryLabel} pricing`
   const description =
     plan.category === 'domains'
-      ? `Register a ${tld} domain for 1–10 years at ${priceLabel}, billed in INR. ${CATALOG_TAX_CARD_NOTE}. Manage lock, privacy, nameservers, and DNS records from your VaultHost dashboard.`
+      ? `Register a ${tld} domain for up to 10 years, billed in INR. ${CATALOG_TAX_CARD_NOTE}. Manage lock, privacy, nameservers, and DNS records from your VaultHost dashboard.`
       : `${planSummary(plan)} ${priceLabel}, billed in INR. ${CATALOG_TAX_CARD_NOTE}.`
 
   return {

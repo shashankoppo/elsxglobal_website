@@ -4,10 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
-import { cleanDomainInput, tldForDomain } from '@/lib/domains/catalog';
+import { useDomainPricing } from '@/components/domains/use-domain-pricing';
+import { cleanDomainInput, domainCheckoutHref, tldForDomain } from '@/lib/domains/catalog';
+import { quoteDomain } from '@/lib/domains/pricing';
+import { formatPaise } from '@/lib/i18n/format';
 
 type TransferRow = {
   id: string;
+  service_id?: string | null;
   domain: string;
   status: string;
   response_detail?: string | null;
@@ -15,6 +19,8 @@ type TransferRow = {
 };
 
 const STATUS_LABEL: Record<string, string> = {
+  awaiting_payment: 'Awaiting payment',
+  cancelled: 'Cancelled',
   pending: 'In review',
   completed: 'Submitted to registrar',
   failed: 'Needs attention',
@@ -53,7 +59,20 @@ export function TransferRequestForm({ embedded = false }: { embedded?: boolean }
   }, [load]);
 
   const name = cleanDomainInput(domain);
+  const book = useDomainPricing();
   const supported = name.includes('.') ? tldForDomain(name) : undefined;
+  const quote = supported ? quoteDomain(book, supported.planId, 'transfer', 1) : null;
+
+  const cancel = async (transferId: string) => {
+    const res = await fetch('/api/portal/domains/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'transfer-cancel', transferId }),
+    }).catch(() => null);
+    const body = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
+    setMessage(res?.ok ? { ok: true, text: 'Transfer request cancelled.' } : { ok: false, text: body?.error || 'Transfer could not be cancelled.' });
+    await load();
+  };
 
   const submit = async () => {
     setBusy(true);
@@ -64,9 +83,12 @@ export function TransferRequestForm({ embedded = false }: { embedded?: boolean }
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'transfer-request', domain: name, authCode }),
       });
-      const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+      const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string; transferId?: string; planId?: string; paymentRequired?: boolean };
       if (!res.ok) setMessage({ ok: false, text: body.error || 'Transfer request was not saved.' });
-      else {
+      else if (body.paymentRequired && body.planId && body.transferId) {
+        window.location.href = domainCheckoutHref(body.planId, name, 1, undefined, body.transferId);
+        return;
+      } else {
         setMessage({ ok: true, text: 'Transfer request received. Our team will review it and submit it to the registrar.' });
         setAuthCode('');
         await load();
@@ -95,6 +117,11 @@ export function TransferRequestForm({ embedded = false }: { embedded?: boolean }
         <div>
           <label htmlFor="transfer-domain" className="text-sm text-text-secondary-v4">Domain name</label>
           <input id="transfer-domain" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="example.com" autoComplete="off" spellCheck={false} className="mt-1 w-full rounded-btn bg-ink border border-hairline px-3 py-2.5 text-sm text-text-primary-v4" />
+          {quote ? (
+            <p className="mt-2 rounded-lg border border-hairline px-3 py-2 text-xs text-text-secondary-v4">
+              Transfer price <span className="font-semibold text-text-primary-v4">{formatPaise(quote.totalPaise)}</span> including one year. Renews at {formatPaise(quote.nextRenewalPaise)}/yr.
+            </p>
+          ) : null}
           {name.includes('.') && !supported ? (
             <p className="mt-1 text-xs text-amber-500">This extension is not in our standard list. Our team will confirm whether it can be transferred.</p>
           ) : null}
@@ -112,7 +139,7 @@ export function TransferRequestForm({ embedded = false }: { embedded?: boolean }
               <p className="mt-1 text-xs text-text-muted-v4">The code is kept for submission and is not displayed again.</p>
             </div>
             <button type="submit" disabled={busy || !name.includes('.') || authCode.trim().length < 6} className="v4-btn-primary px-5 py-2.5 text-sm disabled:opacity-50">
-              {busy ? 'Submitting' : 'Submit transfer request'}
+              {busy ? 'Checking' : quote ? 'Continue to payment' : 'Submit transfer request'}
             </button>
           </>
         ) : signedIn === false ? (
@@ -137,7 +164,15 @@ export function TransferRequestForm({ embedded = false }: { embedded?: boolean }
                       {row.response_detail ? ` · ${row.response_detail}` : ''}
                     </p>
                   </div>
-                  <span className="text-xs rounded-full border border-hairline px-2.5 py-1 text-text-secondary-v4 self-start sm:self-auto">{STATUS_LABEL[row.status] || row.status}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs rounded-full border border-hairline px-2.5 py-1 text-text-secondary-v4">{STATUS_LABEL[row.status] || row.status}</span>
+                    {row.status === 'awaiting_payment' && tldForDomain(row.domain) ? (
+                      <Link href={domainCheckoutHref(tldForDomain(row.domain)!.planId, row.domain, 1, undefined, row.id)} className="v4-btn-primary px-3 py-1 text-xs">Pay now</Link>
+                    ) : null}
+                    {!row.service_id && ['awaiting_payment', 'pending', 'failed'].includes(row.status) ? (
+                      <button type="button" onClick={() => void cancel(row.id)} className="text-xs text-text-muted-v4 hover:text-red-500">Cancel</button>
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>

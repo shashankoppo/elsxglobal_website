@@ -156,9 +156,9 @@ export function VaultHostNavbar() {
               </div>
 
               {[
-                { href: '/vaulthost/domains/', label: 'Domains' },
                 { href: '/vaulthost/cloud/', label: 'Cloud' },
                 { href: '/vaulthost/pricing/', label: 'Pricing' },
+                { href: '/vaulthost/domains/', label: 'Domains' },
                 { href: '/vaulthost/kb/', label: 'Docs' },
               ].map((link) => {
                 const active = Boolean(pathname?.startsWith(link.href.replace(/\/$/, '')));
@@ -195,13 +195,13 @@ export function VaultHostNavbar() {
           </form>
 
           {/* Right side */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <div className="hidden sm:block">
               <LiveStatusChip compact />
             </div>
             <ThemeToggle />
             <NavAuthCta variant="desktop" />
-            <Link href="/vaulthost/pricing" aria-label="Plans" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-btn v4-btn-primary text-sm">
+            <Link href="/vaulthost/pricing" aria-label="Plans" className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-btn v4-btn-primary text-sm">
               <ShoppingCart className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Plans</span>
             </Link>
@@ -248,7 +248,7 @@ export function VaultHostNavbar() {
                     value={domainQuery}
                     onChange={(e) => setDomainQuery(e.target.value)}
                     placeholder="Search for a domain"
-                aria-label="Search for a domain"
+                    aria-label="Search for a domain"
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm focus:outline-none transition-colors"
                     style={{
                       background: 'hsl(215,25%,13%)',

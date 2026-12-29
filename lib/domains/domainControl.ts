@@ -99,6 +99,17 @@ export async function runDomainControl(input: {
   if (input.userId && text(service.user_id) !== input.userId) return { ok: false, message: 'Service not found.' };
 
   const domain = normalizeDomainName(service.domain || service.hostname);
+  if (input.userId && (input.action === 'unlock' || input.action === 'email-auth-code' || input.action === 'privacy-on')) {
+    const { loadAccountPolicy, loadPricingConfig } = await import('@/lib/domains/pricingStore');
+    if (input.action === 'privacy-on') {
+      const { tldForDomain } = await import('@/lib/domains/catalog');
+      const planId = tldForDomain(domain)?.planId;
+      const rate = (await loadPricingConfig()).overrides.find((row) => row.planId === planId);
+      if (rate && !rate.privacySupported) return { ok: false, message: 'WHOIS privacy is not offered for this extension.' };
+    } else if ((await loadAccountPolicy(input.userId)).transferOutBlocked) {
+      return { ok: false, message: 'Transfers out are paused on this account. Contact support.' };
+    }
+  }
   const settings = await loadRegistrarSettings(input.admin);
   const ready = registrarReadiness(settings);
   if (!ready.live) return { ok: false, message: ready.message };
@@ -153,6 +164,11 @@ export async function runDomainControl(input: {
           message: 'Synced from NameSilo.',
           environment: client.environment,
         }, input.admin);
+        if (summary?.status === 'transfer_pending') {
+          const active = { status: 'active', setup_status: 'ready' };
+          if (input.admin) await input.admin.from('hosting_services').update(active).eq('id', service.id);
+          else await pgUpsertRow('hosting_services', { id: service.id, ...active }, 'id');
+        }
       }
     }
 
@@ -326,10 +342,25 @@ export async function requestDomainTransfer(input: {
   userId: string;
   domain: string;
   authCode: string;
-}): Promise<{ ok: boolean; message: string }> {
+}): Promise<{ ok: boolean; message: string; transferId?: string; planId?: string; paymentRequired?: boolean }> {
   const domain = normalizeDomainName(input.domain);
   const auth = text(input.authCode);
   if (!isRegistrableDomain(domain) || auth.length < 6) return { ok: false, message: 'Enter the domain and the authorization code from the current registrar.' };
+  const { tldForDomain } = await import('@/lib/domains/catalog');
+  const { loadPriceBook } = await import('@/lib/domains/pricingStore');
+  const { purchaseBlockReason } = await import('@/lib/domains/pricing');
+  const { book, config } = await loadPriceBook(input.userId, true);
+  const tld = tldForDomain(domain);
+  const rate = tld ? book.rates.find((row) => row.planId === tld.planId) : undefined;
+  if (rate) {
+    const blocked = purchaseBlockReason(book, rate, 'transfer');
+    if (blocked) return { ok: false, message: blocked };
+  } else if (book.account.purchaseBlocked) {
+    return { ok: false, message: 'Domain purchases are paused on this account. Contact support.' };
+  }
+  const needsPayment = Boolean(rate && config.policy.requirePaidTransfer);
+  const nextStatus = needsPayment ? 'awaiting_payment' : 'pending';
+
   const settings = await loadRegistrarSettings();
   const ready = registrarReadiness(settings);
   if (!ready.live) return { ok: false, message: ready.message };
@@ -339,13 +370,22 @@ export async function requestDomainTransfer(input: {
   if (!checked.data?.transferable) return { ok: false, message: 'NameSilo reports that this domain is not transferable right now.' };
 
   const key = `transfer-request:${input.userId}:${domain}`;
+  const done = (id: string, status: string) => ({
+    ok: true,
+    message: status === 'awaiting_payment'
+      ? 'Transfer details saved. Pay for the transfer to send it for review.'
+      : 'Transfer request saved for staff. The authorization code is not shown again.',
+    transferId: id,
+    planId: rate?.planId,
+    paymentRequired: status === 'awaiting_payment',
+  });
   try {
     const existing = await withPgClient(async (client) => {
       const res = await client.query(
-        'SELECT id, status FROM public.domain_operations WHERE idempotency_key = $1 LIMIT 1',
+        'SELECT id, status, service_id FROM public.domain_operations WHERE idempotency_key = $1 LIMIT 1',
         [key],
       );
-      return (res.rows?.[0] as { id?: string; status?: string } | undefined) || null;
+      return (res.rows?.[0] as { id?: string; status?: string; service_id?: string | null } | undefined) || null;
     }).catch(() => null);
 
     if (existing?.status === 'pending') {
@@ -354,16 +394,17 @@ export async function requestDomainTransfer(input: {
     if (existing?.status === 'completed') {
       return { ok: false, message: 'This transfer was already submitted to NameSilo.' };
     }
-    if (existing?.id && existing.status === 'failed') {
+    if (existing?.id && ['failed', 'awaiting_payment', 'cancelled'].includes(String(existing.status))) {
+      const status = existing.service_id ? 'pending' : nextStatus;
       await withPgClient(async (client) => {
         await client.query(
           `UPDATE public.domain_operations
-           SET status = 'pending', auth_code = $2, response_code = NULL, response_detail = NULL, completed_at = NULL
+           SET status = $3, auth_code = $2, response_code = NULL, response_detail = NULL, completed_at = NULL
            WHERE id = $1`,
-          [existing.id, auth],
+          [existing.id, auth, status],
         );
       });
-      return { ok: true, message: 'Transfer request saved for staff. The authorization code is not shown again.' };
+      return done(existing.id, status);
     }
 
     const saved = await pgInsertRow('domain_operations', {
@@ -371,23 +412,46 @@ export async function requestDomainTransfer(input: {
       domain,
       operation: 'transfer-request',
       idempotency_key: key,
-      status: 'pending',
+      status: nextStatus,
       auth_code: auth,
       request_summary: { domain },
       actor: 'customer',
     });
     if (!saved) return { ok: false, message: 'Transfer request could not be saved.' };
+    return done(String(saved.id), nextStatus);
   } catch {
     return { ok: false, message: 'Transfer desk is not ready to save this request.' };
   }
-  return { ok: true, message: 'Transfer request saved for staff. The authorization code is not shown again.' };
+}
+
+export async function markTransferPaid(admin: AdminLike, operationId: string, serviceId: string): Promise<string> {
+  const { data } = await admin.from('domain_operations').select('status, service_id').eq('id', operationId).maybeSingle();
+  const row = data || (await pgFindOneByColumn('domain_operations', 'id', operationId));
+  const status = text(row?.status);
+  if (status === 'completed') return status;
+  if (status === 'awaiting_payment' || status === 'cancelled' || !row?.service_id) {
+    await admin.from('domain_operations').update({ status: status === 'failed' ? 'failed' : 'pending', service_id: serviceId }).eq('id', operationId);
+  }
+  return 'pending';
+}
+
+export async function cancelDomainTransfer(userId: string, operationId: string): Promise<boolean> {
+  return withPgClient(async (client) => {
+    const res = await client.query(
+      `UPDATE public.domain_operations SET status = 'cancelled', auth_code = NULL, completed_at = now()
+       WHERE id = $1 AND user_id = $2 AND operation = 'transfer-request' AND service_id IS NULL
+         AND status IN ('awaiting_payment', 'pending', 'failed') RETURNING id`,
+      [operationId, userId],
+    );
+    return Boolean(res.rows?.[0]);
+  }).catch(() => false);
 }
 
 export async function listCustomerTransferRequests(userId: string) {
   try {
     return await withPgClient(async (client) => {
       const res = await client.query(
-        `SELECT id, domain, operation, status, response_detail, created_at, completed_at
+        `SELECT id, service_id, domain, operation, status, response_detail, created_at, completed_at
          FROM public.domain_operations
          WHERE user_id = $1 AND operation = 'transfer-request'
          ORDER BY created_at DESC
@@ -425,6 +489,8 @@ export async function executeDomainTransfer(input: {
   const row = data || (await pgFindOneByColumn('domain_operations', 'id', input.operationId));
   if (!row || text(row.operation) !== 'transfer-request') return { ok: false, message: 'Transfer request not found.' };
   if (text(row.status) === 'completed') return { ok: true, message: 'Transfer already submitted.' };
+  if (text(row.status) === 'awaiting_payment') return { ok: false, message: 'The customer has not paid for this transfer yet.' };
+  if (text(row.status) === 'cancelled') return { ok: false, message: 'The customer cancelled this transfer.' };
   const settings = await loadRegistrarSettings(input.admin);
   const ready = registrarReadiness(settings);
   if (!ready.live) return { ok: false, message: ready.message };
@@ -443,6 +509,12 @@ export async function executeDomainTransfer(input: {
       })
       .eq('id', input.operationId);
     if (!transferred.ok) return { ok: false, message: transferred.detail || 'NameSilo did not accept the transfer.' };
+    if (row.service_id) {
+      const service = await loadService(String(row.service_id), input.admin);
+      if (service) {
+        await saveRegistrar(service, { status: 'transfer_pending', message: 'Submitted to NameSilo. Sync once the registry completes the transfer.' }, input.admin);
+      }
+    }
     return { ok: true, message: 'NameSilo accepted the transfer. Registry completion can take several days.' };
   });
 }

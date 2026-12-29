@@ -59,6 +59,7 @@ export async function POST(req: Request) {
       custom_storage,
       org_id: requestedOrgId,
       renewal_service_id: requestedRenewalServiceId,
+      domain_transfer_id: requestedTransferId,
       referral_code: requestedReferralCode,
       betaAcknowledged,
       reseller_slug: requestedResellerSlug,
@@ -317,7 +318,7 @@ export async function POST(req: Request) {
       }
 
       const registryPlan = getPlan(planId);
-      if (registryPlan?.category === 'domains') {
+      if (registryPlan?.category === 'domains' && !requestedRenewalServiceId && !requestedTransferId) {
         const { assertDomainCheckout } = await import('@/lib/domains/registrarDesk');
         const domainGate = await assertDomainCheckout({ planId, domain: domain || '', admin: supabaseDb });
         if (!domainGate.ok) {
@@ -392,7 +393,28 @@ export async function POST(req: Request) {
     const { getPlan: lookupCatalogPlan } = await import('@/lib/platform/plan-registry');
     const catalogPlan = planId === 'custom' ? null : lookupCatalogPlan(planId);
     const isDomainSku = catalogPlan?.category === 'domains' || String(resolvedTier || '').toLowerCase() === 'domain';
-    const domainYears = isDomainSku ? Math.min(10, Math.max(1, Math.trunc(Number(termYears) || 1))) : 1;
+    let domainQuote: import('@/lib/domains/pricing').DomainQuote | null = null;
+    let checkoutDomain = domain || '';
+    if (isDomainSku) {
+      const { priceDomainCheckout } = await import('@/lib/domains/pricingStore');
+      const priced = await priceDomainCheckout({
+        userId: orderOwnerId,
+        callerId: authUser.id,
+        planId,
+        domain: normalizeDomainName(domain || ''),
+        years: Number(termYears) || 1,
+        renewalServiceId: requestedRenewalServiceId,
+        transferId: requestedTransferId,
+      });
+      if (!priced.ok) return NextResponse.json({ error: priced.error }, { status: priced.status });
+      domainQuote = priced.quote;
+      checkoutDomain = priced.domain;
+    } else if (requestedRenewalServiceId) {
+      const { data: target } = await supabaseDb.from('hosting_services').select('plan_id, plan_name, tier').eq('id', requestedRenewalServiceId).maybeSingle();
+      const { isDomainService } = await import('@/lib/domains/registrarDesk');
+      if (isDomainService(target)) return NextResponse.json({ error: 'This renewal does not match the domain.' }, { status: 400 });
+    }
+    const domainYears = domainQuote ? domainQuote.years : isDomainSku ? Math.min(10, Math.max(1, Math.trunc(Number(termYears) || 1))) : 1;
     const normalizedCycle = isDomainSku ? 'annual' : normalizeCycle(billingCycle);
     const resolvedTermMonths = isDomainSku ? domainYears * 12 : normalizeTermMonths(normalizedCycle, termMonths);
     const panelMonthly = 0;
@@ -460,6 +482,7 @@ export async function POST(req: Request) {
       billingCycle: normalizedCycle,
       termMonths: resolvedTermMonths,
       termYears: domainYears,
+      domainTermAmount: domainQuote ? domainQuote.totalPaise / 100 : null,
       planTier: resolvedTier,
       coupon: validCoupon,
       availableCreditInr,
@@ -537,7 +560,7 @@ export async function POST(req: Request) {
       charge_amount_minor: chargeQuote.chargeAmountMinor,
       buyer_gstin: String(buyer_gstin || '').trim() || null,
       place_of_supply: billingCountryNorm === 'IN' ? 'IN' : billingCountryNorm,
-      domain: domain ? normalizeDomainName(domain) || null : null,
+      domain: checkoutDomain ? normalizeDomainName(checkoutDomain) || null : null,
       os_selection: os || 'ubuntu-22.04',
       panel_selection: panel || 'none',
       server_location: deployLocation || 'pune',
@@ -561,6 +584,9 @@ export async function POST(req: Request) {
         hourly_rate: math.hourlyRate,
         term_months: resolvedTermMonths,
         term_years: isDomainSku ? domainYears : null,
+        domain_operation: domainQuote?.kind || null,
+        domain_transfer_id: domainQuote?.kind === 'transfer' ? requestedTransferId : null,
+        domain_quote: domainQuote,
         billing_mode: normalizedCycle === 'pay_as_you_go' ? 'hourly_metered' : 'commitment',
         tax_profile: taxProfile.id,
         tax_rate: taxProfile.rate,

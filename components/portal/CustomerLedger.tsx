@@ -514,6 +514,8 @@ export function CustomerLedger() {
                 );
                 const renewHref = openRenewal
                   ? `/portal/invoice/${String(openRenewal.id)}`
+                  : plan?.category === 'domains' && sub.service_id
+                    ? `/portal/domains/?id=${sub.service_id}`
                   : plan && sub.service_id
                     ? `/vaulthost/checkout?plan=${plan.id}&renewal=${sub.service_id}`
                     : '/portal/billing';

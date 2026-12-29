@@ -15,6 +15,7 @@ type DomainService = {
     status?: string;
     expires?: string;
     locked?: boolean;
+    privacy?: boolean;
     nameservers?: string[];
     message?: string;
   } | null;
@@ -157,6 +158,9 @@ export function DomainDesk({ showToast }: { showToast: (t: 'success' | 'error', 
                   {selected.registrar?.locked ? 'Unlock' : 'Lock'}
                 </button>
                 <button type="button" disabled={Boolean(busy)} onClick={() => void run('email-auth-code')} className="px-3 py-1.5 rounded-md bg-muted text-[12px]">Email auth code</button>
+                <button type="button" disabled={Boolean(busy)} onClick={() => void run(selected.registrar?.privacy ? 'privacy-off' : 'privacy-on')} className="px-3 py-1.5 rounded-md bg-muted text-[12px]">
+                  {selected.registrar?.privacy ? 'Disable privacy' : 'Enable privacy'}
+                </button>
               </div>
               <textarea value={ns} onChange={(e) => setNs(e.target.value)} rows={3} className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" />
               <button type="button" disabled={Boolean(busy)} onClick={() => void run('nameservers', { nameservers: ns.split(/[\s,]+/).filter(Boolean) })} className="px-3 py-1.5 rounded-md bg-muted text-[12px]">
@@ -176,7 +180,7 @@ export function DomainDesk({ showToast }: { showToast: (t: 'success' | 'error', 
           {operations.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 text-sm border-b border-border/50 pb-2">
               <span>{row.domain} · {row.operation} · {row.status}{row.response_detail ? ` · ${row.response_detail}` : ''}</span>
-              {row.operation === 'transfer-request' && row.status !== 'completed' ? (
+              {row.operation === 'transfer-request' && (row.status === 'pending' || row.status === 'failed') ? (
                 <button type="button" disabled={Boolean(busy)} onClick={() => void executeTransfer(row.id)} className="px-3 py-1 rounded-md bg-muted text-[12px]">
                   Submit transfer
                 </button>

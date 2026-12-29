@@ -162,6 +162,8 @@ export interface CheckoutMathInput {
   termMonths?: number | null;
   /** 1–10 registration years for domain SKUs. Ignored for other products. */
   termYears?: number | null;
+  /** Server-quoted INR total for a domain term. Replaces baseMonthly × years. */
+  domainTermAmount?: number | null;
   planTier?: string | null;
   coupon?: { discount_type: string; discount_value: number } | null;
   availableCreditInr?: number;
@@ -210,11 +212,14 @@ export function calculateCheckoutTotals(input: CheckoutMathInput): CheckoutMathR
       : cycle.multiplier;
   const effectiveDiscount = fixedAnnual ? 0 : cycle.discount;
 
+  const quotedDomain = fixedAnnual && input.domainTermAmount != null && input.domainTermAmount > 0
+    ? Math.round(input.domainTermAmount)
+    : null;
   const grossBeforeDiscount = Math.round(
-    (baseMonthly + panelMonthly + addonMonthlyTotal) * effectiveMultiplier
+    (quotedDomain ?? baseMonthly * effectiveMultiplier) + (panelMonthly + addonMonthlyTotal) * effectiveMultiplier
   );
 
-  const baseTermAmount = Math.round(baseMonthly * effectiveMultiplier * (1 - effectiveDiscount));
+  const baseTermAmount = quotedDomain ?? Math.round(baseMonthly * effectiveMultiplier * (1 - effectiveDiscount));
   const panelTermAmount = Math.round(panelMonthly * effectiveMultiplier * (1 - effectiveDiscount));
   const addonTermAmount = Math.round(addonMonthlyTotal * effectiveMultiplier);
 

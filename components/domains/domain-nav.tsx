@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 const LINKS = [
   { id: 'search', label: 'Find a domain', href: '/vaulthost/domains/' },
-  { id: 'pricing', label: 'Pricing', href: '/vaulthost/domains/#pricing' },
+  { id: 'pricing', label: 'Pricing', href: '/vaulthost/domains/pricing/' },
   { id: 'transfer', label: 'Transfer', href: '/vaulthost/domains/transfer/' },
   { id: 'whois', label: 'WHOIS lookup', href: '/vaulthost/domains/whois/' },
   { id: 'dns', label: 'DNS hosting', href: '/vaulthost/dns/' },

@@ -136,7 +136,14 @@ export async function extendPaidRenewal(
   }
 
   const cycle = String(input.order.billing_cycle || service.billing_cycle || 'monthly');
-  const termMonths = Number(input.order.term_months) || 1;
+  const invoiceRenewal = ['wallet_auto', 'razorpay_payment_link', 'staff_recorded'].includes(input.paymentMethod)
+    && /domain registration$/i.test(String(service.plan_name || '').trim());
+  let termMonths = Number(input.order.term_months) || 1;
+  if (invoiceRenewal) {
+    const { domainInvoiceRenewal } = await import('@/lib/domains/registrarDesk');
+    const priced = await domainInvoiceRenewal(admin, input.serviceId).catch(() => null);
+    termMonths = (priced?.years || 1) * 12;
+  }
   const currentEnd = service.next_renewal_at || service.renewal_date;
 
   try {
@@ -295,6 +302,13 @@ export async function extendPaidRenewal(
     await voidOpen;
   }
 
+  if (invoiceRenewal && moved?.id) {
+    const { renewDomainForInvoice } = await import('@/lib/domains/registrarDesk');
+    await renewDomainForInvoice(admin, input.serviceId, settleInvoiceId || input.transactionId).catch((err) => {
+      console.warn('[extendPaidRenewal] domain renewal warn:', err instanceof Error ? err.message : err);
+    });
+  }
+
   return {
     success: true,
     message: 'Renewal paid. The same server period was extended.',
@@ -324,11 +338,16 @@ export async function issueUpcomingRenewalInvoices(admin: Admin): Promise<{ open
       .limit(1);
     if (open && open.length > 0) continue;
     const { allocateInvoiceNumber } = await import('@/lib/billing/invoiceSeries');
-    const { loadUsageInvoiceBuyerTax, quoteInclusivePeriodTax } = await import('@/lib/billing/usageInvoice');
+    const { loadUsageInvoiceBuyerTax, quoteInclusivePeriodTax, quoteUsageInvoiceTax } = await import('@/lib/billing/usageInvoice');
     const invoiceNumber = await allocateInvoiceNumber(admin as never, 'REN');
     const inclusiveInr = Number(sub.amount || 0) || Math.round(Number(sub.amount_paise || 0)) / 100;
     const buyer = await loadUsageInvoiceBuyerTax(admin as never, String(sub.user_id));
-    const quote = quoteInclusivePeriodTax(inclusiveInr, buyer);
+    let domainRenewal: { paise: number } | null = null;
+    if (sub.service_id && /domain registration$/i.test(String(sub.plan_name || '').trim())) {
+      const { domainInvoiceRenewal } = await import('@/lib/domains/registrarDesk');
+      domainRenewal = await domainInvoiceRenewal(admin, String(sub.service_id)).catch(() => null);
+    }
+    const quote = domainRenewal ? quoteUsageInvoiceTax(domainRenewal.paise / 100, buyer) : quoteInclusivePeriodTax(inclusiveInr, buyer);
     const { data: created, error } = await admin.from('hosting_invoices').insert({
       user_id: sub.user_id,
       subscription_id: sub.id,

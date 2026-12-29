@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { consumeRateLimit, clientIpFromHeaders } from '@/lib/http/rateLimit';
-import { expandDomainSearch, listDomainTlds, tldForDomain } from '@/lib/domains/catalog';
+import { expandDomainSearch, tldForDomain } from '@/lib/domains/catalog';
+import { loadPriceBook } from '@/lib/domains/pricingStore';
 import { nameSiloFromSettings } from '@/lib/domains/namesilo';
 import { fetchRegistryRdap, warmRdapBootstrap } from '@/lib/domains/rdapLookup';
 import { loadRegistrarSettings, registrarReadiness } from '@/lib/domains/registrarDesk';
@@ -62,7 +63,8 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
-  const catalog = listDomainTlds();
+  const { book } = await loadPriceBook();
+  const catalog = book.rates.filter((row) => row.enabled);
   const domains = expandDomainSearch((url.searchParams.get('q') || '').slice(0, 2000), catalog, url.searchParams.get('tld') || undefined);
   if (domains.length === 0) {
     return NextResponse.json({ error: 'Use letters, numbers, and hyphens for your domain name.' }, { status: 400 });
@@ -92,12 +94,13 @@ export async function GET(req: Request) {
   return NextResponse.json({
     source,
     results: domains.map((domain) => {
-      const tld = tldForDomain(domain, catalog)!;
+      const tld = catalog.find((row) => row.planId === tldForDomain(domain, catalog)?.planId)!;
       return {
         domain,
         tld: tld.tld,
         planId: tld.planId,
         pricePaise: tld.pricePaise,
+        renewPaise: tld.renewPaise,
         status: statuses.get(domain) || 'unknown',
       };
     }),

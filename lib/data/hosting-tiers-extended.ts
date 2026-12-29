@@ -430,7 +430,7 @@ export const hostingSubTiers: Record<string, HostingSubTierData> = {
     canonical: 'https://www.elsxglobal.com/vaulthost/domains/transfer/',
     eyebrow: 'Domains · Transfer',
     heroTitle: 'Bring your domain to VaultHost',
-    heroDescription: 'Manage your domain next to your hosting and email. Submit your transfer code and our team takes it from there.',
+    heroDescription: 'Manage your domain next to your hosting and email. Enter your transfer code, pay for the transfer, and our team takes it from there.',
     parentTier: 'Domains',
     parentHref: '/vaulthost/domains',
     features: [
@@ -445,7 +445,7 @@ export const hostingSubTiers: Record<string, HostingSubTierData> = {
       { question: 'How do I transfer my domain?', answer: 'Unlock the domain at your current registrar, get the authorization code, and submit it on this page. Our team reviews the request and submits it to NameSilo, our registrar partner.' },
       { question: 'Will my website go down during transfer?', answer: 'Keep your current nameservers until the transfer is complete and any new DNS setup is confirmed.' },
       { question: 'How long does a transfer take?', answer: 'Timing depends on the extension and your current registrar. You can follow the request status on this page.' },
-      { question: 'What does a transfer cost?', answer: 'Our team confirms the transfer price and term with you before submitting the transfer.' },
+      { question: 'What does a transfer cost?', answer: 'Each listed extension has a transfer price that includes one year. You pay at checkout before our team submits the transfer. Other extensions are quoted by our team.' },
     ],
     serviceSchemaName: 'Domain Transfer',
     serviceSchemaDescription: 'Signed-in domain transfer request with staff review before NameSilo submit.',

@@ -8,9 +8,13 @@ import { ConsoleEmpty } from '@/components/console/ConsoleKit';
 import { DomainControls } from '@/components/domains/domain-controls';
 import { TransferRequestForm } from '@/components/domains/transfer-request-form';
 import { daysUntil, domainCheckoutHref } from '@/lib/domains/catalog';
+import {
+  DomainDefaults, DomainLabels, DomainWatchlist, PortfolioOverview, domainAction,
+  type DomainAccount, type DomainActionResult, type WatchRow,
+} from '@/components/domains/domain-account';
 import type { DomainLifecycle } from '@/lib/domains/lifecycle';
+import { DEFAULT_DOMAIN_PREFERENCES, type DomainPreferences, type PortfolioReport } from '@/lib/domains/portfolio';
 import { formatPaise } from '@/lib/i18n/format';
-import { getPlan } from '@/lib/platform/plan-registry';
 
 type DomainRow = {
   id: string;
@@ -21,6 +25,11 @@ type DomainRow = {
   issued_at: string | null;
   renewal_date: string | null;
   manageable?: boolean;
+  renewal_options?: Array<{ years: number; paise: number }>;
+  renewal_paise?: number;
+  auto_renew?: boolean | null;
+  tags?: string[];
+  note?: string;
   lifecycle: DomainLifecycle;
   lifecycleLabel: string;
   registrar: {
@@ -58,7 +67,13 @@ const OPERATIONS: Record<string, string> = {
   'dns-update': 'Updated DNS record',
   'dns-delete': 'Deleted DNS record',
   'transfer-request': 'Transfer request',
+  renew: 'Renewed domain',
 };
+
+const BULK = [
+  ['sync', 'Sync'], ['lock', 'Lock'], ['unlock', 'Unlock'], ['privacy-on', 'Privacy on'], ['privacy-off', 'Privacy off'],
+  ['auto-renew-on', 'Renewal billing on'], ['auto-renew-off', 'Renewal billing off'], ['nameservers', 'Change nameservers'],
+] as const;
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -94,7 +109,17 @@ export default function PortalDomainsPage() {
   const [activity, setActivity] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [view, setView] = useState<'domains' | 'transfers' | 'activity'>('domains');
+  const [view, setView] = useState<'domains' | 'transfers' | 'watchlist' | 'defaults' | 'activity'>('domains');
+  const [portfolio, setPortfolio] = useState<PortfolioReport | null>(null);
+  const [preferences, setPreferences] = useState<DomainPreferences>(DEFAULT_DOMAIN_PREFERENCES);
+  const [watchlist, setWatchlist] = useState<WatchRow[]>([]);
+  const [account, setAccount] = useState<DomainAccount | null>(null);
+  const [checked, setChecked] = useState<string[]>([]);
+  const [bulkOp, setBulkOp] = useState<string>('sync');
+  const [bulkNs, setBulkNs] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<DomainActionResult | null>(null);
+  const [tag, setTag] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
   const [sort, setSort] = useState<'name' | 'expiry'>('expiry');
@@ -112,6 +137,10 @@ export default function PortalDomainsPage() {
       }
       setRows(Array.isArray(json.services) ? (json.services as DomainRow[]) : []);
       setActivity(Array.isArray(json.activity) ? (json.activity as Activity[]) : []);
+      setPortfolio(json.portfolio || null);
+      setPreferences(json.preferences || DEFAULT_DOMAIN_PREFERENCES);
+      setWatchlist(Array.isArray(json.watchlist) ? json.watchlist : []);
+      setAccount(json.account || null);
       setError('');
     } catch {
       setError('Could not load domains');
@@ -128,7 +157,8 @@ export default function PortalDomainsPage() {
 
   const open = (id: string | null) => {
     setSelectedId(id);
-    setRenewYears(1);
+    setRenewYears(preferences.defaultYears);
+    setNotice(null);
     const next = new URL(window.location.href);
     if (id) next.searchParams.set('id', id);
     else next.searchParams.delete('id');
@@ -138,18 +168,19 @@ export default function PortalDomainsPage() {
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return rows
-      .filter((row) => matchesFilter(row, filter) && (!needle || (row.domain || '').toLowerCase().includes(needle)))
+      .filter((row) => matchesFilter(row, filter) && (!tag || (row.tags || []).includes(tag))
+        && (!needle || `${row.domain || ''} ${(row.tags || []).join(' ')} ${row.note || ''}`.toLowerCase().includes(needle)))
       .sort((a, b) => {
         if (sort === 'name') return (a.domain || '').localeCompare(b.domain || '');
         return (daysUntil(expiryOf(a)) ?? Infinity) - (daysUntil(expiryOf(b)) ?? Infinity);
       });
-  }, [rows, query, filter, sort]);
+  }, [rows, query, filter, sort, tag]);
 
   const exportCsv = () => {
     const cell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const lines = [
-      ['Domain', 'Status', 'Expires', 'Locked', 'Privacy', 'Nameservers'],
-      ...visible.map((row) => [row.domain, LIFECYCLE[row.lifecycle]?.label, expiryOf(row), row.registrar?.locked, row.registrar?.privacy, (row.registrar?.nameservers || []).join(' ')]),
+      ['Domain', 'Status', 'Expires', 'Locked', 'Privacy', 'Nameservers', 'Renewal billing', 'Renewal INR', 'Tags'],
+      ...visible.map((row) => [row.domain, LIFECYCLE[row.lifecycle]?.label, expiryOf(row), row.registrar?.locked, row.registrar?.privacy, (row.registrar?.nameservers || []).join(' '), row.auto_renew, (row.renewal_paise || 0) / 100, (row.tags || []).join(' ')]),
     ].map((line) => line.map(cell).join(','));
     const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
     const link = document.createElement('a');
@@ -159,7 +190,20 @@ export default function PortalDomainsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const plan = selected?.plan_id ? getPlan(selected.plan_id) : undefined;
+  const options = selected?.renewal_options || [];
+  const lastOption = options[options.length - 1];
+  const chosen = options.find((o) => o.years === renewYears) || (lastOption && renewYears > lastOption.years ? lastOption : options[0]);
+  const allTags = Array.from(new Set(rows.flatMap((row) => row.tags || []))).sort();
+  const act = async (action: string, payload: Record<string, unknown>) => {
+    setBusy(true);
+    const result = await domainAction(action, payload);
+    setBusy(false);
+    setNotice(result);
+    if (result.ok) {
+      if (action === 'bulk') setChecked([]);
+      await load();
+    }
+  };
   const attention = rows.filter((row) => matchesFilter(row, 'attention'));
 
   return (
@@ -215,21 +259,29 @@ export default function PortalDomainsPage() {
                   <div className="flex justify-between gap-2"><dt className="text-text-muted-v4">Registered</dt><dd>{formatDate(selected.issued_at)}</dd></div>
                   <div className="flex justify-between gap-2"><dt className="text-text-muted-v4">Last synced</dt><dd>{formatDate(selected.registrar?.checked_at)}</dd></div>
                 </dl>
-                {plan ? (
+                {selected.manageable !== false && selected.auto_renew != null ? (
+                  <label className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" className="mt-1" checked={selected.auto_renew} disabled={busy} onChange={(e) => void act('auto-renew', { serviceId: selected.id, enabled: e.target.checked })} />
+                    <span>Renewal billing<span className="block text-xs text-text-muted-v4">Invoice before expiry, paid from wallet or payment link.</span></span>
+                  </label>
+                ) : null}
+                {notice ? <p role="status" className={`text-xs ${notice.ok ? 'text-emerald-500' : 'text-red-500'}`}>{notice.message}</p> : null}
+                {selected.plan_id && chosen ? (
                   <>
                     <label className="block text-xs text-text-muted-v4">Extend by
-                      <select value={renewYears} onChange={(e) => setRenewYears(Number(e.target.value))} className="mt-1 w-full rounded-btn border border-hairline bg-ink px-3 py-2 text-sm text-text-primary-v4">
-                        {Array.from({ length: 10 }, (_, i) => i + 1).map((y) => <option key={y} value={y}>{y} {y === 1 ? 'year' : 'years'} · {formatPaise(plan.price_annual_paise * y)}</option>)}
+                      <select value={chosen.years} onChange={(e) => setRenewYears(Number(e.target.value))} className="mt-1 w-full rounded-btn border border-hairline bg-ink px-3 py-2 text-sm text-text-primary-v4">
+                        {options.map((o) => <option key={o.years} value={o.years}>{o.years} {o.years === 1 ? 'year' : 'years'} · {formatPaise(o.paise)}</option>)}
                       </select>
                     </label>
-                    <Link href={domainCheckoutHref(plan.id, selected.domain || undefined, renewYears, selected.id)} className="v4-btn-primary block px-4 py-2 text-center text-sm">Renew domain</Link>
+                    <Link href={domainCheckoutHref(selected.plan_id, selected.domain || undefined, chosen.years, selected.id)} className="v4-btn-primary block px-4 py-2 text-center text-sm">Renew domain</Link>
                   </>
-                ) : null}
+                ) : selected.plan_id ? <p className="text-xs text-text-muted-v4">This domain is at its maximum registration term.</p> : null}
                 <div className="flex flex-col gap-1.5 pt-1 text-xs">
                   <Link href={`/portal/service/${selected.id}/`} className="text-text-secondary-v4 hover:text-text-primary-v4">Billing and service details</Link>
                   {selected.domain ? <Link href={`/vaulthost/domains/whois/?domain=${encodeURIComponent(selected.domain)}`} className="text-text-secondary-v4 hover:text-text-primary-v4">View public WHOIS</Link> : null}
                 </div>
               </div>
+              {selected.manageable !== false ? <DomainLabels key={selected.id} serviceId={selected.id} tags={selected.tags || []} note={selected.note || ''} onChanged={() => void load()} /> : null}
               <div className="rounded-2xl border border-hairline p-5">
                 <h3 className="text-sm font-semibold">Recent activity</h3>
                 <ActivityList items={activity.filter((item) => item.service_id === selected.id).slice(0, 6)} />
@@ -239,13 +291,15 @@ export default function PortalDomainsPage() {
         </div>
       ) : (
         <>
-          <div role="tablist" className="flex gap-1 border-b border-hairline">
-            {([['domains', 'Domains'], ['transfers', 'Transfers'], ['activity', 'Activity']] as const).map(([id, label]) => (
-              <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`px-3 py-2 text-sm border-b-2 ${view === id ? 'border-signal font-medium text-text-primary-v4' : 'border-transparent text-text-muted-v4'}`}>{label}</button>
+          <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-hairline">
+            {([['domains', 'Domains'], ['transfers', 'Transfers'], ['watchlist', 'Watchlist'], ['defaults', 'Defaults'], ['activity', 'Activity']] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`whitespace-nowrap px-3 py-2 text-sm border-b-2 ${view === id ? 'border-signal font-medium text-text-primary-v4' : 'border-transparent text-text-muted-v4'}`}>{label}</button>
             ))}
           </div>
 
           {view === 'transfers' ? <div className="max-w-2xl rounded-2xl border border-hairline p-5"><TransferRequestForm embedded /></div> : null}
+          {view === 'watchlist' ? <DomainWatchlist rows={watchlist} onChanged={() => void load()} /> : null}
+          {view === 'defaults' ? (loading ? null : <DomainDefaults preferences={preferences} account={account} onChanged={() => void load()} />) : null}
           {view === 'activity' ? <div className="rounded-2xl border border-hairline p-5"><ActivityList items={activity} showDomain /></div> : null}
 
           {view === 'domains' ? (
@@ -261,10 +315,25 @@ export default function PortalDomainsPage() {
               )
             ) : (
               <div className="space-y-3">
-                {attention.length ? (
-                  <button type="button" onClick={() => setFilter('attention')} className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-left text-sm text-text-primary-v4">
-                    {attention.length} {attention.length === 1 ? 'domain needs' : 'domains need'} renewal attention. Review now.
-                  </button>
+                {portfolio ? <PortfolioOverview report={portfolio} onOpen={open} onChanged={() => void load()} /> : null}
+                {notice ? (
+                  <div role="status" className={`rounded-xl border border-hairline px-4 py-3 text-sm ${notice.ok ? 'text-text-primary-v4' : 'text-red-500'}`}>
+                    {notice.message}
+                    {notice.results?.filter((r) => !r.ok).map((r) => (
+                      <p key={r.serviceId} className="text-xs text-red-500">{rows.find((row) => row.id === r.serviceId)?.domain}: {r.message}</p>
+                    ))}
+                  </div>
+                ) : null}
+                {checked.length ? (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-signal/40 bg-signal/5 px-4 py-3 text-sm">
+                    <span className="font-medium">{checked.length} selected</span>
+                    <select aria-label="Bulk action" value={bulkOp} onChange={(e) => setBulkOp(e.target.value)} className="rounded-btn border border-hairline bg-ink px-3 py-1.5 text-sm">
+                      {BULK.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                    </select>
+                    {bulkOp === 'nameservers' ? <input aria-label="Nameservers" value={bulkNs} onChange={(e) => setBulkNs(e.target.value)} placeholder="ns1.example.com, ns2.example.com" className="min-w-[220px] flex-1 rounded-btn border border-hairline bg-ink px-3 py-1.5 text-sm" /> : null}
+                    <button type="button" disabled={busy} onClick={() => void act('bulk', { operation: bulkOp, serviceIds: checked, nameservers: bulkNs.split(/[\s,]+/).filter(Boolean) })} className="v4-btn-primary px-3 py-1.5 text-xs disabled:opacity-50">{busy ? 'Applying' : 'Apply'}</button>
+                    <button type="button" onClick={() => setChecked([])} className="text-xs text-text-muted-v4">Clear</button>
+                  </div>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="relative flex-1 min-w-[200px]">
@@ -275,6 +344,12 @@ export default function PortalDomainsPage() {
                   <select aria-label="Filter by status" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} className="rounded-btn border border-hairline bg-ink px-3 py-2 text-sm">
                     {FILTERS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                   </select>
+                  {allTags.length ? (
+                    <select aria-label="Filter by tag" value={tag} onChange={(e) => setTag(e.target.value)} className="rounded-btn border border-hairline bg-ink px-3 py-2 text-sm">
+                      <option value="">All tags</option>
+                      {allTags.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  ) : null}
                   <select aria-label="Sort domains" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="rounded-btn border border-hairline bg-ink px-3 py-2 text-sm">
                     <option value="expiry">Expiring first</option>
                     <option value="name">Name A–Z</option>
@@ -285,11 +360,16 @@ export default function PortalDomainsPage() {
                   <table className="w-full text-sm">
                     <thead className="bg-ink-surface text-xs text-text-muted-v4">
                       <tr>
+                        <th className="w-10 px-4 py-3">
+                          <input type="checkbox" aria-label="Select all domains" checked={checked.length > 0 && visible.filter((r) => r.manageable !== false).slice(0, 20).every((r) => checked.includes(r.id))}
+                            onChange={(e) => setChecked(e.target.checked ? visible.filter((r) => r.manageable !== false).slice(0, 20).map((r) => r.id) : [])} />
+                        </th>
                         <th className="px-4 py-3 text-left font-medium">Domain</th>
                         <th className="px-4 py-3 text-left font-medium">Status</th>
                         <th className="px-4 py-3 text-left font-medium">Expires</th>
                         <th className="px-4 py-3 text-left font-medium">Lock</th>
                         <th className="px-4 py-3 text-left font-medium">Privacy</th>
+                        <th className="px-4 py-3 text-left font-medium">Renewal</th>
                         <th className="px-4 py-3"><span className="sr-only">Manage</span></th>
                       </tr>
                     </thead>
@@ -298,7 +378,16 @@ export default function PortalDomainsPage() {
                         const days = daysUntil(expiryOf(row));
                         return (
                           <tr key={row.id} className="hover:bg-ink-surface">
-                            <td className="px-4 py-3"><button type="button" onClick={() => open(row.id)} className="font-medium text-text-primary-v4 hover:text-signal text-left">{row.domain || 'Domain not recorded'}</button></td>
+                            <td className="px-4 py-3">
+                              {row.manageable !== false ? (
+                                <input type="checkbox" aria-label={`Select ${row.domain || 'domain'}`} checked={checked.includes(row.id)} disabled={!checked.includes(row.id) && checked.length >= 20}
+                                  onChange={(e) => setChecked((prev) => (e.target.checked ? [...prev, row.id] : prev.filter((id) => id !== row.id)))} />
+                              ) : null}
+                            </td>
+                            <td className="px-4 py-3">
+                              <button type="button" onClick={() => open(row.id)} className="font-medium text-text-primary-v4 hover:text-signal text-left">{row.domain || 'Domain not recorded'}</button>
+                              {row.tags?.length ? <div className="mt-1 flex flex-wrap gap-1">{row.tags.map((t) => <span key={t} className="rounded bg-ink-surface-2 px-1.5 py-0.5 text-[10px] text-text-secondary-v4">{t}</span>)}</div> : null}
+                            </td>
                             <td className="px-4 py-3"><Badge state={row.lifecycle} /></td>
                             <td className="px-4 py-3 whitespace-nowrap">
                               {formatDate(expiryOf(row))}
@@ -308,11 +397,15 @@ export default function PortalDomainsPage() {
                               {row.registrar?.locked == null ? '—' : row.registrar.locked ? <Lock className="h-4 w-4 text-emerald-500" aria-label="Locked" /> : <Unlock className="h-4 w-4 text-amber-500" aria-label="Unlocked" />}
                             </td>
                             <td className="px-4 py-3 text-text-secondary-v4">{row.registrar?.privacy == null ? '—' : row.registrar.privacy ? 'On' : 'Off'}</td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              {row.renewal_paise ? formatPaise(row.renewal_paise) : '—'}
+                              {row.auto_renew != null ? <span className="block text-xs text-text-muted-v4">{row.auto_renew ? 'Auto billing' : 'Manual'}</span> : null}
+                            </td>
                             <td className="px-4 py-3 text-right"><button type="button" onClick={() => open(row.id)} className="v4-btn-secondary px-3 py-1.5 text-xs">Manage</button></td>
                           </tr>
                         );
                       })}
-                      {visible.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-text-muted-v4">No domains match your filters.</td></tr> : null}
+                      {visible.length === 0 ? <tr><td colSpan={8} className="px-4 py-8 text-center text-text-muted-v4">No domains match your filters.</td></tr> : null}
                     </tbody>
                   </table>
                 </div>

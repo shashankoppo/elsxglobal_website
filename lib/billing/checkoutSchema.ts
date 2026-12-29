@@ -40,6 +40,8 @@ export const checkoutSchema = z.object({
   org_id: z.string().uuid().optional().nullable(),
   /** When set, payment extends this server instead of creating another one. */
   renewal_service_id: z.string().uuid().optional().nullable(),
+  /** Saved domain transfer request being paid for. */
+  domain_transfer_id: z.string().uuid().optional().nullable(),
   /** Customer referral code (VH-XXXXXXXX). */
   referral_code: z.string().max(32).optional().nullable().or(z.literal('')),
   /** Required when the plan registry marks the SKU as beta or alpha. */

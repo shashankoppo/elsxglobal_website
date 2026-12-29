@@ -212,6 +212,17 @@ async function reconcileRegistered(client: NameSiloClient, domain: string) {
   return null;
 }
 
+async function paidTransferId(admin: AdminLike, orderId: unknown): Promise<string> {
+  if (!orderId) return '';
+  const { data: order } = await admin.from('hosting_orders').select('notes').eq('id', orderId).maybeSingle();
+  try {
+    const notes = typeof order?.notes === 'string' ? JSON.parse(order.notes) : order?.notes;
+    return notes?.domain_operation === 'transfer' ? text(notes.domain_transfer_id) : '';
+  } catch {
+    return '';
+  }
+}
+
 export async function registerPaidDomain(
   admin: AdminLike,
   serviceId: string,
@@ -223,6 +234,26 @@ export async function registerPaidDomain(
   const existing = registrarSummary(service);
   if (existing?.status === 'registered') {
     return { ok: true, message: 'Domain is already registered.' };
+  }
+
+  const transferId = await paidTransferId(admin, service.order_id);
+  if (transferId) {
+    const { markTransferPaid } = await import('@/lib/domains/domainControl');
+    const state = await markTransferPaid(admin, transferId, serviceId);
+    if (state === 'completed') return syncDomainService(admin, serviceId);
+    await writeRegistrarState(admin, service, { status: 'pending_provisioning', setup_status: 'awaiting_credentials' }, {
+      provider: 'namesilo',
+      status: 'transfer_pending',
+      message: 'Transfer paid and waiting for staff review.',
+      checked_at: new Date().toISOString(),
+    });
+    return { ok: false, message: 'Transfer paid and waiting for staff review.' };
+  }
+
+  if (service.user_id && !existing) {
+    const { loadPreferences, setDomainAutoRenew } = await import('@/lib/domains/pricingStore');
+    const prefs = await loadPreferences(String(service.user_id));
+    if (!prefs.autoRenew) await setDomainAutoRenew(String(service.user_id), serviceId, false).catch(() => false);
   }
 
   const domain = normalizeDomainName(service.domain || service.hostname);
@@ -280,6 +311,13 @@ export async function registerPaidDomain(
     years = domainYearsFromTermMonths(order?.term_months);
   }
   const registered = await client.registerDomain(domain, years);
+  if (registered.ok && service.user_id) {
+    const { loadPreferences } = await import('@/lib/domains/pricingStore');
+    const prefs = await loadPreferences(String(service.user_id));
+    if (prefs.nameservers.length >= 2) await client.changeNameServers(domain, prefs.nameservers);
+    if (!prefs.privacy) await client.setPrivacy(domain, false);
+    if (prefs.lockOnRegister) await client.setDomainLock(domain, true);
+  }
   if (!registered.ok) {
     const reconciled = registered.pending ? await reconcileRegistered(client, domain) : null;
     if (reconciled) {
@@ -382,6 +420,43 @@ export async function renewPaidDomain(admin: AdminLike, serviceId: string, years
     environment: client.environment,
   });
   return { ok: true, message: 'Renewed at NameSilo.' };
+}
+
+/** One-year renewal price for a domain service, or null when the service is not a domain. */
+export async function domainInvoiceRenewal(admin: AdminLike, serviceId: string): Promise<{ paise: number; years: number } | null> {
+  const { data: service } = await admin.from('hosting_services').select('*').eq('id', serviceId).maybeSingle();
+  if (!service || !isDomainService(service) || !service.user_id) return null;
+  const { tldForDomain } = await import('@/lib/domains/catalog');
+  const { loadPriceBook, serverQuote } = await import('@/lib/domains/pricingStore');
+  const planId = text(service.plan_id) || tldForDomain(normalizeDomainName(service.domain || service.hostname))?.planId || '';
+  const ctx = await loadPriceBook(String(service.user_id));
+  if (!ctx.config.available) return null;
+  const quote = serverQuote(ctx, planId, 'renew', 1, registrarSummary(service)?.expires);
+  return quote ? { paise: quote.totalPaise, years: quote.years } : null;
+}
+
+/** Renew at the registrar once per settled renewal invoice. */
+export async function renewDomainForInvoice(admin: AdminLike, serviceId: string, invoiceKey: string): Promise<void> {
+  const { data: service } = await admin.from('hosting_services').select('*').eq('id', serviceId).maybeSingle();
+  if (!service || !isDomainService(service)) return;
+  const { withPgClient } = await import('@/lib/db/pgFallback');
+  const domain = normalizeDomainName(service.domain || service.hostname);
+  const key = `invoice-renew:${invoiceKey}`;
+  const claimed = await withPgClient(async (client) => {
+    const res = await client.query(
+      `INSERT INTO public.domain_operations (service_id, user_id, domain, operation, idempotency_key, status, actor)
+       VALUES ($1, $2, $3, 'renew', $4, 'started', 'system') ON CONFLICT (idempotency_key) DO NOTHING RETURNING id`,
+      [serviceId, service.user_id || null, domain, key],
+    );
+    return res.rows?.[0]?.id as string | undefined;
+  }).catch(() => undefined);
+  if (!claimed) return;
+  const priced = await domainInvoiceRenewal(admin, serviceId);
+  const result = await renewPaidDomain(admin, serviceId, priced?.years || 1);
+  await withPgClient((client) => client.query(
+    'UPDATE public.domain_operations SET status = $2, response_detail = $3, completed_at = now() WHERE id = $1',
+    [claimed, result.ok ? 'completed' : 'failed', result.message],
+  )).catch(() => null);
 }
 
 export async function syncDomainService(admin: AdminLike, serviceId: string): Promise<{ ok: boolean; message: string }> {

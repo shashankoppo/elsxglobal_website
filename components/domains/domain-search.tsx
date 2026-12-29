@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, CircleHelp, Loader2, Search, XCircle } from 'lucide-react';
+import { CheckCircle2, CircleHelp, Loader2, Search, Star, XCircle } from 'lucide-react';
+import { useDomainPricing } from '@/components/domains/use-domain-pricing';
+import { quoteDomain } from '@/lib/domains/pricing';
 import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { domainCheckoutHref, expandDomainSearch, listDomainTlds } from '@/lib/domains/catalog';
 import { formatPaise } from '@/lib/i18n/format';
@@ -83,6 +85,27 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [sort, setSort] = useState<'relevance' | 'price'>('relevance');
   const requestId = useRef(0);
+  const book = useDomainPricing();
+  const [watched, setWatched] = useState<Record<string, string>>({});
+  const quoteFor = (row: Result) => quoteDomain(book, row.planId, 'register', years);
+  const totalFor = (row: Result) => quoteFor(row)?.totalPaise ?? row.pricePaise * years;
+  const termFor = (row: Result) => quoteFor(row)?.years ?? years;
+  const watch = async (domain: string) => {
+    setWatched((prev) => ({ ...prev, [domain]: 'Saving' }));
+    const res = await fetch('/api/portal/domains/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'watch-add', domain }),
+    }).catch(() => null);
+    setWatched((prev) => ({ ...prev, [domain]: res?.ok ? 'Saved' : 'Retry' }));
+  };
+  const WatchButton = ({ domain }: { domain: string }) =>
+    book.account.signedIn ? (
+      <button type="button" onClick={() => void watch(domain)} disabled={watched[domain] === 'Saved' || watched[domain] === 'Saving'} aria-label={`Save ${domain} to watchlist`} className="inline-flex items-center gap-1 text-xs text-text-muted-v4 hover:text-signal">
+        <Star className={`h-3.5 w-3.5 ${watched[domain] === 'Saved' ? 'fill-current text-signal' : ''}`} aria-hidden />
+        {watched[domain] || 'Save'}
+      </button>
+    ) : null;
 
   const search = useCallback(async (value: string) => {
     const q = value.trim();
@@ -134,7 +157,7 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
   const [primary, ...rest] = results;
   const others = rest
     .filter((row) => !onlyOpen || STATUS[row.status].buy)
-    .sort((a, b) => (sort === 'price' ? a.pricePaise - b.pricePaise : 0));
+    .sort((a, b) => (sort === 'price' ? totalFor(a) - totalFor(b) : 0));
 
   return (
     <div className="w-full text-left">
@@ -177,7 +200,7 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
         </button>
       </form>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted-v4">
-        <span>Search one name across {catalog.length} extensions, or paste up to 20 names.</span>
+        <span>Search one name across {book.rates.filter((row) => row.enabled).length} extensions, or paste up to 20 names.</span>
         <button type="button" onClick={() => setBulk((value) => !value)} className="text-signal hover:underline">
           {bulk ? 'Single search' : 'Bulk search'}
         </button>
@@ -195,7 +218,7 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
           <div className={`mt-6 space-y-4 ${busy ? 'opacity-60' : ''}`}>
             <div className="rounded-2xl border border-signal/40 bg-ink-surface p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
               <div className="min-w-0">
-                <StatusBadge status={primary.status} />
+                <div className="flex items-center gap-3"><StatusBadge status={primary.status} /><WatchButton domain={primary.domain} /></div>
                 <p className="mt-1 text-2xl sm:text-3xl font-semibold text-text-primary-v4 break-all">{primary.domain}</p>
                 {primary.status === 'premium' ? (
                   <p className="mt-1 text-sm text-text-secondary-v4">Premium names are quoted separately by our team.</p>
@@ -204,11 +227,12 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
               <div className="flex items-center gap-4">
                 {STATUS[primary.status].buy ? (
                   <div className="text-right">
-                    <p className="text-xl font-semibold text-text-primary-v4">{formatPaise(primary.pricePaise * years)}</p>
-                    <p className="text-xs text-text-muted-v4">for {years} {years === 1 ? 'year' : 'years'}</p>
+                    <p className="text-xl font-semibold text-text-primary-v4">{formatPaise(totalFor(primary))}</p>
+                    <p className="text-xs text-text-muted-v4">for {termFor(primary)} {termFor(primary) === 1 ? 'year' : 'years'}</p>
+                    <p className="text-xs text-text-muted-v4">Renews at {formatPaise(quoteFor(primary)?.nextRenewalPaise ?? primary.pricePaise)}/yr</p>
                   </div>
                 ) : null}
-                <Action row={primary} years={years} />
+                <Action row={primary} years={termFor(primary)} />
               </div>
             </div>
 
@@ -241,12 +265,15 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
                   <li key={row.domain} className="flex flex-col sm:flex-row sm:items-center gap-3 px-4 sm:px-5 py-3.5">
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-text-primary-v4 break-all">{row.domain}</p>
-                      <StatusBadge status={row.status} />
+                      <div className="flex items-center gap-3"><StatusBadge status={row.status} /><WatchButton domain={row.domain} /></div>
                     </div>
                     {STATUS[row.status].buy ? (
-                      <p className="text-sm font-semibold text-text-primary-v4 sm:w-28 sm:text-right">{formatPaise(row.pricePaise * years)}</p>
+                      <div className="sm:w-36 sm:text-right">
+                        <p className="text-sm font-semibold text-text-primary-v4">{formatPaise(totalFor(row))}{termFor(row) !== years ? <span className="text-xs font-normal text-text-muted-v4"> / {termFor(row)} yrs</span> : null}</p>
+                        <p className="text-[11px] text-text-muted-v4">Renews {formatPaise(quoteFor(row)?.nextRenewalPaise ?? row.pricePaise)}/yr</p>
+                      </div>
                     ) : null}
-                    <div className="sm:w-40 flex sm:justify-end"><Action row={row} years={years} /></div>
+                    <div className="sm:w-40 flex sm:justify-end"><Action row={row} years={termFor(row)} /></div>
                   </li>
                 ))}
               </ul>

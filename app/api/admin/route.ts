@@ -7924,6 +7924,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, message: result.message, registrar: result.registrar || null });
     }
 
+    if (['get-domain-pricing', 'save-domain-pricing', 'sync-domain-costs', 'save-domain-account-policy'].includes(action)) {
+      const { handleDomainPricingAdmin } = await import('@/lib/domains/pricingAdmin');
+      const result = await handleDomainPricingAdmin(action, payload, supabaseAdmin);
+      if (action !== 'get-domain-pricing' && result.status === 200) {
+        await logActivity(action, String(result.body.message || action), { action });
+      }
+      return NextResponse.json(result.body, { status: result.status });
+    }
+
     if (action === 'execute-domain-transfer') {
       const operationId = String(payload.operationId || '').trim();
       if (!operationId) return NextResponse.json({ error: 'operationId is required' }, { status: 400 });

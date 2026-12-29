@@ -4,7 +4,7 @@ import { DomainSearch } from '@/components/domains/domain-search'
 import { DomainToolPage } from '@/components/domains/domain-tool-page'
 import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation'
 import { domainCheckoutHref, listDomainTlds } from '@/lib/domains/catalog'
-import { formatPaise } from '@/lib/i18n/format'
+import { DomainCalculator } from '@/components/domains/domain-pricing-table'
 import { ServiceSeo, metadataForServicePath } from '@/lib/seo/service-page'
 import { getDomainPlanByTldParam, getProductLandingByPlanId, listTldStaticParams, publicPathForPlan } from '@/lib/seo/product-landings'
 
@@ -35,15 +35,16 @@ export default function TldLandingPage({ params }: { params: { tld: string } }) 
         active="search"
         eyebrow={`${current.tld} domains`}
         title={`Register a ${current.tld} domain`}
-        description={`${formatPaise(current.pricePaise)} per year for 1 to 10 years. ${CATALOG_TAX_CARD_NOTE}.`}
+        description={`Search for your ${current.tld} name and see registration, renewal, and transfer costs. ${CATALOG_TAX_CARD_NOTE}.`}
         faqs={landing.faqs}
       >
         <DomainSearch preferredTld={current.tld} />
+        <div className="mt-10"><DomainCalculator planId={plan.id} /></div>
         <div className="mt-10 grid gap-5 sm:grid-cols-2">
           <div className="rounded-2xl border border-hairline bg-ink-surface p-6">
             <h2 className="font-medium text-text-primary-v4">Included with {current.tld}</h2>
             <ul className="mt-3 space-y-2 text-sm text-text-secondary-v4">
-              <li>Registration for 1 to 10 years</li>
+              <li>Multi-year registration up to 10 years</li>
               <li>Transfer lock and custom nameservers</li>
               <li>DNS record management</li>
               <li>WHOIS privacy where the registrar supports it</li>

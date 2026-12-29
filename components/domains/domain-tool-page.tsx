@@ -7,9 +7,11 @@ export function DomainToolPage({
   title,
   description,
   faqs,
+  wide = false,
   children,
 }: {
-  active: 'search' | 'transfer' | 'whois';
+  active: 'search' | 'pricing' | 'transfer' | 'whois';
+  wide?: boolean;
   eyebrow: string;
   title: string;
   description: string;
@@ -21,7 +23,7 @@ export function DomainToolPage({
       <DomainNav active={active} />
       <section className="relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-80 max-w-3xl rounded-full bg-signal/15 blur-3xl" />
-        <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+        <div className={`relative ${wide ? 'max-w-7xl' : 'max-w-4xl'} mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16`}>
           <div className="text-center">
             <p className="text-sm font-medium text-signal">{eyebrow}</p>
             <h1 className="mt-3 v4-display text-4xl sm:text-5xl text-text-primary-v4 leading-[1.1]">{title}</h1>

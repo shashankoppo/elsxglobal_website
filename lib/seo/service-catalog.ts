@@ -434,7 +434,7 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
 export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost',
-    'VaultHost — Hosting, domains and cloud in India',
+    'VaultHost — Premium India-first hosting and cloud',
     'VaultHost offers web hosting, VPS, domains, and cloud services in India with INR billing and local engineering support.',
     'platform',
     { keywords: ['VaultHost', 'managed hosting India', 'INR GST hosting', 'India VPS', 'data sovereignty hosting'] }

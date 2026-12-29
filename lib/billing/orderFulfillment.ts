@@ -410,7 +410,7 @@ export async function fulfillOrder(
         transactionId,
         settleInvoiceId,
       });
-      if (renewed.success) {
+      if (renewed.success && !['wallet_auto', 'razorpay_payment_link', 'staff_recorded'].includes(paymentMethod)) {
         const { renewPaidDomain } = await import('@/lib/domains/registrarDesk');
         const { domainYearsFromTermMonths } = await import('@/lib/admin/renewalTerm');
         await renewPaidDomain(supabaseAdmin, renewalServiceId, domainYearsFromTermMonths(order.term_months)).catch((err) => {

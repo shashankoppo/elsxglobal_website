@@ -234,6 +234,20 @@ export class NameSiloClient {
     };
   }
 
+  async getPrices(): Promise<NameSiloResult<Record<string, { registration: number; renew: number; transfer: number }>>> {
+    const result = await this.call('getPrices');
+    if (!result.ok || !result.data) return { ...result, data: undefined };
+    const prices: Record<string, { registration: number; renew: number; transfer: number }> = {};
+    for (const [key, value] of Object.entries(result.data)) {
+      if (!value || typeof value !== 'object') continue;
+      const row = value as Record<string, unknown>;
+      const num = (v: unknown) => Number(text(v).replace(/,/g, '')) || 0;
+      const registration = num(row.registration);
+      if (registration > 0) prices[`.${key.toLowerCase()}`] = { registration, renew: num(row.renew) || registration, transfer: num(row.transfer) || registration };
+    }
+    return { ...result, data: prices };
+  }
+
   async checkAvailability(domains: string[]): Promise<NameSiloResult<NameSiloAvailability[]>> {
     const list = domains.map(normalizeDomainName).filter(isRegistrableDomain);
     if (list.length === 0) {

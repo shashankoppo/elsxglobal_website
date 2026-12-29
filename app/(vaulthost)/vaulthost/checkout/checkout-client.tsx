@@ -11,6 +11,9 @@ import {
 import Link from 'next/link';
 import { CLOUD_PRICING, DOMAIN_PRICING } from '@/lib/data/cloud-pricing';
 import { resolvePlan } from '@/lib/data/all-plans';
+import { buildPriceBook, quoteDomain, termRange, type DomainOperationKind, type DomainPriceBook, type DomainQuote } from '@/lib/domains/pricing';
+import { remainingYears } from '@/lib/domains/portfolio';
+import { formatPaise } from '@/lib/i18n/format';
 import {
   calculateCheckoutTotals,
   calculateCustomComputeMonthly,
@@ -292,6 +295,38 @@ export function CheckoutClient() {
     init();
   }, [planId, searchParams]);
 
+  const isDomainPlan = registryPlan?.category === 'domains';
+  const transferId = searchParams.get('transfer');
+  const renewalId = searchParams.get('renewal');
+  const domainKind: DomainOperationKind = renewalId ? 'renew' : transferId ? 'transfer' : 'register';
+  const [domainPricing, setDomainPricing] = useState<{ book: DomainPriceBook; quote: DomainQuote | null; blocked: string | null; expires: string | null } | null>(null);
+  useEffect(() => {
+    if (!isDomainPlan || !planId) return;
+    let alive = true;
+    const params = new URLSearchParams({ plan: planId, kind: domainKind, years: String(termYears) });
+    if (renewalId) params.set('renewal', renewalId);
+    fetch(`/api/domains/pricing/?${params}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (!alive || !body?.book) return;
+        setDomainPricing(body);
+        if (body.quote && body.quote.years !== termYears) setTermYears(body.quote.years);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isDomainPlan, planId, domainKind, termYears, renewalId, user?.id]);
+  const domainBook = domainPricing?.book || buildPriceBook();
+  const domainRate = isDomainPlan ? domainBook.rates.find((row) => row.planId === planId) : undefined;
+  const domainLeft = domainKind === 'renew' ? remainingYears(domainPricing?.expires) : 0;
+  const domainRange = domainRate ? termRange(domainRate, domainKind, domainLeft) : { min: 1, max: 10 };
+  const domainQuote = isDomainPlan && planId
+    ? domainPricing?.quote?.years === termYears
+      ? domainPricing.quote
+      : quoteDomain(domainBook, planId, domainKind, termYears, { remainingYears: domainLeft })
+    : null;
+
   const basePrice = plan ? Number(plan.price_monthly) : 0;
   const cycle = cycleConfig[billingCycle];
   const addonPrices: Record<string, number> = dbAddons.reduce((acc: any, addon: any) => {
@@ -308,6 +343,7 @@ export function CheckoutClient() {
     billingCycle,
     termMonths,
     termYears: registryPlan?.category === 'domains' ? termYears : 1,
+    domainTermAmount: domainQuote ? domainQuote.totalPaise / 100 : null,
     planTier: plan?.tier,
     coupon,
     availableCreditInr: walletBalanceInr,
@@ -457,6 +493,7 @@ export function CheckoutClient() {
           include_gst: includeGst,
           use_credits: useCredits,
           renewal_service_id: searchParams.get('renewal') || null,
+          domain_transfer_id: isDomainPlan && transferId ? transferId : undefined,
           quote_id: searchParams.get('quote') || null,
           custom_vcpu: plan.id === 'custom' ? Number(searchParams.get('vcpu') || 4) : undefined,
           custom_ram: plan.id === 'custom' ? Number(searchParams.get('ram') || 8) : undefined,
@@ -701,7 +738,9 @@ export function CheckoutClient() {
         <h1 className="text-2xl font-semibold tracking-tight mb-2">Checkout</h1>
         {searchParams.get('renewal') && (
           <p className="mb-4 text-sm text-text-secondary-v4 rounded-lg border border-hairline bg-ink-surface px-3 py-2">
-            This payment renews the server you already have. It does not create a second server. The next period starts when this payment is confirmed.
+            {isDomainPlan
+              ? 'This payment extends your existing domain registration.'
+              : 'This payment renews the server you already have. It does not create a second server. The next period starts when this payment is confirmed.'}
           </p>
         )}
         <p className="text-sm text-muted-foreground">Complete your hosting order securely</p>
@@ -779,6 +818,7 @@ export function CheckoutClient() {
                     <input
                       type="text"
                       value={domain}
+                      readOnly={isDomainPlan && domainKind !== 'register'}
                       onChange={(e) => setDomain(e.target.value)}
                       placeholder="example.com"
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-background border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -786,7 +826,11 @@ export function CheckoutClient() {
                   </div>
                   {math.isFixedAnnualProduct && registryPlan?.category === 'domains' ? (
                     <p className="text-xs text-muted-foreground mt-1.5">
-                      Enter the full domain name, including the extension. Availability is checked before payment.
+                      {domainKind === 'transfer'
+                        ? 'After payment, our team reviews and submits this transfer.'
+                        : domainKind === 'renew'
+                          ? 'The extra time is added to this domain after payment.'
+                          : 'Enter the full domain name, including the extension. Availability is checked before payment.'}
                     </p>
                   ) : null}
                 </div>
@@ -1255,7 +1299,11 @@ export function CheckoutClient() {
                       </p>
                       <p className="text-[11px] text-muted-foreground">
                         {registryPlan?.category === 'domains'
-                          ? 'Your total is the yearly price for each year you choose. Some extensions limit the maximum term.'
+                          ? domainKind === 'transfer'
+                            ? 'Transfer includes one year of registration.'
+                            : domainKind === 'renew'
+                              ? 'Renewals use the renewal price for this extension.'
+                              : 'First year at the registration price, extra years at the renewal price.'
                           : 'SSL products stay on a one-year term.'}
                       </p>
                     </div>
@@ -1265,9 +1313,9 @@ export function CheckoutClient() {
                   </div>
                   {registryPlan?.category === 'domains' ? (
                     <div>
-                      <label className="text-sm font-medium mb-2 block">Registration years (1–10)</label>
+                      <label className="text-sm font-medium mb-2 block">{domainKind === 'renew' ? 'Renewal years' : domainKind === 'transfer' ? 'Transfer term' : 'Registration years'} ({domainRange.min}–{domainRange.max})</label>
                       <div className="grid grid-cols-5 gap-1.5">
-                        {Array.from({ length: 10 }, (_, i) => i + 1).map((years) => (
+                        {Array.from({ length: domainRange.max >= 1 ? domainRange.max - domainRange.min + 1 : 0 }, (_, i) => domainRange.min + i).map((years) => (
                           <button
                             key={years}
                             type="button"
@@ -1283,9 +1331,18 @@ export function CheckoutClient() {
                           </button>
                         ))}
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-2">
-                        You are paying for {termYears} {termYears === 1 ? 'year' : 'years'} of registration.
-                      </p>
+                      {domainPricing?.blocked ? <p role="alert" className="text-xs text-red-500 mt-2">{domainPricing.blocked}</p> : null}
+                      {domainQuote ? (
+                        <dl className="mt-3 space-y-1 text-[11px] text-muted-foreground">
+                          {domainQuote.lines.map((line) => (
+                            <div key={line.label} className="flex justify-between gap-2"><dt>{line.label}</dt><dd>{formatPaise(line.paise)}</dd></div>
+                          ))}
+                          {domainQuote.discountPaise > 0 ? (
+                            <div className="flex justify-between gap-2 text-emerald-500"><dt>{domainQuote.discountReasons.join(', ')}</dt><dd>−{formatPaise(domainQuote.discountPaise)}</dd></div>
+                          ) : null}
+                          <div className="flex justify-between gap-2"><dt>Next renewal</dt><dd>{formatPaise(domainQuote.nextRenewalPaise)}/yr</dd></div>
+                        </dl>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>

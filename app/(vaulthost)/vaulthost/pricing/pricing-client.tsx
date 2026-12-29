@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
 import { CloudCalculator } from '@/components/hosting/cloud-calculator';
+import { DomainPricingTable } from '@/components/domains/domain-pricing-table';
 import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { paiseToRupees, type BillingCycle, type PlanCategory, type PlanMaturity } from '@/lib/platform/plan-registry';
 
@@ -252,7 +253,9 @@ export function PricingPageClient({
             </Link>
           </div>
 
-          {familyPlans.length > 0 ? (
+          {visibleFamily.categories.length === 1 && visibleFamily.categories[0] === 'domains' ? (
+            <DomainPricingTable />
+          ) : familyPlans.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
               {familyPlans.map((plan) => {
                 const price = displayPrice(plan, billingCycle);

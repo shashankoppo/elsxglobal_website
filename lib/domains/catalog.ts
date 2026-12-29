@@ -86,7 +86,7 @@ export function expandDomainSearch(raw: string, catalog: DomainTld[] = listDomai
   return out;
 }
 
-export function domainCheckoutHref(planId: string, domain?: string, years = 1, renewalServiceId?: string): string {
+export function domainCheckoutHref(planId: string, domain?: string, years = 1, renewalServiceId?: string, transferId?: string): string {
   const params = new URLSearchParams({
     plan: planId,
     billing: 'annual',
@@ -94,6 +94,7 @@ export function domainCheckoutHref(planId: string, domain?: string, years = 1, r
   });
   if (domain) params.set('domain', domain);
   if (renewalServiceId) params.set('renewal', renewalServiceId);
+  if (transferId) params.set('transfer', transferId);
   return `/vaulthost/checkout/?${params.toString()}`;
 }
 

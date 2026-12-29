@@ -18,7 +18,7 @@ function nodeHealth(providerType: string) {
       const admin = createServiceClient();
       const { data, error } = await admin
         .from('infrastructure_nodes')
-        .select('id, name, status, hostname, ip_address, provider_type')
+        .select('id, name, status, hostname, provider_type')
         .eq('provider_type', providerType)
         .limit(20);
       if (error) {

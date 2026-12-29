@@ -191,33 +191,10 @@ export async function creditReferralReward(
     return { ok: false, error: 'Reward not pending' };
   }
 
-  // Best-effort wallet credit table if present
-  try {
-    await admin.from('wallet_ledger').insert({
-      user_id: reward.referrer_user_id,
-      amount_paise: reward.amount_paise,
-      entry_type: 'referral_reward',
-      reference_id: reward.id,
-      note: 'Referral reward credit',
-    });
-  } catch {
-    try {
-      await admin.from('user_credits').insert({
-        user_id: reward.referrer_user_id,
-        amount: Number(reward.amount_paise) / 100,
-        source: 'referral',
-        reference_id: reward.id,
-      });
-    } catch {
-      /* credit tables may differ — still mark credited for staff payout */
-    }
-  }
-
-  await admin
-    .from('referral_rewards')
-    .update({ status: 'credited', settled_at: new Date().toISOString() })
-    .eq('id', rewardId);
-
+  // One transaction marks the reward credited and adds it to the wallet.
+  const { data: balance, error } = await admin.rpc('credit_referral_reward', { p_reward_id: rewardId });
+  if (error) return { ok: false, error: 'Referral credit could not be added to the wallet' };
+  if (balance == null) return { ok: false, error: 'Reward not pending' };
   return { ok: true };
 }
 

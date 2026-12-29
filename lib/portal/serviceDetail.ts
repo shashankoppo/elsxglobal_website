@@ -80,7 +80,7 @@ export function credentialState(service: ServiceRow): CredentialState {
   if (isDomainServiceRecord(service) && (status === 'active' || setup === 'ready' || setup === 'delivered')) {
     return 'not_applicable';
   }
-  if (status === 'pending_payment' || status === 'pending' || setup === 'awaiting_activation') {
+  if (['pending_payment', 'pending', 'payment_cancelled', 'payment_failed'].includes(status) || setup === 'awaiting_activation') {
     return 'awaiting_payment';
   }
   if (

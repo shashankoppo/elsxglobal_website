@@ -118,6 +118,8 @@ export function mapDbStatusToOrchestration(
   switch (o) {
     case 'pending':
     case 'pending_payment':
+    case 'payment_cancelled':
+    case 'payment_failed':
       return 'payment_pending';
     case 'processing':
       return 'payment_captured';

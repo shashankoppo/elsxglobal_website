@@ -32,6 +32,7 @@ import { CONTACT } from '@/lib/contact';
 import { PublicTrustBadges } from '@/components/site/PublicTrustBadges';
 import { getPlan, isBetaPurchasablePlan, planToLegacyShape } from '@/lib/platform/plan-registry';
 import { normalizePlanFeatures } from '@/lib/billing/planFeatures';
+import { PROOF_ACCEPT, reportPaymentAttempt, uploadPaymentProof } from '@/lib/billing/paymentClient';
 
 interface Plan {
   id: string;
@@ -96,6 +97,9 @@ export function CheckoutClient() {
   const [methodsError, setMethodsError] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'stripe' | 'upi_manual' | 'bank_transfer' | null>(null);
   const [proofUrl, setProofUrl] = useState<string>('');
+  const [orderTotal, setOrderTotal] = useState<number | null>(null);
+  const [preparingOrder, setPreparingOrder] = useState(false);
+  const [bankUploading, setBankUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [purchasesPaused, setPurchasesPaused] = useState(false);
@@ -371,6 +375,13 @@ export function CheckoutClient() {
   }, [billingCountry, paymentSettings]);
 
   useEffect(() => {
+    if (searchParams.get('stripe') !== 'cancel') return;
+    const cancelledId = searchParams.get('order_id') || '';
+    setError('Payment cancelled. No charge was made. You can try again.');
+    if (cancelledId) void reportPaymentAttempt(cancelledId, 'cancelled', 'Customer left Stripe checkout');
+  }, [searchParams]);
+
+  useEffect(() => {
     if (searchParams.get('stripe') !== 'success') return;
     const orderId = searchParams.get('order_id') || '';
     const sessionId = searchParams.get('session_id') || '';
@@ -397,6 +408,7 @@ export function CheckoutClient() {
         setError(String(err.error || 'Stripe payment could not be confirmed.'));
         return;
       }
+      setOrderId(orderId);
       setPaidByRazorpay(true);
       setConfirmed(true);
     })().catch(() => {
@@ -432,12 +444,18 @@ export function CheckoutClient() {
   const addonsKey = addons.join(',');
   useEffect(() => {
     setOrderId(null);
+    setOrderTotal(null);
+    setProofUrl('');
     setFulfilledImmediately(false);
     checkoutIdempotencyKey.current =
       typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
         : `chk_${Date.now()}_${Math.random().toString(16).slice(2)}`;
-  }, [planId, billingCycle, termMonths, termYears, panel, includeGst, useCredits, coupon?.code, addonsKey, billingCountry, billingRegion, buyerGstin]);
+  }, [planId, billingCycle, termMonths, termYears, panel, includeGst, useCredits, coupon?.code, addonsKey, billingCountry, billingRegion, buyerGstin, domain, os, location, hostname, sshPublicKey, oneClickApp]);
+
+  useEffect(() => {
+    setProofUrl('');
+  }, [paymentMethod]);
 
   const handleCreateOrder = async () => {
     if (!user) {
@@ -520,11 +538,45 @@ export function CheckoutClient() {
 
       const resJson = await res.json();
       setOrderId(resJson.id);
+      setOrderTotal(Number.isFinite(Number(resJson.total)) && Number(resJson.total) > 0 ? Number(resJson.total) : null);
       if (resJson.fulfilledImmediately) {
         setFulfilledImmediately(true);
       }
     return resJson;
   };
+
+  const prepareManualOrder = async () => {
+    setPreparingOrder(true);
+    setError(null);
+    try {
+      const created = await handleCreateOrder();
+      if (created?.fulfilledImmediately) {
+        setPaidByRazorpay(true);
+        setConfirmed(true);
+      }
+    } catch {
+      setError('Could not create the order. Try again.');
+    } finally {
+      setPreparingOrder(false);
+    }
+  };
+
+  const manualOrderGate = (
+    <div className="space-y-3 text-center">
+      <p className="text-sm text-muted-foreground">
+        Create your order to get a payment reference. Include that reference with your transfer.
+      </p>
+      <button
+        type="button"
+        onClick={prepareManualOrder}
+        disabled={preparingOrder || purchasesPaused || (planIsBeta && !betaAcknowledged)}
+        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+      >
+        {preparingOrder ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        {preparingOrder ? 'Creating order…' : user ? 'Get payment details' : 'Sign in to pay'}
+      </button>
+    </div>
+  );
 
   const handlePaymentSubmit = async () => {
     if (!plan) return;
@@ -532,8 +584,6 @@ export function CheckoutClient() {
     setError(null);
     try {
       const supabase = createClient();
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
       let finalOrderId = orderId;
       let wasAutoFulfilled = fulfilledImmediately;
 
@@ -602,11 +652,15 @@ export function CheckoutClient() {
           document.body.appendChild(script);
         });
 
+        const attemptOrderId = String(finalOrderId);
+        let settled = false;
+        let failure = '';
         const rzp = new (window as any).Razorpay({
           key: rzpData.key_id, amount: rzpData.amount, currency: rzpData.currency,
           name: 'ELSxGlobal VaultHost', description: `Order ${finalOrderId}`, order_id: rzpData.id,
           prefill: { email: user?.email || '' }, theme: { color: '#0ea5e9' },
           handler: async (response: any) => {
+            settled = true;
             const verifyRes = await fetch(`/api/razorpay/verify`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -624,7 +678,18 @@ export function CheckoutClient() {
             else { const err = await verifyRes.json().catch(() => ({})); setError(err.error || 'Payment verification failed'); }
             setRazorpayLoading(false); setSubmitting(false);
           },
-          modal: { ondismiss: () => { setError('Payment cancelled'); setRazorpayLoading(false); setSubmitting(false); } },
+          modal: {
+            ondismiss: () => {
+              if (settled) return;
+              setError(failure ? `Payment failed: ${failure}` : 'Payment cancelled. No charge was made. You can try again.');
+              setRazorpayLoading(false);
+              setSubmitting(false);
+              void reportPaymentAttempt(attemptOrderId, failure ? 'failed' : 'cancelled', failure || 'Customer closed Razorpay checkout');
+            },
+          },
+        });
+        rzp.on?.('payment.failed', (event: { error?: { description?: string } }) => {
+          failure = event?.error?.description || 'The payment was declined.';
         });
         rzp.open();
         return;
@@ -659,6 +724,7 @@ export function CheckoutClient() {
 
       setConfirmed(true);
     } catch (err) {
+      setRazorpayLoading(false);
       setError(err instanceof Error ? err.message : 'Submission failed');
     } finally {
       setSubmitting(false);
@@ -696,7 +762,7 @@ export function CheckoutClient() {
           <h2 className="text-2xl font-semibold mb-3">{paidByRazorpay ? 'Payment received' : 'Payment submitted'}</h2>
           <p className="text-sm text-muted-foreground mb-6">
             {paidByRazorpay
-              ? 'Razorpay accepted this payment. Your order is paid and moves to activation. Track it in the portal. A webhook is a backup if this page closed early; it is not a second approval.'
+              ? 'Your payment was accepted. Your order is paid and moves to activation. Track it in the portal. A webhook is a backup if this page closed early; it is not a second approval.'
               : 'This was a UPI or bank transfer with proof. Staff verify that payment manually. A verification clock is not published. A Razorpay webhook does not cover this path.'}
           </p>
           <div className="liquid-glass rounded-2xl p-4 mb-6 text-left">
@@ -1149,14 +1215,16 @@ export function CheckoutClient() {
 
                   {paymentMethod === 'upi_manual' && paymentSettings?.upi_id && (
                     <div className="mt-4 liquid-glass rounded-2xl p-6">
-                      <QRPaymentCanvas
-                        upiId={paymentSettings.upi_id}
-                        payeeName={paymentSettings.upi_display_name || 'ELSxGlobal'}
-                        amount={amount}
-                        orderId={orderId || 'preview'}
-                        customQrUrl={paymentSettings.custom_qr_image_url || undefined}
-                        onProofUpload={(url) => setProofUrl(url)}
-                      />
+                      {orderId ? (
+                        <QRPaymentCanvas
+                          upiId={paymentSettings.upi_id}
+                          payeeName={paymentSettings.upi_display_name || 'ELSxGlobal'}
+                          amount={orderTotal ?? amount}
+                          orderId={orderId}
+                          customQrUrl={paymentSettings.custom_qr_image_url || undefined}
+                          onProofUpload={(url) => setProofUrl(url)}
+                        />
+                      ) : manualOrderGate}
                     </div>
                   )}
                 </div>
@@ -1178,10 +1246,15 @@ export function CheckoutClient() {
             </div>
 
             {/* Bank transfer details + proof upload */}
-            {paymentMethod === 'bank_transfer' && paymentSettings?.bank_transfer_enabled && (
-              <div className="mt-4 p-4 rounded-xl bg-warn/5 border border-warn/20 space-y-3">
+            {paymentMethod === 'bank_transfer' && paymentSettings?.bank_transfer_enabled && !orderId && (
+              <div className="mb-4 liquid-glass rounded-2xl p-6">{manualOrderGate}</div>
+            )}
+            {paymentMethod === 'bank_transfer' && paymentSettings?.bank_transfer_enabled && orderId && (
+              <div className="mb-4 p-4 rounded-xl bg-warn/5 border border-warn/20 space-y-3">
                 <p className="text-sm font-medium">Bank Transfer Details</p>
                 <div className="text-xs text-muted-foreground space-y-1">
+                  <p>Order Reference: <span className="font-mono font-medium text-foreground">{orderId.slice(0, 8).toUpperCase()}</span></p>
+                  <p>Amount: <span className="font-medium text-foreground">₹{(orderTotal ?? amount).toLocaleString('en-IN')}</span></p>
                   <p>Account Name: <span className="font-medium text-foreground">{paymentSettings.bank_account_name || 'N/A'}</span></p>
                   <p>Account Number: <span className="font-medium text-foreground">{paymentSettings.bank_account_number || 'N/A'}</span></p>
                   <p>IFSC Code: <span className="font-medium text-foreground">{paymentSettings.bank_ifsc || 'N/A'}</span></p>
@@ -1191,20 +1264,27 @@ export function CheckoutClient() {
                   <label className="text-sm font-medium block mb-2">Upload Payment Proof</label>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept={PROOF_ACCEPT}
+                    disabled={bankUploading}
                     onChange={async (e) => {
-                      const file = e.target.files?.[0];
+                      const input = e.target;
+                      const file = input.files?.[0];
                       if (!file || !user) return;
-                      const supabase = createClient();
-                      const ext = file.name.split('.').pop() || 'png';
-                      const fileName = `bank-proof-${Date.now()}.${ext}`;
-                      const { error: upErr } = await supabase.storage.from('qr-uploads').upload(fileName, file);
-                      if (upErr) { setError('Failed to upload proof'); return; }
-                      const { data: urlData } = supabase.storage.from('qr-uploads').getPublicUrl(fileName);
-                      setProofUrl(urlData.publicUrl);
+                      setBankUploading(true);
+                      setError(null);
+                      setProofUrl('');
+                      try {
+                        setProofUrl(await uploadPaymentProof(orderId, file));
+                      } catch (err) {
+                        input.value = '';
+                        setError(err instanceof Error ? err.message : 'Failed to upload proof');
+                      } finally {
+                        setBankUploading(false);
+                      }
                     }}
                     className="block w-full text-sm file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-primary file:text-primary-foreground file:font-medium file:cursor-pointer"
                   />
+                  {bankUploading && <p className="text-xs text-muted-foreground mt-1">Uploading…</p>}
                   {proofUrl && <p className="text-xs text-good mt-1">Proof uploaded successfully</p>}
                 </div>
               </div>
@@ -1231,6 +1311,7 @@ export function CheckoutClient() {
                   methodsLoading ||
                   !paymentMethod ||
                   submitting ||
+                  razorpayLoading ||
                   (planIsBeta && !betaAcknowledged) ||
                   Boolean(taxPresentation.gstinError) ||
                   Boolean(taxPresentation.regionError) ||
@@ -1253,7 +1334,9 @@ export function CheckoutClient() {
                         ? `Authorize Prepaid Cap ₹${amount.toLocaleString('en-IN')} (₹${math.hourlyRate}/hr)`
                         : paymentMethod === 'stripe'
                           ? `Pay ${chargeQuote.label}`
-                          : `Pay ₹${amount.toLocaleString('en-IN')} Now`}
+                          : paymentMethod === 'upi_manual' || paymentMethod === 'bank_transfer'
+                            ? 'Submit payment proof'
+                            : `Pay ₹${amount.toLocaleString('en-IN')} Now`}
               </button>
             )}
 

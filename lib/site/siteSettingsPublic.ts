@@ -55,8 +55,29 @@ export function normalizeTrustBadges(raw: unknown): TrustBadge[] {
     .filter((badge) => badge.name);
 }
 
+export const NAMESILO_BADGE: TrustBadge = {
+  id: 'namesilo-reseller',
+  name: 'NameSilo Authorized Reseller',
+  logo_url: '',
+  verify_url: 'https://www.namesilo.com',
+  verified: true,
+  display: true,
+};
+
+const RETIRED_BADGE_IDS = new Set(['meta-partner', 'godaddy-reseller', 'aws-partner', 'microsoft-partner', 'google-cloud']);
+const RETIRED_BADGE_NAMES = /^(meta business partner|godaddy authorized reseller|aws partner network|microsoft cloud partner|google cloud partner)$/i;
+
+function isRetiredBadge(badge: TrustBadge): boolean {
+  return RETIRED_BADGE_IDS.has(badge.id) || RETIRED_BADGE_NAMES.test(badge.name);
+}
+
 export function publicTrustBadges(raw: unknown): TrustBadge[] {
-  return normalizeTrustBadges(raw).filter((badge) => badge.verified && badge.display);
+  const all = normalizeTrustBadges(raw);
+  const shown = all.filter((badge) => badge.verified && badge.display && !isRetiredBadge(badge));
+  if (all.some(isRetiredBadge) && !all.some((badge) => badge.id === NAMESILO_BADGE.id)) {
+    return [NAMESILO_BADGE, ...shown];
+  }
+  return shown;
 }
 
 export function sanitizeSiteSettingsForSave(incoming: unknown): { row: SiteSettingsRow; error?: string } {

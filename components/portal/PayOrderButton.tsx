@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase';
+import { reportPaymentAttempt } from '@/lib/billing/paymentClient';
 
 type Props = {
   orderId: string;
@@ -56,8 +57,13 @@ export function PayOrderButton({
       });
 
       const RazorpayCtor = (window as unknown as {
-        Razorpay: new (opts: Record<string, unknown>) => { open: () => void };
+        Razorpay: new (opts: Record<string, unknown>) => {
+          open: () => void;
+          on?: (event: string, cb: (e: { error?: { description?: string } }) => void) => void;
+        };
       }).Razorpay;
+      let settled = false;
+      let failure = '';
 
       const rzp = new RazorpayCtor({
         key: rzpData.key_id,
@@ -72,6 +78,7 @@ export function PayOrderButton({
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
+          settled = true;
           const verifyRes = await fetch('/api/razorpay/verify', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -93,10 +100,15 @@ export function PayOrderButton({
         },
         modal: {
           ondismiss: () => {
+            if (settled) return;
             setBusy(false);
-            setErr('Payment cancelled');
+            setErr(failure ? `Payment failed: ${failure}` : 'Payment cancelled');
+            void reportPaymentAttempt(orderId, failure ? 'failed' : 'cancelled', failure || 'Customer closed Razorpay checkout');
           },
         },
+      });
+      rzp.on?.('payment.failed', (e) => {
+        failure = e?.error?.description || 'The payment was declined.';
       });
       rzp.open();
     } catch (e) {

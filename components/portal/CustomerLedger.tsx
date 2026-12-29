@@ -332,7 +332,11 @@ export function CustomerLedger() {
                     </div>
                     {isUnpaidStatus(status) && (
                       <p className="text-xs text-text-muted-v4 flex flex-wrap items-center gap-2">
-                        This order is unpaid.
+                        {status === 'payment_cancelled'
+                          ? 'Your last payment attempt was cancelled.'
+                          : status === 'payment_failed'
+                            ? 'Your last payment attempt failed.'
+                            : 'This order is unpaid.'}
                         <PayOrderButton orderId={String(order.id)} />
                         <Link href="/vaulthost/pricing" className="text-signal hover:underline">
                           or browse plans

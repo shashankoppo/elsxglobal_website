@@ -65,7 +65,7 @@ export async function GET(request: Request) {
     const invoiceQuery = supabase
       .from('hosting_invoices')
       .select(
-        'id, invoice_number, status, amount, total, tax_amount, billing_country, tax_profile, buyer_gstin, created_at, payment_method, plan'
+        'id, invoice_number, status, amount, total, tax_amount, billing_country, tax_profile, buyer_gstin, created_at, payment_method'
       )
       .in('user_id', ownerIds)
       .order('created_at', { ascending: false })

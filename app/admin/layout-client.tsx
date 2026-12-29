@@ -41,6 +41,7 @@ interface AdminInfo { email: string; name: string; role: AdminRole; permissions:
 
 export const statusColors: Record<string, string> = {
   active: 'text-green-600 bg-green-500/10 border-green-500/20', pending: 'text-amber-600 bg-amber-500/10 border-amber-500/20',
+  payment_cancelled: 'text-orange-600 bg-orange-500/10 border-orange-500/20', payment_failed: 'text-red-600 bg-red-500/10 border-red-500/20',
   pending_payment: 'text-amber-600 bg-amber-500/10 border-amber-500/20', pending_verification: 'text-blue-600 bg-blue-500/10 border-blue-500/20',
   provisioning: 'text-blue-600 bg-blue-500/10 border-blue-500/20', paid: 'text-green-600 bg-green-500/10 border-green-500/20',
   open: 'text-blue-600 bg-blue-500/10 border-blue-500/20', resolved: 'text-green-600 bg-green-500/10 border-green-500/20',

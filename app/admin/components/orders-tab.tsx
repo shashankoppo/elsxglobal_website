@@ -200,6 +200,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
             <option value="refunded">Refunded</option>
             <option value="failed">Failed</option>
             <option value="payment_failed">Payment Failed</option>
+            <option value="payment_cancelled">Payment Cancelled</option>
           </select>
         </div>
       )}
@@ -246,7 +247,13 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                 {effectiveMode === 'manual' ? 'Create service for manual setup' : 'Approve & Manual Setup'}
               </button>
               ) : (
-                <p className="text-[12px] text-muted-foreground">Waiting for Razorpay capture or UPI/bank proof before this order can be approved.</p>
+                <p className="text-[12px] text-muted-foreground">
+                  {detailData?.order?.status === 'payment_cancelled'
+                    ? 'The customer cancelled the last payment attempt. They can retry from their portal.'
+                    : detailData?.order?.status === 'payment_failed'
+                      ? 'The last payment attempt failed. The customer can retry from their portal.'
+                      : 'Waiting for Razorpay capture or UPI/bank proof before this order can be approved.'}
+                </p>
               )}
               <button onClick={() => setDetailOrder(null)} className="px-3 py-1.5 rounded-md bg-muted text-muted-foreground hover:text-foreground text-[12px] font-medium transition-colors">
                 &larr; Back to List
@@ -263,7 +270,8 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Total</p><p className="font-semibold text-foreground">₹{Number(detailData.order.total).toLocaleString('en-IN')}</p></div>
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Status</p><span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${statusColors[detailData.order.status] || 'text-muted-foreground bg-muted'}`}>{detailData.order.status}</span></div>
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Domain / Host</p><p className="text-foreground font-mono">{parsedNotes.hostname || detailData.order.domain || '—'}</p></div>
-                <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Gateway</p><p className="capitalize text-foreground">{detailData.order.payment_method || '—'}</p></div>
+                <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Gateway</p><p className="capitalize text-foreground">{detailData.order.payment_method || detailData.order.payment_provider || (detailData.order.razorpay_order_id ? 'razorpay' : '—')}</p></div>
+                <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Payment</p><p className="capitalize text-foreground">{String(detailData.order.payment_status || 'pending').replace(/_/g, ' ')}</p></div>
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">OS</p><p className="text-foreground">{detailData.order.os_selection || '—'}</p></div>
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Control Panel</p><p className="text-foreground">{detailData.order.panel_selection || '—'}</p></div>
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Region</p><p className="text-foreground">{detailData.order.server_location || '—'}</p></div>
@@ -427,6 +435,23 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                   {provisionMsg && <p className="text-[12px] text-muted-foreground">{provisionMsg}</p>}
                 </form>
                 
+                {detailData.attempts?.length > 0 && (
+                  <div className="pt-4 border-t border-border/50">
+                    <p className="text-[13px] font-semibold text-foreground mb-2">Payment attempts</p>
+                    <div className="space-y-1.5">
+                      {detailData.attempts.map((t: { id: string; gateway?: string; status?: string; created_at?: string; metadata?: { reason?: string } }) => (
+                        <div key={t.id} className="text-[12px] flex items-center justify-between gap-3 bg-background border border-border p-2 rounded-md">
+                          <div className="min-w-0">
+                            <p className="capitalize text-foreground font-medium">{String(t.gateway || 'payment').replace(/_/g, ' ')}</p>
+                            <p className="text-[10px] text-muted-foreground">{t.created_at ? new Date(t.created_at).toLocaleString() : ''}{t.metadata?.reason ? ` · ${t.metadata.reason}` : ''}</p>
+                          </div>
+                          <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${statusColors[String(t.status)] || ''}`}>{t.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {detailData.transactions?.length > 0 && (
                   <div className="pt-4 border-t border-border/50">
                     <p className="text-[13px] font-semibold text-foreground mb-2">Audit Ledger (Transactions)</p>
@@ -434,7 +459,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                       {detailData.transactions.map((t: any) => (
                         <div key={t.id} className="text-[12px] flex items-center justify-between bg-background border border-border p-2 rounded-md shadow-sm">
                           <div className="flex flex-col">
-                            <span className="capitalize text-foreground font-medium">{t.gateway}</span>
+                            <span className="capitalize text-foreground font-medium">{t.gateway || t.payment_method || t.invoice_number || 'Invoice'}</span>
                             <span className="text-[10px] text-muted-foreground">{new Date(t.created_at).toLocaleDateString()}</span>
                           </div>
                           <div className="flex items-center gap-3">
@@ -570,7 +595,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                             </button>
                           </div>
                         )}
-                        {(order.status === 'pending_payment' || order.status === 'pending' || order.status === 'payment_failed') && (
+                        {(order.status === 'pending_payment' || order.status === 'pending' || order.status === 'payment_failed' || order.status === 'payment_cancelled') && (
                           <button onClick={() => void runOrderAction(order.id as string, 'cancelled', false, 'Reject and cancel this order')} disabled={actionLoading === order.id} className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-red-600 transition-colors" title="Cancel unpaid order">
                             <XIcon className="h-3.5 w-3.5" />
                           </button>

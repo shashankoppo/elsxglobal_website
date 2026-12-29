@@ -61,14 +61,11 @@ async function kvRead(intent: ActionIntent, mode: 'get' | 'list') {
   if (!namespaceId) throw new DomainError('validation', 'namespaceId required', 400);
   const { data: ns, error: nsErr } = await sb()
     .from('cloud_kv_namespaces')
-    .select('id,tenant_id,name')
+    .select('id,user_id,name')
     .eq('id', namespaceId)
     .maybeSingle();
   if (nsErr || !ns) throw new DomainError('not_found', 'KV namespace not found', 404);
-  if (String(ns.tenant_id) !== tenantId && intent.actor.type !== 'user') {
-    // Staff admin MCP still stamps tenant as the signed-in user id from chat.
-  }
-  if (String(ns.tenant_id) !== tenantId) {
+  if (String(ns.user_id) !== tenantId) {
     throw new DomainError('tenant_isolation', 'KV namespace is not in this tenant', 403);
   }
   if (mode === 'get') {

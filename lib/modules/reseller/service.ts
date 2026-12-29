@@ -429,7 +429,7 @@ export async function getConsoleSnapshot(
   let audit: Array<Record<string, unknown>> = [];
   try {
     const { data: logs } = await admin
-      .from('action_gateway_logs')
+      .from('action_gateway_audit_logs')
       .select('id, target_service, action_verb, risk_tier, outcome, created_at, reseller_id')
       .eq('reseller_id', reseller.id)
       .order('created_at', { ascending: false })
@@ -469,7 +469,7 @@ export async function getConsoleSnapshot(
     ['paid', 'provisioning', 'active', 'completed'].includes(String((o as { status?: string }).status || '').toLowerCase())
   );
   const pendingPay = orderRows.filter((o) =>
-    ['pending', 'pending_payment', 'processing'].includes(String((o as { status?: string }).status || '').toLowerCase())
+    ['pending', 'pending_payment', 'payment_cancelled', 'payment_failed', 'processing'].includes(String((o as { status?: string }).status || '').toLowerCase())
   );
   const attributedRevenuePaise = paidLike.reduce((sum, o) => {
     const total = Number((o as { total?: number }).total || 0);

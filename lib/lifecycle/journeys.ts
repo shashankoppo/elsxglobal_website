@@ -359,7 +359,7 @@ export function positionsFromFacts(facts: LifecycleFacts): JourneyPosition[] {
     customer = { journeyId: 'customer', stageId: 'service_live', detail: 'At least one service is active.' };
   } else if (PAID.includes(order) || services.includes('provisioning')) {
     customer = { journeyId: 'customer', stageId: 'awaiting_activation', detail: 'Payment or provisioning is recorded, and no service is active yet.' };
-  } else if (['pending', 'pending_payment', 'processing'].includes(order)) {
+  } else if (['pending', 'pending_payment', 'payment_cancelled', 'payment_failed', 'processing'].includes(order)) {
     customer = { journeyId: 'customer', stageId: 'payment_due', detail: 'The latest order is not paid.' };
   } else if (!facts.purchasesOpen && !facts.hasPriorPurchase) {
     customer = { journeyId: 'customer', stageId: 'purchases_paused', detail: 'First purchases are paused. The account can still sign in.' };

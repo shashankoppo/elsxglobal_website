@@ -22,7 +22,7 @@
  *   claim_order_for_fulfillment(order_id):
  *     UPDATE hosting_orders
  *     SET status = 'provisioning', payment_status = 'paid'
- *     WHERE id = p_order_id AND status IN ('pending', 'pending_payment', 'pending_verification', 'processing', 'paid', 'payment_failed')
+ *     WHERE id = p_order_id AND status IN ('pending', 'pending_payment', 'pending_verification', 'processing', 'paid', 'payment_failed', 'payment_cancelled')
  *     RETURNING *
  *
  * If two workers call this simultaneously:
@@ -100,7 +100,7 @@ SET status = 'provisioning',
     payment_status = 'paid',
     updated_at = now()
 WHERE id::text = $1
-  AND lower(status) IN ('pending', 'pending_payment', 'pending_verification', 'processing', 'paid', 'payment_failed')
+  AND lower(status) IN ('pending', 'pending_payment', 'pending_verification', 'processing', 'paid', 'payment_failed', 'payment_cancelled')
 RETURNING *
 `.trim();
 

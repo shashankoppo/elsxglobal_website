@@ -250,12 +250,23 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
   try {
     const { data: licenses } = await admin
       .from('module_licenses')
-      .select('id, product_id, status, seats, seats_used, expires_at')
+      .select('id, product_id, holder_type, holder_id, status, seats, expires_at')
       .eq('status', 'active')
       .limit(30);
+    const analyticsHolders = (licenses || [])
+      .filter((row) => row.product_id === 'analytics' && row.holder_type === 'user' && row.holder_id)
+      .map((row) => String(row.holder_id));
+    const siteCounts = new Map<string, number>();
+    if (analyticsHolders.length) {
+      const { data: sites } = await admin.from('analytics_sites').select('user_id').in('user_id', analyticsHolders).limit(2000);
+      for (const site of sites || []) {
+        const key = String(site.user_id);
+        siteCounts.set(key, (siteCounts.get(key) || 0) + 1);
+      }
+    }
     for (const row of licenses || []) {
       const seats = Number(row.seats || 0);
-      const used = Number(row.seats_used || 0);
+      const used = row.product_id === 'analytics' ? siteCounts.get(String(row.holder_id)) || 0 : 0;
       if (seats > 0 && used >= seats) {
         drafts.push({
           event_key: `ops.seats.${row.id}`,

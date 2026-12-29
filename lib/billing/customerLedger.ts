@@ -46,5 +46,5 @@ export function isPaidStatus(status: string): boolean {
 }
 
 export function isUnpaidStatus(status: string): boolean {
-  return ['pending', 'pending_payment', 'unpaid', 'processing', 'draft', 'overdue', 'past_due'].includes(status);
+  return ['pending', 'pending_payment', 'payment_cancelled', 'payment_failed', 'unpaid', 'processing', 'draft', 'overdue', 'past_due'].includes(status);
 }

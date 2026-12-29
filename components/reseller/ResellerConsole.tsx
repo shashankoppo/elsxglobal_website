@@ -482,7 +482,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
               <h2 className="text-sm font-medium">Awaiting customer payment</h2>
               <ul className="text-xs space-y-1">
                 {(snap.orders || [])
-                  .filter((o) => ['pending', 'pending_payment', 'processing'].includes(String(o.status).toLowerCase()))
+                  .filter((o) => ['pending', 'pending_payment', 'payment_cancelled', 'payment_failed', 'processing'].includes(String(o.status).toLowerCase()))
                   .map((o) => (
                     <li key={o.id}>
                       {o.plan_name || 'Plan'} · ₹{Number(o.total || 0).toLocaleString('en-IN')} ·{' '}
@@ -642,7 +642,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
                           {o.plan_name || 'Plan'}
                         </button>{' '}
                         · {o.status} · ₹{Number(o.total || 0).toLocaleString('en-IN')}
-                        {['pending', 'pending_payment', 'processing'].includes(String(o.status).toLowerCase())
+                        {['pending', 'pending_payment', 'payment_cancelled', 'payment_failed', 'processing'].includes(String(o.status).toLowerCase())
                           ? ' · customer pays from Billing'
                           : ''}
                       </li>
@@ -938,7 +938,7 @@ export function ResellerConsole({ office = false }: { office?: boolean }) {
           {selectedOrderId && (() => {
             const order = (snap.orders || []).find((o) => o.id === selectedOrderId);
             if (!order) return null;
-            const pending = ['pending', 'pending_payment', 'processing'].includes(String(order.status).toLowerCase());
+            const pending = ['pending', 'pending_payment', 'payment_cancelled', 'payment_failed', 'processing'].includes(String(order.status).toLowerCase());
             const customer = (snap.customers || []).find((c) => c.customer_user_id === order.user_id);
             return (
               <div className="rounded border border-border p-3 space-y-2 text-sm">

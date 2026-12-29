@@ -514,10 +514,17 @@ export async function POST(request: Request) {
         .select(SERVICES_STAFF_SELECT)
         .eq('order_id', orderId);
       const { data: invoices } = await supabaseAdmin.from('hosting_invoices').select('*').eq('order_id', orderId);
+      const { data: attempts } = await supabaseAdmin
+        .from('transactions')
+        .select('id, gateway, status, amount, metadata, created_at')
+        .eq('order_id', orderId)
+        .order('created_at', { ascending: false })
+        .limit(20);
       return NextResponse.json({
         order,
         services: staffSafeServiceRows(services),
         transactions: invoices || [],
+        attempts: attempts || [],
       });
     }
 
@@ -1980,8 +1987,8 @@ export async function POST(request: Request) {
             }).catch(() => undefined)) || '';
           }
           if (!email && quote.lead_id) {
-            const { data: lead } = await supabaseAdmin.from('leads').select('email').eq('id', quote.lead_id).maybeSingle();
-            email = String(lead?.email || '').toLowerCase();
+            const { data: lead } = await supabaseAdmin.from('leads').select('work_email').eq('id', quote.lead_id).maybeSingle();
+            email = String(lead?.work_email || '').toLowerCase();
           }
           if (email.includes('@')) {
             const { emitMailEvent } = await import('@/lib/mail');
@@ -2078,7 +2085,7 @@ export async function POST(request: Request) {
         .select(
           'id, company_name, status, brand_logo_url, brand_support_email, brand_primary_color, brand_tagline, brand_website_url, user_id, created_at'
         )
-        .order('updated_at', { ascending: false })
+        .order('created_at', { ascending: false })
         .limit(200);
       if (error) {
         return NextResponse.json({ error: 'Unable to load reseller brands' }, { status: 503 });
@@ -3080,6 +3087,11 @@ export async function POST(request: Request) {
           banned_until: bannedUntil || null,
           tenant_id: u.app_metadata?.tenant_id || u.app_metadata?.org_id || null,
         },
+        profile: (await supabaseAdmin
+          .from('user_profiles')
+          .select('display_name, phone, country, company')
+          .eq('user_id', userId)
+          .maybeSingle()).data || null,
         orders,
         services,
         invoices,
@@ -3287,18 +3299,32 @@ export async function POST(request: Request) {
 
       const hasName = payload.fullName !== undefined || payload.full_name !== undefined;
       const hasPhone = payload.phone !== undefined;
-      const fullName = String(payload.fullName || payload.full_name || '').trim();
-      const phone = String(payload.phone || '').trim();
+      const fullName = String(payload.fullName || payload.full_name || '').trim().slice(0, 120);
+      const phone = String(payload.phone || '').trim().slice(0, 32);
+      const profilePatch: Record<string, string> = {
+        ...(hasName ? { display_name: fullName } : {}),
+        ...(hasPhone ? { phone } : {}),
+        ...(payload.company !== undefined ? { company: String(payload.company || '').trim().slice(0, 160) } : {}),
+        ...(payload.country !== undefined ? { country: String(payload.country || '').trim().slice(0, 80) } : {}),
+      };
       const nextMeta = {
         ...(existing.user.user_metadata || {}),
         ...(hasName ? { full_name: fullName } : {}),
-        ...(hasPhone ? { phone } : {}),
+        ...profilePatch,
       };
       const patch: Record<string, unknown> = { user_metadata: nextMeta };
       if (payload.confirmEmail === true) patch.email_confirm = true;
 
       const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, patch);
       if (updErr) throw updErr;
+      if (Object.keys(profilePatch).length) {
+        const { error: profileErr } = await supabaseAdmin
+          .from('user_profiles')
+          .upsert({ user_id: userId, ...profilePatch, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+        if (profileErr) {
+          return NextResponse.json({ error: 'Account updated, but the customer profile could not be saved.' }, { status: 503 });
+        }
+      }
       await logActivity('user_update', `Updated customer ${existing.user.email}`, {
         userId,
         email: existing.user.email,
@@ -3569,6 +3595,7 @@ export async function POST(request: Request) {
         if (!res.success) {
           throw new Error(res.error || 'Order fulfillment failed');
         }
+        await supabaseAdmin.from('transactions').update({ status: 'approved' }).eq('order_id', orderId).eq('status', 'pending');
         if (newStatus === 'active' && manualOnly) {
           await supabaseAdmin
             .from('hosting_orders')
@@ -3594,6 +3621,9 @@ export async function POST(request: Request) {
         .update({ status: newStatus, updated_at: new Date().toISOString() })
         .eq('id', orderId);
       if (error) throw error;
+      if (newStatus === 'cancelled') {
+        await supabaseAdmin.from('transactions').update({ status: 'cancelled' }).eq('order_id', orderId).eq('status', 'pending');
+      }
 
       await logActivity('order_status', `Set order ${orderId} to ${newStatus}`, { orderId, newStatus });
       return NextResponse.json({ ok: true });
@@ -7421,7 +7451,8 @@ export async function POST(request: Request) {
       if (ptRes.error && txRes.error && paymentRows.length === 0 && ledgerRows.length === 0 && failedListed.error) {
         return NextResponse.json({ error: 'Unable to load transactions' }, { status: 503 });
       }
-      const failedRows = (failedOrders || []).map((order) => ({
+      const loggedFailures = new Set(ledgerRows.filter((row) => row.status === 'failed').map((row) => String(row.order_id)));
+      const failedRows = (failedOrders || []).filter((order) => !loggedFailures.has(String(order.id))).map((order) => ({
         id: order.id,
         order_id: order.id,
         user_id: order.user_id,
@@ -7869,7 +7900,7 @@ export async function POST(request: Request) {
       let rows: Record<string, unknown>[] = [];
       const listed = await supabaseAdmin
         .from('hosting_services')
-        .select('id, user_id, domain, hostname, plan_id, plan_name, tier, status, setup_status, specs_json, expires_at, created_at, issued_at, renewal_date, next_renewal_at, billing_cycle')
+        .select('id, user_id, domain, hostname, plan_id, plan_name, tier, status, setup_status, specs_json, created_at, issued_at, renewal_date, next_renewal_at, billing_cycle')
         .order('created_at', { ascending: false })
         .limit(400);
       if (listed.error) {
@@ -7891,7 +7922,7 @@ export async function POST(request: Request) {
           plan_name: row.plan_name || null,
           status: row.status || null,
           setup_status: row.setup_status || null,
-          expires_at: row.expires_at || null,
+          expires_at: registrar?.expires || row.expires_at || row.renewal_date || row.next_renewal_at || null,
           created_at: row.created_at || null,
           issued_at: row.issued_at || row.created_at || null,
           renewal_date: row.renewal_date || row.next_renewal_at || null,

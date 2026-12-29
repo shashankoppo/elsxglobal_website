@@ -105,6 +105,13 @@ export async function POST(req: Request) {
         { status: 409 },
       );
     }
+    const { PAYABLE_ORDER_STATUSES, startPaymentAttempt } = await import('@/lib/billing/paymentAttempts');
+    if (!(PAYABLE_ORDER_STATUSES as readonly string[]).includes(status)) {
+      return NextResponse.json({ error: 'This order is closed. Start a new checkout.' }, { status: 409 });
+    }
+    const markAttempt = () => startPaymentAttempt(String(orderId), 'razorpay').catch((e: unknown) => {
+      console.error('[razorpay/create-order] attempt status', e instanceof Error ? e.message : 'unknown');
+    });
 
     const amountInr = Number(dbOrder.total);
     if (!amountInr || amountInr <= 0) {
@@ -135,6 +142,7 @@ export async function POST(req: Request) {
     // Idempotent re-entry: reuse existing Razorpay order when present
     const existingRzpId = typeof dbOrder.razorpay_order_id === 'string' ? dbOrder.razorpay_order_id : '';
     if (existingRzpId.startsWith('order_')) {
+      await markAttempt();
       return NextResponse.json({
         id: existingRzpId,
         amount: amountPaise,
@@ -174,6 +182,7 @@ export async function POST(req: Request) {
     if (String(persisted?.razorpay_order_id || '') !== String(order.id)) {
       return NextResponse.json({ error: 'Unable to start payment. Contact support.' }, { status: 503 });
     }
+    await markAttempt();
 
     return NextResponse.json({
       id: order.id,

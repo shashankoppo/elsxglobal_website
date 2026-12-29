@@ -1073,6 +1073,8 @@ export function UsersTab({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
+  const [editCompany, setEditCompany] = useState('');
+  const [editCountry, setEditCountry] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [seatUserId, setSeatUserId] = useState('');
   const [seatRole, setSeatRole] = useState('viewer');
@@ -1142,8 +1144,11 @@ export function UsersTab({
     } else {
       setDetail(body);
       const meta = (body.user?.user_metadata || {}) as Record<string, unknown>;
-      setEditName(String(meta.full_name || body.user?.full_name || ''));
-      setEditPhone(String(meta.phone || ''));
+      const profile = (body.profile || {}) as Record<string, unknown>;
+      setEditName(String(profile.display_name || meta.display_name || meta.full_name || body.user?.full_name || ''));
+      setEditPhone(String(profile.phone || meta.phone || ''));
+      setEditCompany(String(profile.company || meta.company || ''));
+      setEditCountry(String(profile.country || meta.country || ''));
       setDeleteConfirm('');
       setSeatUserId('');
     }
@@ -1219,6 +1224,8 @@ export function UsersTab({
       userId: detail.user.user_id,
       fullName: editName,
       phone: editPhone,
+      company: editCompany,
+      country: editCountry,
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) toast('error', body.error || 'Profile update failed');
@@ -1654,6 +1661,18 @@ export function UsersTab({
                         value={editPhone}
                         onChange={(e) => setEditPhone(e.target.value)}
                         placeholder="Phone"
+                        className="rounded border border-border bg-background px-2 py-1.5 text-xs"
+                      />
+                      <input
+                        value={editCompany}
+                        onChange={(e) => setEditCompany(e.target.value)}
+                        placeholder="Company"
+                        className="rounded border border-border bg-background px-2 py-1.5 text-xs"
+                      />
+                      <input
+                        value={editCountry}
+                        onChange={(e) => setEditCountry(e.target.value)}
+                        placeholder="Country"
                         className="rounded border border-border bg-background px-2 py-1.5 text-xs"
                       />
                       <div className="flex flex-wrap gap-2">

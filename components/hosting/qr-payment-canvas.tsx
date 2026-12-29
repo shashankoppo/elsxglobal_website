@@ -3,7 +3,7 @@
 import { QRCodeCanvas } from 'qrcode.react';
 import { useState, useEffect } from 'react';
 import { Copy, Check, Upload, X, Image as ImageIcon, Loader2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase';
+import { PROOF_ACCEPT, uploadPaymentProof } from '@/lib/billing/paymentClient';
 
 interface QRPaymentCanvasProps {
   upiId: string;
@@ -27,7 +27,13 @@ export function QRPaymentCanvas({
   const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const upiPayload = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(orderId)}`;
+  const reference = orderId.slice(0, 8).toUpperCase();
+  const upiPayload = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Order ${reference}`)}`;
+
+  useEffect(() => {
+    setProofUrl(null);
+    setUploadError(null);
+  }, [orderId]);
 
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
@@ -36,34 +42,19 @@ export function QRPaymentCanvas({
   };
 
   const handleProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      setUploadError('File too large. Maximum 5MB.');
-      return;
-    }
 
     setUploading(true);
     setUploadError(null);
 
     try {
-      const supabase = createClient();
-      const ext = file.name.split('.').pop();
-      const fileName = `proof-${orderId}-${Date.now()}.${ext}`;
-      const { data, error } = await supabase.storage
-        .from('payment-proofs')
-        .upload(fileName, file, { cacheControl: '3600' });
-
-      if (error) throw error;
-
-      const { data: urlData } = supabase.storage
-        .from('payment-proofs')
-        .getPublicUrl(data.path);
-
-      setProofUrl(urlData.publicUrl);
-      onProofUpload?.(urlData.publicUrl);
+      const url = await uploadPaymentProof(orderId, file);
+      setProofUrl(url);
+      onProofUpload?.(url);
     } catch (err) {
+      input.value = '';
       setUploadError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
       setUploading(false);
@@ -142,10 +133,10 @@ export function QRPaymentCanvas({
         <div className="liquid-glass rounded-xl p-3 flex items-center justify-between">
           <div>
             <p className="text-xs text-muted-foreground">Order Reference</p>
-            <p className="text-sm font-medium font-mono">{orderId.slice(0, 8).toUpperCase()}</p>
+            <p className="text-sm font-medium font-mono">{reference}</p>
           </div>
           <button
-            onClick={() => copyToClipboard(orderId, 'order')}
+            onClick={() => copyToClipboard(reference, 'order')}
             className="p-2 rounded-lg hover:bg-muted transition-colors"
           >
             {copiedField === 'order' ? (
@@ -186,7 +177,7 @@ export function QRPaymentCanvas({
             </div>
             <input
               type="file"
-              accept="image/*,application/pdf"
+              accept={PROOF_ACCEPT}
               onChange={handleProofUpload}
               className="hidden"
               disabled={uploading}

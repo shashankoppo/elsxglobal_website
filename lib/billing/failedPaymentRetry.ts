@@ -14,7 +14,7 @@ export async function createFailedPaymentCollectionLink(
 ): Promise<{ ok: boolean; shortUrl?: string; error?: string; paymentLinkId?: string }> {
   const { data: order } = await admin
     .from('hosting_orders')
-    .select('id, user_id, user_email, total, amount_paise, currency, plan_name, status, payment_status')
+    .select('id, user_id, user_email, total, currency, plan_name, status, payment_status')
     .eq('id', orderId)
     .maybeSingle();
   if (!order) return { ok: false, error: 'Order not found' };
@@ -33,7 +33,7 @@ export async function createFailedPaymentCollectionLink(
   if (!creds.enabled || !creds.keyId || !creds.keySecret) {
     return { ok: false, error: 'Razorpay is not configured' };
   }
-  const amountPaise = Number(order.amount_paise) > 0 ? Math.round(Number(order.amount_paise)) : inrToPaise(order.total);
+  const amountPaise = inrToPaise(order.total);
   if (!Number.isFinite(amountPaise) || amountPaise < 100) {
     return { ok: false, error: 'Order amount is missing' };
   }

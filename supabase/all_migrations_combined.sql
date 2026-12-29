@@ -1270,7 +1270,7 @@ CREATE POLICY "admin_insert_site_settings" ON site_settings
 
 INSERT INTO site_settings (id, trust_badges) VALUES (
   1,
-  '[{"id":"meta-partner","name":"Meta Business Partner","logo_url":"","verify_url":"https://www.facebook.com/business/partner-directory","verified":true,"display":true},{"id":"godaddy-reseller","name":"GoDaddy Authorized Reseller","logo_url":"","verify_url":"https://godaddy.com","verified":true,"display":true},{"id":"aws-partner","name":"AWS Partner Network","logo_url":"","verify_url":"https://aws.amazon.com/partners","verified":true,"display":true},{"id":"microsoft-partner","name":"Microsoft Cloud Partner","logo_url":"","verify_url":"https://partner.microsoft.com","verified":true,"display":true},{"id":"google-cloud","name":"Google Cloud Partner","logo_url":"","verify_url":"https://cloud.google.com/partners","verified":true,"display":true},{"id":"iso-27001","name":"ISO 27001 Certified","logo_url":"","verify_url":"","verified":true,"display":true}]'::jsonb
+  '[{"id":"namesilo-reseller","name":"NameSilo Authorized Reseller","logo_url":"","verify_url":"https://www.namesilo.com","verified":true,"display":true},{"id":"iso-27001","name":"ISO 27001 Certified","logo_url":"","verify_url":"","verified":true,"display":true}]'::jsonb
 )
 ON CONFLICT (id) DO NOTHING;
 

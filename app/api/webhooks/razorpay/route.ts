@@ -7,7 +7,6 @@ import { getRazorpayCredentials } from '@/lib/billing/paymentSettings';
 import { createClient } from '@supabase/supabase-js';
 import {
   pgFindOneByColumn,
-  pgUpdateWhere,
 } from '@/lib/db/pgFallback';
 import { claimWebhookEvent, finishWebhookEvent } from '@/lib/billing/webhookEvents';
 
@@ -227,19 +226,20 @@ export async function POST(req: Request) {
     if (event.event === 'payment.failed') {
       const payment = event.payload?.payment?.entity;
       if (payment?.order_id) {
-        const patch = { status: 'payment_failed', updated_at: new Date().toISOString() };
+        const patch = { status: 'payment_failed', payment_status: 'failed', updated_at: new Date().toISOString() };
+        const open = ['pending', 'pending_payment', 'payment_cancelled', 'processing'];
         const { error: failErr } = await supabaseAdmin
           .from('hosting_orders')
           .update(patch)
           .eq('razorpay_order_id', payment.order_id)
-          .in('status', ['pending', 'pending_payment', 'processing']);
+          .in('status', open);
         if (failErr) {
-          await pgUpdateWhere(
-            'hosting_orders',
-            patch,
-            'razorpay_order_id',
-            payment.order_id
-          ).catch(() => {});
+          const { sql } = await import('@/lib/zerotrust/db');
+          await sql(
+            `UPDATE public.hosting_orders SET status = 'payment_failed', payment_status = 'failed', updated_at = now()
+              WHERE razorpay_order_id = $1 AND status = ANY($2::text[])`,
+            [payment.order_id, open],
+          ).catch(() => undefined);
         }
         try {
           const { data: failedOrder } = await supabaseAdmin

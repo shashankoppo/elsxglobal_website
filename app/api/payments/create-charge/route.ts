@@ -89,7 +89,7 @@ export async function POST(request: Request) {
     let order: Record<string, unknown> | null = null;
     const full = await admin
       .from('hosting_orders')
-      .select('id, user_id, total, status, currency, charge_currency, charge_amount_minor, billing_country')
+      .select('id, user_id, plan_id, total, status, currency, charge_currency, charge_amount_minor, billing_country')
       .eq('id', orderId)
       .maybeSingle();
     if (!full.error && full.data) {
@@ -118,6 +118,10 @@ export async function POST(request: Request) {
         { error: 'This order already has a payment proof waiting for staff review.' },
         { status: 409 },
       );
+    }
+    const { PAYABLE_ORDER_STATUSES, startPaymentAttempt } = await import('@/lib/billing/paymentAttempts');
+    if (!(PAYABLE_ORDER_STATUSES as readonly string[]).includes(st)) {
+      return NextResponse.json({ error: 'This order is closed. Start a new checkout.' }, { status: 409 });
     }
 
     const { consumeRateLimit, clientIpFromHeaders, PAYMENT_RATE_LIMIT } = await import('@/lib/http/rateLimit');
@@ -176,8 +180,12 @@ export async function POST(request: Request) {
         );
       }
     }
+    const site = String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://www.elsxglobal.com').replace(/\/$/, '');
+    const back = `${site}/vaulthost/checkout/?plan=${encodeURIComponent(String(order.plan_id || ''))}&order_id=${encodeURIComponent(orderId)}`;
     const charge = await provider.createCharge({
       orderId,
+      successUrl: `${back}&stripe=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${back}&stripe=cancel`,
       amountPaise: amountInPaise,
       currency: chargeCurrency,
       amountMinor: provider.id === 'stripe' ? lockedMinor : amountInPaise,
@@ -197,6 +205,9 @@ export async function POST(request: Request) {
       patch.stripe_payment_intent_id = charge.externalId;
     }
     await admin.from('hosting_orders').update(patch).eq('id', orderId);
+    if (charge.provider === 'stripe' || charge.provider === 'razorpay') {
+      await startPaymentAttempt(orderId, charge.provider).catch(() => undefined);
+    }
 
     return NextResponse.json({
       data: {

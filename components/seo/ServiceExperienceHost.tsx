@@ -24,7 +24,7 @@ const ALLOW = [
   /^\/why-vaulthost$/,
 ]
 
-const SKIP = [/^\/vaulthost\/checkout/, /^\/vaulthost\/signup/, /^\/vaulthost\/kb\//]
+const SKIP = [/^\/vaulthost$/, /^\/vaulthost\/domains(\/|$)/, /^\/vaulthost\/checkout/, /^\/vaulthost\/signup/, /^\/vaulthost\/kb\//]
 
 export function ServiceExperienceHost() {
   const pathname = usePathname() || '/'

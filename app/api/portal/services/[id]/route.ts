@@ -205,6 +205,7 @@ async function assembleServiceDetail(
         message: asText(row.message) || null,
         nameservers: Array.isArray(row.nameservers) ? row.nameservers.map((item) => asText(item)).filter(Boolean) : [],
         locked: typeof row.locked === 'boolean' ? row.locked : null,
+        privacy: typeof row.privacy === 'boolean' ? row.privacy : null,
         lifecycle: (() => {
           const state = domainLifecycle({ registrarStatus: asText(row.status), expires: asText(row.expires) });
           return { state, label: domainLifecycleLabel(state) };

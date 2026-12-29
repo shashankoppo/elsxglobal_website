@@ -67,6 +67,11 @@ export async function GET(req: Request) {
       registrar,
       registered: eventDate(record.events, 'registration'),
       expires: eventDate(record.events, 'expiration'),
+      updated: eventDate(record.events, 'last changed'),
+      dnssec:
+        record.secureDNS && typeof record.secureDNS === 'object'
+          ? Boolean((record.secureDNS as { delegationSigned?: unknown }).delegationSigned)
+          : null,
       nameservers,
     });
   } catch {

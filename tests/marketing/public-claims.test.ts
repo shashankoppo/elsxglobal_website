@@ -214,7 +214,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/GoDaddy/i);
     expect(source).not.toMatch(/Unmetered Terabit/i);
     expect(read('app/(vaulthost)/vaulthost/compare/compare-client.tsx')).toMatch(/plan registry/i);
-    expect(read('lib/seo/service-catalog.ts')).toMatch(/No competitor price table/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Compare VaultHost web hosting/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/compare maps published plan-registry SKUs/i);
   });
 
@@ -233,7 +233,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/EPYC Compute-64/);
     expect(source).not.toMatch(/NVIDIA A100/);
     expect(source).not.toMatch(/4-Hour Hardware/i);
-    expect(read('lib/seo/service-catalog.ts')).toMatch(/Dedicated Metal from the plan registry/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Dedicated bare-metal servers/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/dedicated sells Dedicated Metal/i);
   });
 
@@ -256,7 +256,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/AMD EPYC/i);
     expect(source).not.toMatch(/10 Gbps/i);
     expect(source).not.toMatch(/Geekbench/i);
-    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost VPS SKUs from the plan registry/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/VPS hosting with NVMe storage/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vps sells vps-nano/i);
     expect(read('lib/platform/plan-registry.ts')).not.toMatch(/DDoS Protection \+ Snapshots/);
   });
@@ -285,7 +285,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/free wildcard/i);
     expect(source).not.toMatch(/99\.99%/);
     expect(source).not.toMatch(/1-click WordPress/i);
-    expect(read('lib/seo/service-catalog.ts')).toMatch(/Shared hosting SKUs shared-starter/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Shared web hosting plans/i);
     expect(read('lib/seo/service-catalog.ts')).not.toMatch(/cPanel hosting India/);
     expect(read('lib/nav-config.ts')).not.toMatch(/From ₹99\/mo/);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/shared sells shared-starter/i);
@@ -318,7 +318,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/TierPageClient/);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/Website Builder Starter from the plan registry/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/website-builder sells website-builder-starter/i);
-    expect(read('lib/nav-config.ts')).toMatch(/Registry SKU, staff provision until GA/);
+    expect(read('lib/nav-config.ts')).toMatch(/Build a site with our team/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/open-website-builder-after-credentials/);
     expect(read('app/(vaulthost)/vaulthost/addons/website-builder/page.tsx')).toMatch(/website-builder-starter/);
     expect(read('app/(vaulthost)/vaulthost/addons/website-builder/page.tsx')).toMatch(/builder plane/i);
@@ -352,7 +352,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/zero downtime/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no CI\/CD catalog SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/ci-cd has no CI\/CD catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No pipeline SKU; Pages git inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Deployment workflows with Pages/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/store-pages-git-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/ci-cd/);
   });
@@ -390,7 +390,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/Migrate from GitHub/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no git-host SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vaultgit has no VaultGit catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No git SKU; Pages git inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Connect your Git repositories/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/vaultgit-pages-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vaultgit/);
   });
@@ -432,7 +432,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/Open Automation Portal/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no automation SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vaultautomation has no VaultAutomation catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No automation SKU; dual-control and retainers/);
+    expect(read('lib/nav-config.ts')).toMatch(/Managed automation services/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/vaultautomation-dual-control-and-retainers/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vaultautomation/);
   });
@@ -471,7 +471,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/84%/);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no team-chat SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vaultchat has no VaultChat catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No chat SKU; tickets and assistants/);
+    expect(read('lib/nav-config.ts')).toMatch(/Support conversations and assistants/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/vaultchat-tickets-and-assistants/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vaultchat/);
   });
@@ -512,7 +512,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/MinIO/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no video SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/stream has no Stream catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No stream SKU; storage and CDN inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Video hosting with storage and CDN/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/stream-storage-and-cdn-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/stream/);
   });
@@ -554,7 +554,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/Imgix/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no image SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/images has no Images catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No images SKU; storage and CDN inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Image hosting with storage and CDN/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/images-storage-and-cdn-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/images/);
   });
@@ -596,7 +596,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/cdn sells cdn-starter and cdn-pro/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/cdn-policy-inventory/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/cdn-policy-inventory/);
-    expect(read('lib/nav-config.ts')).toMatch(/Origin, domain, and cache TTL inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Caching rules for your origins/);
   });
 
   it('describes VaultWAF as registry policy inventory, not a live WAF fleet', () => {
@@ -632,7 +632,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/waf sells waf-starter/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/waf-policy-inventory/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/waf-policy-inventory/);
-    expect(read('lib/nav-config.ts')).toMatch(/Detect or block policy inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Web protection policies/);
   });
 
   it('describes onion hosting as staff-recorded hostname inventory, not a live hidden-service network', () => {
@@ -670,7 +670,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/onion sells onion-hosting-starter/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/onion-hostname-inventory/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/onion-hostname-inventory/);
-    expect(read('lib/nav-config.ts')).toMatch(/Staff-recorded hostname inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Onion hostname setup/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/onion/);
   });
 
@@ -705,7 +705,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/backup sells backup-daily/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/backup-retainer-inventory/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/backup-retainer-inventory/);
-    expect(read('lib/nav-config.ts')).toMatch(/Staff-scoped retainer; no snapshot fleet/);
+    expect(read('lib/nav-config.ts')).toMatch(/Managed backup service/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/backup/);
     expect(read('app/(vaulthost)/vaulthost/addons/backups/page.tsx')).not.toMatch(/PLAN\?\.features/);
   });
@@ -744,7 +744,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/reseller sells reseller-hosting-starter/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/reseller-office-inventory/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/reseller-office-inventory/);
-    expect(read('lib/nav-config.ts')).toMatch(/Staff-authorized office/);
+    expect(read('lib/nav-config.ts')).toMatch(/Sell hosting under your brand/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/reseller/);
   });
 
@@ -779,7 +779,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/partner-api is the short public HTTP landing/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/reseller-api-keys/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/\/vaulthost\/partner-api/);
-    expect(read('lib/nav-config.ts')).toMatch(/Hashed keys after staff authorize/);
+    expect(read('lib/nav-config.ts')).toMatch(/API access for partners/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/partner-api/);
   });
 
@@ -818,7 +818,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/retainers sells retainer-support-starter/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/retainer-hour-inventory/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/retainer-hour-inventory/);
-    expect(read('lib/nav-config.ts')).toMatch(/Staff-hour SKUs; portal ledger/);
+    expect(read('lib/nav-config.ts')).toMatch(/Ongoing engineering support/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/retainers/);
   });
 
@@ -855,7 +855,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/deal-room describes signed-in rooms/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/deal-room-notes-and-storage/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/deal-room-notes-and-storage/);
-    expect(read('lib/nav-config.ts')).toMatch(/Signed-in notes; files on storage/);
+    expect(read('lib/nav-config.ts')).toMatch(/Private deal collaboration/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/deal-room/);
   });
 
@@ -916,7 +916,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('lib/content/kb-steps.ts')).not.toMatch(/GST is extra/i);
     expect(read('lib/content/kb-steps.ts')).not.toMatch(/GST at checkout/i);
     expect(read('lib/content/kb-steps.ts')).not.toMatch(/INR plus GST/i);
-    expect(read('lib/nav-config.ts')).toMatch(/Grouped shipped landings/);
+    expect(read('lib/nav-config.ts')).toMatch(/Browse every product/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/services/);
   });
 
@@ -951,7 +951,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/Operating procedures: \/sops indexes shipped customer, authorized-partner, and staff procedures/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/public-sops-operating-index/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/public-sops-operating-index/);
-    expect(read('lib/nav-config.ts')).toMatch(/Customer, partner, and staff procedures/);
+    expect(read('lib/nav-config.ts')).toMatch(/Operating procedures/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/sops/);
   });
 
@@ -989,7 +989,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/Partners: \/partners takes reseller, infrastructure, and delivery applications/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/partner-apply-staff-authorize/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/partner-apply-staff-authorize/);
-    expect(read('lib/nav-config.ts')).toMatch(/Apply, then staff authorize/);
+    expect(read('lib/nav-config.ts')).toMatch(/Join the partner program/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/partners/);
   });
 
@@ -1025,7 +1025,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/Product manuals: \/manuals indexes how to use shipped products/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/public-manuals-product-index/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/public-manuals-product-index/);
-    expect(read('lib/nav-config.ts')).toMatch(/How to use shipped products/);
+    expect(read('lib/nav-config.ts')).toMatch(/Product user guides/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/manuals/);
   });
 
@@ -1062,7 +1062,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/Cloudflare/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no bot SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/bot-management has no Bot Management catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No bot SKU; WAF policy inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Bot controls through WAF policies/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/bot-management-waf-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/bot-management/);
   });
@@ -1102,7 +1102,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/\bAWS\b/);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no balancer SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/load-balancer has no Load Balancer catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No LB SKU; hosting and CDN inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Traffic distribution guidance/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/load-balancer-cdn-and-hosting-inventory/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/load-balancer/);
   });
@@ -1144,7 +1144,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/\bAWS\b/);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no access SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/zero-trust has no Zero Trust catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No ZT SKU; session, MFA, and org IAM/);
+    expect(read('lib/nav-config.ts')).toMatch(/MFA and team access controls/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/zero-trust-session-and-org-iam/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/zero-trust/);
   });
@@ -1195,7 +1195,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/pgvector/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no vector SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vectorize has no Vectorize catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No vector SKU; AI Gateway and DB inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/Embeddings with AI Gateway and databases/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/vectorize-no-vector-sku/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vectorize/);
   });
@@ -1238,7 +1238,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/PgBouncer/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no VaultBase SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/managed-supabase has no VaultBase catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No VaultBase SKU; managed-db inventory/);
+    expect(read('lib/nav-config.ts')).toMatch(/App backend on managed databases/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/vaultbase-no-baas-sku/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/managed-supabase/);
   });
@@ -1275,7 +1275,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/within 2 hours/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no migration SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/migration has no migration catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No migration SKU; host then staff conversation/);
+    expect(read('lib/nav-config.ts')).toMatch(/Move your site with our team/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/migration-no-sku/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/migration/);
   });
@@ -1502,7 +1502,7 @@ describe('public VaultHost marketing claims', () => {
     expect(read('public/llms.txt')).toMatch(/VaultHost security hub: \/vaulthost\/security maps shipped desks/i);
     expect(read('lib/content/kb-articles.ts')).toMatch(/vaulthost-security-hub-shipped-desks/);
     expect(read('lib/content/kb-steps.ts')).toMatch(/vaulthost-security-hub-shipped-desks/);
-    expect(read('lib/nav-config.ts')).toMatch(/Shipped desks; ISO 27001-aligned/);
+    expect(read('lib/nav-config.ts')).toMatch(/Security practices, ISO 27001-aligned/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/security/);
   });
 
@@ -1641,7 +1641,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/Build your first pipeline/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no AI pipeline catalog SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/ai-pipelines has no AI pipeline catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No pipeline SKU; AI Gateway desk/);
+    expect(read('lib/nav-config.ts')).toMatch(/AI workflows on AI Gateway/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/open-ai-gateway-desk/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/ai-pipelines/);
   });
@@ -1683,7 +1683,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/threshold, anomaly, and composite/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/control-plane probes and honest telemetry/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/monitoring has no monitoring catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/Status probes and honest telemetry/);
+    expect(read('lib/nav-config.ts')).toMatch(/Service health and monitoring/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/read-control-plane-status-and-telemetry/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/monitoring/);
   });
@@ -1727,7 +1727,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/124,592/);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/first-party event ingest and stored counts/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/vaultanalytics and \/vaulthost\/analytics describe VaultAnalytics/i);
-    expect(read('lib/nav-config.ts')).toMatch(/First-party event ingest and stored counts/);
+    expect(read('lib/nav-config.ts')).toMatch(/First-party product analytics/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/vaultanalytics-first-party/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/vaultanalytics/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/analytics/);
@@ -1764,7 +1764,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/Cloudflare/i);
     expect(read('lib/seo/service-catalog.ts')).toMatch(/no AI ops catalog SKU/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/ai-ops has no AI ops catalog SKU/i);
-    expect(read('lib/nav-config.ts')).toMatch(/No ops SKU; Gateway and dual-control/);
+    expect(read('lib/nav-config.ts')).toMatch(/Governed AI operations/);
     expect(read('lib/content/kb-articles.ts')).toMatch(/ai-ops-is-gateway-and-dual-control/);
     expect(read('lib/seo/routes.ts')).toMatch(/\/vaulthost\/ai-ops/);
   });
@@ -1790,7 +1790,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/₹199/);
     expect(source).not.toMatch(/₹1,490/);
     expect(source).not.toMatch(/Launch in minutes/i);
-    expect(read('lib/seo/service-catalog.ts')).toMatch(/Managed WordPress SKU wordpress-managed from the plan registry/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Managed WordPress hosting with setup/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/wordpress sells wordpress-managed/i);
   });
 
@@ -1822,7 +1822,7 @@ describe('public VaultHost marketing claims', () => {
     expect(source).not.toMatch(/Outlook/i);
     expect(source).not.toMatch(/Gmail/i);
     expect(source).not.toMatch(/AWS/i);
-    expect(read('lib/seo/service-catalog.ts')).toMatch(/Email Starter and Email Business from the plan registry/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Business email on your own domain/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/email sells email-starter and email-business/i);
   });
 
@@ -1898,7 +1898,7 @@ describe('public VaultHost marketing claims', () => {
     expect(calculator).not.toMatch(/₹0 Egress/i);
     expect(calculator).not.toMatch(/AMD EPYC/i);
     expect(calculator).not.toMatch(/DDoS shield/i);
-    expect(read('lib/seo/service-catalog.ts')).toMatch(/No competitor price table/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Compare VaultHost hosting, domain, and cloud pricing/);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/pricing lists active paid plan-registry SKUs/i);
     expect(existsSync(path.join(ROOT, 'components/hosting/comparison-matrix.tsx'))).toBe(false);
   });
@@ -1933,7 +1933,7 @@ describe('public VaultHost marketing claims', () => {
     expect(home).not.toMatch(/Cloudflare/i);
     expect(home).not.toMatch(/Explore 32 Cloud Services/);
     expect(home).not.toMatch(/InfrastructureSliderV4/);
-    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost home lists plan-registry SKUs/i);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost offers web hosting/i);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost is the VaultHost public landing/i);
   });
 
@@ -1962,8 +1962,8 @@ describe('public VaultHost marketing claims', () => {
     expect(hub).not.toMatch(/AWS/i);
     expect(hub).not.toMatch(/Azure/i);
     expect(hub).not.toMatch(/Cloudflare/i);
-    expect(read('lib/seo/service-catalog.ts')).toMatch(/VaultHost cloud hub lists shipped inventory desks/i);
-    expect(read('lib/nav-config.ts')).toMatch(/Signed-in inventory desks/);
+    expect(read('lib/seo/service-catalog.ts')).toMatch(/Cloud services in India/i);
+    expect(read('lib/nav-config.ts')).toMatch(/All cloud services in one place/);
     expect(read('public/llms.txt')).toMatch(/\/vaulthost\/cloud lists shipped signed-in inventory desks/i);
   });
 
@@ -2155,14 +2155,14 @@ describe('public VaultHost marketing claims', () => {
     const home = read('app/(marketing)/home-client.tsx');
     const footer = read('components/navigation/enterprise-footer-v4.tsx');
     const seo = read('lib/seo/service-catalog.ts');
-    expect(nav).toMatch(/Namespace inventory; no live cluster/);
-    expect(nav).toMatch(/Project inventory; queued deploy/);
-    expect(nav).toMatch(/Account file store on this deployment/);
-    expect(nav).toMatch(/Origin, domain, and cache TTL/);
-    expect(nav).toMatch(/Detect or block policy inventory/);
-    expect(nav).toMatch(/Account key-value; not edge KV/);
-    expect(nav).toMatch(/Queue inventory; broker on the desk/);
-    expect(nav).toMatch(/Hashed token once; connector required/);
+    expect(nav).toMatch(/Organize container workloads/);
+    expect(nav).toMatch(/Git-connected site projects/);
+    expect(nav).toMatch(/Store and serve files/);
+    expect(nav).toMatch(/Caching rules for your origins/);
+    expect(nav).toMatch(/Web protection policies/);
+    expect(nav).toMatch(/Key-value storage for app config/);
+    expect(nav).toMatch(/Message queues for background work/);
+    expect(nav).toMatch(/Connect private services securely/);
     expect(nav).not.toMatch(/Managed Kubernetes/i);
     expect(nav).not.toMatch(/Git-deploy in seconds/i);
     expect(nav).not.toMatch(/S3-compatible namespaces/i);

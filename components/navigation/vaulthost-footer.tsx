@@ -41,7 +41,7 @@ export function VaultHostFooter() {
           <div className="grid lg:grid-cols-2 gap-8 items-center">
             <div>
               <h3 className="text-xl font-semibold mb-1 text-text-primary-v4">Ready to launch your infrastructure?</h3>
-              <p className="text-sm text-text-secondary-v4">Get started with VaultHost today. Premium INR+GST hosting — all sales final.</p>
+              <p className="text-sm text-text-secondary-v4">Domains, hosting, and cloud services with INR billing and local support.</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-3 lg:justify-end">
               <Link href="/vaulthost/pricing" className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-btn v4-btn-primary text-sm font-medium">
@@ -63,7 +63,7 @@ export function VaultHostFooter() {
               <VaultHostLogo href="/vaulthost/" />
             </div>
             <p className="text-sm text-text-secondary-v4 max-w-sm mb-4 leading-relaxed">
-              Premium India-first cloud infrastructure with INR+GST billing, local engineering support, and honest capacity claims.
+              India-first hosting and cloud infrastructure with INR billing and local engineering support.
             </p>
             <PublicTrustBadges className="mb-4" />
             <div className="flex items-center gap-2 mb-4 text-signal">
@@ -77,7 +77,7 @@ export function VaultHostFooter() {
                 Contact
               </p>
               <p className="text-sm text-text-secondary-v4">
-                There is no newsletter list. Email {CONTACT.email.support} or open a portal ticket.
+                Questions about your account? Email {CONTACT.email.support} or open a ticket in the portal.
               </p>
               <Link href="/contact" className="inline-flex items-center gap-2 text-sm text-signal hover:underline">
                 Contact <ArrowRight className="h-4 w-4" />
@@ -88,7 +88,7 @@ export function VaultHostFooter() {
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-xs text-text-muted-v4">
                 <MapPin className="h-3.5 w-3.5 shrink-0" />
-                <span>Published offices are listed on /locations</span>
+                <Link href="/locations/" className="hover:text-text-primary-v4">Our offices</Link>
               </div>
               <div className="flex items-center gap-2 text-xs text-text-muted-v4">
                 <Phone className="h-3.5 w-3.5 shrink-0" />

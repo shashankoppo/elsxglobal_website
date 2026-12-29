@@ -20,17 +20,15 @@ export function CloudCalculator() {
       <div className="text-center mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-signal/10 border border-signal/20 mb-3">
           <span className="text-xs font-semibold text-signal uppercase tracking-wider">
-            Custom compute checkout path · INR estimate
+            Custom server
           </span>
         </div>
         <h2 className="text-2xl font-bold mb-2 flex items-center justify-center gap-2">
           <Activity className="h-6 w-6 text-primary" />
-          Custom compute estimator
+          Build your own server
         </h2>
         <p className="text-muted-foreground text-sm max-w-xl mx-auto">
-          This estimator prices a custom vCPU, RAM, and storage request with the published monthly
-          formula in pricingMath. {CATALOG_TAX_CARD_NOTE}.
-          Named hardware is a sales quote. Catalog VPS sizes stay on the VPS family tab.
+          Choose the CPU, memory, and storage you need to see your monthly price. {CATALOG_TAX_CARD_NOTE}.
         </p>
       </div>
 
@@ -47,6 +45,7 @@ export function CloudCalculator() {
             </div>
             <input
               type="range"
+              aria-label="vCPU"
               min="1"
               max="64"
               step="1"
@@ -67,6 +66,7 @@ export function CloudCalculator() {
             </div>
             <input
               type="range"
+              aria-label="Memory in GB"
               min="1"
               max="256"
               step="1"
@@ -87,6 +87,7 @@ export function CloudCalculator() {
             </div>
             <input
               type="range"
+              aria-label="Storage in GB"
               min="20"
               max="2000"
               step="10"
@@ -97,9 +98,7 @@ export function CloudCalculator() {
           </div>
 
           <p className="text-xs text-text-muted-v4">
-            Bandwidth and IP assignment follow fulfillment of the custom order. Static IPv4 is an
-            add-on on catalog compute SKUs. Staff deliver credentials until a node adapter is
-            assigned.
+            Bandwidth and IP address are confirmed during setup.
           </p>
         </div>
 
@@ -119,7 +118,7 @@ export function CloudCalculator() {
               <span className="text-muted-foreground font-medium">/mo</span>
             </div>
             <p className="text-xs text-signal mb-6 border-b border-hairline pb-4 font-mono">
-              Monthly cycle estimate from the published formula
+              Billed monthly
             </p>
 
             <div className="space-y-2.5 mb-6 text-sm text-text-secondary-v4">
@@ -134,8 +133,7 @@ export function CloudCalculator() {
                 <span className="font-mono">{storage} GB</span>
               </div>
               <div className="text-[11px] text-text-muted-v4 pt-2 border-t border-hairline/50">
-                Checkout uses plan=custom with these values. An unpaid order does not create a
-                reachable host. The portal shows credentials after fulfillment records them.
+                Your access details appear in the portal after setup.
               </div>
             </div>
 
@@ -143,7 +141,7 @@ export function CloudCalculator() {
               href={`/vaulthost/checkout/?plan=custom&vcpu=${vcpu}&ram=${ram}&storage=${storage}&billing=monthly`}
               className="flex items-center justify-center gap-2 w-full py-3 rounded-xl v4-btn-primary font-medium"
             >
-              Checkout custom compute <ArrowRight className="h-4 w-4" />
+              Continue to checkout <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>

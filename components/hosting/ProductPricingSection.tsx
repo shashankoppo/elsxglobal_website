@@ -12,6 +12,7 @@ import {
 } from '@/lib/billing/pricingMath';
 import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { getPlan } from '@/lib/platform/plan-registry';
+import { planFeatureLabels, planSummary } from '@/lib/platform/plan-copy';
 import { inrToIndicativeLabel } from '@/lib/billing/fxRates';
 
 const CYCLE_ORDER: CanonicalBillingCycle[] = ['pay_as_you_go', 'monthly', 'semi_annual', 'annual'];
@@ -95,9 +96,9 @@ export function ProductPricingSection({
               ? registryPlan.price_annual_paise / 100
               : tier.annualPrice;
             const displayFeatures = registryPlan?.features?.length
-              ? registryPlan.features
+              ? planFeatureLabels(registryPlan.features)
               : tier.features;
-            const displayDescription = registryPlan?.short_description || tier.description;
+            const displayDescription = registryPlan ? planSummary(registryPlan) : tier.description;
             const isFree = baseMonthly === 0;
 
             let displayPrice = baseMonthly;

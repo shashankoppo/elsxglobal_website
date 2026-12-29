@@ -12,17 +12,24 @@ import {
   registrarReadiness,
   registrarSummary,
 } from '@/lib/domains/registrarDesk';
-import { isRegistrableDomain, nameSiloFromSettings, normalizeDomainName } from '@/lib/domains/namesilo';
+import {
+  isRegistrableDomain,
+  nameSiloFromSettings,
+  normalizeDomainName,
+  NAMESILO_DNS_TYPES,
+  type NameSiloDnsInput,
+  type NameSiloDnsRecord,
+} from '@/lib/domains/namesilo';
 
 type AdminLike = { from: (table: string) => any };
 
-export type DomainControlAction = 'sync' | 'lock' | 'unlock' | 'nameservers' | 'email-auth-code';
+export type DomainControlAction = 'sync' | 'lock' | 'unlock' | 'nameservers' | 'email-auth-code' | 'privacy-on' | 'privacy-off';
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : value == null ? '' : String(value).trim();
 }
 
-const CONTROL_ACTIONS = new Set<DomainControlAction>(['sync', 'lock', 'unlock', 'nameservers', 'email-auth-code']);
+const CONTROL_ACTIONS = new Set<DomainControlAction>(['sync', 'lock', 'unlock', 'nameservers', 'email-auth-code', 'privacy-on', 'privacy-off']);
 
 function isNameserver(host: string): boolean {
   return /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host);
@@ -118,6 +125,8 @@ export async function runDomainControl(input: {
     let result: { ok: boolean; code: string; detail: string };
     if (input.action === 'lock' || input.action === 'unlock') {
       result = await client.setDomainLock(domain, input.action === 'lock');
+    } else if (input.action === 'privacy-on' || input.action === 'privacy-off') {
+      result = await client.setPrivacy(domain, input.action === 'privacy-on');
     } else if (input.action === 'nameservers') {
       const hosts = (input.nameservers || []).map((item) => text(item).toLowerCase()).filter(Boolean);
       if (hosts.length < 2 || hosts.some((host) => !isNameserver(host))) {
@@ -165,6 +174,8 @@ export async function runDomainControl(input: {
         }, input.admin);
       } else if (input.action === 'lock' || input.action === 'unlock') {
         await saveRegistrar(service, { locked: input.action === 'lock', message: result.detail }, input.admin);
+      } else if (input.action === 'privacy-on' || input.action === 'privacy-off') {
+        await saveRegistrar(service, { privacy: input.action === 'privacy-on', message: result.detail }, input.admin);
       }
     }
 
@@ -199,6 +210,116 @@ export async function runDomainControl(input: {
         : undefined,
     };
   });
+}
+
+export function normalizeRegistrarDnsInput(domain: string, raw: Partial<Record<keyof NameSiloDnsInput, unknown>>):
+  | { ok: true; record: NameSiloDnsInput }
+  | { ok: false; message: string } {
+  const type = text(raw.type).toUpperCase();
+  if (!(NAMESILO_DNS_TYPES as readonly string[]).includes(type)) return { ok: false, message: 'Choose a supported record type.' };
+  let host = text(raw.host).toLowerCase().replace(/\.$/, '');
+  if (host === '@' || host === domain) host = '';
+  else if (host.endsWith(`.${domain}`)) host = host.slice(0, -(domain.length + 1));
+  if (host && !/^(?:\*|[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)(?:\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)*$/.test(host)) {
+    return { ok: false, message: 'Enter a valid host name, or @ for the root domain.' };
+  }
+  const value = text(raw.value);
+  if (!value || value.length > 2048) return { ok: false, message: 'Enter a record value.' };
+  if (type === 'A' && !/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/.test(value)) {
+    return { ok: false, message: 'A records need an IPv4 address.' };
+  }
+  if (type === 'AAAA' && !/^[0-9a-f:]{2,39}$/i.test(value)) return { ok: false, message: 'AAAA records need an IPv6 address.' };
+  if ((type === 'CNAME' || type === 'MX') && !isNameserver(value.toLowerCase().replace(/\.$/, ''))) {
+    return { ok: false, message: `${type} records need a hostname.` };
+  }
+  const ttl = Math.trunc(Number(raw.ttl) || 7207);
+  if (ttl < 60 || ttl > 2592000) return { ok: false, message: 'TTL must be between 60 and 2592000 seconds.' };
+  const distance = Math.trunc(Number(raw.distance ?? 10));
+  if (type === 'MX' && (!Number.isFinite(distance) || distance < 0 || distance > 65535)) {
+    return { ok: false, message: 'MX priority must be between 0 and 65535.' };
+  }
+  return { ok: true, record: { type, host, value, ttl, distance: type === 'MX' ? distance : undefined } };
+}
+
+export async function runRegistrarDns(input: {
+  serviceId: string;
+  userId: string;
+  action: 'dns-list' | 'dns-add' | 'dns-update' | 'dns-delete';
+  recordId?: string;
+  record?: Partial<Record<keyof NameSiloDnsInput, unknown>>;
+}): Promise<{ ok: boolean; message: string; records?: NameSiloDnsRecord[] }> {
+  const service = await loadService(input.serviceId);
+  if (!service || !isDomainService(service) || text(service.user_id) !== input.userId) {
+    return { ok: false, message: 'Service not found.' };
+  }
+  const domain = normalizeDomainName(service.domain || service.hostname);
+  const settings = await loadRegistrarSettings();
+  if (!registrarReadiness(settings).live) return { ok: false, message: 'Registrar DNS is unavailable right now. Contact support.' };
+  if (registrarSummary(service)?.status !== 'registered') {
+    return { ok: false, message: 'Sync this domain before managing its DNS records.' };
+  }
+  const client = nameSiloFromSettings(settings);
+
+  if (input.action === 'dns-list') {
+    const listed = await client.listDnsRecords(domain);
+    return listed.ok
+      ? { ok: true, message: 'DNS records loaded.', records: listed.data || [] }
+      : { ok: false, message: listed.detail || 'DNS records could not be loaded.' };
+  }
+
+  const recordId = text(input.recordId);
+  if (input.action !== 'dns-add' && !/^[a-z0-9]{1,64}$/i.test(recordId)) return { ok: false, message: 'Choose a DNS record.' };
+  let record: NameSiloDnsInput | undefined;
+  if (input.action !== 'dns-delete') {
+    const parsed = normalizeRegistrarDnsInput(domain, input.record || {});
+    if (!parsed.ok) return parsed;
+    record = parsed.record;
+  }
+
+  return withDomainLock(domain, async () => {
+    const result =
+      input.action === 'dns-delete'
+        ? await client.deleteDnsRecord(domain, recordId)
+        : await client.saveDnsRecord(domain, record!, input.action === 'dns-update' ? recordId : undefined);
+    await recordOperation({
+      service_id: input.serviceId,
+      user_id: input.userId,
+      domain,
+      operation: input.action,
+      idempotency_key: `${input.action}:${domain}:${input.serviceId}:${Date.now()}`,
+      status: result.ok ? 'completed' : 'failed',
+      request_summary: { action: input.action, type: record?.type || null, host: record?.host || null },
+      response_code: result.code,
+      response_detail: result.detail,
+      actor: 'customer',
+      completed_at: new Date().toISOString(),
+    });
+    if (!result.ok) return { ok: false, message: result.detail || 'The DNS change was not saved.' };
+    const listed = await client.listDnsRecords(domain);
+    return {
+      ok: true,
+      message: input.action === 'dns-delete' ? 'DNS record deleted.' : 'DNS record saved.',
+      records: listed.ok ? listed.data || [] : undefined,
+    };
+  });
+}
+
+export async function listCustomerDomainActivity(userId: string) {
+  try {
+    return await withPgClient(async (client) => {
+      const res = await client.query(
+        `SELECT id, service_id, domain, operation, status, response_detail, created_at, completed_at
+         FROM public.domain_operations
+         WHERE user_id = $1 AND status <> 'started'
+         ORDER BY created_at DESC
+         LIMIT 100`,
+        [userId],
+      );
+      return res.rows || [];
+    });
+  } catch {
+    return [];
+  }
 }
 
 export async function requestDomainTransfer(input: {

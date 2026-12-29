@@ -786,7 +786,7 @@ export function CheckoutClient() {
                   </div>
                   {math.isFixedAnnualProduct && registryPlan?.category === 'domains' ? (
                     <p className="text-xs text-muted-foreground mt-1.5">
-                      Use the full name for this TLD. If NameSilo purchasing is live, checkout refuses a taken or premium name before payment.
+                      Enter the full domain name, including the extension. Availability is checked before payment.
                     </p>
                   ) : null}
                 </div>
@@ -1255,7 +1255,7 @@ export function CheckoutClient() {
                       </p>
                       <p className="text-[11px] text-muted-foreground">
                         {registryPlan?.category === 'domains'
-                          ? 'Catalog registration is priced per year. Checkout multiplies that year price by the selected term. NameSilo may refuse a term the TLD does not sell.'
+                          ? 'Your total is the yearly price for each year you choose. Some extensions limit the maximum term.'
                           : 'SSL products stay on a one-year term.'}
                       </p>
                     </div>
@@ -1284,7 +1284,7 @@ export function CheckoutClient() {
                         ))}
                       </div>
                       <p className="text-[11px] text-muted-foreground mt-2">
-                        You pay the catalog year price × {termYears}. Renewal later uses the same year count you buy here.
+                        You are paying for {termYears} {termYears === 1 ? 'year' : 'years'} of registration.
                       </p>
                     </div>
                   ) : null}

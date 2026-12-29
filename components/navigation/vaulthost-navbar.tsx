@@ -68,9 +68,15 @@ export function VaultHostNavbar() {
 
   const handleDomainSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (domainQuery.trim()) {
-      router.push(`/vaulthost/domains?q=${encodeURIComponent(domainQuery.trim())}`);
+    const q = domainQuery.trim();
+    if (!q) return;
+    setMobileOpen(false);
+    if (pathname?.replace(/\/$/, '') === '/vaulthost/domains') {
+      window.dispatchEvent(new CustomEvent('vaulthost:domain-search', { detail: q }));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     }
+    router.push(`/vaulthost/domains/?q=${encodeURIComponent(q)}`);
   };
 
   return (
@@ -83,7 +89,7 @@ export function VaultHostNavbar() {
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" ref={navRef}>
         <div className="flex h-16 items-center justify-between gap-3">
           {/* Left: Logo + Nav */}
-          <div className="flex items-center gap-6 lg:gap-8">
+          <div className="flex items-center gap-4 lg:gap-5 shrink-0">
             <VaultHostLogo href="/vaulthost/" />
 
             {/* Desktop Nav */}
@@ -94,6 +100,8 @@ export function VaultHostNavbar() {
                 onMouseLeave={scheduleClose}
               >
                 <button
+                  type="button"
+                  aria-expanded={openMenu}
                   onClick={() => setOpenMenu(!openMenu)}
                   className="flex items-center gap-1 px-3 py-2 text-sm text-text-secondary-v4 hover:text-text-primary-v4 transition-colors"
                 >
@@ -104,7 +112,7 @@ export function VaultHostNavbar() {
                 {openMenu && (
                   <div
                     className="absolute top-full pt-2 z-50"
-                    style={{ left: '-1rem', width: 'min(720px, calc(100vw - 32px))' }}
+                    style={{ left: '-1rem', width: 'min(880px, calc(100vw - 32px))' }}
                   >
                     <div className="v4-panel p-3 shadow-soft-lg">
                       <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-0.5 max-h-[70vh] overflow-y-auto">
@@ -147,30 +155,40 @@ export function VaultHostNavbar() {
                 )}
               </div>
 
-              <Link href="/vaulthost/pricing" className="px-3 py-2 text-sm text-text-secondary-v4 hover:text-text-primary-v4 transition-colors">
-                Pricing
-              </Link>
-              <Link href="/vaulthost/status" className="px-3 py-2 text-sm text-text-secondary-v4 hover:text-text-primary-v4 transition-colors">
-                Status
-              </Link>
-              <Link href="/vaulthost/kb" className="px-3 py-2 text-sm text-text-secondary-v4 hover:text-text-primary-v4 transition-colors">
-                KB
-              </Link>
-              <Link href="/" className="px-3 py-2 text-sm text-text-muted-v4 hover:text-text-secondary-v4 transition-colors">
+              {[
+                { href: '/vaulthost/domains/', label: 'Domains' },
+                { href: '/vaulthost/cloud/', label: 'Cloud' },
+                { href: '/vaulthost/pricing/', label: 'Pricing' },
+                { href: '/vaulthost/kb/', label: 'Docs' },
+              ].map((link) => {
+                const active = Boolean(pathname?.startsWith(link.href.replace(/\/$/, '')));
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn('px-2.5 py-2 text-sm transition-colors', active ? 'text-signal font-medium' : 'text-text-secondary-v4 hover:text-text-primary-v4')}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
+              <Link href="/" className="hidden xl:inline px-2.5 py-2 text-sm text-text-muted-v4 hover:text-text-secondary-v4 transition-colors">
                 ELSxGlobal ↗
               </Link>
             </div>
           </div>
 
           {/* Domain Search — desktop */}
-          <form onSubmit={handleDomainSearch} className="hidden md:flex flex-1 max-w-md mx-4">
+          <form onSubmit={handleDomainSearch} role="search" className="hidden md:flex flex-1 min-w-[140px] max-w-xs mx-2">
             <div className="relative w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted-v4" />
               <input
                 type="text"
                 value={domainQuery}
                 onChange={(e) => setDomainQuery(e.target.value)}
-                placeholder="Catalog TLD checkout..."
+                placeholder="Search for a domain"
+                aria-label="Search for a domain"
                 className="w-full pl-10 pr-4 py-2 rounded-btn border border-hairline bg-ink-surface-2 text-sm text-text-primary-v4 placeholder:text-text-muted-v4 focus:border-signal focus:outline-none transition-colors"
               />
             </div>
@@ -183,7 +201,7 @@ export function VaultHostNavbar() {
             </div>
             <ThemeToggle />
             <NavAuthCta variant="desktop" />
-            <Link href="/vaulthost/pricing" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-btn v4-btn-primary text-sm">
+            <Link href="/vaulthost/pricing" aria-label="Plans" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-btn v4-btn-primary text-sm">
               <ShoppingCart className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Plans</span>
             </Link>
@@ -229,7 +247,8 @@ export function VaultHostNavbar() {
                     type="text"
                     value={domainQuery}
                     onChange={(e) => setDomainQuery(e.target.value)}
-                    placeholder="Catalog TLD checkout..."
+                    placeholder="Search for a domain"
+                aria-label="Search for a domain"
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm focus:outline-none transition-colors"
                     style={{
                       background: 'hsl(215,25%,13%)',
@@ -248,6 +267,13 @@ export function VaultHostNavbar() {
                   style={{ background: 'hsl(var(--v4-signal))', color: 'hsl(215,35%,6%)' }}
                 >
                   View Plans
+                </Link>
+                <Link
+                  href="/vaulthost/domains/"
+                  className="flex-1 text-center px-3 py-2.5 rounded-xl text-sm font-semibold"
+                  style={{ background: 'hsl(215,25%,13%)', border: '1px solid hsl(215,18%,22%)', color: 'hsl(210,20%,88%)' }}
+                >
+                  Domains
                 </Link>
                 <Link
                   href="/vaulthost/status"

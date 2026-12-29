@@ -1,4 +1,5 @@
 'use client';
+// Prices are passed in from the plan registry.
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -121,7 +122,7 @@ function displayPrice(plan: PricingPlanRow, cycle: CatalogCycle): {
     return {
       amountPaise: plan.price_annual_paise || plan.price_monthly_paise,
       suffix: '/yr',
-      note: `One-year registration from the plan registry. ${CATALOG_TAX_CARD_NOTE}.`,
+      note: `Per year. ${CATALOG_TAX_CARD_NOTE}.`,
       checkoutBilling: 'annual',
     };
   }
@@ -137,7 +138,7 @@ function displayPrice(plan: PricingPlanRow, cycle: CatalogCycle): {
     return {
       amountPaise: plan.price_annual_paise,
       suffix: '/mo billed annually',
-      note: 'This SKU publishes an annual cycle in the registry.',
+      note: 'Billed annually.',
       checkoutBilling: 'annual',
     };
   }
@@ -145,8 +146,8 @@ function displayPrice(plan: PricingPlanRow, cycle: CatalogCycle): {
     amountPaise: plan.price_monthly_paise,
     suffix: '/mo',
     note: cycles.includes('annual')
-      ? `Monthly cycle. ${CATALOG_TAX_CARD_NOTE}.`
-      : `Monthly cycle only on this SKU. ${CATALOG_TAX_CARD_NOTE}.`,
+      ? `Billed monthly. ${CATALOG_TAX_CARD_NOTE}.`
+      : `Monthly billing only. ${CATALOG_TAX_CARD_NOTE}.`,
     checkoutBilling: 'monthly',
   };
 }
@@ -218,10 +219,7 @@ export function PricingPageClient({
         </button>
       </div>
       <p className="text-center text-sm text-text-secondary-v4 max-w-2xl mx-auto mb-8">
-        Catalog cards show registry list prices in INR. Annual figures are the registry monthly
-        equivalent when billed for 12 months. Tax follows buyer country at checkout.
-        Registry cycles for most SKUs are monthly and annual. Domain rows are one-year registrations.
-        Retainer rows are monthly.
+        All prices in INR. Annual plans show the monthly equivalent. {CATALOG_TAX_CARD_NOTE}.
       </p>
 
       <div className="flex flex-wrap justify-center gap-2 mb-10">
@@ -250,7 +248,7 @@ export function PricingPageClient({
               href={visibleFamily.href}
               className="inline-flex items-center gap-1 text-sm text-signal mt-3"
             >
-              Family landing <ArrowRight className="h-3.5 w-3.5" />
+              Learn more <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
@@ -265,9 +263,9 @@ export function PricingPageClient({
                       plan.is_popular ? 'border-primary ring-1 ring-primary/40' : ''
                     }`}
                   >
-                    <p className="text-xs uppercase tracking-wider text-signal font-mono mb-2">
-                      {plan.id} · {plan.maturity}
-                    </p>
+                    {plan.maturity !== 'ga' ? (
+                      <p className="text-xs uppercase tracking-wider text-amber-300 mb-2">{plan.maturity}</p>
+                    ) : null}
                     <div className="flex items-start justify-between mb-3 gap-3">
                       <h3 className="text-xl font-semibold tracking-tight">{plan.name}</h3>
                       {plan.is_popular && (
@@ -299,20 +297,21 @@ export function PricingPageClient({
 
                     {plan.maturity === 'beta' && (
                       <p className="text-xs text-text-muted-v4 mb-4">
-                        Beta SKU. Checkout asks you to acknowledge the published control-plane scope
-                        before payment.
+                        This plan is in beta. You will confirm its scope at checkout.
                       </p>
                     )}
 
                     <Link
-                      href={`/vaulthost/checkout/?plan=${plan.id}&billing=${price.checkoutBilling}`}
+                      href={plan.category === 'domains'
+                        ? `/vaulthost/domains/${plan.id.replace(/^domain-/, '')}/`
+                        : `/vaulthost/checkout/?plan=${plan.id}&billing=${price.checkoutBilling}`}
                       className={`w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
                         plan.is_popular
                           ? 'bg-primary text-primary-foreground hover:bg-primary/90'
                           : 'bg-muted/50 hover:bg-muted text-foreground'
                       }`}
                     >
-                      Checkout {plan.name} <ArrowRight className="h-4 w-4" />
+                      {plan.category === 'domains' ? `Search ${plan.name.replace(/\s+Domain Registration$/i, '')} domains` : `Choose ${plan.name}`} <ArrowRight className="h-4 w-4" />
                     </Link>
                   </div>
                 );
@@ -320,8 +319,7 @@ export function PricingPageClient({
             </div>
           ) : (
             <p className="text-sm text-text-secondary-v4 text-center">
-              No active plans are published in this family. Ask sales before you treat a public price
-              as current.
+              No plans are available in this category right now. Contact sales for help.
             </p>
           )}
         </div>

@@ -117,7 +117,7 @@ export function EnterpriseFooterV4() {
                 Contact
               </p>
               <p className="text-sm text-text-secondary-v4">
-                There is no newsletter list. Email {CONTACT.email.general} or use the contact form.
+                Email {CONTACT.email.general} or use the contact form.
               </p>
               <Link href="/contact" className="inline-flex items-center gap-2 text-sm text-signal hover:underline">
                 Contact <ArrowRight className="h-4 w-4" />

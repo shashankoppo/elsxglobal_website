@@ -65,6 +65,7 @@ type ServiceDetail = {
     message: string | null;
     nameservers: string[];
     locked: boolean | null;
+    privacy?: boolean | null;
     lifecycle: { state: string; label: string } | null;
   } | null;
   console: { url: string | null; mode: string; reason: string | null; bound: boolean };
@@ -451,6 +452,7 @@ export default function ServiceDetailPage() {
             serviceId={svc.id}
             nameservers={detail.registrar?.nameservers || []}
             locked={detail.registrar?.locked ?? null}
+            privacy={detail.registrar?.privacy ?? null}
             registered={detail.registrar?.status === 'registered'}
             onDone={() => void loadDetail({ silent: true })}
           />

@@ -3,9 +3,9 @@ import { buildMetadata, buildBreadcrumbJsonLd, buildFaqJsonLd, buildServiceJsonL
 import { JsonLd } from '@/components/seo/JsonLd';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'Pricing — Plan registry SKUs, INR + GST',
+  title: 'Pricing — Hosting, VPS, domains and cloud in INR',
   description:
-    'VaultHost catalog prices from the plan registry. INR list prices, tax at checkout follows the buyer billing country, local engineering support, and data sovereignty. Staff fulfillment until a node adapter is assigned.',
+    'Compare VaultHost hosting, VPS, domain, and cloud pricing in INR. Tax follows your billing country at checkout, with local engineering support.',
   path: '/vaulthost/pricing',
   keywords: [
     'VaultHost pricing',
@@ -20,7 +20,7 @@ const FAQ = [
   {
     question: 'How is VaultHost pricing structured?',
     answer:
-      'This page lists active paid SKUs from the plan registry. List prices are INR. Tax at checkout follows the buyer billing country. India buyers use the India GST profile. Non-India buyers use the destination VAT, GST, or sales-tax snapshot. Missing billing country uses the checkout default IN. Most SKUs sell monthly and annual cycles. Domain rows are one-year registrations.',
+      'Prices are listed in INR. Most plans offer monthly and annual billing, and domains are priced per year. Tax is calculated at checkout based on your billing country.',
   },
   {
     question: 'Are VaultHost prices inclusive of GST?',
@@ -35,7 +35,7 @@ const FAQ = [
   {
     question: 'What happens after I pay?',
     answer:
-      'Checkout creates the order. After the order is claimed, a hosting service row is written. Default fulfillment is staff-managed until a node adapter is assigned. Credentials appear on the portal after they are recorded.',
+      'Your service is created after payment. Setup is staff-managed unless automated provisioning is assigned, and your access details appear in the portal.',
   },
   {
     question: 'Is there a money-back guarantee?',
@@ -63,7 +63,7 @@ export default function VaultHostPricingLayout({ children }: { children: React.R
           buildServiceJsonLd({
             name: 'VaultHost plan catalog',
             description:
-              'Plan-registry SKUs with INR list prices, buyer-country tax at checkout, local engineering support, and staff fulfillment until a node adapter is assigned.',
+              'Hosting, domains, and cloud services priced in INR with local engineering support.',
             path: '/vaulthost/pricing',
             category: 'Web Hosting',
           }),

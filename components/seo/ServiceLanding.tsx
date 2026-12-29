@@ -6,6 +6,7 @@ import { ArrowRight, CheckCircle2, ChevronDown } from 'lucide-react'
 import { AnimatedIcon } from '@/components/seo/AnimatedIcon'
 import { ScrollReveal } from '@/components/ui/scroll-reveal'
 import { CONTACT } from '@/lib/contact'
+import { planFeatureLabels } from '@/lib/platform/plan-copy'
 import { getPlan, paiseToRupees } from '@/lib/platform/plan-registry'
 import type { ServiceLanding as ServiceLandingModel } from '@/lib/seo/service-catalog'
 import { getServiceLanding } from '@/lib/seo/service-catalog'
@@ -18,14 +19,18 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
     .filter((path) => !hubPaths.has(path))
     .map((path) => {
       const hit = getServiceLanding(path)
-      if (hit) return { path, title: hit.title }
+      if (hit) {
+        const planName = hit.planId ? getPlan(hit.planId)?.name : undefined
+        const shortTitle = path === '/vaulthost/plans' ? 'All plans' : hit.title.split(' — ')[0].replace(/\s+(catalog|SKU catalog)$/i, '')
+        return { path, title: planName || shortTitle }
+      }
       const labels: Record<string, string> = {
         '/services': 'Enterprise services',
         '/docs': 'Documentation',
         '/docs/api': 'API manual',
         '/vaulthost/kb': 'Knowledge base',
         '/vaulthost/services': 'All VaultHost services',
-        '/vaulthost/plans': 'Every catalog SKU',
+        '/vaulthost/plans': 'All plans',
         '/software': 'Custom software',
         '/cloud': 'Cloud infrastructure',
         '/ai-solutions': 'AI solutions',
@@ -50,7 +55,7 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
     <div className="v4-page bg-ink min-h-screen text-text-primary-v4">
       <section className="relative overflow-hidden border-b border-hairline">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(56,189,248,0.14),_transparent_55%)]" />
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+        <div className={`relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 ${plan ? 'grid gap-10 lg:grid-cols-[1fr_340px] lg:items-center' : ''}`}>
           <ScrollReveal>
             <div className="max-w-3xl space-y-6">
               <div className="flex flex-wrap items-center gap-2">
@@ -80,7 +85,7 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
               <div className="flex flex-wrap gap-3 pt-2">
                 <Link
                   href={service.primaryCta.href}
-                  className="inline-flex items-center gap-2 rounded-lg bg-signal px-5 py-3 text-sm font-semibold text-black"
+                  className="inline-flex items-center gap-2 rounded-lg bg-signal px-5 py-3 text-sm font-semibold text-white"
                 >
                   {service.primaryCta.label}
                   <ArrowRight className="h-4 w-4" />
@@ -96,6 +101,31 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
               </div>
             </div>
           </ScrollReveal>
+          {plan ? (
+            <aside className="rounded-2xl border border-hairline bg-ink-surface p-6 shadow-xl">
+              <p className="text-sm text-text-muted-v4">{plan.name}</p>
+              <p className="mt-2 text-3xl font-semibold">{priceLabel}</p>
+              {plan.category !== 'domains' && plan.price_annual_paise > 0 && plan.price_annual_paise < plan.price_monthly_paise ? (
+                <p className="mt-1 text-sm text-text-secondary-v4">{paiseToRupees(plan.price_annual_paise)} / mo billed annually</p>
+              ) : null}
+              <ul className="mt-5 space-y-2">
+                {planFeatureLabels(plan.features).slice(0, 6).map((feature) => (
+                  <li key={feature} className="flex items-start gap-2 text-sm text-text-secondary-v4">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-signal" aria-hidden />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <Link href={service.primaryCta.href} className="v4-btn-primary mt-6 block px-5 py-3 text-center text-sm">
+                {service.primaryCta.label}
+              </Link>
+              {plan.category !== 'domains' && (plan.available_billing_cycles ?? ['monthly', 'annual']).includes('annual') && !service.primaryCta.href.includes('billing=annual') ? (
+                <Link href={`/vaulthost/checkout/?plan=${plan.id}&billing=annual`} className="mt-3 block text-center text-sm text-signal">
+                  Choose annual billing
+                </Link>
+              ) : null}
+            </aside>
+          ) : null}
         </div>
       </section>
 
@@ -104,7 +134,7 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
             <div className="max-w-2xl space-y-2">
               <p className="text-xs uppercase tracking-[0.18em] text-signal">What you get</p>
-              <h2 className="text-2xl sm:text-3xl font-semibold">Shipped scope, written plainly</h2>
+              <h2 className="text-2xl sm:text-3xl font-semibold">{plan ? `Included in ${plan.name}` : 'Features and capabilities'}</h2>
             </div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               {service.features.map((feature, index) => (
@@ -112,7 +142,7 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
                   <article className="rounded-2xl border border-hairline bg-ink-surface/40 p-6 space-y-3 h-full hover:border-signal/30 transition-colors">
                     <AnimatedIcon icon={CheckCircle2} className="h-5 w-5 text-signal" />
                     <h3 className="font-semibold text-lg">{feature.title}</h3>
-                    <p className="text-sm text-text-secondary-v4 leading-relaxed">{feature.body}</p>
+                    {plan ? null : <p className="text-sm text-text-secondary-v4 leading-relaxed">{feature.body}</p>}
                   </article>
                 </ScrollReveal>
               ))}
@@ -126,7 +156,7 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
             <div className="max-w-2xl space-y-2">
               <p className="text-xs uppercase tracking-[0.18em] text-signal">How it works</p>
-              <h2 className="text-2xl sm:text-3xl font-semibold">A short path with one next action</h2>
+              <h2 className="text-2xl sm:text-3xl font-semibold">Getting started</h2>
             </div>
             <ol className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               {service.steps.map((step, index) => (
@@ -148,7 +178,7 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
             <div className="max-w-2xl space-y-2">
               <p className="text-xs uppercase tracking-[0.18em] text-signal">FAQ</p>
-              <h2 className="text-2xl sm:text-3xl font-semibold">Questions, answered plainly</h2>
+              <h2 className="text-2xl sm:text-3xl font-semibold">Frequently asked questions</h2>
             </div>
             <div className="space-y-3">
               {service.faqs.map((faq, index) => {
@@ -179,13 +209,13 @@ export function ServiceLanding({ service }: { service: ServiceLandingModel }) {
             <div className="space-y-2 max-w-xl">
               <h2 className="text-2xl font-semibold">Ready when you are</h2>
               <p className="text-sm text-text-secondary-v4">
-                Start from the primary action, or talk to sales if you want the plan scoped for your team.
+                Get started now, or talk to our team about the right fit for you.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link
                 href={service.primaryCta.href}
-                className="inline-flex items-center gap-2 rounded-lg bg-signal px-5 py-3 text-sm font-semibold text-black"
+                className="inline-flex items-center gap-2 rounded-lg bg-signal px-5 py-3 text-sm font-semibold text-white"
               >
                 {service.primaryCta.label}
                 <ArrowRight className="h-4 w-4" />

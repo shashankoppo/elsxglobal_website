@@ -3,7 +3,7 @@
  * Prices always come from plan-registry paise. No second price table.
  */
 
-import { CATALOG_TAX_CARD_NOTE, CATALOG_TAX_NOTE } from '@/lib/billing/catalogTaxPresentation'
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation'
 import {
   getActivePlans,
   getPlan,
@@ -11,6 +11,7 @@ import {
   type PlanCategory,
   type PlanDefinition,
 } from '@/lib/platform/plan-registry'
+import { planFeatureLabels, planSummary } from '@/lib/platform/plan-copy'
 import type { ServiceLanding } from '@/lib/seo/service-catalog'
 
 const FAMILY_PATH: Record<PlanCategory, string> = {
@@ -47,36 +48,36 @@ const FAMILY_PATH: Record<PlanCategory, string> = {
 }
 
 const CATEGORY_LABEL: Record<PlanCategory, string> = {
-  shared_hosting: 'shared hosting',
+  shared_hosting: 'Web hosting',
   vps: 'VPS hosting',
-  cloud_vps: 'cloud VPS',
-  wordpress: 'managed WordPress',
-  dedicated: 'dedicated metal',
-  reseller: 'reseller hosting',
-  email_hosting: 'email hosting',
-  website_builder: 'website builder',
-  edge_compute: 'worker inventory',
-  object_storage: 'object storage',
-  ai_services: 'AI Gateway',
-  analytics: 'analytics',
-  containers: 'container inventory',
-  managed_db: 'managed database',
-  dns: 'DNS zones',
-  tunnels: 'tunnel inventory',
-  pages: 'Pages inventory',
+  cloud_vps: 'Cloud VPS',
+  wordpress: 'Managed WordPress',
+  dedicated: 'Dedicated servers',
+  reseller: 'Reseller hosting',
+  email_hosting: 'Email hosting',
+  website_builder: 'Website builder',
+  edge_compute: 'Workers',
+  object_storage: 'Object storage',
+  ai_services: 'AI services',
+  analytics: 'Analytics',
+  containers: 'Containers',
+  managed_db: 'Managed databases',
+  dns: 'DNS hosting',
+  tunnels: 'Tunnels',
+  pages: 'Pages',
   kv_store: 'KV store',
-  queues: 'queue inventory',
-  cloud_vpn: 'private tunnel',
-  retainer: 'staff retainer',
-  backup: 'backup retainer',
-  domains: 'domain registration',
-  cdn: 'CDN policy',
-  waf: 'WAF policy',
-  marketplace: 'marketplace seat',
-  privacy: 'onion hosting',
-  ssl: 'SSL request',
-  ddos: 'DDoS incident SKU',
-  static_ip: 'static IPv4',
+  queues: 'Queues',
+  cloud_vpn: 'Private tunnels',
+  retainer: 'Support plans',
+  backup: 'Backups',
+  domains: 'Domain registration',
+  cdn: 'CDN',
+  waf: 'WAF',
+  marketplace: 'Marketplace',
+  privacy: 'Onion hosting',
+  ssl: 'SSL certificates',
+  ddos: 'DDoS support',
+  static_ip: 'Static IPv4',
 }
 
 export type ProductLanding = ServiceLanding & {
@@ -123,18 +124,18 @@ function priceLabelForPlan(plan: PlanDefinition): string {
 
 function honestyForPlan(plan: PlanDefinition): string {
   if (plan.category === 'domains') {
-    return 'This TLD is a catalog registration SKU. Fulfillment is staff or the NameSilo adapter when domain purchasing is enabled. VaultHost is a reseller workflow, not an ICANN registrar. DNS zones stay on a separate desk and need registrar nameserver delegation.'
+    return 'VaultHost registers domains as a NameSilo reseller. Orders that need manual handling are completed by our team. VaultDNS zones go live after registrar nameserver delegation.'
   }
   if (plan.category === 'cdn' || plan.category === 'waf') {
-    return `${plan.name} stores account policy inventory. A live global ${plan.category === 'cdn' ? 'CDN' : 'WAF'} fleet, counted PoP map, and published block rates are not claimed.`
+    return `${plan.name} is in beta and lets you manage ${plan.category === 'cdn' ? 'CDN' : 'WAF'} policies for your account. You will confirm the current scope at checkout.`
   }
   if (plan.id.startsWith('vdr-') || plan.id.startsWith('deal-room')) {
-    return 'Deal rooms are signed-in notes and email invites. VaultVDR bind needs a configured adapter. Watermarks are catalog labels until that adapter is live.'
+    return 'Deal rooms let you share notes and invite collaborators by email. Advanced VaultVDR features depend on the configuration enabled for your account.'
   }
   if (plan.maturity === 'beta' || plan.maturity === 'alpha') {
-    return `${plan.id} is ${plan.maturity}. Checkout asks you to confirm the published scope. Default fulfillment is staff-managed until a node adapter is assigned.`
+    return `${plan.name} is in ${plan.maturity}. You will confirm the current scope at checkout, and our team handles setup.`
   }
-  return `${plan.id} is a plan-registry SKU. Checkout is INR. ${CATALOG_TAX_CARD_NOTE}. Default fulfillment is staff-managed until a node adapter is assigned. Catalog feature bullets are labels until fulfillment records them.`
+  return `Billed in INR. ${CATALOG_TAX_CARD_NOTE}. Setup is staff-managed unless your service is assigned to automated provisioning.`
 }
 
 function groupForPlan(plan: PlanDefinition): ServiceLanding['group'] {
@@ -162,12 +163,12 @@ function landingForPlan(plan: PlanDefinition): ProductLanding {
   const tld = plan.category === 'domains' ? plan.name.replace(/\s+Domain Registration$/i, '') : ''
   const title =
     plan.category === 'domains'
-      ? `${tld} domain registration — ${plan.id} INR checkout`
-      : `${plan.name} ${categoryLabel} — ${plan.id} INR checkout`
+      ? `${tld} domain registration — ${priceLabel}`
+      : `${plan.name} — ${categoryLabel} pricing`
   const description =
     plan.category === 'domains'
-      ? `Buy ${tld} registration as ${plan.id} from the plan registry for 1–10 years. One-year list price ${priceLabel}. ${CATALOG_TAX_CARD_NOTE}. Availability is checked only when the registrar API answers. Staff or the registrar adapter complete fulfillment.`
-      : `${plan.short_description} SKU ${plan.id}. List price ${priceLabel} from the plan registry. ${CATALOG_TAX_NOTE}`
+      ? `Register a ${tld} domain for 1–10 years at ${priceLabel}, billed in INR. ${CATALOG_TAX_CARD_NOTE}. Manage lock, privacy, nameservers, and DNS records from your VaultHost dashboard.`
+      : `${planSummary(plan)} ${priceLabel}, billed in INR. ${CATALOG_TAX_CARD_NOTE}.`
 
   return {
     slug: path.replace(/^\//, '').replace(/\//g, '-'),
@@ -183,58 +184,58 @@ function landingForPlan(plan: PlanDefinition): ProductLanding {
       'INR checkout',
       tld ? `${tld} domain registration India` : `${plan.id} pricing`,
     ],
-    eyebrow: plan.category === 'domains' ? `${tld} domains` : plan.id,
+    eyebrow: plan.category === 'domains' ? `${tld} domains` : categoryLabel,
     headline:
       plan.category === 'domains'
-        ? `${tld} registration from the catalog. DNS stays a separate desk.`
-        : `${plan.name} is the ${plan.id} SKU. Fulfillment waits on staff or an adapter.`,
-    intro: description,
+        ? `Register a ${tld} domain`
+        : plan.name,
+    intro: plan.category === 'domains' ? description : planSummary(plan),
     maturity: plan.maturity === 'beta' || plan.maturity === 'alpha' ? 'beta' : 'ga',
     honesty: honestyForPlan(plan),
-    features: plan.features.slice(0, 8).map((feature) => ({
+    features: planFeatureLabels(plan.features).slice(0, 8).map((feature) => ({
       title: feature,
-      body: `${feature} is a catalog label on ${plan.id}. Delivery is recorded on the signed-in service after fulfillment.`,
+      body: `Included with ${plan.name}.`,
     })),
     steps:
       plan.category === 'domains'
         ? [
-            { name: 'Check the name', text: `Open /vaulthost/domains, search the ${tld} name, then continue only if the registrar answers.` },
-            { name: 'Checkout 1–10 years', text: `Sign in and buy ${plan.id}. The payable total is the year price times the term. ${CATALOG_TAX_CARD_NOTE}.` },
-            { name: 'Wait for fulfillment', text: 'The service stays pending provisioning until staff or the registrar adapter records the outcome.' },
-            { name: 'Manage after delivery', text: 'Lock, nameservers, transfer-code email, and renewal sit on /portal/domains. DNS zones need a DNS plan.' },
+            { name: 'Search your name', text: `Check availability for your ${tld} domain.` },
+            { name: 'Choose 1–10 years', text: `Pay the yearly price for each year you select. ${CATALOG_TAX_CARD_NOTE}.` },
+            { name: 'Registration', text: 'Your domain is registered through our registrar partner, with our team handling any order that needs review.' },
+            { name: 'Manage your domain', text: 'Control lock, privacy, nameservers, DNS records, and renewals from the domain manager.' },
           ]
         : [
-            { name: 'Review the SKU', text: `Read ${plan.id} features and the family page ${familyPath}.` },
-            { name: 'Checkout in INR', text: `Open checkout for ${plan.id}. ${CATALOG_TAX_CARD_NOTE}. Coupons and wallet credits commit only after the order is claimed.` },
-            { name: 'Staff or adapter fulfillment', text: 'Default fulfillment is staff-managed until a node adapter is assigned. Do not expect instant runtime on a beta inventory SKU.' },
-            { name: 'Open the portal desk', text: 'Credentials, console, and live controls appear on the portal only after they are recorded.' },
+            { name: 'Choose your plan', text: `Review what ${plan.name} includes and compare related plans.` },
+            { name: 'Check out', text: `Pay securely in INR. ${CATALOG_TAX_CARD_NOTE}. Coupons and wallet credits are applied once payment succeeds.` },
+            { name: 'Setup', text: 'Our team sets up your service unless automated provisioning is assigned.' },
+            { name: 'Manage in the portal', text: 'Your access details and controls appear in the portal as soon as setup is complete.' },
           ],
     faqs: [
       {
-        question: `What does ${plan.id} cost?`,
-        answer: `${plan.name} lists ${priceLabel} in the plan registry. ${CATALOG_TAX_NOTE}`,
+        question: tld ? `How much does a ${tld} domain cost?` : `How much does ${plan.name} cost?`,
+        answer: `${plan.name} costs ${priceLabel}. ${CATALOG_TAX_CARD_NOTE}.`,
       },
       {
-        question: `Is ${plan.id} fulfilled instantly?`,
+        question: 'When will my service be ready?',
         answer:
           plan.category === 'domains'
-            ? 'No. Payment claims the order and stores a pending-provisioning service. Staff or the NameSilo adapter register the name when purchasing is enabled.'
-            : 'Default fulfillment is staff-managed until a node adapter is assigned. The portal shows credentials and live controls only after they are recorded.',
+            ? 'Registration starts after payment through our registrar partner. Our team completes any order that needs manual handling.'
+            : 'Setup is staff-managed unless your service is assigned to automated provisioning. Access details appear in the portal once setup is complete.',
       },
       {
-        question: `Where do I manage ${plan.id} after payment?`,
+        question: tld ? 'Where do I manage my domain?' : `Where do I manage ${plan.name}?`,
         answer:
           plan.category === 'domains'
-            ? 'Sign in to /portal/domains after delivery. DNS records stay on the DNS desk. Certificates stay a separate request.'
-            : `Sign in to the portal desk for this account. The family landing ${familyPath} explains what ships today for this product.`,
+            ? 'Open Domains in the customer portal to manage lock, privacy, nameservers, DNS records, and renewals.'
+            : 'Sign in to the customer portal to view and manage your service.',
       },
       {
-        question: 'Does this page invent a second price?',
-        answer: 'No. List prices are registry paise converted to rupees. Tax at checkout follows the buyer billing country.',
+        question: 'How is tax calculated?',
+        answer: 'Tax is calculated at checkout based on your billing country.',
       },
     ],
-    primaryCta: { href: checkoutHrefForPlan(plan), label: plan.category === 'domains' ? `Checkout ${tld}` : `Checkout ${plan.id}` },
-    secondaryCta: { href: `${familyPath}/`, label: 'Open family landing' },
+    primaryCta: { href: checkoutHrefForPlan(plan), label: plan.category === 'domains' ? `Register ${tld}` : 'Get started' },
+    secondaryCta: { href: `${familyPath}/`, label: 'Compare plans' },
     related: relatedForPlan(plan),
     planId: plan.id,
     familyPath,

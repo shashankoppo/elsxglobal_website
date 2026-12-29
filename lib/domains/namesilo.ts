@@ -32,6 +32,25 @@ export type NameSiloDomainInfo = {
   nameservers: string[];
 };
 
+export const NAMESILO_DNS_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'SRV', 'CAA'] as const;
+
+export type NameSiloDnsRecord = {
+  id: string;
+  type: string;
+  host: string;
+  value: string;
+  ttl: number;
+  distance: number;
+};
+
+export type NameSiloDnsInput = {
+  type: string;
+  host: string;
+  value: string;
+  ttl?: number;
+  distance?: number;
+};
+
 export type NameSiloResult<T> = {
   ok: boolean;
   code: string;
@@ -68,6 +87,21 @@ function domainName(entry: unknown): string {
     return text(row.domain || row['#text'] || row.name).toLowerCase();
   }
   return '';
+}
+
+function parseNameservers(value: unknown): string[] {
+  if (value == null || value === '') return [];
+  if (typeof value === 'string') return [value.trim().toLowerCase()].filter(Boolean);
+  if (Array.isArray(value)) {
+    return [...value]
+      .sort((a, b) => Number((a as { position?: unknown })?.position || 0) - Number((b as { position?: unknown })?.position || 0))
+      .flatMap(parseNameservers);
+  }
+  if (typeof value === 'object') {
+    const row = value as Record<string, unknown>;
+    return parseNameservers(row.nameserver ?? row.nameservers ?? row['#text'] ?? row._);
+  }
+  return [];
 }
 
 function truthyFlag(value: unknown): boolean {
@@ -266,16 +300,7 @@ export class NameSiloClient {
     const name = normalizeDomainName(domain);
     const result = await this.call('getDomainInfo', { domain: name });
     if (!result.ok || !result.data) return { ...result, data: undefined };
-    const nameservers = asList(result.data.nameservers)
-      .map((entry) => {
-        if (typeof entry === 'string') return entry.trim().toLowerCase();
-        if (entry && typeof entry === 'object') {
-          const row = entry as Record<string, unknown>;
-          return text(row.nameserver || row.nameservers || row['#text']).toLowerCase();
-        }
-        return '';
-      })
-      .filter(Boolean);
+    const nameservers = parseNameservers(result.data.nameservers);
     return {
       ...result,
       data: {
@@ -315,6 +340,53 @@ export class NameSiloClient {
       detail: already ? (locked ? 'Domain is already locked.' : 'Domain is already unlocked.') : result.detail,
       data: ok ? { domain: name, locked } : undefined,
     };
+  }
+
+  async setPrivacy(domain: string, enabled: boolean): Promise<NameSiloResult<{ domain: string; privacy: boolean }>> {
+    const name = normalizeDomainName(domain);
+    const result = await this.call(enabled ? 'addPrivacy' : 'removePrivacy', { domain: name });
+    return { ...result, data: result.ok ? { domain: name, privacy: enabled } : undefined };
+  }
+
+  async listDnsRecords(domain: string): Promise<NameSiloResult<NameSiloDnsRecord[]>> {
+    const name = normalizeDomainName(domain);
+    const result = await this.call('dnsListRecords', { domain: name });
+    if (!result.ok || !result.data) return { ...result, data: undefined };
+    const raw = result.data.resource_record;
+    const rows = raw == null || raw === '' ? [] : Array.isArray(raw) ? raw : [raw];
+    return {
+      ...result,
+      data: rows
+        .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object')
+        .map((row) => ({
+          id: text(row.record_id),
+          type: text(row.type).toUpperCase(),
+          host: text(row.host),
+          value: text(row.value),
+          ttl: Number(row.ttl) || 0,
+          distance: Number(row.distance) || 0,
+        }))
+        .filter((row) => row.id),
+    };
+  }
+
+  async saveDnsRecord(domain: string, input: NameSiloDnsInput, recordId?: string): Promise<NameSiloResult<{ id: string }>> {
+    const params: Record<string, string> = {
+      domain: normalizeDomainName(domain),
+      rrhost: input.host,
+      rrvalue: input.value,
+      rrttl: String(input.ttl || 7207),
+    };
+    if (input.type === 'MX') params.rrdistance = String(input.distance ?? 10);
+    if (recordId) params.rrid = recordId;
+    else params.rrtype = input.type;
+    const result = await this.call(recordId ? 'dnsUpdateRecord' : 'dnsAddRecord', params);
+    return { ...result, data: result.ok ? { id: text(result.data?.record_id) } : undefined };
+  }
+
+  async deleteDnsRecord(domain: string, recordId: string): Promise<NameSiloResult<{ id: string }>> {
+    const result = await this.call('dnsDeleteRecord', { domain: normalizeDomainName(domain), rrid: recordId });
+    return { ...result, data: result.ok ? { id: recordId } : undefined };
   }
 
   async emailAuthCode(domain: string): Promise<NameSiloResult<{ domain: string }>> {

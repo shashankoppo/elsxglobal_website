@@ -1,433 +1,203 @@
 'use client';
 
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { DomainSearch } from './domain-search';
-import { PageHeroV4 } from '@/components/ui/page-hero-v4';
-import { PanelCard } from '@/components/ui/panel-card';
-import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import {
-  ArrowRight,
-  Globe,
-  KeyRound,
-  ListChecks,
-  Lock,
-  Network,
-  Shield,
-} from 'lucide-react';
+import { ArrowRight, ArrowLeftRight, CalendarClock, Globe, KeyRound, Lock, Network, Search, ShieldCheck } from 'lucide-react';
+import { DomainNav } from '@/components/domains/domain-nav';
+import { DomainSearch } from '@/components/domains/domain-search';
+import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { CONTACT } from '@/lib/contact';
-import { DNS_RECORD_TYPES } from '@/lib/dns/records';
-import { getActivePlans, getPlan } from '@/lib/platform/plan-registry';
-import {
-  CATALOG_TAX_CARD_NOTE,
-  CATALOG_TAX_NOTE,
-  CATALOG_TAX_STAT_LABEL,
-} from '@/lib/billing/catalogTaxPresentation';
+import { domainCheckoutHref, listDomainTlds, type DomainCategory } from '@/lib/domains/catalog';
+import { formatPaise } from '@/lib/i18n/format';
+import { getPlan } from '@/lib/platform/plan-registry';
 
-function formatInr(paise: number) {
-  const rupees = Math.trunc(paise / 100);
-  const remainder = paise % 100;
-  const whole = rupees.toLocaleString('en-IN');
-  return remainder ? `₹${whole}.${String(remainder).padStart(2, '0')}` : `₹${whole}`;
-}
-
-function tldFromPlanName(name: string) {
-  return name.replace(/\s+Domain Registration$/i, '');
-}
-
-const DOMAIN_PLANS = getActivePlans('domains');
+const TLDS = listDomainTlds();
 const DNS_STARTER = getPlan('dns-starter');
+const CATEGORIES: Array<'All' | DomainCategory> = ['All', 'Popular', 'India', 'Technology', 'Business', 'Community'];
 
-const ORDER_STATUSES = [
-  {
-    label: 'Pending payment',
-    detail:
-      'Checkout creates a hosting order for the TLD SKU. The domain is not registered at this step. Coupons and credits wait until the order is claimed after payment.',
-  },
-  {
-    label: 'Paid, pending provisioning',
-    detail:
-      'After payment the order is claimed and a service row is stored as pending provisioning. A live registrar confirmation is not invented on this page.',
-  },
-  {
-    label: 'Staff or registrar adapter',
-    detail:
-                  'Fulfillment registers the name at NameSilo when domain purchasing is enabled and the API key is saved. Otherwise staff complete the registration. A public check runs only while that registrar answers.',
-  },
-  {
-    label: 'Active only after delivery',
-    detail:
-      'The service stays awaiting credentials or provisioning until staff record the outcome. An empty portal list means nothing has been delivered yet.',
-  },
+const FEATURES = [
+  { icon: Lock, title: 'Transfer lock', body: 'Lock your domain from the manager to block unwanted transfers, and unlock it when you are ready to move.' },
+  { icon: ShieldCheck, title: 'WHOIS privacy', body: 'Turn privacy on or off for extensions where our registrar partner supports it.' },
+  { icon: Network, title: 'DNS records', body: 'Add and edit A, AAAA, CNAME, MX, TXT, SRV, and CAA records for domains using the default nameservers.' },
+  { icon: Globe, title: 'Custom nameservers', body: 'Point your domain at any DNS provider. Public resolution follows registrar nameserver delegation.' },
+  { icon: CalendarClock, title: 'Renewals', body: 'See days remaining, get renewal reminders, and renew for 1 to 10 years from your dashboard.' },
+  { icon: KeyRound, title: 'Transfer out', body: 'Unlock your domain and request the transfer code by email whenever you need it.' },
 ];
 
-const DNS_STATUSES = [
-  {
-    label: 'Inventory',
-    detail:
-      'Default while VaultDNS is not configured. Zones and records are stored for the signed-in account. Public resolvers do not read this inventory.',
-  },
-  {
-    label: 'Stored',
-    detail:
-      'Shown when the DNS backend is configured and the change was sent to that backend. Public answers still wait on registrar nameserver delegation.',
-  },
-  {
-    label: 'Pending delegation',
-    detail:
-      'New zones start here. Nameserver values are inventory until staff issue delegation targets and the registrar points the domain at them.',
-  },
-  {
-    label: 'DNSSEC not signed',
-    detail:
-      'New zones store DNSSEC as disabled. One-click signing, DoH, and vanity nameservers are confirmed with sales when they are offered for your zone.',
-  },
+const STEPS = [
+  { title: 'Search', body: 'Enter a name and compare every extension we sell.' },
+  { title: 'Choose a term', body: 'Register for 1 to 10 years at the yearly price.' },
+  { title: 'Pay securely', body: 'Checkout runs through Razorpay in INR.' },
+  { title: 'Manage', body: 'Your domain appears in the portal once registration is confirmed.' },
+];
+
+const FAQS = [
+  { q: 'Who registers my domain?', a: 'VaultHost is a NameSilo reseller. Orders are registered through NameSilo, and our team completes any order that needs manual handling.' },
+  { q: 'How long can I register a domain for?', a: 'You can choose 1 to 10 years at checkout. The total is the yearly price multiplied by the number of years.' },
+  { q: 'Does my domain renew automatically?', a: 'Renewals are paid through checkout. We send reminders before expiry, and you can renew from the domain manager.' },
+  { q: 'Is WHOIS privacy included?', a: 'Privacy is available on extensions where the registrar supports it. You can manage it from your dashboard.' },
+  { q: 'Can I use my own DNS?', a: 'Yes. Edit records on the default nameservers, switch to custom nameservers, or add a VaultDNS plan.' },
+  { q: 'Can I buy a premium domain?', a: 'Premium names are not sold at the listed price. Contact our team for a quote.' },
 ];
 
 export default function VaultDomainsPage() {
+  const [category, setCategory] = useState<'All' | DomainCategory>('All');
+  const [filter, setFilter] = useState('');
+  const [sort, setSort] = useState<'featured' | 'price' | 'name'>('featured');
+
+  const visible = useMemo(() => {
+    const needle = filter.trim().toLowerCase().replace(/^\./, '');
+    return TLDS.filter((row) => {
+      if (category === 'Popular' && !row.popular) return false;
+      if (category !== 'All' && category !== 'Popular' && row.category !== category) return false;
+      return !needle || row.tld.includes(needle);
+    }).sort((a, b) => (sort === 'price' ? a.pricePaise - b.pricePaise : sort === 'name' ? a.tld.localeCompare(b.tld) : 0));
+  }, [category, filter, sort]);
+
+  const featured = TLDS.filter((row) => row.popular).concat(TLDS.filter((row) => !row.popular)).slice(0, 6);
+
   return (
     <div className="v4-page bg-ink min-h-screen">
-      <PageHeroV4
-        eyebrow="VaultDomains"
-        title={
-          <>
-            Paid TLD checkout.{' '}
-            <span className="text-signal">DNS lives on a separate desk.</span>
-          </>
-        }
-        description="Buy a catalog domain registration SKU in INR for 1 to 10 years. Tax follows the buyer billing country. Availability is checked against NameSilo only when that registrar is enabled and the API key answers. After payment, lock, nameservers, and renewal sit on the signed-in Domains desk. Zones and records are created later on the DNS desk. Public resolution depends on registrar nameserver delegation. This is not a global anycast DNS network, and it is not a BGP DNS-01 certificate plane."
-      />
+      <DomainNav active="search" />
 
-      <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 text-center">
-            <div>
-              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">
-                {DOMAIN_PLANS.length}
-              </div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Catalog TLD SKUs</div>
-            </div>
-            <div>
-              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">1–10 yr</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Checkout term</div>
-            </div>
-            <div>
-              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">Staff</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">Or registrar adapter</div>
-            </div>
-            <div>
-              <div className="text-2xl sm:text-3xl font-semibold text-text-primary-v4 mb-1">INR</div>
-              <div className="text-xs sm:text-sm text-text-muted-v4">{CATALOG_TAX_STAT_LABEL}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="py-10">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-          <DomainSearch />
-        </div>
-      </div>
-
-      <div className="py-12 sm:py-16 lg:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="text-center mb-12 sm:mb-16">
-              <h2 className="v4-display text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary-v4 mb-4">
-                What ships for domains today
-              </h2>
-              <p className="text-text-secondary-v4 max-w-2xl mx-auto text-base sm:text-lg">
-                VaultDomains sells the catalog TLD SKUs below. VaultDNS is a separate paid zone
-                inventory. Registration, DNS publication, and TLS certificates are three different
-                planes. None of them is a global anycast fleet.
-              </p>
-            </div>
-          </ScrollReveal>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <ScrollReveal>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Globe className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Catalog checkout</h3>
-                <p className="text-text-secondary-v4">
-                  Each TLD is a plan-registry SKU priced per year. Checkout asks for the domain
-                  name and a 1–10 year term. Payment is Razorpay. PCI-DSS compliant payment processing is via Razorpay.
-                  Enter the full name at checkout. The availability check marks a name available or taken only when NameSilo answers.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-            <ScrollReveal delay={0.1}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <ListChecks className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Fulfillment after pay</h3>
-                <p className="text-text-secondary-v4">
-                  A paid domain order becomes a pending-provisioning service. Staff complete the
-                  registrar step, or the registrar adapter runs when domain purchasing is enabled.
-                  Instant registry lock, auto-renew, and included SSL are not claimed here.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-            <ScrollReveal delay={0.2}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Shield className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">WHOIS privacy</h3>
-                <p className="text-text-secondary-v4">
-                  Privacy is included only when the registrar that fulfills the TLD supports it.
-                  The SKU lists that condition. This page does not promise free privacy on every
-                  extension. Public registry RDAP is on the WHOIS notes URL and does not return registrant contacts.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-            <ScrollReveal delay={0.3}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Network className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Optional VaultDNS</h3>
-                <p className="text-text-secondary-v4">
-                  DNS is optional and separately entitled. After a DNS plan is on the same login,
-                  open the portal DNS desk, create a zone, and save records. Zone creates stay
-                  closed with HTTP 402 until that DNS plan is on the account.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-            <ScrollReveal delay={0.4}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <KeyRound className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Registrar delegation</h3>
-                <p className="text-text-secondary-v4">
-                  Saving a zone does not make VaultHost authoritative on the public internet. You
-                  still point the registrar at the nameservers staff issue. Listed names stay
-                  inventory until that delegation is done and the DNS backend is serving.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-            <ScrollReveal delay={0.5}>
-              <PanelCard className="v4-panel h-full flex flex-col p-6">
-                <Lock className="w-8 h-8 text-signal mb-4" />
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Account isolation</h3>
-                <p className="text-text-secondary-v4">
-                  The DNS desk reads and writes the signed-in session only. Another tenant cannot
-                  list your zones. Create, edit, and delete pass the Action Gateway confirmation
-                  path before inventory changes.
-                </p>
-              </PanelCard>
-            </ScrollReveal>
-          </div>
-        </div>
-      </div>
-
-      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
-              How to create zones and records
-            </h2>
-            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Domain checkout does not open the DNS desk by itself. Use these steps after you
-              decide whether the name is registered here or already sits at another registrar.
+      <section className="relative overflow-hidden border-b border-hairline">
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-80 max-w-3xl rounded-full bg-signal/20 blur-3xl" />
+        <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+          <div className="text-center">
+            <p className="text-sm font-medium text-signal">VaultHost Domains</p>
+            <h1 className="mt-3 v4-display text-4xl sm:text-5xl lg:text-6xl text-text-primary-v4 leading-[1.1]">Find the name for your next idea</h1>
+            <p className="mt-4 text-base sm:text-lg text-text-secondary-v4 max-w-2xl mx-auto">
+              Search, register, and manage your domains alongside your hosting, email, and DNS.
             </p>
-          </ScrollReveal>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <PanelCard className="v4-panel p-6">
-              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">DNS desk steps</h3>
-              <ol className="space-y-3 text-sm text-text-secondary-v4 list-decimal list-inside">
-                <li>Sign in on elsxglobal.com. Zone creates use the same login that owns the DNS plan.</li>
-                <li>
-                  Checkout DNS Zones Starter
-                  {DNS_STARTER ? ` at ${formatInr(DNS_STARTER.price_monthly_paise)}/mo` : ''} in INR.
-                  {CATALOG_TAX_CARD_NOTE}.
-                </li>
-                <li>Open the portal DNS desk and add a zone such as example.com. Status starts as pending delegation.</li>
-                <li>
-                  Add records. Supported types: {DNS_RECORD_TYPES.join(', ')}. Names are @, a label,
-                  a hostname in the zone, or a wildcard. TTL must be 60 to 86400 seconds. Default TTL is 300.
-                </li>
-                <li>
-                  Copy nameserver next steps from the desk. If none are issued, staff provide
-                  delegation targets after VaultDNS is configured.
-                </li>
-                <li>Change nameservers at the registrar. Confirm with a lookup against the nameserver you were given.</li>
-              </ol>
-            </PanelCard>
-            <PanelCard className="v4-panel p-6">
-              <h3 className="text-xl font-medium text-text-primary-v4 mb-4">Backend and publication</h3>
-              <ul className="space-y-3 text-sm text-text-secondary-v4">
-                <li>
-                  When PowerDNS is configured, the desk reports that the VaultDNS adapter is
-                  configured. Changes are stored and sent to that backend.
-                </li>
-                <li>
-                  When it is not configured, records stay inventory only. Cache purge returns an
-                  error and nothing is purged.
-                </li>
-                <li>Record status is inventory until the backend is configured, then stored after a successful publish.</li>
-                <li>Empty zone lists stay empty. Sample domains are not invented.</li>
-                <li>There is no anycast propagation simulator and no competitor latency table on this product.</li>
-              </ul>
-            </PanelCard>
           </div>
-        </div>
-      </div>
-
-      <div className="py-12 sm:py-16 lg:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 text-center mb-4">
-              Statuses you will see
-            </h2>
-            <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-12">
-              Domain orders and DNS inventory use different labels. Neither set is a published
-              uptime SLA.
-            </p>
-          </ScrollReveal>
-          <h3 className="text-lg font-medium text-text-primary-v4 mb-4">Domain order</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
-            {ORDER_STATUSES.map((status) => (
-              <PanelCard key={status.label} className="v4-panel p-6">
-                <h4 className="text-lg font-medium text-text-primary-v4 mb-2">{status.label}</h4>
-                <p className="text-sm text-text-secondary-v4 leading-relaxed">{status.detail}</p>
-              </PanelCard>
-            ))}
+          <div className="mt-8">
+            <DomainSearch />
           </div>
-          <h3 className="text-lg font-medium text-text-primary-v4 mb-4">DNS desk</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {DNS_STATUSES.map((status) => (
-              <PanelCard key={status.label} className="v4-panel p-6">
-                <h4 className="text-lg font-medium text-text-primary-v4 mb-2">{status.label}</h4>
-                <p className="text-sm text-text-secondary-v4 leading-relaxed">{status.detail}</p>
-              </PanelCard>
+          <div className="mt-8 flex flex-wrap justify-center gap-2">
+            {featured.map((row) => (
+              <Link key={row.planId} href={`/vaulthost/domains/${row.slug}/`} className="rounded-full border border-hairline bg-ink-surface px-4 py-2 text-sm text-text-primary-v4 hover:border-signal transition-colors">
+                <span className="font-semibold">{row.tld}</span>
+                <span className="ml-2 text-text-muted-v4">{formatPaise(row.pricePaise)}/yr</span>
+              </Link>
             ))}
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="py-12 sm:py-16 lg:py-24 bg-ink-surface-2 border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
-            <ScrollReveal>
-              <div>
-                <h2 className="v4-display text-3xl sm:text-4xl font-bold text-text-primary-v4 mb-6">
-                  How to buy a catalog TLD
-                </h2>
-                <ol className="space-y-4 text-text-secondary-v4 text-sm sm:text-base list-decimal list-inside">
-                  <li>Pick a TLD from the catalog table. Prices come from the plan registry in paise per year.</li>
-                  <li>Sign in, open checkout, type the domain, and choose 1–10 years. The payable total is the year price times that term.</li>
-                  <li>Pay in INR. {CATALOG_TAX_CARD_NOTE}. Domain SKUs are term products, not monthly compute.</li>
-                  <li>Wait while the service stays pending provisioning. Do not expect a live WHOIS row on this page.</li>
-                  <li>After delivery, open Portal → Domains to lock the name, save nameservers, email a transfer code, and renew.</li>
-                  <li>If you also want zone hosting, buy the DNS plan and follow the desk steps above.</li>
-                  <li>For transfer, sign in on the transfer page and submit the authorization code. Staff review it before NameSilo is charged.</li>
-                </ol>
-                <p className="mt-6 text-sm text-text-muted-v4">
-                  Local engineering support: {CONTACT.email.support} · {CONTACT.phone.primary}
-                </p>
-                <div className="flex flex-wrap gap-4 mt-6">
-                  <Link
-                    href="/portal/domains/"
-                    className="inline-flex items-center gap-2 text-sm text-signal"
-                  >
-                    Open the Domains desk <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  <Link
-                    href="/portal/cloud/dns/"
-                    className="inline-flex items-center gap-2 text-sm text-signal"
-                  >
-                    Open the DNS desk <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  <Link href="/vaulthost/dns/" className="inline-flex items-center gap-2 text-sm text-signal">
-                    VaultDNS landing <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  <Link
-                    href="/vaulthost/domains/transfer/"
-                    className="inline-flex items-center gap-2 text-sm text-signal"
-                  >
-                    Transfer notes <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  <Link
-                    href="/vaulthost/kb/transfer-dns-godaddy/"
-                    className="inline-flex items-center gap-2 text-sm text-signal"
-                  >
-                    DNS delegation notes <ArrowRight className="h-4 w-4" />
-                  </Link>
+      <section id="pricing" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 scroll-mt-24">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <h2 className="v4-display text-3xl sm:text-4xl text-text-primary-v4">Domain pricing</h2>
+            <p className="mt-2 text-text-secondary-v4">Yearly registration prices. {CATALOG_TAX_CARD_NOTE}.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <label className="relative">
+              <span className="sr-only">Filter extensions</span>
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted-v4" aria-hidden />
+              <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter extensions" className="rounded-btn border border-hairline bg-ink-surface pl-9 pr-3 py-2 text-sm text-text-primary-v4" />
+            </label>
+            <select aria-label="Sort extensions" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-sm text-text-primary-v4">
+              <option value="featured">Featured</option>
+              <option value="price">Lowest price</option>
+              <option value="name">A to Z</option>
+            </select>
+          </div>
+        </div>
+        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Extension categories">
+          {CATEGORIES.map((item) => (
+            <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)} className={`rounded-full px-4 py-1.5 text-sm border ${category === item ? 'border-signal bg-signal/10 text-text-primary-v4' : 'border-hairline text-text-secondary-v4 hover:text-text-primary-v4'}`}>
+              {item}
+            </button>
+          ))}
+        </div>
+        {visible.length ? (
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+            {visible.map((row) => (
+              <div key={row.planId} className="rounded-2xl border border-hairline bg-ink-surface p-5 flex flex-col hover:border-signal/60 transition-colors">
+                <div className="flex items-start justify-between gap-2">
+                  <Link href={`/vaulthost/domains/${row.slug}/`} className="text-2xl font-semibold text-text-primary-v4 hover:text-signal">{row.tld}</Link>
+                  {row.popular ? <span className="rounded-full bg-signal/15 px-2 py-0.5 text-[11px] font-medium text-signal">Popular</span> : null}
+                </div>
+                <p className="mt-1 text-xs text-text-muted-v4">{row.category}</p>
+                <p className="mt-5 text-lg font-semibold text-text-primary-v4">{formatPaise(row.pricePaise)}<span className="text-sm font-normal text-text-muted-v4"> / year</span></p>
+                <div className="mt-4 flex items-center justify-between text-sm">
+                  <Link href={`/vaulthost/domains/${row.slug}/`} className="text-signal hover:underline">Search {row.tld}</Link>
+                  <Link href={domainCheckoutHref(row.planId)} className="text-text-secondary-v4 hover:text-text-primary-v4">Buy</Link>
                 </div>
               </div>
-            </ScrollReveal>
-            <ScrollReveal delay={0.2}>
-              <PanelCard className="v4-panel p-6">
-                <h3 className="text-xl font-medium text-text-primary-v4 mb-3">Limits on this product</h3>
-                <ul className="space-y-3 text-sm text-text-secondary-v4">
-                  <li>No fake taken or available results. A live check runs only when the NameSilo API answers.</li>
-                  <li>No bundled free SSL, auto-renew guarantee, registry lock, or bulk console for thousands of names.</li>
-                  <li>No anycast, BGP DNS, millisecond propagation, or world-fastest DNS claim.</li>
-                  <li>No BGP Anycast DNS-01 certificate issuance on this domains plane.</li>
-                  <li>No unattended transfer submit, free extra year, or published 5–7 day transfer timer.</li>
-                  <li>The WHOIS URL can read public registry RDAP. It does not publish registrant contact data, bulk WHOIS, or privacy detection.</li>
-                  <li>GeoDNS, weighted routing, automatic failover, DNSSEC one-click, and vanity nameservers are not sold as live features here.</li>
-                  <li>INR billing stays on registry list prices. {CATALOG_TAX_NOTE} Domain data handling stays on this operator plane.</li>
-                </ul>
-              </PanelCard>
-            </ScrollReveal>
+            ))}
           </div>
-        </div>
-      </div>
+        ) : (
+          <p className="mt-8 text-sm text-text-secondary-v4">No extensions match that filter.</p>
+        )}
+      </section>
 
-      <div className="py-12 sm:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="v4-display text-2xl sm:text-3xl font-bold text-text-primary-v4 text-center mb-4">
-            Catalog TLD registration SKUs
-          </h2>
-          <p className="text-text-secondary-v4 text-center max-w-2xl mx-auto mb-8">
-            One-year catalog price from the plan registry. Checkout can buy 1–10 years at that
-            year price. {CATALOG_TAX_CARD_NOTE}. Transfer amounts are confirmed at fulfillment.
-            Checkout still needs the exact domain typed in.
-          </p>
-          <div className="overflow-x-auto rounded-2xl border border-hairline bg-ink">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-ink-surface-2 border-b border-hairline">
-                  <th className="py-3 px-4 text-left font-medium text-text-muted-v4">TLD</th>
-                  <th className="py-3 px-4 text-left font-medium text-text-muted-v4">SKU</th>
-                  <th className="py-3 px-4 text-right font-medium text-text-muted-v4">1-year registration</th>
-                  <th className="py-3 px-4 text-center font-medium text-text-muted-v4">Checkout</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline">
-                {DOMAIN_PLANS.map((plan) => (
-                  <tr key={plan.id} className={plan.is_popular ? 'bg-signal/5' : ''}>
-                    <td className="py-3.5 px-4 font-bold text-text-primary-v4">
-                      <Link href={`/vaulthost/domains/${plan.id.replace(/^domain-/, '')}/`} className="hover:text-signal">
-                        {tldFromPlanName(plan.name)}
-                      </Link>
-                      {plan.is_popular ? (
-                        <span className="ml-2 text-[10px] bg-signal text-ink font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                          Popular
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-text-secondary-v4">{plan.id}</td>
-                    <td className="py-3.5 px-4 text-right font-semibold text-signal">
-                      {formatInr(plan.price_annual_paise)}
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <Link
-                        href={`/vaulthost/checkout/?plan=${plan.id}&billing=annual&years=1`}
-                        className="v4-btn-primary text-xs px-3.5 py-1.5 rounded-btn inline-block font-medium hover:opacity-90"
-                      >
-                        Checkout
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className="border-y border-hairline bg-ink-surface">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+          <h2 className="v4-display text-3xl sm:text-4xl text-text-primary-v4">Everything you need to run your domain</h2>
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, title, body }) => (
+              <div key={title} className="rounded-2xl border border-hairline bg-ink p-6">
+                <Icon className="h-6 w-6 text-signal" aria-hidden />
+                <h3 className="mt-4 text-lg font-medium text-text-primary-v4">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-text-secondary-v4">{body}</p>
+              </div>
+            ))}
           </div>
-          {DOMAIN_PLANS[0] ? (
-            <ul className="mt-6 space-y-2 text-sm text-text-secondary-v4 max-w-2xl mx-auto">
-              {DOMAIN_PLANS[0].features.map((feature) => (
-                <li key={feature}>{feature}</li>
-              ))}
-            </ul>
-          ) : null}
         </div>
-      </div>
+      </section>
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+        <h2 className="v4-display text-3xl sm:text-4xl text-text-primary-v4">From search to live in four steps</h2>
+        <ol className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="rounded-2xl border border-hairline p-6">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-signal/15 text-sm font-semibold text-signal">{i + 1}</span>
+              <h3 className="mt-4 font-medium text-text-primary-v4">{step.title}</h3>
+              <p className="mt-1 text-sm text-text-secondary-v4">{step.body}</p>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-12 grid gap-5 lg:grid-cols-2">
+          <div className="rounded-2xl border border-hairline bg-ink-surface p-7">
+            <ArrowLeftRight className="h-6 w-6 text-signal" aria-hidden />
+            <h3 className="mt-4 text-xl font-medium text-text-primary-v4">Already own a domain?</h3>
+            <p className="mt-2 text-text-secondary-v4">Move it to VaultHost with your transfer code. Our team reviews each request before submitting it.</p>
+            <Link href="/vaulthost/domains/transfer/" className="mt-5 inline-flex items-center gap-2 text-signal">Start a transfer <ArrowRight className="h-4 w-4" /></Link>
+          </div>
+          <div className="rounded-2xl border border-hairline bg-ink-surface p-7">
+            <Network className="h-6 w-6 text-signal" aria-hidden />
+            <h3 className="mt-4 text-xl font-medium text-text-primary-v4">Add VaultDNS</h3>
+            <p className="mt-2 text-text-secondary-v4">
+              Host DNS zones for domains registered anywhere{DNS_STARTER ? `, from ${formatPaise(DNS_STARTER.price_monthly_paise)}/month` : ''}. Zones go live after registrar nameserver delegation.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-5">
+              <Link href="/vaulthost/dns/" className="inline-flex items-center gap-2 text-signal">Explore VaultDNS <ArrowRight className="h-4 w-4" /></Link>
+              <Link href="/vaulthost/kb/transfer-dns-godaddy/" className="text-text-secondary-v4 hover:text-text-primary-v4">DNS setup guide</Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-hairline bg-ink-surface">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+          <h2 className="v4-display text-3xl text-text-primary-v4">Frequently asked questions</h2>
+          <div className="mt-6 divide-y divide-hairline border-y border-hairline">
+            {FAQS.map((faq) => (
+              <details key={faq.q} className="group py-4">
+                <summary className="cursor-pointer list-none flex justify-between gap-4 font-medium text-text-primary-v4">
+                  {faq.q}
+                  <span className="text-signal group-open:rotate-45 transition-transform" aria-hidden>+</span>
+                </summary>
+                <p className="mt-2 text-sm leading-relaxed text-text-secondary-v4">{faq.a}</p>
+              </details>
+            ))}
+          </div>
+          <p className="mt-8 text-sm text-text-secondary-v4">Need help? {CONTACT.email.support} · {CONTACT.phone.primary}</p>
+          <p className="mt-3 text-xs text-text-muted-v4">Prices are listed in INR. {CATALOG_TAX_CARD_NOTE}.</p>
+        </div>
+      </section>
     </div>
   );
 }

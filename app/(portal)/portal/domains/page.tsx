@@ -1,11 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { ArrowLeft, Download, Globe, Lock, Plus, Search, Unlock } from 'lucide-react';
 import { ProductConsole } from '@/components/console/ProductConsole';
 import { ConsoleEmpty } from '@/components/console/ConsoleKit';
 import { DomainControls } from '@/components/domains/domain-controls';
 import { TransferRequestForm } from '@/components/domains/transfer-request-form';
+import { daysUntil, domainCheckoutHref } from '@/lib/domains/catalog';
+import type { DomainLifecycle } from '@/lib/domains/lifecycle';
+import { formatPaise } from '@/lib/i18n/format';
+import { getPlan } from '@/lib/platform/plan-registry';
 
 type DomainRow = {
   id: string;
@@ -15,114 +20,328 @@ type DomainRow = {
   status: string | null;
   issued_at: string | null;
   renewal_date: string | null;
+  manageable?: boolean;
+  lifecycle: DomainLifecycle;
   lifecycleLabel: string;
   registrar: {
     status?: string;
     expires?: string | null;
     locked?: boolean | null;
+    privacy?: boolean | null;
+    checked_at?: string | null;
     nameservers?: string[];
     message?: string | null;
   } | null;
 };
 
+type Activity = { id: string; service_id: string | null; domain: string; operation: string; status: string; response_detail?: string | null; created_at?: string | null };
+
+const LIFECYCLE: Record<DomainLifecycle, { label: string; tone: string }> = {
+  active: { label: 'Active', tone: 'text-emerald-500 bg-emerald-500/10' },
+  expiring_soon: { label: 'Expiring soon', tone: 'text-amber-500 bg-amber-500/10' },
+  expired: { label: 'Expired', tone: 'text-red-500 bg-red-500/10' },
+  renew_failed: { label: 'Renewal failed', tone: 'text-red-500 bg-red-500/10' },
+  pending_registration: { label: 'Registering', tone: 'text-sky-500 bg-sky-500/10' },
+  transfer_pending: { label: 'Transfer pending', tone: 'text-sky-500 bg-sky-500/10' },
+  unconfirmed: { label: 'Needs sync', tone: 'text-text-muted-v4 bg-ink-surface-2' },
+};
+
+const OPERATIONS: Record<string, string> = {
+  sync: 'Synced details',
+  lock: 'Locked domain',
+  unlock: 'Unlocked domain',
+  nameservers: 'Changed nameservers',
+  'email-auth-code': 'Requested transfer code',
+  'privacy-on': 'Enabled privacy',
+  'privacy-off': 'Disabled privacy',
+  'dns-add': 'Added DNS record',
+  'dns-update': 'Updated DNS record',
+  'dns-delete': 'Deleted DNS record',
+  'transfer-request': 'Transfer request',
+};
+
+const FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'attention', label: 'Needs attention' },
+  { id: 'pending', label: 'Pending' },
+] as const;
+
+function matchesFilter(row: DomainRow, filter: (typeof FILTERS)[number]['id']) {
+  if (filter === 'active') return row.lifecycle === 'active';
+  if (filter === 'attention') return ['expiring_soon', 'expired', 'renew_failed'].includes(row.lifecycle);
+  if (filter === 'pending') return ['pending_registration', 'transfer_pending', 'unconfirmed'].includes(row.lifecycle);
+  return true;
+}
+
+function expiryOf(row: DomainRow) {
+  return row.registrar?.expires || row.renewal_date || null;
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return '—';
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? value : at.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function Badge({ state }: { state: DomainLifecycle }) {
+  const meta = LIFECYCLE[state] || LIFECYCLE.unconfirmed;
+  return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${meta.tone}`}>{meta.label}</span>;
+}
+
 export default function PortalDomainsPage() {
   const [rows, setRows] = useState<DomainRow[]>([]);
+  const [activity, setActivity] = useState<Activity[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [view, setView] = useState<'domains' | 'transfers' | 'activity'>('domains');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
+  const [sort, setSort] = useState<'name' | 'expiry'>('expiry');
+  const [renewYears, setRenewYears] = useState(1);
   const [error, setError] = useState('');
   const selected = rows.find((row) => row.id === selectedId) || null;
 
   const load = useCallback(async () => {
-    const res = await fetch('/api/portal/domains/', { cache: 'no-store' });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(typeof json.error === 'string' ? json.error : 'Could not load domains');
-      return;
+    try {
+      const res = await fetch('/api/portal/domains/', { cache: 'no-store' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(typeof json.error === 'string' ? json.error : 'Could not load domains');
+        return;
+      }
+      setRows(Array.isArray(json.services) ? (json.services as DomainRow[]) : []);
+      setActivity(Array.isArray(json.activity) ? (json.activity as Activity[]) : []);
+      setError('');
+    } catch {
+      setError('Could not load domains');
+    } finally {
+      setLoading(false);
     }
-    const list = Array.isArray(json.services) ? (json.services as DomainRow[]) : [];
-    setRows(list);
-    setSelectedId((prev) => (prev && list.some((row) => row.id === prev) ? prev : list[0]?.id || null));
-    setError('');
   }, []);
 
   useEffect(() => {
+    const initial = new URLSearchParams(window.location.search).get('id');
+    if (initial) setSelectedId(initial);
     void load();
   }, [load]);
+
+  const open = (id: string | null) => {
+    setSelectedId(id);
+    setRenewYears(1);
+    const next = new URL(window.location.href);
+    if (id) next.searchParams.set('id', id);
+    else next.searchParams.delete('id');
+    window.history.replaceState(window.history.state, '', next.toString());
+  };
+
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return rows
+      .filter((row) => matchesFilter(row, filter) && (!needle || (row.domain || '').toLowerCase().includes(needle)))
+      .sort((a, b) => {
+        if (sort === 'name') return (a.domain || '').localeCompare(b.domain || '');
+        return (daysUntil(expiryOf(a)) ?? Infinity) - (daysUntil(expiryOf(b)) ?? Infinity);
+      });
+  }, [rows, query, filter, sort]);
+
+  const exportCsv = () => {
+    const cell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const lines = [
+      ['Domain', 'Status', 'Expires', 'Locked', 'Privacy', 'Nameservers'],
+      ...visible.map((row) => [row.domain, LIFECYCLE[row.lifecycle]?.label, expiryOf(row), row.registrar?.locked, row.registrar?.privacy, (row.registrar?.nameservers || []).join(' ')]),
+    ].map((line) => line.map(cell).join(','));
+    const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'domains.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const plan = selected?.plan_id ? getPlan(selected.plan_id) : undefined;
+  const attention = rows.filter((row) => matchesFilter(row, 'attention'));
 
   return (
     <ProductConsole
       deskId="domains"
+      actions={<Link href="/vaulthost/domains/" className="v4-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"><Plus className="h-4 w-4" /> Register domain</Link>}
       metrics={[
         { label: 'Domains', value: rows.length },
-        { label: 'Active', value: rows.filter((row) => row.lifecycleLabel.toLowerCase().includes('active')).length, tone: 'good' },
-        { label: 'Expiring', value: rows.filter((row) => /expir/i.test(row.lifecycleLabel)).length, tone: 'warn' },
+        { label: 'Active', value: rows.filter((row) => row.lifecycle === 'active' || row.lifecycle === 'expiring_soon').length, tone: 'good' },
+        { label: 'Needs attention', value: attention.length, tone: 'warn' },
+        { label: 'Pending', value: rows.filter((row) => matchesFilter(row, 'pending')).length },
       ]}
     >
-      {error ? <p className="text-sm text-bad">{error}</p> : null}
-      <p className="text-xs text-text-muted-v4">
-        Domain services stay on this account after payment. Lock, nameservers, and transfer-code email go to NameSilo when that registrar is live. Created time is the record clock. Issued time is the commercial start.
-      </p>
-      <div className="flex flex-wrap gap-3 text-xs">
-        <Link href="/vaulthost/domains/" className="underline">Buy a catalog TLD</Link>
-        <Link href="/vaulthost/domains/whois/" className="underline">Public RDAP lookup</Link>
-        <Link href="/vaulthost/domains/transfer/" className="underline">Transfer notes</Link>
-        <Link href="/portal/cloud/dns/" className="underline">DNS desk</Link>
-      </div>
-      {rows.length === 0 ? (
-        <ConsoleEmpty
-          title="No domain services on this account"
-          hint="Checkout a catalog TLD. The service appears here after payment is claimed."
-        />
-      ) : (
-        <div className="grid lg:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-hairline overflow-auto max-h-[480px]">
-            {rows.map((row) => (
-              <button
-                key={row.id}
-                type="button"
-                onClick={() => setSelectedId(row.id)}
-                className={`w-full text-left px-4 py-3 border-b border-hairline ${selectedId === row.id ? 'bg-muted/40' : ''}`}
-              >
-                <p className="text-sm font-medium">{row.domain || 'Domain not recorded'}</p>
-                <p className="text-[12px] text-text-muted-v4">{row.lifecycleLabel} · {row.status || 'unknown'}</p>
-              </button>
-            ))}
-          </div>
-          <div className="rounded-xl border border-hairline p-4 space-y-3">
-            {selected ? (
-              <>
-                <h2 className="text-sm font-semibold">{selected.domain}</h2>
-                <dl className="grid sm:grid-cols-2 gap-3 text-sm">
-                  <div><dt className="text-text-muted-v4 text-xs">Plan</dt><dd>{selected.plan_name || '—'}</dd></div>
-                  <div><dt className="text-text-muted-v4 text-xs">Lifecycle</dt><dd>{selected.lifecycleLabel}</dd></div>
-                  <div><dt className="text-text-muted-v4 text-xs">Issued</dt><dd>{selected.issued_at ? new Date(selected.issued_at).toLocaleString('en-IN') : 'Not recorded'}</dd></div>
-                  <div><dt className="text-text-muted-v4 text-xs">Renews</dt><dd>{selected.renewal_date ? new Date(selected.renewal_date).toLocaleDateString('en-IN') : 'Not recorded'}</dd></div>
-                  <div><dt className="text-text-muted-v4 text-xs">Registry expiry</dt><dd>{selected.registrar?.expires || 'Not recorded'}</dd></div>
-                  <div><dt className="text-text-muted-v4 text-xs">Lock</dt><dd>{selected.registrar?.locked == null ? 'Not recorded' : selected.registrar.locked ? 'Locked' : 'Unlocked'}</dd></div>
-                </dl>
-                <p className="text-sm text-text-secondary-v4">{selected.registrar?.message || 'Registration stays pending until NameSilo or staff confirm the name.'}</p>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <Link href={`/portal/service/${selected.id}`} className="underline">Open service record</Link>
-                  {selected.plan_id ? (
-                    <Link href={`/vaulthost/checkout/?plan=${encodeURIComponent(selected.plan_id)}&billing=annual&renewal=${encodeURIComponent(selected.id)}&domain=${encodeURIComponent(selected.domain || '')}`} className="underline">
-                      Renew this name
-                    </Link>
-                  ) : null}
-                </div>
+      {error ? (
+        <div role="alert" className="flex items-center justify-between rounded-xl border border-hairline p-3 text-sm text-bad">
+          {error}
+          <button type="button" onClick={() => void load()} className="text-signal">Retry</button>
+        </div>
+      ) : null}
+
+      {selected ? (
+        <div className="space-y-4">
+          <button type="button" onClick={() => open(null)} className="inline-flex items-center gap-1.5 text-sm text-text-secondary-v4 hover:text-text-primary-v4">
+            <ArrowLeft className="h-4 w-4" /> All domains
+          </button>
+          <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+            <div className="rounded-2xl border border-hairline p-5 space-y-5 min-w-0">
+              <div className="flex flex-wrap items-center gap-3">
+                <Globe className="h-5 w-5 text-signal" aria-hidden />
+                <h2 className="text-xl font-semibold break-all">{selected.domain || 'Domain not recorded'}</h2>
+                <Badge state={selected.lifecycle} />
+              </div>
+              <p className="text-sm text-text-secondary-v4">{selected.lifecycleLabel}</p>
+              {selected.manageable === false ? (
+                <p className="text-sm text-text-muted-v4">Only the account owner can change this domain&apos;s settings.</p>
+              ) : (
                 <DomainControls
+                  key={selected.id}
                   serviceId={selected.id}
                   nameservers={selected.registrar?.nameservers || []}
                   locked={selected.registrar?.locked ?? null}
+                  privacy={selected.registrar?.privacy ?? null}
                   registered={selected.registrar?.status === 'registered'}
                   onDone={() => void load()}
                 />
-              </>
-            ) : (
-              <p className="text-sm text-text-muted-v4">Select a domain.</p>
-            )}
+              )}
+            </div>
+            <aside className="space-y-4">
+              <div className="rounded-2xl border border-hairline p-5 space-y-3">
+                <h3 className="text-sm font-semibold">Renewal</h3>
+                <dl className="space-y-2 text-sm">
+                  <div className="flex justify-between gap-2"><dt className="text-text-muted-v4">Expires</dt><dd>{formatDate(expiryOf(selected))}</dd></div>
+                  <div className="flex justify-between gap-2"><dt className="text-text-muted-v4">Registered</dt><dd>{formatDate(selected.issued_at)}</dd></div>
+                  <div className="flex justify-between gap-2"><dt className="text-text-muted-v4">Last synced</dt><dd>{formatDate(selected.registrar?.checked_at)}</dd></div>
+                </dl>
+                {plan ? (
+                  <>
+                    <label className="block text-xs text-text-muted-v4">Extend by
+                      <select value={renewYears} onChange={(e) => setRenewYears(Number(e.target.value))} className="mt-1 w-full rounded-btn border border-hairline bg-ink px-3 py-2 text-sm text-text-primary-v4">
+                        {Array.from({ length: 10 }, (_, i) => i + 1).map((y) => <option key={y} value={y}>{y} {y === 1 ? 'year' : 'years'} · {formatPaise(plan.price_annual_paise * y)}</option>)}
+                      </select>
+                    </label>
+                    <Link href={domainCheckoutHref(plan.id, selected.domain || undefined, renewYears, selected.id)} className="v4-btn-primary block px-4 py-2 text-center text-sm">Renew domain</Link>
+                  </>
+                ) : null}
+                <div className="flex flex-col gap-1.5 pt-1 text-xs">
+                  <Link href={`/portal/service/${selected.id}/`} className="text-text-secondary-v4 hover:text-text-primary-v4">Billing and service details</Link>
+                  {selected.domain ? <Link href={`/vaulthost/domains/whois/?domain=${encodeURIComponent(selected.domain)}`} className="text-text-secondary-v4 hover:text-text-primary-v4">View public WHOIS</Link> : null}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-hairline p-5">
+                <h3 className="text-sm font-semibold">Recent activity</h3>
+                <ActivityList items={activity.filter((item) => item.service_id === selected.id).slice(0, 6)} />
+              </div>
+            </aside>
           </div>
         </div>
+      ) : (
+        <>
+          <div role="tablist" className="flex gap-1 border-b border-hairline">
+            {([['domains', 'Domains'], ['transfers', 'Transfers'], ['activity', 'Activity']] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`px-3 py-2 text-sm border-b-2 ${view === id ? 'border-signal font-medium text-text-primary-v4' : 'border-transparent text-text-muted-v4'}`}>{label}</button>
+            ))}
+          </div>
+
+          {view === 'transfers' ? <div className="max-w-2xl rounded-2xl border border-hairline p-5"><TransferRequestForm embedded /></div> : null}
+          {view === 'activity' ? <div className="rounded-2xl border border-hairline p-5"><ActivityList items={activity} showDomain /></div> : null}
+
+          {view === 'domains' ? (
+            loading ? (
+              <div className="space-y-2" aria-label="Loading domains">{[0, 1, 2].map((i) => <div key={i} className="h-14 rounded-xl bg-ink-surface-2 animate-pulse" />)}</div>
+            ) : rows.length === 0 ? (
+              error ? null : (
+                <ConsoleEmpty
+                  title="No domains yet"
+                  hint="Register a new domain or transfer one you already own."
+                  action={<div className="flex gap-2"><Link href="/vaulthost/domains/" className="v4-btn-primary px-4 py-2 text-sm">Find a domain</Link><button type="button" onClick={() => setView('transfers')} className="v4-btn-secondary px-4 py-2 text-sm">Transfer a domain</button></div>}
+                />
+              )
+            ) : (
+              <div className="space-y-3">
+                {attention.length ? (
+                  <button type="button" onClick={() => setFilter('attention')} className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-left text-sm text-text-primary-v4">
+                    {attention.length} {attention.length === 1 ? 'domain needs' : 'domains need'} renewal attention. Review now.
+                  </button>
+                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="relative flex-1 min-w-[200px]">
+                    <span className="sr-only">Search domains</span>
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted-v4" aria-hidden />
+                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your domains" className="w-full rounded-btn border border-hairline bg-ink pl-9 pr-3 py-2 text-sm" />
+                  </label>
+                  <select aria-label="Filter by status" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} className="rounded-btn border border-hairline bg-ink px-3 py-2 text-sm">
+                    {FILTERS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                  </select>
+                  <select aria-label="Sort domains" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="rounded-btn border border-hairline bg-ink px-3 py-2 text-sm">
+                    <option value="expiry">Expiring first</option>
+                    <option value="name">Name A–Z</option>
+                  </select>
+                  <button type="button" onClick={exportCsv} className="v4-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-sm"><Download className="h-4 w-4" /> Export</button>
+                </div>
+                <div className="overflow-x-auto rounded-2xl border border-hairline">
+                  <table className="w-full text-sm">
+                    <thead className="bg-ink-surface text-xs text-text-muted-v4">
+                      <tr>
+                        <th className="px-4 py-3 text-left font-medium">Domain</th>
+                        <th className="px-4 py-3 text-left font-medium">Status</th>
+                        <th className="px-4 py-3 text-left font-medium">Expires</th>
+                        <th className="px-4 py-3 text-left font-medium">Lock</th>
+                        <th className="px-4 py-3 text-left font-medium">Privacy</th>
+                        <th className="px-4 py-3"><span className="sr-only">Manage</span></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {visible.map((row) => {
+                        const days = daysUntil(expiryOf(row));
+                        return (
+                          <tr key={row.id} className="hover:bg-ink-surface">
+                            <td className="px-4 py-3"><button type="button" onClick={() => open(row.id)} className="font-medium text-text-primary-v4 hover:text-signal text-left">{row.domain || 'Domain not recorded'}</button></td>
+                            <td className="px-4 py-3"><Badge state={row.lifecycle} /></td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              {formatDate(expiryOf(row))}
+                              {days != null ? <span className="block text-xs text-text-muted-v4">{days >= 0 ? `${days} days left` : `${-days} days ago`}</span> : null}
+                            </td>
+                            <td className="px-4 py-3">
+                              {row.registrar?.locked == null ? '—' : row.registrar.locked ? <Lock className="h-4 w-4 text-emerald-500" aria-label="Locked" /> : <Unlock className="h-4 w-4 text-amber-500" aria-label="Unlocked" />}
+                            </td>
+                            <td className="px-4 py-3 text-text-secondary-v4">{row.registrar?.privacy == null ? '—' : row.registrar.privacy ? 'On' : 'Off'}</td>
+                            <td className="px-4 py-3 text-right"><button type="button" onClick={() => open(row.id)} className="v4-btn-secondary px-3 py-1.5 text-xs">Manage</button></td>
+                          </tr>
+                        );
+                      })}
+                      {visible.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-text-muted-v4">No domains match your filters.</td></tr> : null}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )
+          ) : null}
+        </>
       )}
-      <TransferRequestForm />
     </ProductConsole>
+  );
+}
+
+function ActivityList({ items, showDomain = false }: { items: Activity[]; showDomain?: boolean }) {
+  if (!items.length) return <p className="mt-2 text-sm text-text-muted-v4">No activity yet.</p>;
+  return (
+    <ul className="mt-2 divide-y divide-hairline">
+      {items.map((item) => (
+        <li key={item.id} className="py-2.5 text-sm">
+          <p className="text-text-primary-v4">
+            {OPERATIONS[item.operation] || item.operation}
+            {showDomain ? <span className="text-text-secondary-v4"> · {item.domain}</span> : null}
+            {item.status === 'failed' ? <span className="ml-2 text-xs text-red-500">Failed</span> : null}
+          </p>
+          <p className="text-xs text-text-muted-v4">
+            {item.created_at ? new Date(item.created_at).toLocaleString('en-IN') : ''}
+            {item.status === 'failed' && item.response_detail ? ` · ${item.response_detail}` : ''}
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }

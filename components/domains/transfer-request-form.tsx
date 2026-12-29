@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Eye, EyeOff } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
+import { cleanDomainInput, tldForDomain } from '@/lib/domains/catalog';
 
 type TransferRow = {
   id: string;
@@ -12,97 +14,138 @@ type TransferRow = {
   created_at?: string | null;
 };
 
-export function TransferRequestForm() {
+const STATUS_LABEL: Record<string, string> = {
+  pending: 'In review',
+  completed: 'Submitted to registrar',
+  failed: 'Needs attention',
+};
+
+export function TransferRequestForm({ embedded = false }: { embedded?: boolean }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [domain, setDomain] = useState('');
   const [authCode, setAuthCode] = useState('');
+  const [showCode, setShowCode] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [rows, setRows] = useState<TransferRow[]>([]);
 
   const load = useCallback(async () => {
-    const supabase = createClient();
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
+    try {
+      const supabase = createClient();
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) {
+        setSignedIn(false);
+        return;
+      }
+      setSignedIn(true);
+      const res = await fetch('/api/portal/domains/', { cache: 'no-store' });
+      const body = (await res.json().catch(() => ({}))) as { transfers?: TransferRow[] };
+      setRows(Array.isArray(body.transfers) ? body.transfers : []);
+    } catch {
       setSignedIn(false);
-      return;
     }
-    setSignedIn(true);
-    const res = await fetch('/api/portal/domains/');
-    const body = (await res.json().catch(() => ({}))) as { transfers?: TransferRow[] };
-    setRows(Array.isArray(body.transfers) ? body.transfers : []);
   }, []);
 
   useEffect(() => {
+    const initial = new URLSearchParams(window.location.search).get('domain');
+    if (initial) setDomain(initial);
     void load();
   }, [load]);
 
+  const name = cleanDomainInput(domain);
+  const supported = name.includes('.') ? tldForDomain(name) : undefined;
+
   const submit = async () => {
     setBusy(true);
-    setMessage('');
+    setMessage(null);
     try {
       const res = await fetch('/api/portal/domains/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'transfer-request', domain, authCode }),
+        body: JSON.stringify({ action: 'transfer-request', domain: name, authCode }),
       });
       const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-      if (!res.ok) setMessage(body.error || 'Transfer request was not saved.');
+      if (!res.ok) setMessage({ ok: false, text: body.error || 'Transfer request was not saved.' });
       else {
-        setMessage(body.message || 'Transfer request saved.');
+        setMessage({ ok: true, text: 'Transfer request received. Our team will review it and submit it to the registrar.' });
         setAuthCode('');
         await load();
       }
     } catch {
-      setMessage('Transfer request was not saved.');
+      setMessage({ ok: false, text: 'Transfer request was not saved.' });
     }
     setBusy(false);
   };
 
+  const loginHref = `/portal/login?redirect=${encodeURIComponent(`/vaulthost/domains/transfer/${name ? `?domain=${name}` : ''}`)}`;
+
   return (
-    <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="rounded-2xl border border-hairline bg-ink p-5 space-y-3">
-        <h2 className="text-lg font-medium text-text-primary-v4">Request a transfer in</h2>
-        <p className="text-sm text-text-secondary-v4">
-          Sign in, unlock the name at the current registrar, and submit the authorization code.
-          Staff review the request before NameSilo is charged. The code is stored for that submission and is not shown again.
-        </p>
-        {signedIn === false ? (
-          <p className="text-sm text-text-secondary-v4">
-            <Link href="/portal/login?redirect=/vaulthost/domains/transfer/" className="underline">Sign in</Link> to submit a transfer request.
-          </p>
-        ) : null}
+    <div className={embedded ? 'space-y-4' : 'rounded-2xl border border-hairline bg-ink-surface p-5 sm:p-7 space-y-5'}>
+      <div>
+        <h2 className="text-lg font-medium text-text-primary-v4">Transfer a domain</h2>
+        <p className="mt-1 text-sm text-text-secondary-v4">Enter the domain and the authorization code from your current registrar.</p>
+      </div>
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <div>
+          <label htmlFor="transfer-domain" className="text-sm text-text-secondary-v4">Domain name</label>
+          <input id="transfer-domain" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="example.com" autoComplete="off" spellCheck={false} className="mt-1 w-full rounded-btn bg-ink border border-hairline px-3 py-2.5 text-sm text-text-primary-v4" />
+          {name.includes('.') && !supported ? (
+            <p className="mt-1 text-xs text-amber-500">This extension is not in our standard list. Our team will confirm whether it can be transferred.</p>
+          ) : null}
+        </div>
         {signedIn ? (
           <>
-            <input
-              value={domain}
-              onChange={(e) => setDomain(e.target.value)}
-              placeholder="example.com"
-              className="w-full rounded-btn bg-ink-surface border border-hairline px-3 py-2 text-sm"
-            />
-            <input
-              value={authCode}
-              onChange={(e) => setAuthCode(e.target.value)}
-              placeholder="Authorization code"
-              type="password"
-              className="w-full rounded-btn bg-ink-surface border border-hairline px-3 py-2 text-sm"
-            />
-            <button type="button" onClick={() => void submit()} disabled={busy || !domain.trim() || authCode.trim().length < 6} className="v4-btn-primary text-xs px-4 py-2 rounded-btn disabled:opacity-50">
-              {busy ? 'Saving' : 'Submit transfer request'}
+            <div>
+              <label htmlFor="transfer-code" className="text-sm text-text-secondary-v4">Authorization code</label>
+              <div className="relative mt-1">
+                <input id="transfer-code" value={authCode} onChange={(e) => setAuthCode(e.target.value)} type={showCode ? 'text' : 'password'} autoComplete="off" placeholder="EPP or transfer code" className="w-full rounded-btn bg-ink border border-hairline px-3 py-2.5 pr-10 text-sm text-text-primary-v4" />
+                <button type="button" onClick={() => setShowCode((v) => !v)} aria-label={showCode ? 'Hide code' : 'Show code'} className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted-v4">
+                  {showCode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-text-muted-v4">The code is kept for submission and is not displayed again.</p>
+            </div>
+            <button type="submit" disabled={busy || !name.includes('.') || authCode.trim().length < 6} className="v4-btn-primary px-5 py-2.5 text-sm disabled:opacity-50">
+              {busy ? 'Submitting' : 'Submit transfer request'}
             </button>
-            {rows.length ? (
-              <ul className="text-sm text-text-secondary-v4 space-y-1">
-                {rows.map((row) => (
-                  <li key={row.id}>{row.domain} · {row.status}{row.response_detail ? ` · ${row.response_detail}` : ''}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-text-muted-v4">No transfer requests on this account yet.</p>
-            )}
           </>
-        ) : null}
-        {message ? <p className="text-sm text-text-secondary-v4">{message}</p> : null}
-      </div>
-    </section>
+        ) : signedIn === false ? (
+          <Link href={loginHref} className="v4-btn-primary inline-flex px-5 py-2.5 text-sm">Sign in to continue</Link>
+        ) : (
+          <p className="text-sm text-text-muted-v4">Checking your account…</p>
+        )}
+      </form>
+      {message ? <p role="status" className={`text-sm ${message.ok ? 'text-emerald-500' : 'text-red-500'}`}>{message.text}</p> : null}
+
+      {signedIn ? (
+        <div className="border-t border-hairline pt-4">
+          <h3 className="text-sm font-medium text-text-primary-v4">Your transfer requests</h3>
+          {rows.length ? (
+            <ul className="mt-3 divide-y divide-hairline">
+              {rows.map((row) => (
+                <li key={row.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <div>
+                    <p className="text-sm font-medium text-text-primary-v4">{row.domain}</p>
+                    <p className="text-xs text-text-muted-v4">
+                      {row.created_at ? new Date(row.created_at).toLocaleDateString('en-IN') : ''}
+                      {row.response_detail ? ` · ${row.response_detail}` : ''}
+                    </p>
+                  </div>
+                  <span className="text-xs rounded-full border border-hairline px-2.5 py-1 text-text-secondary-v4 self-start sm:self-auto">{STATUS_LABEL[row.status] || row.status}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-text-muted-v4">No transfer requests yet.</p>
+          )}
+        </div>
+      ) : null}
+    </div>
   );
 }

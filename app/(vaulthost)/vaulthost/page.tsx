@@ -3,9 +3,9 @@ import { buildMetadata } from '@/lib/metadata';
 import VaultHostHomeContent from './vaulthost-home-content';
 
 export const metadata: Metadata = buildMetadata({
-  title: 'VaultHost — Premium India-First Hosting and Cloud Desks',
+  title: 'VaultHost — Domains, Hosting, and Cloud in India',
   description:
-    'VaultHost by ELSxGlobal — premium managed hosting and signed-in cloud desks. Registry SKUs, INR plus GST checkout, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment, and local engineering support.',
+    'VaultHost by ELSxGlobal offers domains, VPS, web hosting, business email, and cloud services in India with INR plus GST billing and local engineering support.',
   path: '/vaulthost',
   keywords: [
     'VaultHost',

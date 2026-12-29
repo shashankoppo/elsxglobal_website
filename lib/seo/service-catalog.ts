@@ -434,43 +434,43 @@ export const SERVICE_LANDINGS: readonly ServiceLanding[] = [
 export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost',
-    'VaultHost — premium India-first hosting and cloud desks',
-    'VaultHost home lists plan-registry SKUs, INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment, signed-in inventory desks, and local engineering support. Cloud desks are tenant inventory until an adapter reports runtime. No competitor undercut table, counted PoP fleet, or published serverless cold-start time.',
+    'VaultHost — Hosting, domains and cloud in India',
+    'VaultHost offers web hosting, VPS, domains, and cloud services in India with INR billing and local engineering support.',
     'platform',
     { keywords: ['VaultHost', 'managed hosting India', 'INR GST hosting', 'India VPS', 'data sovereignty hosting'] }
   ),
   seoExisting(
     '/vaulthost/vps',
-    'VPS catalog — INR checkout, staff fulfillment',
-    'VaultHost VPS SKUs from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Portal service desk after credentials are recorded.',
+    'VPS hosting in India',
+    'VPS hosting with NVMe storage in Pune, Mumbai, and Delhi NCR. INR billing and local engineering support.',
     'compute',
     { keywords: ['VPS hosting India', 'VaultHost VPS', 'INR VPS checkout', 'managed VPS India', 'VPS portal credentials'] }
   ),
   seoExisting(
     '/vaulthost/shared',
-    'Shared hosting — catalog SKUs, INR checkout',
-    'Shared hosting SKUs shared-starter, shared-business, and shared-pro from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Certificates are requested on a paid service. Mailboxes and daily backups are separate SKUs.',
+    'Web hosting in India',
+    'Shared web hosting plans for your website with INR billing and local engineering support.',
     'compute',
     { keywords: ['shared hosting India', 'INR GST shared hosting', 'VaultHost shared hosting', 'managed shared hosting', 'shared hosting portal credentials'] }
   ),
   seoExisting(
     '/vaulthost/cloud',
-    'Cloud hub — signed-in inventory desks, INR checkout',
-    'VaultHost cloud hub lists shipped inventory desks for storage, databases, DNS, KV, workers, pages, queues, tunnels, containers, CDN policy, WAF policy, and AI Gateway. Registry SKUs, INR checkout, tax follows the buyer billing country, signed-in portal paths, and adapter status on the desk. A counted PoP fleet and live global edge runtime are unpublished.',
+    'Cloud services in India',
+    'Storage, databases, DNS, compute, networking, and AI services managed from one portal with INR billing.',
     'compute',
     { keywords: ['VaultHost cloud hub', 'INR GST cloud desks', 'India cloud inventory', 'VaultHost portal desks'] }
   ),
   seoExisting(
     '/vaulthost/dedicated',
-    'Dedicated Metal — catalog SKU, INR checkout',
-    'Dedicated Metal from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. No facility tour or dedicated network SLA.',
+    'Dedicated servers in India',
+    'Dedicated bare-metal servers with remote console access, INR billing, and local engineering support.',
     'compute',
     { keywords: ['dedicated servers India', 'bare metal hosting', 'VaultHost dedicated', 'Dedicated Metal INR'] }
   ),
   seoExisting(
     '/vaulthost/wordpress',
-    'Managed WordPress — catalog SKU, INR checkout',
-    'Managed WordPress SKU wordpress-managed from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Portal WordPress install after credentials. Catalog staging and backup bullets are labels until fulfillment records them.',
+    'Managed WordPress hosting in India',
+    'Managed WordPress hosting with setup and updates handled by our team. Billed in INR.',
     'compute',
     { keywords: ['managed WordPress hosting India', 'WordPress hosting INR', 'VaultHost WordPress', 'WordPress portal credentials'] }
   ),
@@ -604,8 +604,8 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   }),
   seoExisting(
     '/vaulthost/domains',
-    'Domain Names',
-    'Catalog TLD registration SKUs on VaultHost. Availability is checked when the registrar API answers. Checkout buys 1–10 years. DNS zones are a separate desk and need registrar delegation.',
+    'Domain name search and registration',
+    'Search and register domain names for 1 to 10 years, then manage DNS, privacy, and renewals from one dashboard.',
     'network',
     { keywords: ['VaultHost domains', 'domain registration INR', 'TLD checkout India'] }
   ),
@@ -906,8 +906,8 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/email',
-    'Email hosting — registry SKUs, INR checkout',
-    'Email Starter and Email Business from the plan registry. INR checkout, tax follows the buyer billing country, India GA ids Pune Mumbai and Delhi NCR, staff fulfillment until a node adapter is assigned. Mailboxes wait for credential delivery and the stored panel username. Catalog mailbox counts are labels. No live global mail fleet.',
+    'Business email hosting in India',
+    'Business email on your own domain with webmail, spam filtering, and INR billing.',
     'platform',
     { keywords: ['business email hosting India', 'VaultHost email INR', 'email-starter email-business', 'mailbox after credentials'] }
   ),
@@ -955,30 +955,30 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   ),
   seoExisting(
     '/vaulthost/pricing',
-    'Pricing — plan registry SKUs, INR checkout',
-    'VaultHost catalog prices from the plan registry. INR list prices, tax follows the buyer billing country at checkout, India GA checkout ids, local engineering support, and staff fulfillment until a node adapter is assigned. No competitor price table.',
+    'VaultHost pricing',
+    'Compare VaultHost hosting, domain, and cloud pricing in INR. Tax follows your billing country at checkout.',
     'platform',
     { keywords: ['VaultHost pricing', 'INR GST hosting India', 'plan registry SKUs', 'VPS price India'] }
   ),
   seoExisting('/vaulthost/kb', 'Knowledge Base', 'Customer guides for VaultHost.', 'knowledge'),
   seoExisting(
     '/vaulthost/plans',
-    'VaultHost SKU catalog — dedicated page for every active plan',
-    'Every active plan-registry SKU has a dedicated landing with the registry price, checkout path, fulfillment notes, and portal desk. Domain TLDs use /vaulthost/domains/{tld}.',
+    'All VaultHost plans',
+    'Browse every VaultHost hosting, domain, and cloud plan with INR pricing.',
     'platform',
     { keywords: ['VaultHost SKU catalog', 'plan registry landings', 'dedicated product pages', 'INR checkout SKUs'] }
   ),
   seoExisting(
     '/vaulthost/domains/transfer',
-    'Domain transfer request — staff review before NameSilo submit',
-    'Sign in to submit a domain transfer authorization code. Staff review the request before NameSilo is charged. This is not an ICANN EPP pipeline.',
+    'Transfer your domain to VaultHost',
+    'Move your domain to VaultHost with an authorization code. Our team reviews and completes the transfer.',
     'network',
     { keywords: ['domain transfer VaultHost', 'authorization code transfer', 'NameSilo transfer review'] }
   ),
   seoExisting(
     '/vaulthost/domains/whois',
-    'WHOIS notes — public registry RDAP, not a VaultHost registrar lookup',
-    'This URL can read a public registry RDAP record. VaultHost is not the registrar of record and does not publish registrant contact data.',
+    'WHOIS domain lookup',
+    'Look up public registration details for any domain, including registrar, dates, and nameservers.',
     'network',
     { keywords: ['WHOIS RDAP VaultHost', 'public registry lookup', 'domain registrar record'] }
   ),
@@ -1009,7 +1009,7 @@ export const EXISTING_SERVICE_SEO: readonly ServiceLanding[] = [
   seoExisting(
     '/vaulthost/compare',
     'Compare VaultHost plans',
-    'Compare published VaultHost SKUs from the plan registry. INR checkout, tax follows the buyer billing country, India GA checkout ids, local engineering support, and inventory desks versus live runtime. No competitor price table.',
+    'Compare VaultHost web hosting, VPS, WordPress, dedicated, and email plans side by side.',
     'platform',
     {
       keywords: [

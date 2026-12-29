@@ -98,15 +98,15 @@ export const PRODUCT_DESKS: readonly ProductDesk[] = [
   {
     id: 'domains',
     name: 'Domains',
-    kicker: 'Registrar desk',
-    summary: 'Names on this account after payment. Lock, nameservers, transfer-code email, and renewal go through the NameSilo adapter when it is live. This is not an ICANN registrar console.',
+    kicker: 'Domain manager',
+    summary: 'Manage renewals, DNS records, nameservers, privacy, and transfers for your domains.',
     portalHref: '/portal/domains',
     adminHref: '/admin/domains/',
     licenseProductId: 'domains',
     tabs: [
       { href: '/portal/domains', label: 'My domains' },
-      { href: '/portal/cloud/dns', label: 'DNS' },
-      { href: '/vaulthost/domains', label: 'Catalog' },
+      { href: '/portal/cloud/dns', label: 'VaultDNS zones' },
+      { href: '/vaulthost/domains', label: 'Register a domain' },
     ],
   },
 ];

@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 
 export interface Bucket {
   name: string;

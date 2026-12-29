@@ -127,20 +127,17 @@ function previouslyMatchedPath(pathname: string): boolean {
     pathname.startsWith('/api/cloud') ||
     pathname.startsWith('/api/action-gateway') ||
     pathname.startsWith('/api/platform') ||
-    pathname.startsWith('/api/checkout') ||
-    pathname.startsWith('/api/payments') ||
-    pathname.startsWith('/api/razorpay') ||
-    pathname.startsWith('/api/webhooks') ||
     pathname.startsWith('/api/vdr') ||
-    pathname.startsWith('/api/deal-room') ||
-    pathname.startsWith('/api/v1') ||
-    pathname === '/api/health' ||
-    pathname.startsWith('/api/health/')
+    pathname.startsWith('/api/deal-room')
   )
 }
 
+const resellerHosts = new Map<string, { slug: string | null; expires: number }>()
+
 async function lookupResellerSlugForHost(host: string, anonKey: string | undefined): Promise<string | null> {
   if (!anonKey || !host) return null
+  const hit = resellerHosts.get(host)
+  if (hit && hit.expires > Date.now()) return hit.slug
   try {
     const res = await fetch(`${internalGateway()}/rest/v1/rpc/lookup_reseller_public_host`, {
       method: 'POST',
@@ -150,10 +147,14 @@ async function lookupResellerSlugForHost(host: string, anonKey: string | undefin
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ p_host: host }),
+      signal: AbortSignal.timeout(2000),
     })
-    if (!res.ok) return null
+    if (!res.ok) return hit?.slug ?? null
     const json = await res.json()
-    return typeof json === 'string' && json ? json : null
+    const slug = typeof json === 'string' && json ? json : null
+    if (resellerHosts.size > 500) resellerHosts.clear()
+    resellerHosts.set(host, { slug, expires: Date.now() + 60_000 })
+    return slug
   } catch {
     return null
   }
@@ -213,6 +214,16 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/storage/v1/') ||
     pathname.startsWith('/realtime/v1/')
   ) {
+    // Per-visitor budget. The internal gateway only sees the app container.
+    const { consumeRateLimit, clientIpFromHeaders, PUBLIC_DATA_RATE_LIMIT } = await import('@/lib/http/rateLimit')
+    const visitor = request.headers.get('cf-connecting-ip')?.trim() || clientIpFromHeaders(request.headers)
+    const limited = consumeRateLimit(`data:${visitor}`, PUBLIC_DATA_RATE_LIMIT)
+    if (!limited.ok) {
+      return NextResponse.json(
+        { code: 'GATEWAY_429', message: 'Too many requests. Retry shortly.' },
+        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
+      )
+    }
     const target = new URL(`${pathname}${request.nextUrl.search}`, internalGateway())
     return NextResponse.rewrite(target)
   }
@@ -236,7 +247,7 @@ export async function middleware(request: NextRequest) {
 
   // Prefer internal Docker gateway — NEVER hairpin via NEXT_PUBLIC public URL
   // (public URL from inside the container causes flaky getUser → instant logout).
-  const supabaseUrl = process.env.SUPABASE_URL || 'http://api-gw:8000'
+  const supabaseUrl = internalGateway()
   const rawAnonKey =
     (process.env.ANON_KEY && !process.env.ANON_KEY.includes('placeholder')
       ? process.env.ANON_KEY
@@ -277,7 +288,9 @@ export async function middleware(request: NextRequest) {
         return rewritten
       }
     }
-  } else if (!previouslyMatchedPath(pathname)) {
+  }
+  // Only guarded surfaces need a verified user here. Other API routes verify their own callers.
+  if (!previouslyMatchedPath(pathname)) {
     return supabaseResponse
   }
 
@@ -286,7 +299,10 @@ export async function middleware(request: NextRequest) {
   // We do NOT fall back to unverified JWT cookie parsing for access control.
   let user: any = null
   let supabase: ReturnType<typeof createServerClient> | null = null
-  if (anonKey) {
+  const hasSessionCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith(AUTH_COOKIE_NAME) || /^sb-(elsxglobal|api-gw)-auth-token/.test(c.name))
+  if (anonKey && hasSessionCookie) {
     supabase = createServerClient(supabaseUrl, anonKey, {
       cookieOptions: authCookieOptions,
       cookies: {
@@ -316,7 +332,9 @@ export async function middleware(request: NextRequest) {
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({ request: { headers: request.headers } })
+          inboundHeaders.set('cookie', request.headers.get('cookie') || '')
+          supabaseResponse = NextResponse.next({ request: { headers: inboundHeaders } })
+          supabaseResponse.headers.set(getCorrelationHeaderName(), correlationId)
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, {
               ...authCookieOptions,

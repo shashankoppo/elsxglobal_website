@@ -1,4 +1,4 @@
-import { createClient as createServerClient } from '@supabase/supabase-js';
+import { createClient as createServerClient } from '@/lib/supabase/resilientClient';
 
 export function createClient() {
   const supabaseUrl =

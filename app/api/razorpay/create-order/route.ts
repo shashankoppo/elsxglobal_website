@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import Razorpay from 'razorpay';
 import crypto from 'crypto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 import { getRazorpayCredentials } from '@/lib/billing/paymentSettings';
 import {
   pgFindOneByColumn,

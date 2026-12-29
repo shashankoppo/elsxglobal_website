@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient } from '@/lib/supabase/resilientClient'
 import { getGuacamolePublicUrl } from '@/lib/console/guacamole'
 import { emitMailEvent } from '@/lib/mail/send'
 

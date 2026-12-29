@@ -1,4 +1,5 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
+import { type SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import {
   isMasterAdminFromAppMetadata,

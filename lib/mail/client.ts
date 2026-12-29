@@ -1,4 +1,5 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
+import { type SupabaseClient } from '@supabase/supabase-js';
 
 export function mailAdminClient(): SupabaseClient | null {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;

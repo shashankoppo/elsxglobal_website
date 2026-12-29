@@ -27,6 +27,12 @@ export function consumeRateLimit(
   opts: { limit: number; windowMs: number }
 ): RateLimitResult {
   const now = Date.now();
+  if (buckets.size > 10_000) {
+    buckets.forEach((bucket, id) => {
+      if (now >= bucket.resetAt) buckets.delete(id);
+    });
+    if (buckets.size > 50_000) buckets.clear();
+  }
   const current = buckets.get(key);
   if (!current || now >= current.resetAt) {
     buckets.set(key, { count: 1, resetAt: now + opts.windowMs });
@@ -54,6 +60,7 @@ export function paymentRateLimitKey(pathname: string, ip: string): string {
 export const PAYMENT_RATE_LIMIT = { limit: 20, windowMs: 60_000 };
 export const CHECKOUT_RATE_LIMIT = { limit: 8, windowMs: 60_000 };
 export const WEBHOOK_RATE_LIMIT = { limit: 120, windowMs: 60_000 };
+export const PUBLIC_DATA_RATE_LIMIT = { limit: 1200, windowMs: 60_000 };
 
 export function __resetRateLimitForTests(): void {
   buckets.clear();

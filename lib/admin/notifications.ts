@@ -23,8 +23,10 @@ function text(value: unknown): string {
 }
 
 export async function collectAdminNotificationDrafts(admin: AdminClient): Promise<AdminNotificationDraft[]> {
-  const drafts: AdminNotificationDraft[] = [];
+  const tasks: Promise<AdminNotificationDraft[]>[] = [];
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: failedOrders } = await admin
       .from('hosting_orders')
@@ -44,9 +46,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* table may be unavailable during boot */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: pastDue } = await admin
       .from('hosting_subscriptions')
@@ -65,9 +71,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: unpaid } = await admin
       .from('hosting_invoices')
@@ -90,9 +100,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: walletFails } = await admin
       .from('hosting_invoices')
@@ -112,9 +126,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: logins } = await admin
       .from('staff_login_events')
@@ -134,9 +152,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: privilege } = await admin
       .from('admin_activity_log')
@@ -156,9 +178,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: services } = await admin
       .from('hosting_services')
@@ -177,9 +203,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: nodes } = await admin
       .from('infrastructure_nodes')
@@ -198,9 +228,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const settings = await admin.from('payment_settings').select('razorpay_enabled, razorpay_key_id').eq('id', 1).maybeSingle();
     const row = settings.data as { razorpay_enabled?: boolean; razorpay_key_id?: string } | null;
@@ -216,9 +250,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: tickets } = await admin
       .from('support_tickets')
@@ -244,9 +282,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: licenses } = await admin
       .from('module_licenses')
@@ -294,9 +336,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       }
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: quotes } = await admin
       .from('sales_quotes')
@@ -319,9 +365,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: allocations } = await admin
       .from('resource_allocations')
@@ -340,9 +390,13 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
+  return drafts;
+  })());
 
+  tasks.push((async () => {
+  const drafts: AdminNotificationDraft[] = [];
   try {
     const { data: mailFails } = await admin
       .from('email_log')
@@ -362,10 +416,12 @@ export async function collectAdminNotificationDrafts(admin: AdminClient): Promis
       });
     }
   } catch {
-    /* optional */
+    /* optional source */
   }
-
   return drafts;
+  })());
+
+  return (await Promise.all(tasks)).flat();
 }
 
 async function staffUserIds(admin: AdminClient): Promise<string[]> {
@@ -382,11 +438,10 @@ async function staffUserIds(admin: AdminClient): Promise<string[]> {
   return [...ids];
 }
 
-export async function syncAdminNotifications(admin: AdminClient, currentUserId: string): Promise<void> {
-  const drafts = await collectAdminNotificationDrafts(admin);
-  const staff = await staffUserIds(admin);
+export async function syncAdminNotifications(admin: AdminClient, currentUserId: string): Promise<AdminNotificationDraft[]> {
+  const [drafts, staff] = await Promise.all([collectAdminNotificationDrafts(admin), staffUserIds(admin)]);
   if (!staff.includes(currentUserId)) staff.push(currentUserId);
-  if (!drafts.length || !staff.length) return;
+  if (!drafts.length || !staff.length) return drafts;
 
   const rows = staff.flatMap((userId) =>
     drafts.map((draft) => ({
@@ -406,4 +461,26 @@ export async function syncAdminNotifications(admin: AdminClient, currentUserId: 
   } catch {
     /* table may not exist until migration runs */
   }
+  return drafts;
+}
+
+const SYNC_INTERVAL_MS = 60_000;
+const syncState = new Map<string, { at: number; run: Promise<AdminNotificationDraft[]> }>();
+
+/** Collects live events at most once a minute per admin; concurrent callers share the run. */
+export function syncAdminNotificationsThrottled(
+  admin: AdminClient,
+  currentUserId: string,
+  afterSync: (drafts: AdminNotificationDraft[]) => Promise<void>,
+): Promise<AdminNotificationDraft[]> {
+  const prev = syncState.get(currentUserId);
+  if (prev && Date.now() - prev.at < SYNC_INTERVAL_MS) return prev.run;
+  const run = syncAdminNotifications(admin, currentUserId)
+    .then(async (drafts) => {
+      await afterSync(drafts).catch(() => undefined);
+      return drafts;
+    })
+    .catch(() => [] as AdminNotificationDraft[]);
+  syncState.set(currentUserId, { at: Date.now(), run });
+  return run;
 }

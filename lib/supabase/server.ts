@@ -50,7 +50,8 @@
  */
 
 import { createServerClient as createSSRClient, type CookieOptions } from '@supabase/ssr';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
+import { resilientFetch } from '@/lib/http/resilientFetch';
 import { cookies } from 'next/headers';
 import type { NextRequest } from 'next/server';
 import { getAuthCookieOptions } from '@/lib/supabase/auth-cookie';
@@ -147,6 +148,7 @@ export function createUserScopedClient() {
   return createSSRClient(url, key, {
     cookieOptions: getAuthCookieOptions(process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL).hostname : undefined),
     cookies: buildCookieAdapter(),
+    global: { fetch: resilientFetch },
   });
 }
 
@@ -181,6 +183,13 @@ export function createServiceClient() {
     );
   }
 
+  if (serviceClient && serviceClient.url === url && serviceClient.key === key) return serviceClient.client;
+  const client = buildServiceClient(url, key);
+  serviceClient = { url, key, client };
+  return client;
+}
+
+function buildServiceClient(url: string, key: string) {
   return createClient(url, key, {
     auth: {
       autoRefreshToken: false,
@@ -188,6 +197,9 @@ export function createServiceClient() {
     },
   });
 }
+
+// Stateless service-role client, shared by the process.
+let serviceClient: { url: string; key: string; client: ReturnType<typeof buildServiceClient> } | null = null;
 
 /**
  * @deprecated Use createUserScopedClient() for user data, createServiceClient() for admin ops.

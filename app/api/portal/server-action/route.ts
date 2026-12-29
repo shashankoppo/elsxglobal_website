@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { PowerDNSClient } from '@/lib/dns/powerdns';

@@ -153,6 +153,8 @@ services:
       PGRST_ADMIN_SERVER_HOST: "127.0.0.1"
       PGRST_DB_USE_LEGACY_GUCS: "false"
       PGRST_DB_POOL_AUTOMATIC_RECOVERY: "true"
+      PGRST_DB_POOL: ${PGRST_DB_POOL:-20}
+      PGRST_DB_POOL_ACQUISITION_TIMEOUT: "5"
 
   # ── 4. Supabase Storage ───────────────────────────────────────
   storage:
@@ -337,13 +339,14 @@ services:
       MIGRATIONS_STRICT: ${MIGRATIONS_STRICT:-true}
 
     healthcheck:
-      # Node-only probe — avoids apt-get curl during image build (DNS flaky on Coolify hosts)
+      # Liveness only. Dependency readiness stays on /api/health; probing it here
+      # made Coolify drop the whole site whenever one dependency was briefly slow.
       test:
         [
           "CMD",
           "node",
           "-e",
-          "require('http').get('http://127.0.0.1:80/api/health',(r)=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+          "require('http').get('http://127.0.0.1:80/api/health/live',(r)=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
         ]
       interval: 15s
       timeout: 10s

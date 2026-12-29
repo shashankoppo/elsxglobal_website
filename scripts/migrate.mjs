@@ -950,6 +950,24 @@ async function reloadPostgrestSchema() {
       GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticator, anon, authenticated, service_role;
       GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO authenticator, anon, authenticated, service_role;
       GRANT ALL ON ALL ROUTINES IN SCHEMA public TO authenticator, anon, authenticated, service_role;
+      DO $lock$
+      DECLARE r record;
+      BEGIN
+        FOR r IN
+          SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE n.nspname = 'public' AND p.proname IN ('claim_order_for_fulfillment','increment_service_quota','credit_referral_reward','next_invoice_number','increment_coupon_use','debit_wallet_paise')
+        LOOP
+          EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', r.sig);
+          EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', r.sig);
+        END LOOP;
+        FOR r IN
+          SELECT c.oid::regclass AS rel FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public' AND c.relkind = 'r' AND (c.relname = 'payment_proofs' OR c.relname LIKE 'zt\\_%')
+        LOOP
+          EXECUTE format('REVOKE ALL ON TABLE %s FROM anon, authenticated', r.rel);
+        END LOOP;
+      END
+      $lock$;
       NOTIFY pgrst, 'reload config';
       NOTIFY pgrst, 'reload schema';
     `);

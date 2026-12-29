@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
 import { loadPaymentSettingsRow } from '@/lib/billing/paymentSettings';
 import { verifyStripeWebhookSignature } from '@/lib/payments';

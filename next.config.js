@@ -18,6 +18,7 @@ const nextConfig = {
       { protocol: 'https', hostname: '**' },
     ],
   },
+  poweredByHeader: false,
   trailingSlash: true,
   skipTrailingSlashRedirect: true,
   async redirects() {

@@ -18,7 +18,7 @@ export async function GET() {
   const payload = await collectPublicStatus({ openapiOk });
   return NextResponse.json(payload, {
     headers: {
-      'Cache-Control': 'no-store',
+      'Cache-Control': 'public, max-age=10, stale-while-revalidate=30',
     },
   });
 }

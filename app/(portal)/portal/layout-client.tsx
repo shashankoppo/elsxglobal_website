@@ -95,16 +95,21 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
   const [searchHits, setSearchHits] = useState<Array<{ href: string; label: string }>>([]);
 
   useEffect(() => {
-    const init = async () => {
+    const loadAccount = async () => {
       const supabase = createClient();
+      const notes = fetch('/api/portal/notifications')
+        .then((res): Promise<{ data?: { unreadCount?: number }; unreadCount?: number }> => (res.ok ? res.json() : Promise.resolve({})))
+        .catch(() => ({ data: undefined, unreadCount: undefined }));
       const { data } = await supabase.auth.getUser();
       if (data.user) {
         setUser({ email: data.user.email || '' });
-        const notesRes = await fetch('/api/portal/notifications');
-        const notesJson = notesRes.ok ? await notesRes.json().catch(() => ({})) : {};
+        const notesJson = await notes;
         const unread = notesJson?.data?.unreadCount ?? notesJson?.unreadCount;
         setUnreadCount(typeof unread === 'number' ? unread : 0);
       }
+    };
+    void loadAccount().catch(() => undefined);
+    const init = async () => {
       try {
         const [brandRes, appsRes] = await Promise.all([
           fetch('/api/portal/brand'),

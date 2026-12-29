@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Activity, ArrowRight, LayoutDashboard, LifeBuoy } from 'lucide-react'
 import type { ServiceWorkflow } from '@/lib/seo/management-layers'
+import { cachedPublicJson } from '@/lib/http/publicCache'
 
 type ExperiencePayload = {
   workflow: ServiceWorkflow | null
@@ -15,8 +16,7 @@ export function ServiceExperience({ path }: { path: string }) {
 
   useEffect(() => {
     let cancelled = false
-    fetch(`/api/public/service-experience/?path=${encodeURIComponent(path)}`, { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
+    cachedPublicJson<ExperiencePayload>(`/api/public/service-experience/?path=${encodeURIComponent(path)}`)
       .then((data: ExperiencePayload | null) => {
         if (!cancelled) setPayload(data)
       })

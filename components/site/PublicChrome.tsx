@@ -1,21 +1,28 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-import { LeadDialog } from '@/components/site/lead-dialog';
 import { WhatsAppButton } from '@/components/site/whatsapp-button';
-import { EnterpriseAssistant } from '@/components/site/enterprise-assistant';
 import { ScrollToTop } from '@/components/ui/scroll-to-top';
+
+// Secondary widgets load after the page itself.
+const LeadDialog = dynamic(() => import('@/components/site/lead-dialog').then((m) => m.LeadDialog), { ssr: false });
+const EnterpriseAssistant = dynamic(
+  () => import('@/components/site/enterprise-assistant').then((m) => m.EnterpriseAssistant),
+  { ssr: false },
+);
 
 export function PublicChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '';
   const resellerSite = pathname.startsWith('/r/');
+  const consoleSurface = pathname.startsWith('/admin') || pathname.startsWith('/portal');
   return (
     <>
       {children}
       {!resellerSite && (
         <>
           <LeadDialog />
-          <EnterpriseAssistant />
+          {!consoleSurface && <EnterpriseAssistant />}
           <WhatsAppButton />
           <ScrollToTop />
         </>

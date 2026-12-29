@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
 import { getRazorpayCredentials } from '@/lib/billing/paymentSettings';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 import {
   pgFindOneByColumn,
 } from '@/lib/db/pgFallback';

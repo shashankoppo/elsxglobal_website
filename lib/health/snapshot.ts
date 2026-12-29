@@ -51,10 +51,28 @@ async function getSchemaStatus(directPgOk: boolean): Promise<HealthSnapshot['sch
   }
 }
 
+type Snapshot = { httpStatus: number; body: HealthSnapshot };
+let cachedSnapshot: { at: number; value: Snapshot } | null = null;
+let inflightSnapshot: Promise<Snapshot> | null = null;
+
 /** In-process health used by /api/health and /api/status. No public hairpin. */
-export async function collectHealthSnapshot(
-  opts?: { heal?: boolean }
-): Promise<{ httpStatus: number; body: HealthSnapshot }> {
+export async function collectHealthSnapshot(opts?: { heal?: boolean }): Promise<Snapshot> {
+  if (opts?.heal === true) return probeHealth(opts);
+  if (cachedSnapshot && Date.now() - cachedSnapshot.at < 5_000) return cachedSnapshot.value;
+  if (!inflightSnapshot) {
+    inflightSnapshot = probeHealth(opts)
+      .then((value) => {
+        cachedSnapshot = { at: Date.now(), value };
+        return value;
+      })
+      .finally(() => {
+        inflightSnapshot = null;
+      });
+  }
+  return inflightSnapshot;
+}
+
+async function probeHealth(opts?: { heal?: boolean }): Promise<Snapshot> {
   const allowHeal = opts?.heal === true;
   const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
   const anonKey = process.env.ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -66,16 +84,19 @@ export async function collectHealthSnapshot(
   let directPgStatus = 'unconfigured';
   let healAttempted = false;
 
-  if (hasDbUrl) {
-    try {
-      await withPgClient(async (client) => {
+  const directProbe = hasDbUrl
+    ? withPgClient(async (client) => {
         await client.query('SELECT 1');
-      });
-      directPgStatus = 'connected';
-    } catch {
-      directPgStatus = 'error';
-    }
-  }
+      }).then(
+        () => 'connected',
+        () => 'error',
+      )
+    : Promise.resolve('unconfigured');
+  const authTarget = process.env.GOTRUE_URL || 'http://auth:9999';
+  const authProbe = fetch(`${authTarget}/health`, { signal: AbortSignal.timeout(3000) }).then(
+    (res) => (res.ok ? 'connected' : 'error'),
+    () => 'unreachable',
+  );
 
   const restBase = (() => {
     const raw = (supabaseUrl || '').replace(/\/+$/, '');
@@ -86,19 +107,22 @@ export async function collectHealthSnapshot(
   if (restBase && anonKey) {
     const start = Date.now();
     try {
-      const res = await fetch(`${restBase}/rest/v1/`, {
+      // A one-row read is far cheaper than serializing the whole OpenAPI document.
+      const res = await fetch(`${restBase}/rest/v1/hosting_plans?select=id&limit=1`, {
         headers: {
           apikey: anonKey,
           Authorization: `Bearer ${anonKey}`,
         },
+        cache: 'no-store',
         signal: AbortSignal.timeout(5000),
       });
       latencyMs = Date.now() - start;
+      await res.body?.cancel().catch(() => undefined);
       if (res.ok || res.status === 200 || res.status === 404) {
         dbStatus = 'connected';
       } else {
         dbStatus = 'error';
-        if (allowHeal && res.status === 503 && directPgStatus === 'connected') {
+        if (allowHeal && res.status === 503 && (await directProbe) === 'connected') {
           healAttempted = true;
           await healPostgrestSchema().catch(() => {});
         }
@@ -109,17 +133,9 @@ export async function collectHealthSnapshot(
     }
   }
 
-  let authStatus = 'unconfigured';
-  let authError = false;
-  try {
-    const authTarget = process.env.GOTRUE_URL || 'http://auth:9999';
-    const authRes = await fetch(`${authTarget}/health`, { signal: AbortSignal.timeout(3000) });
-    authStatus = authRes.ok ? 'connected' : 'error';
-    if (!authRes.ok) authError = true;
-  } catch {
-    authStatus = 'unreachable';
-    authError = true;
-  }
+  const [direct, authStatus] = await Promise.all([directProbe, authProbe]);
+  directPgStatus = direct;
+  const authError = authStatus !== 'connected';
 
   const schema = await getSchemaStatus(directPgStatus === 'connected');
   const isHealthy = dbStatus === 'connected' && !authError;

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 import { createUserScopedClient, createServiceClient } from '@/lib/supabase/server';
 import { newCustomerPurchaseBlock } from '@/lib/billing/onboarding';
 

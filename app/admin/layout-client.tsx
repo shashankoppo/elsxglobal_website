@@ -146,6 +146,14 @@ export const navSections: {
   })),
 }));
 
+async function adminRead(action: string, payload?: Record<string, unknown>): Promise<Response> {
+  try {
+    return await adminFetch(action, payload);
+  } catch {
+    return new Response(JSON.stringify({ error: 'Connection lost. Retry shortly.' }), { status: 503 });
+  }
+}
+
 export const AdminContext = createContext<any>(null);
 export const useAdmin = () => useContext(AdminContext);
 
@@ -156,6 +164,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [statsError, setStatsError] = useState('');
+  const shellLoadedAt = useRef(0);
   const [orders, setOrders] = useState<Record<string, unknown>[]>([]);
   const [plans, setPlans] = useState<Record<string, unknown>[]>([]);
   const [addons, setAddons] = useState<Record<string, unknown>[]>([]);
@@ -262,16 +272,19 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   };
 
   const fetchStats = useCallback(async () => {
-    const res = await adminFetch('stats');
-    if (res.ok) {
-      setStats(await res.json());
+    const res = await adminRead('stats');
+    const d = await res.json().catch(() => null);
+    if (res.ok && d) {
+      setStats(d);
+      setStatsError('');
       return;
     }
+    setStatsError('Could not load overview stats');
     showToast('error', 'Could not load overview stats');
   }, []);
 
   const fetchOrders = useCallback(async () => {
-    const res = await adminFetch('get-orders', { q: debouncedSearch, status: statusFilter });
+    const res = await adminRead('get-orders', { q: debouncedSearch, status: statusFilter });
     const d = await res.json().catch(() => ({}));
     if (res.ok) {
       setOrders((d as { data?: Record<string, unknown>[] }).data || []);
@@ -283,47 +296,43 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }, [debouncedSearch, statusFilter]);
 
   const fetchPlans = useCallback(async () => {
-    const res = await adminFetch('list-plans', {});
+    const res = await adminRead('list-plans', {});
     const d = await res.json().catch(() => ({}));
     if (res.ok) {
       setPlans((d as { data?: Record<string, unknown>[] }).data || []);
       return;
     }
     showToast('error', (d as { error?: string }).error || 'Could not load plans');
-    setPlans([]);
   }, []);
 
   const fetchAddons = useCallback(async () => {
-    const res = await adminFetch('list-addons', {});
+    const res = await adminRead('list-addons', {});
     const d = await res.json().catch(() => ({}));
     if (res.ok) {
       setAddons((d as { data?: Record<string, unknown>[] }).data || []);
       setAddonsError('');
       return;
     }
-    setAddons([]);
     setAddonsError((d as { error?: string }).error || 'Could not load add-ons');
     showToast('error', (d as { error?: string }).error || 'Could not load add-ons');
   }, []);
 
   const fetchTickets = useCallback(async () => {
-    const res = await adminFetch('get-tickets', { q: debouncedSearch, status: statusFilter });
+    const res = await adminRead('get-tickets', { q: debouncedSearch, status: statusFilter });
     const d = await res.json().catch(() => ({}));
     if (res.ok) { setTickets((d as { data?: Record<string, unknown>[] }).data || []); return; }
-    setTickets([]);
     showToast('error', (d as { error?: string }).error || 'Could not load tickets');
   }, [debouncedSearch, statusFilter]);
 
   const fetchInvoices = useCallback(async () => {
-    const res = await adminFetch('get-invoices', { q: debouncedSearch, status: statusFilter });
+    const res = await adminRead('get-invoices', { q: debouncedSearch, status: statusFilter });
     const d = await res.json().catch(() => ({}));
     if (res.ok) { setInvoices((d as { data?: Record<string, unknown>[] }).data || []); return; }
-    setInvoices([]);
     showToast('error', (d as { error?: string }).error || 'Could not load invoices');
   }, [debouncedSearch, statusFilter]);
 
   const fetchLeads = useCallback(async () => {
-    const res = await adminFetch('get-leads');
+    const res = await adminRead('get-leads');
     const d = await res.json().catch(() => ({}));
     if (res.ok) {
       setLeads((d as { data?: Record<string, unknown>[] }).data || []);
@@ -335,7 +344,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }, []);
 
   const fetchUsers = useCallback(async () => {
-    const res = await adminFetch('list-users', { q: debouncedSearch, status: statusFilter });
+    const res = await adminRead('list-users', { q: debouncedSearch, status: statusFilter });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setUsers(((data as { users?: Record<string, unknown>[] }).users) || []);
@@ -363,19 +372,20 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   const refreshAll = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([
-      fetchStats(),
-      fetchOrders(),
-      fetchPlans(),
-      fetchAddons(),
-      fetchTickets(),
-      fetchInvoices(),
-      fetchUsers(),
-      fetchLeads(),
-      fetchPendingApprovals(),
-    ]);
+    shellLoadedAt.current = Date.now();
+    const desk = pathname.replace(/\/+$/, '').split('/').pop() || 'overview';
+    const home = desk === 'overview' || desk === 'admin';
+    const jobs: Promise<void>[] = [fetchStats(), fetchPendingApprovals()];
+    if (home || desk === 'orders') jobs.push(fetchOrders());
+    if (home || desk === 'tickets') jobs.push(fetchTickets());
+    if (desk === 'invoices') jobs.push(fetchInvoices());
+    if (desk === 'users') jobs.push(fetchUsers());
+    if (desk === 'leads') jobs.push(fetchLeads());
+    if (desk === 'plans' || desk === 'hosting-plans') jobs.push(fetchPlans());
+    if (desk === 'addons') jobs.push(fetchAddons());
+    await Promise.all(jobs);
     setRefreshing(false);
-  }, [fetchStats, fetchOrders, fetchPlans, fetchAddons, fetchTickets, fetchInvoices, fetchUsers, fetchLeads, fetchPendingApprovals]);
+  }, [pathname, fetchStats, fetchOrders, fetchPlans, fetchAddons, fetchTickets, fetchInvoices, fetchUsers, fetchLeads, fetchPendingApprovals]);
 
   useEffect(() => {
     // Skip auth check on login/reset/setup pages
@@ -387,31 +397,16 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     let isMounted = true;
     const checkUser = async () => {
       try {
-        const supabase = createClient();
-        const { data } = await supabase.auth.getUser();
-        let role: AdminRole = 'none';
-        let permissions: string[] = [];
-        try {
-          const sessionRes = await adminFetch('staff-session');
-          if (sessionRes.ok) {
-            const session = await sessionRes.json();
-            role = (session.role as AdminRole) || 'none';
-            permissions = Array.isArray(session.permissions) ? session.permissions : [];
-          }
-        } catch {
-          role = 'none';
-        }
+        const sessionRes = await adminRead('staff-session');
+        const session = sessionRes.ok ? await sessionRes.json().catch(() => ({})) : {};
+        const role = (session.role as AdminRole) || 'none';
         if (isMounted) {
-          if (data?.user) {
-            setAdmin({
-              email: data.user.email || CONTACT.email.general,
-              name: staffRoleLabel(role),
-              role,
-              permissions,
-            });
-          } else {
-            setAdmin({ email: CONTACT.email.general, name: 'Administrator', role: 'none', permissions: [] });
-          }
+          setAdmin({
+            email: session.email || CONTACT.email.general,
+            name: sessionRes.ok ? staffRoleLabel(role) : 'Administrator',
+            role,
+            permissions: Array.isArray(session.permissions) ? session.permissions : [],
+          });
           setLoading(false);
         }
       } catch {
@@ -429,6 +424,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (pathname.includes('/login') || pathname.includes('/reset') || pathname.includes('/setup')) return;
+    if (Date.now() - shellLoadedAt.current < 30_000) return;
+    shellLoadedAt.current = Date.now();
     void fetchStats();
     void fetchPendingApprovals();
   }, [pathname, fetchStats, fetchPendingApprovals]);
@@ -437,7 +434,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     if (pathname.includes('/login') || pathname.includes('/reset') || pathname.includes('/setup')) return;
     if (deskId === 'overview' || deskId === 'admin' || deskId === 'orders') void fetchOrders();
     if (deskId === 'overview' || deskId === 'admin' || deskId === 'tickets') void fetchTickets();
-    if (deskId === 'overview' || deskId === 'admin' || deskId === 'invoices') void fetchInvoices();
+    if (deskId === 'invoices') void fetchInvoices();
     if (deskId === 'users') void fetchUsers();
     if (deskId === 'leads') void fetchLeads();
     if (deskId === 'plans' || deskId === 'hosting-plans') void fetchPlans();
@@ -445,13 +442,15 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }, [debouncedSearch, statusFilter, deskId, pathname, fetchOrders, fetchTickets, fetchInvoices, fetchUsers, fetchLeads, fetchPlans, fetchAddons]);
 
   usePlatformBus((events) => {
+    const home = deskId === 'overview' || deskId === 'admin';
     if (events.some((event) => event.channel === 'sale.quote' || event.channel === 'billing.order' || event.event_type.includes('order'))) {
-      void fetchOrders();
+      if (home || deskId === 'orders') void fetchOrders();
+      void fetchStats();
     }
     if (events.some((event) => event.channel === 'ops.ticket' || event.channel === 'helpdesk.ticket')) {
-      void fetchTickets();
+      if (home || deskId === 'tickets') void fetchTickets();
     }
-    if (events.some((event) => event.channel === 'res.users' || event.event_type.startsWith('user.'))) {
+    if (deskId === 'users' && events.some((event) => event.channel === 'res.users' || event.event_type.startsWith('user.'))) {
       void fetchUsers();
     }
   }, !pathname.includes('/login') && !pathname.includes('/reset') && !pathname.includes('/setup'));
@@ -607,7 +606,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const deskAllowed = canAccessAdminPath(staffRole, pathname);
 
   const contextValue = {
-    admin, loading, stats, orders, plans, addons, tickets, invoices, users, leads,
+    admin, loading, stats, statsError, orders, plans, addons, tickets, invoices, users, leads,
     ordersError, leadsError, addonsError, usersError,
     searchQuery, setSearchQuery, statusFilter, setStatusFilter, actionLoading, toast,
     refreshing, globalSearch, setGlobalSearch, showToast, fetchStats, fetchOrders,

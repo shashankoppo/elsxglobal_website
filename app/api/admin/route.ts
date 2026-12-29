@@ -54,6 +54,7 @@ import {
 import { isUuid } from '@/lib/onion/inventory';
 import {
   isPostgrestUnavailable,
+  getPgFallbackAllowedTables,
   pgFindOneByColumn,
   healPostgrestSchema,
   ensurePaymentSettingsTable,
@@ -187,12 +188,20 @@ async function resilientUpsertSetting(supabaseAdmin: any, table: string, setting
 async function resilientList(supabaseAdmin: any, table: string, orderCol = 'created_at', ascending = false, limit?: number) {
   let query = supabaseAdmin.from(table).select('*').order(orderCol, { ascending });
   if (limit) query = query.limit(limit);
-  const { data, error } = await query;
+  const { data, error, status } = await query;
   if (!error) return data || [];
-  if (isPostgrestUnavailable(error)) {
-    healPostgrestSchema().catch(() => {});
+  if (isPostgrestUnavailable(error) || isPostgrestUnavailable({ status })) {
+    if (/PGRST/.test(String(error.code || ''))) healPostgrestSchema().catch(() => {});
     const rows = await pgListTable(table, orderCol, ascending);
     return limit ? rows.slice(0, limit) : rows;
+  }
+  if (getPgFallbackAllowedTables().has(table)) {
+    try {
+      const rows = await pgListTable(table, orderCol, ascending);
+      return limit ? rows.slice(0, limit) : rows;
+    } catch (pgErr) {
+      if (!isMissingRelationError((pgErr as { cause?: unknown }).cause || pgErr)) throw error;
+    }
   }
   return data || [];
 }
@@ -345,117 +354,12 @@ export async function POST(request: Request) {
     }
 
     if (action === 'stats') {
-      let [ordersRes, adminUsersRes, plansRes, ticketsRes, invoicesRes, servicesRes, authUsersRes] = await Promise.all([
-        supabaseAdmin.from('hosting_orders').select('total, status, created_at, plan_name'),
-        supabaseAdmin.from('admin_users').select('id', { count: 'exact' }),
-        supabaseAdmin.from('hosting_plans').select('id', { count: 'exact' }).eq('is_active', true),
-        supabaseAdmin.from('support_tickets').select('id', { count: 'exact' }).eq('status', 'open'),
-        supabaseAdmin.from('hosting_invoices').select('id', { count: 'exact' }).in('status', ['pending', 'draft', 'unpaid', 'overdue']),
-        supabaseAdmin.from('hosting_services').select('id', { count: 'exact' }).in('status', ['active', 'provisioning']),
-        supabaseAdmin.auth.admin.listUsers()
-      ]);
-
-      let orders = ordersRes.data || [];
-      let activeServices = servicesRes.count || 0;
-      let openTickets = ticketsRes.count || 0;
-      let unpaidInvoices = invoicesRes.count || 0;
-      let activePlans = plansRes.count || 0;
-
-      if (ordersRes.error && isPostgrestUnavailable(ordersRes.error)) {
-        healPostgrestSchema().catch(() => {});
-        try {
-          const pgData = await withPgClient(async (client) => {
-            const [oR, pR, tR, iR, sR] = await Promise.all([
-              client.query('SELECT total, status, created_at, plan_name FROM public.hosting_orders'),
-              client.query('SELECT count(*)::int AS c FROM public.hosting_plans WHERE is_active = true'),
-              client.query("SELECT count(*)::int AS c FROM public.support_tickets WHERE status = 'open'"),
-              client.query("SELECT count(*)::int AS c FROM public.hosting_invoices WHERE status IN ('pending','draft','unpaid','overdue')"),
-              client.query("SELECT count(*)::int AS c FROM public.hosting_services WHERE status IN ('active', 'provisioning')"),
-            ]);
-            return {
-              orders: oR.rows || [],
-              activePlans: pR.rows?.[0]?.c || 0,
-              openTickets: tR.rows?.[0]?.c || 0,
-              unpaidInvoices: iR.rows?.[0]?.c || 0,
-              activeServices: sR.rows?.[0]?.c || 0,
-            };
-          });
-          orders = pgData.orders;
-          activePlans = pgData.activePlans;
-          openTickets = pgData.openTickets;
-          unpaidInvoices = pgData.unpaidInvoices;
-          activeServices = pgData.activeServices;
-        } catch {}
-      }
-
-      const totalRevenue = orders.filter(o => o.status !== 'cancelled' && o.status !== 'refunded').reduce((acc, curr) => acc + (Number(curr.total) || 0), 0);
-      const pendingOrders = orders.filter(o => o.status === 'pending_payment' || o.status === 'provisioning').length;
-
-      const now = new Date();
-      const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-
-      const validOrdersThisWeek = orders.filter(o => o.status !== 'cancelled' && o.status !== 'refunded' && new Date(o.created_at) >= sevenDaysAgo);
-      const validOrdersLastWeek = orders.filter(o => o.status !== 'cancelled' && o.status !== 'refunded' && new Date(o.created_at) >= fourteenDaysAgo && new Date(o.created_at) < sevenDaysAgo);
-
-      const revenueThisWeek = validOrdersThisWeek.reduce((acc, curr) => acc + (Number(curr.total) || 0), 0);
-      const revenueLastWeek = validOrdersLastWeek.reduce((acc, curr) => acc + (Number(curr.total) || 0), 0);
-      
-      let revenueTrend = 0;
-      if (revenueLastWeek > 0) {
-        revenueTrend = Number((((revenueThisWeek - revenueLastWeek) / revenueLastWeek) * 100).toFixed(1));
-      } else if (revenueThisWeek > 0) {
-        revenueTrend = 100;
-      }
-
-      const ordersThisWeek = orders.filter(o => new Date(o.created_at) >= sevenDaysAgo).length;
-      const ordersLastWeek = orders.filter(o => new Date(o.created_at) >= fourteenDaysAgo && new Date(o.created_at) < sevenDaysAgo).length;
-
-      let ordersTrend = 0;
-      if (ordersLastWeek > 0) {
-        ordersTrend = Number((((ordersThisWeek - ordersLastWeek) / ordersLastWeek) * 100).toFixed(1));
-      } else if (ordersThisWeek > 0) {
-        ordersTrend = 100;
-      }
-
-      const usersList = authUsersRes.data?.users || [];
-      const newUsersThisWeek = usersList.filter(u => new Date(u.created_at) >= sevenDaysAgo).length;
-      let totalUsers = usersList.length;
+      const { loadAdminStats } = await import('@/lib/admin/overviewData');
       try {
-        totalUsers = await withPgClient(async (client) => {
-          const res = await client.query('SELECT count(*)::int AS c FROM auth.users');
-          return Number(res.rows?.[0]?.c || 0);
-        });
+        return NextResponse.json(await loadAdminStats());
       } catch {
-        totalUsers = usersList.length;
+        return NextResponse.json({ error: 'Overview stats could not be loaded' }, { status: 503 });
       }
-
-      const revenueByTier: Record<string, number> = {};
-      orders.filter(o => o.status !== 'cancelled' && o.status !== 'refunded').forEach(o => {
-        if (o.plan_name) {
-          revenueByTier[o.plan_name] = (revenueByTier[o.plan_name] || 0) + (Number(o.total) || 0);
-        }
-      });
-
-      return NextResponse.json({
-        totalRevenue,
-        totalOrders: orders.length,
-        activeServices,
-        pendingOrders,
-        openTickets,
-        unpaidInvoices,
-        activePlans,
-        totalTransactions: orders.length,
-        revenueThisWeek,
-        revenueLastWeek,
-        revenueTrend,
-        ordersThisWeek,
-        ordersLastWeek,
-        ordersTrend,
-        newUsersThisWeek,
-        totalUsers,
-        revenueByTier,
-      });
     }
 
     // Orders & Tickets & Invoices
@@ -507,19 +411,18 @@ export async function POST(request: Request) {
     if (action === 'order-detail') {
       const { orderId } = payload;
       const { SERVICES_STAFF_SELECT, staffSafeServiceRows } = await import('@/lib/admin/servicesDesk');
-      const { data: order, error } = await supabaseAdmin.from('hosting_orders').select('*').eq('id', orderId).single();
+      const [{ data: order, error }, { data: services }, { data: invoices }, { data: attempts }] = await Promise.all([
+        supabaseAdmin.from('hosting_orders').select('*').eq('id', orderId).single(),
+        supabaseAdmin.from('hosting_services').select(SERVICES_STAFF_SELECT).eq('order_id', orderId),
+        supabaseAdmin.from('hosting_invoices').select('*').eq('order_id', orderId),
+        supabaseAdmin
+          .from('transactions')
+          .select('id, gateway, status, amount, metadata, created_at')
+          .eq('order_id', orderId)
+          .order('created_at', { ascending: false })
+          .limit(20),
+      ]);
       if (error) throw error;
-      const { data: services } = await supabaseAdmin
-        .from('hosting_services')
-        .select(SERVICES_STAFF_SELECT)
-        .eq('order_id', orderId);
-      const { data: invoices } = await supabaseAdmin.from('hosting_invoices').select('*').eq('order_id', orderId);
-      const { data: attempts } = await supabaseAdmin
-        .from('transactions')
-        .select('id, gateway, status, amount, metadata, created_at')
-        .eq('order_id', orderId)
-        .order('created_at', { ascending: false })
-        .limit(20);
       return NextResponse.json({
         order,
         services: staffSafeServiceRows(services),
@@ -2244,22 +2147,25 @@ export async function POST(request: Request) {
     }
 
     if (action === 'list-admin-notifications') {
-      const { syncAdminNotifications, collectAdminNotificationDrafts } = await import('@/lib/admin/notifications');
-      await syncAdminNotifications(supabaseAdmin, user.id);
-      try {
-        const drafts = await collectAdminNotificationDrafts(supabaseAdmin);
+      const { syncAdminNotificationsThrottled } = await import('@/lib/admin/notifications');
+      await syncAdminNotificationsThrottled(supabaseAdmin, user.id, async (drafts) => {
+        const ticketIds = drafts
+          .filter((row) => row.type === 'sla_breach')
+          .slice(0, 10)
+          .map((row) => String(row.event_key || '').replace(/^ops\.sla\./, ''));
+        if (!ticketIds.length) return;
         const { publishBusEvent } = await import('@/lib/bus/eventBus');
-        for (const draft of drafts.filter((row) => row.type === 'sla_breach').slice(0, 10)) {
-          const ticketId = String(draft.event_key || '').replace(/^ops\.sla\./, '');
-          const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
-          const { data: recent } = await supabaseAdmin
-            .from('platform_bus_events')
-            .select('id')
-            .eq('event_type', 'ops.sla_breach')
-            .eq('record_id', ticketId)
-            .gte('created_at', since)
-            .limit(1);
-          if (recent && recent.length) continue;
+        const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
+        const { data: recent, error: recentErr } = await supabaseAdmin
+          .from('platform_bus_events')
+          .select('record_id')
+          .eq('event_type', 'ops.sla_breach')
+          .in('record_id', ticketIds)
+          .gte('created_at', since);
+        if (recentErr) return;
+        const seen = new Set((recent || []).map((row: { record_id?: string }) => String(row.record_id)));
+        for (const ticketId of ticketIds) {
+          if (seen.has(ticketId)) continue;
           await publishBusEvent(supabaseAdmin, {
             channel: 'ops.ticket',
             eventType: 'ops.sla_breach',
@@ -2268,9 +2174,7 @@ export async function POST(request: Request) {
             payload: { ticketId, ticket_id: ticketId },
           });
         }
-      } catch {
-        /* automation runs when rules tables exist */
-      }
+      });
       const { data, error } = await supabaseAdmin
         .from('admin_notifications')
         .select('id, category, type, title, message, severity, href, read, dismissed, created_at')
@@ -7350,58 +7254,12 @@ export async function POST(request: Request) {
     }
 
     if (action === 'ops-queue') {
-      const [
-        ordersRes,
-        ticketsRes,
-        invoicesRes,
-        servicesRes,
-        leadsRes,
-        appsRes,
-        opsRes,
-        txRes,
-        ptRes,
-      ] = await Promise.all([
-        supabaseAdmin
-          .from('hosting_orders')
-          .select('id, plan_name, domain, status, total, created_at')
-          .in('status', ['pending', 'pending_payment', 'pending_verification', 'processing', 'provisioning', 'paid'])
-          .order('created_at', { ascending: false })
-          .limit(12),
-        supabaseAdmin
-          .from('support_tickets')
-          .select('id, subject, status, priority, created_at')
-          .in('status', ['open', 'in_progress', 'pending'])
-          .order('created_at', { ascending: false })
-          .limit(12),
-        supabaseAdmin
-          .from('hosting_invoices')
-          .select('id, invoice_number, status, amount, created_at')
-          .in('status', ['unpaid', 'draft', 'overdue'])
-          .order('created_at', { ascending: false })
-          .limit(12),
-        supabaseAdmin
-          .from('hosting_services')
-          .select('id, plan_name, hostname, status, created_at')
-          .in('status', ['provisioning', 'pending_provisioning', 'awaiting_credentials', 'awaiting_setup', 'awaiting_ip'])
-          .order('created_at', { ascending: false })
-          .limit(12),
-        supabaseAdmin.from('leads').select('id, full_name, work_email, status, created_at').or('status.eq.new,status.is.null').order('created_at', { ascending: false }).limit(8),
-        supabaseAdmin.from('partner_applications').select('id, company_name, program, status, created_at').in('status', ['pending', 'review', 'approved']).order('created_at', { ascending: false }).limit(8),
-        supabaseAdmin.from('partner_ops_items').select('id, title, program, status, created_at').neq('status', 'closed').order('created_at', { ascending: false }).limit(8),
-        supabaseAdmin.from('transactions').select('id, order_id, amount, status, created_at').in('status', ['pending', 'initiated']).order('created_at', { ascending: false }).limit(8),
-        supabaseAdmin.from('payment_transactions').select('id, order_id, amount, status, created_at').in('status', ['pending', 'initiated']).order('created_at', { ascending: false }).limit(8),
-      ]);
-
-      return NextResponse.json({
-        orders: ordersRes.data || [],
-        tickets: ticketsRes.data || [],
-        invoices: invoicesRes.data || [],
-        services: servicesRes.data || [],
-        leads: leadsRes.error ? [] : leadsRes.data || [],
-        partnerApplications: appsRes.error ? [] : appsRes.data || [],
-        partnerOps: opsRes.error ? [] : opsRes.data || [],
-        payments: [...(txRes.data || []), ...(ptRes.data || [])].slice(0, 12),
-      });
+      const { loadOpsQueue } = await import('@/lib/admin/overviewData');
+      try {
+        return NextResponse.json(await loadOpsQueue());
+      } catch {
+        return NextResponse.json({ error: 'Work queue could not be loaded' }, { status: 503 });
+      }
     }
 
     if (action === 'update-lead') {
@@ -8439,54 +8297,15 @@ export async function POST(request: Request) {
 
     // Live platform telemetry & config diagnostics
     if (action === 'system-diagnostics') {
-      const [plansRes, ordersRes, servicesRes, nodesRes, couponsRes, settingsRes] = await Promise.all([
-        supabaseAdmin.from('hosting_plans').select('id', { count: 'exact', head: true }),
-        supabaseAdmin.from('hosting_orders').select('id', { count: 'exact', head: true }),
-        supabaseAdmin.from('hosting_services').select('id', { count: 'exact', head: true }),
-        supabaseAdmin.from('infrastructure_nodes').select('id, status'),
-        supabaseAdmin.from('hosting_coupons').select('id', { count: 'exact', head: true }),
-        supabaseAdmin.from('provisioning_settings').select('*').eq('id', 1).maybeSingle(),
-      ]);
-
-      let counts = {
-        plans: plansRes.count || 0,
-        orders: ordersRes.count || 0,
-        services: servicesRes.count || 0,
-        nodesTotal: (nodesRes.data || []).length,
-        nodesOnline: (nodesRes.data || []).filter((n: any) => n.status === 'online').length,
-        coupons: couponsRes.count || 0,
-      };
-      let cfg = settingsRes.data || {};
-
-      if ((plansRes.error && isPostgrestUnavailable(plansRes.error)) || (settingsRes.error && isPostgrestUnavailable(settingsRes.error))) {
-        healPostgrestSchema().catch(() => {});
-        try {
-          const pgDiag = await withPgClient(async (client) => {
-            const [pR, oR, sR, nR, cR, cfgR] = await Promise.all([
-              client.query('SELECT count(*)::int AS c FROM public.hosting_plans'),
-              client.query('SELECT count(*)::int AS c FROM public.hosting_orders'),
-              client.query('SELECT count(*)::int AS c FROM public.hosting_services'),
-              client.query('SELECT id, status FROM public.infrastructure_nodes'),
-              client.query('SELECT count(*)::int AS c FROM public.hosting_coupons'),
-              client.query('SELECT * FROM public.provisioning_settings WHERE id = 1 LIMIT 1'),
-            ]);
-            const nRows = nR.rows || [];
-            return {
-              counts: {
-                plans: pR.rows?.[0]?.c || 0,
-                orders: oR.rows?.[0]?.c || 0,
-                services: sR.rows?.[0]?.c || 0,
-                nodesTotal: nRows.length,
-                nodesOnline: nRows.filter((n: any) => n.status === 'online').length,
-                coupons: cR.rows?.[0]?.c || 0,
-              },
-              cfg: cfgR.rows?.[0] || {},
-            };
-          });
-          counts = pgDiag.counts;
-          cfg = pgDiag.cfg;
-        } catch {}
+      const { loadDiagnostics } = await import('@/lib/admin/overviewData');
+      let diag: Awaited<ReturnType<typeof loadDiagnostics>>;
+      try {
+        diag = await loadDiagnostics();
+      } catch {
+        return NextResponse.json({ error: 'Diagnostics could not be loaded' }, { status: 503 });
       }
+      const { counts } = diag;
+      const cfg = diag.cfg as Record<string, any>; /* provisioning_settings row */
 
       const { resolveMailTransportReady } = await import('@/lib/mail/transport');
       const smtpReady = await resolveMailTransportReady();

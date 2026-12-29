@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { cachedPublicJson } from '@/lib/http/publicCache';
 
 type Overall = 'operational' | 'degraded' | 'outage' | 'unknown';
 
@@ -24,11 +25,7 @@ export function LiveStatusChip({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/status', { cache: 'no-store' })
-      .then(async (res) => {
-        if (!res.ok) throw new Error('status_http');
-        return res.json();
-      })
+    cachedPublicJson<{ overall?: string }>('/api/status')
       .then((json) => {
         if (!active) return;
         const value = String(json?.overall || 'unknown');

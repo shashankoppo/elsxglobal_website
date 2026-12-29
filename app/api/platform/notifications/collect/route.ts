@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
  * Auth: x-admin-secret (cron) or staff session.
  */
 
-import { createClient } from '@supabase/supabase-js'
+import { createClient } from '@/lib/supabase/resilientClient'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import crypto from 'crypto'

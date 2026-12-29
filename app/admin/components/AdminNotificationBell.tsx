@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
 import { adminFetch } from './admin-fetch';
@@ -26,8 +26,15 @@ export function AdminNotificationBell({
   const [unread, setUnread] = useState(0);
   const [error, setError] = useState('');
 
+  const criticalRef = useRef(onCritical);
+  criticalRef.current = onCritical;
+
   const load = useCallback(async () => {
-    const res = await adminFetch('list-admin-notifications');
+    const res = await adminFetch('list-admin-notifications').catch(() => null);
+    if (!res) {
+      setError('Notifications could not be loaded');
+      return;
+    }
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       setError((json as { error?: string }).error || 'Notifications could not be loaded');
@@ -38,18 +45,20 @@ export function AdminNotificationBell({
     setRows(next);
     setUnread(Number((json as { unreadCount?: number }).unreadCount || 0));
     const critical = next.find((row) => !row.read && row.severity === 'critical');
-    if (critical && onCritical) {
+    if (critical && criticalRef.current) {
       const seenKey = `admin-note-${critical.id}`;
       if (typeof window !== 'undefined' && !sessionStorage.getItem(seenKey)) {
         sessionStorage.setItem(seenKey, '1');
-        onCritical(critical.title);
+        criticalRef.current(critical.title);
       }
     }
-  }, [onCritical]);
+  }, []);
 
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => void load(), 60_000);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 60_000);
     return () => window.clearInterval(timer);
   }, [load]);
 

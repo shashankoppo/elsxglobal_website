@@ -18,7 +18,8 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Unknown service path.' }, { status: 404 })
   }
 
-  const status = await collectPublicStatus()
+  const { getOpenApiSpec } = await import('@/lib/openapi/spec')
+  const status = await collectPublicStatus({ openapiOk: Boolean(getOpenApiSpec()?.openapi) })
   const fulfillment = status.components.find((item) => item.id === 'fulfillment')
 
   return NextResponse.json(
@@ -34,6 +35,6 @@ export async function GET(req: Request) {
         note: 'This probe covers the website control plane. It is not a customer-service uptime percentage.',
       },
     },
-    { headers: { 'Cache-Control': 'no-store' } }
+    { headers: { 'Cache-Control': 'public, max-age=15, stale-while-revalidate=60' } }
   )
 }

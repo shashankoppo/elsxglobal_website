@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
  * Writes usage_records via orchestration usageMeter — never invents fleet telemetry.
  */
 
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { ok, err } from '@/lib/core/api-response';

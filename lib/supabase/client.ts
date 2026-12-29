@@ -1,5 +1,6 @@
 import { createBrowserClient } from '@supabase/ssr';
 import { getAuthCookieOptions } from '@/lib/supabase/auth-cookie';
+import { resilientFetch } from '@/lib/http/resilientFetch';
 
 export function createClient() {
   let url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -30,6 +31,7 @@ export function createClient() {
 
   return createBrowserClient(url, key, {
     cookieOptions: getAuthCookieOptions(hostname),
+    global: { fetch: resilientFetch },
     auth: {
       experimental: { passkey: true },
     },

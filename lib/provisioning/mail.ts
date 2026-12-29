@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 import { CyberPanelAdapter } from '@/lib/provisioning/cyberpanel';
 import { HestiaCPAdapter } from '@/lib/provisioning/hestiacp';
 

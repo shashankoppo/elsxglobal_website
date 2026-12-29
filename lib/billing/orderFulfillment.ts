@@ -52,7 +52,7 @@
  * - SUPABASE_SERVICE_ROLE_KEY or SERVICE_ROLE_KEY (required — bypasses RLS)
  * - DATABASE_URL (fallback direct PG connection)
  */
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';
 import { CORE_HOSTING_PLANS } from '@/lib/data/all-plans';
 import {

@@ -46,8 +46,8 @@ interface DiagnosticsPayload {
   backendsConfigured: Record<string, boolean>;
 }
 
-export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusColors, role = 'master' }: {
-  stats: Stats | null; orders: Record<string, unknown>[]; tickets: Record<string, unknown>[];
+export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh, onTab, statusColors, role = 'master' }: {
+  stats: Stats | null; statsError?: string; orders: Record<string, unknown>[]; tickets: Record<string, unknown>[];
   onRefresh: () => void; onTab: (t: string) => void; statusColors: Record<string, string>;
   role?: AdminRole;
 }) {
@@ -75,10 +75,8 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
         setDiagnosticsError('');
         return;
       }
-      setDiagnostics(null);
       setDiagnosticsError((json as { error?: string }).error || 'Diagnostics could not be loaded');
     } catch {
-      setDiagnostics(null);
       setDiagnosticsError('Diagnostics could not be loaded');
     }
   }, []);
@@ -92,10 +90,8 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
         setQueueError('');
         return;
       }
-      setQueue(null);
       setQueueError((json as { error?: string }).error || 'Work queue could not be loaded');
     } catch {
-      setQueue(null);
       setQueueError('Work queue could not be loaded');
     }
   }, []);
@@ -135,15 +131,15 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
       icon: CreditCard,
       color: '#f59e0b',
       bg: 'rgba(245,158,11,0.1)',
-      trend: stats?.pendingOrders ? 'Needs attention' : 'All clear',
+      trend: !stats ? '—' : stats.pendingOrders ? 'Needs attention' : 'All clear',
     },
   ];
 
   const secondaryCards = [
-    { label: 'Open Tickets', value: stats?.openTickets ?? '0', icon: LifeBuoy, color: '#0ea5e9', bg: 'rgba(14,165,233,0.1)' },
-    { label: 'Unpaid Invoices', value: stats?.unpaidInvoices ?? '0', icon: Receipt, color: '#ef4444', bg: 'rgba(239,68,68,0.1)' },
-    { label: 'Active Plans', value: stats?.activePlans ?? '0', icon: Package, color: '#10b981', bg: 'rgba(16,185,129,0.1)' },
-    { label: 'Transactions', value: stats?.totalTransactions ?? '0', icon: Wallet, color: '#8b5cf6', bg: 'rgba(139,92,246,0.1)' },
+    { label: 'Open Tickets', value: stats?.openTickets ?? '—', icon: LifeBuoy, color: '#0ea5e9', bg: 'rgba(14,165,233,0.1)' },
+    { label: 'Unpaid Invoices', value: stats?.unpaidInvoices ?? '—', icon: Receipt, color: '#ef4444', bg: 'rgba(239,68,68,0.1)' },
+    { label: 'Active Plans', value: stats?.activePlans ?? '—', icon: Package, color: '#10b981', bg: 'rgba(16,185,129,0.1)' },
+    { label: 'Transactions', value: stats?.totalTransactions ?? '—', icon: Wallet, color: '#8b5cf6', bg: 'rgba(139,92,246,0.1)' },
   ];
 
   // Build a simple 7-day activity chart from orders
@@ -195,9 +191,15 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Today’s work queue</h2>
+        {statsError ? (
+          <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
+            <span>{statsError}.{stats ? ' Showing the last loaded figures.' : ''}</span>
+            <button type="button" className="underline" onClick={handleRefreshAll}>Retry</button>
+          </div>
+        ) : null}
         {queueError ? (
           <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
-            <span>{queueError}. Empty cards would hide a failed load.</span>
+            <span>{queueError}.{queue ? ' Showing the last loaded queue.' : ' Empty cards would hide a failed load.'}</span>
             <button type="button" className="underline" onClick={() => void loadQueue()}>Retry</button>
           </div>
         ) : null}
@@ -218,10 +220,12 @@ export function OverviewTab({ stats, orders, tickets, onRefresh, onTab, statusCo
             <article key={card.title} className="rounded-lg border border-border p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[12px] font-semibold">{card.title}</h3>
-                <Link href={card.href} className="text-[11px] text-primary hover:underline">{card.rows.length}</Link>
+                <Link href={card.href} className="text-[11px] text-primary hover:underline">{queue ? card.rows.length : '—'}</Link>
               </div>
-              {queueError ? (
+              {!queue && queueError ? (
                 <p className="text-[11px] text-red-400">Unavailable</p>
+              ) : !queue ? (
+                <p className="text-[11px] text-muted-foreground">Loading…</p>
               ) : card.rows.length === 0 ? (
                 <p className="text-[11px] text-muted-foreground">Clear</p>
               ) : (

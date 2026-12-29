@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic';
 
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { ok, err } from '@/lib/core/api-response';
 import { ProvisioningEngine } from '@/lib/provisioning/ProvisioningEngine';

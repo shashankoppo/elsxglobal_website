@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 import crypto from 'crypto';
 import { ProvisioningAdapter } from './index';
 import { PterodactylAdapter } from './pterodactyl';

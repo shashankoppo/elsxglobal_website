@@ -4,7 +4,8 @@
  * Never force-enable Razorpay when admin explicitly disabled a configured row.
  */
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
+import { type SupabaseClient } from '@supabase/supabase-js';
 import { pgGetSingleRow } from '@/lib/db/pgFallback';
 
 export type RazorpayMode = 'sandbox' | 'live';

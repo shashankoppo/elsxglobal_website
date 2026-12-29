@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/resilientClient';
 import { checkoutSchema } from '@/lib/billing/checkoutSchema';
 import { normalizeDomainName } from '@/lib/domains/namesilo';
 import {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { cachedPublicJson } from '@/lib/http/publicCache';
 
 type Badge = {
   id: string;
@@ -16,8 +17,7 @@ export function PublicTrustBadges({ className = '' }: { className?: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/site/public/')
-      .then((res) => (res.ok ? res.json() : null))
+    cachedPublicJson<{ trust_badges?: Badge[]; tagline?: string; org_name?: string }>('/api/site/public/', 60_000)
       .then((data) => {
         if (cancelled || !data) return;
         setBadges(Array.isArray(data.trust_badges) ? data.trust_badges : []);

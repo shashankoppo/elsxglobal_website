@@ -142,10 +142,13 @@ export function isPostgrestUnavailable(errOrRes: any): boolean {
   if (!errOrRes) return false;
   const code = String(errOrRes.code || errOrRes?.error?.code || '');
   const msg = String(errOrRes.message || errOrRes?.error?.message || errOrRes || '');
+  const status = Number(errOrRes.status || 0);
   return (
     code.startsWith('PGRST00') ||
     code === 'PGRST205' ||
-    /schema cache|Could not find the table|PGRST00|PGRST205|503 Service Unavailable|HTTP 503|fetch failed|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|ETIMEDOUT|TypeError:\s*fetch/i.test(
+    code.startsWith('GATEWAY_') ||
+    status === 429 || status === 502 || status === 503 || status === 504 ||
+    /schema cache|Could not find the table|PGRST00|PGRST205|Service Unavailable|HTTP (429|50[234])|Too Many Requests|Bad Gateway|Gateway Time-?out|fetch failed|ECONNREFUSED|ECONNRESET|EAI_AGAIN|ENOTFOUND|ETIMEDOUT|socket hang up|TypeError:\s*fetch/i.test(
       msg
     )
   );
@@ -171,7 +174,7 @@ export function publicDbErrorMessage(err: unknown): string {
   }
 
   if (
-    /getaddrinfo|EAI_AGAIN|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ECONNRESET|fetch failed|Direct PostgreSQL|supabase-db|api-gw|:5432|password authentication|schema cache|Could not find the table|PGRST00|PGRST205|503 Service Unavailable/i.test(
+    /getaddrinfo|EAI_AGAIN|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ECONNRESET|fetch failed|Direct PostgreSQL|supabase-db|api-gw|:5432|password authentication|schema cache|Could not find the table|PGRST00|PGRST205|Service Unavailable|Too Many Requests|Bad Gateway|Gateway Time-?out|HTTP (429|50[234])/i.test(
       msg
     )
   ) {
@@ -186,49 +189,102 @@ export function publicDbErrorMessage(err: unknown): string {
   return 'Internal Server Error';
 }
 
-export async function withPgClient<T>(fn: (client: any) => Promise<T>): Promise<T> {
+const POOL_MAX = 12;
+type PgState = { key: string; pool: any; url: string };
+const pgGlobal = globalThis as unknown as { __elsxPg?: Promise<PgState> };
+
+function pgConfig(connectionString: string) {
+  return {
+    connectionString,
+    connectionTimeoutMillis: 4000,
+    ssl: /sslmode=require|supabase\.co|aws\./.test(connectionString) ? { rejectUnauthorized: false } : undefined,
+  };
+}
+
+function unavailable(cause: unknown): Error {
+  // Never leak internal hostnames / DNS codes to callers that may surface them in UI.
+  const safe = new Error('Direct PostgreSQL connection unavailable');
+  (safe as any).cause = cause;
+  return safe;
+}
+
+async function openPool(urls: string[], key: string): Promise<PgState> {
   // @ts-ignore
   const pg: any = await import('pg');
-  const Client = pg.default?.Client || pg.Client;
-  const urls = getCandidateDatabaseUrls();
-  let lastError: any = null;
-  const maxAttemptsPerUrl = 3;
-
-  for (const connectionString of urls) {
-    for (let attempt = 1; attempt <= maxAttemptsPerUrl; attempt++) {
-      const client = new Client({
-        connectionString,
-        connectionTimeoutMillis: 4000,
-        ssl:
-          connectionString.includes('sslmode=require') ||
-          connectionString.includes('supabase.co') ||
-          connectionString.includes('aws.')
-            ? { rejectUnauthorized: false }
-            : undefined,
-      });
+  const Pool = pg.default?.Pool || pg.Pool;
+  let lastError: unknown = null;
+  for (const url of urls) {
+    const pool = new Pool({ ...pgConfig(url), max: POOL_MAX, idleTimeoutMillis: 30_000, keepAlive: true, allowExitOnIdle: true });
+    pool.on('error', () => undefined);
+    for (let attempt = 1; attempt <= 3; attempt++) {
       try {
-        await client.connect();
-        try {
-          return await fn(client);
-        } finally {
-          await client.end().catch(() => {});
-        }
-      } catch (err: any) {
+        await pool.query('SELECT 1');
+        return { key, pool, url };
+      } catch (err) {
         lastError = err;
-        await client.end().catch(() => {});
-        if (!isTransientDbConnectError(err) || attempt === maxAttemptsPerUrl) {
-          break;
-        }
+        if (!isTransientDbConnectError(err) || attempt === 3) break;
         // Docker embedded DNS often returns EAI_AGAIN under brief load — backoff + retry.
         await sleep(100 * attempt);
       }
     }
+    await pool.end().catch(() => undefined);
   }
+  throw unavailable(lastError);
+}
 
-  // Never leak internal hostnames / DNS codes to callers that may surface them in UI.
-  const safe = new Error('Direct PostgreSQL connection unavailable');
-  (safe as any).cause = lastError;
-  throw safe;
+function getPool(): Promise<PgState> {
+  const urls = getCandidateDatabaseUrls();
+  const key = urls.join('|');
+  const current = pgGlobal.__elsxPg;
+  if (current) {
+    return current.then((state) => {
+      if (state.key === key) return state;
+      state.pool.end().catch(() => undefined);
+      pgGlobal.__elsxPg = undefined;
+      return getPool();
+    });
+  }
+  const next = openPool(urls, key);
+  pgGlobal.__elsxPg = next;
+  next.catch(() => {
+    if (pgGlobal.__elsxPg === next) pgGlobal.__elsxPg = undefined;
+  });
+  return next;
+}
+
+async function acquire(state: PgState): Promise<{ client: any; release: (broken: boolean) => void }> {
+  const { pool } = state;
+  // Nested callers can hold every pooled connection; overflow instead of deadlocking.
+  if (pool.totalCount >= POOL_MAX && pool.idleCount === 0) {
+    // @ts-ignore
+    const pg: any = await import('pg');
+    const Client = pg.default?.Client || pg.Client;
+    const client = new Client(pgConfig(state.url));
+    client.on('error', () => undefined);
+    await client.connect();
+    return { client, release: () => void client.end().catch(() => undefined) };
+  }
+  const client = await pool.connect();
+  return { client, release: (broken) => client.release(broken || undefined) };
+}
+
+export async function withPgClient<T>(fn: (client: any) => Promise<T>): Promise<T> {
+  const state = await getPool();
+  let handle: Awaited<ReturnType<typeof acquire>>;
+  try {
+    handle = await acquire(state);
+  } catch (err) {
+    throw unavailable(err);
+  }
+  let broken = false;
+  try {
+    return await fn(handle.client);
+  } catch (err) {
+    broken = true;
+    throw unavailable(err);
+  } finally {
+    handle.release(broken);
+  }
 }
 
 let lastRepairAttempt = 0;
@@ -239,7 +295,7 @@ let lastRepairAttempt = 0;
  */
 export async function healPostgrestSchema(): Promise<{ ok: boolean; detail?: string }> {
   const now = Date.now();
-  if (now - lastRepairAttempt < 10_000) {
+  if (now - lastRepairAttempt < 60_000) {
     return { ok: true, detail: 'debounced' };
   }
   lastRepairAttempt = now;
@@ -257,11 +313,11 @@ export async function healPostgrestSchema(): Promise<{ ok: boolean; detail?: str
 
         GRANT USAGE ON SCHEMA public, graphql_public, extensions TO authenticator, anon, authenticated, service_role;
         GRANT USAGE ON SCHEMA storage TO authenticator, postgres, service_role;
-        GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticator, anon, authenticated, service_role;
-        GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO authenticator, anon, authenticated, service_role;
-        GRANT ALL ON ALL ROUTINES IN SCHEMA public TO authenticator, anon, authenticated, service_role;
-        GRANT ALL ON ALL TABLES IN SCHEMA graphql_public TO authenticator, anon, authenticated, service_role;
-        GRANT ALL ON ALL ROUTINES IN SCHEMA graphql_public TO authenticator, anon, authenticated, service_role;
+        -- Runtime repair only refreshes PostgREST. Table and routine grants are
+        -- owned by scripts/migrate.mjs, which keeps service-only objects private.
+        GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+        GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+        GRANT ALL ON ALL ROUTINES IN SCHEMA public TO service_role;
 
         NOTIFY pgrst, 'reload config';
         NOTIFY pgrst, 'reload schema';

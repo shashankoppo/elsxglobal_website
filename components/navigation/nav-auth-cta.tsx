@@ -7,6 +7,21 @@ import { cn } from '@/lib/utils';
 
 type NavUser = { email: string | null };
 
+let navUser: { at: number; promise: Promise<string | null> } | null = null;
+
+function loadNavUser(): Promise<string | null> {
+  if (!navUser || Date.now() - navUser.at > 15_000) {
+    navUser = {
+      at: Date.now(),
+      promise: createClient()
+        .auth.getUser()
+        .then(({ data }) => data.user?.email ?? null)
+        .catch(() => null),
+    };
+  }
+  return navUser.promise;
+}
+
 /**
  * Auth-aware Sign in / Portal CTA for marketing + VaultHost navbars.
  * Uses getUser() (verified) + onAuthStateChange so logged-in sessions stop showing Sign in.
@@ -35,11 +50,10 @@ export function NavAuthCta({
       setReady(true);
     };
 
-    void supabase.auth.getUser().then(({ data }) => {
-      apply(data.user?.email ?? null);
-    });
+    void loadNavUser().then(apply);
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') navUser = null;
       apply(session?.user?.email ?? null);
     });
 

@@ -19,6 +19,8 @@ import {
   customerMayReceiveCredentials,
   customerOwnsService,
 } from '@/lib/portal/customerServices';
+import { CUSTOMER_SERVICE_DETAIL_SELECT_FALLBACK } from '@/lib/portal/customerServiceSelect';
+import { selectCustomerServiceById } from '@/lib/portal/selectCustomerService';
 import { resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 import { domainLifecycle, domainLifecycleLabel } from '@/lib/domains/lifecycle';
 
@@ -31,24 +33,26 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   const id = String(params.id || '').trim();
   if (!isUuid(id)) return err('NOT_FOUND', 'Service not found', { status: 404 });
 
-  const { data: service, error: serviceError } = await auth.supabase
-    .from('hosting_services')
-    .select(CUSTOMER_SERVICE_DETAIL_SELECT)
-    .eq('id', id)
-    .maybeSingle();
+  const { data: service, error: serviceError } = await selectCustomerServiceById(
+    auth.supabase,
+    id,
+    CUSTOMER_SERVICE_DETAIL_SELECT,
+    CUSTOMER_SERVICE_DETAIL_SELECT_FALLBACK,
+  );
 
   if (serviceError) {
     return err('SERVICE_LOAD_FAILED', 'This service could not be loaded.', { status: 500 });
   }
 
   if (service) {
-    const access = customerOwnsService(service as ServiceRow, auth.userId)
+    const row = service as ServiceRow;
+    const access = customerOwnsService(row, auth.userId)
       ? { allowed: true, mayRead: true, mayCredentials: true }
-      : await resolveCustomerServiceAccess(auth.supabase, service as Record<string, unknown>, auth.userId);
+      : await resolveCustomerServiceAccess(auth.supabase, row, auth.userId);
     if (!access.allowed || !access.mayRead) {
       return err('NOT_FOUND', 'Service not found', { status: 404 });
     }
-    return ok(await assembleServiceDetail(auth.supabase, service as ServiceRow, auth.userId, access));
+    return ok(await assembleServiceDetail(auth.supabase, row, auth.userId, access));
   }
 
   const { data: order, error: orderError } = await auth.supabase
@@ -208,9 +212,11 @@ async function assembleServiceDetail(
       };
     })(),
     console: {
-      url: launch.url,
-      mode: launch.mode,
-      reason: launch.reason || null,
+      url: showSecrets ? launch.url : null,
+      mode: showSecrets ? launch.mode : 'none',
+      reason: showSecrets
+        ? launch.reason || null
+        : credentialStateLabel(credentials),
       bound: capabilities.consoleBound,
     },
     capabilities,

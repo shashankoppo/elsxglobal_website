@@ -130,6 +130,9 @@ export async function GET(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to read WAF policies.', { status: 401 });
+    const { blockIfUnentitledApp } = await import('@/lib/portal/loadEntitlements');
+    const unpaid = await blockIfUnentitledApp(supabase, user, 'waf');
+    if (unpaid) return unpaid;
 
     const { searchParams } = new URL(req.url);
     const policyKey = searchParams.get('id') || searchParams.get('policyId');

@@ -6,6 +6,7 @@ import {
   assembleCustomerServiceConsole,
   customerOwnsService,
 } from '@/lib/portal/customerServices';
+import { selectCustomerServiceById } from '@/lib/portal/selectCustomerService';
 import { resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 
 export const dynamic = 'force-dynamic';
@@ -18,11 +19,12 @@ export async function GET(request: Request) {
   if (!serviceId) return err('VALIDATION_ERROR', 'serviceId required', { status: 400 });
   if (!isUuid(serviceId)) return err('NOT_FOUND', 'Service not found', { status: 404 });
 
-  const { data: service, error } = await auth.supabase
-    .from('hosting_services')
-    .select(CUSTOMER_SERVICE_CONSOLE_SELECT)
-    .eq('id', serviceId)
-    .maybeSingle();
+  const { data: service, error } = await selectCustomerServiceById(
+    auth.supabase,
+    serviceId,
+    CUSTOMER_SERVICE_CONSOLE_SELECT,
+    CUSTOMER_SERVICE_CONSOLE_SELECT,
+  );
 
   if (error) return err('SERVICE_LOAD_FAILED', 'Unable to load service', { status: 500 });
   if (!service) return err('NOT_FOUND', 'Service not found', { status: 404 });

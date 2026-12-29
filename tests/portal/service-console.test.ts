@@ -187,5 +187,8 @@ describe('GET /api/portal/service-console', () => {
     const ui = fs.readFileSync(path.join(ROOT, 'app/(portal)/portal/service/[id]/console/page.tsx'), 'utf8');
     expect(ui).toMatch(/service-console/);
     expect(ui).toMatch(/payload\.pending/);
+    expect(ui).toMatch(/Open console/);
+    expect(ui).toMatch(/Server login/);
+    expect(ui).toMatch(/Guacamole gateway/);
   });
 });

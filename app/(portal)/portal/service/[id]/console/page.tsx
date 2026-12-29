@@ -30,6 +30,7 @@ export default function ServiceConsolePage() {
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [copied, setCopied] = useState('');
+  const [embedFailed, setEmbedFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,100 +76,113 @@ export default function ServiceConsolePage() {
     );
   }
 
-  if (error || !payload?.url) {
-    const deliveredLogin = payload && !payload.pending ? payload.login : null;
-    const deliveredPassword = payload && !payload.pending ? payload.password : null;
-    return (
-      <div className="max-w-xl mx-auto px-4 py-16 space-y-4">
-        <h1 className="text-2xl font-semibold">Browser console</h1>
-        <p className="text-sm text-muted-foreground">
-          {error || payload?.reason || 'This server does not have a browser console session yet.'}
-        </p>
-        {deliveredLogin || deliveredPassword ? (
-          <div className="space-y-2 text-sm">
-            {deliveredLogin ? <p>Console login: <span className="font-mono">{deliveredLogin}</span></p> : null}
-            {deliveredPassword ? (
-              <p>Console password: <span className="font-mono">{showPassword ? deliveredPassword : '••••••••'}</span>
-                <button type="button" onClick={() => setShowPassword((v) => !v)} className="ml-2 text-signal" aria-label="Show password">
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        <Link href={`/portal/service/${serviceId}`} className="text-sm text-signal hover:underline">
-          Back to service
-        </Link>
-      </div>
-    );
-  }
-
-  const renews = payload.renewsAt ? new Date(payload.renewsAt) : null;
-  const renewLabel = renews && !Number.isNaN(renews.getTime())
-    ? renews.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-    : 'Not set';
+  const deliveredLogin = payload && !payload.pending ? payload.login : null;
+  const deliveredPassword = payload && !payload.pending ? payload.password : null;
+  const launchUrl = payload?.url || null;
+  const canEmbed = Boolean(launchUrl && payload?.mode === 'embed' && !embedFailed);
+  const sshCmd = payload?.staticIp
+    ? `ssh ${payload.sshUser || 'root'}@${payload.staticIp}${(payload.sshPort || 22) !== 22 ? ` -p ${payload.sshPort}` : ''}`
+    : '';
 
   return (
-    <div className="flex flex-col min-h-[calc(100dvh-6rem)] rounded-2xl border border-hairline overflow-hidden bg-[#070b14]">
+    <div className="flex flex-col min-h-[calc(100dvh-3rem)] lg:min-h-[calc(100dvh-2.5rem)] bg-[#070b14]">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-white/10 bg-[#0c1220]">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+          <span className={`h-2.5 w-2.5 rounded-full ${launchUrl ? 'bg-emerald-400' : 'bg-amber-400'}`} />
           <Monitor className="h-4 w-4 text-sky-300" />
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-white truncate">Console · {payload.serviceName || 'Server console'}</p>
-            <p className="text-[11px] text-slate-400 truncate">Browser console{payload.osTemplate ? ` · ${payload.osTemplate}` : ''}</p>
+            <p className="text-sm font-semibold text-white truncate">Console · {payload?.serviceName || 'Server console'}</p>
+            <p className="text-[11px] text-slate-400 truncate">
+              {payload?.osTemplate ? payload.osTemplate : 'Browser console'}
+            </p>
           </div>
         </div>
-        <a
-          href={payload.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500 text-white text-xs font-semibold"
-        >
-          Open in a new window <ExternalLink className="h-3.5 w-3.5" />
-        </a>
+        <div className="flex flex-wrap gap-2">
+          {launchUrl ? (
+            <a
+              href={launchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500 text-white text-xs font-semibold"
+            >
+              Open console <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          ) : null}
+          <Link href={`/portal/service/${serviceId}`} className="inline-flex items-center px-3 py-1.5 rounded-lg border border-white/15 text-xs text-slate-200">
+            Manage system
+          </Link>
+        </div>
       </div>
 
-      <div className="grid lg:grid-cols-[280px_1fr] flex-1 min-h-0">
+      <div className={`grid ${canEmbed ? 'lg:grid-cols-[300px_1fr]' : ''} flex-1 min-h-0`}>
         <aside className="border-b lg:border-b-0 lg:border-r border-white/10 p-4 space-y-3 text-xs text-slate-300">
-          <Field label="Console login" value={payload.login || 'Not saved'} onCopy={payload.login ? () => copy(payload.login || '', 'login') : undefined} copied={copied === 'login'} />
+          {error ? <p className="text-sm text-rose-300">{error}</p> : null}
+          {!launchUrl ? (
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {payload?.reason || 'This server does not have a browser console session yet.'}
+            </p>
+          ) : (
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Open the console in a new window. If a Guacamole gateway login appears first, use the gateway account from staff notes. The server login below is for the machine after the session starts.
+            </p>
+          )}
+          <Field label="Server login" value={deliveredLogin || 'Not saved'} onCopy={deliveredLogin ? () => copy(deliveredLogin, 'login') : undefined} copied={copied === 'login'} />
           <div className="rounded-lg border border-white/10 bg-black/30 p-3">
-            <p className="text-[10px] uppercase tracking-wider text-slate-500">Console password</p>
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">Server password</p>
             <div className="mt-1 flex items-center justify-between gap-2">
-              <p className="font-mono text-sm text-white break-all">{payload.password ? (showPassword ? payload.password : '••••••••') : 'Not saved'}</p>
-              {payload.password && (
+              <p className="font-mono text-sm text-white break-all">{deliveredPassword ? (showPassword ? deliveredPassword : '••••••••') : 'Not saved'}</p>
+              {deliveredPassword && (
                 <span className="flex items-center gap-1 shrink-0">
                   <button type="button" onClick={() => setShowPassword((v) => !v)} className="text-slate-400 hover:text-white" aria-label="Show password">
                     {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   </button>
-                  <button type="button" onClick={() => copy(payload.password || '', 'pass')} className="text-sky-300" aria-label="Copy password">
+                  <button type="button" onClick={() => copy(deliveredPassword, 'pass')} className="text-sky-300" aria-label="Copy password">
                     <Copy className="h-3.5 w-3.5" />
                   </button>
                 </span>
               )}
             </div>
           </div>
-          <Field label="SSH user" value={`${payload.sshUser || 'root'} · port ${payload.sshPort || 22}`} />
+          <Field label="SSH user" value={`${payload?.sshUser || 'root'} · port ${payload?.sshPort || 22}`} />
           <Field
             label="Static IPv4"
-            value={payload.staticIp || STATIC_IP_ABSENT}
-            hint={payload.staticIp ? undefined : STATIC_IP_HINT}
+            value={payload?.staticIp || STATIC_IP_ABSENT}
+            hint={payload?.staticIp ? undefined : STATIC_IP_HINT}
           />
-          <Field
-            label="Next renewal"
-            value={renewLabel}
-            hint="A reminder goes out at 7, 3, and 1 days. The card is not charged again until the next invoice is paid."
-          />
-          <Link href={`/portal/service/${serviceId}`} className="inline-block text-sky-300 hover:underline">
-            Back to server settings
+          {sshCmd ? <Field label="SSH command" value={sshCmd} onCopy={() => copy(sshCmd, 'ssh')} copied={copied === 'ssh'} /> : null}
+          <Link href={`/portal/support?service=${encodeURIComponent(serviceId)}`} className="inline-block text-sky-300 hover:underline">
+            Ask support about this console
           </Link>
         </aside>
-        <iframe
-          title="Browser console"
-          src={payload.url}
-          className="w-full min-h-[70vh] lg:min-h-full bg-black border-0"
-          allow="clipboard-read; clipboard-write; fullscreen"
-        />
+        {canEmbed && launchUrl ? (
+          <iframe
+            title="Browser console"
+            src={launchUrl}
+            className="w-full min-h-[70vh] lg:min-h-full bg-black border-0"
+            allow="clipboard-read; clipboard-write; fullscreen"
+            onError={() => setEmbedFailed(true)}
+          />
+        ) : launchUrl ? (
+          <div className="flex flex-col items-start justify-center gap-4 p-8">
+            <p className="text-sm text-slate-300 max-w-xl leading-relaxed">
+              The console opens in its own window so the remote session can keep its login cookies. Stay on this page to copy the server login while you work.
+            </p>
+            <a
+              href={launchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-500 text-white text-sm font-semibold"
+            >
+              Launch browser console <ExternalLink className="h-4 w-4" />
+            </a>
+          </div>
+        ) : (
+          <div className="p-8">
+            <p className="text-sm text-slate-400 max-w-xl">
+              Use SSH when a static IPv4 is saved, or wait for staff to bind a console URL to this server.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

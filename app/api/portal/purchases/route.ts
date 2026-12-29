@@ -4,6 +4,7 @@ import {
   CUSTOMER_SERVICE_LIST_SELECT,
   customerSafeServiceRows,
 } from '@/lib/portal/customerServices';
+import { CUSTOMER_SERVICE_LIST_SELECT_FALLBACK } from '@/lib/portal/customerServiceSelect';
 import {
   CUSTOMER_INVOICE_SELECT,
   CUSTOMER_ORDER_SELECT,
@@ -16,6 +17,23 @@ import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess';
 export const dynamic = 'force-dynamic';
 
 type Row = Record<string, unknown>;
+
+async function selectCustomerServices(
+  session: ReturnType<typeof createUserScopedClient>,
+  filter: { column: 'user_id' | 'org_id'; value?: string; values?: string[] },
+) {
+  const run = (select: string) => {
+    const query = session.from('hosting_services').select(select).order('created_at', { ascending: false }).limit(50);
+    if (filter.values) return query.in(filter.column, filter.values);
+    return query.eq(filter.column, filter.value || '');
+  };
+  const primary = await run(CUSTOMER_SERVICE_LIST_SELECT);
+  const result = primary.error ? await run(CUSTOMER_SERVICE_LIST_SELECT_FALLBACK) : primary;
+  return {
+    data: (result.data || []) as unknown as Row[],
+    error: result.error,
+  };
+}
 
 function mergeById(rows: Row[]): Row[] {
   const map = new Map<string, Row>();
@@ -85,12 +103,12 @@ export async function GET() {
     orgIds.length
       ? session.from('hosting_orders').select(CUSTOMER_ORDER_SELECT).in('org_id', orgIds).order('created_at', { ascending: false }).limit(50)
       : Promise.resolve({ data: [] as Row[], error: null }),
-    session.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
+    selectCustomerServices(session, { column: 'user_id', value: userId }),
     seatOwnerIds.length
-      ? session.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(50)
+      ? selectCustomerServices(session, { column: 'user_id', values: seatOwnerIds })
       : Promise.resolve({ data: [] as Row[], error: null }),
     orgIds.length
-      ? session.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).in('org_id', orgIds).order('created_at', { ascending: false }).limit(50)
+      ? selectCustomerServices(session, { column: 'org_id', values: orgIds })
       : Promise.resolve({ data: [] as Row[], error: null }),
     session.from('hosting_invoices').select(CUSTOMER_INVOICE_SELECT).eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
     seatOwnerIds.length
@@ -111,6 +129,9 @@ export async function GET() {
   const orders = mergeById([...(byId.data || []), ...(byEmail.data || []), ...(seatOrders.data || []), ...(orgOrders.data || [])])
     .map((row) => customerSafeOrder(row))
     .filter(Boolean);
+  if (servicesRes.error) {
+    return NextResponse.json({ error: 'Services could not be loaded.' }, { status: 500 });
+  }
   const services = customerSafeServiceRows(
     mergeById([...(servicesRes.data || []), ...(seatServicesRes.data || []), ...(orgServicesRes.data || [])]),
   );

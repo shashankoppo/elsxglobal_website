@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/supabase/auth-helpers'
-import { CUSTOMER_SERVICE_DETAIL_SELECT } from '@/lib/portal/customerServiceSelect'
+import { CUSTOMER_SERVICE_DETAIL_SELECT, CUSTOMER_SERVICE_DETAIL_SELECT_FALLBACK } from '@/lib/portal/customerServiceSelect'
 import {
   customerMayReceiveCredentials,
   customerServicesPayloadLeaksSecret,
@@ -20,19 +20,25 @@ export async function GET() {
   if (!auth.ok) return auth.response
 
   const ownerIds = await listAccessibleOwnerIds(auth.supabase, auth.userId)
-  const { data: services, error: serviceError } = await auth.supabase
-    .from('hosting_services')
-    .select(CUSTOMER_SERVICE_DETAIL_SELECT)
-    .in('user_id', ownerIds.length ? ownerIds : [auth.userId])
-    .order('created_at', { ascending: false })
-    .limit(100)
+  const ownerFilter = ownerIds.length ? ownerIds : [auth.userId]
+  const loadEmailServices = (select: string) =>
+    auth.supabase
+      .from('hosting_services')
+      .select(select)
+      .in('user_id', ownerFilter)
+      .order('created_at', { ascending: false })
+      .limit(100)
+  const primary = await loadEmailServices(CUSTOMER_SERVICE_DETAIL_SELECT)
+  const { data: services, error: serviceError } = primary.error
+    ? await loadEmailServices(CUSTOMER_SERVICE_DETAIL_SELECT_FALLBACK)
+    : primary
 
   if (serviceError) {
     return NextResponse.json({ error: 'Could not load email services.' }, { status: 500 })
   }
 
   const emailServices = []
-  for (const row of (services || []) as Record<string, unknown>[]) {
+  for (const row of (services || []) as unknown as Record<string, unknown>[]) {
     const planId = asText(row.plan_id)
     if (!(EMAIL_PLAN_IDS.has(planId) || asText(row.plan_name).toLowerCase().includes('email'))) {
       continue

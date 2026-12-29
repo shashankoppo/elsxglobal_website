@@ -190,6 +190,9 @@ export async function GET(req: NextRequest) {
     const prefixRaw = searchParams.get('prefix') || '';
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to read key-value data.', { status: 401 });
+    const { blockIfUnentitledApp } = await import('@/lib/portal/loadEntitlements');
+    const unpaid = await blockIfUnentitledApp(supabase, user, 'kv');
+    if (unpaid) return unpaid;
     const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
 
     if (namespaceId) {

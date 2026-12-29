@@ -12,11 +12,12 @@ import { PanelCard } from '@/components/ui/panel-card';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { resolveAccessFields, STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
-import { isBoundConsoleUrl } from '@/lib/console/guacamole';
 import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect';
+import { customerServiceKind } from '@/lib/portal/customerServiceSituation';
 
 interface ServiceItem {
   id: string;
+  plan_id?: string | null;
   plan_name: string;
   tier?: string;
   domain?: string | null;
@@ -119,12 +120,21 @@ export default function ServicesManagementPage() {
     try {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        window.location.href = `/portal/login?redirect=${encodeURIComponent('/portal/service/')}`;
+        return;
+      }
 
       let dbServices: ServiceItem[] = [];
       if (user) {
         const purchasesRes = await fetch('/api/portal/purchases');
         const purchases = purchasesRes.ok ? await purchasesRes.json().catch(() => ({})) : {};
         if (!purchasesRes.ok) {
+          setLoadError('Services could not be loaded.');
+          setServices([]);
+          return;
+        }
+        if (purchases.warning && (!Array.isArray(purchases.services) || purchases.services.length === 0) && (!Array.isArray(purchases.orders) || purchases.orders.length === 0)) {
           setLoadError('Services could not be loaded.');
           setServices([]);
           return;
@@ -338,7 +348,7 @@ export default function ServicesManagementPage() {
     const host = svc.hostname || svc.domain || '';
     const matchesSearch =
       !searchQuery ||
-      svc.plan_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(svc.plan_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       ip.toLowerCase().includes(searchQuery.toLowerCase()) ||
       host.toLowerCase().includes(searchQuery.toLowerCase());
     if (!matchesSearch) return false;
@@ -378,10 +388,10 @@ export default function ServicesManagementPage() {
         <div>
           <h1 className="v4-display text-2xl font-bold flex items-center gap-2">
             <Server className="w-6 h-6 text-signal" />
-            Dedicated Systems &amp; Hosting Fleet
+            My services
           </h1>
           <p className="text-text-secondary-v4 text-sm mt-1">
-            Direct SSH/SFTP access, Web Console, Cloud-Init bootstrap, firewall rules, and manual BYO nodes.
+            Open a record to manage it. Console, credentials, and extra host tools appear only when that service needs them.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 w-full sm:w-auto">
@@ -498,6 +508,8 @@ export default function ServicesManagementPage() {
             const diskLabel = svc.specs_json?.disk_gb ? `${svc.specs_json.disk_gb} GB NVMe` : svc.specs?.storage || 'Dedicated Disk';
             const hostLabel = svc.hostname || svc.domain || 'Unassigned hostname';
             const renewStr = svc.next_renewal_at || svc.renewal_date;
+            const kind = customerServiceKind(svc);
+            const compute = kind === 'compute';
 
             return (
               <PanelCard key={svc.id} className="p-0 overflow-hidden">
@@ -555,6 +567,7 @@ export default function ServicesManagementPage() {
                   </div>
 
                   {/* Center: Specs */}
+                  {compute ? (
                   <div className="grid grid-cols-2 gap-3 w-full lg:w-[30%]">
                     <div className="flex items-center gap-2 text-xs text-text-secondary-v4">
                       <Cpu className="w-3.5 h-3.5 text-signal shrink-0" /> {vcpuLabel}
@@ -569,6 +582,11 @@ export default function ServicesManagementPage() {
                       <Globe className="w-3.5 h-3.5 text-signal shrink-0" /> {svc.os_template || svc.location || 'Linux'}
                     </div>
                   </div>
+                  ) : (
+                    <p className="text-xs text-text-secondary-v4 w-full lg:w-[30%]">
+                      {kind === 'domain' ? 'Domain registration' : 'Email mailboxes'}
+                    </p>
+                  )}
 
                   {/* Right: Real Access & Controls */}
                   <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 w-full lg:w-auto pt-3 lg:pt-0 border-t lg:border-t-0 border-hairline">
@@ -577,39 +595,41 @@ export default function ServicesManagementPage() {
                         Renews {new Date(renewStr).toLocaleDateString('en-IN')}
                       </div>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void openAccess(svc);
-                      }}
-                      className="px-3 py-1.5 v4-btn-secondary rounded-lg text-xs flex items-center gap-1.5"
-                      title="Direct SSH, SFTP & Console Details"
-                    >
-                      <KeyRound className="w-3.5 h-3.5 text-signal" />
-                      <span>Credentials</span>
-                    </button>
-                    {isBoundConsoleUrl(svc.web_console_url) && (
-                      <a
-                        href={String(svc.web_console_url)}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    {compute ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void openAccess(svc);
+                        }}
+                        className="px-3 py-1.5 v4-btn-secondary rounded-lg text-xs flex items-center gap-1.5"
+                        title="Server login and console"
+                      >
+                        <KeyRound className="w-3.5 h-3.5 text-signal" />
+                        <span>Access</span>
+                      </button>
+                    ) : null}
+                    {compute ? (
+                      <Link
+                        href={`/portal/service/${svc.id}/console`}
                         className="px-3 py-1.5 v4-btn-secondary rounded-lg text-xs flex items-center gap-1.5"
                       >
                         <Terminal className="w-3.5 h-3.5 text-signal" />
                         <span>Console</span>
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        dispatchPowerOrSnapshot(svc, svc.status === 'stopped' ? 'start' : 'reboot')
-                      }
-                      className="p-2 v4-btn-secondary rounded-lg text-xs text-amber-400 hover:bg-amber-500/10"
-                      title={svc.status === 'stopped' ? 'Power On' : 'Reboot Server'}
-                    >
-                      {svc.status === 'stopped' ? <Play className="w-3.5 h-3.5 text-green-400" /> : <Power className="w-3.5 h-3.5" />}
-                    </button>
-                    {svc.status !== 'stopped' && (
+                      </Link>
+                    ) : null}
+                    {compute ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          dispatchPowerOrSnapshot(svc, svc.status === 'stopped' ? 'start' : 'reboot')
+                        }
+                        className="p-2 v4-btn-secondary rounded-lg text-xs text-amber-400 hover:bg-amber-500/10"
+                        title={svc.status === 'stopped' ? 'Power On' : 'Reboot Server'}
+                      >
+                        {svc.status === 'stopped' ? <Play className="w-3.5 h-3.5 text-green-400" /> : <Power className="w-3.5 h-3.5" />}
+                      </button>
+                    ) : null}
+                    {compute && svc.status !== 'stopped' ? (
                       <button
                         type="button"
                         onClick={() => dispatchPowerOrSnapshot(svc, 'stop')}
@@ -618,7 +638,7 @@ export default function ServicesManagementPage() {
                       >
                         <Square className="w-3.5 h-3.5" />
                       </button>
-                    )}
+                    ) : null}
                     <Link
                       href={`/portal/service/${svc.id}`}
                       className="px-3.5 py-1.5 v4-btn-primary rounded-lg text-xs font-semibold"
@@ -661,7 +681,7 @@ export default function ServicesManagementPage() {
               <div className="rounded-xl border border-signal/30 bg-signal/5 p-3 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-[10px] uppercase tracking-wider text-signal font-semibold">Browser console</div>
-                  <p className="text-text-secondary-v4 mt-1">Open the browser console, then sign in with the login and password below.</p>
+                  <p className="text-text-secondary-v4 mt-1">Open the console desk first. The server login below is for the machine itself. A Guacamole gateway may ask for its own login before the session starts.</p>
                 </div>
                 <Link href={`/portal/service/${accessSvc.id}/console`} className="v4-btn-primary px-3 py-2 text-xs font-semibold shrink-0">
                   Open console

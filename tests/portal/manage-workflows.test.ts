@@ -15,6 +15,11 @@ describe('portal and admin management workflows', () => {
     expect(page).toMatch(/snapshot/);
     expect(page).toMatch(/hostInventory/);
     expect(page).toMatch(/delete_dns_record/);
+    expect(page).toMatch(/customerServiceSituation/);
+    expect(page).toMatch(/Browser console/);
+    expect(page).toMatch(/ConsoleTabs/);
+    expect(read('app/api/portal/apps/route.ts')).toMatch(/loadCustomerEntitlements/);
+    expect(read('lib/portal/nav.ts')).toMatch(/if \(!enabledIds\) return false/);
     expect(read('app/api/portal/server-action/route.ts')).toMatch(/list_host_inventory/);
     expect(page).toMatch(/\/portal\/support\?service=/);
   });
@@ -22,6 +27,8 @@ describe('portal and admin management workflows', () => {
   it('keeps dashboard and services from looking empty when a load fails', () => {
     expect(read('app/(portal)/portal/dashboard/page.tsx')).toMatch(/could not be loaded/);
     expect(read('app/(portal)/portal/service/page.tsx')).toMatch(/could not be loaded/);
+    expect(read('app/(portal)/portal/manage/page.tsx')).toMatch(/My services/);
+    expect(read('lib/apps/registry.ts')).not.toMatch(/manageHref: '\/admin\/partners\/'/);
     expect(read('app/(portal)/portal/notifications/page.tsx')).toMatch(/could not be loaded/);
   });
 

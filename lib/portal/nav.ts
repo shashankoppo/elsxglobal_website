@@ -1,6 +1,6 @@
 /**
  * Portal sidebar catalog — core always-on + app-gated items.
- * Enabled apps come from GET /api/portal/apps (platform_apps toggles).
+ * Enabled apps come from GET /api/portal/apps (platform toggles ∩ paid entitlements).
  */
 
 export type PortalNavGroup = 'home' | 'hosting' | 'cloud' | 'billing' | 'work' | 'account';
@@ -29,22 +29,22 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal/email', label: 'Email mailboxes', group: 'hosting' },
   { href: '/portal/deploy', label: 'Install on a server', group: 'hosting' },
   { href: '/portal/cloud', label: 'Cloud overview', group: 'cloud', appId: 'cloud' },
-  { href: '/portal/cloud/workers', label: 'Edge Workers', group: 'cloud', appId: 'cloud' },
+  { href: '/portal/cloud/workers', label: 'Edge Workers', group: 'cloud', appId: 'workers' },
   { href: '/portal/cloud/cdn', label: 'VaultCDN', group: 'cloud', appId: 'cdn' },
   { href: '/portal/cloud/waf', label: 'VaultWAF', group: 'cloud', appId: 'waf' },
   { href: '/portal/cloud/onion', label: 'Onion hosting', group: 'cloud', appId: 'onion' },
-  { href: '/portal/cloud/storage', label: 'Object Storage', group: 'cloud', appId: 'cloud' },
-  { href: '/portal/cloud/database', label: 'Managed DB', group: 'cloud', appId: 'cloud' },
-  { href: '/portal/cloud/dns', label: 'Managed DNS', group: 'cloud', appId: 'cloud' },
+  { href: '/portal/cloud/storage', label: 'Object Storage', group: 'cloud', appId: 'storage' },
+  { href: '/portal/cloud/database', label: 'Managed DB', group: 'cloud', appId: 'database' },
+  { href: '/portal/cloud/dns', label: 'Managed DNS', group: 'cloud', appId: 'dns' },
   { href: '/portal/cloud/ai', label: 'VaultAI Gateway', group: 'cloud', appId: 'ai' },
   { href: '/portal/analytics', label: 'VaultAnalytics', group: 'cloud', appId: 'analytics' },
   { href: '/portal/vdr', label: 'VaultVDR', group: 'work', appId: 'vdr' },
   { href: '/portal/licenses', label: 'Licenses', group: 'billing' },
-  { href: '/portal/cloud/tunnels', label: 'VaultTunnels', group: 'cloud', appId: 'cloud' },
-  { href: '/portal/cloud/containers', label: 'Containers', group: 'cloud', appId: 'cloud' },
-  { href: '/portal/cloud/queues', label: 'Queues', group: 'cloud', appId: 'cloud' },
-  { href: '/portal/cloud/kv', label: 'VaultKV', group: 'cloud', appId: 'cloud' },
-  { href: '/portal/cloud/pages', label: 'VaultPages', group: 'cloud', appId: 'cloud' },
+  { href: '/portal/cloud/tunnels', label: 'VaultTunnels', group: 'cloud', appId: 'tunnel' },
+  { href: '/portal/cloud/containers', label: 'Containers', group: 'cloud', appId: 'containers' },
+  { href: '/portal/cloud/queues', label: 'Queues', group: 'cloud', appId: 'queues' },
+  { href: '/portal/cloud/kv', label: 'VaultKV', group: 'cloud', appId: 'kv' },
+  { href: '/portal/cloud/pages', label: 'VaultPages', group: 'cloud', appId: 'pages' },
   { href: '/portal/billing', label: 'Billing', group: 'billing', appId: 'commerce' },
   { href: '/portal/invoice', label: 'Invoices', group: 'billing', appId: 'commerce' },
   { href: '/portal/quotes', label: 'Quotes', group: 'billing', appId: 'commerce' },
@@ -52,7 +52,7 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal/credit-notes', label: 'Credit notes', group: 'billing', appId: 'commerce' },
   { href: '/portal/retainers', label: 'Retainer hours', group: 'billing', appId: 'commerce' },
   { href: '/portal/deal-room', label: 'Deal rooms', group: 'work', appId: 'deal_room' },
-  { href: '/portal/partners', label: 'Partner programs', group: 'work', appId: 'partners' },
+  { href: '/portal/partners', label: 'Partner programs', group: 'work' },
   { href: '/portal/partners/ops', label: 'Partner operations', group: 'work', appId: 'partners' },
   { href: '/portal/partners/infra', label: 'Infrastructure desk', group: 'work', appId: 'partners' },
   { href: '/portal/partners/delivery', label: 'Delivery desk', group: 'work', appId: 'partners' },
@@ -60,7 +60,7 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal/reseller', label: 'Reseller console', group: 'work', appId: 'reseller' },
   { href: '/reseller', label: 'Reseller office', group: 'work', appId: 'reseller' },
   { href: '/portal/referrals', label: 'Referrals', group: 'work', appId: 'referrals' },
-  { href: '/portal/organization', label: 'Organization', group: 'work', appId: 'org' },
+  { href: '/portal/organization', label: 'Organization', group: 'work' },
   { href: '/portal/support', label: 'Support', group: 'account', appId: 'support' },
   { href: '/portal/marketplace', label: 'Modules', group: 'account', appId: 'marketplace' },
   { href: '/portal/downloads', label: 'Downloads', group: 'account' },
@@ -77,8 +77,12 @@ export const PORTAL_NAV: readonly PortalNavItem[] = [
 
 /**
  * Filter nav by enabled app ids. Items without appId always show.
- * If enabledIds is null (load failed), show everything (fail open for UX).
+ * If enabledIds is null (still loading or load failed), hide gated items.
  */
+export function portalNavExpandedByDefault(groupId: PortalNavGroup, activeGroup: PortalNavGroup): boolean {
+  return groupId === 'home' || groupId === activeGroup;
+}
+
 export function filterPortalNav(
   enabledIds: Set<string> | null,
   group?: PortalNavItem['group']
@@ -86,7 +90,7 @@ export function filterPortalNav(
   return PORTAL_NAV.filter((item) => {
     if (group && item.group !== group) return false;
     if (!item.appId) return true;
-    if (!enabledIds) return true;
+    if (!enabledIds) return false;
     return enabledIds.has(item.appId);
   });
 }

@@ -28,9 +28,11 @@ import {
   snapshotFromDeskPayload,
   snapshotFromUsagePayload,
   type DeskSnapshot,
+  type PortalCloudDesk,
   type PortalCloudDeskId,
   type UsageSnapshot,
 } from '@/lib/cloud/portal-overview';
+import { CLOUD_DESK_APP_IDS } from '@/lib/portal/entitlements';
 
 const DESK_ICONS: Record<PortalCloudDeskId, typeof Zap> = {
   storage: HardDrive,
@@ -55,12 +57,23 @@ export default function CloudOverviewPage() {
   const [usage, setUsage] = useState<UsageSnapshot | { status: 'loading' }>({ status: 'loading' });
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
+  const [entitledDesks, setEntitledDesks] = useState<PortalCloudDesk[]>([]);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
     setUsage({ status: 'loading' });
+    let desksToLoad: PortalCloudDesk[] = [];
+    try {
+      const appsRes = await fetch('/api/portal/apps/');
+      const appsJson = await appsRes.json().catch(() => ({}));
+      const ids = new Set<string>((appsJson.data?.apps || []).map((app: { id: string }) => String(app.id)));
+      desksToLoad = PORTAL_CLOUD_DESKS.filter((desk) => ids.has(CLOUD_DESK_APP_IDS[desk.id] || desk.id));
+    } catch {
+      desksToLoad = [];
+    }
+    setEntitledDesks(desksToLoad);
     const next: Record<string, DeskState> = {};
-    for (const desk of PORTAL_CLOUD_DESKS) next[desk.id] = { status: 'loading' };
+    for (const desk of desksToLoad) next[desk.id] = { status: 'loading' };
     setDesks(next);
 
     const usagePromise = (async () => {
@@ -74,7 +87,7 @@ export default function CloudOverviewPage() {
     })();
 
     await Promise.all(
-      PORTAL_CLOUD_DESKS.map(async (desk) => {
+      desksToLoad.map(async (desk) => {
         try {
           const res = await fetch(desk.api);
           const json = await res.json().catch(() => ({}));
@@ -97,33 +110,33 @@ export default function CloudOverviewPage() {
   }, [loadOverview]);
 
   const snapshots = useMemo(
-    () => PORTAL_CLOUD_DESKS.map((desk) => desks[desk.id] || { status: 'loading' as const }),
-    [desks],
+    () => entitledDesks.map((desk) => desks[desk.id] || { status: 'loading' as const }),
+    [desks, entitledDesks],
   );
 
   const loadedOk = snapshots.filter((row) => row.status === 'ok');
   const failed = snapshots.filter((row) => row.status === 'error').length;
   const inUse = loadedOk.filter((row) => row.status === 'ok' && row.count > 0).length;
   const resourceTotal = loadedOk.reduce((sum, row) => (row.status === 'ok' ? sum + row.count : sum), 0);
-  const allEmpty = !loading && failed === 0 && loadedOk.length === PORTAL_CLOUD_DESKS.length && resourceTotal === 0;
+  const allEmpty = !loading && failed === 0 && entitledDesks.length > 0 && loadedOk.length === entitledDesks.length && resourceTotal === 0;
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    if (!q) return PORTAL_CLOUD_DESKS;
-    return PORTAL_CLOUD_DESKS.filter(
+    if (!q) return entitledDesks;
+    return entitledDesks.filter(
       (desk) =>
         desk.title.toLowerCase().includes(q) ||
         desk.category.toLowerCase().includes(q) ||
         desk.inventory.toLowerCase().includes(q) ||
         desk.limits.toLowerCase().includes(q),
     );
-  }, [filter]);
+  }, [filter, entitledDesks]);
 
   return (
     <div className="space-y-4">
       <ConsolePageHeader
         title="Cloud overview"
-        description="Signed-in inventory desks for this account. Each card reads the matching desk API. Adapter or runtime status is copied from that desk. Empty inventory stays empty. A live global CDN, WAF fleet, isolate fabric, edge KV, tunnel map, queue broker, container orchestrator, or Tor hidden-service fleet is unpublished on this hub."
+        description="Paid inventory desks for this account. Only products on a matching plan appear. Adapter or runtime status is copied from that desk. Empty inventory stays empty. A live global CDN, WAF fleet, isolate fabric, edge KV, tunnel map, queue broker, container orchestrator, or Tor hidden-service fleet is unpublished on this hub."
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { label: 'Cloud' },
@@ -132,7 +145,7 @@ export default function CloudOverviewPage() {
           <>
             <ConsoleChip tone="signal">
               <Layers className="h-3 w-3" />
-              {PORTAL_CLOUD_DESKS.length} desks
+              {entitledDesks.length} desks
             </ConsoleChip>
             <ConsoleBtn onClick={() => void loadOverview()} disabled={loading}>
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
@@ -140,7 +153,7 @@ export default function CloudOverviewPage() {
           </>
         }
         metrics={[
-          { label: 'Desks', value: PORTAL_CLOUD_DESKS.length },
+          { label: 'Desks', value: entitledDesks.length },
           { label: 'In use', value: loading ? '—' : inUse, tone: 'signal' },
           { label: 'Inventory rows', value: loading ? '—' : resourceTotal },
           { label: 'Unread desks', value: loading ? '—' : failed, tone: failed > 0 ? 'warn' : 'good' },
@@ -178,10 +191,18 @@ export default function CloudOverviewPage() {
         </div>
       </section>
 
+      {!loading && entitledDesks.length === 0 ? (
+        <ConsoleEmpty
+          title="No cloud products on this account"
+          hint="Cloud desks open after the matching plan is paid. A VPS or domain purchase does not unlock storage, CDN, or other modules."
+          action={<Link href="/vaulthost/pricing" className="console-btn" data-variant="primary">View cloud plans</Link>}
+        />
+      ) : null}
+
       {allEmpty ? (
         <ConsoleEmpty
           title="No cloud inventory on this account yet"
-          hint="The desks below are still open. Create the first row on a desk after the matching plan is on the account. This overview does not invent sample buckets, keys, or policies."
+          hint="Create the first row on a paid desk. This overview does not invent sample buckets, keys, or policies."
         />
       ) : null}
 
@@ -196,7 +217,7 @@ export default function CloudOverviewPage() {
           <Loader2 className="h-5 w-5 animate-spin text-text-muted-v4" />
         </div>
       ) : filtered.length === 0 ? (
-        <ConsoleEmpty title="No matching desks" hint="Clear the filter to see the full inventory catalog." />
+        <ConsoleEmpty title="No matching desks" hint="Clear the filter to see the paid inventory catalog." />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {filtered.map((desk) => {

@@ -21,41 +21,64 @@ const maturityClass: Record<string, string> = {
   roadmap: 'bg-muted text-muted-foreground border-border',
 };
 
+function customerHref(href?: string) {
+  const value = String(href || '').trim();
+  if (!value.startsWith('/') || value.startsWith('/admin')) return '';
+  return value;
+}
+
 export default function PortalManagePage() {
   const [apps, setApps] = useState<AppCard[]>([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/portal/apps')
+    fetch('/api/portal/apps/')
       .then(async (r) => {
         const j = await r.json();
         if (!r.ok) throw new Error(j.error || 'Failed');
         setApps(j.data?.apps || []);
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Failed'));
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Failed'))
+      .finally(() => setLoading(false));
   }, []);
 
   return (
     <PortalShell breadcrumbs={[{ href: '/portal', label: 'Portal' }, { label: 'Manage' }]}>
       <div className="max-w-3xl mx-auto p-6 space-y-4">
         <div>
-          <h1 className="text-xl font-semibold">Management directory</h1>
+          <h1 className="text-xl font-semibold">Manage</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Management directory for enabled apps. Enable entitlements in{' '}
+            Start with a purchased service. Extra modules appear only after the matching plan is on this account.
+          </p>
+        </div>
+        <div className="grid sm:grid-cols-3 gap-3">
+          <Link href="/portal/service" className="rounded-xl border border-border p-4 text-sm font-medium hover:border-signal">
+            My services
+          </Link>
+          <Link href="/portal/domains" className="rounded-xl border border-border p-4 text-sm font-medium hover:border-signal">
+            Domains
+          </Link>
+          <Link href="/portal/email" className="rounded-xl border border-border p-4 text-sm font-medium hover:border-signal">
+            Email mailboxes
+          </Link>
+        </div>
+        {error && <p className="text-sm text-red-500">{error}</p>}
+        {loading ? <p className="text-sm text-muted-foreground">Loading enabled modules…</p> : null}
+        {!loading && !error && apps.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No extra modules are enabled. Enable them in{' '}
             <Link href="/portal/marketplace" className="text-signal underline">
               Modules
             </Link>
-            , and open the{' '}
-            <Link href="/reseller/" className="text-signal underline">
-              reseller office
-            </Link>{' '}
-            for channel operations.
+            .
           </p>
-        </div>
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        ) : null}
         <div className="grid sm:grid-cols-2 gap-3">
           {apps.map((a) => {
             const badge = maturityBadge(a.maturity);
+            const manageHref = customerHref(a.manageHref);
+            const settingsHref = customerHref(a.settingsHref);
             return (
               <div key={a.id} className="rounded-xl border border-border p-4 space-y-2">
                 <div className="flex justify-between gap-2 items-start">
@@ -73,16 +96,16 @@ export default function PortalManagePage() {
                   {a.id} · {a.category}
                 </p>
                 <div className="flex flex-wrap gap-2 text-xs">
-                  {a.manageHref && (
-                    <Link href={a.manageHref} className="text-signal underline">
+                  {manageHref ? (
+                    <Link href={manageHref} className="text-signal underline">
                       Open
                     </Link>
-                  )}
-                  {a.settingsHref && (
-                    <Link href={a.settingsHref} className="text-signal underline">
+                  ) : null}
+                  {settingsHref ? (
+                    <Link href={settingsHref} className="text-signal underline">
                       Settings
                     </Link>
-                  )}
+                  ) : null}
                 </div>
               </div>
             );

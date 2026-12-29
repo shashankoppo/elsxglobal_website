@@ -59,7 +59,7 @@ export function guacamoleExplicitlyConfigured(): boolean {
 }
 
 export function guacamoleEmbedEnabled(): boolean {
-  return process.env.GUACAMOLE_EMBED_ENABLED !== 'false'
+  return process.env.GUACAMOLE_EMBED_ENABLED === 'true'
 }
 
 /** True when the URL opens a specific console session, not the generic Guacamole homepage. */

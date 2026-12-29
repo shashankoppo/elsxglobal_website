@@ -92,7 +92,7 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
     dependsOn: ['commerce'],
     apiPrefixes: [],
     planCategories: ['reseller'],
-    manageHref: '/admin/partners/',
+    manageHref: '/portal/licenses',
   },
   {
     id: 'dns',
@@ -106,6 +106,19 @@ export const APP_REGISTRY: readonly PlatformAppDefinition[] = [
     apiPrefixes: ['/api/cloud/dns', '/api/v1/dns'],
     planCategories: ['dns'],
     manageHref: '/portal/cloud/dns',
+  },
+  {
+    id: 'database',
+    name: 'Managed databases',
+    description: 'PostgreSQL and MySQL inventory requests',
+    category: 'cloud',
+    maturity: 'ga',
+    defaultEnabled: true,
+    dependsOn: ['cloud'],
+    portalNav: [{ href: '/portal/cloud/database', label: 'Managed DB', persona: 'customer' }],
+    apiPrefixes: ['/api/cloud/managed-db'],
+    planCategories: ['managed_db'],
+    manageHref: '/portal/cloud/database',
   },
   {
     id: 'storage',

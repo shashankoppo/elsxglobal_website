@@ -287,6 +287,7 @@ describe('GET /api/portal/services/[id]', () => {
     const detail = body.data || body;
     expect(detail.credentials.password).toBeNull();
     expect(detail.credentials.login).toBeNull();
+    expect(detail.console.url).toBeNull();
     expect(JSON.stringify(detail.credentials)).not.toMatch(/CustomerSecretPass-NEVER-LIST/);
   });
 });

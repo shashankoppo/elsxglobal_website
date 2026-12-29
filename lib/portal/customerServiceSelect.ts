@@ -9,12 +9,17 @@
 export const CUSTOMER_SERVICE_LIST_SELECT =
   'id, user_id, org_id, order_id, plan_id, plan_name, hostname, domain, status, setup_status, provisioning_mode, adapter, location, ip_address, ipv6_address, os_template, billing_cycle, tier, web_console_url, control_panel_url, ssh_port, specs_json, created_at, issued_at, updated_at, next_renewal_at, renewal_date';
 
+export const CUSTOMER_SERVICE_LIST_SELECT_FALLBACK = CUSTOMER_SERVICE_LIST_SELECT.replace(', issued_at', '');
+
 /**
  * Owner service-desk columns. Credential fields are selected so the detail
  * assembler can compute delivery state; the JSON still gates secrets.
  */
 export const CUSTOMER_SERVICE_DETAIL_SELECT =
   `${CUSTOMER_SERVICE_LIST_SELECT}, username, password, ssh_public_key, manual_setup_notes, access_endpoints`;
+
+export const CUSTOMER_SERVICE_DETAIL_SELECT_FALLBACK =
+  `${CUSTOMER_SERVICE_LIST_SELECT_FALLBACK}, username, password, ssh_public_key, manual_setup_notes, access_endpoints`;
 
 /**
  * Console columns. Credential fields are selected so the assembler can compute

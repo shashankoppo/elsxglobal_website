@@ -245,6 +245,9 @@ export async function GET(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to view object storage.', { status: 401 });
+    const { blockIfUnentitledApp } = await import('@/lib/portal/loadEntitlements');
+    const unpaid = await blockIfUnentitledApp(supabase, user, 'storage');
+    if (unpaid) return unpaid;
     const { deskLicenseBlocks } = await import('@/lib/licensing/gate');
     if (await deskLicenseBlocks(user, 'storage')) {
       return err('FORBIDDEN', 'VaultStorage license is not active', { status: 403 });

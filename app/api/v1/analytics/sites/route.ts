@@ -20,6 +20,9 @@ export async function GET() {
     const session = createUserScopedClient();
     const { data: auth, error } = await session.auth.getUser();
     if (error || !auth.user) return err('UNAUTHORIZED', 'Sign in required', { status: 401 });
+    const { blockIfUnentitledApp } = await import('@/lib/portal/loadEntitlements');
+    const unpaid = await blockIfUnentitledApp(session, auth.user, 'analytics');
+    if (unpaid) return unpaid;
     const isAdmin = isStaffAdminFromAppMetadata(auth.user);
     if (!isAdmin && (await callerModuleLicenseBlocks(auth.user, 'analytics'))) {
       return err('FORBIDDEN', 'VaultAnalytics license is not active', { status: 403 });

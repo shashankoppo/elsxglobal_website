@@ -169,6 +169,9 @@ export async function GET(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to open the AI gateway desk.', { status: 401 });
+    const { blockIfUnentitledApp } = await import('@/lib/portal/loadEntitlements');
+    const unpaid = await blockIfUnentitledApp(supabase, user, 'ai');
+    if (unpaid) return unpaid;
     const { deskLicenseBlocks } = await import('@/lib/licensing/gate');
     if (await deskLicenseBlocks(user, 'ai')) {
       return err('FORBIDDEN', 'VaultAI license is not active', { status: 403 });

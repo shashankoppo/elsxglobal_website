@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { consumeRateLimit } from '@/lib/http/rateLimit';
 import { runDomainControl, requestDomainTransfer, listCustomerTransferRequests, type DomainControlAction } from '@/lib/domains/domainControl';
-import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect';
+import { CUSTOMER_SERVICE_LIST_SELECT, CUSTOMER_SERVICE_LIST_SELECT_FALLBACK } from '@/lib/portal/customerServiceSelect';
 import { isDomainService, registrarSummary } from '@/lib/domains/registrarDesk';
 import { domainLifecycle, domainLifecycleLabel } from '@/lib/domains/lifecycle';
 import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess';
@@ -35,20 +35,27 @@ export async function GET() {
     .eq('status', 'active');
   const orgIds = Array.from(new Set((memberships || []).map((row: { org_id?: string }) => row.org_id).filter(Boolean))) as string[];
 
-  const [own, seats, orgs] = await Promise.all([
-    auth.supabase.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).eq('user_id', auth.userId).order('created_at', { ascending: false }).limit(100),
-    seatOwnerIds.length
-      ? auth.supabase.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(100)
-      : Promise.resolve({ data: [] as ServiceRow[] }),
-    orgIds.length
-      ? auth.supabase.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).in('org_id', orgIds).order('created_at', { ascending: false }).limit(100)
-      : Promise.resolve({ data: [] as ServiceRow[] }),
-  ]);
+  const selectDomains = async (select: string) => {
+    const [own, seats, orgs] = await Promise.all([
+      auth.supabase.from('hosting_services').select(select).eq('user_id', auth.userId).order('created_at', { ascending: false }).limit(100),
+      seatOwnerIds.length
+        ? auth.supabase.from('hosting_services').select(select).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(100)
+        : Promise.resolve({ data: [] as ServiceRow[], error: null }),
+      orgIds.length
+        ? auth.supabase.from('hosting_services').select(select).in('org_id', orgIds).order('created_at', { ascending: false }).limit(100)
+        : Promise.resolve({ data: [] as ServiceRow[], error: null }),
+    ]);
+    return { own, seats, orgs };
+  };
+  const primaryDomains = await selectDomains(CUSTOMER_SERVICE_LIST_SELECT);
+  const { own, seats, orgs } = primaryDomains.own.error
+    ? await selectDomains(CUSTOMER_SERVICE_LIST_SELECT_FALLBACK)
+    : primaryDomains;
 
   const services = mergeById([
-    ...((own.data || []) as ServiceRow[]),
-    ...((seats.data || []) as ServiceRow[]),
-    ...((orgs.data || []) as ServiceRow[]),
+    ...((own.data || []) as unknown as ServiceRow[]),
+    ...((seats.data || []) as unknown as ServiceRow[]),
+    ...((orgs.data || []) as unknown as ServiceRow[]),
   ])
     .filter((row) => isDomainService(row))
     .map((row) => {

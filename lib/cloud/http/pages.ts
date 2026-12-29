@@ -238,6 +238,9 @@ export async function GET(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to read Pages projects.', { status: 401 });
+    const { blockIfUnentitledApp } = await import('@/lib/portal/loadEntitlements');
+    const unpaid = await blockIfUnentitledApp(supabase, user, 'pages');
+    if (unpaid) return unpaid;
 
     const { searchParams } = new URL(req.url);
     const projectKey = searchParams.get('id') || searchParams.get('projectId') || searchParams.get('name');

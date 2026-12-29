@@ -5,7 +5,9 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase';
 import { Logo } from '@/components/site/logo';
-import { filterPortalNav, PORTAL_NAV_GROUPS, portalNavGroupForPath, searchPortalNav } from '@/lib/portal/nav';
+import { filterPortalNav, PORTAL_NAV_GROUPS, portalNavExpandedByDefault, portalNavGroupForPath, searchPortalNav } from '@/lib/portal/nav';
+import { ACCOUNT_APP_IDS } from '@/lib/portal/entitlements';
+import { EntitlementGate } from '@/components/portal/EntitlementGate';
 import { PortalAssistant } from '@/components/portal/portal-assistant';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -103,7 +105,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
       try {
         const [brandRes, appsRes] = await Promise.all([
           fetch('/api/portal/brand'),
-          fetch('/api/portal/apps'),
+          fetch('/api/portal/apps/'),
         ]);
         if (brandRes.ok) {
           const json = await brandRes.json();
@@ -116,11 +118,10 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
           );
           setEnabledApps(ids);
         } else {
-          setEnabledApps(null);
+          setEnabledApps(new Set(ACCOUNT_APP_IDS));
         }
       } catch {
-        /* keep platform chrome + fail-open nav */
-        setEnabledApps(null);
+        setEnabledApps(new Set(ACCOUNT_APP_IDS));
       }
     };
     init();
@@ -181,6 +182,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
   if (authScreen) {
     return <div className="min-h-[100dvh] bg-background">{children}</div>;
   }
+  const consoleScreen = /^\/portal\/service\/[^/]+\/console\/?$/.test(pathname || '');
 
   return (
     <div className="console-shell min-h-screen" style={brandStyle}>
@@ -199,7 +201,14 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
             <span className="font-semibold text-sm truncate max-w-[9rem]">{brandName}</span>
           </Link>
         </div>
-
+        <button
+          type="button"
+          onClick={() => setUserMenuOpen(!userMenuOpen)}
+          className="p-1.5 rounded hover:bg-muted/60"
+          aria-label="Account menu"
+        >
+          <User className="h-4 w-4" />
+        </button>
       </div>
 
       {/* User dropdown for both mobile & desktop */}
@@ -266,7 +275,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
 
           <nav className="px-1 py-2 space-y-3 flex-1 overflow-y-auto terminal-scrollbar">
             {navGroups.map((group) => {
-              const expanded = openGroups[group.id] ?? (group.id === 'home' || group.id === 'hosting' || group.id === activeGroup);
+              const expanded = openGroups[group.id] ?? portalNavExpandedByDefault(group.id, activeGroup);
               return (
                 <div key={group.id} className="space-y-0.5">
                   <button
@@ -389,8 +398,12 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
             </div>
           </header>
 
-          <main className="console-page p-4 sm:p-5 lg:p-6 max-w-6xl w-full min-w-0 overflow-x-hidden">
-            {children}
+          <main className={consoleScreen
+            ? 'w-full min-w-0 min-h-[calc(100dvh-3rem)] lg:min-h-[calc(100dvh-2.5rem)]'
+            : 'console-page p-4 sm:p-5 lg:p-6 max-w-6xl w-full min-w-0 overflow-x-hidden'}>
+            <EntitlementGate pathname={pathname || '/portal'} enabledApps={enabledApps}>
+              {children}
+            </EntitlementGate>
           </main>
         </div>
       </div>

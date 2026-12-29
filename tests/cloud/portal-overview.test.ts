@@ -56,6 +56,7 @@ describe('portal cloud overview honesty', () => {
     const page = read('app/(portal)/portal/cloud/page.tsx');
     const catalog = read('lib/cloud/portal-overview.ts');
     expect(page).toMatch(/PORTAL_CLOUD_DESKS/);
+    expect(page).toMatch(/CLOUD_DESK_APP_IDS/);
     expect(page).toMatch(/snapshotFromDeskPayload/);
     expect(page).toMatch(/PORTAL_USAGE_PATH/);
     expect(page).toMatch(/CONTACT/);

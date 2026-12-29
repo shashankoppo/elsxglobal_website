@@ -90,10 +90,7 @@ export default function PortalDashboardPage() {
       const supabase = createClient();
       const { data: authData } = await supabase.auth.getUser();
       if (!authData.user) {
-        setServices([]);
-        setInvoices([]);
-        setTickets([]);
-        setLoading(false);
+        router.replace('/portal/login?redirect=%2Fportal%2Fdashboard%2F');
         return;
       }
       setUser({ id: authData.user.id, email: authData.user.email || '' });
@@ -127,7 +124,7 @@ export default function PortalDashboardPage() {
             created_at: o.created_at,
           }));
         s = { data: [...orderCards, ...(s.data || [])] };
-        if (!purchasesRes.ok && !(s.data || []).length && !(inv.data || []).length) {
+        if ((!purchasesRes.ok || purchases.warning) && !(s.data || []).length && !(inv.data || []).length) {
           setLoadError('Dashboard records could not be loaded.');
         }
       } catch (err) {
@@ -143,7 +140,7 @@ export default function PortalDashboardPage() {
       setLoading(false);
     };
     init();
-  }, []);
+  }, [router]);
 
   if (loading) {
     return (
@@ -213,8 +210,8 @@ export default function PortalDashboardPage() {
           ['/portal/service', 'Services'],
           ['/portal/billing', 'Billing'],
           ['/portal/support', 'Support'],
-          ['/portal/partners', 'Partner'],
-          ['/portal/reseller', 'Reseller'],
+          ['/portal/domains', 'Domains'],
+          ['/portal/email', 'Email'],
           ['/portal/organization', 'Organization'],
           ['/portal/company', 'Company seats'],
           ['/portal/access', 'Access'],
@@ -291,7 +288,7 @@ export default function PortalDashboardPage() {
                   ? `/portal/service/${services[0].id}/console`
                 : action.id === 'ssh'
                   ? '/portal/service'
-                : services.length === 1 ? `/portal/service/${services[0].id}?action=${action.id}` : '/portal/service'
+                : services.length === 1 ? `/portal/service/${services[0].id}` : '/portal/service'
               }
               className="group liquid-glass-card rounded-2xl p-4 sm:p-5 text-left hover:border-signal/30 transition-all flex flex-col hover:-translate-y-1"
             >

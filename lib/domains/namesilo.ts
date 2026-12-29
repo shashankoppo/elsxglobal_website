@@ -30,7 +30,16 @@ export type NameSiloDomainInfo = {
   locked: boolean;
   privacy: boolean;
   nameservers: string[];
+  forwardUrl?: string;
+  forwardType?: string;
+  trafficType?: string;
+  verificationRequired?: boolean;
 };
+
+export type NameSiloDsRecord = { digest: string; keyTag: number; digestType: number; algorithm: number };
+export type NameSiloGlue = { host: string; ips: string[] };
+export type NameSiloEmailForward = { email: string; forwardsTo: string[] };
+export type NameSiloListedDomain = { domain: string; created: string; expires: string };
 
 export const NAMESILO_DNS_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'SRV', 'CAA'] as const;
 
@@ -102,6 +111,22 @@ function parseNameservers(value: unknown): string[] {
     return parseNameservers(row.nameserver ?? row.nameservers ?? row['#text'] ?? row._);
   }
   return [];
+}
+
+function rowsOf(value: unknown, nested?: string): Record<string, unknown>[] {
+  if (value == null || value === '') return [];
+  if (Array.isArray(value)) return value.flatMap((item) => rowsOf(item, nested));
+  if (typeof value !== 'object') return [];
+  const row = value as Record<string, unknown>;
+  if (nested && row[nested] != null) return rowsOf(row[nested], nested);
+  return [row];
+}
+
+function stringsOf(value: unknown): string[] {
+  if (value == null || value === '') return [];
+  if (Array.isArray(value)) return value.flatMap(stringsOf);
+  if (typeof value === 'object') return Object.values(value as Record<string, unknown>).flatMap(stringsOf);
+  return text(value).split(/[\s,]+/).filter(Boolean);
 }
 
 function truthyFlag(value: unknown): boolean {
@@ -325,6 +350,10 @@ export class NameSiloClient {
         locked: truthyFlag(result.data.locked) || text(result.data.locked).toLowerCase() === 'yes',
         privacy: truthyFlag(result.data.private),
         nameservers,
+        forwardUrl: text(result.data.forward_url),
+        forwardType: text(result.data.forward_type),
+        trafficType: text(result.data.traffic_type),
+        verificationRequired: truthyFlag(result.data.email_verification_required),
       },
     };
   }
@@ -438,6 +467,125 @@ export class NameSiloClient {
         ? { domain: text(result.data?.domain) || name, orderAmount: text(result.data?.order_amount) }
         : undefined,
     };
+  }
+
+  private async mutate(operation: string, params: Record<string, string>): Promise<NameSiloResult<null>> {
+    const result = await this.call(operation, params);
+    return { ...result, data: result.ok ? null : undefined };
+  }
+
+  async listDomains(): Promise<NameSiloResult<NameSiloListedDomain[]>> {
+    const out: NameSiloListedDomain[] = [];
+    for (let page = 1; page <= 50; page += 1) {
+      const result = await this.call('listDomains', page > 1 ? { page: String(page) } : {});
+      if (!result.ok || !result.data) return { ...result, data: undefined };
+      const entries = asList(result.data.domains);
+      for (const entry of entries) {
+        const domain = domainName(entry);
+        if (!domain) continue;
+        const row = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+        out.push({ domain, created: text(row.created), expires: text(row.expires) });
+      }
+      const pager = (result.data.pager || {}) as Record<string, unknown>;
+      const total = Number(pager.total) || 0;
+      if (!entries.length || out.length >= total || page === 50) return { ...result, data: out };
+    }
+    return { ok: true, code: '300', detail: 'success', pending: false, data: out };
+  }
+
+  async checkTransferStatus(domain: string): Promise<NameSiloResult<{ status: string; date: string; message: string }>> {
+    const result = await this.call('checkTransferStatus', { domain: normalizeDomainName(domain) });
+    if (!result.ok || !result.data) return { ...result, data: undefined };
+    return { ...result, data: { status: text(result.data.status), date: text(result.data.date), message: text(result.data.message) } };
+  }
+
+  resendTransferEmail(domain: string) {
+    return this.mutate('transferUpdateResendAdminEmail', { domain: normalizeDomainName(domain) });
+  }
+
+  resubmitTransfer(domain: string) {
+    return this.mutate('transferUpdateResubmitToRegistry', { domain: normalizeDomainName(domain) });
+  }
+
+  updateTransferCode(domain: string, auth: string) {
+    return this.mutate('transferUpdateChangeEPPCode', { domain: normalizeDomainName(domain), auth });
+  }
+
+  async listDsRecords(domain: string): Promise<NameSiloResult<NameSiloDsRecord[]>> {
+    const result = await this.call('dnsSecListRecords', { domain: normalizeDomainName(domain) });
+    if (!result.ok || !result.data) return { ...result, data: undefined };
+    return {
+      ...result,
+      data: rowsOf(result.data.ds_record).map((row) => ({
+        digest: text(row.digest),
+        keyTag: Number(row.key_tag) || 0,
+        digestType: Number(row.digest_type) || 0,
+        algorithm: Number(row.algorithm) || 0,
+      })).filter((row) => row.digest),
+    };
+  }
+
+  changeDsRecord(domain: string, record: NameSiloDsRecord, remove = false) {
+    return this.mutate(remove ? 'dnsSecDeleteRecord' : 'dnsSecAddRecord', {
+      domain: normalizeDomainName(domain),
+      digest: record.digest,
+      keyTag: String(record.keyTag),
+      digestType: String(record.digestType),
+      alg: String(record.algorithm),
+    });
+  }
+
+  async listGlue(domain: string): Promise<NameSiloResult<NameSiloGlue[]>> {
+    const result = await this.call('listRegisteredNameServers', { domain: normalizeDomainName(domain) });
+    if (!result.ok || !result.data) return { ...result, data: undefined };
+    return {
+      ...result,
+      data: rowsOf(result.data.hosts).map((row) => ({ host: text(row.host).toLowerCase(), ips: stringsOf(row.ip) })).filter((row) => row.host),
+    };
+  }
+
+  saveGlue(domain: string, glue: NameSiloGlue, currentHost?: string) {
+    const params: Record<string, string> = { domain: normalizeDomainName(domain), new_host: glue.host };
+    if (currentHost) params.current_host = currentHost;
+    glue.ips.slice(0, 13).forEach((ip, i) => { params[`ip${i + 1}`] = ip; });
+    return this.mutate(currentHost ? 'modifyRegisteredNameServer' : 'addRegisteredNameServer', params);
+  }
+
+  deleteGlue(domain: string, host: string) {
+    return this.mutate('deleteRegisteredNameServer', { domain: normalizeDomainName(domain), current_host: host });
+  }
+
+  async listEmailForwards(domain: string): Promise<NameSiloResult<NameSiloEmailForward[]>> {
+    const result = await this.call('listEmailForwards', { domain: normalizeDomainName(domain) });
+    if (!result.ok || !result.data) return { ...result, data: undefined };
+    return {
+      ...result,
+      data: rowsOf(result.data.addresses, 'entry')
+        .map((row) => ({ email: text(row.email), forwardsTo: stringsOf(row.forwards_to ?? row.forwards) }))
+        .filter((row) => row.email),
+    };
+  }
+
+  saveEmailForward(domain: string, email: string, forwardsTo: string[]) {
+    const params: Record<string, string> = { domain: normalizeDomainName(domain), email };
+    forwardsTo.slice(0, 5).forEach((to, i) => { params[`forward${i + 1}`] = to; });
+    return this.mutate('configureEmailForward', params);
+  }
+
+  deleteEmailForward(domain: string, email: string) {
+    return this.mutate('deleteEmailForward', { domain: normalizeDomainName(domain), email });
+  }
+
+  setForward(domain: string, input: { protocol: string; address: string; method: string; subdomain?: string }) {
+    const params: Record<string, string> = {
+      domain: normalizeDomainName(domain), protocol: input.protocol, address: input.address, method: input.method,
+    };
+    if (input.subdomain) params.sub_domain = input.subdomain;
+    return this.mutate(input.subdomain ? 'domainForwardSubDomain' : 'domainForward', params);
+  }
+
+  deleteSubdomainForward(domain: string, subdomain: string) {
+    return this.mutate('domainForwardSubDomainDelete', { domain: normalizeDomainName(domain), sub_domain: subdomain });
   }
 }
 

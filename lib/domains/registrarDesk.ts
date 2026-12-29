@@ -37,6 +37,10 @@ export type RegistrarRecord = {
   privacy?: boolean;
   locked?: boolean;
   message?: string;
+  created?: string;
+  forward_url?: string;
+  forward_type?: string;
+  verification_required?: boolean;
   checked_at: string;
   environment?: 'sandbox' | 'live';
 };
@@ -151,6 +155,10 @@ export function registrarSummary(row: Record<string, unknown> | null | undefined
     privacy: typeof registrar.privacy === 'boolean' ? registrar.privacy : undefined,
     locked: typeof registrar.locked === 'boolean' ? registrar.locked : undefined,
     message: text(registrar.message) || undefined,
+    created: text(registrar.created) || undefined,
+    forward_url: text(registrar.forward_url) || undefined,
+    forward_type: text(registrar.forward_type) || undefined,
+    verification_required: registrar.verification_required === true || undefined,
     checked_at: text(registrar.checked_at) || new Date().toISOString(),
     environment: registrar.environment === 'sandbox' ? 'sandbox' : registrar.environment === 'live' ? 'live' : undefined,
   };

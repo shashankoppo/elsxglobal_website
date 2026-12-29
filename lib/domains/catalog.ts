@@ -14,6 +14,7 @@ export type DomainTld = {
 };
 
 export type DomainCategory = 'Popular' | 'India' | 'Technology' | 'Business' | 'Community';
+export const DOMAIN_CATEGORIES: DomainCategory[] = ['Popular', 'India', 'Technology', 'Business', 'Community'];
 
 const CATEGORY_BY_TLD: Record<string, DomainCategory> = {
   '.in': 'India',

@@ -17,10 +17,15 @@ import {
   addWatch, listAutoRenew, listLabels, listWatchlist, loadPreferences, loadPriceBook,
   removeWatch, saveLabel, savePreferences, serverQuote, setDomainAutoRenew,
 } from '@/lib/domains/pricingStore';
-import { nameSiloFromSettings } from '@/lib/domains/namesilo';
-import { fetchRegistryRdap } from '@/lib/domains/rdapLookup';
+import { ADVANCED_ACTIONS, runAdvancedDomain, type AdvancedAction } from '@/lib/domains/advanced';
+import {
+  checkDomainStatuses as watchStatuses, createDomainKey, deleteTemplate, domainApiUsage, findInventory,
+  listDomainKeys, listStaffControls, listTemplates, revokeDomainKey, saveTemplate,
+} from '@/lib/domains/consoleStore';
+import { checkDomainHealth } from '@/lib/domains/health';
+import { applyTemplate } from '@/lib/domains/publicApi';
 import { CUSTOMER_SERVICE_LIST_SELECT, CUSTOMER_SERVICE_LIST_SELECT_FALLBACK } from '@/lib/portal/customerServiceSelect';
-import { isDomainService, loadRegistrarSettings, registrarReadiness, registrarSummary } from '@/lib/domains/registrarDesk';
+import { isDomainService, registrarSummary } from '@/lib/domains/registrarDesk';
 import { domainLifecycle, domainLifecycleLabel } from '@/lib/domains/lifecycle';
 import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess';
 
@@ -58,7 +63,7 @@ export async function GET() {
 
   const selectDomains = async (select: string) => {
     const [own, seats, orgs] = await Promise.all([
-      auth.supabase.from('hosting_services').select(select).eq('user_id', auth.userId).order('created_at', { ascending: false }).limit(100),
+      auth.supabase.from('hosting_services').select(select).eq('user_id', auth.userId).order('created_at', { ascending: false }).limit(500),
       seatOwnerIds.length
         ? auth.supabase.from('hosting_services').select(select).in('user_id', seatOwnerIds).order('created_at', { ascending: false }).limit(100)
         : Promise.resolve({ data: [] as ServiceRow[], error: null }),
@@ -107,6 +112,9 @@ export async function GET() {
               nameservers: registrar.nameservers || [],
               message: registrar.message || null,
               provider: registrar.provider,
+              forward_url: registrar.forward_url || null,
+              forward_type: registrar.forward_type || null,
+              verification_required: Boolean(registrar.verification_required),
             }
           : null,
         lifecycle,
@@ -114,12 +122,16 @@ export async function GET() {
       };
     });
 
-  const [ctx, preferences, watchlist, labels, renewals] = await Promise.all([
+  const [ctx, preferences, watchlist, labels, renewals, controls, templates, apiKeys, apiUsage] = await Promise.all([
     loadPriceBook(auth.userId),
     loadPreferences(auth.userId),
     listWatchlist(auth.userId),
     listLabels(auth.userId),
     listAutoRenew(auth.userId),
+    listStaffControls(auth.userId),
+    listTemplates(auth.userId),
+    listDomainKeys(auth.userId),
+    domainApiUsage(auth.userId),
   ]);
   const enriched = services.map((row) => {
     const id = String(row.id);
@@ -140,6 +152,7 @@ export async function GET() {
       auto_renew: renewals.has(id) ? renewals.get(id)! : null,
       tags: labels.get(id)?.tags || [],
       note: labels.get(id)?.note || '',
+      frozen: controls.get(id)?.frozen ? controls.get(id)!.freezeReason || 'Paused by staff.' : null,
     };
   });
   const portfolio = analyzePortfolio(
@@ -166,34 +179,18 @@ export async function GET() {
     portfolio,
     preferences,
     watchlist,
-    account: { ...ctx.book.account, transferOutBlocked: Boolean(ctx.account?.transferOutBlocked) },
+    account: {
+      ...ctx.book.account,
+      transferOutBlocked: Boolean(ctx.account?.transferOutBlocked),
+      changesBlocked: Boolean(ctx.account?.changesBlocked),
+      dnsBlocked: Boolean(ctx.account?.dnsBlocked),
+      apiBlocked: Boolean(ctx.account?.apiBlocked) || !ctx.config.policy.apiEnabled,
+    },
+    pricing: ctx.book,
+    templates,
+    apiKeys,
+    apiUsage,
   });
-}
-
-async function watchStatuses(domains: string[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  if (!domains.length) return out;
-  const settings = await loadRegistrarSettings();
-  if (registrarReadiness(settings).live) {
-    const checked = await nameSiloFromSettings(settings).checkAvailability(domains);
-    if (checked.ok && checked.data) {
-      for (const row of checked.data) out.set(row.domain, row.invalid ? 'invalid' : row.premium ? 'premium' : row.available ? 'available' : 'taken');
-      return out;
-    }
-  }
-  await Promise.all(domains.map(async (domain) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
-    try {
-      const res = await fetchRegistryRdap(domain, controller.signal);
-      out.set(domain, res.status === 404 ? 'unregistered' : res.ok ? 'registered' : 'unknown');
-    } catch {
-      out.set(domain, 'unknown');
-    } finally {
-      clearTimeout(timer);
-    }
-  }));
-  return out;
 }
 
 const BULK_ACTIONS = new Set<DomainControlAction>(['sync', 'lock', 'unlock', 'privacy-on', 'privacy-off', 'nameservers']);
@@ -244,6 +241,32 @@ async function runAccountAction(userId: string, action: string, body: Record<str
       if (!UUID.test(id) || !(await cancelDomainTransfer(userId, id))) return fail('This transfer can no longer be cancelled.', 409);
       return done('Transfer request cancelled.');
     }
+    case 'health': {
+      if (!UUID.test(serviceId)) return fail('Service not found.', 404);
+      if (!consumeRateLimit(`domain-health:${userId}`, { limit: 10, windowMs: 60_000 }).ok) return fail('Wait a moment before checking again.', 429);
+      const row = await findInventory(serviceId, userId);
+      if (!row) return fail('Service not found.', 404);
+      return done('Health check complete.', { health: await checkDomainHealth(row.domain, row.registrar?.nameservers) });
+    }
+    case 'template-save': {
+      const saved = await saveTemplate(userId, (body.template || {}) as Record<string, unknown>);
+      return saved.ok ? done('Template saved.') : fail(saved.error);
+    }
+    case 'template-delete':
+      return (await deleteTemplate(userId, String(body.templateId || ''))) ? done('Template deleted.') : fail('Template not found.', 404);
+    case 'template-apply': {
+      if (!UUID.test(serviceId)) return fail('Service not found.', 404);
+      const result = await applyTemplate(userId, serviceId, String(body.templateId || ''), 'customer');
+      return result.ok ? done(result.message) : fail(result.message, 409);
+    }
+    case 'api-key-create': {
+      const { config, account } = await loadPriceBook(userId);
+      if (!config.policy.apiEnabled || account?.apiBlocked) return fail('Domain API access is disabled on this account.', 403);
+      const created = await createDomainKey(userId, String(body.name || ''), String(body.level || ''), Number(body.days));
+      return created.ok ? done('API key created. Copy it now; it will not be shown again.', { secret: created.secret }) : fail(created.error, 409);
+    }
+    case 'api-key-revoke':
+      return (await revokeDomainKey(userId, String(body.keyId || ''))) ? done('API key revoked.') : fail('API key not found.', 404);
     case 'bulk': {
       const op = String(body.operation || '');
       const ids = Array.isArray(body.serviceIds) ? Array.from(new Set(body.serviceIds.map(String))).filter((id) => UUID.test(id)) : [];
@@ -275,7 +298,7 @@ export async function POST(req: Request) {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
 
-  const limited = consumeRateLimit(`portal-domain:${auth.userId}`, { limit: 30, windowMs: 60_000 });
+  const limited = consumeRateLimit(`portal-domain:${auth.userId}`, { limit: 60, windowMs: 60_000 });
   if (!limited.ok) {
     return NextResponse.json({ error: 'Too many domain actions. Try again shortly.' }, { status: 429 });
   }
@@ -298,6 +321,21 @@ export async function POST(req: Request) {
     if (handled) return handled;
   } catch {
     return NextResponse.json({ error: 'That change could not be saved. Try again shortly.' }, { status: 503 });
+  }
+
+  if (ADVANCED_ACTIONS.has(action)) {
+    try {
+      const result = await runAdvancedDomain({
+        serviceId: String(body.serviceId || ''),
+        userId: auth.userId,
+        action: action as AdvancedAction,
+        payload: body.data && typeof body.data === 'object' ? body.data : {},
+      });
+      if (!result.ok) return NextResponse.json({ error: result.message }, { status: 409 });
+      return NextResponse.json({ ok: true, message: result.message, data: result.data ?? null });
+    } catch {
+      return NextResponse.json({ error: 'That change could not be completed. Try again shortly.' }, { status: 503 });
+    }
   }
 
   if (!ACTIONS.has(action as DomainControlAction) && !DNS_ACTIONS.has(action)) {

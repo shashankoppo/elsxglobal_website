@@ -6,7 +6,7 @@
  */
 
 import { DOMAIN_PRICING } from '@/lib/data/cloud-pricing';
-import { listDomainTlds, type DomainTld } from '@/lib/domains/catalog';
+import { DOMAIN_CATEGORIES, listDomainTlds, type DomainCategory, type DomainTld } from '@/lib/domains/catalog';
 
 export type DomainOperationKind = 'register' | 'renew' | 'transfer';
 
@@ -28,6 +28,10 @@ export type DomainRateOverride = {
   privacySupported: boolean;
   featured: boolean;
   note: string;
+  registerEnabled: boolean;
+  transferEnabled: boolean;
+  category: DomainCategory | '';
+  sortOrder: number;
 };
 
 export type DiscountTier = { min: number; bps: number };
@@ -40,6 +44,10 @@ export type DomainPricingPolicy = {
   volumeTiers: DiscountTier[];
   defaultMaxDomains: number;
   requirePaidTransfer: boolean;
+  salesPaused: boolean;
+  salesPausedMessage: string;
+  blockedTerms: string[];
+  apiEnabled: boolean;
 };
 
 export type DomainAccountPolicy = {
@@ -49,6 +57,11 @@ export type DomainAccountPolicy = {
   maxDomains: number | null;
   purchaseBlocked: boolean;
   transferOutBlocked: boolean;
+  changesBlocked: boolean;
+  dnsBlocked: boolean;
+  apiBlocked: boolean;
+  customRates: Record<string, number>;
+  expiresAt: string | null;
   note: string;
 };
 
@@ -63,6 +76,9 @@ export type DomainRate = DomainTld & {
   maxYears: number;
   privacySupported: boolean;
   note: string;
+  registerEnabled: boolean;
+  transferEnabled: boolean;
+  sortOrder: number;
 };
 
 export type DomainPriceBook = {
@@ -70,6 +86,7 @@ export type DomainPriceBook = {
   termTiers: DiscountTier[];
   volumeTiers: DiscountTier[];
   maxDiscountBps: number;
+  salesPaused: string | null;
   account: {
     signedIn: boolean;
     label: string;
@@ -102,6 +119,10 @@ export const DEFAULT_DOMAIN_POLICY: DomainPricingPolicy = {
   volumeTiers: [],
   defaultMaxDomains: 100,
   requirePaidTransfer: true,
+  salesPaused: false,
+  salesPausedMessage: '',
+  blockedTerms: [],
+  apiEnabled: true,
 };
 
 const REGISTRY_MIN_YEARS: Record<string, number> = { '.ai': 2 };
@@ -133,6 +154,10 @@ export function defaultRateOverride(tld: DomainTld): DomainRateOverride {
     privacySupported: true,
     featured: tld.popular,
     note: '',
+    registerEnabled: true,
+    transferEnabled: true,
+    category: '',
+    sortOrder: 0,
   };
 }
 
@@ -156,6 +181,12 @@ export function normalizePolicy(raw: Partial<DomainPricingPolicy> | null | undef
     volumeTiers: tiers(r.volumeTiers, 10000),
     defaultMaxDomains: clampInt(r.defaultMaxDomains, 1, 100000, d.defaultMaxDomains),
     requirePaidTransfer: r.requirePaidTransfer === undefined ? d.requirePaidTransfer : r.requirePaidTransfer === true,
+    salesPaused: r.salesPaused === true,
+    salesPausedMessage: String(r.salesPausedMessage || '').trim().slice(0, 160),
+    blockedTerms: Array.from(new Set((Array.isArray(r.blockedTerms) ? r.blockedTerms : String(r.blockedTerms || '').split(/[\s,]+/))
+      .map((t) => String(t || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, ''))
+      .filter((t) => t.length >= 3))).slice(0, 200),
+    apiEnabled: r.apiEnabled !== false,
   };
 }
 
@@ -185,6 +216,10 @@ export function normalizeRateOverride(tld: DomainTld, raw: Partial<DomainRateOve
     privacySupported: raw.privacySupported === undefined ? d.privacySupported : raw.privacySupported === true,
     featured: raw.featured === undefined ? d.featured : raw.featured === true,
     note: String(raw.note || '').trim().slice(0, 160),
+    registerEnabled: raw.registerEnabled !== false,
+    transferEnabled: raw.transferEnabled !== false,
+    category: DOMAIN_CATEGORIES.includes(raw.category as DomainCategory) ? (raw.category as DomainCategory) : '',
+    sortOrder: clampInt(raw.sortOrder, -1000, 1000, 0),
   };
 }
 
@@ -197,8 +232,27 @@ export function normalizeAccountPolicy(userId: string, raw: Partial<DomainAccoun
     maxDomains: r.maxDomains == null || (r.maxDomains as unknown) === '' ? null : clampInt(r.maxDomains, 0, 100000, 0),
     purchaseBlocked: r.purchaseBlocked === true,
     transferOutBlocked: r.transferOutBlocked === true,
+    changesBlocked: r.changesBlocked === true,
+    dnsBlocked: r.dnsBlocked === true,
+    apiBlocked: r.apiBlocked === true,
+    customRates: Object.fromEntries(Object.entries(r.customRates && typeof r.customRates === 'object' ? r.customRates : {})
+      .filter(([id, v]) => /^domain-[a-z0-9-]+$/.test(id) && Number(v) > 0)
+      .slice(0, 100)
+      .map(([id, v]) => [id, Math.max(100, roundRupee(clampInt(v, 0, 100_000_000, 0)))])),
+    expiresAt: r.expiresAt && !Number.isNaN(Date.parse(r.expiresAt)) ? new Date(r.expiresAt).toISOString() : null,
     note: String(r.note || '').trim().slice(0, 300),
   };
+}
+
+/** Pricing benefits lapse after expiresAt; restrictions stay in force. */
+export function effectiveAccountPolicy(policy: DomainAccountPolicy, now = Date.now()): DomainAccountPolicy {
+  if (!policy.expiresAt || Date.parse(policy.expiresAt) > now) return policy;
+  return { ...policy, discountBps: 0, customRates: {}, maxDomains: null };
+}
+
+export function blockedDomainTerm(domain: string, policy: Pick<DomainPricingPolicy, 'blockedTerms'>): string | null {
+  const label = domain.toLowerCase().split('.')[0] || '';
+  return policy.blockedTerms.find((term) => label.includes(term)) || null;
 }
 
 export function costPlus(costPaise: number, markupBps: number): number {
@@ -234,6 +288,10 @@ export function resolveRate(tld: DomainTld, override: DomainRateOverride, policy
     maxYears: override.maxYears,
     privacySupported: override.privacySupported,
     note: override.note,
+    category: override.category || tld.category,
+    registerEnabled: override.registerEnabled !== false,
+    transferEnabled: override.transferEnabled !== false,
+    sortOrder: override.sortOrder || 0,
   };
 }
 
@@ -247,11 +305,29 @@ export function buildPriceBook(input: {
 } = {}): DomainPriceBook {
   const policy = input.policy || DEFAULT_DOMAIN_POLICY;
   const byId = new Map((input.overrides || []).map((row) => [row.planId, row]));
+  const custom = input.account?.customRates || {};
+  const rates = listDomainTlds().map((tld) => {
+    const override = byId.get(tld.planId) || defaultRateOverride(tld);
+    const rate = resolveRate(tld, override, policy, input.now);
+    const agreed = custom[tld.planId];
+    if (!agreed) return rate;
+    const register = Math.max(agreed, marginFloor(override.costRegisterPaise, policy));
+    return {
+      ...rate,
+      pricePaise: register,
+      registerPaise: register,
+      listRegisterPaise: register,
+      promoEndsAt: null,
+      renewPaise: Math.max(agreed, marginFloor(override.costRenewPaise, policy)),
+      transferPaise: Math.max(agreed, marginFloor(override.costTransferPaise, policy)),
+    };
+  }).sort((a, b) => a.sortOrder - b.sortOrder);
   return {
-    rates: listDomainTlds().map((tld) => resolveRate(tld, byId.get(tld.planId) || defaultRateOverride(tld), policy, input.now)),
+    rates,
     termTiers: policy.termTiers,
     volumeTiers: policy.volumeTiers,
     maxDiscountBps: policy.maxDiscountBps,
+    salesPaused: policy.salesPaused ? policy.salesPausedMessage || 'New domain purchases are temporarily paused. Try again later.' : null,
     account: {
       signedIn: Boolean(input.signedIn),
       label: input.account?.label || '',
@@ -351,7 +427,10 @@ export function quoteFloor(override: DomainRateOverride, policy: DomainPricingPo
 export function purchaseBlockReason(book: DomainPriceBook, rate: DomainRate, kind: DomainOperationKind): string | null {
   if (book.account.purchaseBlocked) return 'Domain purchases are paused on this account. Contact support.';
   if (kind === 'renew') return null;
+  if (book.salesPaused) return book.salesPaused;
   if (!rate.enabled) return `${rate.tld} domains are not available for purchase right now.`;
+  if (kind === 'register' && rate.registerEnabled === false) return `New ${rate.tld} registrations are paused.`;
+  if (kind === 'transfer' && rate.transferEnabled === false) return `${rate.tld} transfers are paused.`;
   if (book.account.ownedDomains >= book.account.maxDomains) {
     return `This account has reached its limit of ${book.account.maxDomains} domains. Contact support to raise it.`;
   }

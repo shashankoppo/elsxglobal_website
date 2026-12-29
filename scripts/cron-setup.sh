@@ -50,6 +50,9 @@ CRON_CONTENT="# ================================================================
 # A-03: hourly storage/tunnel meter collectors (requires ADMIN_SECRET in environment)
 0 * * * * METER_COLLECT_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/meter-collect.mjs >> $LOG_DIR/meter-collect.log 2>&1
 
+# Domain registrar sync every 2 hours
+30 */2 * * * DOMAIN_SYNC_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/domain-sync.mjs >> $LOG_DIR/domain-sync.log 2>&1
+
 # Daily renewal / offer notification collector at 06:15 UTC
 15 6 * * * NOTIFICATION_COLLECT_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/notification-collect.mjs >> $LOG_DIR/notification-collect.log 2>&1
 
@@ -75,6 +78,7 @@ info "Installed cron jobs:"
 info "  • Nightly DB backup at 2:00 AM UTC → $BACKUP_DIR/"
 info "  • Health monitor + auto-heal every 5 minutes → $LOG_DIR/health.log"
 info "  • Hourly meter collectors (storage/tunnel) → $LOG_DIR/meter-collect.log"
+info "  • Domain registrar sync every 2 hours → $LOG_DIR/domain-sync.log"
 info "  • Daily renewal notification collector (06:15 UTC) → $LOG_DIR/notification-collect.log"
 info "  • Daily usage invoice job (06:45 UTC) → $LOG_DIR/usage-invoice.log"
 info "  • Weekly safe Docker image & build-cache cleanup (Sundays 3:00 AM UTC)"

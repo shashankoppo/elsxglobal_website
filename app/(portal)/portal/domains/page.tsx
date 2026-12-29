@@ -5,7 +5,13 @@ import Link from 'next/link';
 import { ArrowLeft, Download, Globe, Lock, Plus, Search, Unlock } from 'lucide-react';
 import { ProductConsole } from '@/components/console/ProductConsole';
 import { ConsoleEmpty } from '@/components/console/ConsoleKit';
-import { DomainControls } from '@/components/domains/domain-controls';
+import { DomainControls, type DomainTemplateView } from '@/components/domains/domain-controls';
+import { DomainAnalyticsView, downloadText } from '@/components/domains/domain-analytics';
+import {
+  DomainApiSection, DomainTemplates, PortalDomainPricing, type DomainApiKeyView, type DomainApiUsageView,
+} from '@/components/domains/domain-console-sections';
+import { buildDomainAnalytics, operationLabel, toCsv } from '@/lib/domains/analytics';
+import type { DomainPriceBook } from '@/lib/domains/pricing';
 import { TransferRequestForm } from '@/components/domains/transfer-request-form';
 import { daysUntil, domainCheckoutHref } from '@/lib/domains/catalog';
 import {
@@ -22,8 +28,11 @@ type DomainRow = {
   plan_id: string | null;
   plan_name: string | null;
   status: string | null;
+  created_at?: string | null;
   issued_at: string | null;
   renewal_date: string | null;
+  privacy_supported?: boolean;
+  frozen?: string | null;
   manageable?: boolean;
   renewal_options?: Array<{ years: number; paise: number }>;
   renewal_paise?: number;
@@ -40,10 +49,19 @@ type DomainRow = {
     checked_at?: string | null;
     nameservers?: string[];
     message?: string | null;
+    forward_url?: string | null;
+    forward_type?: string | null;
+    verification_required?: boolean;
   } | null;
 };
 
-type Activity = { id: string; service_id: string | null; domain: string; operation: string; status: string; response_detail?: string | null; created_at?: string | null };
+type Activity = { id: string; service_id: string | null; domain: string; operation: string; status: string; actor?: string | null; response_detail?: string | null; created_at?: string | null };
+
+const VIEWS = [
+  ['domains', 'Domains'], ['analytics', 'Analytics'], ['transfers', 'Transfers'], ['watchlist', 'Watchlist'],
+  ['templates', 'Templates'], ['pricing', 'Pricing'], ['api', 'API'], ['defaults', 'Defaults'], ['activity', 'Activity'],
+] as const;
+type View = (typeof VIEWS)[number][0];
 
 const LIFECYCLE: Record<DomainLifecycle, { label: string; tone: string }> = {
   active: { label: 'Active', tone: 'text-emerald-500 bg-emerald-500/10' },
@@ -53,21 +71,6 @@ const LIFECYCLE: Record<DomainLifecycle, { label: string; tone: string }> = {
   pending_registration: { label: 'Registering', tone: 'text-sky-500 bg-sky-500/10' },
   transfer_pending: { label: 'Transfer pending', tone: 'text-sky-500 bg-sky-500/10' },
   unconfirmed: { label: 'Needs sync', tone: 'text-text-muted-v4 bg-ink-surface-2' },
-};
-
-const OPERATIONS: Record<string, string> = {
-  sync: 'Synced details',
-  lock: 'Locked domain',
-  unlock: 'Unlocked domain',
-  nameservers: 'Changed nameservers',
-  'email-auth-code': 'Requested transfer code',
-  'privacy-on': 'Enabled privacy',
-  'privacy-off': 'Disabled privacy',
-  'dns-add': 'Added DNS record',
-  'dns-update': 'Updated DNS record',
-  'dns-delete': 'Deleted DNS record',
-  'transfer-request': 'Transfer request',
-  renew: 'Renewed domain',
 };
 
 const BULK = [
@@ -109,7 +112,19 @@ export default function PortalDomainsPage() {
   const [activity, setActivity] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [view, setView] = useState<'domains' | 'transfers' | 'watchlist' | 'defaults' | 'activity'>('domains');
+  const [view, setViewState] = useState<View>('domains');
+  const [pricing, setPricing] = useState<DomainPriceBook | null>(null);
+  const [templates, setTemplates] = useState<DomainTemplateView[]>([]);
+  const [apiKeys, setApiKeys] = useState<DomainApiKeyView[]>([]);
+  const [apiUsage, setApiUsage] = useState<DomainApiUsageView | null>(null);
+  const [actQuery, setActQuery] = useState('');
+  const [failedOnly, setFailedOnly] = useState(false);
+  const setView = (next: View) => {
+    setViewState(next);
+    const url = new URL(window.location.href);
+    if (next === 'domains') url.searchParams.delete('view'); else url.searchParams.set('view', next);
+    window.history.replaceState(window.history.state, '', url.toString());
+  };
   const [portfolio, setPortfolio] = useState<PortfolioReport | null>(null);
   const [preferences, setPreferences] = useState<DomainPreferences>(DEFAULT_DOMAIN_PREFERENCES);
   const [watchlist, setWatchlist] = useState<WatchRow[]>([]);
@@ -122,7 +137,7 @@ export default function PortalDomainsPage() {
   const [tag, setTag] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
-  const [sort, setSort] = useState<'name' | 'expiry'>('expiry');
+  const [sort, setSort] = useState<'name' | 'expiry' | 'price' | 'newest'>('expiry');
   const [renewYears, setRenewYears] = useState(1);
   const [error, setError] = useState('');
   const selected = rows.find((row) => row.id === selectedId) || null;
@@ -141,6 +156,10 @@ export default function PortalDomainsPage() {
       setPreferences(json.preferences || DEFAULT_DOMAIN_PREFERENCES);
       setWatchlist(Array.isArray(json.watchlist) ? json.watchlist : []);
       setAccount(json.account || null);
+      setPricing(json.pricing || null);
+      setTemplates(Array.isArray(json.templates) ? json.templates : []);
+      setApiKeys(Array.isArray(json.apiKeys) ? json.apiKeys : []);
+      setApiUsage(json.apiUsage || null);
       setError('');
     } catch {
       setError('Could not load domains');
@@ -150,8 +169,11 @@ export default function PortalDomainsPage() {
   }, []);
 
   useEffect(() => {
-    const initial = new URLSearchParams(window.location.search).get('id');
+    const params = new URLSearchParams(window.location.search);
+    const initial = params.get('id');
     if (initial) setSelectedId(initial);
+    const v = params.get('view');
+    if (VIEWS.some(([id]) => id === v)) setViewState(v as View);
     void load();
   }, [load]);
 
@@ -172,23 +194,24 @@ export default function PortalDomainsPage() {
         && (!needle || `${row.domain || ''} ${(row.tags || []).join(' ')} ${row.note || ''}`.toLowerCase().includes(needle)))
       .sort((a, b) => {
         if (sort === 'name') return (a.domain || '').localeCompare(b.domain || '');
+        if (sort === 'price') return (b.renewal_paise || 0) - (a.renewal_paise || 0);
+        if (sort === 'newest') return Date.parse(b.issued_at || '') - Date.parse(a.issued_at || '') || 0;
         return (daysUntil(expiryOf(a)) ?? Infinity) - (daysUntil(expiryOf(b)) ?? Infinity);
       });
   }, [rows, query, filter, sort, tag]);
 
-  const exportCsv = () => {
-    const cell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const lines = [
-      ['Domain', 'Status', 'Expires', 'Locked', 'Privacy', 'Nameservers', 'Renewal billing', 'Renewal INR', 'Tags'],
-      ...visible.map((row) => [row.domain, LIFECYCLE[row.lifecycle]?.label, expiryOf(row), row.registrar?.locked, row.registrar?.privacy, (row.registrar?.nameservers || []).join(' '), row.auto_renew, (row.renewal_paise || 0) / 100, (row.tags || []).join(' ')]),
-    ].map((line) => line.map(cell).join(','));
-    const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'domains.csv';
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const exportCsv = () => downloadText('domains.csv', toCsv([
+    ['Domain', 'Status', 'Expires', 'Locked', 'Privacy', 'Nameservers', 'Renewal billing', 'Renewal INR', 'Tags'],
+    ...visible.map((row) => [row.domain, LIFECYCLE[row.lifecycle]?.label, expiryOf(row), row.registrar?.locked, row.registrar?.privacy, (row.registrar?.nameservers || []).join(' '), row.auto_renew, (row.renewal_paise || 0) / 100, (row.tags || []).join(' ')]),
+  ]), 'text/csv');
+
+  const analytics = useMemo(() => buildDomainAnalytics(rows.map((row) => ({
+    id: row.id, domain: row.domain, lifecycle: row.lifecycle, expires: expiryOf(row), createdAt: row.created_at || row.issued_at,
+    locked: row.registrar?.locked ?? null, privacy: row.registrar?.privacy ?? null, autoRenew: row.auto_renew ?? null,
+    nameservers: row.registrar?.nameservers || [], checkedAt: row.registrar?.checked_at || null, renewalPaise: row.renewal_paise || 0, tags: row.tags,
+  })), activity), [rows, activity]);
+  const shownActivity = activity.filter((a) => (!failedOnly || a.status === 'failed')
+    && (!actQuery || `${a.domain} ${operationLabel(a.operation)} ${a.response_detail || ''}`.toLowerCase().includes(actQuery.toLowerCase())));
 
   const options = selected?.renewal_options || [];
   const lastOption = options[options.length - 1];
@@ -237,12 +260,20 @@ export default function PortalDomainsPage() {
                 <Badge state={selected.lifecycle} />
               </div>
               <p className="text-sm text-text-secondary-v4">{selected.lifecycleLabel}</p>
+              {selected.frozen ? <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-500">Changes are paused by staff: {selected.frozen}</p> : null}
+              {selected.registrar?.verification_required ? <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-500">The registrant email for this domain still needs verification.</p> : null}
               {selected.manageable === false ? (
                 <p className="text-sm text-text-muted-v4">Only the account owner can change this domain&apos;s settings.</p>
               ) : (
                 <DomainControls
                   key={selected.id}
                   serviceId={selected.id}
+                  domain={(selected.domain || '').toLowerCase()}
+                  templates={templates}
+                  forwardUrl={selected.registrar?.forward_url}
+                  forwardType={selected.registrar?.forward_type}
+                  privacySupported={selected.privacy_supported !== false}
+                  transferring={selected.registrar?.status === 'transfer_pending'}
                   nameservers={selected.registrar?.nameservers || []}
                   locked={selected.registrar?.locked ?? null}
                   privacy={selected.registrar?.privacy ?? null}
@@ -292,7 +323,7 @@ export default function PortalDomainsPage() {
       ) : (
         <>
           <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-hairline">
-            {([['domains', 'Domains'], ['transfers', 'Transfers'], ['watchlist', 'Watchlist'], ['defaults', 'Defaults'], ['activity', 'Activity']] as const).map(([id, label]) => (
+            {VIEWS.map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`whitespace-nowrap px-3 py-2 text-sm border-b-2 ${view === id ? 'border-signal font-medium text-text-primary-v4' : 'border-transparent text-text-muted-v4'}`}>{label}</button>
             ))}
           </div>
@@ -300,7 +331,27 @@ export default function PortalDomainsPage() {
           {view === 'transfers' ? <div className="max-w-2xl rounded-2xl border border-hairline p-5"><TransferRequestForm embedded /></div> : null}
           {view === 'watchlist' ? <DomainWatchlist rows={watchlist} onChanged={() => void load()} /> : null}
           {view === 'defaults' ? (loading ? null : <DomainDefaults preferences={preferences} account={account} onChanged={() => void load()} />) : null}
-          {view === 'activity' ? <div className="rounded-2xl border border-hairline p-5"><ActivityList items={activity} showDomain /></div> : null}
+          {view === 'analytics' ? (rows.length ? (
+            <DomainAnalyticsView data={analytics} onFilter={(kind, value) => {
+              setQuery(kind === 'tld' ? value : '');
+              setTag(kind === 'tag' ? value : '');
+              setFilter(kind !== 'status' ? 'all' : value === 'active' ? 'active' : ['expiring_soon', 'expired', 'renew_failed'].includes(value) ? 'attention' : 'pending');
+              setView('domains');
+            }} />
+          ) : <ConsoleEmpty title="No analytics yet" hint="Analytics appear once you have a domain." />) : null}
+          {view === 'templates' ? <DomainTemplates templates={templates} domains={rows.filter((r) => r.manageable !== false && r.registrar?.status === 'registered').map((r) => ({ id: r.id, domain: r.domain || '' }))} onChanged={() => void load()} /> : null}
+          {view === 'pricing' && pricing ? <PortalDomainPricing book={pricing} /> : null}
+          {view === 'api' ? <DomainApiSection keys={apiKeys} usage={apiUsage} blocked={Boolean(account?.apiBlocked)} sampleDomain={rows[0]?.domain || ''} onChanged={() => void load()} /> : null}
+          {view === 'activity' ? (
+            <div className="space-y-3 rounded-2xl border border-hairline p-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <input aria-label="Search activity" value={actQuery} onChange={(e) => setActQuery(e.target.value)} placeholder="Search activity" className="min-w-[200px] flex-1 rounded-btn border border-hairline bg-ink px-3 py-2 text-sm" />
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={failedOnly} onChange={(e) => setFailedOnly(e.target.checked)} />Failures only</label>
+                <button type="button" onClick={() => downloadText('domain-activity.csv', toCsv([['Time', 'Domain', 'Action', 'Status', 'Source', 'Detail'], ...shownActivity.map((a) => [a.created_at, a.domain, operationLabel(a.operation), a.status, a.actor, a.response_detail])]), 'text/csv')} className="v4-btn-secondary px-3 py-2 text-sm">Export</button>
+              </div>
+              <ActivityList items={shownActivity} showDomain />
+            </div>
+          ) : null}
 
           {view === 'domains' ? (
             loading ? (
@@ -353,6 +404,8 @@ export default function PortalDomainsPage() {
                   <select aria-label="Sort domains" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="rounded-btn border border-hairline bg-ink px-3 py-2 text-sm">
                     <option value="expiry">Expiring first</option>
                     <option value="name">Name A–Z</option>
+                    <option value="price">Highest renewal</option>
+                    <option value="newest">Newest</option>
                   </select>
                   <button type="button" onClick={exportCsv} className="v4-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-sm"><Download className="h-4 w-4" /> Export</button>
                 </div>
@@ -425,13 +478,14 @@ function ActivityList({ items, showDomain = false }: { items: Activity[]; showDo
       {items.map((item) => (
         <li key={item.id} className="py-2.5 text-sm">
           <p className="text-text-primary-v4">
-            {OPERATIONS[item.operation] || item.operation}
+            {operationLabel(item.operation)}
             {showDomain ? <span className="text-text-secondary-v4"> · {item.domain}</span> : null}
             {item.status === 'failed' ? <span className="ml-2 text-xs text-red-500">Failed</span> : null}
           </p>
           <p className="text-xs text-text-muted-v4">
             {item.created_at ? new Date(item.created_at).toLocaleString('en-IN') : ''}
-            {item.status === 'failed' && item.response_detail ? ` · ${item.response_detail}` : ''}
+            {item.actor && item.actor !== 'customer' ? ` · ${item.actor === 'api' ? 'via API' : item.actor === 'staff' ? 'by support' : 'automatic'}` : ''}
+            {(item.status === 'failed' || item.status === 'rejected' || item.operation === 'drift') && item.response_detail ? ` · ${item.response_detail}` : ''}
           </p>
         </li>
       ))}

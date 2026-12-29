@@ -453,6 +453,8 @@ export default function ServiceDetailPage() {
           <p className="text-sm text-text-secondary-v4">{detail.registrar?.message || 'Registration stays pending until NameSilo or staff confirm the name.'}</p>
           <DomainControls
             serviceId={svc.id}
+            domain={String(svc.domain || svc.hostname || '').toLowerCase()}
+            transferring={detail.registrar?.status === 'transfer_pending'}
             nameservers={detail.registrar?.nameservers || []}
             locked={detail.registrar?.locked ?? null}
             privacy={detail.registrar?.privacy ?? null}

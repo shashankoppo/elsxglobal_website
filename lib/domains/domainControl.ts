@@ -4,7 +4,7 @@
  * Every attempt is written to domain_operations before the registrar call is acknowledged.
  */
 
-import { pgFindOneByColumn, pgInsertRow, pgUpsertRow, withPgClient } from '@/lib/db/pgFallback';
+import { pgFindOneByColumn, pgInsertRow, withPgClient } from '@/lib/db/pgFallback';
 import { domainLifecycle } from '@/lib/domains/lifecycle';
 import {
   isDomainService,
@@ -19,6 +19,7 @@ import {
   NAMESILO_DNS_TYPES,
   type NameSiloDnsInput,
   type NameSiloDnsRecord,
+  type NameSiloDomainInfo,
 } from '@/lib/domains/namesilo';
 
 type AdminLike = { from: (table: string) => any };
@@ -35,7 +36,7 @@ function isNameserver(host: string): boolean {
   return /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host);
 }
 
-async function withDomainLock<T>(domain: string, fn: () => Promise<T>): Promise<T> {
+export async function withDomainLock<T>(domain: string, fn: () => Promise<T>): Promise<T> {
   let locked = false;
   try {
     return await withPgClient(async (client) => {
@@ -53,7 +54,7 @@ async function withDomainLock<T>(domain: string, fn: () => Promise<T>): Promise<
   }
 }
 
-async function recordOperation(row: Record<string, unknown>) {
+export async function recordOperation(row: Record<string, unknown>) {
   try {
     await pgInsertRow('domain_operations', row);
   } catch {
@@ -61,7 +62,8 @@ async function recordOperation(row: Record<string, unknown>) {
   }
 }
 
-async function loadService(serviceId: string, admin?: AdminLike | null) {
+export async function loadService(serviceId: string, admin?: AdminLike | null) {
+  if (!/^[0-9a-f-]{36}$/i.test(serviceId)) return null;
   if (admin) {
     const { data } = await admin.from('hosting_services').select('*').eq('id', serviceId).maybeSingle();
     if (data) return data as Record<string, unknown>;
@@ -69,20 +71,71 @@ async function loadService(serviceId: string, admin?: AdminLike | null) {
   return pgFindOneByColumn('hosting_services', 'id', serviceId);
 }
 
-async function saveRegistrar(service: Record<string, unknown>, patch: Record<string, unknown>, admin?: AdminLike | null) {
+export async function saveRegistrar(service: Record<string, unknown>, patch: Record<string, unknown>, admin?: AdminLike | null) {
   const specs =
     service.specs_json && typeof service.specs_json === 'object'
       ? { ...(service.specs_json as Record<string, unknown>) }
       : {};
   const previous = specs.registrar && typeof specs.registrar === 'object' ? (specs.registrar as Record<string, unknown>) : {};
   specs.registrar = { ...previous, ...patch, checked_at: new Date().toISOString() };
-  const update = { id: service.id, specs_json: specs, updated_at: new Date().toISOString() };
+  service.specs_json = specs;
   if (admin) {
-    await admin.from('hosting_services').update({ specs_json: specs, updated_at: update.updated_at }).eq('id', service.id);
-    return;
+    const { error } = await admin.from('hosting_services').update({ specs_json: specs, updated_at: new Date().toISOString() }).eq('id', service.id);
+    if (!error) return;
   }
-  await pgUpsertRow('hosting_services', update, 'id');
+  await withPgClient((client) => client.query(
+    'UPDATE public.hosting_services SET specs_json = $2::jsonb, updated_at = now() WHERE id = $1',
+    [service.id, JSON.stringify(specs)],
+  ));
 }
+
+export async function activateDomainService(serviceId: unknown, admin?: AdminLike | null) {
+  if (admin) {
+    const { error } = await admin.from('hosting_services').update({ status: 'active', setup_status: 'ready' }).eq('id', serviceId);
+    if (!error) return;
+  }
+  await withPgClient((client) => client.query(
+    `UPDATE public.hosting_services SET status = 'active', setup_status = 'ready', updated_at = now() WHERE id = $1`,
+    [serviceId],
+  ));
+}
+
+/** Reason a customer may not change this domain, or null when changes are allowed. */
+export async function customerChangeBlock(service: Record<string, unknown>, userId: string, area: 'settings' | 'dns' = 'settings'): Promise<string | null> {
+  const status = text(service.status).toLowerCase();
+  if (['cancelled', 'canceled', 'terminated', 'deleted', 'suspended'].includes(status)) {
+    return 'This domain service is not active. Contact support.';
+  }
+  const frozen = await withPgClient(async (client) => {
+    const res = await client.query('SELECT frozen, freeze_reason FROM public.domain_staff_controls WHERE service_id = $1', [service.id]);
+    return res.rows?.[0] as { frozen?: boolean; freeze_reason?: string } | undefined;
+  }).catch(() => undefined);
+  if (frozen?.frozen) return `Changes to this domain are paused by staff${frozen.freeze_reason ? `: ${frozen.freeze_reason}` : '.'}`;
+  const { loadAccountPolicy } = await import('@/lib/domains/pricingStore');
+  const policy = await loadAccountPolicy(userId);
+  if (policy.changesBlocked) return 'Domain changes are paused on this account. Contact support.';
+  if (area === 'dns' && policy.dnsBlocked) return 'DNS changes are paused on this account. Contact support.';
+  return null;
+}
+
+function registrarPatch(info: NameSiloDomainInfo, environment: 'sandbox' | 'live', message: string) {
+  return {
+    provider: 'namesilo',
+    status: 'registered',
+    expires: info.expires,
+    created: info.created,
+    nameservers: info.nameservers,
+    privacy: info.privacy,
+    locked: info.locked,
+    forward_url: info.forwardUrl || '',
+    forward_type: info.forwardType || '',
+    verification_required: Boolean(info.verificationRequired),
+    message,
+    environment,
+  };
+}
+
+export { registrarPatch };
 
 export async function runDomainControl(input: {
   serviceId: string;
@@ -99,6 +152,10 @@ export async function runDomainControl(input: {
   if (input.userId && text(service.user_id) !== input.userId) return { ok: false, message: 'Service not found.' };
 
   const domain = normalizeDomainName(service.domain || service.hostname);
+  if (input.userId && input.action !== 'sync') {
+    const blocked = await customerChangeBlock(service, input.userId);
+    if (blocked) return { ok: false, message: blocked };
+  }
   if (input.userId && (input.action === 'unlock' || input.action === 'email-auth-code' || input.action === 'privacy-on')) {
     const { loadAccountPolicy, loadPricingConfig } = await import('@/lib/domains/pricingStore');
     if (input.action === 'privacy-on') {
@@ -117,6 +174,10 @@ export async function runDomainControl(input: {
   const summary = registrarSummary(service);
   if (input.action !== 'sync' && summary?.status !== 'registered') {
     return { ok: false, message: 'Register or sync the domain before changing lock, nameservers, or the auth code.' };
+  }
+
+  if (input.action === 'email-auth-code' && summary?.locked) {
+    return { ok: false, message: 'Unlock the domain before NameSilo emails the transfer code.' };
   }
 
   return withDomainLock(domain, async () => {
@@ -146,28 +207,16 @@ export async function runDomainControl(input: {
         result = await client.changeNameServers(domain, hosts);
       }
     } else if (input.action === 'email-auth-code') {
-      if (summary?.locked) {
-        return { ok: false, message: 'Unlock the domain before NameSilo emails the transfer code.' };
-      }
       result = await client.emailAuthCode(domain);
     } else {
       const info = await client.getDomainInfo(domain);
       result = info;
       if (info.ok && info.data) {
-        await saveRegistrar(service, {
-          provider: 'namesilo',
-          status: 'registered',
-          expires: info.data.expires,
-          nameservers: info.data.nameservers,
-          privacy: info.data.privacy,
-          locked: info.data.locked,
-          message: 'Synced from NameSilo.',
-          environment: client.environment,
-        }, input.admin);
-        if (summary?.status === 'transfer_pending') {
-          const active = { status: 'active', setup_status: 'ready' };
-          if (input.admin) await input.admin.from('hosting_services').update(active).eq('id', service.id);
-          else await pgUpsertRow('hosting_services', { id: service.id, ...active }, 'id');
+        const keepFailure = summary?.status === 'renew_failed' && summary.expires === info.data.expires;
+        const patch = registrarPatch(info.data, client.environment, keepFailure ? summary?.message || 'Renewal failed.' : 'Synced from NameSilo.');
+        await saveRegistrar(service, keepFailure ? { ...patch, status: 'renew_failed' } : patch, input.admin);
+        if (summary?.status === 'transfer_pending' || text(service.status) === 'pending_provisioning') {
+          await activateDomainService(service.id, input.admin);
         }
       }
     }
@@ -175,19 +224,13 @@ export async function runDomainControl(input: {
     if (result.ok && input.action !== 'sync') {
       const info = await client.getDomainInfo(domain);
       if (info.ok && info.data) {
-        await saveRegistrar(service, {
-          provider: 'namesilo',
-          status: 'registered',
-          expires: info.data.expires,
-          nameservers: info.data.nameservers,
-          privacy: info.data.privacy,
-          locked: info.data.locked,
-          message:
-            input.action === 'email-auth-code'
-              ? 'NameSilo emailed the transfer code to the administrative contact on the registrar account.'
-              : `NameSilo ${input.action} completed.`,
-          environment: client.environment,
-        }, input.admin);
+        await saveRegistrar(service, registrarPatch(
+          info.data,
+          client.environment,
+          input.action === 'email-auth-code'
+            ? 'NameSilo emailed the transfer code to the administrative contact on the registrar account.'
+            : `NameSilo ${input.action} completed.`,
+        ), input.admin);
       } else if (input.action === 'lock' || input.action === 'unlock') {
         await saveRegistrar(service, { locked: input.action === 'lock', message: result.detail }, input.admin);
       } else if (input.action === 'privacy-on' || input.action === 'privacy-off') {
@@ -263,6 +306,7 @@ export async function runRegistrarDns(input: {
   action: 'dns-list' | 'dns-add' | 'dns-update' | 'dns-delete';
   recordId?: string;
   record?: Partial<Record<keyof NameSiloDnsInput, unknown>>;
+  actor?: string;
 }): Promise<{ ok: boolean; message: string; records?: NameSiloDnsRecord[] }> {
   const service = await loadService(input.serviceId);
   if (!service || !isDomainService(service) || text(service.user_id) !== input.userId) {
@@ -281,6 +325,11 @@ export async function runRegistrarDns(input: {
     return listed.ok
       ? { ok: true, message: 'DNS records loaded.', records: listed.data || [] }
       : { ok: false, message: listed.detail || 'DNS records could not be loaded.' };
+  }
+
+  if (input.actor !== 'staff') {
+    const blocked = await customerChangeBlock(service, input.userId, 'dns');
+    if (blocked) return { ok: false, message: blocked };
   }
 
   const recordId = text(input.recordId);
@@ -307,7 +356,7 @@ export async function runRegistrarDns(input: {
       request_summary: { action: input.action, type: record?.type || null, host: record?.host || null },
       response_code: result.code,
       response_detail: result.detail,
-      actor: 'customer',
+      actor: input.actor || 'customer',
       completed_at: new Date().toISOString(),
     });
     if (!result.ok) return { ok: false, message: result.detail || 'The DNS change was not saved.' };
@@ -324,11 +373,11 @@ export async function listCustomerDomainActivity(userId: string) {
   try {
     return await withPgClient(async (client) => {
       const res = await client.query(
-        `SELECT id, service_id, domain, operation, status, response_detail, created_at, completed_at
+        `SELECT id, service_id, domain, operation, status, response_detail, actor, created_at, completed_at
          FROM public.domain_operations
          WHERE user_id = $1 AND status <> 'started'
          ORDER BY created_at DESC
-         LIMIT 100`,
+         LIMIT 200`,
         [userId],
       );
       return res.rows || [];
@@ -348,7 +397,7 @@ export async function requestDomainTransfer(input: {
   if (!isRegistrableDomain(domain) || auth.length < 6) return { ok: false, message: 'Enter the domain and the authorization code from the current registrar.' };
   const { tldForDomain } = await import('@/lib/domains/catalog');
   const { loadPriceBook } = await import('@/lib/domains/pricingStore');
-  const { purchaseBlockReason } = await import('@/lib/domains/pricing');
+  const { blockedDomainTerm, purchaseBlockReason } = await import('@/lib/domains/pricing');
   const { book, config } = await loadPriceBook(input.userId, true);
   const tld = tldForDomain(domain);
   const rate = tld ? book.rates.find((row) => row.planId === tld.planId) : undefined;
@@ -358,6 +407,8 @@ export async function requestDomainTransfer(input: {
   } else if (book.account.purchaseBlocked) {
     return { ok: false, message: 'Domain purchases are paused on this account. Contact support.' };
   }
+  if (book.salesPaused) return { ok: false, message: book.salesPaused };
+  if (blockedDomainTerm(domain, config.policy)) return { ok: false, message: 'This domain name cannot be transferred here. Contact support.' };
   const needsPayment = Boolean(rate && config.policy.requirePaidTransfer);
   const nextStatus = needsPayment ? 'awaiting_payment' : 'pending';
 
@@ -394,7 +445,7 @@ export async function requestDomainTransfer(input: {
     if (existing?.status === 'completed') {
       return { ok: false, message: 'This transfer was already submitted to NameSilo.' };
     }
-    if (existing?.id && ['failed', 'awaiting_payment', 'cancelled'].includes(String(existing.status))) {
+    if (existing?.id && ['failed', 'awaiting_payment', 'cancelled', 'rejected'].includes(String(existing.status))) {
       const status = existing.service_id ? 'pending' : nextStatus;
       await withPgClient(async (client) => {
         await client.query(
@@ -491,6 +542,7 @@ export async function executeDomainTransfer(input: {
   if (text(row.status) === 'completed') return { ok: true, message: 'Transfer already submitted.' };
   if (text(row.status) === 'awaiting_payment') return { ok: false, message: 'The customer has not paid for this transfer yet.' };
   if (text(row.status) === 'cancelled') return { ok: false, message: 'The customer cancelled this transfer.' };
+  if (text(row.status) === 'rejected') return { ok: false, message: 'This transfer was rejected. The customer must resubmit it.' };
   const settings = await loadRegistrarSettings(input.admin);
   const ready = registrarReadiness(settings);
   if (!ready.live) return { ok: false, message: ready.message };

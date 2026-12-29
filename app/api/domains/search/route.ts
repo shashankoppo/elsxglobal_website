@@ -64,7 +64,7 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const { book } = await loadPriceBook();
-  const catalog = book.rates.filter((row) => row.enabled);
+  const catalog = book.rates.filter((row) => row.enabled && row.registerEnabled !== false);
   const domains = expandDomainSearch((url.searchParams.get('q') || '').slice(0, 2000), catalog, url.searchParams.get('tld') || undefined);
   if (domains.length === 0) {
     return NextResponse.json({ error: 'Use letters, numbers, and hyphens for your domain name.' }, { status: 400 });

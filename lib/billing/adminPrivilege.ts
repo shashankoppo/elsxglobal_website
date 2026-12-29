@@ -362,6 +362,8 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'list-domain-services': 'admin.provision',
   'list-domain-operations': 'admin.provision',
   'domain-control': 'admin.provision',
+  'get-domain-console': 'admin.provision',
+  'domain-console': 'admin.provision',
   'execute-domain-transfer': 'admin.provision',
   'get-domain-pricing': 'admin.plans.write',
   'save-domain-pricing': 'admin.plans.write',

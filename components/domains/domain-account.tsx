@@ -8,7 +8,7 @@ import type { DomainPreferences, PortfolioAction, PortfolioReport } from '@/lib/
 import type { DomainPriceBook } from '@/lib/domains/pricing';
 import { formatPaise } from '@/lib/i18n/format';
 
-export type DomainAccount = DomainPriceBook['account'] & { transferOutBlocked: boolean };
+export type DomainAccount = DomainPriceBook['account'] & { transferOutBlocked: boolean; changesBlocked?: boolean; dnsBlocked?: boolean; apiBlocked?: boolean };
 export type WatchRow = { id: string; domain: string; last_status: string; checked_at: string | null };
 export type DomainActionResult = { ok: boolean; message: string; results?: Array<{ serviceId: string; ok: boolean; message: string }> };
 
@@ -224,6 +224,8 @@ export function DomainDefaults({ preferences, account, onChanged }: { preference
           <div className="flex justify-between text-sm"><span className="text-text-muted-v4">Pricing</span><span>{account.discountBps ? `${account.label || 'Custom'} · ${account.discountBps / 100}% off` : account.label || 'Standard'}</span></div>
           {account.purchaseBlocked ? <p className="text-xs text-red-500">Domain purchases are paused on this account.</p> : null}
           {account.transferOutBlocked ? <p className="text-xs text-amber-500">Transfers out are paused on this account.</p> : null}
+          {account.changesBlocked ? <p className="text-xs text-amber-500">Domain changes are paused on this account.</p> : null}
+          {account.dnsBlocked ? <p className="text-xs text-amber-500">DNS changes are paused on this account.</p> : null}
           <Link href="/vaulthost/domains/pricing/" className="inline-block text-xs text-signal">View domain pricing</Link>
         </section>
       ) : null}

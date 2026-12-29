@@ -21,6 +21,7 @@ type TransferRow = {
 const STATUS_LABEL: Record<string, string> = {
   awaiting_payment: 'Awaiting payment',
   cancelled: 'Cancelled',
+  rejected: 'Rejected',
   pending: 'In review',
   completed: 'Submitted to registrar',
   failed: 'Needs attention',

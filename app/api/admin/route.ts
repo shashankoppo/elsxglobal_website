@@ -7951,6 +7951,22 @@ export async function POST(request: Request) {
       return NextResponse.json(result.body, { status: result.status });
     }
 
+    if (action === 'get-domain-console') {
+      const { handleDomainConsoleAdmin } = await import('@/lib/domains/consoleAdmin');
+      const result = await handleDomainConsoleAdmin(action, payload, supabaseAdmin);
+      return NextResponse.json(result.body, { status: result.status });
+    }
+
+    if (action === 'domain-console') {
+      const { handleDomainConsoleAdmin } = await import('@/lib/domains/consoleAdmin');
+      const result = await handleDomainConsoleAdmin(action, payload, supabaseAdmin);
+      const op = String(payload.op || '');
+      if (result.status === 200 && !/(-list|^detail|^health|^balance|^reconcile|^transfer-status)$/.test(op)) {
+        await logActivity('domain-console', `${op}: ${String(result.body.message || 'done')}`, { op, serviceId: payload.serviceId || null });
+      }
+      return NextResponse.json(result.body, { status: result.status });
+    }
+
     if (action === 'execute-domain-transfer') {
       const operationId = String(payload.operationId || '').trim();
       if (!operationId) return NextResponse.json({ error: 'operationId is required' }, { status: 400 });

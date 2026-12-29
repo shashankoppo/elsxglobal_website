@@ -1,4 +1,23 @@
 import { CONTACT } from '@/lib/contact';
+import { DOMAIN_API_BASE, DOMAIN_API_ENDPOINTS } from '@/lib/domains/apiCatalog';
+
+function domainApiPaths() {
+  const paths: Record<string, Record<string, unknown>> = {};
+  for (const e of DOMAIN_API_ENDPOINTS) {
+    const path = `${DOMAIN_API_BASE}${e.path ? `/${e.path}` : ''}`;
+    const params = Array.from(e.path.matchAll(/\{(\w+)\}/g)).map((m) => ({ name: m[1], in: 'path', required: true, schema: { type: 'string' } }));
+    (paths[path] ||= {})[e.method.toLowerCase()] = {
+      summary: e.summary,
+      description: `Requires the domains:${e.scope} scope.`,
+      tags: ['Domains'],
+      security: [{ ApiKeyAuth: [] }],
+      parameters: params,
+      ...(e.body ? { requestBody: { content: { 'application/json': { example: e.body } } } } : {}),
+      responses: { '200': { description: 'Success' }, '401': { description: 'Invalid API key' }, '403': { description: 'Missing scope' } },
+    };
+  }
+  return paths;
+}
 
 /** Canonical OpenAPI 3.1 document. Shared by the HTTP route and download packs. */
 export function getOpenApiSpec() {
@@ -443,6 +462,7 @@ export function getOpenApiSpec() {
       '/api/cloud/billing': {
         get: { summary: 'Cloud billing summary', tags: ['Billing'], responses: { '200': { description: 'Billing payload' } } },
       },
+      ...domainApiPaths(),
       '/api/v1/analytics/sites': {
         get: {
           summary: 'List VaultAnalytics sites (first-party; not Mixpanel)',

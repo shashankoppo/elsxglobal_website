@@ -12,8 +12,10 @@ import {
   type DomainPreferences,
 } from '@/lib/domains/portfolio';
 import {
+  blockedDomainTerm,
   buildPriceBook,
   clampTerm,
+  effectiveAccountPolicy,
   defaultRateOverride,
   normalizeAccountPolicy,
   normalizePolicy,
@@ -114,7 +116,7 @@ export async function listPriceHistory() {
 
 export async function loadAccountPolicy(userId: string): Promise<DomainAccountPolicy> {
   const rows = await query('SELECT policy FROM public.domain_account_policies WHERE user_id = $1', [userId]).catch(() => []);
-  return normalizeAccountPolicy(userId, rows[0]?.policy);
+  return effectiveAccountPolicy(normalizeAccountPolicy(userId, rows[0]?.policy));
 }
 
 export async function listAccountPolicies() {
@@ -208,6 +210,9 @@ export async function priceDomainCheckout(input: {
 
   const blocked = purchaseBlockReason(ctx.book, rate, kind);
   if (blocked) return { ok: false, status: 409, error: blocked };
+  if (kind !== 'renew' && blockedDomainTerm(domain, ctx.config.policy)) {
+    return { ok: false, status: 409, error: 'This domain name cannot be purchased here. Contact support.' };
+  }
   const quote = serverQuote(ctx, input.planId, kind, input.years, expires);
   if (!quote) return { ok: false, status: 409, error: 'This domain is already registered for the maximum term.' };
   return { ok: true, quote, domain };

@@ -6,6 +6,7 @@ import { adminFetch } from './admin-fetch';
 import { OpsToolsBar } from './ops-tools-bar';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ADMIN_NAV } from '@/lib/admin/nav';
+import { relativeTime, toTime } from '@/lib/admin/deskFilters';
 import { filterAdminNav } from '@/lib/admin/access';
 import type { AdminRole } from '@/lib/billing/adminPrivilege';
 import {
@@ -52,6 +53,7 @@ export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh
   role?: AdminRole;
 }) {
   const [diagnostics, setDiagnostics] = useState<DiagnosticsPayload | null>(null);
+  const [span, setSpan] = useState(7);
   const moduleGroups = filterAdminNav(role, ADMIN_NAV);
   const [queue, setQueue] = useState<{
     orders: Array<Record<string, unknown>>;
@@ -70,7 +72,7 @@ export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh
     try {
       const res = await adminFetch('system-diagnostics');
       const json = await res.json().catch(() => ({}));
-      if (res.ok) {
+      if (res.ok && json?.counts) {
         setDiagnostics(json as DiagnosticsPayload);
         setDiagnosticsError('');
         return;
@@ -142,10 +144,9 @@ export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh
     { label: 'Transactions', value: stats?.totalTransactions ?? '—', icon: Wallet, color: '#8b5cf6', bg: 'rgba(139,92,246,0.1)' },
   ];
 
-  // Build a simple 7-day activity chart from orders
-  const last7Days = Array.from({ length: 7 }, (_, i) => {
+  const last7Days = Array.from({ length: span }, (_, i) => {
     const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
+    d.setDate(d.getDate() - (span - 1 - i));
     return d;
   });
   const chartData = last7Days.map((day) => {
@@ -153,21 +154,22 @@ export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh
       const created = new Date(o.created_at as string);
       return created.toDateString() === day.toDateString();
     });
-    return { date: day, count: dayOrders.length, revenue: dayOrders.reduce((sum, o) => sum + ((o.total as number) || 0), 0) };
+    const counted = dayOrders.filter((o) => !['cancelled', 'refunded'].includes(String(o.status)));
+    return { date: day, count: dayOrders.length, revenue: counted.reduce((sum, o) => sum + (Number(o.total) || 0), 0) };
   });
   const maxRevenue = Math.max(...chartData.map((d) => d.revenue), 1);
 
   // Build activity feed from recent orders + tickets
-  const activities: { type: 'order' | 'ticket'; title: string; subtitle: string; time: string; color: string; icon: typeof ShoppingCart }[] = [
-    ...orders.slice(0, 5).map((o) => ({
-      type: 'order' as const, title: `New order: ${o.plan_name}`, subtitle: `Rs ${(o.total as number)?.toLocaleString('en-IN', { maximumFractionDigits: 0 })} · ${o.status}`,
-      time: new Date(o.created_at as string).toLocaleDateString(), color: '#0ea5e9', icon: ShoppingCart,
+  const activities: { type: 'order' | 'ticket'; title: string; subtitle: string; time: string; href: string; color: string; icon: typeof ShoppingCart }[] = [
+    ...orders.slice(0, 8).map((o) => ({
+      type: 'order' as const, title: `New order: ${o.plan_name}`, subtitle: `Rs ${Number(o.total || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} · ${o.status}`,
+      time: String(o.created_at || ''), href: `/admin/orders/?q=${encodeURIComponent(String(o.id))}`, color: '#0ea5e9', icon: ShoppingCart,
     })),
-    ...tickets.slice(0, 5).map((t) => ({
-      type: 'ticket' as const, title: `Ticket: ${t.subject}`, subtitle: `Priority: ${t.priority} · ${t.status}`,
-      time: new Date(t.created_at as string).toLocaleDateString(), color: '#f59e0b', icon: LifeBuoy,
+    ...tickets.slice(0, 8).map((t) => ({
+      type: 'ticket' as const, title: `Ticket: ${t.title || t.subject}`, subtitle: `Priority: ${t.priority} · ${t.status}`,
+      time: String(t.created_at || ''), href: `/admin/tickets/?q=${encodeURIComponent(String(t.id))}`, color: '#f59e0b', icon: LifeBuoy,
     })),
-  ].sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime()).slice(0, 8);
+  ].sort((a, b) => toTime(b.time) - toTime(a.time)).slice(0, 8);
 
   return (
     <div className="space-y-4">
@@ -190,7 +192,10 @@ export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh
       />
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold">Today’s work queue</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Today’s work queue</h2>
+          <Link href="/admin/daily-ops/" className="text-[12px] font-medium text-primary hover:underline">Open daily operations →</Link>
+        </div>
         {statsError ? (
           <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
             <span>{statsError}.{stats ? ' Showing the last loaded figures.' : ''}</span>
@@ -262,7 +267,7 @@ export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh
       </details>
 
       {/* Primary stat cards */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {statCards.map((stat, i) => (
           <div key={stat.label} className="p-4 rounded-lg bg-background border border-border shadow-sm flex flex-col justify-between" style={{ animation: `admin-fade-up 0.4s cubic-bezier(0.16,1,0.3,1) ${i * 0.05}s both` }}>
             <div className="flex items-center justify-between mb-2">
@@ -291,7 +296,7 @@ export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh
       </div>
 
       {/* Secondary stat cards */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {secondaryCards.map((stat, i) => (
           <div key={stat.label} className="p-3 rounded-lg bg-muted/20 border border-border/50 flex items-center justify-between" style={{ animation: `admin-fade-up 0.4s cubic-bezier(0.16,1,0.3,1) ${(4 + i) * 0.05}s both` }}>
             <div className="flex items-center gap-2.5">
@@ -303,7 +308,6 @@ export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh
         ))}
       </div>
 
-      <OpsToolsBar />
 
       {/* Quick Actions */}
       <div className="flex flex-wrap items-center gap-2">
@@ -337,13 +341,23 @@ export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh
         >
           Nodes ({diagnostics ? `${diagnostics.counts.nodesOnline}/${diagnostics.counts.nodesTotal}` : '—'})
         </Link>
-        <button 
-          onClick={handleRefreshAll} 
+        <Link
+          href="/admin/daily-ops/?tab=renewals"
           className="px-3 py-1.5 rounded-md text-[12px] font-medium bg-muted hover:bg-muted/80 transition-colors"
         >
-          Sync All Data
-        </button>
+          Renewals
+        </Link>
+        <Link
+          href="/admin/daily-ops/?tab=controls"
+          className="px-3 py-1.5 rounded-md text-[12px] font-medium bg-muted hover:bg-muted/80 transition-colors"
+        >
+          Jobs &amp; controls
+        </Link>
       </div>
+      <details className="rounded-lg border border-border p-3">
+        <summary className="cursor-pointer text-[12.5px] font-medium">Operations tools</summary>
+        <div className="mt-3"><OpsToolsBar /></div>
+      </details>
 
       {/* Backend Infrastructure Readiness Matrix */}
       {diagnostics && (
@@ -383,37 +397,43 @@ export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh
         {/* Revenue chart */}
         <div className="col-span-2 rounded-lg bg-background border border-border shadow-sm p-4">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[14px] font-semibold text-foreground">Revenue & Orders (7 Days)</h2>
-            <div className="flex items-center gap-1 text-[11px] font-medium text-signal bg-signal/10 px-2 py-0.5 rounded">
-              <Activity className="h-3 w-3" /> Live
+            <div>
+              <h2 className="text-[14px] font-semibold text-foreground">Order value</h2>
+              <p className="text-[11px] text-muted-foreground">
+                Rs {chartData.reduce((a, d) => a + d.revenue, 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })} across {chartData.reduce((a, d) => a + d.count, 0)} orders
+              </p>
             </div>
+            <select aria-label="Chart range" value={span} onChange={(e) => setSpan(Number(e.target.value))} className="rounded-md border border-border bg-background px-2 py-1 text-[12px]">
+              <option value={7}>7 days</option>
+              <option value={14}>14 days</option>
+              <option value={30}>30 days</option>
+            </select>
           </div>
           <div className="flex items-end justify-between gap-2 h-[140px]">
             {chartData.map((day, i) => (
               <div key={i} className="flex-1 flex flex-col items-center gap-1.5 group h-full">
-                <div className="relative w-full flex items-end justify-center h-full">
+                <div className="relative w-full flex flex-1 min-h-0 items-end justify-center">
                   <div
-                    className="w-full max-w-[32px] rounded-t-sm transition-all group-hover:bg-primary/80"
+                    className={`w-full max-w-[32px] rounded-t-sm transition-all ${day.revenue > 0 ? 'bg-primary group-hover:bg-primary/80' : 'bg-muted'}`}
                     style={{
-                      height: `${(day.revenue / maxRevenue) * 100}%`,
-                      background: day.revenue > 0 ? 'var(--primary)' : 'var(--muted)',
-                      animation: `admin-fade-up 0.5s cubic-bezier(0.16,1,0.3,1) ${i * 0.06}s both`,
+                      height: day.revenue > 0 ? `${(day.revenue / maxRevenue) * 100}%` : '2px',
+                      animation: `admin-fade-up 0.5s cubic-bezier(0.16,1,0.3,1) ${i * 0.02}s both`,
                     }}
                   />
                   <div className="absolute bottom-full mb-1 opacity-0 group-hover:opacity-100 pointer-events-none z-10">
                     <div className="bg-[#1f2937] text-white text-[10px] font-medium px-2 py-1 rounded whitespace-nowrap shadow-md">
-                      Rs {day.revenue.toLocaleString('en-IN')}
+                      {day.date.toLocaleDateString()} · Rs {day.revenue.toLocaleString('en-IN')} · {day.count} orders
                     </div>
                   </div>
                 </div>
-                <span className="text-[10px] text-muted-foreground uppercase">{day.date.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+                <span className="text-[10px] text-muted-foreground uppercase">{span === 7 ? day.date.toLocaleDateString('en-US', { weekday: 'short' }) : span === 14 || i % 5 === 0 ? day.date.getDate() : '\u00a0'}</span>
               </div>
             ))}
           </div>
 
           {stats?.revenueByTier && Object.keys(stats.revenueByTier).length > 0 && (
             <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-border/50">
-              {Object.entries(stats.revenueByTier).map(([tier, amount]) => (
+              {Object.entries(stats.revenueByTier).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([tier, amount]) => (
                 <div key={tier} className="text-center">
                   <p className="text-[10px] uppercase text-muted-foreground">{tier}</p>
                   <p className="text-[13px] font-semibold">Rs {amount.toLocaleString('en-IN')}</p>
@@ -426,22 +446,22 @@ export function OverviewTab({ stats, statsError = '', orders, tickets, onRefresh
         {/* Activity feed */}
         <div className="rounded-lg bg-background border border-border shadow-sm p-4 flex flex-col h-full">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-[14px] font-semibold text-foreground">Audit Log</h2>
-            <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+            <h2 className="text-[14px] font-semibold text-foreground">Recent activity</h2>
+            <Link href="/admin/activity/" className="text-[11px] text-primary hover:underline">Audit log</Link>
           </div>
           <div className="flex-1 overflow-y-auto space-y-1 pr-2">
             {activities.length === 0 ? (
               <p className="text-[12px] text-muted-foreground text-center py-8">No events logged</p>
             ) : (
               activities.map((activity, i) => (
-                <div key={i} className="flex items-start gap-2.5 p-2 rounded hover:bg-muted/50 transition-colors">
+                <Link key={i} href={activity.href} className="flex items-start gap-2.5 p-2 rounded hover:bg-muted/50 transition-colors">
                   <activity.icon className="h-3.5 w-3.5 mt-0.5" style={{ color: activity.color }} />
                   <div className="min-w-0 flex-1">
                     <p className="text-[12px] font-medium text-foreground leading-tight truncate">{activity.title}</p>
                     <p className="text-[11px] text-muted-foreground truncate">{activity.subtitle}</p>
                   </div>
-                  <span className="text-[10px] text-muted-foreground shrink-0">{activity.time}</span>
-                </div>
+                  <span className="text-[10px] text-muted-foreground shrink-0">{relativeTime(activity.time)}</span>
+                </Link>
               ))
             )}
           </div>

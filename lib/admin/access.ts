@@ -71,6 +71,7 @@ export const ALL_ADMIN_PERMISSIONS = Object.keys(PERMISSION_LABELS) as AdminPerm
 /** Minimum permission required to see a desk. Writes still go through the API guard. */
 export const NAV_PERMISSION: Record<string, AdminPermission> = {
   overview: 'admin.stats',
+  'daily-ops': 'admin.read',
   apps: 'admin.site_settings',
   sync: 'admin.plans.write',
   referrals: 'admin.read',

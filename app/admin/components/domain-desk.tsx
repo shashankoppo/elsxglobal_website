@@ -114,6 +114,10 @@ export function DomainDesk({ showToast, view, onView }: { showToast: (t: 'succes
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const initial = new URLSearchParams(window.location.search).get('q');
+    if (initial) { setQ(initial); onView('domains'); }
+  }, [onView]);
 
   const run = async (action: string, payload: Record<string, unknown>, reload = true) => {
     setBusy(true);

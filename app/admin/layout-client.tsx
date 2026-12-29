@@ -11,7 +11,7 @@ import {
   Users, CreditCard, Package, Wallet, Plus, ShieldCheck, Globe,
   X as XIcon, RefreshCw, Send, Database as DbIcon, Settings,
   ChevronRight, ChevronDown, Search, Tag, Sparkles, ShieldAlert, Zap, HardDrive, Network,
-  IndianRupee, BarChart3, Lock, Gauge, KeyRound, FolderLock, Bell
+  IndianRupee, BarChart3, Lock, Gauge, KeyRound, FolderLock, Bell, ListChecks, Command
 } from 'lucide-react';
 import { AdminNotificationBell } from './components/AdminNotificationBell';
 import Link from 'next/link';
@@ -20,14 +20,15 @@ import { CONTACT } from '@/lib/contact';
 import { ADMIN_NAV } from '@/lib/admin/nav';
 import { canAccessAdminPath, filterAdminNav, staffRoleLabel } from '@/lib/admin/access';
 import type { AdminRole } from '@/lib/billing/adminPrivilege';
-import { searchAdminNavItems } from '@/lib/console/product-desks';
+import { buildNavHubs, findNavHub } from '@/lib/admin/navHubs';
+import { AdminSidebar, HubTabs } from './components/admin-sidebar';
 import { AdminAssistant } from '@/components/admin/admin-assistant';
 import { AdminCommandPalette } from '@/components/admin/AdminCommandPalette';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePlatformBus } from '@/hooks/use-platform-bus';
 
 export type Tab =
-  | 'overview' | 'backend' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets'
+  | 'overview' | 'daily-ops' | 'backend' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets'
   | 'invoices' | 'leads' | 'payments' | 'billing' | 'emails' | 'settings-payment'
   | 'settings-provisioning' | 'settings-site' | 'settings-platform' | 'settings-integrations' | 'settings-nodes'
   | 'cloud' | 'approval-queue' | 'actions' | 'terminal' | 'activity' | 'ai-governance' | 'security'
@@ -56,6 +57,7 @@ export const statusColors: Record<string, string> = {
 
 const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   overview: LayoutDashboard,
+  'daily-ops': ListChecks,
   apps: Package,
   sync: RefreshCw,
   referrals: Tag,
@@ -194,8 +196,6 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   } | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [menuFilter, setMenuFilter] = useState('');
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const debouncedSearch = useDebouncedValue(searchQuery, 280);
@@ -207,20 +207,13 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
     setStatusFilter(String(params.get('status') || 'all') || 'all');
   }, [pathname]);
   const staffRole: AdminRole = admin?.role || 'none';
-  const roleNav = useMemo(() => {
-    const filtered = filterAdminNav(staffRole);
-    return filtered.map((section) => ({
-      label: section.title,
-      items: section.items.map((item) => ({
-        id: item.id as Tab,
-        link: item.href,
-        label: item.label,
-        manages: item.manages,
-        icon: NAV_ICONS[item.id] || LayoutDashboard,
-        badge: item.badgeable ? 0 : undefined,
-      })),
-    }));
-  }, [staffRole]);
+  const roleSections = useMemo(() => filterAdminNav(staffRole), [staffRole]);
+  const navGroups = useMemo(() => buildNavHubs(roleSections), [roleSections]);
+  const resetDeskFilters = useCallback(() => {
+    setSidebarOpen(false);
+    setSearchQuery('');
+    setStatusFilter('all');
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -566,23 +559,22 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const updateTicketStatus = async (ticketId: string, status: string, extra?: Record<string, string>) => {
     setActionLoading(ticketId);
     const res = await adminFetch('update-ticket', { ticketId, status, ...(extra || {}) });
-    if (!res.ok) showToast('error', 'Failed to update ticket');
-    else { showToast('success', `Ticket ${status}`); fetchTickets(); fetchStats(); }
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      showToast('error', (d as { error?: string }).error || 'Failed to update ticket');
+    } else { showToast('success', status ? `Ticket ${status}` : 'Ticket updated'); fetchTickets(); fetchStats(); }
     setActionLoading(null);
+    return res.ok;
   };
 
 
-  const badgeMap: Partial<Record<Tab, number>> = {
+  // Badges only count work that needs a person.
+  const badgeMap: Record<string, number> = {
     orders: stats?.pendingOrders || 0,
-    services: stats?.activeServices || 0,
     tickets: stats?.openTickets || 0,
     invoices: stats?.unpaidInvoices || 0,
     'approval-queue': pendingApprovals,
-    users: stats?.totalUsers || users.length,
   };
-  roleNav.forEach((s) => s.items.forEach((item) => {
-    if (badgeMap[item.id] !== undefined) item.badge = badgeMap[item.id];
-  }));
 
   const filteredOrders = orders.filter((o) => {
     const needle = searchQuery.toLowerCase();
@@ -591,7 +583,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
       || String(o.id || '').toLowerCase().includes(needle)
       || String(o.domain || '').toLowerCase().includes(needle)
       || String(o.user_email || o.customer_email || '').toLowerCase().includes(needle)
-      || String(o.user_id || '').toLowerCase().includes(needle);
+      || String(o.user_id || '').toLowerCase().includes(needle)
+      || String(o.razorpay_order_id || '').toLowerCase().includes(needle)
+      || String(o.status || '').toLowerCase().includes(needle);
     const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -599,10 +593,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const cleanPath = pathname.replace(/\/+$/, '');
   const lastSegment = cleanPath.split('/').pop() || 'overview';
   const activeTabId = (lastSegment && lastSegment !== 'admin') ? (lastSegment as Tab) : 'overview';
-  const activeLabel = roleNav.flatMap((s) => s.items).find((i) => i.id === activeTabId)?.label
-    || navSections.flatMap((s) => s.items).find((i) => i.id === activeTabId)?.label
+  const activeLabel = navSections.flatMap((s) => s.items).find((i) => i.id === activeTabId)?.label
     || 'Overview';
-  const visibleNav = searchAdminNavItems(menuFilter, roleNav);
+  const activeHub = findNavHub(navGroups, activeTabId);
   const deskAllowed = canAccessAdminPath(staffRole, pathname);
 
   const contextValue = {
@@ -669,106 +662,29 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
 
-            <div className="console-toolbar px-2 pt-2 shrink-0 space-y-2">
-              <label className="console-search">
-                <Search aria-hidden />
-                <input
-                  value={menuFilter}
-                  onChange={(e) => setMenuFilter(e.target.value)}
-                  placeholder="Filter menu"
-                  aria-label="Filter admin menu"
-                />
-              </label>
-              <div className="flex flex-wrap gap-1 px-1">
-                {canAccessAdminPath(staffRole, '/admin/orders/') ? (
-                  <Link href="/admin/orders/" onClick={() => setSidebarOpen(false)} className="rounded border border-hairline px-1.5 py-0.5 text-[10px] text-text-muted-v4 hover:text-text-primary-v4">Orders</Link>
-                ) : null}
-                {canAccessAdminPath(staffRole, '/admin/tickets/') ? (
-                  <Link href="/admin/tickets/" onClick={() => setSidebarOpen(false)} className="rounded border border-hairline px-1.5 py-0.5 text-[10px] text-text-muted-v4 hover:text-text-primary-v4">Tickets</Link>
-                ) : null}
-                {canAccessAdminPath(staffRole, '/admin/approval-queue/') ? (
-                  <Link href="/admin/approval-queue/" onClick={() => setSidebarOpen(false)} className="rounded border border-hairline px-1.5 py-0.5 text-[10px] text-text-muted-v4 hover:text-text-primary-v4">Approvals</Link>
-                ) : null}
-                {canAccessAdminPath(staffRole, '/admin/onboarding/') ? (
-                  <Link href="/admin/onboarding/" onClick={() => setSidebarOpen(false)} className="rounded border border-hairline px-1.5 py-0.5 text-[10px] text-text-muted-v4 hover:text-text-primary-v4">Onboard</Link>
-                ) : null}
-              </div>
-            </div>
-
-            <nav className="px-1 py-2 flex-1 overflow-y-auto admin-scroll">
-              {visibleNav.map((section) => {
-                const collapsed = !menuFilter && Boolean(collapsedSections[section.label]);
-                return (
-                <div key={section.label} className="mb-3">
-                  <button
-                    type="button"
-                    className="console-section-label flex w-full items-center justify-between"
-                    onClick={() => setCollapsedSections((prev) => ({ ...prev, [section.label]: !prev[section.label] }))}
-                  >
-                    <span>{section.label}</span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="text-[10px] tabular-nums opacity-60">{section.items.length}</span>
-                      <ChevronDown className={`h-3 w-3 opacity-60 transition-transform ${collapsed ? '-rotate-90' : ''}`} />
-                    </span>
-                  </button>
-                  {collapsed ? null : (
-                  <div>
-                    {section.items.map((item) => (
-                      <Link
-                        key={item.id}
-                        href={item.link}
-                        prefetch={false}
-                        onClick={() => { setSidebarOpen(false); setSearchQuery(''); setStatusFilter('all'); }}
-                        data-active={activeTabId === item.id}
-                        className={`console-nav-link admin-nav-item ${activeTabId === item.id ? 'active' : ''}`}
-                      >
-                        <item.icon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="flex-1 text-left truncate">{item.label}</span>
-                        {item.badge !== undefined && item.badge > 0 && (
-                          <span className="console-chip" data-tone="signal">{item.badge}</span>
-                        )}
-                      </Link>
-                    ))}
-                  </div>
-                  )}
-                </div>
-                );
-              })}
-              {visibleNav.length === 0 ? (
-                <p className="px-2 py-3 text-[11px] text-text-muted-v4">No menu items match this filter.</p>
-              ) : null}
-            </nav>
-
-            {/* Footer */}
-            <div className="p-3 border-t border-hairline space-y-1 shrink-0">
-              <div className="flex items-center gap-2 px-2 py-2 mb-2">
-                <div className="w-6 h-6 rounded-panel bg-signal/20 flex items-center justify-center text-signal font-semibold text-xs shrink-0">
-                  {admin?.name?.charAt(0).toUpperCase() || 'A'}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-text-primary-v4 truncate">{admin?.name}</p>
-                  <p className="text-[10px] text-text-muted-v4 truncate">{admin?.email}</p>
-                </div>
-              </div>
-              <Link href="/admin/access/" className="console-nav-link">
-                <ShieldCheck className="h-3.5 w-3.5" />My access
-              </Link>
-              <Link href="/" className="console-nav-link">
-                <Globe className="h-3.5 w-3.5" />View Site
-              </Link>
-              <button onClick={handleSignOut} className="console-nav-link hover:!text-bad hover:!bg-bad/10">
-                <LogOut className="h-3.5 w-3.5" />Sign Out
-              </button>
-            </div>
+            <AdminSidebar
+              sections={roleSections}
+              groups={navGroups}
+              activeId={activeTabId}
+              icons={NAV_ICONS}
+              badges={badgeMap}
+              onNavigate={resetDeskFilters}
+              admin={admin}
+              onSignOut={handleSignOut}
+            />
           </aside>
 
           <div className="flex-1 flex flex-col min-w-0 bg-background">
             <div className="console-topbar hidden lg:flex">
               <div className="flex items-center gap-1.5 text-[12.5px]">
-                <span className="text-text-muted-v4">ELSxGlobal</span>
+                <span className="text-text-muted-v4">{activeHub?.group.title || 'Admin'}</span>
                 <ChevronRight className="h-3 w-3 text-text-muted-v4 opacity-50" />
-                <span className="text-text-muted-v4">Management console</span>
-                <ChevronRight className="h-3 w-3 text-text-muted-v4 opacity-50" />
+                {activeHub && activeHub.hub.label !== activeLabel ? (
+                  <>
+                    <span className="text-text-muted-v4">{activeHub.hub.label}</span>
+                    <ChevronRight className="h-3 w-3 text-text-muted-v4 opacity-50" />
+                  </>
+                ) : null}
                 <span className="text-text-primary-v4 font-medium">{activeLabel}</span>
               </div>
               <div className="flex items-center gap-3">
@@ -894,6 +810,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
                     </div>
                   )}
                 </div>
+                <button type="button" onClick={() => setPaletteOpen(true)} className="p-1.5 rounded-md text-muted-foreground hover:bg-muted transition-colors" title="Command palette (Ctrl+K)" aria-label="Open command palette">
+                  <Command className="h-4 w-4" />
+                </button>
                 <div className="h-4 w-px bg-border mx-1" />
                 <span className="hidden xl:inline-flex items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
                   {staffRoleLabel(staffRole)}
@@ -910,7 +829,10 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             <main className="flex-1 p-4 sm:p-5 w-full min-w-0 overflow-auto">
               <div key={activeTabId} className="admin-page-enter console-page w-full max-w-[1600px]">
                 {deskAllowed ? (
-                  children
+                  <>
+                    <HubTabs groups={navGroups} activeId={activeTabId} badges={badgeMap} onNavigate={resetDeskFilters} />
+                    {children}
+                  </>
                 ) : (
                   <div className="rounded-lg border border-border p-6 space-y-2">
                     <h1 className="text-lg font-semibold">This desk is outside your role</h1>

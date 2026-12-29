@@ -18,6 +18,13 @@ import { RenewalTermControls } from '@/components/admin/RenewalTermControls';
 import { isLaunchableConsoleUrl } from '@/lib/console/guacamole';
 import { serviceCapabilities } from '@/lib/portal/serviceDetail';
 import { serviceDeskSituation } from '@/lib/admin/serviceDeskSituation';
+import { BulkBar, DeskPager, DeskToolbar, RecordTags, SelectAll, btn, ctl, metaFacet, opsCall, runEach, useDesk, useRecordMeta, useSelection } from './desk-kit';
+import { RecordOps } from './record-ops';
+import { relativeTime, toTime, type Row } from '@/lib/admin/deskFilters';
+
+const DAY_MS = 86_400_000;
+const WAITING_SERVICE = ['pending', 'pending_provisioning', 'provisioning', 'awaiting_credentials', 'awaiting_setup', 'awaiting_ip'];
+const renewsAt = (s: Row) => toTime(s.next_renewal_at || s.renewal_date);
 
 // ─── SERVICES ────────────────────────────────────────────────
 const DEFAULT_MANUAL_FORM = {
@@ -309,15 +316,9 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
     setSaving(false);
   };
 
-  if (loading) return <div className="flex items-center justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
-
-  const svcStatusColors: Record<string, string> = {
-    active: 'text-green-600 bg-green-500/10', suspended: 'text-red-600 bg-red-500/10',
-    provisioning: 'text-blue-600 bg-blue-500/10', pending_provisioning: 'text-blue-600 bg-blue-500/10',
-    cancelled: 'text-muted-foreground bg-muted/20',
-    stopped: 'text-amber-600 bg-amber-500/10', terminated: 'text-muted-foreground bg-muted/20',
-  };
-
+  const meta = useRecordMeta('service');
+  const selection = useSelection();
+  const [bulkBusy, setBulkBusy] = useState(false);
   const needle = serviceQuery.trim().toLowerCase();
   const visibleServices = services.filter((service) => {
     if (serviceStatus === 'needs_customer') {
@@ -331,6 +332,79 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
     ].map((part) => String(part || '').toLowerCase()).join(' ');
     return hay.includes(needle);
   });
+  const desk = useDesk(visibleServices, {
+    desk: 'services',
+    source: services,
+    date: (s) => s.created_at,
+    dateLabel: 'Created',
+    facets: [
+      {
+        key: 'stage', label: 'Stage', value: (s) => s.status,
+        options: [{ value: 'waiting', label: 'Waiting for setup' }, { value: 'creds', label: 'Credentials pending' }],
+        match: (s, v) => (v === 'waiting' ? WAITING_SERVICE.includes(String(s.status)) : Boolean(s.credential_pending)),
+      },
+      {
+        key: 'renewal', label: 'Renewal', value: renewsAt,
+        options: [
+          { value: 'overdue', label: 'Past renewal' }, { value: '7', label: 'Next 7 days' },
+          { value: '30', label: 'Next 30 days' }, { value: 'none', label: 'No renewal date' },
+        ],
+        match: (s, v) => {
+          const t = renewsAt(s);
+          if (v === 'none') return Number.isNaN(t);
+          if (Number.isNaN(t) || ['cancelled', 'terminated'].includes(String(s.status))) return false;
+          const left = t - Date.now();
+          return v === 'overdue' ? left < 0 : left >= 0 && left <= Number(v) * DAY_MS;
+        },
+      },
+      { key: 'plan', label: 'Plan', value: (s) => s.plan_name },
+      { key: 'kind', label: 'Service type', value: (s) => serviceDeskSituation(s).kind },
+      { key: 'mode', label: 'Provisioning', value: (s) => s.provisioning_mode || 'automated' },
+      { key: 'region', label: 'Region', value: (s) => s.location || s.order_region },
+      { key: 'os', label: 'Operating system', value: (s) => s.os_template || s.order_os },
+      { key: 'cycle', label: 'Billing cycle', value: (s) => s.billing_cycle },
+      metaFacet<Row>(meta, (s) => s.id),
+    ],
+    sorts: [
+      { key: 'created', label: 'Created', value: (s) => toTime(s.created_at) },
+      { key: 'renewal', label: 'Renewal date', value: renewsAt, dir: 'asc' },
+      { key: 'plan', label: 'Plan', value: (s) => s.plan_name, dir: 'asc' },
+      { key: 'customer', label: 'Customer', value: (s) => s.customer_email, dir: 'asc' },
+      { key: 'status', label: 'Status', value: (s) => s.status, dir: 'asc' },
+    ],
+    columns: [
+      { label: 'Service ID', value: (s) => s.id },
+      { label: 'Plan', value: (s) => s.plan_name },
+      { label: 'Customer', value: (s) => s.customer_email },
+      { label: 'Hostname', value: (s) => s.hostname || s.domain },
+      { label: 'IP', value: (s) => s.ip_address },
+      { label: 'Region', value: (s) => s.location || s.order_region },
+      { label: 'Status', value: (s) => s.status },
+      { label: 'Mode', value: (s) => s.provisioning_mode },
+      { label: 'Renews', value: (s) => s.next_renewal_at || s.renewal_date },
+      { label: 'Created', value: (s) => s.created_at },
+    ],
+  });
+
+  const bulkService = async (label: string, action: string, payload: (id: string) => Record<string, unknown>) => {
+    if (!window.confirm(`${label} for ${selection.ids.length} service(s)?`)) return;
+    setBulkBusy(true);
+    const r = await runEach(selection.ids, async (id) => (await opsCall(action, payload(id))).ok);
+    setBulkBusy(false);
+    showToast(r.failed ? 'error' : 'success', `${label}: ${r.done} done${r.failed ? `, ${r.failed} failed` : ''}`);
+    selection.clear();
+    void fetchServices();
+    onRefresh();
+  };
+
+  if (loading) return <div className="flex items-center justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+
+  const svcStatusColors: Record<string, string> = {
+    active: 'text-green-600 bg-green-500/10', suspended: 'text-red-600 bg-red-500/10',
+    provisioning: 'text-blue-600 bg-blue-500/10', pending_provisioning: 'text-blue-600 bg-blue-500/10',
+    cancelled: 'text-muted-foreground bg-muted/20',
+    stopped: 'text-amber-600 bg-amber-500/10', terminated: 'text-muted-foreground bg-muted/20',
+  };
 
   return (
     <div className="animate-fade-in space-y-4">
@@ -561,6 +635,15 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 </div>
               </details>
             </div>
+
+            <RecordOps
+              entity="service"
+              id={String(editingService.id)}
+              label={`${String(editingService.plan_name || 'Service')} · ${hostLabel}`}
+              customerEmail={String(editingService.customer_email || '')}
+              userId={String(editingService.customer_user_id || editingService.user_id || '')}
+              links={editingService.order_id ? [{ href: `/admin/orders/?q=${encodeURIComponent(String(editingService.order_id))}`, label: 'Order' }] : []}
+            />
 
             {customerEditOpen || situation.needsCustomer ? (
             <div className="grid sm:grid-cols-[1fr_auto] gap-2 items-end">
@@ -868,36 +951,45 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
         {services.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Server className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No instances provisioned yet. Click &quot;Provision Manual Server / Service&quot; above or approve an order.</p></div>
       ) : (
+        <>
+        <DeskToolbar
+          desk={desk}
+          query={serviceQuery}
+          onQuery={setServiceQuery}
+          placeholder="Search email, hostname, IP, order, user, OS, region"
+          status={serviceStatus}
+          onStatus={setServiceStatus}
+          statuses={[
+            { value: 'needs_customer', label: 'Needs customer' }, 'active', 'pending_provisioning', 'provisioning',
+            'awaiting_credentials', 'awaiting_setup', 'awaiting_ip', 'stopped', 'suspended', 'cancelled',
+          ]}
+          presets={[
+            { label: 'All' },
+            { label: 'Active', status: 'active' },
+            { label: 'Waiting for setup', filters: { facets: { stage: 'waiting' } } },
+            { label: 'Renewing in 7 days', filters: { facets: { renewal: '7' }, sort: 'renewal', dir: 'asc' } },
+            { label: 'Past renewal', filters: { facets: { renewal: 'overdue' }, sort: 'renewal', dir: 'asc' } },
+            { label: 'Suspended', status: 'suspended' },
+            { label: 'Flagged', filters: { facets: { tag: '__flagged' } } },
+          ]}
+        />
+        <BulkBar count={selection.ids.length} onClear={selection.clear} busy={bulkBusy}>
+          <button type="button" className={btn} onClick={() => void bulkService('Mark active', 'update-service', (id) => ({ serviceId: id, status: 'active' }))}>Mark active</button>
+          <button type="button" className={btn} onClick={() => void bulkService('Suspend', 'admin-service-power', (id) => ({ serviceId: id, command: 'suspend' }))}>Suspend</button>
+          <button type="button" className={btn} onClick={() => void bulkService('Extend renewal 7 days', 'update-service', (id) => {
+            const s = services.find((x) => String(x.id) === id) || {};
+            const base = Math.max(Date.now(), renewsAt(s) || 0);
+            const next = new Date(base + 7 * DAY_MS).toISOString();
+            return { serviceId: id, renewal_date: next, next_renewal_at: next };
+          })}>Extend 7 days</button>
+          <button type="button" className={btn} onClick={() => desk.exportCsv(services.filter((s) => selection.has(String(s.id))))}>Export selected</button>
+        </BulkBar>
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden animate-fade-in">
-          <div className="flex flex-wrap items-center gap-2 p-3 border-b border-border/50">
-            <div className="relative flex-1 min-w-[220px]">
-              <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
-                value={serviceQuery}
-                onChange={(e) => setServiceQuery(e.target.value)}
-                placeholder="Search email, hostname, IP, order, user, OS, region..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px]"
-              />
-            </div>
-            <select value={serviceStatus} onChange={(e) => setServiceStatus(e.target.value)} className="bg-background border border-border rounded-md px-2 py-1.5 text-[12px]">
-              <option value="all">All statuses</option>
-              <option value="needs_customer">Needs customer</option>
-              <option value="active">Active</option>
-              <option value="pending_provisioning">Pending provisioning</option>
-              <option value="provisioning">Provisioning</option>
-              <option value="awaiting_credentials">Awaiting credentials</option>
-              <option value="awaiting_setup">Awaiting setup</option>
-              <option value="awaiting_ip">Awaiting IP</option>
-              <option value="stopped">Stopped</option>
-              <option value="suspended">Suspended</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-            <span className="text-[11px] text-muted-foreground">{visibleServices.length} of {services.length}</span>
-          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
+                  <th className="px-3 py-2 w-8"><SelectAll all={desk.visible.map((s) => String(s.id))} ids={selection.ids} onChange={selection.set} /></th>
                   <th className="px-4 py-2 font-medium">Instance</th>
                   <th className="px-4 py-2 font-medium">Customer</th>
                   <th className="px-4 py-2 font-medium">Network &amp; Mode</th>
@@ -908,10 +1000,10 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 </tr>
               </thead>
               <tbody className="text-[12px]">
-                {visibleServices.length === 0 && (
-                  <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">No server matches this search.</td></tr>
+                {desk.filtered.length === 0 && (
+                  <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">No service matches these filters.</td></tr>
                 )}
-                {visibleServices.map((service) => {
+                {desk.visible.map((service) => {
                   const id = service.id as string;
                   const mode = (service.provisioning_mode as string) || 'automated';
                   const caps = serviceCapabilities(service);
@@ -919,6 +1011,9 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   const pending = ['pending_provisioning', 'provisioning', 'pending'].includes(String(service.status || ''));
                   return (
                     <tr key={id} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
+                      <td className="px-3 py-2.5">
+                        <input type="checkbox" aria-label={`Select ${String(service.plan_name || id)}`} checked={selection.has(id)} onChange={() => selection.toggle(id)} />
+                      </td>
                       <td className="px-4 py-2.5">
                         <button type="button" onClick={() => { void openService(service); }} className="text-left">
                           <p className="font-medium text-foreground hover:underline">{service.plan_name as string}</p>
@@ -929,6 +1024,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                             <p className="text-[10px] text-muted-foreground">{String(service.os_template || service.order_os || '')}</p>
                           ) : null}
                         </button>
+                        <RecordTags meta={meta.get(id)} />
                       </td>
                       <td className="px-4 py-2.5">
                         {String(service.customer_email || '').includes('@') ? (
@@ -970,7 +1066,12 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                         </p>
                       </td>
                       <td className="px-4 py-2.5 text-muted-foreground">
-                        {service.renewal_date ? new Date(service.renewal_date as string).toLocaleDateString() : '—'}
+                        {Number.isNaN(renewsAt(service)) ? '—' : (
+                          <>
+                            {new Date(renewsAt(service)).toLocaleDateString()}
+                            <span className={`block text-[10px] ${renewsAt(service) < Date.now() ? 'text-red-500' : renewsAt(service) - Date.now() < 7 * DAY_MS ? 'text-amber-500' : ''}`}>{relativeTime(new Date(renewsAt(service)).toISOString())}</span>
+                          </>
+                        )}
                       </td>
                       <td className="px-4 py-2.5 text-right text-muted-foreground whitespace-nowrap">
                         {new Date(service.created_at as string).toLocaleDateString()}
@@ -1015,7 +1116,9 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               </tbody>
             </table>
           </div>
+          <DeskPager desk={desk} />
         </div>
+        </>
       )}
         </>
       )}
@@ -1069,7 +1172,6 @@ export function UsersTab({
   const [detailLoading, setDetailLoading] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteBusy, setInviteBusy] = useState(false);
-  const [sortKey, setSortKey] = useState<'email' | 'created' | 'spent'>('created');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
@@ -1307,20 +1409,16 @@ export function UsersTab({
     onRefresh?.();
   };
 
-  const handleExportUsers = async () => {
-    const res = await adminFetch('bulk-export-desk', { desk: 'users' });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast('error', (body as { error?: string }).error || 'Export failed');
-      return;
-    }
-    const blob = new Blob([String((body as { csv?: string }).csv || '')], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = String((body as { filename?: string }).filename || 'users.csv');
-    a.click();
-    URL.revokeObjectURL(url);
+  const meta = useRecordMeta('user');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const bulkUsers = async (label: string, action: string) => {
+    if (!window.confirm(`${label} for ${selectedIds.length} account(s)?`)) return;
+    setBulkBusy(true);
+    const r = await runEach(selectedIds, async (id) => (await opsCall(action, { userId: id })).ok);
+    setBulkBusy(false);
+    toast(r.failed ? 'error' : 'success', `${label}: ${r.done} done${r.failed ? `, ${r.failed} failed` : ''}`);
+    setSelectedIds([]);
+    void loadUsers();
   };
 
   const filteredUsers = usersList
@@ -1334,10 +1432,63 @@ export function UsersTab({
     })
     .slice()
     .sort((a, b) => {
-      if (sortKey === 'email') return String(a.email || '').localeCompare(String(b.email || ''));
-      if (sortKey === 'spent') return Number(b.total_spent || 0) - Number(a.total_spent || 0);
       return new Date(String(b.created_at || 0)).getTime() - new Date(String(a.created_at || 0)).getTime();
     });
+  const instances = (u: Row) => Number(u.active_services || u.services || 0);
+  const desk = useDesk(filteredUsers, {
+    desk: 'users',
+    date: (u) => u.created_at,
+    dateLabel: 'Joined',
+    amount: (u) => u.total_spent,
+    amountLabel: 'Spend',
+    facets: [
+      {
+        key: 'segment', label: 'Segment', value: (u) => u.total_spent,
+        options: [
+          { value: 'paying', label: 'Paying customers' }, { value: 'none', label: 'No purchases' },
+          { value: 'services', label: 'Has active services' }, { value: 'tickets', label: 'Has open tickets' },
+        ],
+        match: (u, v) => v === 'paying' ? Number(u.total_spent) > 0 : v === 'none' ? !(Number(u.orders) > 0) : v === 'services' ? instances(u) > 0 : Number(u.open_tickets) > 0,
+      },
+      {
+        key: 'login', label: 'Last login', value: (u) => u.last_sign_in_at,
+        options: [
+          { value: '7', label: 'Within 7 days' }, { value: '30', label: 'Within 30 days' },
+          { value: 'dormant', label: 'Inactive 90+ days' }, { value: 'never', label: 'Never signed in' },
+        ],
+        match: (u, v) => {
+          const t = toTime(u.last_sign_in_at);
+          if (v === 'never') return Number.isNaN(t);
+          if (Number.isNaN(t)) return false;
+          const age = Date.now() - t;
+          return v === 'dormant' ? age > 90 * DAY_MS : age <= Number(v) * DAY_MS;
+        },
+      },
+      metaFacet<Row>(meta, (u) => u.user_id),
+    ],
+    sorts: [
+      { key: 'joined', label: 'Joined', value: (u) => toTime(u.created_at) },
+      { key: 'login', label: 'Last login', value: (u) => toTime(u.last_sign_in_at) },
+      { key: 'spent', label: 'Spend', value: (u) => Number(u.total_spent) || 0 },
+      { key: 'orders', label: 'Orders', value: (u) => Number(u.orders) || 0 },
+      { key: 'services', label: 'Services', value: instances },
+      { key: 'email', label: 'Email', value: (u) => u.email, dir: 'asc' },
+    ],
+    columns: [
+      { label: 'User ID', value: (u) => u.user_id },
+      { label: 'Email', value: (u) => u.email },
+      { label: 'Name', value: (u) => u.full_name },
+      { label: 'Phone', value: (u) => u.phone },
+      { label: 'Verified', value: (u) => (u.email_confirmed_at ? 'yes' : 'no') },
+      { label: 'Suspended', value: (u) => (u.is_suspended ? 'yes' : 'no') },
+      { label: 'Joined', value: (u) => u.created_at },
+      { label: 'Last login', value: (u) => u.last_sign_in_at },
+      { label: 'Orders', value: (u) => u.orders },
+      { label: 'Spend', value: (u) => u.total_spent },
+      { label: 'Services', value: instances },
+      { label: 'Open tickets', value: (u) => u.open_tickets },
+    ],
+  });
 
   return (
     <div className="space-y-4 relative">
@@ -1386,69 +1537,42 @@ export function UsersTab({
         ) : (
           <p className="text-[12px] text-muted-foreground">Customer invites need a master or IAM write role.</p>
         )}
-        <div className="flex items-center gap-2">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-md border border-border bg-background px-2 py-1.5 text-[12px]"
-          >
-            <option value="all">All accounts</option>
-            <option value="active">Active</option>
-            <option value="suspended">Suspended</option>
-            <option value="unverified">Unverified</option>
-          </select>
-          <select
-            value={sortKey}
-            onChange={(e) => setSortKey(e.target.value as 'email' | 'created' | 'spent')}
-            className="rounded-md border border-border bg-background px-2 py-1.5 text-[12px]"
-          >
-            <option value="created">Newest</option>
-            <option value="email">Email</option>
-            <option value="spent">Spend</option>
-          </select>
-          {canSuspend && selectedIds.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => void handleBulkSuspend()}
-              className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[12px] font-medium text-amber-600"
-            >
-              Suspend {selectedIds.length}
-            </button>
-          ) : null}
-          <div className="relative w-64">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter by email, name, phone, or user id..."
-              className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all"
-            />
-          </div>
-          <button
-            type="button"
-            className="rounded-md border border-border px-2.5 py-1.5 text-[12px]"
-            onClick={() => void handleExportUsers()}
-          >
-            Export CSV
-          </button>
-          <button
-            type="button"
-            className="rounded-md border border-border px-2.5 py-1.5 text-[12px]"
-            onClick={() => {
-              setSearchQuery('');
-              setStatusFilter('all');
-            }}
-          >
-            Clear all
-          </button>
-          {canWrite ? (
-            <Link href={detailUserId ? `/admin/onboarding/?user=${encodeURIComponent(detailUserId)}` : '/admin/onboarding/'} className="text-[12px] underline text-muted-foreground">
-              Correct identity
-            </Link>
-          ) : null}
-        </div>
+        {canWrite ? (
+          <Link href={detailUserId ? `/admin/onboarding/?user=${encodeURIComponent(detailUserId)}` : '/admin/onboarding/'} className="text-[12px] underline text-muted-foreground">
+            Correct identity
+          </Link>
+        ) : null}
       </div>
+
+      <DeskToolbar
+        desk={desk}
+        query={searchQuery}
+        onQuery={setSearchQuery}
+        placeholder="Search email, name, phone, or user id"
+        status={statusFilter}
+        onStatus={setStatusFilter}
+        statusLabel="All accounts"
+        statuses={[{ value: 'active', label: 'Active' }, { value: 'suspended', label: 'Suspended' }, { value: 'unverified', label: 'Unverified' }]}
+        presets={[
+          { label: 'All' },
+          { label: 'Paying', filters: { facets: { segment: 'paying' }, sort: 'spent' } },
+          { label: 'New this week', filters: { range: '7d' } },
+          { label: 'No purchases', filters: { facets: { segment: 'none' } } },
+          { label: 'Dormant', filters: { facets: { login: 'dormant' } } },
+          { label: 'Suspended', status: 'suspended' },
+          { label: 'Flagged', filters: { facets: { tag: '__flagged' } } },
+        ]}
+      />
+      <BulkBar count={selectedIds.length} onClear={() => setSelectedIds([])} busy={bulkBusy}>
+        {canSuspend ? (
+          <>
+            <button type="button" className={btn} onClick={() => void handleBulkSuspend()}>Suspend</button>
+            <button type="button" className={btn} onClick={() => void bulkUsers('Reactivate', 'unsuspend-user')}>Reactivate</button>
+            <button type="button" className={btn} onClick={() => void bulkUsers('Sign out everywhere', 'force-logout-user')}>Sign out everywhere</button>
+          </>
+        ) : null}
+        <button type="button" className={btn} onClick={() => desk.exportCsv(usersList.filter((u) => selectedIds.includes(String(u.user_id))))}>Export selected</button>
+      </BulkBar>
 
       {listError && (
         <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
@@ -1463,7 +1587,7 @@ export function UsersTab({
         <div className="flex items-center justify-center py-16">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
-      ) : filteredUsers.length === 0 ? (
+      ) : desk.filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5">
           <Users className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
           <p className="text-[13px] text-muted-foreground">
@@ -1482,14 +1606,7 @@ export function UsersTab({
               <thead>
                 <tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
                   <th className="px-4 py-2 font-medium">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all visible accounts"
-                      checked={filteredUsers.length > 0 && selectedIds.length === filteredUsers.length}
-                      onChange={(e) =>
-                        setSelectedIds(e.target.checked ? filteredUsers.map((u) => String(u.user_id)) : [])
-                      }
-                    />
+                    <SelectAll all={desk.visible.map((u) => String(u.user_id))} ids={selectedIds} onChange={setSelectedIds} />
                   </th>
                   <th className="px-4 py-2 font-medium">User</th>
                   <th className="px-4 py-2 font-medium">Activity</th>
@@ -1498,7 +1615,7 @@ export function UsersTab({
                 </tr>
               </thead>
               <tbody className="text-[12px]">
-                {filteredUsers.map((userRow, i) => (
+                {desk.visible.map((userRow, i) => (
                   <tr
                     key={(userRow.user_id as string) || i}
                     className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0"
@@ -1526,6 +1643,7 @@ export function UsersTab({
                         {userRow.email_confirmed_at ? 'Verified' : 'Unverified'}
                         {userRow.is_suspended ? ' · Suspended' : ''}
                       </p>
+                      <RecordTags meta={meta.get(String(userRow.user_id))} />
                     </td>
                     <td className="px-4 py-2.5 text-muted-foreground">
                       <p>
@@ -1601,13 +1719,14 @@ export function UsersTab({
               </tbody>
             </table>
           </div>
+          <DeskPager desk={desk} />
         </div>
       )}
 
       {detailUserId && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={() => setDetailUserId(null)}>
           <div
-            className="w-full max-w-lg h-full bg-background border-l border-border shadow-2xl overflow-y-auto p-5 space-y-4"
+            className="w-full max-w-2xl h-full bg-background border-l border-border shadow-2xl overflow-y-auto p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -1630,6 +1749,19 @@ export function UsersTab({
               </div>
             ) : (
               <>
+                <RecordOps
+                  entity="user"
+                  id={detailUserId}
+                  label={String(detail.user.email || detailUserId)}
+                  customerEmail={String(detail.user.email || '')}
+                  userId={detailUserId}
+                  links={[
+                    { href: `/admin/orders/?q=${encodeURIComponent(detailUserId)}`, label: 'Orders' },
+                    { href: `/admin/services/?q=${encodeURIComponent(detailUserId)}`, label: 'Services' },
+                    { href: `/admin/invoices/?q=${encodeURIComponent(String(detail.user.email || detailUserId))}`, label: 'Invoices' },
+                    { href: `/admin/tickets/?q=${encodeURIComponent(String(detail.user.email || detailUserId))}`, label: 'Tickets' },
+                  ]}
+                />
                 <div className="rounded-lg border border-border p-3 space-y-1">
                   <p className="font-medium">{String(detail.user.email || '—')}</p>
                   <p className="text-[11px]">
@@ -1882,8 +2014,6 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
 }) {
   const [expandedTicket, setExpandedTicket] = useState<string | null>(null);
   const [macros, setMacros] = useState<{ id: string; title: string; body: string }[]>([]);
-  const [slaFilter, setSlaFilter] = useState('all');
-  const [assigneeFilter, setAssigneeFilter] = useState('all');
   const [repliesError, setRepliesError] = useState('');
   useEffect(() => {
     void (async () => {
@@ -1942,27 +2072,97 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
   };
 
   const normalizedTickets = tickets.map((row) => normalizeTicket(row));
+  type Ticket = (typeof normalizedTickets)[number];
   const assignees = Array.from(new Set(normalizedTickets.map((t) => t.assigned_to).filter(Boolean))) as string[];
-
-  const filteredTickets = normalizedTickets.filter((t) => {
-    const matchesSearch = ticketMatchesQuery(t, searchQuery);
-    const matchesStatus = statusFilter === 'all' || t.status === statusFilter;
-    const sla = computeSlaClock({
-      priority: t.priority,
-      created_at: t.created_at as string,
-      first_response_at: t.first_response_at as string | null,
-      resolved_at: t.resolved_at as string | null,
-    });
-    const matchesSla =
-      slaFilter === 'all' ||
-      (slaFilter === 'breached' && sla.firstResponseBreached) ||
-      (slaFilter === 'awaiting' && !t.first_response_at && !t.resolved_at);
-    const matchesAssignee =
-      assigneeFilter === 'all' ||
-      (assigneeFilter === 'unassigned' && !t.assigned_to) ||
-      t.assigned_to === assigneeFilter;
-    return matchesSearch && matchesStatus && matchesSla && matchesAssignee;
+  const slaOf = (t: Ticket) => computeSlaClock({
+    priority: t.priority,
+    created_at: t.created_at as string,
+    first_response_at: t.first_response_at as string | null,
+    resolved_at: t.resolved_at as string | null,
   });
+  const isLive = (t: Ticket) => !['resolved', 'closed'].includes(t.status);
+  const rank: Record<string, number> = { low: 0, normal: 1, medium: 1, high: 2, urgent: 3, critical: 4 };
+
+  const filteredTickets = normalizedTickets.filter((t) => ticketMatchesQuery(t, searchQuery) && (statusFilter === 'all' || t.status === statusFilter));
+  const meta = useRecordMeta('ticket');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const desk = useDesk(filteredTickets, {
+    desk: 'tickets',
+    source: normalizedTickets,
+    date: (t) => t.created_at,
+    dateLabel: 'Opened',
+    facets: [
+      {
+        key: 'queue', label: 'Queue', value: (t) => t.status,
+        options: [{ value: 'live', label: 'Unresolved' }, { value: 'done', label: 'Resolved or closed' }],
+        match: (t, v) => (v === 'live' ? isLive(t) : !isLive(t)),
+      },
+      {
+        key: 'sla', label: 'SLA', value: (t) => t.first_response_at,
+        options: [{ value: 'breached', label: 'First reply overdue' }, { value: 'awaiting', label: 'Awaiting first reply' }],
+        match: (t, v) => (v === 'breached' ? Boolean(slaOf(t).firstResponseBreached) : !t.first_response_at && !t.resolved_at),
+      },
+      {
+        key: 'assignee', label: 'Assignee', value: (t) => t.assigned_to,
+        options: [
+          { value: '__none', label: 'Unassigned' },
+          ...(admin?.email ? [{ value: admin.email, label: 'Assigned to me' }] : []),
+          ...assignees.filter((a) => a !== admin?.email).map((a) => ({ value: a, label: a })),
+        ],
+        match: (t, v) => (v === '__none' ? !t.assigned_to : t.assigned_to === v),
+      },
+      { key: 'priority', label: 'Priority', value: (t) => t.priority },
+      { key: 'category', label: 'Category', value: (t) => t.category },
+      {
+        key: 'csat', label: 'Satisfaction', value: (t) => t.csat_score,
+        options: [{ value: 'low', label: 'Low (1–2)' }, { value: 'rated', label: 'Rated' }, { value: 'unrated', label: 'Not rated' }],
+        match: (t, v) => (v === 'low' ? t.csat_score != null && Number(t.csat_score) <= 2 : v === 'rated' ? t.csat_score != null : t.csat_score == null),
+      },
+      metaFacet<Ticket>(meta, (t) => t.id),
+    ],
+    sorts: [
+      { key: 'created', label: 'Opened', value: (t) => toTime(t.created_at) },
+      { key: 'updated', label: 'Last update', value: (t) => toTime(t.updated_at || t.created_at) },
+      { key: 'priority', label: 'Priority', value: (t) => rank[t.priority] ?? 1 },
+      { key: 'due', label: 'SLA due', value: (t) => toTime(slaOf(t).firstResponseDueAt), dir: 'asc' },
+    ],
+    columns: [
+      { label: 'Ticket ID', value: (t) => t.id },
+      { label: 'Subject', value: (t) => ticketTitle(t) },
+      { label: 'Customer', value: (t) => t.user_email },
+      { label: 'Status', value: (t) => t.status },
+      { label: 'Priority', value: (t) => t.priority },
+      { label: 'Category', value: (t) => t.category },
+      { label: 'Assignee', value: (t) => t.assigned_to },
+      { label: 'Opened', value: (t) => t.created_at },
+      { label: 'First response', value: (t) => t.first_response_at },
+      { label: 'Resolved', value: (t) => t.resolved_at },
+      { label: 'CSAT', value: (t) => t.csat_score },
+    ],
+  });
+
+  const bulkTickets = async (label: string, patch: (t: Ticket) => Record<string, unknown>) => {
+    if (!window.confirm(`${label} for ${selectedTicketIds.length} ticket(s)?`)) return;
+    setBulkBusy(true);
+    const r = await runEach(selectedTicketIds, async (id) => {
+      const t = normalizedTickets.find((x) => x.id === id);
+      return t ? (await opsCall('update-ticket', { ticketId: id, ...patch(t) })).ok : false;
+    });
+    setBulkBusy(false);
+    showToast(r.failed ? 'error' : 'success', `${label}: ${r.done} done${r.failed ? `, ${r.failed} failed` : ''}`);
+    setSelectedTicketIds([]);
+    await fetchTickets?.();
+  };
+
+  const assignSelected = async (to: string) => {
+    setBulkBusy(true);
+    const r = await opsCall('bulk-assign-tickets', { ticketIds: selectedTicketIds, assigned_to: to });
+    setBulkBusy(false);
+    if (!r.ok) { showToast('error', r.error); return; }
+    showToast('success', `Assigned ${selectedTicketIds.length} tickets`);
+    setSelectedTicketIds([]);
+    await fetchTickets?.();
+  };
 
   return (
     <div className="space-y-4">
@@ -1971,8 +2171,9 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
         description="Assign owners, set priority, keep internal notes, reply, and close with auditability."
         breadcrumbs={[{ href: '/admin/overview/', label: 'Admin' }, { label: 'Support' }]}
         metrics={[
-          { label: 'Visible', value: filteredTickets.length },
           { label: 'Open', value: normalizedTickets.filter((t) => t.status === 'open').length, tone: 'warn' },
+          { label: 'Unassigned', value: normalizedTickets.filter((t) => isLive(t) && !t.assigned_to).length },
+          { label: 'SLA breached', value: normalizedTickets.filter((t) => isLive(t) && slaOf(t).firstResponseBreached).length, tone: 'bad' },
         ]}
         actions={
           fetchTickets ? (
@@ -1983,81 +2184,49 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
         }
       />
 
-      <div className="flex flex-col lg:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search subject, customer email, assignee, or ticket id..." className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
-        </div>
-        <button type="button" className="rounded-md border border-border px-2.5 py-1.5 text-[12px]" onClick={() => { setSearchQuery(''); setStatusFilter('all'); }}>Clear all</button>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-foreground w-[150px]">
-          <option value="all">All Statuses</option><option value="open">Open</option><option value="pending">Pending</option><option value="answered">Answered</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
+      <DeskToolbar
+        desk={desk}
+        query={searchQuery}
+        onQuery={setSearchQuery}
+        placeholder="Search subject, customer email, assignee, or ticket id"
+        status={statusFilter}
+        onStatus={setStatusFilter}
+        statuses={['open', 'in_progress', 'pending', 'answered', 'resolved', 'closed']}
+        presets={[
+          { label: 'All' },
+          { label: 'Unresolved', filters: { facets: { queue: 'live' }, sort: 'priority' } },
+          ...(admin?.email ? [{ label: 'Mine', filters: { facets: { queue: 'live', assignee: admin.email } } }] : []),
+          { label: 'Unassigned', filters: { facets: { queue: 'live', assignee: '__none' } } },
+          { label: 'Awaiting reply', filters: { facets: { queue: 'live', sla: 'awaiting' }, sort: 'due', dir: 'asc' as const } },
+          { label: 'SLA breached', filters: { facets: { queue: 'live', sla: 'breached' } } },
+          { label: 'Low CSAT', filters: { facets: { csat: 'low' } } },
+        ]}
+      />
+      <BulkBar count={selectedTicketIds.length} onClear={() => setSelectedTicketIds([])} busy={bulkBusy}>
+        {admin?.email ? <button type="button" className={btn} onClick={() => void assignSelected(admin.email)}>Assign to me</button> : null}
+        <input value={bulkAssignee} onChange={(e) => setBulkAssignee(e.target.value)} placeholder="Assignee email" aria-label="Bulk assignee email" className={`${ctl} w-44`} />
+        <button type="button" className={btn} disabled={!bulkAssignee.trim()} onClick={() => void assignSelected(bulkAssignee.trim())}>Assign</button>
+        <select aria-label="Set status" className={ctl} value="" onChange={(e) => { const v = e.target.value; if (v) void bulkTickets(`Set ${v}`, () => ({ status: v })); }}>
+          <option value="">Set status…</option>
+          {['open', 'pending', 'resolved', 'closed'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select value={slaFilter} onChange={(e) => setSlaFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] text-foreground w-[160px]">
-          <option value="all">All clocks</option>
-          <option value="breached">First reply overdue</option>
-          <option value="awaiting">Awaiting first reply</option>
+        <select aria-label="Set priority" className={ctl} value="" onChange={(e) => { const v = e.target.value; if (v) void bulkTickets(`Set priority ${v}`, () => ({ priority: v })); }}>
+          <option value="">Set priority…</option>
+          {['low', 'medium', 'high', 'urgent', 'critical'].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] text-foreground w-[170px]">
-          <option value="all">All assignees</option>
-          <option value="unassigned">Unassigned</option>
-          {assignees.map((email) => (
-            <option key={email} value={email}>{email}</option>
-          ))}
-        </select>
-        <input
-          value={bulkAssignee}
-          onChange={(e) => setBulkAssignee(e.target.value)}
-          placeholder="Bulk assignee email"
-          className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] w-[180px]"
-        />
-        <button
-          type="button"
-          className="rounded-md border border-border px-2.5 py-1.5 text-[12px]"
-          disabled={!selectedTicketIds.length || !bulkAssignee.trim()}
-          onClick={() => {
-            void adminFetch('bulk-assign-tickets', { ticketIds: selectedTicketIds, assigned_to: bulkAssignee.trim() }).then(async (res) => {
-              const json = await res.json().catch(() => ({}));
-              if (!res.ok) {
-                showToast('error', (json as { error?: string }).error || 'Bulk assign failed');
-                return;
-              }
-              showToast('success', `Assigned ${selectedTicketIds.length} tickets`);
-              setSelectedTicketIds([]);
-              await fetchTickets?.();
-            });
-          }}
-        >
-          Assign {selectedTicketIds.length || ''}
-        </button>
-        <button
-          type="button"
-          className="rounded-md border border-border px-2.5 py-1.5 text-[12px]"
-          onClick={() => {
-            void adminFetch('bulk-export-desk', { desk: 'tickets' }).then(async (res) => {
-              const json = await res.json().catch(() => ({}));
-              if (!res.ok) {
-                showToast('error', (json as { error?: string }).error || 'Export failed');
-                return;
-              }
-              const blob = new Blob([String((json as { csv?: string }).csv || '')], { type: 'text/csv' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = String((json as { filename?: string }).filename || 'tickets.csv');
-              a.click();
-              URL.revokeObjectURL(url);
-            });
-          }}
-        >
-          Export CSV
-        </button>
-      </div>
+        <button type="button" className={btn} onClick={() => desk.exportCsv(normalizedTickets.filter((t) => selectedTicketIds.includes(t.id)))}>Export selected</button>
+      </BulkBar>
+      {desk.visible.length ? (
+        <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+          <SelectAll all={desk.visible.map((t) => t.id)} ids={selectedTicketIds} onChange={setSelectedTicketIds} /> Select this page
+        </label>
+      ) : null}
 
-      {filteredTickets.length === 0 ? (
+      {desk.filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><LifeBuoy className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No tickets matching criteria.</p></div>
       ) : (
         <div className="space-y-2">
-          {filteredTickets.map((ticket) => {
+          {desk.visible.map((ticket) => {
             const sla = computeSlaClock({
               priority: ticket.priority as string,
               created_at: ticket.created_at as string,
@@ -2088,6 +2257,7 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                     </span>
                   </div>
                   <p className="text-[12px] text-muted-foreground line-clamp-1">{ticketBody(ticket)}</p>
+                  <RecordTags meta={meta.get(ticket.id)} />
                   <p className="text-[10px] text-muted-foreground mt-1 font-mono">
                     {(ticket.user_email as string) || 'No customer email'}
                     {' · '}
@@ -2105,7 +2275,8 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
               <div className="flex items-center gap-1.5 px-3 pb-3 flex-wrap">
                 <select
                   value={(ticket.priority as string) || 'normal'}
-                  onChange={(e) => updateTicketStatus(ticket.id as string, ticket.status as string, { priority: e.target.value })}
+                  aria-label="Priority"
+                  onChange={(e) => updateTicketStatus(ticket.id as string, '', { priority: e.target.value })}
                   className="px-2 py-1 rounded text-[10px] uppercase tracking-wider bg-background border border-border"
                   disabled={actionLoading === ticket.id}
                 >
@@ -2118,6 +2289,11 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                 </select>
                 {ticket.status !== 'resolved' && ticket.status !== 'closed' && (
                   <>
+                    {admin?.email && ticket.assigned_to !== admin.email ? (
+                      <button onClick={() => updateTicketStatus(ticket.id as string, '', { assigned_to: admin.email })} disabled={actionLoading === ticket.id} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 transition-colors">
+                        Take
+                      </button>
+                    ) : null}
                     <button onClick={() => updateTicketStatus(ticket.id as string, 'pending')} disabled={actionLoading === ticket.id} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 transition-colors">
                       Pending
                     </button>
@@ -2161,8 +2337,8 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                         <button
                           type="button"
                           className="px-2 py-1 rounded-md bg-muted text-[10px] font-semibold uppercase"
-                          onClick={() => updateTicketStatus(ticket.id as string, ticket.status as string, {
-                            assigned_to: assignDraft[ticket.id as string] ?? admin?.email ?? '',
+                          onClick={() => updateTicketStatus(ticket.id as string, '', {
+                            assigned_to: assignDraft[ticket.id as string] ?? (ticket.assigned_to || admin?.email || ''),
                           })}
                         >
                           Save
@@ -2178,14 +2354,25 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
                       <button
                         type="button"
                         className="px-2 py-1 rounded-md bg-primary/10 text-primary text-[10px] font-semibold uppercase"
-                        onClick={() => updateTicketStatus(ticket.id as string, ticket.status as string, {
-                          internal_notes: notesDraft[ticket.id as string] ?? '',
+                        onClick={() => updateTicketStatus(ticket.id as string, '', {
+                          internal_notes: notesDraft[ticket.id as string] ?? String(ticket.internal_notes || ''),
                         })}
                       >
                         Save notes
                       </button>
                     </div>
                   </div>
+                  <RecordOps
+                    entity="ticket"
+                    id={ticket.id}
+                    label={ticketTitle(ticket)}
+                    customerEmail={ticket.user_email || ''}
+                    userId={String(ticket.user_id || '')}
+                    links={[
+                      ...(ticket.service_id ? [{ href: `/admin/services/?q=${encodeURIComponent(String(ticket.service_id))}`, label: 'Service' }] : []),
+                      ...(ticket.order_id ? [{ href: `/admin/orders/?q=${encodeURIComponent(String(ticket.order_id))}`, label: 'Order' }] : []),
+                    ]}
+                  />
                   {ticketAttachments.length > 0 ? (
                     <ul className="space-y-1 text-[12px]">
                       {ticketAttachments.map((file) => (
@@ -2264,6 +2451,7 @@ export function TicketsTab({ tickets, searchQuery, setSearchQuery, statusFilter,
             </div>
           );
           })}
+          <DeskPager desk={desk} />
         </div>
       )}
     </div>

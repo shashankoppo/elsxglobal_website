@@ -22,6 +22,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
     title: 'Command',
     items: [
       { id: 'overview', href: '/admin/overview/', label: 'Overview', manages: 'Daily work queues, live counts, and module desk' },
+      { id: 'daily-ops', href: '/admin/daily-ops/', label: 'Daily operations', manages: 'Renewals, collections, staff tasks, incidents, and daily jobs' },
       { id: 'backend', href: '/admin/backend/', label: 'All desks', manages: 'Full operating desk by area' },
       { id: 'approval-queue', href: '/admin/approval-queue/', label: 'Approvals', manages: 'Dual-control queue for critical actions', badgeable: true },
       { id: 'actions', href: '/admin/actions/', label: 'Action gateway', manages: 'Action gateway trail and intent tests' },

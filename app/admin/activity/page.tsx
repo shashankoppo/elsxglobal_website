@@ -1,8 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { adminFetch } from '../components/admin-fetch';
-import { Loader2, RefreshCw, ScrollText } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, Loader2, RefreshCw, ScrollText, Search } from 'lucide-react';
+import { btn, ctl, downloadCsv, opsCall } from '../components/desk-kit';
+import { DATE_RANGES, rangeBounds, relativeTime, rowsToCsv } from '@/lib/admin/deskFilters';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 
 type ActivityRow = {
   id: string;
@@ -12,137 +14,168 @@ type ActivityRow = {
   metadata?: Record<string, unknown> | null;
   created_at?: string | null;
 };
+type Option = { value: string; count: number };
+type Result = { data?: ActivityRow[]; total?: number; types?: Option[]; actors?: Option[] };
+
+const SIZE = 50;
 
 export default function AdminActivityPage() {
-  const [rows, setRows] = useState<ActivityRow[]>([]);
+  const [result, setResult] = useState<Result>({});
   const [loading, setLoading] = useState(true);
-  const [typeFilter, setTypeFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [type, setType] = useState('');
+  const [actor, setActor] = useState('');
+  const [range, setRange] = useState('all');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [dir, setDir] = useState<'asc' | 'desc'>('desc');
+  const [page, setPage] = useState(0);
+  const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const q = useDebouncedValue(query, 300);
+
+  useEffect(() => {
+    const initial = new URLSearchParams(window.location.search).get('q');
+    if (initial) setQuery(initial);
+  }, []);
+
+  const params = useCallback(() => {
+    const b = rangeBounds({ range, from, to });
+    return {
+      q, type, actor, dir,
+      from: b && Number.isFinite(b[0]) ? new Date(b[0]).toISOString() : '',
+      to: b && Number.isFinite(b[1]) ? new Date(b[1]).toISOString() : '',
+    };
+  }, [q, type, actor, dir, range, from, to]);
+
+  useEffect(() => { setPage(0); }, [params]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
-    const res = await adminFetch('get-activity-log', {
-      limit: 100,
-      ...(typeFilter !== 'all' ? { type: typeFilter } : {}),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(body.error || 'Failed to load activity log');
-      setRows([]);
-    } else {
-      setRows(body.data || []);
-    }
+    const r = await opsCall<Result>('search-audit-log', { ...params(), limit: SIZE, offset: page * SIZE });
+    if (r.ok) setResult(r.data);
+    else setError(r.error || 'Failed to load activity log');
     setLoading(false);
-  }, [typeFilter]);
+  }, [params, page]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
-  const types = Array.from(
-    new Set(rows.map((r) => r.type).filter(Boolean) as string[])
-  ).sort();
-  const visible = rows.filter((row) => {
-    const hay = `${row.admin_email || ''} ${row.type || ''} ${row.description || ''}`.toLowerCase();
-    return hay.includes(query.trim().toLowerCase());
-  });
+  const exportCsv = async () => {
+    const r = await opsCall<Result>('search-audit-log', { ...params(), limit: 1000, offset: 0 });
+    if (!r.ok) { setError(r.error); return; }
+    downloadCsv('audit-log', rowsToCsv(r.data.data || [], [
+      { label: 'When', value: (x) => x.created_at }, { label: 'Actor', value: (x) => x.admin_email },
+      { label: 'Type', value: (x) => x.type }, { label: 'Description', value: (x) => x.description },
+      { label: 'Details', value: (x) => x.metadata },
+    ]));
+  };
+
+  const rows = result.data || [];
+  const total = result.total || 0;
+  const pages = Math.max(1, Math.ceil(total / SIZE));
+  const dirty = Boolean(query || type || actor || range !== 'all');
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-4">
         <div>
-          <h1 className="text-xl font-semibold text-foreground flex items-center gap-2">
-            <ScrollText className="h-5 w-5 text-primary" />
-            Ops Activity Log
-          </h1>
-          <p className="text-[13px] text-muted-foreground mt-1">
-            Audit trail for suspend, exceptional refunds, approve, provision, and other admin actions
-          </p>
+          <h1 className="flex items-center gap-2 text-xl font-semibold text-foreground"><ScrollText className="h-5 w-5 text-primary" />Audit log</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">Every recorded staff action, searchable across the full history.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search actor, type, or description"
-            className="text-[13px] rounded-md border border-border bg-background px-2 py-1.5"
-          />
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="text-[13px] rounded-md border border-border bg-background px-2 py-1.5"
-          >
-            <option value="all">All types</option>
-            {types.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-            {!types.includes('user_suspend') && <option value="user_suspend">user_suspend</option>}
-            {!types.includes('order_refund') && <option value="order_refund">order_refund</option>}
-            {!types.includes('order_approve') && <option value="order_approve">order_approve</option>}
-          </select>
-          <button
-            type="button"
-            onClick={load}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border text-[13px] hover:bg-muted"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+        <div className="flex gap-2">
+          <button type="button" className={btn} onClick={() => void exportCsv()} disabled={!total}><Download className="h-3.5 w-3.5" /> Export</button>
+          <button type="button" className={btn} onClick={() => void load()}><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh</button>
         </div>
       </div>
 
-      {error && (
-        <div className="text-sm text-red-500 bg-red-500/5 border border-red-500/20 rounded-lg p-3">
-          {error}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search description, actor, action, or record id" aria-label="Search audit log" className={`${ctl} w-full pl-8`} />
         </div>
-      )}
+        <select aria-label="Actor" value={actor} onChange={(e) => setActor(e.target.value)} className={ctl}>
+          <option value="">All staff</option>
+          {(result.actors || []).map((o) => <option key={o.value} value={o.value}>{o.value} ({o.count})</option>)}
+        </select>
+        <select aria-label="Action type" value={type} onChange={(e) => setType(e.target.value)} className={`${ctl} max-w-[220px]`}>
+          <option value="">All actions</option>
+          {(result.types || []).map((o) => <option key={o.value} value={o.value}>{o.value.replace(/_/g, ' ')} ({o.count})</option>)}
+        </select>
+        <select aria-label="Date range" value={range} onChange={(e) => setRange(e.target.value)} className={ctl}>
+          {DATE_RANGES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+        </select>
+        {range === 'custom' ? (
+          <>
+            <input type="date" aria-label="From date" value={from} onChange={(e) => setFrom(e.target.value)} className={ctl} />
+            <input type="date" aria-label="To date" value={to} onChange={(e) => setTo(e.target.value)} className={ctl} />
+          </>
+        ) : null}
+        <select aria-label="Order" value={dir} onChange={(e) => setDir(e.target.value as 'asc' | 'desc')} className={ctl}>
+          <option value="desc">Newest first</option>
+          <option value="asc">Oldest first</option>
+        </select>
+        {dirty ? <button type="button" className="text-[12px] text-muted-foreground underline" onClick={() => { setQuery(''); setType(''); setActor(''); setRange('all'); setFrom(''); setTo(''); }}>Clear all</button> : null}
+      </div>
 
-      {loading ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        </div>
-      ) : visible.length === 0 ? (
+      {error ? <div role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-500">{error}</div> : null}
+
+      {loading && !rows.length ? (
+        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+      ) : !rows.length ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center text-[13px] text-muted-foreground">
-          No activity recorded yet. Suspend, refund, and approve actions will appear here.
+          {dirty ? 'No activity matches these filters.' : 'No activity recorded yet.'}
         </div>
       ) : (
-        <div className="rounded-lg border border-border overflow-hidden bg-background">
-          <table className="w-full text-left text-[12px]">
-            <thead>
-              <tr className="border-b border-border/50 bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
-                <th className="px-4 py-2 font-medium">When</th>
-                <th className="px-4 py-2 font-medium">Actor</th>
-                <th className="px-4 py-2 font-medium">Type</th>
-                <th className="px-4 py-2 font-medium">Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((row) => (
-                <tr key={row.id} className="border-b border-border/30 last:border-0 hover:bg-muted/10">
-                  <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
-                    {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}
-                  </td>
-                  <td className="px-4 py-2.5">{row.admin_email || '—'}</td>
-                  <td className="px-4 py-2.5">
-                    <span className="px-1.5 py-0.5 rounded bg-muted font-mono text-[10px]">
-                      {row.type || '—'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <p>{row.description || '—'}</p>
-                    {row.metadata && Object.keys(row.metadata).length > 0 && (
-                      <p className="text-[10px] text-muted-foreground font-mono truncate max-w-xl">
-                        {JSON.stringify(row.metadata)}
-                      </p>
-                    )}
-                  </td>
+        <div className={`overflow-hidden rounded-lg border border-border bg-background ${loading ? 'opacity-60' : ''}`}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[12px]">
+              <thead>
+                <tr className="border-b border-border/50 bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-2 font-medium">When</th>
+                  <th className="px-4 py-2 font-medium">Actor</th>
+                  <th className="px-4 py-2 font-medium">Action</th>
+                  <th className="px-4 py-2 font-medium">Description</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const hasMeta = Boolean(row.metadata && Object.keys(row.metadata).length);
+                  return (
+                    <Fragment key={row.id}>
+                      <tr className="border-b border-border/30 hover:bg-muted/10">
+                        <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
+                          {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}
+                          <span className="block text-[10px]">{relativeTime(row.created_at)}</span>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          {row.admin_email ? <button type="button" className="hover:underline" onClick={() => setActor(row.admin_email!)}>{row.admin_email}</button> : '—'}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <button type="button" onClick={() => setType(row.type || '')} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">{row.type || '—'}</button>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          {row.description || '—'}
+                          {hasMeta ? <button type="button" aria-expanded={open === row.id} className="ml-2 text-[11px] text-primary underline" onClick={() => setOpen(open === row.id ? null : row.id)}>{open === row.id ? 'Hide' : 'Details'}</button> : null}
+                        </td>
+                      </tr>
+                      {open === row.id ? (
+                        <tr><td colSpan={4} className="bg-muted/20 px-4 py-2"><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px]">{JSON.stringify(row.metadata, null, 2)}</pre></td></tr>
+                      ) : null}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-center justify-between px-3 py-2 text-[12px] text-muted-foreground">
+            <span>{page * SIZE + 1}–{Math.min(total, (page + 1) * SIZE)} of {total.toLocaleString('en-IN')}</span>
+            <div className="flex items-center gap-2">
+              <button type="button" className={`${btn} h-7 px-1.5`} aria-label="Previous page" disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronLeft className="h-3.5 w-3.5" /></button>
+              <span>{page + 1} / {pages}</span>
+              <button type="button" className={`${btn} h-7 px-1.5`} aria-label="Next page" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}><ChevronRight className="h-3.5 w-3.5" /></button>
+            </div>
+          </div>
         </div>
       )}
     </div>

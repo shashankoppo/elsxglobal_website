@@ -1,5 +1,9 @@
 'use client';
 
+import { BulkBar, DeskPager, DeskToolbar, RecordTags, SelectAll, btn, ctl, metaFacet, opsCall, runEach, useDesk, useRecordMeta, useSelection } from './desk-kit';
+import { RecordOps } from './record-ops';
+import { toTime, type Row } from '@/lib/admin/deskFilters';
+
 import { useState, useEffect, useCallback } from 'react';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { adminFetch, createClient } from './admin-fetch';
@@ -107,6 +111,8 @@ export function InvoicesTab({ invoices, statusColors, showToast, onRefresh }: { 
 }
 
 // ─── LEADS ───────────────────────────────────────────────────
+const LEAD_STATUSES = ['new', 'contacted', 'qualified', 'lost', 'converted'];
+
 export function LeadsTab({ leads, onRefresh, statusColors, loadError }: { leads: Record<string, unknown>[]; onRefresh: () => void; statusColors: Record<string, string>; loadError?: string }) {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -149,9 +155,46 @@ export function LeadsTab({ leads, onRefresh, statusColors, loadError }: { leads:
 
   const visible = rows.filter((lead) => {
     if (statusFilter !== 'all' && String(lead.status || 'new') !== statusFilter) return false;
-    const hay = `${lead.full_name || ''} ${lead.work_email || ''} ${lead.company || ''} ${lead.intent || ''} ${lead.status || ''}`.toLowerCase();
+    const hay = `${lead.id || ''} ${lead.full_name || ''} ${lead.work_email || ''} ${lead.company || ''} ${lead.intent || ''} ${lead.status || ''}`.toLowerCase();
     return hay.includes(query.trim().toLowerCase());
   });
+  const meta = useRecordMeta('lead');
+  const selection = useSelection();
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const desk = useDesk(visible, {
+    desk: 'leads',
+    source: rows,
+    date: (l) => l.created_at,
+    dateLabel: 'Received',
+    facets: [
+      { key: 'intent', label: 'Intent', value: (l) => l.intent },
+      { key: 'source', label: 'Source', value: (l) => l.source },
+      { key: 'company', label: 'Company', value: (l) => l.company },
+      metaFacet<Row>(meta, (l) => l.id),
+    ],
+    sorts: [
+      { key: 'created', label: 'Received', value: (l) => toTime(l.created_at) },
+      { key: 'name', label: 'Name', value: (l) => l.full_name, dir: 'asc' },
+      { key: 'company', label: 'Company', value: (l) => l.company, dir: 'asc' },
+      { key: 'status', label: 'Status', value: (l) => l.status || 'new', dir: 'asc' },
+    ],
+    columns: [
+      { label: 'Lead ID', value: (l) => l.id }, { label: 'Name', value: (l) => l.full_name },
+      { label: 'Email', value: (l) => l.work_email }, { label: 'Phone', value: (l) => l.phone },
+      { label: 'Company', value: (l) => l.company }, { label: 'Intent', value: (l) => l.intent },
+      { label: 'Source', value: (l) => l.source }, { label: 'Status', value: (l) => l.status || 'new' },
+      { label: 'Received', value: (l) => l.created_at },
+    ],
+  });
+  const bulkLeads = async (status: string) => {
+    if (!window.confirm(`Move ${selection.ids.length} lead(s) to ${status}?`)) return;
+    setBulkBusy(true);
+    const r = await runEach(selection.ids, async (id) => (await opsCall('update-lead', { id, status })).ok);
+    setBulkBusy(false);
+    setMsg(`Moved ${r.done} lead(s) to ${status}${r.failed ? `, ${r.failed} failed` : ''}`);
+    selection.clear();
+    onRefresh();
+  };
 
   async function setLeadStatus(id: string, status: string) {
     setBusy(id);
@@ -173,17 +216,18 @@ export function LeadsTab({ leads, onRefresh, statusColors, loadError }: { leads:
         <div><h1 className="text-xl font-semibold text-foreground">Leads</h1><p className="text-[13px] text-muted-foreground mt-1">Inbound leads from the local <span className="font-mono">leads</span> table — optional Odoo push is separate, not a live sync view</p></div>
         <button onClick={onRefresh} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium transition-colors"><RefreshCw className="h-3.5 w-3.5" />Refresh</button>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email, company, or intent" className="flex-1 min-w-[220px] rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-md border border-border bg-background px-3 py-1.5 text-[13px]">
-          <option value="all">All statuses</option>
-          <option value="new">new</option>
-          <option value="contacted">contacted</option>
-          <option value="qualified">qualified</option>
-          <option value="lost">lost</option>
-          <option value="converted">converted</option>
+      <DeskToolbar
+        desk={desk} query={query} onQuery={setQuery} placeholder="Search name, email, company, or intent"
+        status={statusFilter} onStatus={setStatusFilter} statuses={LEAD_STATUSES}
+        presets={[{ label: 'All' }, { label: 'New', status: 'new' }, { label: 'Qualified', status: 'qualified' }, { label: 'This week', filters: { range: '7d' } }]}
+      />
+      <BulkBar count={selection.ids.length} onClear={selection.clear} busy={bulkBusy}>
+        <select aria-label="Move leads" className={ctl} value="" onChange={(e) => { if (e.target.value) void bulkLeads(e.target.value); }}>
+          <option value="">Move to…</option>
+          {LEAD_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-      </div>
+        <button type="button" className={btn} onClick={() => desk.exportCsv(rows.filter((l) => selection.has(String(l.id))))}>Export selected</button>
+      </BulkBar>
       {loadError || searchError ? (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
           <span>{loadError || searchError}</span>
@@ -199,19 +243,22 @@ export function LeadsTab({ leads, onRefresh, statusColors, loadError }: { leads:
           </div>
         ))}
       </div>
-      {loadError || searchError ? null : visible.length === 0 ? (
+      {loadError || searchError ? null : desk.filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><DbIcon className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">{rows.length === 0 && !query && statusFilter === 'all' ? 'No leads yet.' : 'No leads match this filter.'}</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">
           <div className="overflow-x-auto"><table className="w-full text-left border-collapse">
             <thead><tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
+              <th className="px-3 py-2 w-8"><SelectAll all={desk.visible.map((l) => String(l.id))} ids={selection.ids} onChange={selection.set} /></th>
               <th className="px-4 py-2 font-medium">Name</th><th className="px-4 py-2 font-medium">Email</th><th className="px-4 py-2 font-medium">Intent</th><th className="px-4 py-2 font-medium">Company</th><th className="px-4 py-2 font-medium">Status</th><th className="px-4 py-2 font-medium">Move</th><th className="px-4 py-2 font-medium text-right">Date</th>
             </tr></thead>
             <tbody className="text-[12px]">
-              {visible.map((lead) => (
+              {desk.visible.map((lead) => (
                 <tr key={lead.id as string} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
+                  <td className="px-3 py-2.5"><input type="checkbox" aria-label={`Select ${String(lead.full_name || lead.id)}`} checked={selection.has(String(lead.id))} onChange={() => selection.toggle(String(lead.id))} /></td>
                   <td className="px-4 py-2.5 font-medium text-foreground">
                     <button type="button" className="underline" onClick={() => setOpenLead(lead)}>{(lead.full_name as string) || 'Open lead'}</button>
+                    <RecordTags meta={meta.get(String(lead.id))} />
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">{(lead.work_email as string) || '—'}</td>
                   <td className="px-4 py-2.5"><span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-primary/10 text-primary">{(lead.intent as string) || '—'}</span></td>
@@ -236,6 +283,7 @@ export function LeadsTab({ leads, onRefresh, statusColors, loadError }: { leads:
               ))}
             </tbody>
           </table></div>
+          <DeskPager desk={desk} />
         </div>
       )}
       {openLead ? (
@@ -250,6 +298,7 @@ export function LeadsTab({ leads, onRefresh, statusColors, loadError }: { leads:
           <a className="text-primary underline" href={`/admin/quotes/?leadId=${encodeURIComponent(String(openLead.id))}`}>
             Create quote for this lead
           </a>
+          <RecordOps key={String(openLead.id)} entity="lead" id={String(openLead.id)} label={String(openLead.full_name || openLead.work_email || 'Lead')} customerEmail={String(openLead.work_email || '')} />
         </div>
       ) : null}
     </div>
@@ -325,6 +374,45 @@ export function PaymentsTab() {
 
   const txStatusColors: Record<string, string> = { success: 'bg-green-500/10 text-green-500 border-green-500/20', pending: 'bg-amber-500/10 text-amber-500 border-amber-500/20', failed: 'bg-red-500/10 text-red-500 border-red-500/20', initiated: 'bg-blue-500/10 text-blue-500 border-blue-500/20', refunded: 'bg-purple-500/10 text-purple-500 border-purple-500/20' };
 
+  const [openTx, setOpenTx] = useState<Row | null>(null);
+  const desk = useDesk<Row>(visible, {
+    desk: 'payments',
+    date: (t) => t.created_at,
+    dateLabel: 'Date',
+    amount: (t) => t.amount,
+    amountLabel: 'Amount',
+    facets: [
+      { key: 'gateway', label: 'Gateway', value: (t) => t.gateway },
+      { key: 'currency', label: 'Currency', value: (t) => t.currency },
+      {
+        key: 'proof', label: 'Payment proof', value: (t) => (t.metadata as Row | undefined)?.proof_url,
+        options: [{ value: 'yes', label: 'Has proof' }, { value: 'no', label: 'No proof' }],
+        match: (t, v) => Boolean((t.metadata as Row | undefined)?.proof_url) === (v === 'yes'),
+      },
+    ],
+    sorts: [
+      { key: 'created', label: 'Date', value: (t) => toTime(t.created_at) },
+      { key: 'amount', label: 'Amount', value: (t) => Number(t.amount) || 0 },
+      { key: 'status', label: 'Status', value: (t) => t.status, dir: 'asc' },
+      { key: 'gateway', label: 'Gateway', value: (t) => t.gateway, dir: 'asc' },
+    ],
+    columns: [
+      { label: 'Transaction ID', value: (t) => t.id }, { label: 'Order ID', value: (t) => t.order_id },
+      { label: 'Customer', value: (t) => t.customer_email || t.user_email }, { label: 'Amount', value: (t) => t.amount },
+      { label: 'Currency', value: (t) => t.currency }, { label: 'Gateway', value: (t) => t.gateway },
+      { label: 'Gateway reference', value: (t) => t.gateway_transaction_id }, { label: 'Status', value: (t) => t.status },
+      { label: 'Date', value: (t) => t.created_at },
+    ],
+  });
+
+  const retryPayment = async (tx: Row) => {
+    if (!window.confirm('Create a Razorpay collection link for this order?')) return;
+    setProcessingId(String(tx.id));
+    const r = await opsCall<{ shortUrl?: string }>('retry-failed-payment', { transactionId: tx.id, orderId: tx.order_id });
+    setProcessingId(null);
+    setActionMsg(r.ok ? `Collection link created · ${r.data.shortUrl || ''}` : r.error);
+  };
+
   if (loading) return <div className="flex items-center justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
 
   return (
@@ -333,21 +421,17 @@ export function PaymentsTab() {
         <div><h1 className="text-xl font-semibold text-foreground">Transaction Ledger</h1><p className="text-[13px] text-muted-foreground mt-1">Staff ledger from both payment tables. Approve still claims and fulfills the order.</p></div>
         <button type="button" onClick={() => void fetchTransactions()} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted hover:bg-muted/80 text-[13px] font-medium">Refresh</button>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search order, email, gateway, status, or amount" className="flex-1 min-w-[220px] rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-md border border-border bg-background px-3 py-1.5 text-[13px]">
-          <option value="all">All statuses</option>
-          <option value="pending">pending</option>
-          <option value="initiated">initiated</option>
-          <option value="approved">approved</option>
-          <option value="success">success</option>
-          <option value="failed">failed</option>
-          <option value="refunded">refunded</option>
-        </select>
-      </div>
+      <DeskToolbar
+        desk={desk} query={query} onQuery={setQuery} placeholder="Search order, email, gateway, status, or amount"
+        status={statusFilter} onStatus={setStatusFilter} statuses={['pending', 'initiated', 'approved', 'success', 'failed', 'refunded']}
+        presets={[
+          { label: 'All' }, { label: 'Pending', status: 'pending' }, { label: 'Failed', status: 'failed' },
+          { label: 'Today', filters: { range: 'today' } }, { label: 'With proof', filters: { facets: { proof: 'yes' } } },
+        ]}
+      />
       {loadError && <p className="text-[13px] text-red-400">{loadError}</p>}
-      {actionMsg && <p className="text-[13px] text-emerald-400">{actionMsg}</p>}
-      {loadError ? null : visible.length === 0 ? (
+      {actionMsg && <p role="status" className="text-[13px] text-foreground break-all">{actionMsg}</p>}
+      {loadError ? null : desk.filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center bg-muted/5"><Wallet className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No transactions match this filter.</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden">
@@ -356,9 +440,12 @@ export function PaymentsTab() {
               <th className="px-4 py-2 font-medium">Order Ref</th><th className="px-4 py-2 font-medium text-right">Amount</th><th className="px-4 py-2 font-medium">Gateway</th><th className="px-4 py-2 font-medium">Status</th><th className="px-4 py-2 font-medium text-right">Timestamp</th><th className="px-4 py-2 font-medium text-center">Proof</th><th className="px-4 py-2 font-medium text-center">Actions</th>
             </tr></thead>
             <tbody className="text-[12px]">
-              {visible.map((tx) => (
+              {(desk.visible as any[] /* merged ledger rows */).map((tx) => (
                 <tr key={tx.id} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
-                  <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">{tx.order_id ? (tx.order_id as string).slice(0, 8).toUpperCase() : '—'}</td>
+                  <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
+                    <button type="button" className="underline" onClick={() => setOpenTx(tx)}>{tx.order_id ? (tx.order_id as string).slice(0, 8).toUpperCase() : String(tx.id).slice(0, 8)}</button>
+                    {tx.customer_email || tx.user_email ? <span className="block font-sans text-[10.5px]">{tx.customer_email || tx.user_email}</span> : null}
+                  </td>
                   <td className="px-4 py-2.5 text-right font-medium text-foreground">Rs {Number(tx.amount).toLocaleString('en-IN')}</td>
                   <td className="px-4 py-2.5"><span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-muted text-muted-foreground capitalize">{tx.gateway || '—'}</span></td>
                   <td className="px-4 py-2.5"><span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${txStatusColors[tx.status] || txStatusColors.initiated}`}>{tx.status}</span></td>
@@ -370,14 +457,28 @@ export function PaymentsTab() {
                         <button onClick={() => handleAction(tx, 'approve')} disabled={processingId === tx.id} className="px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-green-500/10 text-green-600 hover:bg-green-500/20 disabled:opacity-50 transition-colors">Approve</button>
                         <button onClick={() => handleAction(tx, 'reject')} disabled={processingId === tx.id} className="px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-red-500/10 text-red-600 hover:bg-red-500/20 disabled:opacity-50 transition-colors">Reject</button>
                       </div>
+                    ) : tx.status === 'failed' && tx.order_id ? (
+                      <button type="button" onClick={() => void retryPayment(tx)} disabled={processingId === tx.id} className="px-2 py-1 rounded text-[10px] font-semibold uppercase tracking-wider bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 disabled:opacity-50">Collection link</button>
                     ) : '—'}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table></div>
+          <DeskPager desk={desk} />
         </div>
       )}
+      {openTx ? (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-[13px]">
+            <h2 className="font-semibold">Transaction {String(openTx.id).slice(0, 8)}</h2>
+            <button type="button" className="underline" onClick={() => setOpenTx(null)}>Close</button>
+          </div>
+          <RecordOps key={String(openTx.id)} entity="payment" id={String(openTx.id)} label={`Payment ${String(openTx.id).slice(0, 8)}`}
+            customerEmail={String(openTx.customer_email || openTx.user_email || '')} userId={String(openTx.user_id || '')}
+            links={openTx.order_id ? [{ href: `/admin/orders/?q=${encodeURIComponent(String(openTx.order_id))}`, label: 'Order' }] : []} />
+        </div>
+      ) : null}
       {proofModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-950/90 backdrop-blur-md p-4" onClick={() => setProofModal(null)}>
           <div className="max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>

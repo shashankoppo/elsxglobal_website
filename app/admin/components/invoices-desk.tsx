@@ -11,6 +11,9 @@ import {
 } from '@/lib/admin/invoiceDesk';
 import { RefreshCw } from 'lucide-react';
 import { IssuedAtEditor } from '@/components/admin/IssuedAtEditor';
+import { BulkBar, DeskPager, DeskToolbar, RecordTags, SelectAll, btn, downloadCsv, metaFacet, opsCall, runEach, useDesk, useRecordMeta, useSelection } from './desk-kit';
+import { RecordOps } from './record-ops';
+import { toTime } from '@/lib/admin/deskFilters';
 
 type Invoice = Record<string, unknown>;
 
@@ -63,8 +66,6 @@ export function InvoicesDesk({
   const [loading, setLoading] = useState(false);
   const [segment, setSegment] = useState<(typeof SEGMENTS)[number]>('all');
   const [query, setQuery] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [open, setOpen] = useState<Invoice | null>(null);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
@@ -133,16 +134,73 @@ export function InvoicesDesk({
       ) {
         return false;
       }
-      const hay = [inv.invoice_number, inv.order_id, inv.customer_email, inv.plan_name, inv.buyer_gstin, inv.user_id]
+      const hay = [inv.id, inv.invoice_number, inv.order_id, inv.customer_email, inv.plan_name, inv.buyer_gstin, inv.user_id]
         .map((v) => String(v || '').toLowerCase())
         .join(' ');
       if (query && !hay.includes(query.toLowerCase())) return false;
-      const created = inv.created_at ? new Date(String(inv.created_at)).getTime() : 0;
-      if (from && created < new Date(from).getTime()) return false;
-      if (to && created > new Date(`${to}T23:59:59`).getTime()) return false;
       return true;
     });
-  }, [rows, segment, query, from, to]);
+  }, [rows, segment, query]);
+
+  const meta = useRecordMeta('invoice');
+  const selection = useSelection();
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const totalOf = (inv: Invoice) => Number(inv.display_total ?? inv.total ?? 0) || 0;
+  const isOpen = (inv: Invoice) => ['unpaid', 'draft', 'overdue', 'pending'].includes(invoiceSegment(inv.status));
+  const desk = useDesk(filtered, {
+    desk: 'invoices',
+    source: rows,
+    date: (inv) => inv.issued_at || inv.created_at,
+    dateLabel: 'Issued',
+    amount: totalOf,
+    amountLabel: 'Total',
+    facets: [
+      {
+        key: 'aging', label: 'Aging', value: (inv) => inv.due_date,
+        options: [
+          { value: 'current', label: 'Not yet due' }, { value: '1', label: '1–30 days late' },
+          { value: '31', label: '31–60 days late' }, { value: '61', label: '60+ days late' },
+        ],
+        match: (inv, v) => {
+          if (!isOpen(inv)) return false;
+          const late = (Date.now() - toTime(inv.due_date || inv.created_at)) / 86_400_000;
+          if (v === 'current') return late <= 0;
+          if (v === '1') return late > 0 && late <= 30;
+          if (v === '31') return late > 30 && late <= 60;
+          return late > 60;
+        },
+      },
+      { key: 'plan', label: 'Plan', value: (inv) => inv.plan_name },
+      { key: 'method', label: 'Payment method', value: (inv) => inv.payment_method },
+      { key: 'country', label: 'Country', value: (inv) => inv.billing_country },
+      { key: 'tax', label: 'Tax profile', value: (inv) => inv.tax_profile },
+      {
+        key: 'gst', label: 'Customer type', value: (inv) => inv.buyer_gstin,
+        options: [{ value: 'b2b', label: 'Business (GSTIN)' }, { value: 'b2c', label: 'Consumer' }],
+        match: (inv, v) => (v === 'b2b' ? Boolean(inv.buyer_gstin) : !inv.buyer_gstin),
+      },
+      metaFacet<Invoice>(meta, (inv) => inv.id),
+    ],
+    sorts: [
+      { key: 'issued', label: 'Issued', value: (inv) => toTime(inv.issued_at || inv.created_at) },
+      { key: 'due', label: 'Due date', value: (inv) => toTime(inv.due_date), dir: 'asc' },
+      { key: 'total', label: 'Total', value: totalOf },
+      { key: 'customer', label: 'Customer', value: (inv) => inv.customer_email, dir: 'asc' },
+      { key: 'number', label: 'Invoice number', value: (inv) => inv.invoice_number, dir: 'asc' },
+    ],
+  });
+
+  const bulkInvoices = async (label: string, action: string, extra: Record<string, unknown> = {}, onlyOpen = false) => {
+    const ids = selection.ids.filter((id) => !onlyOpen || rows.some((r) => String(r.id) === id && isOpen(r)));
+    if (!ids.length) { showToast('error', 'None of the selected invoices are outstanding'); return; }
+    if (!window.confirm(`${label} for ${ids.length} invoice(s)?`)) return;
+    setBulkBusy(true);
+    const r = await runEach(ids, async (id) => (await opsCall(action, { invoiceId: id, ...extra })).ok);
+    setBulkBusy(false);
+    showToast(r.failed ? 'error' : 'success', `${label}: ${r.done} done${r.failed ? `, ${r.failed} failed` : ''}`);
+    selection.clear();
+    await loadInvoices();
+  };
 
   const setInvoiceStatus = async (invoiceId: string, status: string) => {
     if ((status === 'paid' || status === 'void') && !window.confirm(`Mark invoice ${status}? This writes hosting_invoices.`)) return;
@@ -225,15 +283,7 @@ export function InvoicesDesk({
     showToast('success', 'Invoice copy queued to the customer');
   };
 
-  const exportCsv = () => {
-    const blob = new Blob([invoicesToCsv(filtered)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `invoices-${segment}-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const exportCsv = () => downloadCsv(`invoices-${segment}`, invoicesToCsv(desk.filtered));
 
   const printInvoice = (inv: Invoice) => {
     const popup = window.open('', '_blank', 'noopener,noreferrer,width=800,height=900');
@@ -326,20 +376,23 @@ export function InvoicesDesk({
         ))}
       </div>
 
-      <div className="grid md:grid-cols-3 gap-2">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search invoice, customer, plan, GSTIN, order"
-          className="rounded-md border border-border bg-background px-3 py-1.5 text-[13px]"
-        />
-        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
-        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-md border border-border bg-background px-3 py-1.5 text-[13px]" />
-      </div>
+      <DeskToolbar
+        desk={desk}
+        query={query}
+        onQuery={setQuery}
+        placeholder="Search invoice, customer, plan, GSTIN, order"
+        status={segment}
+        onStatus={(v) => setSegment((SEGMENTS as readonly string[]).includes(v) ? (v as (typeof SEGMENTS)[number]) : 'all')}
+      />
+      <BulkBar count={selection.ids.length} onClear={selection.clear} busy={bulkBusy}>
+        <button type="button" className={btn} onClick={() => void bulkInvoices('Email copy', 'send-invoice-copy')}>Email copies</button>
+        <button type="button" className={btn} onClick={() => void bulkInvoices('Collect', 'collect-invoice', {}, true)}>Collect</button>
+        <button type="button" className={btn} onClick={() => void bulkInvoices('Mark overdue', 'update-invoice-status', { status: 'overdue' }, true)}>Mark overdue</button>
+        <button type="button" className={btn} onClick={() => void bulkInvoices('Mark paid', 'update-invoice-status', { status: 'paid' }, true)}>Mark paid</button>
+        <button type="button" className={btn} onClick={() => downloadCsv('invoices-selected', invoicesToCsv(rows.filter((r) => selection.has(String(r.id)))))}>Export selected</button>
+      </BulkBar>
 
-      <p className="text-[12px] text-muted-foreground">{filtered.length} shown · {rows.length} loaded</p>
-
-      {filtered.length === 0 ? (
+      {desk.filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center">
           <p className="text-[13px] text-muted-foreground">{loading ? 'Loading invoices…' : 'No invoices match this segment.'}</p>
         </div>
@@ -349,6 +402,7 @@ export function InvoicesDesk({
             <table className="w-full text-left">
               <thead>
                 <tr className="border-b border-border/50 bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <th className="px-3 py-2 w-8"><SelectAll all={desk.visible.map((i) => String(i.id))} ids={selection.ids} onChange={selection.set} /></th>
                   <th className="px-3 py-2">Invoice</th>
                   <th className="px-3 py-2">Customer</th>
                   <th className="px-3 py-2">Plan</th>
@@ -361,15 +415,19 @@ export function InvoicesDesk({
                 </tr>
               </thead>
               <tbody className="text-[12px]">
-                {filtered.map((inv) => {
+                {desk.visible.map((inv) => {
                   const status = invoiceSegment(inv.status);
                   return (
                     <tr key={String(inv.id)} className="border-b border-border/30 hover:bg-muted/10">
+                      <td className="px-3 py-2">
+                        <input type="checkbox" aria-label={`Select ${String(inv.invoice_number || inv.id)}`} checked={selection.has(String(inv.id))} onChange={() => selection.toggle(String(inv.id))} />
+                      </td>
                       <td className="px-3 py-2">
                         <button type="button" className="font-mono text-[11px] hover:underline" onClick={() => void openInvoice(inv)}>
                           {String(inv.invoice_number || inv.id)}
                         </button>
                         <p className="text-[10px] text-muted-foreground uppercase">{invoiceKind(inv) === 'credit' ? 'Credit note' : 'Tax invoice'}</p>
+                        <RecordTags meta={meta.get(String(inv.id))} />
                       </td>
                       <td className="px-3 py-2">{String(inv.customer_email || (inv.user_id ? 'Account email unresolved' : 'No customer attached'))}</td>
                       <td className="px-3 py-2">{String(inv.plan_name || '—')}</td>
@@ -410,12 +468,13 @@ export function InvoicesDesk({
               </tbody>
             </table>
           </div>
+          <DeskPager desk={desk} />
         </div>
       )}
 
       {open && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={() => { setOpen(null); setDetail(null); }}>
-          <div className="w-full max-w-lg h-full overflow-y-auto bg-background border-l border-border p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-2xl h-full overflow-y-auto bg-background border-l border-border p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs text-muted-foreground">{invoiceKind(open) === 'credit' ? 'Credit note' : 'Invoice'}</p>
@@ -502,6 +561,13 @@ export function InvoicesDesk({
               ) : null}
               <a href="/admin/credit-notes/" className="rounded border border-border px-3 py-1.5 text-[12px]">Credit notes</a>
             </div>
+            <RecordOps
+              entity="invoice"
+              id={String(open.id)}
+              label={`Invoice ${String(open.invoice_number || open.id)}`}
+              customerEmail={String(open.customer_email || order?.user_email || '')}
+              userId={String(open.user_id || '')}
+            />
             {order ? (
               <div className="rounded-lg border border-border p-3 text-[12px] space-y-1">
                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Linked order</p>

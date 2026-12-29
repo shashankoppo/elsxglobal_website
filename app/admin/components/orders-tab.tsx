@@ -4,9 +4,16 @@ import { useState, useEffect } from 'react';
 import { adminFetch } from './admin-fetch';
 import { IssuedAtEditor } from '@/components/admin/IssuedAtEditor';
 import { OpsToolsBar } from './ops-tools-bar';
+import { BulkBar, DeskPager, DeskToolbar, RecordTags, SelectAll, btn, metaFacet, useDesk, useRecordMeta } from './desk-kit';
+import { RecordOps } from './record-ops';
+import { relativeTime, toTime, type Row } from '@/lib/admin/deskFilters';
 import {
-  Loader2, Check, X as XIcon, Eye, RotateCcw, Search, CreditCard,
+  Loader2, X as XIcon, Eye, RotateCcw, CreditCard, RefreshCw,
 } from 'lucide-react';
+
+const ACTION_STATES = ['pending_verification', 'paid', 'processing', 'provisioning'];
+const PAYMENT_STATES = ['pending', 'pending_payment', 'payment_failed', 'payment_cancelled'];
+const gateway = (o: Row) => o.payment_method || o.payment_provider || (o.razorpay_order_id ? 'razorpay' : '');
 
 export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, setStatusFilter, actionLoading, updateOrderStatus, refundOrder, statusColors, loadError, onRefresh }: {
   orders: Record<string, unknown>[]; searchQuery: string; setSearchQuery: (v: string) => void; statusFilter: string; setStatusFilter: (v: string) => void;
@@ -55,6 +62,56 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
     })();
   }, []);
 
+  const meta = useRecordMeta('order');
+  const desk = useDesk(orders, {
+    desk: 'orders',
+    date: (o) => o.created_at,
+    dateLabel: 'Created',
+    amount: (o) => o.total,
+    amountLabel: 'Value',
+    facets: [
+      {
+        key: 'stage', label: 'Stage', value: (o) => o.status,
+        options: [{ value: 'action', label: 'Needs action' }, { value: 'payment', label: 'Awaiting payment' }, { value: 'closed', label: 'Closed' }],
+        match: (o, v) => (v === 'action' ? ACTION_STATES : v === 'payment' ? PAYMENT_STATES : ['cancelled', 'refunded', 'failed']).includes(String(o.status)),
+      },
+      { key: 'plan', label: 'Plan', value: (o) => o.plan_name },
+      { key: 'tier', label: 'Tier', value: (o) => o.plan_tier },
+      { key: 'cycle', label: 'Billing cycle', value: (o) => o.billing_cycle },
+      { key: 'pay', label: 'Payment status', value: (o) => o.payment_status },
+      { key: 'gateway', label: 'Gateway', value: gateway },
+      { key: 'region', label: 'Region', value: (o) => o.server_location },
+      { key: 'country', label: 'Billing country', value: (o) => o.billing_country },
+      {
+        key: 'kind', label: 'Order type', value: (o) => (o.renewal_service_id ? 'renewal' : 'new'),
+        options: [{ value: 'new', label: 'New purchase' }, { value: 'renewal', label: 'Renewal' }],
+      },
+      metaFacet<Row>(meta, (o) => o.id),
+    ],
+    sorts: [
+      { key: 'created', label: 'Created', value: (o) => toTime(o.created_at) },
+      { key: 'total', label: 'Total', value: (o) => Number(o.total) || 0 },
+      { key: 'plan', label: 'Plan', value: (o) => o.plan_name, dir: 'asc' },
+      { key: 'customer', label: 'Customer', value: (o) => o.user_email, dir: 'asc' },
+      { key: 'status', label: 'Status', value: (o) => o.status, dir: 'asc' },
+    ],
+    columns: [
+      { label: 'Order ID', value: (o) => o.id },
+      { label: 'Created', value: (o) => o.created_at },
+      { label: 'Customer', value: (o) => o.user_email },
+      { label: 'Plan', value: (o) => o.plan_name },
+      { label: 'Domain', value: (o) => o.domain },
+      { label: 'Cycle', value: (o) => o.billing_cycle },
+      { label: 'Subtotal', value: (o) => o.subtotal },
+      { label: 'Tax', value: (o) => o.tax_amount },
+      { label: 'Discount', value: (o) => o.discount_amount },
+      { label: 'Total', value: (o) => o.total },
+      { label: 'Status', value: (o) => o.status },
+      { label: 'Payment status', value: (o) => o.payment_status },
+      { label: 'Gateway', value: gateway },
+    ],
+  });
+
   function toggleSelect(id: string) {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
@@ -80,7 +137,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
     }
     setBulkMsg(`Updated ${selectedIds.length} order(s) → ${newStatus}`);
     setSelectedIds([]);
-    window.location.reload();
+    if (onRefresh) onRefresh(); else window.location.reload();
   }
 
   async function bulkDelete() {
@@ -97,7 +154,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
     }
     setBulkMsg(`Deleted ${selectedIds.length} order(s)`);
     setSelectedIds([]);
-    window.location.reload();
+    if (onRefresh) onRefresh(); else window.location.reload();
   }
 
   const loadDetail = async (orderId: string) => {
@@ -131,9 +188,9 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
           <h1 className="text-xl font-semibold text-foreground">Orders Management</h1>
           <p className="text-[13px] text-muted-foreground mt-1">View specs, approve automated provisioning, or assign to manual dedicated setup</p>
         </div>
+        {onRefresh ? <button type="button" className={btn} onClick={() => onRefresh()}><RefreshCw className="h-3.5 w-3.5" /> Refresh</button> : null}
       </div>
 
-      {!detailOrder && !refundModal && <OpsToolsBar />}
       {loadError ? (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400 flex items-center justify-between gap-2">
           <span>{loadError}</span>
@@ -142,86 +199,33 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
       ) : null}
 
       {!detailOrder && !refundModal && (
-        <div
-          className={`rounded-lg border px-3 py-2 text-[12px] font-medium ${
-            effectiveMode === 'auto'
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-              : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'
-          }`}
-        >
-          Fulfillment plane: {planeBanner}
-          {effectiveMode === 'manual' && (
-            <span className="block mt-0.5 font-normal opacity-90">
-              Auto-Provision still creates a pending service for manual credential delivery unless Nodes + FULFILLMENT_MODE=auto are armed.
-            </span>
-          )}
-        </div>
-      )}
-      
-      {!detailOrder && !refundModal && (
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Filter by plan name, order ID, or user email..." className="w-full pl-8 pr-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
-          </div>
-          <button type="button" className="rounded-md border border-border px-2.5 py-1.5 text-[12px]" onClick={() => { setSearchQuery(''); setStatusFilter('all'); }}>Clear all</button>
-          <button
-            type="button"
-            className="rounded-md border border-border px-2.5 py-1.5 text-[12px]"
-            onClick={() => {
-              void adminFetch('bulk-export-desk', { desk: 'orders' }).then(async (res) => {
-                const json = await res.json().catch(() => ({}));
-                if (!res.ok) {
-                  setBulkMsg((json as { error?: string }).error || 'CSV export failed');
-                  return;
-                }
-                const blob = new Blob([String((json as { csv?: string }).csv || '')], { type: 'text/csv' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = String((json as { filename?: string }).filename || 'orders.csv');
-                a.click();
-                URL.revokeObjectURL(url);
-              });
-            }}
-          >
-            Export CSV
-          </button>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 rounded-md bg-background border border-border text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-foreground w-[180px]">
-            <option value="all">All Statuses</option>
-            <option value="pending">Pending</option>
-            <option value="pending_payment">Pending Payment</option>
-            <option value="pending_verification">Pending Verification</option>
-            <option value="processing">Processing</option>
-            <option value="provisioning">Provisioning</option>
-            <option value="paid">Paid</option>
-            <option value="active">Active</option>
-            <option value="cancelled">Cancelled</option>
-            <option value="refunded">Refunded</option>
-            <option value="failed">Failed</option>
-            <option value="payment_failed">Payment Failed</option>
-            <option value="payment_cancelled">Payment Cancelled</option>
-          </select>
-        </div>
+        <DeskToolbar
+          desk={desk}
+          query={searchQuery}
+          onQuery={setSearchQuery}
+          placeholder="Search plan, order ID, email, domain, or gateway order"
+          status={statusFilter}
+          onStatus={setStatusFilter}
+          statuses={['pending', 'pending_payment', 'pending_verification', 'processing', 'provisioning', 'paid', 'active', 'cancelled', 'refunded', 'failed', 'payment_failed', 'payment_cancelled']}
+          presets={[
+            { label: 'All' },
+            { label: 'Needs action', filters: { facets: { stage: 'action' } } },
+            { label: 'Awaiting payment', filters: { facets: { stage: 'payment' } } },
+            { label: 'Active', status: 'active' },
+            { label: 'This week', filters: { range: '7d' } },
+            { label: 'Flagged', filters: { facets: { tag: '__flagged' } } },
+          ]}
+        />
       )}
 
-      {!detailOrder && !refundModal && selectedIds.length > 0 && (
-        <div className="rounded-lg border border-border p-3 flex flex-wrap items-center gap-2 text-[12px]">
-          <span className="font-medium">{selectedIds.length} selected</span>
-          <button type="button" disabled={bulkBusy} onClick={() => void bulkUpdate('cancelled')} className="rounded border px-2 py-1 disabled:opacity-50">
-            Mark cancelled
-          </button>
-          <button type="button" disabled={bulkBusy} onClick={() => void bulkUpdate('paid')} className="rounded border px-2 py-1 disabled:opacity-50">
-            Mark paid
-          </button>
-          <button type="button" disabled={bulkBusy} onClick={() => void bulkDelete()} className="rounded border border-red-500/40 text-red-600 px-2 py-1 disabled:opacity-50">
-            Delete selected
-          </button>
-          <button type="button" onClick={() => setSelectedIds([])} className="text-muted-foreground underline">
-            Clear
-          </button>
-          {bulkMsg && <span className="text-muted-foreground">{bulkMsg}</span>}
-        </div>
+      {!detailOrder && !refundModal && bulkMsg ? <p role="status" className="text-[12px] text-muted-foreground">{bulkMsg}</p> : null}
+      {!detailOrder && !refundModal && (
+        <BulkBar count={selectedIds.length} onClear={() => setSelectedIds([])} busy={bulkBusy}>
+          <button type="button" onClick={() => void bulkUpdate('cancelled')} className={btn}>Mark cancelled</button>
+          <button type="button" onClick={() => void bulkUpdate('paid')} className={btn}>Mark paid</button>
+          <button type="button" onClick={() => desk.exportCsv(orders.filter((o) => selectedIds.includes(String(o.id))))} className={btn}>Export selected</button>
+          <button type="button" onClick={() => void bulkDelete()} className={`${btn} !border-red-500/40 !text-red-600`}>Delete selected</button>
+        </BulkBar>
       )}
 
       {detailOrder ? (
@@ -277,6 +281,18 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Region</p><p className="text-foreground">{detailData.order.server_location || '—'}</p></div>
                 <div><p className="text-[10px] text-muted-foreground uppercase font-semibold tracking-wider mb-1">Created At</p><p className="text-foreground whitespace-nowrap">{new Date(detailData.order.created_at).toLocaleString()}</p></div>
               </div>
+              <RecordOps
+                entity="order"
+                id={String(detailData.order.id)}
+                label={`Order ${String(detailData.order.id).slice(0, 8)} · ${detailData.order.plan_name || ''}`}
+                customerEmail={detailData.order.user_email || ''}
+                userId={detailData.order.user_id || ''}
+                links={[
+                  { href: `/admin/services/?q=${encodeURIComponent(detailData.order.id)}`, label: 'Services' },
+                  { href: `/admin/invoices/?q=${encodeURIComponent(detailData.order.id)}`, label: 'Invoices' },
+                  { href: `/admin/payments/?q=${encodeURIComponent(detailData.order.id)}`, label: 'Payments' },
+                ]}
+              />
               <IssuedAtEditor
                 createdAt={detailData.order.created_at}
                 issuedAt={createdAtDraft || detailData.order.issued_at || detailData.order.created_at}
@@ -520,7 +536,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
             </div>
           </div>
         </div>
-      ) : loadError ? null : orders.length === 0 ? (
+      ) : loadError ? null : desk.filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border/50 p-12 text-center animate-fade-in bg-muted/5"><CreditCard className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" /><p className="text-[13px] text-muted-foreground">No orders matching criteria.</p></div>
       ) : (
         <div className="rounded-lg bg-background border border-border shadow-sm overflow-hidden animate-fade-in">
@@ -529,14 +545,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
               <thead>
                 <tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
                   <th className="px-3 py-2 font-medium w-8">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all visible"
-                      checked={orders.length > 0 && selectedIds.length === orders.length}
-                      onChange={(e) =>
-                        setSelectedIds(e.target.checked ? orders.map((o) => String(o.id)) : [])
-                      }
-                    />
+                    <SelectAll all={desk.visible.map((o) => String(o.id))} ids={selectedIds} onChange={setSelectedIds} />
                   </th>
                   <th className="px-4 py-2 font-medium">Identifier</th>
                   <th className="px-4 py-2 font-medium">Plan / Customer</th>
@@ -548,7 +557,7 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                 </tr>
               </thead>
               <tbody className="text-[12px]">
-                {orders.map((order) => (
+                {desk.visible.map((order) => (
                   <tr key={order.id as string} className="border-b border-border/30 hover:bg-muted/10 transition-colors last:border-0">
                     <td className="px-3 py-2.5">
                       <input
@@ -559,11 +568,12 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                       />
                     </td>
                     <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
-                      {(order.id as string).slice(0, 8)}
+                      <button type="button" className="hover:underline" onClick={() => loadDetail(order.id as string)}>{(order.id as string).slice(0, 8)}</button>
                     </td>
                     <td className="px-4 py-2.5">
-                      <p className="font-medium text-foreground">{order.plan_name as string}</p>
+                      <p className="font-medium text-foreground">{order.plan_name as string}{order.renewal_service_id ? <span className="ml-1.5 rounded bg-muted px-1 text-[10px] text-muted-foreground">Renewal</span> : null}</p>
                       <p className="text-[11px] text-muted-foreground">{(order.user_email as string) || '—'}</p>
+                      <RecordTags meta={meta.get(String(order.id))} />
                     </td>
                     <td className="px-4 py-2.5 text-muted-foreground capitalize">{order.billing_cycle as string}</td>
                     <td className="px-4 py-2.5 text-right font-medium text-foreground">₹{(order.total as number)?.toLocaleString('en-IN', { maximumFractionDigits: 2 }) || '—'}</td>
@@ -572,8 +582,9 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                         {order.status as string}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 text-right text-muted-foreground whitespace-nowrap">
+                    <td className="px-4 py-2.5 text-right text-muted-foreground whitespace-nowrap" title={new Date(order.created_at as string).toLocaleString()}>
                       {new Date(order.created_at as string).toLocaleDateString()}
+                      <span className="block text-[10px]">{relativeTime(order.created_at)}</span>
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex items-center justify-center gap-1">
@@ -614,7 +625,14 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
               </tbody>
             </table>
           </div>
+          <DeskPager desk={desk} />
         </div>
+      )}
+      {!detailOrder && !refundModal && (
+        <details className="rounded-lg border border-border p-3">
+          <summary className="cursor-pointer text-[12.5px] font-medium">Operations tools</summary>
+          <div className="mt-3"><OpsToolsBar /></div>
+        </details>
       )}
     </div>
   );

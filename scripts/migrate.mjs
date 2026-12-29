@@ -962,7 +962,7 @@ async function reloadPostgrestSchema() {
         END LOOP;
         FOR r IN
           SELECT c.oid::regclass AS rel FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-          WHERE n.nspname = 'public' AND c.relkind = 'r' AND (c.relname = 'payment_proofs' OR c.relname LIKE 'zt\\_%')
+          WHERE n.nspname = 'public' AND c.relkind = 'r' AND (c.relname = 'payment_proofs' OR c.relname LIKE 'zt\\_%' OR c.relname LIKE 'admin\\_ops\\_%')
         LOOP
           EXECUTE format('REVOKE ALL ON TABLE %s FROM anon, authenticated', r.rel);
         END LOOP;

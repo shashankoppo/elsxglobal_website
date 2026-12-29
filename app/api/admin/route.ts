@@ -5,6 +5,7 @@ import { z } from 'zod';
 import crypto from 'crypto';
 import { fulfillOrder } from '@/lib/billing/orderFulfillment';
 import {
+  ADMIN_ACTION_PERMISSIONS,
   canPerformAdminAction,
   hasAdminPermission,
   isMasterAdminFromAppMetadata,
@@ -69,6 +70,8 @@ import {
   publicDbErrorMessage,
 } from '@/lib/db/pgFallback';
 import { dispatchSlicedAdminAction } from '@/lib/admin/actions/dispatch';
+
+const OPS_ACTION_PATTERN = /daily-ops|ops-task|ops-incident|record-ops|record-note|notify-customers|set-purchases-open|saved-view|search-audit-log/;
 
 function isMissingRelationError(err: unknown): boolean {
   const msg = String((err as { message?: string })?.message || err || '');
@@ -351,6 +354,14 @@ export async function POST(request: Request) {
         healPostgrestSchema,
       });
       if (sliced) return sliced;
+    }
+
+    if (typeof action === 'string' && ADMIN_ACTION_PERMISSIONS[action] && OPS_ACTION_PATTERN.test(action)) {
+      const { OPS_ACTIONS, dispatchOpsAction } = await import('@/lib/admin/operations');
+      if (OPS_ACTIONS.has(action)) {
+        const out = await dispatchOpsAction({ action, payload, user, role: staffRole, log: logActivity });
+        return NextResponse.json(out.body, { status: out.status });
+      }
     }
 
     if (action === 'stats') {

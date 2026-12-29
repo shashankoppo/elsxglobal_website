@@ -6,6 +6,7 @@ import { useDomainPricing } from '@/components/domains/use-domain-pricing';
 import { ArrowRight, ArrowLeftRight, CalendarClock, Globe, KeyRound, LayoutDashboard, Lock, Mail, Network, Search, Server, ShieldCheck } from 'lucide-react';
 import { DomainNav } from '@/components/domains/domain-nav';
 import { DomainSearch } from '@/components/domains/domain-search';
+import { VhConsole, VhCta, VhFaq, VhFeature, VhHeading, VhSection, VhSteps } from '@/components/vaulthost/kit';
 import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation';
 import { CONTACT } from '@/lib/contact';
 import { formatPaise } from '@/lib/i18n/format';
@@ -60,29 +61,29 @@ export default function VaultDomainsPage() {
   const book = useDomainPricing();
   const tlds = book.rates.filter((row) => row.enabled);
   const featured = tlds.filter((row) => row.popular).concat(tlds.filter((row) => !row.popular)).slice(0, 6);
+  const cheapest = tlds.reduce<(typeof tlds)[number] | undefined>((low, row) => (!low || row.pricePaise < low.pricePaise ? row : low), undefined);
 
   return (
     <div className="v4-page bg-ink min-h-screen">
       <DomainNav active="search" />
 
-      <section className="relative overflow-hidden border-b border-hairline">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-80 max-w-3xl rounded-full bg-signal/20 blur-3xl" />
-        <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+      <section className="vh-hero">
+        <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
           <div className="text-center">
-            <p className="text-sm font-medium text-signal">VaultHost Domains</p>
-            <h1 className="mt-3 v4-display text-4xl sm:text-5xl lg:text-6xl text-text-primary-v4 leading-[1.1]">Find the name for your next idea</h1>
-            <p className="mt-4 text-base sm:text-lg text-text-secondary-v4 max-w-2xl mx-auto">
+            <span className="vh-eyebrow"><Globe className="h-3.5 w-3.5" aria-hidden />VaultHost Domains</span>
+            <h1 className="v4-display mt-6 text-4xl leading-[1.05] text-text-primary-v4 sm:text-6xl">Find the name for <span className="text-signal">your next idea</span></h1>
+            <p className="mx-auto mt-5 max-w-2xl text-base text-text-secondary-v4 sm:text-lg">
               Search, register, and manage your domains alongside your hosting, email, and DNS.
             </p>
           </div>
-          <div className="mt-8">
+          <div className="mx-auto mt-10 max-w-4xl">
             <DomainSearch />
           </div>
-          <div className="mt-8 flex flex-wrap justify-center gap-2">
+          <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {featured.map((row) => (
-              <Link key={row.planId} href={`/vaulthost/domains/${row.slug}/`} className="rounded-full border border-hairline bg-ink-surface px-4 py-2 text-sm text-text-primary-v4 hover:border-signal transition-colors">
-                <span className="font-semibold">{row.tld}</span>
-                <span className="ml-2 text-text-muted-v4">{formatPaise(row.pricePaise)}/yr</span>
+              <Link key={row.planId} href={`/vaulthost/domains/${row.slug}/`} className="vh-card vh-card-hover px-4 py-4 text-center">
+                <span className="v4-display block text-2xl text-text-primary-v4">{row.tld}</span>
+                <span className="mt-1 block text-xs text-text-muted-v4">{formatPaise(row.pricePaise)}/yr</span>
               </Link>
             ))}
           </div>
@@ -90,12 +91,12 @@ export default function VaultDomainsPage() {
       </section>
 
       <section aria-label="Domain tools" className="border-b border-hairline bg-ink-surface">
-        <div className="max-w-7xl mx-auto grid gap-4 px-4 py-8 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
+        <div className="mx-auto grid max-w-7xl gap-4 px-4 py-8 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
           {TOOLS.map(({ icon: Icon, title, body, href }) => (
-            <Link key={title} href={href} className="group flex gap-3 rounded-2xl border border-hairline bg-ink p-4 hover:border-signal/60 transition-colors">
-              <Icon className="mt-0.5 h-5 w-5 shrink-0 text-signal" aria-hidden />
+            <Link key={title} href={href} className="vh-card vh-card-hover group flex gap-4 p-5">
+              <span className="vh-icon"><Icon className="h-5 w-5" aria-hidden /></span>
               <span>
-                <span className="block font-medium text-text-primary-v4 group-hover:text-signal">{title}</span>
+                <span className="block font-semibold text-text-primary-v4 group-hover:text-signal">{title}</span>
                 <span className="mt-1 block text-sm text-text-secondary-v4">{body}</span>
               </span>
             </Link>
@@ -103,95 +104,81 @@ export default function VaultDomainsPage() {
         </div>
       </section>
 
-      <section id="pricing" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 scroll-mt-24">
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="v4-display text-3xl sm:text-4xl text-text-primary-v4">Domain pricing</h2>
-            <p className="mt-2 text-text-secondary-v4">Registration, renewal, and transfer prices for every extension. {CATALOG_TAX_CARD_NOTE}.</p>
-          </div>
-          <Link href="/vaulthost/domains/pricing/" className="inline-flex items-center gap-2 text-sm text-signal">Open cost calculator <ArrowRight className="h-4 w-4" /></Link>
-        </div>
+      <VhSection id="pricing">
+        <VhHeading
+          eyebrow="Pricing"
+          title="Domain pricing"
+          body={`Registration, renewal, and transfer prices for every extension. ${CATALOG_TAX_CARD_NOTE}.`}
+          action={{ href: '/vaulthost/domains/pricing/', label: 'Open cost calculator' }}
+        />
         <DomainPricingTable />
-      </section>
+      </VhSection>
 
-      <section className="border-y border-hairline bg-ink-surface">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
-          <h2 className="v4-display text-3xl sm:text-4xl text-text-primary-v4">Everything you need to run your domain</h2>
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, body }) => (
-              <div key={title} className="rounded-2xl border border-hairline bg-ink p-6">
-                <Icon className="h-6 w-6 text-signal" aria-hidden />
-                <h3 className="mt-4 text-lg font-medium text-text-primary-v4">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-text-secondary-v4">{body}</p>
-              </div>
-            ))}
+      <VhSection band>
+        <div className="grid items-center gap-12 lg:grid-cols-2">
+          <div>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-signal">Domain manager</p>
+            <h2 className="v4-display text-3xl text-text-primary-v4 sm:text-4xl">Everything you need to run your domain</h2>
+            <p className="mt-4 text-lg text-text-secondary-v4">Control security, DNS, and renewals for every domain from one dashboard.</p>
+            <Link href="/portal/domains/" className="v4-btn-primary mt-8 inline-flex items-center gap-2 px-6 py-3 text-sm">Open domain manager <ArrowRight className="h-4 w-4" aria-hidden /></Link>
           </div>
+          <VhConsole title="portal / domains">
+            <dl className="divide-y divide-white/10 px-5">
+              {[['Extensions available', String(tlds.length)], ['Lowest registration', cheapest ? `${cheapest.tld} · ${formatPaise(cheapest.pricePaise)}/yr` : '—'], ['Registration term', 'Up to 10 years'], ['DNS record types', 'A, AAAA, CNAME, MX, TXT, SRV, CAA'], ['Protection', 'Transfer lock, WHOIS privacy']].map(([key, value]) => (
+                <div key={key} className="flex items-center justify-between gap-4 py-4 text-sm"><dt className="text-slate-400">{key}</dt><dd className="text-right font-medium text-slate-100">{value}</dd></div>
+              ))}
+            </dl>
+          </VhConsole>
         </div>
-      </section>
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map(({ icon, title, body }) => <VhFeature key={title} icon={icon} title={title} body={body} />)}
+        </div>
+      </VhSection>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
-        <h2 className="v4-display text-3xl sm:text-4xl text-text-primary-v4">From search to live in four steps</h2>
-        <ol className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((step, i) => (
-            <li key={step.title} className="rounded-2xl border border-hairline p-6">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-signal/15 text-sm font-semibold text-signal">{i + 1}</span>
-              <h3 className="mt-4 font-medium text-text-primary-v4">{step.title}</h3>
-              <p className="mt-1 text-sm text-text-secondary-v4">{step.body}</p>
-            </li>
-          ))}
-        </ol>
-
-        <div className="mt-12 grid gap-5 lg:grid-cols-2">
-          <div className="rounded-2xl border border-hairline bg-ink-surface p-7">
-            <ArrowLeftRight className="h-6 w-6 text-signal" aria-hidden />
-            <h3 className="mt-4 text-xl font-medium text-text-primary-v4">Already own a domain?</h3>
+      <VhSection>
+        <VhHeading center eyebrow="How it works" title="From search to live in four steps" />
+        <VhSteps steps={STEPS} />
+        <div className="mt-10 grid gap-5 lg:grid-cols-2">
+          <div className="vh-card vh-card-featured p-8">
+            <span className="vh-icon"><ArrowLeftRight className="h-5 w-5" aria-hidden /></span>
+            <h3 className="mt-5 text-2xl font-semibold text-text-primary-v4">Already own a domain?</h3>
             <p className="mt-2 text-text-secondary-v4">Move it to VaultHost with your transfer code. Our team reviews each request before submitting it.</p>
-            <Link href="/vaulthost/domains/transfer/" className="mt-5 inline-flex items-center gap-2 text-signal">Start a transfer <ArrowRight className="h-4 w-4" /></Link>
+            <Link href="/vaulthost/domains/transfer/" className="v4-btn-primary mt-6 inline-flex items-center gap-2 px-5 py-2.5 text-sm">Start a transfer <ArrowRight className="h-4 w-4" aria-hidden /></Link>
           </div>
-          <div className="rounded-2xl border border-hairline bg-ink-surface p-7">
-            <Network className="h-6 w-6 text-signal" aria-hidden />
-            <h3 className="mt-4 text-xl font-medium text-text-primary-v4">Add VaultDNS</h3>
+          <div className="vh-card p-8">
+            <span className="vh-icon"><Network className="h-5 w-5" aria-hidden /></span>
+            <h3 className="mt-5 text-2xl font-semibold text-text-primary-v4">Add VaultDNS</h3>
             <p className="mt-2 text-text-secondary-v4">
               Host DNS zones for domains registered anywhere{DNS_STARTER ? `, from ${formatPaise(DNS_STARTER.price_monthly_paise)}/month` : ''}. Zones go live after registrar nameserver delegation.
             </p>
-            <div className="mt-5 flex flex-wrap gap-5">
-              <Link href="/vaulthost/dns/" className="inline-flex items-center gap-2 text-signal">Explore VaultDNS <ArrowRight className="h-4 w-4" /></Link>
-              <Link href="/vaulthost/kb/transfer-dns-godaddy/" className="text-text-secondary-v4 hover:text-text-primary-v4">DNS setup guide</Link>
+            <div className="mt-6 flex flex-wrap items-center gap-5">
+              <Link href="/vaulthost/dns/" className="v4-btn-secondary inline-flex items-center gap-2 px-5 py-2.5 text-sm">Explore VaultDNS <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+              <Link href="/vaulthost/kb/transfer-dns-godaddy/" className="text-sm text-text-secondary-v4 hover:text-text-primary-v4">DNS setup guide</Link>
             </div>
           </div>
         </div>
+      </VhSection>
 
-        <h2 className="mt-14 v4-display text-3xl text-text-primary-v4">Build on your domain</h2>
-        <div className="mt-6 grid gap-5 md:grid-cols-3">
-          {COMPANIONS.map(({ icon: Icon, title, body, href, price, unit }) => (
-            <Link key={title} href={href} className="group rounded-2xl border border-hairline p-6 hover:border-signal/60 transition-colors">
-              <Icon className="h-6 w-6 text-signal" aria-hidden />
-              <h3 className="mt-4 text-lg font-medium text-text-primary-v4 group-hover:text-signal">{title}</h3>
-              <p className="mt-1 text-sm text-text-secondary-v4">{body}</p>
-              {price ? <p className="mt-4 text-sm text-signal">From {formatPaise(price)}/{unit}</p> : null}
-            </Link>
+      <VhSection band>
+        <VhHeading eyebrow="Grow" title="Build on your domain" />
+        <div className="grid gap-5 md:grid-cols-3">
+          {COMPANIONS.map(({ icon, title, body, href, price, unit }) => (
+            <VhFeature key={title} icon={icon} title={title} body={body} href={href} footer={price ? <span className="text-sm font-semibold text-signal">From {formatPaise(price)}/{unit}</span> : undefined} />
           ))}
         </div>
-      </section>
+      </VhSection>
 
-      <section className="border-t border-hairline bg-ink-surface">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
-          <h2 className="v4-display text-3xl text-text-primary-v4">Frequently asked questions</h2>
-          <div className="mt-6 divide-y divide-hairline border-y border-hairline">
-            {FAQS.map((faq) => (
-              <details key={faq.q} className="group py-4">
-                <summary className="cursor-pointer list-none flex justify-between gap-4 font-medium text-text-primary-v4">
-                  {faq.q}
-                  <span className="text-signal group-open:rotate-45 transition-transform" aria-hidden>+</span>
-                </summary>
-                <p className="mt-2 text-sm leading-relaxed text-text-secondary-v4">{faq.a}</p>
-              </details>
-            ))}
-          </div>
-          <p className="mt-8 text-sm text-text-secondary-v4">Need help? {CONTACT.email.support} · {CONTACT.phone.primary}</p>
-          <p className="mt-3 text-xs text-text-muted-v4">Prices are listed in INR. {CATALOG_TAX_CARD_NOTE}.</p>
-        </div>
-      </section>
+      <VhFaq faqs={FAQS.map((faq) => ({ question: faq.q, answer: faq.a }))}>
+        <p className="mt-6 text-xs text-text-muted-v4">Prices are listed in INR. {CATALOG_TAX_CARD_NOTE}.</p>
+      </VhFaq>
+
+      <VhCta
+        title="Your domain is one search away"
+        body={`Need help? ${CONTACT.email.support} · ${CONTACT.phone.primary}`}
+        primary={{ href: '#domain-search', label: 'Search domains' }}
+        secondary={{ href: '/vaulthost/domains/transfer/', label: 'Transfer a domain' }}
+      />
     </div>
   );
 }
+

@@ -34,7 +34,7 @@ export function PageHeroV4({ eyebrow, eyebrowIcon, title, description, children 
   const eyebrowLabel = (
     <span
       className={cn(
-        'inline-flex items-center gap-2 px-2.5 py-1 rounded-chip border border-hairline bg-ink-surface-2',
+        'v4-hero-eyebrow inline-flex items-center gap-2 px-2.5 py-1 rounded-chip border border-hairline bg-ink-surface-2',
         'v4-readout text-[10px] uppercase tracking-widest text-text-secondary-v4'
       )}
     >
@@ -44,7 +44,7 @@ export function PageHeroV4({ eyebrow, eyebrowIcon, title, description, children 
   );
 
   return (
-    <section className="relative pt-12 pb-16 bg-ink">
+    <section className="v4-hero relative pt-12 pb-16 bg-ink">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <ScrollReveal animation="fade-up" delay={0}>
           {eyebrowLabel}

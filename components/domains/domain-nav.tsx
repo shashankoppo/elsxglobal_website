@@ -11,22 +11,16 @@ const LINKS = [
 
 export function DomainNav({ active }: { active: (typeof LINKS)[number]['id'] }) {
   return (
-    <nav aria-label="Domains" className="border-b border-hairline bg-ink-surface">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-1 overflow-x-auto">
-        {LINKS.map((link) => (
-          <Link
-            key={link.id}
-            href={link.href}
-            aria-current={link.id === active ? 'page' : undefined}
-            className={`whitespace-nowrap px-3 py-3 text-sm border-b-2 transition-colors ${
-              link.id === active
-                ? 'border-signal text-text-primary-v4 font-medium'
-                : 'border-transparent text-text-secondary-v4 hover:text-text-primary-v4'
-            }`}
-          >
-            {link.label}
-          </Link>
-        ))}
+    <nav aria-label="Domains" className="vh-subnav">
+      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
+        <span className="hidden shrink-0 text-sm font-semibold text-text-primary-v4 lg:block">Domains</span>
+        <div className="flex min-w-0 flex-1 overflow-x-auto">
+          {LINKS.map((link) => (
+            <Link key={link.id} href={link.href} aria-current={link.id === active ? 'page' : undefined}>
+              {link.label}
+            </Link>
+          ))}
+        </div>
       </div>
     </nav>
   );

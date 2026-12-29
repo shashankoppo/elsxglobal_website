@@ -1,4 +1,7 @@
+import Link from 'next/link';
+import { Globe } from 'lucide-react';
 import { DomainNav } from '@/components/domains/domain-nav';
+import { VhCta, VhFaq } from '@/components/vaulthost/kit';
 import { CONTACT } from '@/lib/contact';
 
 export function DomainToolPage({
@@ -21,36 +24,24 @@ export function DomainToolPage({
   return (
     <div className="v4-page bg-ink min-h-screen">
       <DomainNav active={active} />
-      <section className="relative overflow-hidden">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-40 mx-auto h-80 max-w-3xl rounded-full bg-signal/15 blur-3xl" />
-        <div className={`relative ${wide ? 'max-w-7xl' : 'max-w-4xl'} mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16`}>
-          <div className="text-center">
-            <p className="text-sm font-medium text-signal">{eyebrow}</p>
-            <h1 className="mt-3 v4-display text-4xl sm:text-5xl text-text-primary-v4 leading-[1.1]">{title}</h1>
-            <p className="mt-4 text-base sm:text-lg text-text-secondary-v4 max-w-2xl mx-auto">{description}</p>
-          </div>
-          <div className="mt-8">{children}</div>
+      <section className="vh-hero">
+        <div className="mx-auto max-w-4xl px-4 pb-28 pt-12 text-center sm:px-6 sm:pt-16">
+          <nav aria-label="Breadcrumb" className="mb-6 text-xs text-text-muted-v4">
+            <Link href="/vaulthost/" className="hover:text-text-primary-v4">VaultHost</Link> / <Link href="/vaulthost/domains/" className="hover:text-text-primary-v4">Domains</Link>
+          </nav>
+          <span className="vh-eyebrow"><Globe className="h-3.5 w-3.5" aria-hidden />{eyebrow}</span>
+          <h1 className="v4-display mt-5 text-4xl leading-[1.08] text-text-primary-v4 sm:text-5xl">{title}</h1>
+          <p className="mx-auto mt-4 max-w-2xl text-base text-text-secondary-v4 sm:text-lg">{description}</p>
         </div>
       </section>
-      {faqs?.length ? (
-        <section className="border-t border-hairline bg-ink-surface">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-            <h2 className="v4-display text-2xl sm:text-3xl text-text-primary-v4">Frequently asked questions</h2>
-            <div className="mt-6 divide-y divide-hairline border-y border-hairline">
-              {faqs.map((faq) => (
-                <details key={faq.question} className="group py-4">
-                  <summary className="cursor-pointer list-none flex justify-between gap-4 font-medium text-text-primary-v4">
-                    {faq.question}
-                    <span className="text-signal group-open:rotate-45 transition-transform" aria-hidden>+</span>
-                  </summary>
-                  <p className="mt-2 text-sm leading-relaxed text-text-secondary-v4">{faq.answer}</p>
-                </details>
-              ))}
-            </div>
-            <p className="mt-8 text-sm text-text-secondary-v4">Need help? {CONTACT.email.support} · {CONTACT.phone.primary}</p>
-          </div>
-        </section>
-      ) : null}
+      <div className={`relative z-10 -mt-16 mx-auto px-4 pb-16 sm:px-6 lg:px-8 ${wide ? 'max-w-7xl' : 'max-w-4xl'}`}>{children}</div>
+      {faqs?.length ? <div className="border-t border-hairline"><VhFaq faqs={faqs} /></div> : null}
+      <VhCta
+        title="Manage every domain in one place"
+        body={`Need help? ${CONTACT.email.support} · ${CONTACT.phone.primary}`}
+        primary={{ href: '/vaulthost/domains/', label: 'Find a domain' }}
+        secondary={{ href: '/portal/domains/', label: 'Open domain manager' }}
+      />
     </div>
   );
 }

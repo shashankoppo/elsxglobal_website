@@ -102,7 +102,7 @@ export function TransferRequestForm({ embedded = false }: { embedded?: boolean }
   const loginHref = `/portal/login?redirect=${encodeURIComponent(`/vaulthost/domains/transfer/${name ? `?domain=${name}` : ''}`)}`;
 
   return (
-    <div className={embedded ? 'space-y-4' : 'rounded-2xl border border-hairline bg-ink-surface p-5 sm:p-7 space-y-5'}>
+    <div className={embedded ? 'space-y-4' : 'vh-card rounded-2xl border border-hairline bg-ink-surface p-5 sm:p-7 space-y-5'}>
       <div>
         <h2 className="text-lg font-medium text-text-primary-v4">Transfer a domain</h2>
         <p className="mt-1 text-sm text-text-secondary-v4">Enter the domain and the authorization code from your current registrar.</p>

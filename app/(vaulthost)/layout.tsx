@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { VaultHostNavbar } from '@/components/navigation/vaulthost-navbar';
 import { VaultHostFooter } from '@/components/navigation/vaulthost-footer';
 import { ServiceExperienceHost } from '@/components/seo/ServiceExperienceHost';
+import './vaulthost.css';
 
 /**
  * Segment chrome only. Page titles use buildMetadata absolute titles
@@ -19,7 +20,7 @@ export default function VaultHostSegmentLayout({ children }: { children: React.R
   return (
     <>
       <VaultHostNavbar />
-      <main className="relative pt-16 bg-ink text-text-primary-v4 v4-page">
+      <main className="vh-theme relative pt-16 bg-ink text-text-primary-v4 v4-page">
         {children}
         <ServiceExperienceHost />
       </main>

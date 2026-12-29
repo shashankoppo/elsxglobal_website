@@ -193,144 +193,124 @@ export function PricingPageClient({
       .sort((a, b) => a.price_monthly_paise - b.price_monthly_paise || a.id.localeCompare(b.id));
   }, [plans, visibleFamily]);
 
+  const countFor = (family: PricingFamily) => plans.filter((plan) => family.categories.includes(plan.category)).length;
+  const bestSaving = Math.max(0, ...familyPlans.filter((plan) => plan.category !== 'domains' && plan.price_annual_paise > 0 && plan.price_annual_paise < plan.price_monthly_paise).map((plan) => Math.round((1 - plan.price_annual_paise / plan.price_monthly_paise) * 100)));
+
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-center gap-1 mb-8 p-1.5 rounded-full v4-panel max-w-full mx-auto w-fit">
-        <button
-          type="button"
-          onClick={() => setBillingCycle('monthly')}
-          className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium transition-colors ${
-            billingCycle === 'monthly'
-              ? 'bg-primary text-primary-foreground font-semibold'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          Monthly
-        </button>
-        <button
-          type="button"
-          onClick={() => setBillingCycle('annual')}
-          className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium transition-colors ${
-            billingCycle === 'annual'
-              ? 'bg-primary text-primary-foreground font-semibold'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          Annual
-        </button>
-      </div>
-      <p className="text-center text-sm text-text-secondary-v4 max-w-2xl mx-auto mb-8">
-        All prices in INR. Annual plans show the monthly equivalent. {CATALOG_TAX_CARD_NOTE}.
-      </p>
-
-      <div className="flex flex-wrap justify-center gap-2 mb-10">
-        {families.map((family) => (
-          <button
-            key={family.id}
-            type="button"
-            onClick={() => setActiveFamily(family.id)}
-            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
-              activeFamily === family.id
-                ? 'bg-white text-black font-semibold'
-                : 'v4-panel hover:border-v4-hairline-2 text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {family.label}
-          </button>
-        ))}
-      </div>
-
-      {visibleFamily && (
-        <div id={`family-${visibleFamily.id}`} className="mb-16">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">{visibleFamily.label}</h2>
-            <p className="text-sm text-text-secondary-v4 max-w-2xl mx-auto mt-3">{visibleFamily.note}</p>
-            <Link
-              href={visibleFamily.href}
-              className="inline-flex items-center gap-1 text-sm text-signal mt-3"
-            >
-              Learn more <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          {visibleFamily.categories.length === 1 && visibleFamily.categories[0] === 'domains' ? (
-            <DomainPricingTable />
-          ) : familyPlans.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-              {familyPlans.map((plan) => {
-                const price = displayPrice(plan, billingCycle);
-                return (
-                  <div
-                    key={plan.id}
-                    className={`v4-panel p-6 sm:p-8 relative flex flex-col h-full w-full ${
-                      plan.is_popular ? 'border-primary ring-1 ring-primary/40' : ''
-                    }`}
-                  >
-                    {plan.maturity !== 'ga' ? (
-                      <p className="text-xs uppercase tracking-wider text-amber-300 mb-2">{plan.maturity}</p>
-                    ) : null}
-                    <div className="flex items-start justify-between mb-3 gap-3">
-                      <h3 className="text-xl font-semibold tracking-tight">{plan.name}</h3>
-                      {plan.is_popular && (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold whitespace-nowrap">
-                          <Sparkles className="h-3.5 w-3.5" /> Popular
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-6">{plan.short_description}</p>
-
-                    <div className="mb-6 p-4 rounded-xl bg-background/50 border border-border/50">
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-3xl sm:text-4xl font-bold tracking-tight">
-                          {paiseToRupees(price.amountPaise)}
-                        </span>
-                        <span className="text-sm font-medium text-muted-foreground">{price.suffix}</span>
-                      </div>
-                      <p className="text-xs font-medium text-muted-foreground mt-2">{price.note}</p>
-                    </div>
-
-                    <ul className="space-y-3 mb-8 flex-1">
-                      {plan.features.map((feature) => (
-                        <li key={feature} className="flex items-start gap-3 text-sm">
-                          <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                          <span className="text-foreground/90 font-medium">{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    {plan.maturity === 'beta' && (
-                      <p className="text-xs text-text-muted-v4 mb-4">
-                        This plan is in beta. You will confirm its scope at checkout.
-                      </p>
-                    )}
-
-                    <Link
-                      href={plan.category === 'domains'
-                        ? `/vaulthost/domains/${plan.id.replace(/^domain-/, '')}/`
-                        : `/vaulthost/checkout/?plan=${plan.id}&billing=${price.checkoutBilling}`}
-                      className={`w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
-                        plan.is_popular
-                          ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                          : 'bg-muted/50 hover:bg-muted text-foreground'
-                      }`}
-                    >
-                      {plan.category === 'domains' ? `Search ${plan.name.replace(/\s+Domain Registration$/i, '')} domains` : `Choose ${plan.name}`} <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  </div>
-                );
-              })}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[250px_1fr]">
+        <aside className="min-w-0">
+          <div className="vh-card p-2 lg:sticky lg:top-24">
+            <p className="hidden px-3 pb-2 pt-2 text-xs font-semibold uppercase tracking-wider text-text-muted-v4 lg:block">Products</p>
+            <div role="group" aria-label="Product category" className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+              {families.map((family) => (
+                <button
+                  key={family.id}
+                  type="button"
+                  aria-pressed={activeFamily === family.id}
+                  onClick={() => setActiveFamily(family.id)}
+                  className={`flex shrink-0 items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                    activeFamily === family.id ? 'bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-md' : 'text-text-secondary-v4 hover:bg-signal/10 hover:text-text-primary-v4'
+                  }`}
+                >
+                  {family.label}
+                  <span className={`rounded-full px-2 text-xs ${activeFamily === family.id ? 'bg-white/20' : 'bg-ink-surface-2 text-text-muted-v4'}`}>{countFor(family)}</span>
+                </button>
+              ))}
+              <a href="#custom-compute" className="flex shrink-0 items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-signal hover:bg-signal/10">
+                Custom compute <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+              </a>
             </div>
-          ) : (
-            <p className="text-sm text-text-secondary-v4 text-center">
-              No plans are available in this category right now. Contact sales for help.
-            </p>
-          )}
-        </div>
-      )}
+          </div>
+        </aside>
 
-      <div id="custom-compute" className="mb-8">
+        {visibleFamily && (
+          <div id={`family-${visibleFamily.id}`} className="min-w-0 scroll-mt-24">
+            <div className="mb-8 flex flex-col gap-5 border-b border-hairline pb-6 md:flex-row md:items-end md:justify-between">
+              <div>
+                <h2 className="v4-display text-3xl text-text-primary-v4">{visibleFamily.label}</h2>
+                <p className="mt-2 max-w-xl text-sm text-text-secondary-v4">{visibleFamily.note}</p>
+                <Link href={visibleFamily.href} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-signal">
+                  Learn more <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                </Link>
+              </div>
+              <div role="group" aria-label="Billing cycle" className="inline-flex shrink-0 self-start rounded-full border border-hairline bg-ink-surface p-1 md:self-auto">
+                {(['monthly', 'annual'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={billingCycle === value}
+                    onClick={() => setBillingCycle(value)}
+                    className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium capitalize transition-colors ${billingCycle === value ? 'bg-gradient-to-r from-sky-600 to-indigo-600 text-white' : 'text-text-secondary-v4 hover:text-text-primary-v4'}`}
+                  >
+                    {value}
+                    {value === 'annual' && bestSaving > 0 ? <span className={`rounded-full px-1.5 text-[11px] font-semibold ${billingCycle === 'annual' ? 'bg-white/20' : 'bg-emerald-500/15 text-emerald-500'}`}>-{bestSaving}%</span> : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="mb-6 text-xs text-text-muted-v4">All prices in INR. Annual plans show the monthly equivalent. {CATALOG_TAX_CARD_NOTE}.</p>
+
+            {visibleFamily.categories.length === 1 && visibleFamily.categories[0] === 'domains' ? (
+              <DomainPricingTable />
+            ) : familyPlans.length > 0 ? (
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {familyPlans.map((plan) => {
+                  const price = displayPrice(plan, billingCycle);
+                  return (
+                    <div key={plan.id} className={`vh-card relative flex h-full w-full flex-col p-6 ${plan.is_popular ? 'vh-card-featured' : 'vh-card-hover'}`}>
+                      {plan.maturity !== 'ga' ? (
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-amber-500">{plan.maturity}</p>
+                      ) : null}
+                      <div className="mb-2 flex items-start justify-between gap-3">
+                        <h3 className="text-lg font-semibold tracking-tight text-text-primary-v4">{plan.name}</h3>
+                        {plan.is_popular && (
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-gradient-to-r from-sky-500 to-indigo-500 px-2.5 py-1 text-xs font-semibold text-white">
+                            <Sparkles className="h-3 w-3" aria-hidden /> Popular
+                          </span>
+                        )}
+                      </div>
+                      <p className="mb-5 text-sm text-text-secondary-v4">{plan.short_description}</p>
+                      <div className="flex items-baseline gap-1">
+                        <span className="v4-display text-4xl tabular-nums text-text-primary-v4">{paiseToRupees(price.amountPaise)}</span>
+                        <span className="text-sm text-text-muted-v4">{price.suffix}</span>
+                      </div>
+                      <p className="mb-5 mt-1.5 text-xs text-text-muted-v4">{price.note}</p>
+                      <ul className="mb-6 flex-1 space-y-2.5 border-t border-hairline pt-5">
+                        {plan.features.map((feature) => (
+                          <li key={feature} className="flex items-start gap-2.5 text-sm text-text-secondary-v4">
+                            <Check className="mt-0.5 h-4 w-4 shrink-0 text-signal" aria-hidden />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {plan.maturity === 'beta' && (
+                        <p className="mb-4 text-xs text-text-muted-v4">This plan is in beta. You will confirm its scope at checkout.</p>
+                      )}
+                      <Link
+                        href={plan.category === 'domains'
+                          ? `/vaulthost/domains/${plan.id.replace(/^domain-/, '')}/`
+                          : `/vaulthost/checkout/?plan=${plan.id}&billing=${price.checkoutBilling}`}
+                        className={`inline-flex w-full items-center justify-center gap-2 px-4 py-3 text-center text-sm ${plan.is_popular ? 'v4-btn-primary' : 'v4-btn-secondary'}`}
+                      >
+                        {plan.category === 'domains' ? `Search ${plan.name.replace(/\s+Domain Registration$/i, '')} domains` : `Choose ${plan.name}`} <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+                      </Link>
+                      {plan.category !== 'domains' ? <Link href={`/vaulthost/plans/${plan.id}/`} className="mt-3 text-center text-xs text-text-muted-v4 hover:text-signal">Plan details</Link> : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-center text-sm text-text-secondary-v4">No plans are available in this category right now. Contact sales for help.</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div id="custom-compute" className="mt-20 scroll-mt-24">
         <CloudCalculator />
       </div>
     </div>
   );
 }
+

@@ -1,8 +1,7 @@
 // All prices come from the plan registry.
 import Link from 'next/link';
-import { PageHeroV4 } from '@/components/ui/page-hero-v4';
-import { PanelCard } from '@/components/ui/panel-card';
-import { ArrowRight, Headphones, IndianRupee, KeyRound, MapPin, Shield } from 'lucide-react';
+import { VhButton, VhCta, VhFaq, VhFeature, VhHeading, VhHero, VhSection, VhSteps } from '@/components/vaulthost/kit';
+import { Headphones, IndianRupee, KeyRound, MapPin, Shield } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
 import { CATALOG_TAX_STAT_LABEL } from '@/lib/billing/catalogTaxPresentation';
 import { listGaDeployRegions } from '@/lib/international/deploy-regions';
@@ -72,70 +71,55 @@ export default function PricingPage({ searchParams }: { searchParams?: { categor
   ];
 
   return (
-    <div className="v4-page bg-ink min-h-screen pb-16">
-      <PageHeroV4
+    <div className="v4-page bg-ink min-h-screen">
+      <VhHero
         eyebrow="Pricing"
-        eyebrowIcon="server"
-        title={
-          <>
-            Simple, transparent pricing.{' '}
-            <span className="text-signal">Billed in INR.</span>
-          </>
-        }
+        icon={IndianRupee}
+        title={<>Simple, transparent pricing. <span className="text-signal">Billed in INR.</span></>}
         description={`Choose the hosting, domain, or cloud plan that fits your needs. ${CATALOG_TAX_STAT_LABEL}.`}
+        actions={<><VhButton href="#plans">Browse plans</VhButton><VhButton href="#custom-compute" secondary>Build a custom server</VhButton><VhButton href="/contact/?intent=quote&product=pricing" secondary>Talk to sales</VhButton></>}
       >
-        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
-          <a href="#plans" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm font-medium">
-            Browse plans <ArrowRight className="h-4 w-4" />
-          </a>
-          <Link href="/contact/?intent=quote&product=pricing" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm font-medium">
-            Talk to sales
-          </Link>
+        <div className="mt-8 flex flex-wrap justify-center gap-2">
+          <Link href="/vaulthost/compare/" className="vh-chip">Compare plans</Link>
+          <Link href="/vaulthost/domains/pricing/" className="vh-chip">Domain pricing</Link>
+          <Link href="/vaulthost/plans/" className="vh-chip">All plans</Link>
         </div>
-      </PageHeroV4>
+      </VhHero>
 
-      <div id="plans" className="scroll-mt-20 py-12 sm:py-16 border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section id="plans" className="scroll-mt-20 border-b border-hairline py-12 sm:py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <PricingPageClient plans={plans} families={FAMILIES} initialCategory={searchParams?.category} />
         </div>
-      </div>
+      </section>
 
-      <div className="py-12 sm:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="v4-display text-3xl font-bold text-text-primary-v4 text-center mb-10">Why choose VaultHost</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            {reasons.map(({ icon: Icon, title, body }) => (
-              <PanelCard key={title} className="v4-panel h-full p-5">
-                <Icon className="w-6 h-6 text-signal mb-3" />
-                <h3 className="font-medium text-text-primary-v4 mb-2">{title}</h3>
-                <p className="text-sm text-text-secondary-v4">{body}</p>
-              </PanelCard>
-            ))}
-          </div>
+      <VhSection>
+        <VhHeading center eyebrow="Included" title="Why choose VaultHost" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {reasons.map(({ icon, title, body }) => <VhFeature key={title} icon={icon} title={title} body={body} />)}
         </div>
-      </div>
+      </VhSection>
 
-      <div className="py-12 sm:py-16 bg-ink-surface border-y border-hairline">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="v4-display text-3xl font-bold text-text-primary-v4 text-center mb-10">How ordering works</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {CHECKOUT_STEPS.map((item) => (
-              <PanelCard key={item.label} className="v4-panel p-6">
-                <h3 className="font-medium text-text-primary-v4 mb-2">{item.label}</h3>
-                <p className="text-sm text-text-secondary-v4 leading-relaxed">{item.detail}</p>
-              </PanelCard>
-            ))}
-          </div>
-          <p className="mt-8 text-center text-sm text-text-muted-v4">
-            Orders are non-refundable once placed. Contact {CONTACT.email.sales} if you need help choosing a plan.
-          </p>
-          <div className="flex flex-wrap justify-center gap-4 mt-6">
-            <Link href="/vaulthost/compare/" className="inline-flex items-center gap-2 text-sm text-signal">Compare plans <ArrowRight className="h-4 w-4" /></Link>
-            <Link href="/vaulthost/data-centers/" className="inline-flex items-center gap-2 text-sm text-signal">Locations <ArrowRight className="h-4 w-4" /></Link>
-            <Link href="/contact/" className="inline-flex items-center gap-2 text-sm text-signal">Contact sales <ArrowRight className="h-4 w-4" /></Link>
-          </div>
-        </div>
-      </div>
+      <VhSection band>
+        <VhHeading center eyebrow="Ordering" title="How ordering works" />
+        <VhSteps steps={CHECKOUT_STEPS.map((step) => ({ title: step.label, body: step.detail }))} />
+      </VhSection>
+
+      <VhFaq
+        faqs={[
+          { question: 'How does annual billing work?', answer: 'Annual plans show the monthly equivalent. The full 12-month amount is shown on each plan card before you check out.' },
+          { question: 'Is tax included in these prices?', answer: 'Tax is added at checkout based on your billing country. Indian buyers pay INR plus GST and can add a GSTIN.' },
+          { question: 'Can I get a custom server?', answer: 'Yes. Use the custom compute builder on this page, or contact sales for a custom configuration.' },
+          { question: 'Can I cancel for a refund?', answer: `Orders are non-refundable once placed. Contact ${CONTACT.email.sales} if you need help choosing a plan.` },
+        ]}
+      />
+
+      <VhCta
+        title="Need help choosing?"
+        body="Our team can recommend the right plan for your workload."
+        primary={{ href: '/contact/', label: 'Contact sales' }}
+        secondary={{ href: '/vaulthost/data-centers/', label: 'See locations' }}
+      />
     </div>
   );
 }
+

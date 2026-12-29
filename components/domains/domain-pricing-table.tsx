@@ -96,7 +96,7 @@ export function DomainPricingTable({ calculator = false }: { calculator?: boolea
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-hairline bg-ink-surface">
+      <div className="vh-card overflow-x-auto rounded-2xl border border-hairline bg-ink-surface">
         <table className="w-full text-sm">
           <thead className="border-b border-hairline text-xs text-text-muted-v4">
             <tr>
@@ -160,7 +160,7 @@ export function DomainCalculator({ planId }: { planId?: string }) {
   const rate = book.rates.find((row) => row.planId === selected)!;
 
   return (
-    <div className="rounded-2xl border border-hairline bg-ink-surface p-5 sm:p-6 grid gap-6 md:grid-cols-2">
+    <div className="vh-card rounded-2xl border border-hairline bg-ink-surface p-5 sm:p-6 grid gap-6 md:grid-cols-2">
       <div className="space-y-4">
         <h3 className="font-medium text-text-primary-v4">Cost calculator</h3>
         <div className="grid grid-cols-2 gap-3">

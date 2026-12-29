@@ -167,7 +167,7 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
           event.preventDefault();
           void search(query);
         }}
-        className="rounded-2xl border border-hairline bg-ink-surface p-2 shadow-xl flex flex-col sm:flex-row gap-2"
+        className="vh-card vh-card-featured p-2 flex flex-col sm:flex-row gap-2"
       >
         <label htmlFor="domain-search" className="sr-only">Domain name</label>
         {bulk ? (
@@ -216,7 +216,7 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
 
         {primary ? (
           <div className={`mt-6 space-y-4 ${busy ? 'opacity-60' : ''}`}>
-            <div className="rounded-2xl border border-signal/40 bg-ink-surface p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+            <div className="vh-card vh-card-featured p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
               <div className="min-w-0">
                 <div className="flex items-center gap-3"><StatusBadge status={primary.status} /><WatchButton domain={primary.domain} /></div>
                 <p className="mt-1 text-2xl sm:text-3xl font-semibold text-text-primary-v4 break-all">{primary.domain}</p>
@@ -260,7 +260,7 @@ export function DomainSearch({ preferredTld, autoFocus = false }: { preferredTld
             </div>
 
             {others.length ? (
-              <ul className="rounded-2xl border border-hairline bg-ink-surface divide-y divide-hairline overflow-hidden">
+              <ul className="vh-card divide-y divide-hairline overflow-hidden">
                 {others.map((row) => (
                   <li key={row.domain} className="flex flex-col sm:flex-row sm:items-center gap-3 px-4 sm:px-5 py-3.5">
                     <div className="flex-1 min-w-0">

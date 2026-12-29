@@ -1,8 +1,8 @@
 // Prices come from the plan registry. Cloud services distinguish inventory versus live runtime in the portal.
 import Link from 'next/link';
-import { PageHeroV4 } from '@/components/ui/page-hero-v4';
-import { PanelCard } from '@/components/ui/panel-card';
-import { ArrowRight, Headphones, IndianRupee, Lock, MapPin } from 'lucide-react';
+import { ProductExplorer } from '@/components/vaulthost/interactive-kit';
+import { VhCta, VhFeature, VhHeading, VhHero, VhSection } from '@/components/vaulthost/kit';
+import { GitCompare, Headphones, IndianRupee, Lock, MapPin } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
 import { getClaim, renderClaimValue } from '@/lib/claims';
 import { CATALOG_TAX_STAT_LABEL } from '@/lib/billing/catalogTaxPresentation';
@@ -63,64 +63,53 @@ export default function ComparePage() {
   ];
 
   return (
-    <div className="v4-page bg-ink min-h-screen pb-16">
-      <PageHeroV4
+    <div className="v4-page bg-ink min-h-screen">
+      <VhHero
         eyebrow="Compare plans"
-        eyebrowIcon="server"
+        icon={GitCompare}
         title={<>Find the right <span className="text-signal">hosting plan.</span></>}
         description={`Compare VaultHost plans side by side. Prices in INR. ${CATALOG_TAX_STAT_LABEL}.`}
-      />
+      >
+        <nav aria-label="Hosting products" className="mt-8 flex flex-wrap justify-center gap-2">
+          {FAMILIES.map((family) => <Link key={family.href} href={family.href} className="vh-chip">{family.label} details</Link>)}
+        </nav>
+      </VhHero>
 
       <CompareClient plans={hostingRows()} />
-      <nav aria-label="Hosting products" className="mx-auto flex max-w-7xl flex-wrap justify-center gap-4 px-4 pt-8 text-sm">
-        {FAMILIES.map((family) => <Link key={family.href} href={family.href} className="text-signal">{family.label} details</Link>)}
-      </nav>
 
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <VhSection>
+        <VhHeading center eyebrow="Every plan" title="What comes with VaultHost" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {reasons.map(({ icon: Icon, title, body }) => (
-            <PanelCard key={title} className="v4-panel p-5">
-              <Icon className="mb-3 h-6 w-6 text-signal" />
-              <h2 className="font-medium text-text-primary-v4">{title}</h2>
-              <p className="mt-1 text-sm text-text-secondary-v4">{body}</p>
-            </PanelCard>
-          ))}
+          {reasons.map(({ icon, title, body }) => <VhFeature key={title} icon={icon} title={title} body={body} />)}
         </div>
         {UPTIME_CLAIM ? (
-          <p className="mt-4 text-center text-xs text-text-muted-v4">{UPTIME_CLAIM.label}: {renderClaimValue('uptime_sla')} ({UPTIME_CLAIM.status})</p>
+          <p className="mt-6 text-center text-xs text-text-muted-v4">{UPTIME_CLAIM.label}: {renderClaimValue('uptime_sla')} ({UPTIME_CLAIM.status})</p>
         ) : null}
-      </section>
+      </VhSection>
 
-      <section className="border-y border-hairline bg-ink-surface py-12">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <h2 className="mb-6 text-2xl font-semibold text-text-primary-v4">Cloud services</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {CLOUD.map((item) => {
-              const starter = getActivePlans(item.category)
-                .filter((plan) => plan.price_monthly_paise > 0)
-                .sort((a, b) => a.price_monthly_paise - b.price_monthly_paise)[0];
-              if (!starter) return null;
-              return (
-                <Link key={item.category} href={item.href} className="rounded-2xl border border-hairline bg-ink p-5 hover:border-signal/40">
-                  <h3 className="font-medium text-text-primary-v4">{item.label}</h3>
-                  <p className="mt-1 text-sm text-text-secondary-v4">{planSummary(starter)}</p>
-                  <p className="mt-3 text-sm text-signal">From {paiseToRupees(starter.price_monthly_paise)}/mo</p>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      <VhSection band>
+        <VhHeading eyebrow="Cloud" title="Cloud services" action={{ href: '/vaulthost/cloud/', label: 'Explore cloud' }} />
+        <ProductExplorer
+          items={CLOUD.flatMap((item) => {
+            const starter = getActivePlans(item.category)
+              .filter((plan) => plan.price_monthly_paise > 0)
+              .sort((a, b) => a.price_monthly_paise - b.price_monthly_paise)[0];
+            return starter ? [{ group: starter.maturity === 'beta' ? 'Beta' : 'Available', name: item.label, body: planSummary(starter), href: item.href, price: `From ${paiseToRupees(starter.price_monthly_paise)}/mo` }] : [];
+          })}
+        />
+      </VhSection>
 
-      <section className="mx-auto max-w-3xl px-4 py-12 text-center">
-        <h2 className="text-2xl font-semibold text-text-primary-v4">Still deciding?</h2>
-        <p className="mt-2 text-sm text-text-secondary-v4">Our team can help you choose. Orders are non-refundable once placed.</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link href="/vaulthost/pricing/" className="v4-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm">View pricing <ArrowRight className="h-4 w-4" /></Link>
-          <Link href="/vaulthost/migration/" className="v4-btn-secondary px-6 py-3 text-sm">Assisted migration</Link>
-          <Link href="/contact/" className="v4-btn-secondary px-6 py-3 text-sm">Talk to sales</Link>
-        </div>
-      </section>
+      <div className="pt-16">
+        <VhCta
+          title="Still deciding?"
+          body="Our team can help you choose. Orders are non-refundable once placed."
+          primary={{ href: '/vaulthost/pricing/', label: 'View pricing' }}
+          secondary={{ href: '/contact/', label: 'Talk to sales' }}
+        >
+          <Link href="/vaulthost/migration/" className="mt-6 inline-block text-sm font-medium underline">Assisted migration</Link>
+        </VhCta>
+      </div>
     </div>
   );
 }
+

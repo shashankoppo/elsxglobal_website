@@ -50,7 +50,7 @@ export default function CompareClient({ plans }: { plans: ComparePlanRow[] }) {
                 type="button"
                 aria-pressed={family === name}
                 onClick={() => setFamily(name)}
-                className={`rounded-full border px-4 py-2 text-sm ${family === name ? 'border-signal bg-signal text-white' : 'border-hairline text-text-secondary-v4 hover:text-text-primary-v4'}`}
+                className="vh-chip"
               >
                 {name}
               </button>
@@ -63,7 +63,7 @@ export default function CompareClient({ plans }: { plans: ComparePlanRow[] }) {
                 type="button"
                 aria-pressed={billing === value}
                 onClick={() => setBilling(value)}
-                className={`rounded-full px-4 py-1.5 text-sm ${billing === value ? 'bg-signal text-white' : 'text-text-secondary-v4'}`}
+                className={`rounded-full px-4 py-1.5 text-sm ${billing === value ? 'bg-gradient-to-r from-sky-600 to-indigo-600 text-white' : 'text-text-secondary-v4'}`}
               >
                 {value === 'monthly' ? 'Monthly' : 'Annual'}
               </button>
@@ -71,13 +71,13 @@ export default function CompareClient({ plans }: { plans: ComparePlanRow[] }) {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-hairline bg-ink-surface/50">
+        <div className="vh-card overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-hairline bg-ink-surface-2">
                 <th className="sticky left-0 z-10 min-w-[140px] bg-ink-surface-2 p-4 font-semibold text-text-primary-v4">Plan</th>
                 {visible.map((plan) => (
-                  <th key={plan.id} className="min-w-[170px] p-4 text-center align-top">
+                  <th key={plan.id} className={`min-w-[170px] p-5 text-center align-top ${plan.is_popular ? 'bg-signal/10' : ''}`}>
                     <div className="flex flex-col items-center gap-1">
                       <span className={`inline-flex items-center gap-1 rounded-full bg-signal/10 px-2 py-0.5 text-xs text-signal ${plan.is_popular ? '' : 'invisible'}`} aria-hidden={!plan.is_popular}><Star className="h-3 w-3 fill-signal" aria-hidden />Popular</span>
                       <span className="font-semibold text-text-primary-v4">{plan.name}</span>
@@ -86,7 +86,7 @@ export default function CompareClient({ plans }: { plans: ComparePlanRow[] }) {
                         <span className="text-xs font-normal text-text-muted-v4">/mo</span>
                       </span>
                       <span className="text-xs font-normal text-text-muted-v4">{billing === 'annual' ? 'Billed annually' : 'Billed monthly'}</span>
-                      <Link href={`/vaulthost/checkout/?plan=${plan.id}&billing=${billing}`} className="v4-btn-primary mt-2 px-4 py-2 text-sm">Choose plan</Link>
+                      <Link href={`/vaulthost/checkout/?plan=${plan.id}&billing=${billing}`} className={`${plan.is_popular ? 'v4-btn-primary' : 'v4-btn-secondary'} mt-2 px-4 py-2 text-sm`}>Choose plan</Link>
                     </div>
                   </th>
                 ))}

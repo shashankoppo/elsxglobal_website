@@ -41,7 +41,7 @@ export default function TldLandingPage({ params }: { params: { tld: string } }) 
         <DomainSearch preferredTld={current.tld} />
         <div className="mt-10"><DomainCalculator planId={plan.id} /></div>
         <div className="mt-10 grid gap-5 sm:grid-cols-2">
-          <div className="rounded-2xl border border-hairline bg-ink-surface p-6">
+          <div className="vh-card p-6">
             <h2 className="font-medium text-text-primary-v4">Included with {current.tld}</h2>
             <ul className="mt-3 space-y-2 text-sm text-text-secondary-v4">
               <li>Multi-year registration up to 10 years</li>
@@ -52,11 +52,11 @@ export default function TldLandingPage({ params }: { params: { tld: string } }) 
             </ul>
             <Link href={domainCheckoutHref(plan.id)} className="mt-5 inline-flex v4-btn-secondary px-4 py-2 text-sm">Go to checkout</Link>
           </div>
-          <div className="rounded-2xl border border-hairline bg-ink-surface p-6">
+          <div className="vh-card p-6">
             <h2 className="font-medium text-text-primary-v4">Other extensions</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {catalog.filter((row) => row.planId !== plan.id).map((row) => (
-                <Link key={row.planId} href={`/vaulthost/domains/${row.slug}/`} className="rounded-full border border-hairline px-3 py-1 text-sm text-text-secondary-v4 hover:text-text-primary-v4 hover:border-signal">
+                <Link key={row.planId} href={`/vaulthost/domains/${row.slug}/`} className="vh-chip">
                   {row.tld}
                 </Link>
               ))}

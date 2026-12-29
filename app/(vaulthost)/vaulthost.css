@@ -1,0 +1,240 @@
+/* VaultHost storefront theme. Scoped so the corporate site and portal keep v4. */
+.vh-theme {
+  --vh-a: var(--v4-signal);
+  --vh-b: 250 90% 66%;
+  --vh-c: 172 80% 42%;
+  --vh-card: 0 0% 100%;
+  --vh-shadow: 0 1px 2px hsl(220 40% 20% / 0.06), 0 12px 32px -18px hsl(220 50% 25% / 0.22);
+  --vh-glow: 0 18px 50px -24px hsl(var(--vh-a) / 0.55);
+  overflow-x: clip;
+}
+.dark .vh-theme {
+  --v4-ink: 222 47% 5%;
+  --v4-ink-surface: 222 40% 8%;
+  --v4-ink-surface-2: 222 34% 12%;
+  --v4-hairline: 220 28% 17%;
+  --v4-hairline-2: 220 26% 27%;
+  --v4-signal: 199 98% 56%;
+  --v4-signal-dim: 205 95% 46%;
+  --vh-b: 252 95% 72%;
+  --vh-c: 170 85% 48%;
+  --vh-card: 222 38% 9%;
+  --vh-shadow: 0 1px 0 hsl(0 0% 100% / 0.04) inset, 0 20px 50px -30px hsl(0 0% 0% / 0.9);
+  --vh-glow: 0 0 0 1px hsl(var(--vh-a) / 0.25), 0 24px 60px -28px hsl(var(--vh-a) / 0.6);
+  background-color: hsl(var(--v4-ink));
+}
+
+.vh-theme .v4-panel,
+.vh-theme .vh-card {
+  border-radius: 18px;
+  border: 1px solid hsl(var(--v4-hairline));
+  background:
+    linear-gradient(180deg, hsl(var(--vh-a) / 0.05), transparent 42%),
+    hsl(var(--vh-card));
+  box-shadow: var(--vh-shadow);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.vh-theme .v4-panel-hover:hover,
+.vh-theme .vh-card-hover:hover {
+  border-color: hsl(var(--vh-a) / 0.5);
+  box-shadow: var(--vh-glow);
+}
+.vh-theme a .v4-panel-hover:hover,
+.vh-theme .vh-card-hover:hover { transform: translateY(-3px); }
+.vh-theme .vh-card-featured {
+  border-color: hsl(var(--vh-a) / 0.65);
+  background:
+    radial-gradient(120% 60% at 50% 0%, hsl(var(--vh-a) / 0.2), transparent 70%),
+    hsl(var(--vh-card));
+  box-shadow: var(--vh-glow);
+}
+.vh-theme .v4-surface-2 { border-radius: 12px; }
+
+.vh-theme .v4-btn-primary {
+  background: linear-gradient(135deg, hsl(var(--v4-signal-dim)), hsl(225 90% 55%) 60%, hsl(250 85% 60%));
+  color: #fff;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 10px 28px -12px hsl(215 95% 50% / 0.8), inset 0 1px 0 hsl(0 0% 100% / 0.2);
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+.vh-theme .v4-btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.vh-theme .v4-btn-secondary {
+  background: hsl(var(--vh-card) / 0.7);
+  border-color: hsl(var(--v4-hairline-2));
+  border-radius: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+.vh-theme .v4-btn-secondary:hover { border-color: hsl(var(--vh-a) / 0.6); color: hsl(var(--v4-signal)); }
+
+.vh-theme h1 .text-signal,
+.vh-theme .vh-gradient-text {
+  background: linear-gradient(95deg, hsl(var(--vh-a)), hsl(var(--vh-b)) 55%, hsl(var(--vh-c)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Shared hero */
+.vh-theme .v4-hero,
+.vh-theme .vh-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 70% at 15% 0%, hsl(var(--vh-a) / 0.22), transparent 65%),
+    radial-gradient(50% 60% at 90% 10%, hsl(var(--vh-b) / 0.2), transparent 65%),
+    radial-gradient(40% 40% at 50% 110%, hsl(var(--vh-c) / 0.12), transparent 70%),
+    hsl(var(--v4-ink));
+}
+.vh-theme .v4-hero { padding-top: 4.5rem; padding-bottom: 5rem; border-bottom: 1px solid hsl(var(--v4-hairline)); }
+.vh-theme .v4-hero::before,
+.vh-theme .vh-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(hsl(var(--v4-text-primary) / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--v4-text-primary) / 0.06) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 80% 75% at 50% 20%, #000 20%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 75% at 50% 20%, #000 20%, transparent 80%);
+}
+.vh-theme .v4-hero::after,
+.vh-theme .vh-hero::after {
+  content: '';
+  position: absolute;
+  inset-inline: 10%;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, hsl(var(--vh-a) / 0.8), hsl(var(--vh-b) / 0.8), transparent);
+}
+.vh-theme .v4-hero-eyebrow,
+.vh-theme .vh-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--vh-a) / 0.35);
+  background: hsl(var(--vh-a) / 0.1);
+  color: hsl(var(--v4-signal));
+  padding: 0.4rem 0.9rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.vh-theme .v4-hero h1 { letter-spacing: -0.035em; text-wrap: balance; }
+.vh-theme h2 { text-wrap: balance; }
+
+.vh-theme .vh-band {
+  background:
+    radial-gradient(50% 60% at 0% 0%, hsl(var(--vh-b) / 0.08), transparent 70%),
+    radial-gradient(50% 60% at 100% 100%, hsl(var(--vh-a) / 0.08), transparent 70%),
+    hsl(var(--v4-ink-surface));
+  border-block: 1px solid hsl(var(--v4-hairline));
+}
+.vh-theme .vh-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 14px;
+  color: hsl(var(--v4-signal));
+  background: linear-gradient(135deg, hsl(var(--vh-a) / 0.22), hsl(var(--vh-b) / 0.14));
+  border: 1px solid hsl(var(--vh-a) / 0.3);
+}
+.vh-theme .vh-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--v4-hairline-2));
+  background: hsl(var(--vh-card) / 0.7);
+  padding: 0.4rem 0.9rem;
+  font-size: 0.8125rem;
+  color: hsl(var(--v4-text-secondary));
+  transition: all 0.2s ease;
+}
+.vh-theme a.vh-chip:hover,
+.vh-theme button.vh-chip:hover { border-color: hsl(var(--vh-a) / 0.6); color: hsl(var(--v4-text-primary)); }
+.vh-theme .vh-chip[aria-pressed='true'],
+.vh-theme .vh-chip[aria-selected='true'] {
+  background: linear-gradient(135deg, hsl(var(--v4-signal-dim)), hsl(235 85% 58%));
+  border-color: transparent;
+  color: #fff;
+}
+
+.vh-theme .vh-console {
+  border-radius: 20px;
+  border: 1px solid hsl(220 30% 22%);
+  background: linear-gradient(180deg, hsl(222 45% 10%), hsl(222 50% 6%));
+  color: hsl(210 25% 92%);
+  box-shadow: 0 40px 100px -40px hsl(215 95% 50% / 0.7), 0 0 0 6px hsl(var(--vh-a) / 0.06);
+  overflow: hidden;
+}
+.vh-theme .vh-console-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid hsl(220 30% 18%);
+  font-size: 0.75rem;
+  color: hsl(215 15% 65%);
+}
+.vh-theme .vh-console-bar > i { width: 10px; height: 10px; border-radius: 999px; background: hsl(220 25% 28%); }
+.vh-theme .vh-console-bar > i:first-child { background: hsl(0 80% 65%); }
+.vh-theme .vh-console-bar > i:nth-child(2) { background: hsl(40 90% 60%); }
+.vh-theme .vh-console-bar > i:nth-child(3) { background: hsl(150 70% 50%); }
+
+.vh-theme .vh-cta {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  color: #fff;
+  background:
+    radial-gradient(60% 120% at 0% 0%, hsl(195 95% 50% / 0.55), transparent 60%),
+    radial-gradient(60% 120% at 100% 100%, hsl(265 90% 60% / 0.6), transparent 60%),
+    linear-gradient(135deg, hsl(222 70% 14%), hsl(235 60% 18%));
+  border: 1px solid hsl(210 90% 70% / 0.25);
+}
+.vh-theme .vh-cta .v4-btn-primary { background: #fff; color: hsl(222 60% 14%); }
+.vh-theme .vh-cta .v4-btn-secondary { background: hsl(0 0% 100% / 0.08); border-color: hsl(0 0% 100% / 0.3); color: #fff; }
+
+.vh-theme .vh-subnav {
+  position: sticky;
+  top: 4rem;
+  z-index: 30;
+  border-bottom: 1px solid hsl(var(--v4-hairline));
+  background: hsl(var(--v4-ink) / 0.82);
+  backdrop-filter: blur(14px);
+}
+.vh-theme .vh-subnav a {
+  white-space: nowrap;
+  padding: 0.85rem 0.9rem;
+  font-size: 0.875rem;
+  color: hsl(var(--v4-text-secondary));
+  border-bottom: 2px solid transparent;
+}
+.vh-theme .vh-subnav a:hover,
+.vh-theme .vh-subnav a[aria-current] { color: hsl(var(--v4-text-primary)); border-color: hsl(var(--v4-signal)); }
+
+.vh-theme details > summary::-webkit-details-marker { display: none; }
+.vh-theme table tbody tr { transition: background 0.15s ease; }
+.vh-theme table tbody tr:hover { background: hsl(var(--vh-a) / 0.05); }
+.vh-theme :focus-visible { outline: 2px solid hsl(var(--v4-signal)); outline-offset: 2px; }
+
+.vh-theme .vh-pulse { animation: vh-pulse 2.4s ease-in-out infinite; }
+@keyframes vh-pulse { 50% { opacity: 0.35; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .vh-theme .vh-pulse { animation: none; }
+  .vh-theme a .v4-panel-hover:hover, .vh-theme .vh-card-hover:hover { transform: none; }
+}

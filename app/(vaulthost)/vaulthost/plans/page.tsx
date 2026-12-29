@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { Layers } from 'lucide-react'
 import { JsonLd } from '@/components/seo/JsonLd'
-import { PageHeroV4 } from '@/components/ui/page-hero-v4'
-import { PanelCard } from '@/components/ui/panel-card'
+import { ProductExplorer } from '@/components/vaulthost/interactive-kit'
+import { VhButton, VhCta, VhHero, VhSection } from '@/components/vaulthost/kit'
+import { planSummary } from '@/lib/platform/plan-copy'
 import { CATALOG_TAX_CARD_NOTE } from '@/lib/billing/catalogTaxPresentation'
 import { buildItemListJsonLd } from '@/lib/metadata'
 import { getActivePlans } from '@/lib/platform/plan-registry'
@@ -14,19 +14,20 @@ export const metadata: Metadata = metadataForServicePath('/vaulthost/plans')
 
 export default function PlansHubPage() {
   const landings = listProductLandings()
-  const groups = Array.from(
-    landings.reduce((map, landing) => {
-      const plan = getActivePlans().find((item) => item.id === landing.planId)
-      const key = plan?.category ?? 'other'
-      const list = map.get(key) ?? []
-      list.push(landing)
-      map.set(key, list)
-      return map
-    }, new Map<string, typeof landings>())
-  )
+  const plans = new Map(getActivePlans().map((plan) => [plan.id, plan]))
+  const items = landings.map((landing) => {
+    const plan = plans.get(landing.planId)
+    return {
+      group: landing.categoryLabel,
+      name: plan?.name ?? landing.headline,
+      body: plan ? planSummary(plan) : landing.headline,
+      href: `${landing.path}/`,
+      price: plan?.category === 'ssl' ? landing.priceLabel.replace('/ mo', '/ yr') : landing.priceLabel,
+    }
+  })
 
   return (
-    <div className="v4-page bg-ink min-h-screen pb-16">
+    <div className="v4-page bg-ink min-h-screen">
       <ServiceSeo path="/vaulthost/plans" />
       <JsonLd
         data={buildItemListJsonLd({
@@ -35,47 +36,17 @@ export default function PlansHubPage() {
           items: landings.map((item) => ({ name: item.title, path: item.path })),
         })}
       />
-      <PageHeroV4
+      <VhHero
         eyebrow="All plans"
-        eyebrowIcon="server"
-        title={
-          <>
-            Explore every{' '}
-            <span className="text-signal">VaultHost plan.</span>
-          </>
-        }
+        icon={Layers}
+        title={<>Explore every <span className="text-signal">VaultHost plan.</span></>}
         description={`Hosting, domains, and cloud services priced in INR. ${CATALOG_TAX_CARD_NOTE}.`}
-      >
-        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
-          <Link href="/vaulthost/pricing/" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-primary text-sm">
-            Compare pricing <ArrowRight className="h-4 w-4" />
-          </Link>
-          <Link href="/vaulthost/services/" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-btn v4-btn-secondary text-sm">
-            Browse services
-          </Link>
-        </div>
-      </PageHeroV4>
-
-      {groups.map(([category, items]) => (
-        <section key={category} className="border-t border-hairline py-12">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <h2 className="text-2xl font-semibold text-text-primary-v4">{items[0]?.categoryLabel ?? category}</h2>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {items.map((item) => (
-                <Link key={item.path} href={`${item.path}/`} className="block h-full">
-                  <PanelCard className="h-full p-5 space-y-3 hover:border-signal/30">
-                    <h3 className="text-lg font-semibold text-text-primary-v4">{item.headline}</h3>
-                    <p className="text-sm text-text-secondary-v4">{item.priceLabel}</p>
-                    <p className="text-sm text-signal inline-flex items-center gap-1">
-                      View plan <ArrowRight className="h-4 w-4" />
-                    </p>
-                  </PanelCard>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      ))}
+        actions={<><VhButton href="/vaulthost/pricing/">Compare pricing</VhButton><VhButton href="/vaulthost/services/" secondary>Browse services</VhButton></>}
+      />
+      <VhSection>
+        <ProductExplorer items={items} />
+      </VhSection>
+      <VhCta title="Not sure which plan fits?" body="Tell us about your project and our team will recommend a plan." primary={{ href: '/contact/', label: 'Talk to sales' }} secondary={{ href: '/vaulthost/compare/', label: 'Compare plans' }} />
     </div>
   )
 }

@@ -65,7 +65,7 @@ export function RdapLookup() {
           event.preventDefault();
           void lookup(domain);
         }}
-        className="rounded-2xl border border-hairline bg-ink-surface p-2 shadow-xl flex flex-col sm:flex-row gap-2"
+        className="vh-card vh-card-featured rounded-2xl border border-hairline bg-ink-surface p-2 shadow-xl flex flex-col sm:flex-row gap-2"
       >
         <label htmlFor="whois-domain" className="sr-only">Domain name</label>
         <div className="flex flex-1 items-center gap-3 px-3">
@@ -92,7 +92,7 @@ export function RdapLookup() {
           </div>
         ) : null}
         {result?.found ? (
-          <div className="rounded-2xl border border-hairline bg-ink-surface overflow-hidden">
+          <div className="vh-card rounded-2xl border border-hairline bg-ink-surface overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-hairline p-5">
               <div>
                 <p className="text-xs uppercase tracking-wider text-text-muted-v4">Registered domain</p>

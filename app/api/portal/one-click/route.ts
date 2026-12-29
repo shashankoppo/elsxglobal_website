@@ -50,7 +50,7 @@ function redactSecret(text: string, secret: string): string {
 
 function oneClickPayloadLeaksSecret(payload: unknown, secret?: string): boolean {
   const text = JSON.stringify(payload ?? {});
-  if (/"password"\s*:/i.test(text) || /"manual_setup_notes"\s*:/i.test(text)) return true;
+  if (/"(console_)?password"\s*:/i.test(text) || /"manual_setup_notes"\s*:/i.test(text)) return true;
   if (secret && secret.length >= 4 && text.includes(secret)) return true;
   return false;
 }

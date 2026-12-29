@@ -1,6 +1,6 @@
 import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { ok, err } from '@/lib/core/api-response';
-import { resolveAccessFields } from '@/lib/console/accessFields';
+import { resolveConsoleAccess, resolveServerAccess } from '@/lib/console/accessFields';
 import { resolveServiceConsole } from '@/lib/console/guacamole';
 import {
   billingCycleLabel,
@@ -124,11 +124,8 @@ async function assembleServiceDetail(
       : Promise.resolve({ data: [] }),
   ]);
 
-  const access = resolveAccessFields({
-    notes: service.manual_setup_notes,
-    password: service.password,
-    login: service.username,
-  });
+  const access = resolveServerAccess(service);
+  const consoleAccess = resolveConsoleAccess(service);
   const allocation = planAllocation({
     ...service,
     plan_id: service.plan_id || order?.plan_id,
@@ -187,6 +184,8 @@ async function assembleServiceDetail(
             : credentialStateLabel(credentials),
       login: showSecrets ? access.login || asText(service.username) || null : null,
       password: showSecrets ? access.password || null : null,
+      consoleLogin: showSecrets ? consoleAccess.login || null : null,
+      consolePassword: showSecrets ? consoleAccess.password || null : null,
       notes: showSecrets ? access.remainder || null : null,
       deliveredByStaff: credentials === 'delivered',
     },

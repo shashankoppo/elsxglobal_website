@@ -204,7 +204,7 @@ export function nextOpsActions(input: {
 
 export function opsConsoleLeaksSecret(payload: unknown): boolean {
   const blob = JSON.stringify(payload || {})
-  return /"password"\s*:|"ssh_public_key"\s*:|"manual_setup_notes"\s*:/.test(blob)
+  return /"(console_)?password"\s*:|"console_username"\s*:|"ssh_public_key"\s*:|"manual_setup_notes"\s*:/.test(blob)
 }
 
 export type OpsHealth = {

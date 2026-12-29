@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { PanelCard } from '@/components/ui/panel-card';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
-import { resolveAccessFields, STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
+import { resolveAccessFields, resolveConsoleAccess, STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
 import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect';
 import { customerServiceKind } from '@/lib/portal/customerServiceSituation';
 
@@ -31,6 +31,8 @@ interface ServiceItem {
   ssh_port?: number | null;
   username?: string | null;
   password?: string | null;
+  console_username?: string | null;
+  console_password?: string | null;
   os_template?: string | null;
   web_console_url?: string | null;
   control_panel_url?: string | null;
@@ -56,6 +58,7 @@ export default function ServicesManagementPage() {
   // Direct Access modal (replaces static canned terminal with real SSH/Console/SFTP credentials)
   const [accessSvc, setAccessSvc] = useState<ServiceItem | null>(null);
   const [showAccessPassword, setShowAccessPassword] = useState(false);
+  const [showConsolePassword, setShowConsolePassword] = useState(false);
 
   // Manual / BYO Dedicated Server registration modal
   const [byoOpen, setByoOpen] = useState(false);
@@ -90,6 +93,7 @@ export default function ServicesManagementPage() {
 
   const openAccess = async (svc: ServiceItem) => {
     setShowAccessPassword(false);
+    setShowConsolePassword(false);
     setAccessSvc(svc);
     if (!svc.id || svc.setup_status === 'awaiting_activation') return;
     try {
@@ -97,7 +101,7 @@ export default function ServicesManagementPage() {
       const json = await res.json().catch(() => ({}));
       const detail = (json.data || json) as {
         kind?: string;
-        credentials?: { login?: string | null; password?: string | null; notes?: string | null };
+        credentials?: { login?: string | null; password?: string | null; consoleLogin?: string | null; consolePassword?: string | null; notes?: string | null };
         service?: { sshUser?: string | null; sshPort?: number | null; ipAddress?: string | null };
       };
       if (!res.ok || detail.kind !== 'service') return;
@@ -105,6 +109,8 @@ export default function ServicesManagementPage() {
         ...svc,
         username: detail.credentials?.login || detail.service?.sshUser || svc.username || null,
         password: detail.credentials?.password || null,
+        console_username: detail.credentials?.consoleLogin || null,
+        console_password: detail.credentials?.consolePassword || null,
         manual_setup_notes: detail.credentials?.notes || null,
         ssh_port: detail.service?.sshPort ?? svc.ssh_port,
         ip_address: detail.service?.ipAddress || svc.ip_address,
@@ -671,7 +677,9 @@ export default function ServicesManagementPage() {
             </div>
             <div className="p-5 space-y-4 text-xs">
               {(() => {
-                const access = resolveAccessFields({ notes: accessSvc.manual_setup_notes, password: accessSvc.password });
+                const access = resolveAccessFields({ notes: accessSvc.manual_setup_notes, password: accessSvc.password, login: accessSvc.password || accessSvc.console_username ? accessSvc.username : '' });
+                const consoleAccess = resolveConsoleAccess(accessSvc as unknown as Record<string, unknown>);
+                const hasConsoleAccess = Boolean(consoleAccess.login || consoleAccess.password);
                 const renewRaw = accessSvc.next_renewal_at || accessSvc.renewal_date;
                 const renewLabel = renewRaw && !Number.isNaN(new Date(renewRaw).getTime())
                   ? new Date(renewRaw).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -681,19 +689,40 @@ export default function ServicesManagementPage() {
               <div className="rounded-xl border border-signal/30 bg-signal/5 p-3 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-[10px] uppercase tracking-wider text-signal font-semibold">Browser console</div>
-                  <p className="text-text-secondary-v4 mt-1">Open the console desk first. The server login below is for the machine itself. A Guacamole gateway may ask for its own login before the session starts.</p>
+                  <p className="text-text-secondary-v4 mt-1">{hasConsoleAccess
+                    ? 'Sign in to the browser console with the console login. The server login is for the machine itself.'
+                    : 'Open the console desk first. The server login below is for the machine itself. A Guacamole gateway may ask for its own login before the session starts.'}</p>
                 </div>
                 <Link href={`/portal/service/${accessSvc.id}/console`} className="v4-btn-primary px-3 py-2 text-xs font-semibold shrink-0">
                   Open console
                 </Link>
               </div>
               <div className="grid grid-cols-2 gap-3">
+                {hasConsoleAccess ? (
+                  <>
+                    <div className="p-3 rounded-xl bg-ink border border-hairline">
+                      <div className="text-text-muted-v4 uppercase text-[10px]">Console login</div>
+                      <div className="font-mono text-sm text-text-primary-v4 mt-1 break-all">{consoleAccess.login || 'Not saved'}</div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-ink border border-hairline">
+                      <div className="text-text-muted-v4 uppercase text-[10px]">Console password</div>
+                      <div className="font-mono text-sm text-text-primary-v4 mt-1 break-all flex items-center justify-between gap-2">
+                        <span>{consoleAccess.password ? (showConsolePassword ? consoleAccess.password : '••••••••') : 'Not saved'}</span>
+                        {consoleAccess.password && (
+                          <button type="button" onClick={() => setShowConsolePassword((v) => !v)} className="text-signal shrink-0">
+                            {showConsolePassword ? 'Hide' : 'Show'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                ) : null}
                 <div className="p-3 rounded-xl bg-ink border border-hairline">
-                  <div className="text-text-muted-v4 uppercase text-[10px]">Console login</div>
+                  <div className="text-text-muted-v4 uppercase text-[10px]">Server login</div>
                   <div className="font-mono text-sm text-text-primary-v4 mt-1 break-all">{access.login || 'Not saved'}</div>
                 </div>
                 <div className="p-3 rounded-xl bg-ink border border-hairline">
-                  <div className="text-text-muted-v4 uppercase text-[10px]">Console password</div>
+                  <div className="text-text-muted-v4 uppercase text-[10px]">Server password</div>
                   <div className="font-mono text-sm text-text-primary-v4 mt-1 break-all flex items-center justify-between gap-2">
                     <span>{access.password ? (showAccessPassword ? access.password : '••••••••') : 'Not saved'}</span>
                     {access.password && (

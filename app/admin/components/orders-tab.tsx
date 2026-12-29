@@ -29,6 +29,8 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
     ssh_port: '22',
     guacamole_connection_id: '',
     web_console_url: '',
+    console_username: '',
+    console_password: '',
   });
   const [provisionMsg, setProvisionMsg] = useState('');
   const [provisioning, setProvisioning] = useState(false);
@@ -389,6 +391,8 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                       ssh_port: Number(provision.ssh_port || 22),
                       guacamole_connection_id: provision.guacamole_connection_id,
                       web_console_url: provision.web_console_url,
+                      console_username: provision.console_username || undefined,
+                      console_password: provision.console_password || undefined,
                     });
                     const json = await res.json().catch(() => ({}));
                     setProvisioning(false);
@@ -410,10 +414,12 @@ export function OrdersTab({ orders, searchQuery, setSearchQuery, statusFilter, s
                     <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="Hostname" value={provision.hostname} onChange={(e) => setProvision({ ...provision, hostname: e.target.value })} />
                     <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="IP address" value={provision.ip_address} onChange={(e) => setProvision({ ...provision, ip_address: e.target.value })} />
                     <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="SSH user" value={provision.username} onChange={(e) => setProvision({ ...provision, username: e.target.value })} />
-                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="Password (blank keeps existing)" type="password" value={provision.password} onChange={(e) => setProvision({ ...provision, password: e.target.value })} />
+                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="SSH password (blank keeps existing)" type="password" value={provision.password} onChange={(e) => setProvision({ ...provision, password: e.target.value })} />
                     <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="SSH port" value={provision.ssh_port} onChange={(e) => setProvision({ ...provision, ssh_port: e.target.value })} />
                     <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="Guacamole connection id" value={provision.guacamole_connection_id} onChange={(e) => setProvision({ ...provision, guacamole_connection_id: e.target.value })} />
-                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px] sm:col-span-2 lg:col-span-3" placeholder="Console URL" value={provision.web_console_url} onChange={(e) => setProvision({ ...provision, web_console_url: e.target.value })} />
+                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="Guacamole user" autoComplete="off" value={provision.console_username} onChange={(e) => setProvision({ ...provision, console_username: e.target.value })} />
+                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px]" placeholder="Guacamole password" type="password" autoComplete="new-password" value={provision.console_password} onChange={(e) => setProvision({ ...provision, console_password: e.target.value })} />
+                    <input className="rounded border border-border bg-background px-2 py-1.5 text-[12px] sm:col-span-2 lg:col-span-1" placeholder="Console URL" value={provision.web_console_url} onChange={(e) => setProvision({ ...provision, web_console_url: e.target.value })} />
                   </div>
                   <button type="submit" disabled={provisioning} className="px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-medium disabled:opacity-50">
                     {provisioning ? 'Saving…' : 'Save server and console'}

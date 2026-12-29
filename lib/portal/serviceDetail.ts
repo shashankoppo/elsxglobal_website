@@ -96,7 +96,7 @@ export function credentialState(service: ServiceRow): CredentialState {
     password: service.password,
     login: service.username,
   });
-  const hasSecret = Boolean(access.password || asText(service.password));
+  const hasSecret = Boolean(access.password || asText(service.password) || asText(service.console_password));
   const hasHost = Boolean(asText(service.hostname) || asText(service.domain) || asText(service.ip_address));
   const hasConsole = serviceConsoleBound(service);
   if (setup === 'ready' || status === 'active' || status === 'running') {

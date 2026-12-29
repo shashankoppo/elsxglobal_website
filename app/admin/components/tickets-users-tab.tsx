@@ -34,6 +34,8 @@ const DEFAULT_MANUAL_FORM = {
   password: '',
   ssh_public_key: '',
   web_console_url: '',
+  console_username: '',
+  console_password: '',
   control_panel_url: '',
   os_template: 'ubuntu-24.04',
   location: 'Mumbai (IN-West)',
@@ -131,6 +133,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
       ...service,
       username: '',
       password: '',
+      console_username: '',
+      console_password: '',
       ssh_public_key: '',
       manual_setup_notes: '',
     });
@@ -260,6 +264,11 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
     if (credentialsRevealed || String(editingService.password || '').trim()) {
       updates.password = editingService.password;
     }
+    for (const key of ['console_username', 'console_password']) {
+      if (credentialsRevealed || String(editingService[key] || '').trim()) {
+        updates[key] = editingService[key] || '';
+      }
+    }
     if (credentialsRevealed || String(editingService.manual_setup_notes || '').trim()) {
       updates.manual_setup_notes = editingService.manual_setup_notes;
     }
@@ -280,6 +289,8 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
       password: editingService.password,
       ssh_port: editingService.ssh_port,
       web_console_url: editingService.web_console_url,
+      console_username: credentialsRevealed || editingService.console_username ? editingService.console_username || '' : undefined,
+      console_password: credentialsRevealed || editingService.console_password ? editingService.console_password || '' : undefined,
       control_panel_url: editingService.control_panel_url,
       os_template: editingService.os_template,
       manual_setup_notes: editingService.manual_setup_notes,
@@ -412,7 +423,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 </select>
               </div>
               <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Username</label>
+                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">SSH/RDP Username</label>
                 <input type="text" value={manualForm.username} onChange={(e) => setManualForm({ ...manualForm, username: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
               </div>
               <div>
@@ -446,6 +457,14 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Guacamole / Web Console URL</label>
                 <input type="text" value={manualForm.web_console_url} onChange={(e) => setManualForm({ ...manualForm, web_console_url: e.target.value })} placeholder="https://lab.elsxglobal.com/guacamole/#/client/..." className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px]" />
                 <p className="text-[10px] text-muted-foreground mt-1">Or set GUACAMOLE_PUBLIC_URL + connection id when delivering credentials. Link-out is preferred over iframe.</p>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Guacamole / Console Username</label>
+                <input type="text" autoComplete="off" value={manualForm.console_username} onChange={(e) => setManualForm({ ...manualForm, console_username: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Guacamole / Console Password</label>
+                <input type="text" autoComplete="off" value={manualForm.console_password} onChange={(e) => setManualForm({ ...manualForm, console_password: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono" />
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Control Panel URL</label>
@@ -717,11 +736,11 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
               </p>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Username</label>
+                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">SSH/RDP Username</label>
                   <input type="text" value={(editingService.username as string) || ''} onChange={(e) => setEditingService({ ...editingService, username: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" placeholder="root" />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Password</label>
+                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">SSH/RDP Password</label>
                   <input type="text" value={(editingService.password as string) || ''} onChange={(e) => setEditingService({ ...editingService, password: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
                 </div>
                 <div>
@@ -731,6 +750,14 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                 <div>
                   <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Web Console URL</label>
                   <input type="text" value={(editingService.web_console_url as string) || ''} onChange={(e) => setEditingService({ ...editingService, web_console_url: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" placeholder="https://lab.elsxglobal.com/guacamole/#/client/..." />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Guacamole / Console Username</label>
+                  <input type="text" autoComplete="off" value={(editingService.console_username as string) || ''} onChange={(e) => setEditingService({ ...editingService, console_username: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Guacamole / Console Password</label>
+                  <input type="text" autoComplete="off" value={(editingService.console_password as string) || ''} onChange={(e) => setEditingService({ ...editingService, console_password: e.target.value })} className="w-full bg-background border border-border rounded-md px-3 py-1.5 text-[13px] font-mono focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all" />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5 block">Manual Setup / Operations Notes</label>

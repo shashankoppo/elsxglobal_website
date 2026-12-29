@@ -264,9 +264,9 @@ export function adminApiError(payload: unknown, fallback: string): string {
 export function staffPayloadLeaksSecret(payload: unknown): boolean {
   const text = JSON.stringify(payload ?? {});
   return (
-    /"password"\s*:/i.test(text) ||
+    /"(console_)?password"\s*:/i.test(text) ||
     /"manual_setup_notes"\s*:/i.test(text) ||
-    /"username"\s*:/i.test(text)
+    /"(console_)?username"\s*:/i.test(text)
   );
 }
 

@@ -54,6 +54,7 @@ import {
 import { isUuid } from '@/lib/onion/inventory';
 import {
   isPostgrestUnavailable,
+  pgFindOneByColumn,
   healPostgrestSchema,
   ensurePaymentSettingsTable,
   ensureSiteSettingsTable,
@@ -2806,6 +2807,8 @@ export async function POST(request: Request) {
       ] as const) {
         if (payload[key] !== undefined) updates[key] = payload[key];
       }
+      const { consoleCredentialUpdates } = await import('@/lib/console/accessFields');
+      Object.assign(updates, consoleCredentialUpdates(payload));
       if (payload.web_console_url !== undefined) {
         updates.web_console_url = savedConsoleUrl || guacUrl;
       } else if (guacUrl && !existingService?.web_console_url) {
@@ -2937,13 +2940,21 @@ export async function POST(request: Request) {
       if (!serviceId || !isUuid(serviceId)) {
         return NextResponse.json({ error: 'Valid serviceId required' }, { status: 400 });
       }
-      const { data: row, error } = await supabaseAdmin
+      const revealed = await supabaseAdmin
         .from('hosting_services')
         .select(SERVICES_REVEAL_SELECT)
         .eq('id', serviceId)
         .maybeSingle();
-      if (error) {
-        return NextResponse.json({ error: 'Credentials could not be loaded.' }, { status: 503 });
+      let row: Record<string, unknown> | null = (revealed.data as Record<string, unknown> | null) || null;
+      if (revealed.error) {
+        if (!isPostgrestUnavailable(revealed.error)) {
+          return NextResponse.json({ error: 'Credentials could not be loaded.' }, { status: 503 });
+        }
+        try {
+          row = await pgFindOneByColumn('hosting_services', 'id', serviceId);
+        } catch {
+          return NextResponse.json({ error: 'Credentials could not be loaded.' }, { status: 503 });
+        }
       }
       if (!row) return NextResponse.json({ error: 'Service not found' }, { status: 404 });
       await logActivity('credential_reveal', `Credentials revealed for service ${serviceId}`, {
@@ -6731,6 +6742,8 @@ export async function POST(request: Request) {
       // Created stays the original row timestamp. Commercial corrections use issued_at.
       delete (updates as Record<string, unknown>).created_at;
       delete (updates as Record<string, unknown>).issued_at;
+      const { consoleCredentialUpdates } = await import('@/lib/console/accessFields');
+      Object.assign(updates, consoleCredentialUpdates(updates as Record<string, unknown>));
       const { data: before } = await supabaseAdmin
         .from('hosting_services')
         .select('id,user_id,status,setup_status,plan_name,hostname,domain,ip_address,username,ssh_port,web_console_url,control_panel_url,order_id,created_at')
@@ -7581,6 +7594,10 @@ export async function POST(request: Request) {
       const renewalAt = new Date(Date.now() + (Number(renewal_days) || 30) * 24 * 60 * 60 * 1000).toISOString();
 
       const { SERVICES_STAFF_SELECT, staffSafeServiceRow } = await import('@/lib/admin/servicesDesk');
+      const { consoleCredentialUpdates } = await import('@/lib/console/accessFields');
+      const consoleLogin = Object.fromEntries(
+        Object.entries(consoleCredentialUpdates(payload)).filter(([, value]) => value),
+      );
       const { data: created, error: createErr } = await supabaseAdmin
         .from('hosting_services')
         .insert({
@@ -7595,6 +7612,7 @@ export async function POST(request: Request) {
           ssh_port: Number(ssh_port) || 22,
           username,
           password: generatedPassword,
+          ...consoleLogin,
           ssh_public_key: ssh_public_key || null,
           web_console_url: consoleUrl,
           control_panel_url: control_panel_url || null,

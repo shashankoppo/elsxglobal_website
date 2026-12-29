@@ -15,6 +15,8 @@ type ConsolePayload = {
   serviceName?: string;
   login?: string | null;
   password?: string | null;
+  consoleLogin?: string | null;
+  consolePassword?: string | null;
   sshUser?: string;
   sshPort?: number;
   staticIp?: string | null;
@@ -29,6 +31,7 @@ export default function ServiceConsolePage() {
   const [payload, setPayload] = useState<ConsolePayload | null>(null);
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConsolePassword, setShowConsolePassword] = useState(false);
   const [copied, setCopied] = useState('');
   const [embedFailed, setEmbedFailed] = useState(false);
   const [metrics, setMetrics] = useState<{ available?: boolean; reason?: string; cpuPercent?: number; memoryUsedMb?: number; memoryTotalMb?: number } | null>(null);
@@ -100,6 +103,9 @@ export default function ServiceConsolePage() {
 
   const deliveredLogin = payload && !payload.pending ? payload.login : null;
   const deliveredPassword = payload && !payload.pending ? payload.password : null;
+  const consoleLogin = payload && !payload.pending ? payload.consoleLogin : null;
+  const consolePassword = payload && !payload.pending ? payload.consolePassword : null;
+  const hasConsoleAccess = Boolean(consoleLogin || consolePassword);
   const launchUrl = payload?.url || null;
   const canEmbed = Boolean(launchUrl && payload?.mode === 'embed' && !embedFailed);
   const sshCmd = payload?.staticIp
@@ -148,12 +154,35 @@ export default function ServiceConsolePage() {
             </p>
           ) : (
             <p className="text-sm text-slate-300 leading-relaxed">
-              Open the console in a new window. If a Guacamole gateway login appears first, use the gateway account from staff notes. The server login below is for the machine after the session starts.
+              {hasConsoleAccess
+                ? 'Open the console in a new window. Sign in to the Guacamole gateway with the console login, then use the server login for the machine.'
+                : 'Open the console in a new window. If a Guacamole gateway login appears first, use the gateway account from staff notes. The server login below is for the machine after the session starts.'}
             </p>
           )}
-          <Field label="Server login" value={deliveredLogin || 'Not saved'} onCopy={deliveredLogin ? () => copy(deliveredLogin, 'login') : undefined} copied={copied === 'login'} />
+          {hasConsoleAccess ? (
+            <>
+              <Field label="Console login" value={consoleLogin || 'Not saved'} onCopy={consoleLogin ? () => copy(consoleLogin, 'console-login') : undefined} copied={copied === 'console-login'} />
+              <div className="rounded-lg border border-white/10 bg-black/30 p-3">
+                <p className="text-[10px] uppercase tracking-wider text-slate-500">Console password</p>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="font-mono text-sm text-white break-all">{consolePassword ? (showConsolePassword ? consolePassword : '••••••••') : 'Not saved'}</p>
+                  {consolePassword && (
+                    <span className="flex items-center gap-1 shrink-0">
+                      <button type="button" onClick={() => setShowConsolePassword((v) => !v)} className="text-slate-400 hover:text-white" aria-label="Show console password">
+                        {showConsolePassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      </button>
+                      <button type="button" onClick={() => copy(consolePassword, 'console-pass')} className="text-sky-300" aria-label="Copy console password">
+                        {copied === 'console-pass' ? <span className="text-[10px]">Copied</span> : <Copy className="h-3.5 w-3.5" />}
+                      </button>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : null}
+          <Field label="Server login (SSH/RDP)" value={deliveredLogin || 'Not saved'} onCopy={deliveredLogin ? () => copy(deliveredLogin, 'login') : undefined} copied={copied === 'login'} />
           <div className="rounded-lg border border-white/10 bg-black/30 p-3">
-            <p className="text-[10px] uppercase tracking-wider text-slate-500">Server password</p>
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">Server password (SSH/RDP)</p>
             <div className="mt-1 flex items-center justify-between gap-2">
               <p className="font-mono text-sm text-white break-all">{deliveredPassword ? (showPassword ? deliveredPassword : '••••••••') : 'Not saved'}</p>
               {deliveredPassword && (

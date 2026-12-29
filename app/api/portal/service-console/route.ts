@@ -6,6 +6,7 @@ import {
   assembleCustomerServiceConsole,
   customerOwnsService,
 } from '@/lib/portal/customerServices';
+import { CUSTOMER_SERVICE_CONSOLE_SELECT_FALLBACK } from '@/lib/portal/customerServiceSelect';
 import { selectCustomerServiceById } from '@/lib/portal/selectCustomerService';
 import { resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
     auth.supabase,
     serviceId,
     CUSTOMER_SERVICE_CONSOLE_SELECT,
-    CUSTOMER_SERVICE_CONSOLE_SELECT,
+    CUSTOMER_SERVICE_CONSOLE_SELECT_FALLBACK,
   );
 
   if (error) return err('SERVICE_LOAD_FAILED', 'Unable to load service', { status: 500 });

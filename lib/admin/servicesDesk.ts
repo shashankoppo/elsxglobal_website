@@ -22,7 +22,7 @@ export const SERVICES_STAFF_SELECT =
 
 /** On-demand reveal columns. Used only by the dedicated staff reveal action. */
 export const SERVICES_REVEAL_SELECT =
-  'id, username, password, ssh_public_key, manual_setup_notes, ssh_port, web_console_url, control_panel_url';
+  'id, username, password, console_username, console_password, ssh_public_key, manual_setup_notes, ssh_port, web_console_url, control_panel_url';
 
 export function stripServicesSecrets<T extends Record<string, unknown>>(row: T): T {
   const out: Record<string, unknown> = { ...row };
@@ -87,6 +87,8 @@ export function mapRevealedCredentials(row: Record<string, unknown>) {
     id: asText(row.id),
     username: asText(row.username),
     password: typeof row.password === 'string' ? row.password : '',
+    console_username: asText(row.console_username),
+    console_password: typeof row.console_password === 'string' ? row.console_password : '',
     ssh_public_key: asText(row.ssh_public_key),
     manual_setup_notes: asText(row.manual_setup_notes),
     ssh_port: row.ssh_port ?? 22,
@@ -98,9 +100,9 @@ export function mapRevealedCredentials(row: Record<string, unknown>) {
 export function staffServicesPayloadLeaksSecret(payload: unknown): boolean {
   const text = JSON.stringify(payload ?? {});
   return (
-    /"password"\s*:/i.test(text) ||
+    /"(console_)?password"\s*:/i.test(text) ||
     /"manual_setup_notes"\s*:/i.test(text) ||
-    /"username"\s*:/i.test(text) ||
+    /"(console_)?username"\s*:/i.test(text) ||
     /"ssh_public_key"\s*:/i.test(text)
   );
 }

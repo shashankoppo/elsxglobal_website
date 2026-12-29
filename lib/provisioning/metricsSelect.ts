@@ -29,7 +29,7 @@ export const METRICS_NODE_SELECT = 'id, name, hostname, provider_type, status';
 export function metricsPayloadLeaksSecret(payload: unknown): boolean {
   const text = JSON.stringify(payload ?? {});
   return (
-    /"password"\s*:/i.test(text) ||
+    /"(console_)?password"\s*:/i.test(text) ||
     /"api_key"\s*:/i.test(text) ||
     /"manual_setup_notes"\s*:/i.test(text) ||
     /"proxmox_token_secret"\s*:/i.test(text) ||
@@ -37,7 +37,7 @@ export function metricsPayloadLeaksSecret(payload: unknown): boolean {
   );
 }
 
-const SECRET_METRIC_KEYS = /^(password|api_key|manual_setup_notes|username|token|secret)$/i;
+const SECRET_METRIC_KEYS = /^(password|console_password|console_username|api_key|manual_setup_notes|username|token|secret)$/i;
 
 /** Drop any secret keys an adapter payload might have echoed. */
 export function stripMetricsSecrets<T extends Record<string, unknown>>(row: T): T {

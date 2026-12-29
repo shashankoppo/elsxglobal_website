@@ -5,7 +5,7 @@
  * credentials only to the owning session after staff or adapter delivery.
  */
 
-import { resolveAccessFields } from '@/lib/console/accessFields';
+import { resolveConsoleAccess, resolveServerAccess } from '@/lib/console/accessFields';
 import { resolveServiceConsole } from '@/lib/console/guacamole';
 import {
   asText,
@@ -32,7 +32,7 @@ export {
   CUSTOMER_SERVICE_LIST_SELECT,
 };
 
-const LIST_SECRET_KEYS = /^(password|username|manual_setup_notes|ssh_public_key)$/i;
+const LIST_SECRET_KEYS = /^(password|username|console_password|console_username|manual_setup_notes|ssh_public_key)$/i;
 
 export type CustomerConsolePayload = {
   url: string | null;
@@ -42,6 +42,8 @@ export type CustomerConsolePayload = {
   serviceName: string;
   login: string | null;
   password: string | null;
+  consoleLogin: string | null;
+  consolePassword: string | null;
   sshUser: string;
   sshPort: number;
   staticIp: string | null;
@@ -80,12 +82,9 @@ export function assembleCustomerServiceConsole(
       };
 
   const access = showSecrets
-    ? resolveAccessFields({
-        notes: service.manual_setup_notes,
-        password: service.password,
-        login: service.username,
-      })
+    ? resolveServerAccess(service)
     : { login: '', password: '', remainder: '' };
+  const consoleAccess = showSecrets ? resolveConsoleAccess(service) : { login: '', password: '' };
 
   const sshPort = Number(service.ssh_port || 22) || 22;
   const pending = !showSecrets;
@@ -110,6 +109,8 @@ export function assembleCustomerServiceConsole(
     serviceName: asText(service.plan_name) || 'Service console',
     login: showSecrets ? access.login || asText(service.username) || null : null,
     password: showSecrets ? access.password || null : null,
+    consoleLogin: consoleAccess.login || null,
+    consolePassword: consoleAccess.password || null,
     sshUser: showSecrets ? asText(service.username) || 'root' : 'root',
     sshPort,
     staticIp: asText(service.ip_address) || null,
@@ -157,9 +158,9 @@ export function customerMayReceiveCredentials(
 export function customerServicesPayloadLeaksSecret(payload: unknown): boolean {
   const text = JSON.stringify(payload ?? {});
   return (
-    /"password"\s*:/i.test(text) ||
+    /"(console_)?password"\s*:/i.test(text) ||
     /"manual_setup_notes"\s*:/i.test(text) ||
-    /"username"\s*:/i.test(text) ||
+    /"(console_)?username"\s*:/i.test(text) ||
     /"ssh_public_key"\s*:/i.test(text)
   );
 }

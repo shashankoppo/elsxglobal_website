@@ -55,6 +55,8 @@ type ServiceDetail = {
     label: string;
     login: string | null;
     password: string | null;
+    consoleLogin?: string | null;
+    consolePassword?: string | null;
     notes: string | null;
     deliveredByStaff: boolean;
   };
@@ -138,6 +140,7 @@ export default function ServiceDetailPage() {
   const [metricsError, setMetricsError] = useState('');
   const [copied, setCopied] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConsolePassword, setShowConsolePassword] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
   const [mailboxLocal, setMailboxLocal] = useState('');
@@ -466,13 +469,13 @@ export default function ServiceDetailPage() {
         <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
           <Info label="Delivery state" value={detail.credentials.state.replace(/_/g, ' ')} />
           <CopyField
-            label="Server login"
+            label="Server login (SSH/RDP)"
             value={detail.credentials.login || 'Not saved'}
             copied={copied === 'login'}
             onCopy={detail.credentials.login ? () => copy(detail.credentials.login || '', 'login') : undefined}
           />
           <div className="rounded-xl border border-hairline bg-ink p-3">
-            <p className="text-[10px] uppercase tracking-wider text-text-muted-v4 font-semibold">Server password</p>
+            <p className="text-[10px] uppercase tracking-wider text-text-muted-v4 font-semibold">Server password (SSH/RDP)</p>
             <div className="mt-1 flex items-center gap-2">
               <p className="font-mono text-sm break-all">
                 {detail.credentials.password ? (showPassword ? detail.credentials.password : '••••••••') : 'Not saved'}
@@ -502,6 +505,38 @@ export default function ServiceDetailPage() {
             <Info label="SSH command" value="Available after a static IPv4 is saved" />
           )}
         </dl>
+        {detail.credentials.consoleLogin || detail.credentials.consolePassword ? (
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold text-text-primary-v4">Web console login</h3>
+            <p className="text-xs text-text-secondary-v4">Use these to sign in to the browser console. They are separate from the server login.</p>
+            <dl className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+              <CopyField
+                label="Console username"
+                value={detail.credentials.consoleLogin || 'Not saved'}
+                copied={copied === 'console-login'}
+                onCopy={detail.credentials.consoleLogin ? () => copy(detail.credentials.consoleLogin || '', 'console-login') : undefined}
+              />
+              <div className="rounded-xl border border-hairline bg-ink p-3">
+                <p className="text-[10px] uppercase tracking-wider text-text-muted-v4 font-semibold">Console password</p>
+                <div className="mt-1 flex items-center gap-2">
+                  <p className="font-mono text-sm break-all">
+                    {detail.credentials.consolePassword ? (showConsolePassword ? detail.credentials.consolePassword : '••••••••') : 'Not saved'}
+                  </p>
+                  {detail.credentials.consolePassword ? (
+                    <>
+                      <button type="button" onClick={() => setShowConsolePassword((v) => !v)} className="text-text-muted-v4" aria-label="Show console password">
+                        {showConsolePassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                      <button type="button" onClick={() => copy(detail.credentials.consolePassword || '', 'console-pass')} className="text-signal" aria-label="Copy console password">
+                        {copied === 'console-pass' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            </dl>
+          </div>
+        ) : null}
         {detail.credentials.notes ? (
           <p className="text-xs text-text-secondary-v4 whitespace-pre-wrap">{detail.credentials.notes}</p>
         ) : null}

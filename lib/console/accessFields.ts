@@ -37,5 +37,41 @@ export function resolveAccessFields(input: {
   return { login, password, remainder: parsed.remainder }
 }
 
+/** Web console (Guacamole) login. Never falls back to the server SSH login. */
+export function resolveConsoleAccess(row: Record<string, unknown>): { login: string; password: string } {
+  return {
+    login: typeof row.console_username === 'string' ? row.console_username.trim() : '',
+    password: typeof row.console_password === 'string' ? row.console_password : '',
+  }
+}
+
+/** Server SSH/RDP login. With a separate console login, the stored server columns win over notes. */
+export function resolveServerAccess(row: Record<string, unknown>): AccessFields {
+  const access = resolveAccessFields({
+    notes: row.manual_setup_notes,
+    password: row.password,
+    login: row.username,
+  })
+  const consoleAccess = resolveConsoleAccess(row)
+  if (!consoleAccess.login && !consoleAccess.password) return access
+  const login = typeof row.username === 'string' ? row.username.trim() : ''
+  const password = typeof row.password === 'string' ? row.password.trim() : ''
+  return { ...access, login: login || access.login, password: password || access.password }
+}
+
+/** Normalize staff-entered console credentials for a hosting_services write. */
+export function consoleCredentialUpdates(payload: Record<string, unknown>): Record<string, string | null> {
+  const out: Record<string, string | null> = {}
+  if (payload.console_username !== undefined) {
+    const value = typeof payload.console_username === 'string' ? payload.console_username.trim() : ''
+    out.console_username = value.slice(0, 256) || null
+  }
+  if (payload.console_password !== undefined) {
+    const value = typeof payload.console_password === 'string' ? payload.console_password : ''
+    out.console_password = value.trim() ? value.slice(0, 512) : null
+  }
+  return out
+}
+
 export const STATIC_IP_ABSENT = 'Not included'
 export const STATIC_IP_HINT = 'A static IPv4 is an optional add-on. This server is reached through Guacamole.'

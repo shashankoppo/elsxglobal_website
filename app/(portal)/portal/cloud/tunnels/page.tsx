@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Copy, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { TunnelDetail } from '@/components/console/TunnelDetail';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
@@ -38,6 +39,7 @@ type Backend = {
   configured: boolean;
     reachable: boolean;
     dnsPublished?: boolean;
+    relay?: boolean;
     title: string;
     detail: string;
   };
@@ -129,6 +131,7 @@ export default function TunnelsManagementPage() {
         configured: Boolean(data.backend?.configured),
         reachable: Boolean(data.backend?.reachable),
         dnsPublished: Boolean(data.backend?.dnsPublished),
+        relay: Boolean(data.backend?.relay),
         title: data.backend?.title || 'VaultTunnel',
         detail: data.backend?.detail || '',
       });
@@ -165,6 +168,7 @@ export default function TunnelsManagementPage() {
           configured: Boolean(data.backend.configured),
           reachable: Boolean(data.backend.reachable),
           dnsPublished: Boolean(data.backend.dnsPublished),
+          relay: Boolean(data.backend.relay),
           title: data.backend.title || 'VaultTunnel',
           detail: data.backend.detail || '',
         });
@@ -343,9 +347,9 @@ export default function TunnelsManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="VaultTunnel"
-        description="Create tunnel inventory and a one-time connector token for this account. A hostname carries traffic only after frpc registers with the platform ingress."
+        description="Reach private services without opening inbound ports. Run a connector beside the service and control who can connect."
         breadcrumbs={[
-          { href: '/portal/cloud', label: 'Cloud' },
+          { href: '/portal', label: 'Portal' },
           { label: 'VaultTunnel' },
         ]}
         actions={
@@ -369,13 +373,13 @@ export default function TunnelsManagementPage() {
       <ConsoleStatStrip
         items={[
           { label: 'Tunnels', value: tunnels.length },
-          { label: 'Connector registered', value: onlineCount, tone: onlineCount > 0 ? 'good' : undefined },
+          { label: 'Online', value: onlineCount, tone: onlineCount > 0 ? 'good' : undefined },
           {
-            label: 'Ingress',
+            label: backend.relay ? 'Relay' : 'Ingress',
             value: backend.configured ? (backend.reachable ? 'Reachable' : 'Unreachable') : 'Not configured',
             tone: backend.reachable ? 'good' : 'warn',
           },
-          { label: 'Public DNS', value: backend.dnsPublished ? 'Resolves' : 'Not published', tone: backend.dnsPublished ? 'good' : 'warn' },
+          ...(backend.relay ? [] : [{ label: 'Public DNS', value: backend.dnsPublished ? 'Resolves' : 'Not published', tone: backend.dnsPublished ? ('good' as const) : ('warn' as const) }]),
           { label: 'Token storage', value: 'Hashed' },
         ]}
       />
@@ -398,7 +402,7 @@ export default function TunnelsManagementPage() {
             <ConsoleBtn onClick={() => void copyText('token', revealed.token)}>
               <Copy className="h-3.5 w-3.5" /> {copied === 'token' ? 'Copied' : 'Copy token'}
             </ConsoleBtn>
-            {revealed.frpcConfig ? (
+            {revealed.frpcConfig && !backend.relay ? (
               <ConsoleBtn onClick={() => void copyText('revealed-config', revealed.frpcConfig)}>
                 <Copy className="h-3.5 w-3.5" /> {copied === 'revealed-config' ? 'Copied' : 'Copy frpc.toml'}
               </ConsoleBtn>
@@ -440,7 +444,7 @@ export default function TunnelsManagementPage() {
                     <span className="text-xs font-semibold text-text-primary-v4">{tunnel.name}</span>
                     <span className={`text-[10px] font-mono ${statusTone(tunnel.status)}`}>{tunnel.statusLabel}</span>
                   </div>
-                  <p className="text-[11px] text-text-muted-v4 mt-1 truncate">{tunnel.hostname}</p>
+                  <p className="text-[11px] text-text-muted-v4 mt-1 truncate">{backend.relay ? tunnel.target : tunnel.hostname}</p>
                 </button>
               ))}
             </div>
@@ -449,7 +453,7 @@ export default function TunnelsManagementPage() {
 
         <div className="lg:col-span-8 space-y-4">
           {!selected && !loading ? (
-            <ConsoleEmpty title="Select a tunnel" hint="Detail shows the planned hostname, local target, hashed token prefix, and connector steps." />
+            <ConsoleEmpty title="Select a tunnel" hint="See routes, access, connector setup, and activity for a tunnel." />
           ) : null}
 
           {selected ? (
@@ -469,40 +473,16 @@ export default function TunnelsManagementPage() {
                 </div>
               </div>
 
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <dt className="text-text-muted-v4">Planned hostname</dt>
-                  <dd className="font-mono text-text-primary-v4 mt-1 break-all">{selected.hostname || '—'}</dd>
-                </div>
-                <div>
-                  <dt className="text-text-muted-v4">Public URL</dt>
-                  <dd className="font-mono text-text-primary-v4 mt-1 break-all">{selected.publicUrl || '—'}</dd>
-                </div>
-                <div>
-                  <dt className="text-text-muted-v4">Local target</dt>
-                  <dd className="font-mono text-text-primary-v4 mt-1 break-all">{selected.target || 'Not recorded'}</dd>
-                </div>
-                <div>
-                  <dt className="text-text-muted-v4">Protocol</dt>
-                  <dd className="font-mono text-text-primary-v4 mt-1">{selected.protocol}</dd>
-                </div>
-                <div>
-                  <dt className="text-text-muted-v4">Token</dt>
-                  <dd className="font-mono text-text-primary-v4 mt-1">{selected.tokenMasked}</dd>
-                </div>
-                <div>
-                  <dt className="text-text-muted-v4">Created</dt>
-                  <dd className="font-mono text-text-primary-v4 mt-1">{selected.createdAt ? selected.createdAt.split('T')[0] : '—'}</dd>
-                </div>
-              </dl>
+              <TunnelDetail
+                id={selected.id}
+                name={selected.name}
+                target={selected.target}
+                protocol={selected.protocol}
+                token={revealed?.tunnelName === selected.name ? revealed.token : undefined}
+                onChanged={() => void loadDetail(selected.id)}
+              />
 
-              <p className="text-[11px] text-text-secondary-v4 leading-relaxed">
-                The hostname is the planned name for this inventory record. It is live only when DNS for{' '}
-                <span className="font-mono">*.{connector?.baseDomain || 'tunnel.elsxglobal.com'}</span> is delegated and
-                your connector is registered. This desk does not claim Cloudflare Tunnel parity or connected PoPs.
-              </p>
-
-              {frpcConfig ? (
+              {frpcConfig && !backend.relay ? (
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <p className="text-xs font-semibold text-text-primary-v4">frpc.toml template</p>
@@ -518,19 +498,15 @@ export default function TunnelsManagementPage() {
             </div>
           ) : null}
 
+          {!backend.relay ? (
           <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-2">
-            <p className="text-xs font-semibold text-text-primary-v4">Connector install</p>
+            <p className="text-xs font-semibold text-text-primary-v4">frpc connector</p>
             <p className="text-[11px] text-text-secondary-v4 leading-relaxed">
-              Use the open-source frpc client. There is no first-party <span className="font-mono">vaulthost tunnel</span> CLI
-              and no cloudflared drop-in on this desk. Download:{' '}
+              Download:{' '}
               <a className="underline" href={FRP_RELEASES_URL} target="_blank" rel="noreferrer">
                 {FRP_RELEASES_URL}
               </a>
-              . Help: {CONTACT.email.support}. Portal:{' '}
-              <Link className="underline" href="/portal/cloud/tunnels">
-                {CONTACT.website.main}/portal/cloud/tunnels
-              </Link>
-              .
+              . Help: {CONTACT.email.support}.
             </p>
             <ol className="list-decimal pl-4 space-y-1 text-[11px] text-text-secondary-v4">
               {(connector?.steps || []).map((step) => (
@@ -543,15 +519,15 @@ export default function TunnelsManagementPage() {
               </p>
             ) : null}
           </div>
+          ) : null}
         </div>
       </div>
-
       {showCreate ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4">
             <h3 className="text-sm font-semibold text-text-primary-v4">Create tunnel</h3>
             <p className="text-[11px] text-text-secondary-v4">
-              Saves inventory for this account and shows the connector token once. Status stays waiting until frpc registers.
+              The connector token is shown once. The tunnel comes online when the connector starts.
             </p>
             {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
             {error ? (

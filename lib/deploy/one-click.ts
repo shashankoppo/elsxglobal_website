@@ -1,9 +1,10 @@
 /**
  * One-click app catalog.
- * Guest stacks run over SSH on a delivered server.
- * Helper-script apps create a container on the Proxmox host when selected.
+ * Guest apps install over SSH on a delivered server.
+ * Helper-script ids stay resolvable for orders placed before the guest catalog.
  */
 
+import { APP_CATALOG, catalogApp, type AppCategory } from '@/lib/deploy/app-catalog';
 import { helperApp, listHelperApps } from '@/lib/deploy/proxmox-helper';
 
 export interface OneClickApp {
@@ -14,36 +15,30 @@ export interface OneClickApp {
   kind: 'guest' | 'helper';
 }
 
-export const GUEST_ONE_CLICK_APPS: OneClickApp[] = [
-  {
-    id: 'wordpress',
-    name: 'WordPress',
-    summary: 'Nginx, PHP, and MariaDB with a WordPress download in /var/www/html.',
-    command: 'apt-get update && apt-get install -y nginx mariadb-server php-fpm php-mysql unzip curl && curl -fsSL https://wordpress.org/latest.tar.gz | tar -xz -C /var/www && mv /var/www/wordpress /var/www/html',
-    kind: 'guest',
-  },
-  {
-    id: 'next',
-    name: 'Node + Nginx',
-    summary: 'Node.js 20, PM2, and Nginx. You still deploy your own repository.',
-    command: 'curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && apt-get install -y nodejs nginx && npm i -g pm2',
-    kind: 'guest',
-  },
-  {
-    id: 'docker',
-    name: 'Docker Compose',
-    summary: 'Docker Engine and the Compose plugin, so a compose file can be started on the server.',
-    command: 'curl -fsSL https://get.docker.com | sh && apt-get install -y docker-compose-plugin',
-    kind: 'guest',
-  },
-  {
-    id: 'lemp',
-    name: 'LEMP',
-    summary: 'Nginx, MariaDB, and PHP-FPM. No application files are copied.',
-    command: 'apt-get update && apt-get install -y nginx mariadb-server php-fpm php-mysql',
-    kind: 'guest',
-  },
-];
+export type PublicOneClickApp = {
+  id: string;
+  name: string;
+  summary: string;
+  kind: 'guest';
+  category: AppCategory;
+  image: string;
+  hostPort: number;
+  minRamMb: number;
+  privateByDefault: boolean;
+  native: boolean;
+  popular: boolean;
+  login: string;
+  docs: string;
+  database: string | null;
+};
+
+export const GUEST_ONE_CLICK_APPS: OneClickApp[] = APP_CATALOG.map((app) => ({
+  id: app.id,
+  name: app.name,
+  summary: app.summary,
+  command: app.native ? `install ${app.native} on the host` : `docker compose up -d ${app.image}`,
+  kind: 'guest',
+}));
 
 export const ONE_CLICK_APPS: OneClickApp[] = [
   ...GUEST_ONE_CLICK_APPS,
@@ -71,6 +66,29 @@ export function oneClickApp(id: string): OneClickApp | undefined {
   };
 }
 
-export function publicOneClickApps(): Array<Pick<OneClickApp, 'id' | 'name' | 'summary' | 'kind'>> {
-  return ONE_CLICK_APPS.map(({ id, name, summary, kind }) => ({ id, name, summary, kind }));
+/** Only explicit helper ids may create a hypervisor container. */
+export function checkoutHelperSlug(id: string | null | undefined): string {
+  const raw = String(id || '').trim();
+  if (!raw || catalogApp(raw)) return '';
+  const slug = raw.startsWith('helper:') ? raw.slice('helper:'.length) : raw;
+  return helperApp(slug) ? slug : '';
+}
+
+export function publicOneClickApps(): PublicOneClickApp[] {
+  return APP_CATALOG.map((app) => ({
+    id: app.id,
+    name: app.name,
+    summary: app.summary,
+    kind: 'guest',
+    category: app.category,
+    image: app.image,
+    hostPort: app.hostPort,
+    minRamMb: app.minRamMb,
+    privateByDefault: Boolean(app.privateByDefault),
+    native: Boolean(app.native),
+    popular: Boolean(app.popular),
+    login: app.login || '',
+    docs: app.docs,
+    database: app.database || null,
+  }));
 }

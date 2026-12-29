@@ -228,9 +228,9 @@ export class ProvisioningEngine {
 
     const sshKey = orderNotes.ssh_public_key || service.ssh_public_key || undefined;
     const osTemplate = orderNotes.os_selection || order.os_selection || service.os_template || 'ubuntu-22.04';
-    const { helperSlugFromAppId, isHelperApp } = await import('@/lib/deploy/proxmox-helper');
-    const helperSlug = helperSlugFromAppId(String(orderNotes.one_click_app || service.specs_json?.one_click_app || ''));
-    if (isHelperApp(helperSlug)) {
+    const { checkoutHelperSlug } = await import('@/lib/deploy/one-click');
+    const helperSlug = checkoutHelperSlug(String(orderNotes.one_click_app || service.specs_json?.one_click_app || ''));
+    if (helperSlug) {
       const { runHelperContainer } = await import('@/lib/deploy/run-helper');
       const helper = await runHelperContainer({
         slug: helperSlug,
@@ -330,6 +330,9 @@ export class ProvisioningEngine {
           disk_gb: specs.diskGb,
           static_ip: staticIp,
           connectivity_ip: staticIp ? null : (result.data?.ip || null),
+          ...(orderNotes.one_click_app || service.specs_json?.one_click_app
+            ? { one_click_app: String(orderNotes.one_click_app || service.specs_json?.one_click_app) }
+            : {}),
         },
         access_endpoints: accessEndpoints,
         updated_at: new Date().toISOString(),

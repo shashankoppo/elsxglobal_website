@@ -64,12 +64,9 @@ export default function ProfilePage() {
         const meta = currentUser.user_metadata || {};
         let profile = null;
         try {
-          const { data: profileData } = await supabase
-            .from('user_profiles')
-            .select('*')
-            .eq('user_id', currentUser.id)
-            .maybeSingle();
-          profile = profileData;
+          const res = await fetch('/api/portal/profile');
+          const json = await res.json().catch(() => ({}));
+          profile = res.ok ? json.data?.profile || null : null;
         } catch (err) {
           console.warn('user_profiles query:', err);
         }
@@ -221,23 +218,22 @@ export default function ProfilePage() {
   const handleSaveProfile = async () => {
     setSavingProfile(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.updateUser({
-        data: { display_name: displayName, phone, country, company }
+      const res = await fetch('/api/portal/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ display_name: displayName, phone, country, company }),
       });
-      if (error) throw error;
-      if (user?.id) {
-        const profileWrite = await supabase.from('user_profiles').upsert({
-          user_id: user.id,
-          display_name: displayName,
-          phone,
-          country,
-          company,
-          updated_at: new Date().toISOString()
-        });
-        if (profileWrite.error) {
-          throw new Error('Account metadata saved, but the profile row could not be written.');
-        }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const message = typeof json.error === 'string' ? json.error : json.error?.message;
+        throw new Error(message || 'Failed to update profile.');
+      }
+      const saved = json.data?.profile;
+      if (saved) {
+        setDisplayName(saved.display_name || '');
+        setPhone(saved.phone || '');
+        setCountry(saved.country || '');
+        setCompany(saved.company || '');
       }
       setToast({ type: 'success', message: 'Profile updated successfully.' });
     } catch (e: any) {

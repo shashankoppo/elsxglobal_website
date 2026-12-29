@@ -36,6 +36,12 @@ import {
   type TunnelStatus,
 } from '@/lib/tunnel/inventory';
 import { generateTunnelToken, hashTunnelToken } from '@/lib/tunnel/tokens';
+import { dropRelay, originOnline } from '@/lib/tunnel/relay';
+
+function resetRelay(id: string) {
+  (globalThis as unknown as { __vhTunnelCache?: Map<string, unknown> }).__vhTunnelCache?.delete(id);
+  dropRelay(id);
+}
 
 export interface Tunnel {
   id: string;
@@ -100,6 +106,7 @@ function persistMessage(code?: string) {
 }
 
 async function publicDnsPublished(hostname: string): Promise<boolean> {
+  if (!String(process.env.FRP_SERVER_URL || '').trim()) return false;
   try {
     await dns.lookup(hostname);
     return true;
@@ -112,6 +119,17 @@ function withDnsHonesty(
   backend: ReturnType<typeof backendCopy>,
   dnsPublished: boolean,
 ) {
+  if (!backend.configured) {
+    return {
+      configured: true,
+      reachable: true,
+      relay: true,
+      dnsPublished,
+      title: 'Private tunnel relay is running',
+      detail:
+        'Run the connector next to your service and the client on the machine that needs access. Both connect outbound over HTTPS, so no inbound port is opened.',
+    };
+  }
   if (dnsPublished) return { ...backend, dnsPublished: true };
   return {
     ...backend,
@@ -159,20 +177,33 @@ async function probeIngress(): Promise<IngressProbe> {
 function mapTunnel(row: TunnelRow, probe: IngressProbe): Tunnel {
   const protocol = sanitizeProtocol(row.protocol) || 'http';
   const subdomain = String(row.subdomain || row.name);
-  const status = observedStatus({
-    stored: row.status,
-    name: row.name,
-    subdomain,
-    ingressConfigured: probe.configured,
-    ingressReachable: probe.reachable,
-    onlineNames: probe.onlineNames,
-  });
+  const relayed = originOnline(row.id);
+  const status: TunnelStatus = relayed
+    ? 'online'
+    : probe.configured
+      ? observedStatus({
+          stored: row.status,
+          name: row.name,
+          subdomain,
+          ingressConfigured: probe.configured,
+          ingressReachable: probe.reachable,
+          onlineNames: probe.onlineNames,
+        })
+      : row.connected_at
+        ? 'offline'
+        : 'provisioning';
   const parsed = sanitizeTarget(row.target || (row.local_port ? `http://127.0.0.1:${row.local_port}` : ''));
   return {
     id: row.id,
     name: row.name,
     status,
-    statusLabel: statusLabel(status, probe.configured, probe.reachable),
+    statusLabel: relayed
+      ? 'Online'
+      : probe.configured
+        ? statusLabel(status, probe.configured, probe.reachable)
+        : status === 'offline'
+          ? 'Offline'
+          : 'Waiting for connector',
     protocol,
     subdomain,
     hostname:
@@ -218,7 +249,7 @@ async function persistObservedStatus(
       ingressReachable: probe.reachable,
       onlineNames: probe.onlineNames,
     });
-    if (next === row.status) continue;
+    if (next === row.status || originOnline(row.id)) continue;
     const patch: Record<string, string | null> = { status: next };
     if (next === 'online') patch.connected_at = new Date().toISOString();
     await supabase.from('cloud_tunnels').update(patch).eq('id', row.id).eq('user_id', String(row.user_id || userId));
@@ -364,7 +395,18 @@ export async function POST(req: NextRequest) {
 
     const { blockIfUnpaidCreate } = await import('@/lib/billing/entitlement');
     const blocked = await blockIfUnpaidCreate(user, action, { category: 'tunnels' });
-    if (blocked) return blocked;
+    if (blocked) {
+      const { zeroTrustEntitled } = await import('@/lib/zerotrust/entitlement');
+      const owners = await listCloudDeskOwnerIds(supabase, user.id).catch(() => [user.id]);
+      let bundled = false;
+      for (const owner of owners) {
+        if (await zeroTrustEntitled(user, owner).catch(() => false)) {
+          bundled = true;
+          break;
+        }
+      }
+      if (!bundled) return blocked;
+    }
 
     const options = (body.options || {}) as GatewayOptions;
     const probe = await probeIngress();
@@ -377,7 +419,10 @@ export async function POST(req: NextRequest) {
       }
       const protocol = sanitizeProtocol(body.protocol ?? 'http');
       if (!protocol) return err('BAD_REQUEST', 'Protocol must be http, https, tcp, or udp.', { status: 400 });
-      const subdomain = sanitizeSubdomain(body.subdomain, name);
+      const subdomain =
+        !probe.configured && !body.subdomain
+          ? `${name.slice(0, 50).replace(/-+$/, '')}-${generateTunnelToken().slice(0, 8)}`
+          : sanitizeSubdomain(body.subdomain, name);
       if (!subdomain) {
         return err('BAD_REQUEST', 'Subdomain must be 2–63 characters of letters, numbers, or hyphen.', { status: 400 });
       }
@@ -391,6 +436,11 @@ export async function POST(req: NextRequest) {
       const created = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
       if (created.error) return err('FORBIDDEN', created.error, { status: 403 });
       const ownerId = created.ownerId;
+      const { count } = await supabase
+        .from('cloud_tunnels')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', ownerId);
+      if ((count || 0) >= 25) return err('CONFLICT', 'This account has reached the limit of 25 tunnels.', { status: 409 });
 
       const { data: existingName } = await supabase
         .from('cloud_tunnels')
@@ -497,6 +547,7 @@ export async function POST(req: NextRequest) {
         .select(TUNNEL_SELECT)
         .single();
       if (updateError || !updated) return err('PERSIST_FAILED', 'The tunnel token was not rotated.', { status: 503 });
+      resetRelay(owned.id);
 
       const tunnel = mapTunnel(updated as TunnelRow, probe);
       const parsed = sanitizeTarget(tunnel.target || (tunnel.localPort ? `http://127.0.0.1:${tunnel.localPort}` : ''));
@@ -568,6 +619,7 @@ async function revokeTunnel(
 
   const { error: deleteError } = await supabase.from('cloud_tunnels').delete().eq('id', owned.id).eq('user_id', tunnelOwnerId);
   if (deleteError) return err('PERSIST_FAILED', 'The tunnel was not revoked.', { status: 503 });
+  resetRelay(owned.id);
   return ok({ status: 'executed', message: 'Tunnel revoked.', gateway: gate.result });
 }
 

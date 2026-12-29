@@ -39,6 +39,8 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   '/portal/cloud/pages': Globe,
   '/portal/service': Server,
   '/portal/deploy': Server,
+  '/portal/zero-trust': Shield,
+  '/portal/app-access': KeyRound,
   '/portal/billing': CreditCard,
   '/portal/retainers': Handshake,
   '/portal/credit-notes': Receipt,

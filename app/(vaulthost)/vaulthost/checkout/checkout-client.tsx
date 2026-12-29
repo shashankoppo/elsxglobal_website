@@ -24,7 +24,7 @@ import {
   type MonthlyTermMonths,
 } from '@/lib/billing/pricingMath';
 import { presentCheckoutTax } from '@/lib/billing/checkoutTaxPresentation';
-import { publicOneClickApps } from '@/lib/deploy/one-click';
+import { APP_CATALOG } from '@/lib/deploy/app-catalog';
 import { CA_PROVINCE_OPTIONS, US_STATE_OPTIONS } from '@/lib/billing/countryTaxRegistry';
 import { convertInrToChargeCurrency } from '@/lib/billing/fxConvert';
 import { ISO_BILLING_COUNTRIES } from '@/lib/billing/isoBillingCountries';
@@ -64,7 +64,7 @@ export function CheckoutClient() {
   const [os, setOs] = useState('ubuntu-22.04');
   const [oneClickApp, setOneClickApp] = useState('');
   const [appQuery, setAppQuery] = useState('');
-  const catalogApps = publicOneClickApps();
+  const catalogApps = APP_CATALOG;
   const [panel, setPanel] = useState('none');
   const [location, setLocation] = useState('pune');
   const [billingCountry, setBillingCountry] = useState('IN');
@@ -886,7 +886,7 @@ export function CheckoutClient() {
                       type="text"
                       value={appQuery}
                       onChange={(e) => setAppQuery(e.target.value)}
-                      placeholder="Search helper-script apps"
+                      placeholder="Search apps"
                       className="w-full px-4 py-2.5 rounded-xl bg-background border border-border text-sm mb-2"
                     />
                     <select
@@ -896,14 +896,13 @@ export function CheckoutClient() {
                     >
                       <option value="">No app — plain server</option>
                       {catalogApps
-                        .filter((app) => `${app.name} ${app.id}`.toLowerCase().includes(appQuery.trim().toLowerCase()))
-                        .slice(0, 80)
+                        .filter((app) => app.id === oneClickApp || `${app.name} ${app.id} ${app.category}`.toLowerCase().includes(appQuery.trim().toLowerCase()))
                         .map((app) => (
-                          <option key={app.id} value={app.id}>{app.name}</option>
+                          <option key={app.id} value={app.id}>{app.name} · {app.category}</option>
                         ))}
                     </select>
                     <p className="text-xs text-muted-foreground mt-2">
-                      {catalogApps.length} apps. A selected helper app creates that container after payment when host provisioning is available.
+                      {catalogApps.length} apps. Once the server is delivered, One-click apps in the portal has this app ready to install.
                     </p>
                   </div>
 

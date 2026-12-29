@@ -6,11 +6,21 @@ export function execOverSsh(options: {
   username: string;
   password: string;
   command: string;
+  timeoutMs?: number;
 }): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     const conn = new Client();
     let stdout = '';
     let stderr = '';
+    const timer = options.timeoutMs
+      ? setTimeout(() => {
+          conn.end();
+          reject(new Error('The server took too long to respond.'));
+        }, options.timeoutMs)
+      : null;
+    conn.on('close', () => {
+      if (timer) clearTimeout(timer);
+    });
     conn
       .on('ready', () => {
         conn.exec(options.command, (err, stream) => {
@@ -26,6 +36,7 @@ export function execOverSsh(options: {
             stderr += chunk.toString();
           });
           stream.on('close', (code: number) => {
+            if (timer) clearTimeout(timer);
             conn.end();
             resolve({
               code: typeof code === 'number' ? code : 1,

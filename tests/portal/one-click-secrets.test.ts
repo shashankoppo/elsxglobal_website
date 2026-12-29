@@ -230,14 +230,14 @@ describe('POST /api/portal/one-click', () => {
     getUser.mockResolvedValue({ data: { user: ownerUser }, error: null });
     execOverSsh.mockResolvedValue({
       code: 0,
-      stdout: `done ${FULL_PASSWORD}`,
+      stdout: `VH_JOB_STARTED ${FULL_PASSWORD}`,
       stderr: '',
     });
     const { POST } = await import('@/app/api/portal/one-click/route');
     const res = await POST(installRequest({ serviceId: SERVICE_ID, appId: 'wordpress' }));
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.state).toBe('installed');
+    expect(body.state).toBe('installing');
     expectNoPassword(body);
     expect(execOverSsh).toHaveBeenCalledTimes(1);
     expect(execOverSsh.mock.calls[0][0]).toMatchObject({

@@ -33,7 +33,7 @@ export const CUSTOMER_SERVICE_CONSOLE_SELECT =
 
 /** One-click GET list. Credential columns stay out of the picker payload. */
 export const CUSTOMER_ONE_CLICK_LIST_SELECT =
-  'id, user_id, plan_name, status, setup_status, ip_address, hostname';
+  'id, user_id, plan_id, plan_name, status, setup_status, ip_address, hostname, os_template, specs_json';
 
 /**
  * One-click POST owner row. Password and notes are selected only so the
@@ -41,7 +41,7 @@ export const CUSTOMER_ONE_CLICK_LIST_SELECT =
  * JSON responses must never serialize those fields.
  */
 export const CUSTOMER_ONE_CLICK_INSTALL_SELECT =
-  `${CUSTOMER_ONE_CLICK_LIST_SELECT}, domain, specs_json, ssh_port, username, password, manual_setup_notes`;
+  `${CUSTOMER_ONE_CLICK_LIST_SELECT}, org_id, domain, ssh_port, username, password, console_username, console_password, manual_setup_notes`;
 
 /**
  * Server-action owner row. Credential columns are loaded only so the route

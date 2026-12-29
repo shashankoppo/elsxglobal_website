@@ -658,8 +658,8 @@ export async function fulfillOrder(
     }
 
     // 6. Trigger automated provisioning only when infra is available
-    const { isHelperApp } = await import('@/lib/deploy/proxmox-helper');
-    const helperSelected = isHelperApp(String(config.one_click_app || ''));
+    const { checkoutHelperSlug } = await import('@/lib/deploy/one-click');
+    const helperSelected = Boolean(checkoutHelperSlug(String(config.one_click_app || '')));
     const { getPlan } = await import('@/lib/platform/plan-registry');
     const domainOrder = getPlan(String(order.plan_id || ''))?.category === 'domains' || String(order.plan_tier || '') === 'domain';
     let domainRegistered = false;

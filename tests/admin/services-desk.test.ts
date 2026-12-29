@@ -145,7 +145,7 @@ describe('admin services credential desk', () => {
     expect(desk).toMatch(/list-services/);
     expect(desk).toMatch(/reveal-service-credentials/);
     expect(desk).toMatch(/deliver-credentials/);
-    expect(desk).toMatch(/Not bound/);
+    expect(desk).toMatch(/Not saved/);
     expect(desk).toMatch(/record only/);
     expect(desk).toMatch(/update-record-issued-at/);
     expect(desk).toMatch(/IssuedAtEditor/);

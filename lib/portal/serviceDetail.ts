@@ -6,7 +6,7 @@
 
 import { getPlan } from '@/lib/platform/plan-registry';
 import { resolveAccessFields } from '@/lib/console/accessFields';
-import { isBoundConsoleUrl } from '@/lib/console/guacamole';
+import { isLaunchableConsoleUrl } from '@/lib/console/guacamole';
 
 export type ServiceRow = Record<string, unknown>;
 
@@ -62,7 +62,7 @@ export function serviceConsoleBound(service: ServiceRow): boolean {
   const absolute = asText(
     service.web_console_url || endpoints.web_console || endpoints.guacamole || specs.guacamole_url
   );
-  if (isBoundConsoleUrl(absolute)) return true;
+  if (isLaunchableConsoleUrl(absolute)) return true;
   const connectionId = asText(specs.guacamole_connection_id || specs.guacamole_connection);
   return Boolean(connectionId);
 }

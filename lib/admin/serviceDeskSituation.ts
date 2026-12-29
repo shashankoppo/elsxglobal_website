@@ -3,7 +3,7 @@
  * Optional fields stay hidden until the record or the operator needs them.
  */
 
-import { isBoundConsoleUrl } from '@/lib/console/guacamole'
+import { isLaunchableConsoleUrl } from '@/lib/console/guacamole'
 import { asText, isDomainServiceRecord } from '@/lib/portal/serviceDetail'
 
 export type ServiceDeskKind = 'domain' | 'email' | 'compute'
@@ -48,7 +48,7 @@ export function serviceDeskSituation(service: Record<string, unknown>) {
     hasIpv4: Boolean(asText(service.ip_address)),
     hasIpv6: Boolean(asText(service.ipv6_address)),
     hasPanel: Boolean(asText(service.control_panel_url)),
-    hasConsole: isBoundConsoleUrl(service.web_console_url),
+    hasConsole: isLaunchableConsoleUrl(service.web_console_url),
     nextAction,
   }
 }

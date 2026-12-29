@@ -62,14 +62,21 @@ describe('guacamole launch urls', () => {
     ).toBe('https://lab.elsxglobal.com/guacamole/#/client/MQBj')
   })
 
-  it('does not treat the generic Guacamole homepage as a bound server console', () => {
+  it('does not invent a console URL when staff saved none', () => {
     expect(buildGuacamoleLaunchUrl({})).toBeNull()
     expect(isBoundConsoleUrl('https://lab.elsxglobal.com/guacamole')).toBe(false)
     expect(isBoundConsoleUrl('https://lab.elsxglobal.com/guacamole/#/client/MQBj')).toBe(true)
   })
 
-  it('does not launch a misspelled or bare gateway as this server console', () => {
-    expect(buildGuacamoleLaunchUrl({ absoluteUrl: 'https://lab.elsxglobal.com/guacamoloe' })).toBeNull()
-    expect(buildGuacamoleLaunchUrl({ absoluteUrl: 'https://lab.elsxglobal.com' })).toBeNull()
+  it('launches a staff-saved homepage or host URL for this service', () => {
+    expect(buildGuacamoleLaunchUrl({ absoluteUrl: 'https://lab.elsxglobal.com/guacamoloe' })).toBe(
+      'https://lab.elsxglobal.com/guacamole',
+    )
+    expect(buildGuacamoleLaunchUrl({ absoluteUrl: 'https://lab.elsxglobal.com' })).toBe(
+      'https://lab.elsxglobal.com/guacamole',
+    )
+    expect(buildGuacamoleLaunchUrl({ absoluteUrl: 'https://lab.elsxglobal.com/guacamole' })).toBe(
+      'https://lab.elsxglobal.com/guacamole',
+    )
   })
 })

@@ -15,7 +15,7 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { deskQueryFromLocation } from '@/lib/admin/ops-search';
 import { IssuedAtEditor } from '@/components/admin/IssuedAtEditor';
 import { RenewalTermControls } from '@/components/admin/RenewalTermControls';
-import { isBoundConsoleUrl } from '@/lib/console/guacamole';
+import { isLaunchableConsoleUrl } from '@/lib/console/guacamole';
 import { serviceCapabilities } from '@/lib/portal/serviceDetail';
 import { serviceDeskSituation } from '@/lib/admin/serviceDeskSituation';
 
@@ -524,7 +524,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                       Power: {serviceCapabilities(editingService).powerLive ? 'hypervisor' : 'record only'}
                     </span>
                     <span className="rounded border border-border px-2 py-0.5">
-                      Console: {serviceCapabilities(editingService).consoleBound || isBoundConsoleUrl(editingService.web_console_url) ? 'bound' : 'Not bound'}
+                      Console: {serviceCapabilities(editingService).consoleBound || isLaunchableConsoleUrl(editingService.web_console_url) ? 'saved' : 'Not saved'}
                     </span>
                   </>
                 )}

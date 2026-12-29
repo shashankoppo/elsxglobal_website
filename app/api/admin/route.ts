@@ -2773,9 +2773,12 @@ export async function POST(request: Request) {
         .select('id,user_id,order_id,plan_name,hostname,ip_address,username,ssh_port,web_console_url,control_panel_url,specs_json,access_endpoints')
         .eq('id', serviceId)
         .maybeSingle();
-      const { isBoundConsoleUrl } = await import('@/lib/console/guacamole');
+      const { normalizeSavedConsoleUrl } = await import('@/lib/console/guacamole');
+      const savedConsoleUrl = normalizeSavedConsoleUrl(
+        payload.web_console_url || payload.guacamole_url || existingService?.web_console_url,
+      );
       const guacUrl = buildGuacamoleLaunchUrl({
-        absoluteUrl: payload.web_console_url || payload.guacamole_url || existingService?.web_console_url,
+        absoluteUrl: savedConsoleUrl,
         connectionId: payload.guacamole_connection_id || payload.guacamole_connection,
       });
       const updates: Record<string, unknown> = {
@@ -2803,9 +2806,9 @@ export async function POST(request: Request) {
       ] as const) {
         if (payload[key] !== undefined) updates[key] = payload[key];
       }
-      if (updates.web_console_url && !isBoundConsoleUrl(updates.web_console_url)) {
-        updates.web_console_url = guacUrl;
-      } else if (guacUrl && !updates.web_console_url) {
+      if (payload.web_console_url !== undefined) {
+        updates.web_console_url = savedConsoleUrl || guacUrl;
+      } else if (guacUrl && !existingService?.web_console_url) {
         updates.web_console_url = guacUrl;
       }
       const priorSpecs =
@@ -6745,6 +6748,10 @@ export async function POST(request: Request) {
       if (updates.next_renewal_at && updates.renewal_date === undefined) {
         (updates as Record<string, unknown>).renewal_date = updates.next_renewal_at;
       }
+      if (updates.web_console_url !== undefined) {
+        const { normalizeSavedConsoleUrl } = await import('@/lib/console/guacamole');
+        updates.web_console_url = normalizeSavedConsoleUrl(updates.web_console_url);
+      }
       const { error } = await supabaseAdmin.from('hosting_services').update(updates).eq('id', serviceId);
       if (error) {
         if (isPostgrestUnavailable(error)) {
@@ -7557,12 +7564,13 @@ export async function POST(request: Request) {
 
       const generatedPassword = password || `Vh#${crypto.randomBytes(8).toString('hex')}!`;
       const { buildGuacamoleLaunchUrl } = await import('@/lib/console/guacamole');
-      const { isBoundConsoleUrl } = await import('@/lib/console/guacamole');
+      const { normalizeSavedConsoleUrl } = await import('@/lib/console/guacamole');
+      const savedConsoleUrl = normalizeSavedConsoleUrl(web_console_url || payload.guacamole_url);
       const guacUrl = buildGuacamoleLaunchUrl({
-        absoluteUrl: web_console_url || payload.guacamole_url,
+        absoluteUrl: savedConsoleUrl,
         connectionId: payload.guacamole_connection_id || payload.guacamole_connection,
       });
-      const consoleUrl = guacUrl || (isBoundConsoleUrl(web_console_url) ? web_console_url : null);
+      const consoleUrl = savedConsoleUrl || guacUrl;
       const endpoints = {
         ...(typeof access_endpoints === 'object' && access_endpoints ? access_endpoints : {}),
         ...(ip_address ? { ssh: `ssh ${username}@${ip_address} -p ${Number(ssh_port) || 22}` } : {}),

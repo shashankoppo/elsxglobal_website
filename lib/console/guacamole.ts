@@ -62,11 +62,30 @@ export function guacamoleEmbedEnabled(): boolean {
   return process.env.GUACAMOLE_EMBED_ENABLED === 'true'
 }
 
+/** Staff-saved http(s) console URL, including a Guacamole homepage pasted onto this service. */
+export function normalizeSavedConsoleUrl(value: unknown): string | null {
+  let raw = String(value || '').trim()
+  if (!raw) return null
+  if (!/^https?:\/\//i.test(raw) && /^[\w.-]+([:/?#].*)?$/i.test(raw)) raw = `https://${raw}`
+  if (!/^https?:\/\//i.test(raw)) return null
+  try {
+    const normalized = normalizeGuacamoleUrl(raw)
+    const url = new URL(normalized)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    return normalized
+  } catch {
+    return null
+  }
+}
+
+export function isLaunchableConsoleUrl(value: unknown): boolean {
+  return Boolean(normalizeSavedConsoleUrl(value))
+}
+
 /** True when the URL opens a specific console session, not the generic Guacamole homepage. */
 export function isBoundConsoleUrl(value: unknown): boolean {
-  const raw = String(value || '').trim()
-  if (!/^https?:\/\//i.test(raw)) return false
-  const normalized = normalizeGuacamoleUrl(raw)
+  const normalized = normalizeSavedConsoleUrl(value)
+  if (!normalized) return false
   try {
     const url = new URL(normalized)
     if ((url.hash || '').includes('/client/')) return true
@@ -87,11 +106,9 @@ export function buildGuacamoleLaunchUrl(input: {
   absoluteUrl?: string | null
   connectionId?: string | null
 }): string | null {
-  const absolute = String(input.absoluteUrl || '').trim()
+  const absolute = normalizeSavedConsoleUrl(input.absoluteUrl)
   const connectionId = String(input.connectionId || '').trim()
-  if (/^https?:\/\//i.test(absolute) && isBoundConsoleUrl(absolute)) {
-    return normalizeGuacamoleUrl(absolute)
-  }
+  if (absolute) return absolute
 
   if (!connectionId) return null
   const base = getGuacamolePublicUrl()
@@ -125,8 +142,7 @@ export function resolveServiceConsole(service: {
     (typeof specs.guacamole_connection === 'string' && specs.guacamole_connection) ||
     null
 
-  const rawAbsolute = typeof absolute === 'string' && /^https?:\/\//i.test(absolute.trim()) ? absolute.trim() : null
-  const absoluteUrl = rawAbsolute && isBoundConsoleUrl(rawAbsolute) ? rawAbsolute : null
+  const absoluteUrl = normalizeSavedConsoleUrl(absolute)
   if (!absoluteUrl && !connectionId) {
     return {
       url: null,

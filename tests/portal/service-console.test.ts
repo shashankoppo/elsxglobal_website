@@ -93,6 +93,16 @@ describe('assembleCustomerServiceConsole', () => {
     expect(JSON.stringify(payload)).not.toMatch(/ConsoleSecretPass-NEVER-PENDING/);
   });
 
+  it('returns a staff-saved console URL to the delivered owner', () => {
+    const payload = assembleCustomerServiceConsole(
+      { ...deliveredRow, web_console_url: 'https://lab.elsxglobal.com/guacamole' },
+      OWNER_ID,
+    );
+    expect(payload.pending).toBe(false);
+    expect(payload.url).toBe('https://lab.elsxglobal.com/guacamole');
+    expect(payload.mode).toBe('link');
+  });
+
   it('returns console fields to the delivered owner when the launch URL is bound', () => {
     const payload = assembleCustomerServiceConsole(deliveredRow, OWNER_ID);
     expect(payload.pending).toBe(false);

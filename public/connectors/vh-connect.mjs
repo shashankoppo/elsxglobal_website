@@ -9,7 +9,7 @@ import net from 'node:net';
 import os from 'node:os';
 import crypto from 'node:crypto';
 
-const VERSION = '1.0.0';
+const VERSION = '2.0.0';
 const [mode, ...rest] = process.argv.slice(2);
 const args = {};
 for (let i = 0; i < rest.length; i += 1) {
@@ -209,15 +209,32 @@ function ipv4(ip) {
   const p = ip.split('.');
   return p.length === 4 && p.every((x) => /^\d{1,3}$/.test(x)) ? p.reduce((n, x) => n * 256 + Number(x), 0) : null;
 }
+function ipv6(ip) {
+  if (!ip.includes(':')) return null;
+  const [l, r] = ip.split('::');
+  const a = l ? l.split(':') : [];
+  const b = r ? r.split(':') : [];
+  const g = r === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return g.length === 8 ? g.map((x) => parseInt(x, 16)) : null;
+}
 function ipIn(ip, ranges) {
   return ranges.some((range) => {
     const [base, bits] = range.split('/');
     if (bits === undefined) return base === ip;
     const a = ipv4(ip);
     const b = ipv4(base);
-    if (a === null || b === null) return false;
-    const size = 2 ** (32 - Number(bits));
-    return Math.floor(a / size) === Math.floor(b / size);
+    if (a !== null && b !== null) {
+      const size = 2 ** (32 - Number(bits));
+      return Math.floor(a / size) === Math.floor(b / size);
+    }
+    const x = ipv6(ip);
+    const y = ipv6(base);
+    if (!x || !y) return false;
+    for (let i = 0, left = Number(bits); i < 8 && left > 0; i += 1, left -= 16) {
+      const mask = left >= 16 ? 0xffff : (0xffff << (16 - left)) & 0xffff;
+      if ((x[i] & mask) !== (y[i] & mask)) return false;
+    }
+    return true;
   });
 }
 function ruleHit(m, r) {
@@ -225,8 +242,64 @@ function ruleHit(m, r) {
   if (m.paths.length && !m.paths.some((p) => r.path.startsWith(p))) return false;
   if (m.methods.length && !m.methods.includes(r.method)) return false;
   if (m.userAgents.length && !m.userAgents.some((u) => r.ua.toLowerCase().includes(u))) return false;
+  if (m.countries?.length && !m.countries.includes(r.country)) return false;
   return true;
 }
+
+const WAF_RULES = [
+  ['Path traversal', /(\.\.[/\\])|(%00)|(\/etc\/passwd)/i],
+  ['SQL injection', /\bunion\s+(all\s+)?select\b|\b(or|and)\s+'?1'?\s*=\s*'?1\b|;\s*drop\s+table\b|\bsleep\(\s*\d+\s*\)/i],
+  ['Cross-site scripting', /<\s*script\b|javascript\s*:|\bon(error|load)\s*=/i],
+  ['Command injection', /[;|&]\s*(cat|wget|curl|bash|nc)\s+[/-]|\$\{jndi:/i],
+  ['Sensitive file probe', /\/\.(env|git|aws|ssh|htpasswd)(\/|$)/i],
+];
+function wafScan(target, ua) {
+  let text = target;
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      text = decodeURIComponent(text.replace(/\+/g, ' '));
+    } catch {
+      break;
+    }
+  }
+  const sample = `${text.slice(0, 8000)} ${ua.slice(0, 500)}`;
+  return WAF_RULES.find(([, re]) => re.test(sample))?.[0] || '';
+}
+
+function luhn(digits) {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i += 1) {
+    let d = Number(digits[digits.length - 1 - i]);
+    if (i % 2) d = d * 2 > 9 ? d * 2 - 9 : d * 2;
+    sum += d;
+  }
+  return sum % 10 === 0;
+}
+const DLP = {
+  card: [/\b(?:\d[ -]?){12,18}\d\b/g, (m) => {
+    const d = m.replace(/\D/g, '');
+    return /^(4|5[1-5]|2[2-7]|3[47]|6)/.test(d) && d.length >= 13 && d.length <= 19 && luhn(d);
+  }],
+  private_key: [/-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g],
+  cloud_key: [/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g],
+  aadhaar: [/\b[2-9]\d{3} \d{4} \d{4}\b/g],
+  pan: [/\b[A-Z]{3}[PCHFATBLJG][A-Z]\d{4}[A-Z]\b/g],
+};
+function dlpScan(text, kinds, redact) {
+  const found = new Set();
+  let out = text;
+  for (const kind of kinds) {
+    const rule = DLP[kind];
+    if (!rule) continue;
+    out = out.replace(rule[0], (m) => {
+      if (rule[1] && !rule[1](m)) return m;
+      found.add(kind);
+      return redact ? '[REDACTED]' : m;
+    });
+  }
+  return { found: [...found], text: out };
+}
+
 function cookies(header = '') {
   const out = {};
   for (const part of header.split(';')) {
@@ -235,6 +308,7 @@ function cookies(header = '') {
   }
   return out;
 }
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function page(res, status, title, text) {
   res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
   res.end(`<!doctype html><meta name="viewport" content="width=device-width"><title>${title}</title><body style="font-family:system-ui;background:#0b0d12;color:#e6e8ee;display:grid;place-items:center;min-height:90vh"><main style="max-width:420px;text-align:center"><h1>${title}</h1><p>${text}</p></main>`);
@@ -245,11 +319,15 @@ async function gateway() {
   const api = (body) => call('/api/access/gateway', headers, body, 10000);
   let cfg = null;
   let events = [];
-  const counts = { requests: 0, blocked: 0 };
+  const counts = { requests: 0, blocked: 0, waf: 0, dlp: 0, errors: 0, latencyMs: 0 };
+  const record = (e) => {
+    if (events.length < 50) events.push(e);
+  };
   const refresh = async () => {
     const batch = events;
     events = [];
     cfg = await api({ action: 'config', info: { ...info, ...counts }, events: batch });
+    cfg.config ||= {};
   };
   await refresh().catch((e) => {
     console.error(e.message);
@@ -258,6 +336,7 @@ async function gateway() {
   setInterval(() => refresh().catch((e) => log('config refresh failed:', e.message)), 15000);
 
   const trustProxy = opt('trust-proxy') === 'true';
+  const countryHeader = opt('country-header').toLowerCase();
   const decisions = new Map();
   const buckets = new Map();
   setInterval(() => {
@@ -270,12 +349,27 @@ async function gateway() {
     const fwd = trustProxy ? String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() : '';
     return (fwd || req.socket.remoteAddress || '').replace(/^::ffff:/, '');
   };
-  const cookie = (name, value, age) =>
-    `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${cfg.app.publicUrl.startsWith('https:') ? '; Secure' : ''}`;
+  const countryOf = (req) => {
+    const v = countryHeader ? String(req.headers[countryHeader] || '').toUpperCase() : '';
+    return /^[A-Z]{2}$/.test(v) && v !== 'XX' ? v : '';
+  };
+  const cookie = (name, value, age) => {
+    const site = name === 'vh_access' && cfg.config.sameSite === 'Strict' ? 'Strict' : 'Lax';
+    return `${name}=${value}; Path=/; HttpOnly; SameSite=${site}; Max-Age=${age}${cfg.app.publicUrl.startsWith('https:') ? '; Secure' : ''}`;
+  };
 
   const decide = async (req, ip) => {
     const c = cookies(req.headers.cookie);
-    const input = { action: 'check', ip, session: c.vh_access || '', clientId: String(req.headers['x-vh-client-id'] || ''), clientSecret: String(req.headers['x-vh-client-secret'] || '') };
+    const input = {
+      action: 'check',
+      ip,
+      session: c.vh_access || '',
+      clientId: String(req.headers['x-vh-client-id'] || ''),
+      clientSecret: String(req.headers['x-vh-client-secret'] || ''),
+      userAgent: String(req.headers['user-agent'] || ''),
+      country: countryOf(req),
+      assertion: true,
+    };
     const key = crypto.createHash('sha256').update(JSON.stringify(input)).digest('hex');
     const hit = decisions.get(key);
     if (hit && hit.until > Date.now()) return hit.value;
@@ -291,19 +385,31 @@ async function gateway() {
     const rest = (req.headers.cookie || '').split(';').map((s) => s.trim()).filter((s) => s && !s.startsWith('vh_access=') && !s.startsWith('vh_state='));
     if (rest.length) h.cookie = rest.join('; ');
     else delete h.cookie;
+    Object.assign(h, cfg.config.requestHeaders || {});
+    if (cfg.config.hostHeader) h.host = cfg.config.hostHeader;
     h['x-forwarded-for'] = ip;
     h['x-forwarded-proto'] = cfg.app.publicUrl.startsWith('https:') ? 'https' : 'http';
     h['x-forwarded-host'] = req.headers.host || '';
     if (who?.email) h['x-vh-user-email'] = who.email;
     if (who?.service) h['x-vh-service'] = who.service;
+    if (who?.assertion) h['x-vh-jwt-assertion'] = who.assertion;
     return h;
   };
 
   const gate = async (req, ip, path) => {
-    const r = { ip, path, method: req.method || 'GET', ua: String(req.headers['user-agent'] || '') };
+    const conf = cfg.config;
+    const r = { ip, path, method: req.method || 'GET', ua: String(req.headers['user-agent'] || ''), country: countryOf(req) };
+    let trusted = false;
     for (const rule of cfg.rules) {
       if (!ruleHit(rule.match, r)) continue;
-      if (rule.action === 'allow') break;
+      if (rule.action === 'allow') {
+        trusted = true;
+        break;
+      }
+      if (rule.action === 'log') {
+        record({ ip, outcome: 'info', detail: `Matched ${rule.name}: ${path}` });
+        continue;
+      }
       if (rule.action === 'block') return { status: 403, detail: `Blocked by ${rule.name}` };
       const k = `${rule.name}:${ip}`;
       const now = Date.now();
@@ -313,6 +419,16 @@ async function gateway() {
       if (b.n > rule.limitPerMinute) return { status: 429, detail: `Rate limited by ${rule.name}` };
     }
     if (!cfg.app.enabled) return { status: 503, detail: 'Application disabled' };
+    if (conf.maintenance) return { status: 503, maintenance: true };
+    if (!trusted && conf.waf && conf.waf !== 'off') {
+      const hit = wafScan(req.url || '/', r.ua);
+      if (hit) {
+        counts.waf += 1;
+        if (conf.waf === 'block') return { status: 403, kind: 'security', detail: `Firewall blocked ${hit}` };
+        record({ ip, kind: 'security', outcome: 'info', detail: `Firewall detected ${hit}: ${path}` });
+      }
+    }
+    if (conf.maxBodyMb && Number(req.headers['content-length'] || 0) > conf.maxBodyMb * 1048576) return { status: 413, detail: 'Request body too large' };
     const prefix = cfg.app.pathPrefix.toLowerCase().replace(/\/+$/, '');
     let decoded = path;
     try {
@@ -321,14 +437,25 @@ async function gateway() {
       decoded = '';
     }
     const clean = decoded.replace(/\\/g, '/').replace(/\/{2,}/g, '/').toLowerCase();
-    const outside = prefix && decoded && !clean.includes('..') && !clean.includes(';') && !clean.startsWith(prefix);
-    if (outside) return { who: null };
+    const safe = decoded && !clean.includes('..') && !clean.includes(';');
+    if (safe && prefix && !clean.startsWith(prefix)) return { who: null };
+    if (safe && (conf.publicPaths || []).some((p) => {
+      const pub = p.toLowerCase();
+      return clean === pub || clean.startsWith(pub.endsWith('/') ? pub : `${pub}/`);
+    })) return { who: null };
     const who = await decide(req, ip);
     return who.allowed ? { who } : { denied: who };
   };
 
+  const corsHeaders = (req) => {
+    const origin = String(req.headers.origin || '');
+    if (!origin || !(cfg.config.corsOrigins || []).includes(origin)) return {};
+    return { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', vary: 'Origin' };
+  };
+
   const server = http.createServer(async (req, res) => {
     counts.requests += 1;
+    const started = Date.now();
     const ip = ipOf(req);
     let url;
     try {
@@ -339,6 +466,7 @@ async function gateway() {
       return res.end();
     }
     const c = cookies(req.headers.cookie);
+    const conf = cfg.config;
     try {
       if (url.pathname === '/__vh/callback') {
         const state = url.searchParams.get('state') || '';
@@ -346,7 +474,13 @@ async function gateway() {
         const s = await api({ action: 'exchange', code: url.searchParams.get('code') || '', state, ip, userAgent: String(req.headers['user-agent'] || '') });
         let back = Buffer.from(c.vh_state.split('.')[1] || '', 'base64url').toString() || '/';
         if (!back.startsWith('/') || back.startsWith('//') || /[\\\u0000-\u001f]/.test(back)) back = '/';
-        res.writeHead(302, { location: back, 'set-cookie': [cookie('vh_access', s.session, s.maxAge), cookie('vh_state', '', 0)], 'cache-control': 'no-store' });
+        const set = [cookie('vh_access', s.session, s.maxAge), cookie('vh_state', '', 0)];
+        if (conf.sameSite === 'Strict') {
+          // A same-site navigation lets the browser send the new Strict cookie.
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'set-cookie': set, 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'" });
+          return res.end(`<!doctype html><meta http-equiv="refresh" content="0;url=${esc(back)}"><a href="${esc(back)}">Continue</a>`);
+        }
+        res.writeHead(302, { location: back, 'set-cookie': set, 'cache-control': 'no-store' });
         return res.end();
       }
       if (url.pathname === '/__vh/logout') {
@@ -355,15 +489,26 @@ async function gateway() {
         res.setHeader('set-cookie', cookie('vh_access', '', 0));
         return page(res, 200, 'Signed out', 'You can close this tab.');
       }
+      if (url.pathname === '/__vh/whoami') {
+        const who = await decide(req, ip);
+        res.writeHead(who.allowed ? 200 : 401, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        return res.end(JSON.stringify({ allowed: who.allowed, email: who.email || null, service: who.service || null }));
+      }
+      const cors = corsHeaders(req);
+      if (req.method === 'OPTIONS' && cors['access-control-allow-origin'] && req.headers['access-control-request-method']) {
+        res.writeHead(204, { ...cors, 'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', 'access-control-allow-headers': String(req.headers['access-control-request-headers'] || 'content-type,authorization'), 'access-control-max-age': '600' });
+        return res.end();
+      }
       const g = await gate(req, ip, url.pathname);
+      if (g.maintenance) return page(res, 503, 'Under maintenance', esc(conf.maintenanceMessage || 'This application is temporarily unavailable.'));
       if (g.status) {
         counts.blocked += 1;
-        if (events.length < 50) events.push({ ip, detail: `${g.detail}: ${url.pathname}` });
+        record({ ip, kind: g.kind, detail: `${g.detail}: ${url.pathname}` });
         return page(res, g.status, g.status === 429 ? 'Too many requests' : 'Request blocked', 'This request was stopped by the application gateway.');
       }
       if (g.denied) {
         if (req.headers['x-vh-client-id'] || !String(req.headers.accept || '').includes('text/html')) {
-          res.writeHead(403, { 'content-type': 'application/json' });
+          res.writeHead(403, { 'content-type': 'application/json', ...cors });
           return res.end(JSON.stringify({ error: g.denied.reason }));
         }
         if (g.denied.email) return page(res, 403, 'Access denied', 'Your account no longer has access. <a style="color:#7cc4ff" href="/__vh/logout">Sign out</a>');
@@ -372,17 +517,74 @@ async function gateway() {
         res.writeHead(302, { location: `${API}/access-login?app=${cfg.app.id}&state=${state}`, 'set-cookie': cookie('vh_state', `${state}.${back}`, 900), 'cache-control': 'no-store' });
         return res.end();
       }
+      const actor = g.who?.email || g.who?.service || '';
+      if (conf.accessLog && (req.method !== 'GET' || String(req.headers.accept || '').includes('text/html'))) {
+        record({ ip, actor, kind: 'request', outcome: 'allowed', detail: `${req.method} ${url.pathname}` });
+      }
       const origin = new URL(cfg.app.originUrl);
       const client = origin.protocol === 'https:' ? https : http;
       const base = origin.pathname === '/' ? '' : origin.pathname;
-      const up = client.request({ protocol: origin.protocol, hostname: origin.hostname, port: origin.port, method: req.method, path: `${base}${req.url}`, headers: upstreamHeaders(req, ip, g.who) }, (r) => {
-        res.writeHead(r.statusCode || 502, r.headers);
-        r.pipe(res);
+      const upHeaders = upstreamHeaders(req, ip, g.who);
+      const scan = conf.dlp && conf.dlp !== 'off' && conf.dlpKinds?.length;
+      if (scan) delete upHeaders['accept-encoding'];
+      const up = client.request({ protocol: origin.protocol, hostname: origin.hostname, port: origin.port, method: req.method, path: `${base}${req.url}`, headers: upHeaders }, (r) => {
+        counts.latencyMs = Math.round(counts.latencyMs ? counts.latencyMs * 0.9 + (Date.now() - started) * 0.1 : Date.now() - started);
+        const out = { ...r.headers, ...cors };
+        if (conf.securityHeaders) {
+          out['x-content-type-options'] ||= 'nosniff';
+          out['referrer-policy'] ||= 'strict-origin-when-cross-origin';
+          out['x-frame-options'] ||= 'SAMEORIGIN';
+          if (cfg.app.publicUrl.startsWith('https:')) out['strict-transport-security'] ||= 'max-age=31536000';
+          delete out['x-powered-by'];
+        }
+        const type = String(r.headers['content-type'] || '');
+        const scannable = scan && req.method !== 'HEAD' && !r.headers['content-encoding'] && /text\/(?!event-stream)|json|xml|csv|javascript/i.test(type);
+        if (!scannable) {
+          res.writeHead(r.statusCode || 502, out);
+          return r.pipe(res);
+        }
+        const chunks = [];
+        let size = 0;
+        r.on('data', (chunk) => {
+          size += chunk.length;
+          if (size > 5 * 1048576) {
+            r.destroy();
+            if (!res.headersSent) page(res, 502, 'Response too large', 'This response is too large for data protection scanning.');
+            return;
+          }
+          chunks.push(chunk);
+        });
+        r.on('end', () => {
+          if (res.headersSent) return;
+          const result = dlpScan(Buffer.concat(chunks).toString('utf8'), conf.dlpKinds, conf.dlp === 'redact');
+          if (result.found.length) {
+            counts.dlp += 1;
+            record({ ip, actor, kind: 'security', outcome: conf.dlp === 'log' ? 'info' : 'denied', detail: `Sensitive data (${result.found.join(', ')}) in ${url.pathname}` });
+            if (conf.dlp === 'block') return page(res, 403, 'Response withheld', 'This response contains protected data.');
+          }
+          const body = result.found.length && conf.dlp === 'redact' ? Buffer.from(result.text) : Buffer.concat(chunks);
+          delete out['transfer-encoding'];
+          out['content-length'] = String(body.length);
+          res.writeHead(r.statusCode || 502, out);
+          res.end(body);
+        });
       });
+      if (conf.timeoutSeconds) up.setTimeout(conf.timeoutSeconds * 1000, () => up.destroy(new Error('timeout')));
       up.on('error', () => {
+        counts.errors += 1;
         if (!res.headersSent) page(res, 502, 'Application unavailable', 'The gateway could not reach the application.');
         else res.destroy();
       });
+      if (conf.maxBodyMb) {
+        let seen = 0;
+        req.on('data', (chunk) => {
+          seen += chunk.length;
+          if (seen > conf.maxBodyMb * 1048576) {
+            req.unpipe(up);
+            up.destroy();
+          }
+        });
+      }
       req.pipe(up);
     } catch (e) {
       log('request failed:', e.message);
@@ -431,7 +633,7 @@ if (!modes[mode]) {
   console.log(`VaultHost connector ${VERSION}
   tunnel   --tunnel <id> --token <token>
   connect  --tunnel <id> (--key <key> | --session <session> | --client-id <id> --client-secret <secret>) [--route <name> --port <port>]
-  gateway  --token <token> [--port 8787] [--bind 127.0.0.1] [--trust-proxy]`);
+  gateway  --token <token> [--port 8787] [--bind 127.0.0.1] [--trust-proxy] [--country-header cf-ipcountry]`);
   process.exit(mode ? 2 : 0);
 }
 modes[mode]().catch((e) => {

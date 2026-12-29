@@ -84,4 +84,7 @@ export async function logEvent(e: {
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [e.userId, e.appId || null, e.tunnelId || null, e.kind, e.outcome, (e.actor || '').slice(0, 254), (e.ip || '').slice(0, 64), (e.detail || '').slice(0, 300)],
   ).catch(() => undefined);
+  void import('./stream').then((m) => m.streamEvent(e)).catch(() => undefined);
 }
+
+export type ZtEventInput = Parameters<typeof logEvent>[0];

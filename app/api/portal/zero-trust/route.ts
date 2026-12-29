@@ -3,7 +3,7 @@ import { err, ok } from '@/lib/core/api-response';
 import { callerCloudDeskRole, listCloudDeskOwnerIds } from '@/lib/portal/cloudDeskAccess';
 import { consumeRateLimit } from '@/lib/http/rateLimit';
 import { zeroTrustEntitled } from '@/lib/zerotrust/entitlement';
-import { manageZeroTrust, ZtError } from '@/lib/zerotrust/manage';
+import { manageZeroTrust, READ_ACTIONS, ZtError } from '@/lib/zerotrust/manage';
 import { loadDesk } from '@/lib/zerotrust/store';
 import { invalidateAccessCache } from '@/lib/zerotrust/runtime';
 
@@ -55,10 +55,11 @@ export async function POST(request: Request) {
   try {
     const s = await scope(auth, typeof body.owner === 'string' ? body.owner : null);
     if (!s.entitled) return err('PAYMENT_REQUIRED', 'Zero Trust needs a tunnel, WAF, or server plan.', { status: 402 });
-    if (!s.canEdit && body.action !== 'test_access') return err('FORBIDDEN', 'An operator seat is required to change Zero Trust.', { status: 403 });
+    const readOnly = READ_ACTIONS.has(String(body.action));
+    if (!s.canEdit && !readOnly) return err('FORBIDDEN', 'An operator seat is required to change Zero Trust.', { status: 403 });
     const result = await manageZeroTrust(s.owner, auth.user.email || auth.userId, body);
-    if (body.action !== 'test_access') invalidateAccessCache();
-    return ok({ result, desk: body.action === 'test_access' ? undefined : await loadDesk(s.owner) });
+    if (!readOnly) invalidateAccessCache();
+    return ok({ result, desk: readOnly ? undefined : await loadDesk(s.owner) });
   } catch (e) {
     if (e instanceof ZtError) return err('ZT_ERROR', e.message, { status: e.status });
     return err('UNAVAILABLE', 'The change was not saved. Try again shortly.', { status: 503 });

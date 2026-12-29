@@ -14,7 +14,7 @@ const EnterpriseAssistant = dynamic(
 
 export function PublicChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '';
-  const resellerSite = pathname.startsWith('/r/');
+  const resellerSite = pathname.startsWith('/r/') || pathname.startsWith('/access-login');
   const consoleSurface = pathname.startsWith('/admin') || pathname.startsWith('/portal');
   return (
     <>

@@ -31,6 +31,9 @@ export default function ServiceConsolePage() {
   const [showPassword, setShowPassword] = useState(false);
   const [copied, setCopied] = useState('');
   const [embedFailed, setEmbedFailed] = useState(false);
+  const [metrics, setMetrics] = useState<{ available?: boolean; reason?: string; cpuPercent?: number; memoryUsedMb?: number; memoryTotalMb?: number } | null>(null);
+  const [powerLive, setPowerLive] = useState(false);
+  const [actionMessage, setActionMessage] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -50,6 +53,14 @@ export default function ServiceConsolePage() {
         }
         if (!res.ok) throw new Error(body?.error?.message || body?.error || 'Console is not available for this service');
         if (!cancelled) setPayload(body?.data || body);
+        const [metricsRes, detailRes] = await Promise.all([
+          fetch(`/api/portal/metrics?serviceId=${encodeURIComponent(serviceId)}`),
+          fetch(`/api/portal/services/${encodeURIComponent(serviceId)}`),
+        ]);
+        const metricsJson = await metricsRes.json().catch(() => ({}));
+        const detailJson = await detailRes.json().catch(() => ({}));
+        if (!cancelled && metricsRes.ok) setMetrics(metricsJson.data || metricsJson);
+        if (!cancelled) setPowerLive(Boolean(detailJson.data?.capabilities?.powerLive || detailJson.capabilities?.powerLive));
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Console unavailable');
       } finally {
@@ -61,6 +72,17 @@ export default function ServiceConsolePage() {
       cancelled = true;
     };
   }, [serviceId]);
+
+  const runPower = async (action: 'start' | 'stop' | 'restart') => {
+    setActionMessage('');
+    const res = await fetch('/api/portal/server-action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ serviceId, action }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setActionMessage(res.ok ? json.message || 'Power action applied.' : json.error?.message || json.error || 'Power action stayed pending.');
+  };
 
   const copy = async (value: string, key: string) => {
     await navigator.clipboard.writeText(value);
@@ -111,6 +133,9 @@ export default function ServiceConsolePage() {
           <Link href={`/portal/service/${serviceId}`} className="inline-flex items-center px-3 py-1.5 rounded-lg border border-white/15 text-xs text-slate-200">
             Manage system
           </Link>
+          <Link href="/portal/console" className="inline-flex items-center px-3 py-1.5 rounded-lg border border-white/15 text-xs text-slate-200">
+            Operations console
+          </Link>
         </div>
       </div>
 
@@ -150,9 +175,35 @@ export default function ServiceConsolePage() {
             hint={payload?.staticIp ? undefined : STATIC_IP_HINT}
           />
           {sshCmd ? <Field label="SSH command" value={sshCmd} onCopy={() => copy(sshCmd, 'ssh')} copied={copied === 'ssh'} /> : null}
-          <Link href={`/portal/support?service=${encodeURIComponent(serviceId)}`} className="inline-block text-sky-300 hover:underline">
-            Ask support about this console
-          </Link>
+          <div className="rounded-lg border border-white/10 bg-black/30 p-3 space-y-1">
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">Telemetry</p>
+            {metrics?.available ? (
+              <p className="text-sm text-white">
+                CPU {Number(metrics.cpuPercent || 0).toFixed(1)}%
+                {metrics.memoryUsedMb != null ? ` · RAM ${Math.round(metrics.memoryUsedMb)} / ${Math.round(metrics.memoryTotalMb || 0)} MB` : ''}
+              </p>
+            ) : (
+              <p className="text-[12px] text-slate-400">{metrics?.reason || 'Live telemetry is unavailable until a hypervisor reports this server.'}</p>
+            )}
+          </div>
+          {powerLive ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => void runPower('start')} className="px-2 py-1 rounded border border-white/15 text-slate-200">Start</button>
+              <button type="button" onClick={() => void runPower('restart')} className="px-2 py-1 rounded border border-white/15 text-slate-200">Reboot</button>
+              <button type="button" onClick={() => void runPower('stop')} className="px-2 py-1 rounded border border-white/15 text-rose-300">Stop</button>
+            </div>
+          ) : (
+            <p className="text-[12px] text-slate-400">Power actions stay with staff while fulfillment is manual.</p>
+          )}
+          {actionMessage ? <p className="text-[12px] text-slate-300">{actionMessage}</p> : null}
+          <div className="flex flex-col gap-1">
+            <Link href={`/portal/service/${serviceId}`} className="text-sky-300 hover:underline">Host tools, DNS, and mailboxes</Link>
+            <Link href="/portal/domains" className="text-sky-300 hover:underline">Domain desk</Link>
+            <Link href="/portal/email" className="text-sky-300 hover:underline">Mailbox desk</Link>
+            <Link href={`/portal/support?service=${encodeURIComponent(serviceId)}`} className="text-sky-300 hover:underline">
+              Ask support about this console
+            </Link>
+          </div>
         </aside>
         {canEmbed && launchUrl ? (
           <iframe

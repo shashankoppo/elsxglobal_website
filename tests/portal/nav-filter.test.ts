@@ -6,6 +6,7 @@ describe('portal nav app gating', () => {
     const enabled = new Set<string>();
     const home = filterPortalNav(enabled, 'home');
     expect(home.some((i) => i.href === '/portal')).toBe(true);
+    expect(home.some((i) => i.href === '/portal/console')).toBe(true);
   });
 
   it('hides gated items when app disabled', () => {

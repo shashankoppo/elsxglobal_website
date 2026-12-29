@@ -28,6 +28,9 @@ describe('portal and admin management workflows', () => {
     expect(read('app/(portal)/portal/dashboard/page.tsx')).toMatch(/could not be loaded/);
     expect(read('app/(portal)/portal/service/page.tsx')).toMatch(/could not be loaded/);
     expect(read('app/(portal)/portal/manage/page.tsx')).toMatch(/My services/);
+    expect(read('app/(portal)/portal/console/page.tsx')).toMatch(/Operations console/);
+    expect(read('app/api/portal/console/route.ts')).toMatch(/getUser\(\)|requireAuth/);
+    expect(read('lib/portal/nav.ts')).toMatch(/\/portal\/console/);
     expect(read('lib/apps/registry.ts')).not.toMatch(/manageHref: '\/admin\/partners\/'/);
     expect(read('app/(portal)/portal/notifications/page.tsx')).toMatch(/could not be loaded/);
   });

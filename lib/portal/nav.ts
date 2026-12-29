@@ -24,6 +24,7 @@ export const PORTAL_NAV_GROUPS: ReadonlyArray<{ id: PortalNavGroup; label: strin
 
 export const PORTAL_NAV: readonly PortalNavItem[] = [
   { href: '/portal', label: 'Dashboard', group: 'home' },
+  { href: '/portal/console', label: 'Operations console', group: 'home' },
   { href: '/portal/service', label: 'My services', group: 'hosting' },
   { href: '/portal/domains', label: 'Domains', group: 'hosting' },
   { href: '/portal/email', label: 'Email mailboxes', group: 'hosting' },

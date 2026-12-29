@@ -19,6 +19,7 @@ import {
 
 const NAV_ICONS: Record<string, LucideIcon> = {
   '/portal': LayoutDashboard,
+  '/portal/console': Layers,
   '/portal/cloud': Layers,
   '/portal/cloud/workers': Zap,
   '/portal/cloud/cdn': Globe,
@@ -175,7 +176,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
       setSearchHits([]);
       return;
     }
-    if (search.trim()) router.push(`/vaulthost/kb?q=${encodeURIComponent(search)}`);
+    if (search.trim()) router.push(`/portal/console?q=${encodeURIComponent(search.trim())}`);
   };
 
   const authScreen = /^\/portal\/(login|signup|forgot-password|reset-password)\/?$/.test(pathname || '');

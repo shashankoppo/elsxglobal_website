@@ -52,7 +52,10 @@ export default function PortalManagePage() {
             Start with a purchased service. Extra modules appear only after the matching plan is on this account.
           </p>
         </div>
-        <div className="grid sm:grid-cols-3 gap-3">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Link href="/portal/console" className="rounded-xl border border-border p-4 text-sm font-medium hover:border-signal">
+            Operations console
+          </Link>
           <Link href="/portal/service" className="rounded-xl border border-border p-4 text-sm font-medium hover:border-signal">
             My services
           </Link>

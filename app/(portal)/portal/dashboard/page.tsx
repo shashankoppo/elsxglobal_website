@@ -193,9 +193,12 @@ export default function PortalDashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-            <Link href="/vaulthost" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm whitespace-nowrap group w-full sm:w-auto">
+            <Link href="/portal/console" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn v4-btn-primary text-sm whitespace-nowrap group w-full sm:w-auto">
+              Open operations console
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/vaulthost" className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-hairline text-sm whitespace-nowrap w-full sm:w-auto">
               <Plus className="h-4 w-4" /> Deploy Server
-              <ArrowRight className="h-4 w-4 opacity-0 -ml-4 group-hover:opacity-100 group-hover:ml-0 transition-all duration-300" />
             </Link>
           </div>
         </div>
@@ -207,6 +210,7 @@ export default function PortalDashboardPage() {
 
       <motion.div variants={fadeUp} className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {[
+          ['/portal/console', 'Console'],
           ['/portal/service', 'Services'],
           ['/portal/billing', 'Billing'],
           ['/portal/support', 'Support'],

@@ -1,0 +1,208 @@
+/**
+ * Unified operations console helpers.
+ * Resources are assembled from owned rows. Secrets stay out of this catalog.
+ */
+
+import { customerServiceKind } from '@/lib/portal/customerServiceSituation'
+
+export type OpsResourceKind =
+  | 'compute'
+  | 'domain'
+  | 'email'
+  | 'storage'
+  | 'database'
+  | 'dns'
+  | 'kv'
+  | 'workers'
+  | 'pages'
+  | 'queues'
+  | 'tunnel'
+  | 'containers'
+  | 'cdn'
+  | 'waf'
+  | 'onion'
+  | 'ai'
+  | 'analytics'
+
+export type OpsResource = {
+  id: string
+  kind: OpsResourceKind
+  group: string
+  name: string
+  status: string
+  href: string
+  consoleHref?: string
+  planName?: string
+  hostname?: string
+  ipAddress?: string
+  relatedKey?: string
+}
+
+export type OpsNextAction = {
+  id: string
+  label: string
+  href: string
+  tone: 'warn' | 'signal' | 'default'
+}
+
+export type CloudInventorySource = {
+  appId: string
+  kind: OpsResourceKind
+  group: string
+  table: string
+  ownerColumn: 'user_id' | 'tenant_id'
+  select: string
+  href: string
+  nameKeys: string[]
+  statusKeys: string[]
+}
+
+export const CLOUD_INVENTORY_SOURCES: readonly CloudInventorySource[] = [
+  { appId: 'storage', kind: 'storage', group: 'Storage', table: 'cloud_storage_buckets', ownerColumn: 'tenant_id', select: 'id, name, status, tenant_id', href: '/portal/cloud/storage', nameKeys: ['name'], statusKeys: ['status'] },
+  { appId: 'database', kind: 'database', group: 'Database', table: 'cloud_databases', ownerColumn: 'user_id', select: 'id, name, status, user_id', href: '/portal/cloud/database', nameKeys: ['name'], statusKeys: ['status'] },
+  { appId: 'dns', kind: 'dns', group: 'Network', table: 'cloud_dns_zones', ownerColumn: 'tenant_id', select: 'id, domain, status, tenant_id', href: '/portal/cloud/dns', nameKeys: ['domain', 'name'], statusKeys: ['status'] },
+  { appId: 'kv', kind: 'kv', group: 'Storage', table: 'cloud_kv_namespaces', ownerColumn: 'user_id', select: 'id, name, user_id', href: '/portal/cloud/kv', nameKeys: ['name'], statusKeys: ['status'] },
+  { appId: 'workers', kind: 'workers', group: 'Compute', table: 'cloud_workers', ownerColumn: 'tenant_id', select: 'id, name, status, tenant_id', href: '/portal/cloud/workers', nameKeys: ['name'], statusKeys: ['status'] },
+  { appId: 'pages', kind: 'pages', group: 'Compute', table: 'cloud_pages_projects', ownerColumn: 'user_id', select: 'id, name, status, user_id', href: '/portal/cloud/pages', nameKeys: ['name'], statusKeys: ['status'] },
+  { appId: 'queues', kind: 'queues', group: 'Compute', table: 'cloud_queues', ownerColumn: 'user_id', select: 'id, name, status, user_id', href: '/portal/cloud/queues', nameKeys: ['name'], statusKeys: ['status'] },
+  { appId: 'tunnel', kind: 'tunnel', group: 'Network', table: 'cloud_tunnels', ownerColumn: 'user_id', select: 'id, name, status, user_id', href: '/portal/cloud/tunnels', nameKeys: ['name'], statusKeys: ['status'] },
+  { appId: 'containers', kind: 'containers', group: 'Compute', table: 'cloud_containers', ownerColumn: 'user_id', select: 'id, name, status, user_id', href: '/portal/cloud/containers', nameKeys: ['name'], statusKeys: ['status'] },
+  { appId: 'cdn', kind: 'cdn', group: 'Network', table: 'edge_cdn_policies', ownerColumn: 'user_id', select: 'id, name, status, user_id, domain', href: '/portal/cloud/cdn', nameKeys: ['name', 'domain'], statusKeys: ['status'] },
+  { appId: 'waf', kind: 'waf', group: 'Security', table: 'edge_waf_policies', ownerColumn: 'user_id', select: 'id, name, status, user_id', href: '/portal/cloud/waf', nameKeys: ['name'], statusKeys: ['status'] },
+  { appId: 'onion', kind: 'onion', group: 'Privacy', table: 'onion_services', ownerColumn: 'user_id', select: 'id, name, status, user_id, hostname', href: '/portal/cloud/onion', nameKeys: ['name', 'hostname'], statusKeys: ['status'] },
+  { appId: 'analytics', kind: 'analytics', group: 'Analytics', table: 'analytics_sites', ownerColumn: 'user_id', select: 'id, name, status, user_id, domain', href: '/portal/analytics', nameKeys: ['name', 'domain'], statusKeys: ['status'] },
+]
+
+function asText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : value == null ? '' : String(value).trim()
+}
+
+function firstText(row: Record<string, unknown>, keys: string[]): string {
+  for (const key of keys) {
+    const value = asText(row[key])
+    if (value) return value
+  }
+  return ''
+}
+
+export function relatedKeyFor(hostname?: string | null, domain?: string | null): string {
+  return asText(domain || hostname).toLowerCase()
+}
+
+export function resourceFromService(row: Record<string, unknown>): OpsResource | null {
+  const id = asText(row.id)
+  if (!id) return null
+  const kind = customerServiceKind({
+    tier: asText(row.tier),
+    plan_id: asText(row.plan_id),
+    plan_name: asText(row.plan_name),
+  })
+  const hostname = asText(row.hostname)
+  const domain = asText(row.domain)
+  const name = hostname || domain || asText(row.plan_name) || id
+  return {
+    id,
+    kind,
+    group: kind === 'domain' ? 'Domains' : kind === 'email' ? 'Email' : 'Servers',
+    name,
+    status: asText(row.status) || 'unknown',
+    href: `/portal/service/${id}`,
+    consoleHref: kind === 'compute' ? `/portal/service/${id}/console` : undefined,
+    planName: asText(row.plan_name) || undefined,
+    hostname: hostname || domain || undefined,
+    ipAddress: asText(row.ip_address) || undefined,
+    relatedKey: relatedKeyFor(hostname, domain) || undefined,
+  }
+}
+
+export function resourceFromCloudRow(
+  source: CloudInventorySource,
+  row: Record<string, unknown>,
+): OpsResource | null {
+  const id = asText(row.id)
+  if (!id) return null
+  const name = firstText(row, source.nameKeys) || id
+  return {
+    id: `${source.kind}:${id}`,
+    kind: source.kind,
+    group: source.group,
+    name,
+    status: firstText(row, source.statusKeys) || 'recorded',
+    href: source.href,
+    hostname: firstText(row, ['domain', 'hostname']) || undefined,
+    relatedKey: relatedKeyFor(firstText(row, ['hostname']), firstText(row, ['domain', 'name'])) || undefined,
+  }
+}
+
+export function searchOpsResources(resources: OpsResource[], query: string): OpsResource[] {
+  const q = query.trim().toLowerCase()
+  if (!q) return resources
+  return resources.filter((row) =>
+    [row.name, row.kind, row.group, row.status, row.planName, row.hostname, row.ipAddress, row.id]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(q),
+  )
+}
+
+export function relatedOpsResources(resources: OpsResource[], selected: OpsResource | null): OpsResource[] {
+  if (!selected?.relatedKey) return []
+  return resources.filter((row) => row.id !== selected.id && row.relatedKey === selected.relatedKey)
+}
+
+export function nextOpsActions(input: {
+  resources: OpsResource[]
+  unpaidInvoices: number
+  openTickets: number
+  pendingServices: number
+}): OpsNextAction[] {
+  const actions: OpsNextAction[] = []
+  if (input.pendingServices > 0) {
+    actions.push({
+      id: 'pending',
+      label: `${input.pendingServices} service${input.pendingServices === 1 ? '' : 's'} waiting for delivery`,
+      href: '/portal/service',
+      tone: 'warn',
+    })
+  }
+  if (input.unpaidInvoices > 0) {
+    actions.push({
+      id: 'invoices',
+      label: `${input.unpaidInvoices} invoice${input.unpaidInvoices === 1 ? '' : 's'} waiting for payment`,
+      href: '/portal/invoice',
+      tone: 'warn',
+    })
+  }
+  if (input.openTickets > 0) {
+    actions.push({
+      id: 'tickets',
+      label: `${input.openTickets} open support ticket${input.openTickets === 1 ? '' : 's'}`,
+      href: '/portal/support',
+      tone: 'signal',
+    })
+  }
+  const compute = input.resources.find((row) => row.kind === 'compute')
+  if (compute?.consoleHref) {
+    actions.push({
+      id: 'console',
+      label: `Open console for ${compute.name}`,
+      href: compute.consoleHref,
+      tone: 'default',
+    })
+  }
+  if (actions.length === 0) {
+    actions.push({
+      id: 'catalog',
+      label: 'Order another product from the catalog',
+      href: '/vaulthost/pricing',
+      tone: 'default',
+    })
+  }
+  return actions
+}
+
+export function opsConsoleLeaksSecret(payload: unknown): boolean {
+  const blob = JSON.stringify(payload || {})
+  return /"password"\s*:|"ssh_public_key"\s*:|"manual_setup_notes"\s*:/.test(blob)
+}

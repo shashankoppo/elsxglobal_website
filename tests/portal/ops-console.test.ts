@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  filterOpsResources,
+  manageActionsFor,
+  opsKindCounts,
   nextOpsActions,
   opsConsoleLeaksSecret,
+  opsHealth,
+  opsTopology,
   relatedOpsResources,
   resourceFromCloudRow,
   resourceFromService,
@@ -50,5 +55,27 @@ describe('operations console catalog', () => {
     const bucket = resourceFromCloudRow(source, { id: 'b1', name: 'media', status: 'active' });
     expect(bucket?.href).toBe('/portal/cloud/storage');
     expect(nextOpsActions({ resources: [], unpaidInvoices: 1, openTickets: 0, pendingServices: 0 })[0]?.href).toBe('/portal/invoice');
+  });
+
+  it('rolls health, topology, and manage actions from owned rows', () => {
+    const server = resourceFromService({
+      id: 'svc-1',
+      plan_id: 'vps-standard',
+      plan_name: 'VPS Standard',
+      hostname: 'shop.example',
+      domain: 'shop.example',
+      status: 'active',
+    })!;
+    const pending = resourceFromService({
+      id: 'svc-3',
+      plan_id: 'vps-standard',
+      plan_name: 'VPS Standard',
+      status: 'pending_provisioning',
+    })!;
+    expect(opsHealth([server, pending])).toMatchObject({ total: 2, active: 1, pending: 1 });
+    expect(opsTopology([server]).some((node) => node.label === 'shop.example')).toBe(true);
+    expect(filterOpsResources([server, pending], { status: 'pending' }).map((row) => row.id)).toEqual(['svc-3']);
+    expect(manageActionsFor(server).some((action) => action.href === '/portal/service/svc-1/console')).toBe(true);
+    expect(opsKindCounts([server, pending]).some((row) => row.kind === 'compute' && row.count === 2)).toBe(true);
   });
 });

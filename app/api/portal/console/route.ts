@@ -12,10 +12,13 @@ import {
   CLOUD_INVENTORY_SOURCES,
   nextOpsActions,
   opsConsoleLeaksSecret,
+  opsHealth,
+  opsTopology,
   resourceFromCloudRow,
   resourceFromService,
   type OpsResource,
 } from '@/lib/portal/opsConsole'
+import { normalizeUsageRow, rollupUsage } from '@/lib/usage/explorer'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,7 +35,9 @@ export async function GET() {
   try {
     const ownerIds = await listAccessibleOwnerIds(auth.supabase, auth.userId)
     const owners = ownerIds.length ? ownerIds : [auth.userId]
-    const [entitled, apps, servicesPrimary, invoices, tickets, notifications] = await Promise.all([
+    const usageSince = new Date()
+    usageSince.setUTCDate(usageSince.getUTCDate() - 30)
+    const [entitled, apps, servicesPrimary, invoices, tickets, notifications, usage] = await Promise.all([
       loadCustomerEntitlements(auth.supabase, auth.userId),
       listAppStates(auth.supabase),
       auth.supabase
@@ -59,6 +64,13 @@ export async function GET() {
         .eq('user_id', auth.userId)
         .order('created_at', { ascending: false })
         .limit(12),
+      auth.supabase
+        .from('usage_records')
+        .select('id, product_type, amount_paise, quantity, unit, unit_price_paise, invoiced, created_at, billing_period_start, billing_period_end, service_id')
+        .in('user_id', owners)
+        .gte('created_at', usageSince.toISOString())
+        .order('created_at', { ascending: false })
+        .limit(500),
     ])
 
     const servicesRes = servicesPrimary.error
@@ -123,11 +135,13 @@ export async function GET() {
       status: String(row.status || ''),
       total: row.total ?? null,
       currency: String(row.currency || 'INR'),
+      createdAt: String(row.created_at || ''),
     }))
     const ticketRows = asRows(tickets.data).map((row) => ({
       id: String(row.id || ''),
       title: String(row.title || row.subject || 'Ticket'),
       status: String(row.status || ''),
+      createdAt: String(row.created_at || ''),
     }))
     const notificationRows = asRows(notifications.data).map((row) => ({
       id: String(row.id || ''),
@@ -142,6 +156,13 @@ export async function GET() {
       (row) => ['compute', 'domain', 'email'].includes(row.kind) && /pending|provisioning|awaiting/.test(row.status),
     ).length
 
+    const usageRows = usage.error
+      ? []
+      : asRows(usage.data)
+          .map((row) => normalizeUsageRow(row))
+          .filter((row): row is NonNullable<typeof row> => Boolean(row))
+    const usageRollup = rollupUsage(usageRows)
+
     const payload = {
       resources,
       desks: apps
@@ -152,6 +173,22 @@ export async function GET() {
       notifications: notificationRows,
       nextActions: nextOpsActions({ resources, unpaidInvoices, openTickets, pendingServices }),
       entitled: Array.from(allowed),
+      health: opsHealth(resources),
+      topology: opsTopology(resources).slice(0, 12),
+      usage: {
+        available: !usage.error,
+        days: 30,
+        recordCount: usageRollup.record_count,
+        totalPaise: usageRollup.total_paise,
+        uninvoicedPaise: usageRollup.uninvoiced_paise,
+        products: usageRollup.products.map((row) => ({
+          productType: row.product_type,
+          label: row.label,
+          records: row.records,
+          amountPaise: row.amount_paise,
+          coverage: row.coverage,
+        })),
+      },
     }
     if (opsConsoleLeaksSecret(payload)) {
       return err('CONSOLE_LOAD_FAILED', 'Console inventory could not be loaded.', { status: 500 })

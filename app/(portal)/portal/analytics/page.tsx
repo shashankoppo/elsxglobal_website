@@ -1,17 +1,33 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { ProductConsole } from '@/components/console/ProductConsole';
 import { ConsoleBtn, ConsoleEmpty } from '@/components/console/ConsoleKit';
 import { useAccountLicense } from '@/components/console/useAccountLicense';
 
 type Site = { id: string; name: string; domain: string | null; write_key_prefix: string; is_active?: boolean };
-type Summary = { eventCount: number; pageviews: number; uniqueVisitors: number; sinceHours: number };
+type Summary = {
+  eventCount: number;
+  pageviews: number;
+  uniqueVisitors: number;
+  sinceHours: number;
+  retentionHours?: number;
+  topPaths?: Array<{ path: string; count: number }>;
+};
+
+const PERIODS = [
+  { hours: 24, label: '24 hours' },
+  { hours: 168, label: '7 days' },
+  { hours: 720, label: '30 days' },
+] as const;
 
 export default function PortalAnalyticsPage() {
   const [sites, setSites] = useState<Site[]>([]);
   const [selected, setSelected] = useState('');
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [queryError, setQueryError] = useState('');
+  const [hours, setHours] = useState(24);
   const [writeKeyOnce, setWriteKeyOnce] = useState('');
   const [rename, setRename] = useState('');
   const [msg, setMsg] = useState('');
@@ -31,17 +47,22 @@ export default function PortalAnalyticsPage() {
 
   useEffect(() => {
     if (!selected) return;
-    fetch(`/api/v1/analytics/query?site_id=${selected}&since_hours=24`)
+    setQueryError('');
+    fetch(`/api/v1/analytics/query?site_id=${selected}&since_hours=${hours}`)
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (!r.ok) {
           setSummary(null);
+          setQueryError(typeof j.error === 'string' ? j.error : j.error?.message || 'Analytics counts could not be loaded.');
           return;
         }
         setSummary(j.data || null);
       })
-      .catch(() => setSummary(null));
-  }, [selected]);
+      .catch(() => {
+        setSummary(null);
+        setQueryError('Analytics counts could not be loaded.');
+      });
+  }, [selected, hours]);
 
   async function onCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -63,6 +84,7 @@ export default function PortalAnalyticsPage() {
   }
 
   const selectedSite = sites.find((site) => site.id === selected) || null;
+  const pathMax = Math.max(1, ...(summary?.topPaths || []).map((row) => row.count));
 
   async function patchSite(patch: Record<string, unknown>) {
     if (!selected) return;
@@ -100,10 +122,11 @@ export default function PortalAnalyticsPage() {
       license={license === undefined ? undefined : license}
       metrics={[
         { label: 'Sites', value: sites.length },
-        { label: 'Events 24h', value: summary ? summary.eventCount : '—' },
+        { label: 'Events', value: summary ? summary.eventCount : '—' },
         { label: 'Pageviews', value: summary ? summary.pageviews : '—' },
         { label: 'Visitors', value: summary ? summary.uniqueVisitors : '—' },
       ]}
+      actions={<Link href="/portal/console" className="console-btn">Operations console</Link>}
     >
       <form onSubmit={onCreate} className="flex flex-wrap gap-2">
         <input name="name" required placeholder="Site name" className="rounded border border-hairline bg-background px-3 py-2 text-sm" />
@@ -140,10 +163,53 @@ export default function PortalAnalyticsPage() {
               </li>
             ))}
           </ul>
-          <div className="space-y-3 rounded border border-hairline p-4 text-sm text-text-muted-v4">
-            {summary
-              ? `Last ${summary.sinceHours}h · ${summary.eventCount} events · ${summary.pageviews} pageviews · ${summary.uniqueVisitors} visitors`
-              : 'Select a site to load stored counts.'}
+          <div className="space-y-3 rounded border border-hairline p-4 text-sm">
+            <div className="flex flex-wrap gap-2">
+              {PERIODS.map((period) => (
+                <button
+                  key={period.hours}
+                  type="button"
+                  onClick={() => setHours(period.hours)}
+                  className={`rounded border px-2 py-1 text-[12px] ${hours === period.hours ? 'border-signal text-signal' : 'border-hairline text-text-secondary-v4'}`}
+                >
+                  {period.label}
+                </button>
+              ))}
+            </div>
+            {queryError ? <p className="text-sm text-error">{queryError}</p> : null}
+            {summary ? (
+              <div className="space-y-3">
+                <p className="text-text-muted-v4">
+                  Last {summary.sinceHours}h
+                  {summary.retentionHours && summary.retentionHours < hours ? ` · license window ${summary.retentionHours}h` : ''}
+                  {' · '}
+                  {summary.eventCount} events · {summary.pageviews} pageviews · {summary.uniqueVisitors} visitors
+                </p>
+                {summary.eventCount === 0 ? (
+                  <ConsoleEmpty title="No stored events in this window" hint="Install the write-key snippet on the site. Empty counts are real zeros." />
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-[10px] uppercase tracking-wider text-text-muted-v4">Top paths</p>
+                    {(summary.topPaths || []).map((row) => (
+                      <div key={row.path} className="space-y-1">
+                        <div className="flex justify-between text-[12px] gap-2">
+                          <span className="font-mono truncate">{row.path}</span>
+                          <span>{row.count}</span>
+                        </div>
+                        <div className="h-1.5 rounded bg-hairline overflow-hidden">
+                          <div className="h-full bg-signal" style={{ width: `${Math.max(8, Math.round((row.count / pathMax) * 100))}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                    {(summary.topPaths || []).length === 0 ? (
+                      <p className="text-[12px] text-text-muted-v4">Events arrived without a stored path.</p>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-text-muted-v4">Select a site to load stored counts.</p>
+            )}
             {selectedSite ? (
               <div className="space-y-2">
                 <div className="flex flex-wrap gap-2">

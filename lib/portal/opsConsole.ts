@@ -206,3 +206,105 @@ export function opsConsoleLeaksSecret(payload: unknown): boolean {
   const blob = JSON.stringify(payload || {})
   return /"password"\s*:|"ssh_public_key"\s*:|"manual_setup_notes"\s*:/.test(blob)
 }
+
+export type OpsHealth = {
+  total: number
+  active: number
+  pending: number
+  suspended: number
+  other: number
+}
+
+export function opsHealth(resources: OpsResource[]): OpsHealth {
+  const health: OpsHealth = { total: resources.length, active: 0, pending: 0, suspended: 0, other: 0 }
+  for (const row of resources) {
+    const status = row.status.toLowerCase()
+    if (status === 'active' || status === 'running' || status === 'recorded' || status === 'used') health.active += 1
+    else if (/pending|provisioning|awaiting/.test(status)) health.pending += 1
+    else if (status === 'suspended' || status === 'stopped' || status === 'failed') health.suspended += 1
+    else health.other += 1
+  }
+  return health
+}
+
+export type OpsTopologyNode = {
+  key: string
+  label: string
+  resources: OpsResource[]
+}
+
+export function opsTopology(resources: OpsResource[]): OpsTopologyNode[] {
+  const map = new Map<string, OpsResource[]>()
+  for (const row of resources) {
+    const key = row.relatedKey || `${row.kind}:${row.id}`
+    const list = map.get(key) || []
+    list.push(row)
+    map.set(key, list)
+  }
+  return Array.from(map.entries())
+    .map(([key, rows]) => ({
+      key,
+      label: rows.find((row) => row.hostname)?.hostname || rows[0]?.name || key,
+      resources: rows,
+    }))
+    .sort((a, b) => b.resources.length - a.resources.length || a.label.localeCompare(b.label))
+}
+
+export function filterOpsResources(
+  resources: OpsResource[],
+  opts: { group?: string; status?: string; query?: string },
+): OpsResource[] {
+  const group = opts.group && opts.group !== 'All' ? opts.group : ''
+  const status = opts.status && opts.status !== 'all' ? opts.status.toLowerCase() : ''
+  const scoped = resources.filter((row) => {
+    if (group && row.group !== group) return false
+    if (!status) return true
+    const value = row.status.toLowerCase()
+    if (status === 'pending') return /pending|provisioning|awaiting/.test(value)
+    if (status === 'active') return value === 'active' || value === 'running' || value === 'recorded' || value === 'used'
+    if (status === 'attention') return value === 'suspended' || value === 'stopped' || value === 'failed'
+    return value === status
+  })
+  return searchOpsResources(scoped, opts.query || '')
+}
+
+export function opsKindCounts(resources: OpsResource[]): Array<{ kind: string; label: string; count: number }> {
+  const labels: Record<string, string> = {
+    compute: 'Servers',
+    domain: 'Domains',
+    email: 'Mailboxes',
+    storage: 'Storage',
+    database: 'Databases',
+    dns: 'DNS zones',
+    kv: 'KV',
+    workers: 'Workers',
+    pages: 'Pages',
+    queues: 'Queues',
+    tunnel: 'Tunnels',
+    containers: 'Containers',
+    cdn: 'CDN',
+    waf: 'WAF',
+    onion: 'Onion',
+    ai: 'API keys',
+    analytics: 'Analytics sites',
+  }
+  const counts = new Map<string, number>()
+  for (const row of resources) counts.set(row.kind, (counts.get(row.kind) || 0) + 1)
+  return Array.from(counts.entries())
+    .map(([kind, count]) => ({ kind, label: labels[kind] || kind, count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+}
+
+export function manageActionsFor(resource: OpsResource): Array<{ label: string; href: string }> {
+  const actions = [{ label: 'Open desk', href: resource.href }]
+  if (resource.consoleHref) actions.push({ label: 'Browser console', href: resource.consoleHref })
+  if (resource.kind === 'compute') {
+    actions.push({ label: 'Install software', href: '/portal/deploy' })
+    actions.push({ label: 'Usage', href: '/portal/usage' })
+  }
+  if (resource.kind === 'domain') actions.push({ label: 'Domain desk', href: '/portal/domains' })
+  if (resource.kind === 'email') actions.push({ label: 'Mailbox desk', href: '/portal/email' })
+  actions.push({ label: 'Support', href: `/portal/support?service=${encodeURIComponent(resource.id.replace(/^[^:]+:/, ''))}` })
+  actions.push({ label: 'Billing', href: '/portal/billing' })
+  return actions
+}

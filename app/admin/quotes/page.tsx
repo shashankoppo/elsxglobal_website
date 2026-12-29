@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
@@ -72,7 +73,7 @@ export default function AdminQuotesPage() {
 
   const load = useCallback(async () => {
     const [quoteRes, leadRes] = await Promise.all([
-      adminFetch('list-sales-quotes', { q: debouncedQuery, status: statusFilter, limit: 200 }),
+      adminFetch('list-sales-quotes', { q: debouncedQuery, status: statusFilter, limit: 500 }),
       adminFetch('get-leads', { limit: 200 }),
     ]);
     const quoteJson = await quoteRes.json().catch(() => ({}));
@@ -269,6 +270,7 @@ export default function AdminQuotesPage() {
     return `₹${Math.round(Number(paise || 0) / 100).toLocaleString('en-IN')}`;
   }
 
+  const deskQuotes = useAutoDesk(quotes, 'quotes', { source: quotes, skip: ['status'] });
   return (
     <div className="p-6 space-y-6 max-w-6xl admin-page-enter">
       <div>
@@ -395,6 +397,7 @@ export default function AdminQuotesPage() {
       ) : null}
 
       <div className="overflow-x-auto rounded-xl border border-border">
+        <AutoToolbar desk={deskQuotes} noSearch />
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-left">
             <tr>
@@ -408,7 +411,7 @@ export default function AdminQuotesPage() {
             </tr>
           </thead>
           <tbody>
-            {quotes.map((q) => (
+            {deskQuotes.visible.map((q) => (
               <tr key={q.id} className="border-t border-border admin-row-enter">
                 <td className="p-3 font-mono text-xs">{q.quote_number}</td>
                 <td className="p-3">{q.plan_id}</td>
@@ -431,6 +434,7 @@ export default function AdminQuotesPage() {
             ) : null}
           </tbody>
         </table>
+        <DeskPager desk={deskQuotes} />
       </div>
     </div>
   );

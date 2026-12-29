@@ -71,7 +71,7 @@ import {
 } from '@/lib/db/pgFallback';
 import { dispatchSlicedAdminAction } from '@/lib/admin/actions/dispatch';
 
-const OPS_ACTION_PATTERN = /daily-ops|ops-task|ops-incident|record-ops|record-note|notify-customers|set-purchases-open|saved-view|search-audit-log/;
+const OPS_ACTION_PATTERN = /daily-ops|ops-task|ops-incident|record-ops|record-note|notify-customers|set-purchases-open|saved-view|search-audit-log|dashboard-analytics|platform-logs/;
 
 function isMissingRelationError(err: unknown): boolean {
   const msg = String((err as { message?: string })?.message || err || '');
@@ -2559,7 +2559,7 @@ export async function POST(request: Request) {
 
     if (action === 'list-usage-summary') {
       const limit = Math.min(Number(payload.limit || 100), 500);
-      const days = Math.min(Math.max(Number(payload.days || 30), 1), 90);
+      const days = Math.min(Math.max(Number(payload.days || 30), 1), 365);
       const productType = typeof payload.productType === 'string' ? payload.productType.trim() : '';
       const { sanitizeAdminSearch, isUuidLike } = await import('@/lib/admin/ops-search');
       const { ilikeOr } = await import('@/lib/admin/listQuery');
@@ -2608,7 +2608,7 @@ export async function POST(request: Request) {
     }
 
     if (action === 'list-orchestration-jobs') {
-      const limit = Math.min(Number(payload.limit || 100), 300);
+      const limit = Math.min(Number(payload.limit || 100), 1000);
       const state = payload.state ? String(payload.state) : null;
       let q = supabaseAdmin
         .from('orchestration_jobs')
@@ -3828,7 +3828,7 @@ export async function POST(request: Request) {
     }
 
     if (action === 'list-credit-notes') {
-      const data = await resilientList(supabaseAdmin, 'credit_notes', 'created_at', false, 100);
+      const data = await resilientList(supabaseAdmin, 'credit_notes', 'created_at', false, 500);
       return NextResponse.json({ data });
     }
 
@@ -4013,7 +4013,7 @@ export async function POST(request: Request) {
     }
 
     if (action === 'list-organizations') {
-      const orgs = await resilientList(supabaseAdmin, 'organizations', 'created_at', false, 100);
+      const orgs = await resilientList(supabaseAdmin, 'organizations', 'created_at', false, 500);
       return NextResponse.json({ organizations: orgs || [] });
     }
 
@@ -7844,7 +7844,7 @@ export async function POST(request: Request) {
 
     if (['get-domain-pricing', 'save-domain-pricing', 'sync-domain-costs', 'save-domain-account-policy'].includes(action)) {
       const { handleDomainPricingAdmin } = await import('@/lib/domains/pricingAdmin');
-      const result = await handleDomainPricingAdmin(action, payload, supabaseAdmin);
+      const result = await handleDomainPricingAdmin(action, payload, supabaseAdmin, String(user.email || ''));
       if (action !== 'get-domain-pricing' && result.status === 200) {
         await logActivity(action, String(result.body.message || action), { action });
       }
@@ -7861,8 +7861,13 @@ export async function POST(request: Request) {
       const { handleDomainConsoleAdmin } = await import('@/lib/domains/consoleAdmin');
       const result = await handleDomainConsoleAdmin(action, payload, supabaseAdmin);
       const op = String(payload.op || '');
-      if (result.status === 200 && !/(-list|^detail|^health|^balance|^reconcile|^transfer-status)$/.test(op)) {
-        await logActivity('domain-console', `${op}: ${String(result.body.message || 'done')}`, { op, serviceId: payload.serviceId || null });
+      if (result.status === 200 && !/(-list|^detail|^health|^balance|^reconcile|^transfer-status|^transfer-check|^search-ops|^quote|^api-calls)$/.test(op)) {
+        await logActivity('domain-console', `${op}: ${String(result.body.message || 'done')}`, {
+          op, serviceId: payload.serviceId || result.body.serviceId || null,
+          ...(op === 'bulk' ? { operation: payload.operation, serviceIds: payload.serviceIds } : {}),
+          ...(payload.operationId ? { operationId: payload.operationId } : {}),
+          ...(payload.keyId ? { keyId: payload.keyId } : {}),
+        });
       }
       return NextResponse.json(result.body, { status: result.status });
     }

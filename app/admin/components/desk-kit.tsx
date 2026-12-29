@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ArrowDown, ArrowUp, Bookmark, ChevronLeft, ChevronRight, Download, Flag, Search, SlidersHorizontal, X } from 'lucide-react';
 import { adminFetch } from './admin-fetch';
 import {
-  DATE_RANGES, EMPTY_FILTERS, activeFilterCount, applyDeskFilters, facetOptions, normalizeFilters, rowsToCsv,
+  DATE_RANGES, EMPTY_FILTERS, activeFilterCount, applyDeskFilters, facetOptions, inferDesk, normalizeFilters, rowsToCsv,
   type DeskFilterState, type Facet, type Row, type SortOption,
 } from '@/lib/admin/deskFilters';
 
@@ -81,6 +81,8 @@ type DeskConfig<T> = {
   dateLabel?: string;
   amount?: (r: T) => unknown;
   amountLabel?: string;
+  /** Hide the summed amount when adding the values up has no meaning. */
+  noTotal?: boolean;
   facets?: Facet<T>[];
   sorts?: SortOption<T>[];
   columns?: Array<{ label: string; value: (r: T) => unknown }>;
@@ -121,7 +123,7 @@ export function useDesk<T = Row>(rows: T[], cfg: DeskConfig<T>) {
     }
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.href);
     setPage(1);
-  }, [filters]);
+  }, [filters, cfg.local]);
 
   const filtered = applyDeskFilters(rows, filters, cfg);
   const pages = Math.max(1, Math.ceil(filtered.length / size));
@@ -145,15 +147,51 @@ export function useDesk<T = Row>(rows: T[], cfg: DeskConfig<T>) {
 
 export type Desk<T> = ReturnType<typeof useDesk<T>>;
 
+/** Filtering, sorting, paging, and export inferred from the rows of a list desk. */
+export function useAutoDesk<T>(rows: T[], desk: string, opts: { skip?: string[]; source?: T[]; local?: boolean; search?: boolean } = {}) {
+  const [query, setQuery] = useState('');
+  const base = opts.source || rows;
+  const skipKey = (opts.skip || []).join(',');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const inferred = useMemo(() => inferDesk(base, opts.skip), [base, skipKey]);
+  const { search, ...cfg } = inferred;
+  const list = opts.search !== false && query ? rows.filter((r) => search(r, query)) : rows;
+  const d = useDesk(list, { ...cfg, desk, source: base, local: opts.local });
+  return Object.assign(d, { query, setQuery });
+}
+
+export function AutoToolbar<T>({ desk, placeholder = 'Search', query, onQuery, ...rest }: {
+  desk: ReturnType<typeof useAutoDesk<T>>;
+  placeholder?: string;
+  query?: string;
+  onQuery?: (v: string) => void;
+  status?: string;
+  onStatus?: (v: string) => void;
+  statuses?: Array<string | { value: string; label: string }>;
+  statusLabel?: string;
+  noSearch?: boolean;
+  children?: ReactNode;
+}) {
+  if (!(desk.cfg.source || desk.rows).length) return null;
+  return (
+    <div className="px-2 py-2">
+      <DeskToolbar desk={desk} query={query ?? desk.query} onQuery={onQuery ?? desk.setQuery} placeholder={placeholder} {...rest} />
+      {!desk.filtered.length ? <p className="pt-2 text-[12px] text-muted-foreground">No records match these filters.</p> : null}
+    </div>
+  );
+}
+
 type SavedView = { id: string; name: string; state: { filters?: unknown; q?: string; status?: string } };
 
 export function DeskToolbar<T>({
-  desk, query, onQuery, placeholder, status, onStatus, statuses, statusLabel = 'All statuses', presets, children,
+  desk, query = '', onQuery = () => undefined, placeholder = 'Search', status, onStatus, statuses, statusLabel = 'All statuses', presets, children, noSearch,
 }: {
   desk: Desk<T>;
-  query: string;
-  onQuery: (v: string) => void;
-  placeholder: string;
+  query?: string;
+  onQuery?: (v: string) => void;
+  placeholder?: string;
+  /** Hide the search box when the page already has one. */
+  noSearch?: boolean;
   status?: string;
   onStatus?: (v: string) => void;
   statuses?: Array<string | { value: string; label: string }>;
@@ -175,6 +213,7 @@ export function DeskToolbar<T>({
   }, [cfg.desk]);
 
   useEffect(() => {
+    if (noSearch) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (e.key !== '/' || e.ctrlKey || e.metaKey || t?.closest('input, textarea, select, [contenteditable="true"]')) return;
@@ -183,7 +222,7 @@ export function DeskToolbar<T>({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [noSearch]);
 
   useEffect(() => {
     if (!viewsOpen) return;
@@ -227,7 +266,7 @@ export function DeskToolbar<T>({
   }
 
   const hasPanel = facets.length > 0 || Boolean(cfg.amount);
-  const total = cfg.amount ? desk.filtered.reduce((s, r) => s + (Number(cfg.amount!(r)) || 0), 0) : null;
+  const total = cfg.amount && !cfg.noTotal ? desk.filtered.reduce((s, r) => s + (Number(cfg.amount!(r)) || 0), 0) : null;
 
   return (
     <div className="space-y-2">
@@ -247,12 +286,12 @@ export function DeskToolbar<T>({
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1">
+        {noSearch ? null : <div className="relative min-w-[220px] flex-1">
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input ref={inputRef} value={query} onChange={(e) => onQuery(e.target.value)} placeholder={placeholder} aria-label={placeholder}
             className={`${ctl} w-full pl-8 pr-7`} />
           {!query ? <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border px-1 text-[10px] text-muted-foreground">/</kbd> : null}
-        </div>
+        </div>}
         {statuses && onStatus ? (
           <select aria-label="Status" value={status} onChange={(e) => onStatus(e.target.value)} className={ctl}>
             <option value="all">{statusLabel}</option>

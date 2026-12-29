@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { adminFetch } from '../components/admin-fetch';
@@ -28,6 +29,7 @@ export default function AdminNotificationsPage() {
 
   const visible = rows.filter((row) => filter === 'all' || row.category === filter || (filter === 'unread' && !row.read));
 
+  const deskNotifications = useAutoDesk(visible, 'notifications', { source: rows });
   return (
     <div className="space-y-4">
       <ConsolePageHeader
@@ -51,8 +53,9 @@ export default function AdminNotificationsPage() {
         </button>
       </div>
       {error ? <p className="text-sm text-red-400">{error}</p> : null}
+      <AutoToolbar desk={deskNotifications} />
       <ul className="space-y-2">
-        {visible.map((row) => (
+        {deskNotifications.visible.map((row) => (
           <li key={row.id} className="rounded-lg border border-border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -71,6 +74,7 @@ export default function AdminNotificationsPage() {
           </li>
         ))}
       </ul>
+      <DeskPager desk={deskNotifications} />
       {!error && visible.length === 0 ? <p className="text-sm text-muted-foreground">No notifications in this filter.</p> : null}
     </div>
   );

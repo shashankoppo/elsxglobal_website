@@ -8,7 +8,7 @@ import type { AdminActionHandler } from '@/lib/admin/actions/types';
 export const getTickets: AdminActionHandler = async ({ supabaseAdmin, payload, resilientList }) => {
   const { normalizeTicket, ticketMatchesQuery } = await import('@/lib/support/tickets');
   const { parseListQuery } = await import('@/lib/admin/listQuery');
-  const query = parseListQuery(payload, { limit: 200 });
+  const query = parseListQuery(payload, { limit: 500 });
   const limit = query.q || query.status !== 'all' ? 500 : query.limit;
   let data: unknown[] = [];
   try {
@@ -176,17 +176,17 @@ export const getEmailLog: AdminActionHandler = async ({ supabaseAdmin }) => {
     .from('email_log')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(200);
+    .limit(500);
   const { data: outbox } = await supabaseAdmin
     .from('mail_outbox')
     .select('id, recipient, subject, template, status, attempts, last_error, next_attempt_at, created_at, sent_at')
     .order('created_at', { ascending: false })
-    .limit(200);
+    .limit(500);
   const { data: suppressions } = await supabaseAdmin
     .from('mail_suppressions')
     .select('email, reason, created_at')
     .order('created_at', { ascending: false })
-    .limit(200);
+    .limit(500);
   const { MAIL_EVENTS } = await import('@/lib/mail/events');
   const { resolveMailTransportReady } = await import('@/lib/mail/transport');
   const { loadPlatformControls } = await import('@/lib/platform/controls');
@@ -200,7 +200,7 @@ export const getEmailLog: AdminActionHandler = async ({ supabaseAdmin }) => {
     .from('email_accounts')
     .select('id, user_id, domain, local_part, forward_to, storage_quota_mb, storage_used_mb, status, created_at')
     .order('created_at', { ascending: false })
-    .limit(200);
+    .limit(500);
   const { data: settings } = await supabaseAdmin
     .from('provisioning_settings')
     .select('default_shared_adapter')

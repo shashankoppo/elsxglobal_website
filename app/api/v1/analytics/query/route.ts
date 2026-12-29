@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
         return err('FORBIDDEN', 'Funnels require an analytics Pro or Business license', { status: 403 });
       }
     }
-    const retentionHours = analyticsRetentionHours(evaluation?.tier, evaluation?.features);
+    const retentionHours = isAdmin ? 24 * 365 : analyticsRetentionHours(evaluation?.tier, evaluation?.features);
     const summary = await querySiteSummary(admin, siteId, {
       sinceHours: Math.min(sinceHours, retentionHours),
       funnelSteps,

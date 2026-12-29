@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useState, useEffect } from 'react';
 import { 
   ShieldCheck, ShieldAlert, Terminal, Lock, Key, RefreshCw, 
@@ -102,6 +103,7 @@ export default function AdminActionsAuditPage() {
     );
   });
 
+  const deskActionAudit = useAutoDesk(filteredLogs, 'action-audit', { source: logs });
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -283,6 +285,7 @@ export default function AdminActionsAuditPage() {
       {/* Audit Log Table */}
       <div className="rounded-2xl bg-ink-surface border border-hairline overflow-hidden">
         <div className="overflow-x-auto">
+          <AutoToolbar desk={deskActionAudit} noSearch><a href="/admin/logs/?source=gateway&range=all" className="text-[12px] text-primary hover:underline">Full history in Logs</a></AutoToolbar>
           <table className="w-full text-left text-xs font-mono">
             <thead className="bg-ink-surface-2 border-b border-hairline text-text-muted-v4 uppercase tracking-wider">
               <tr>
@@ -302,7 +305,7 @@ export default function AdminActionsAuditPage() {
                   </td>
                 </tr>
               ) : (
-                filteredLogs.map((log) => {
+                deskActionAudit.visible.map((log) => {
                   const tierColors: Record<RiskTier, string> = {
                     0: 'text-green-400 bg-green-500/10 border-green-500/20',
                     1: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20',
@@ -379,6 +382,7 @@ export default function AdminActionsAuditPage() {
               )}
             </tbody>
           </table>
+          <DeskPager desk={deskActionAudit} />
         </div>
       </div>
 

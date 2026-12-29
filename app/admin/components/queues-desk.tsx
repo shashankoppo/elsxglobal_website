@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Loader2, RefreshCw, Search, Send } from 'lucide-react';
 import { adminFetch } from './admin-fetch';
+import { AutoToolbar, DeskPager, useAutoDesk } from './desk-kit';
 import { QUEUE_STATUSES } from '@/lib/queues/inventory';
 import {
   adminApiError,
@@ -121,6 +122,7 @@ export function QueuesDesk({ showToast }: { showToast: (t: 'success' | 'error', 
       return queueMatchesQuery(row, query);
     });
   }, [queues, query, status]);
+  const desk = useAutoDesk(filtered, 'queues', { source: queues, skip: ['status'] });
 
   return (
     <div className="space-y-3 console-page">
@@ -172,6 +174,7 @@ export function QueuesDesk({ showToast }: { showToast: (t: 'success' | 'error', 
           ))}
         </select>
       </div>
+      <AutoToolbar desk={desk} noSearch />
 
       {error ? (
         <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400">{error}</div>
@@ -179,7 +182,7 @@ export function QueuesDesk({ showToast }: { showToast: (t: 'success' | 'error', 
 
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-      ) : filtered.length === 0 ? (
+      ) : desk.filtered.length === 0 ? (
         <div className="console-empty">
           <AlertTriangle className="h-5 w-5 text-text-muted-v4 mb-1" />
           <p className="title">{error ? emptyCopy.title : queues.length > 0 ? 'No matching queues' : emptyCopy.title}</p>
@@ -201,7 +204,7 @@ export function QueuesDesk({ showToast }: { showToast: (t: 'success' | 'error', 
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((row) => (
+                {desk.visible.map((row) => (
                   <tr key={row.id} data-selected={selectedId === row.id || undefined} className="cursor-pointer" onClick={() => setSelectedId(row.id)}>
                     <td>
                       <p className="font-medium console-mono">{row.name}</p>
@@ -220,6 +223,7 @@ export function QueuesDesk({ showToast }: { showToast: (t: 'success' | 'error', 
                 ))}
               </tbody>
             </table>
+            <DeskPager desk={desk} />
           </div>
 
           <div className="console-panel p-3 min-h-[280px]">

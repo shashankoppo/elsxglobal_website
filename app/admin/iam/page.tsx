@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
@@ -26,6 +27,7 @@ function OrgPanel({ onDone }: { onDone: (msg: string) => void }) {
 
   useEffect(() => { loadOrgs(); }, []);
 
+  const deskOrgs = useAutoDesk(orgs, 'orgs', { source: orgs });
   return (
     <div className="grid gap-4 sm:grid-cols-2 rounded border border-border p-4">
       <form
@@ -68,9 +70,11 @@ function OrgPanel({ onDone }: { onDone: (msg: string) => void }) {
         <button className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black" type="submit">Invite</button>
       </form>
       <div className="sm:col-span-2 space-y-1">
-        {orgs.map((o) => (
+        <AutoToolbar desk={deskOrgs} />
+        {deskOrgs.visible.map((o) => (
           <p key={o.id} className="text-xs">{o.name} · {o.slug}</p>
         ))}
+        <DeskPager desk={deskOrgs} />
         {orgs.length === 0 && <p className="text-sm text-muted-foreground">No organizations yet.</p>}
       </div>
     </div>
@@ -118,6 +122,8 @@ export default function AdminIamPage() {
     if (res.ok) load();
   }
 
+  const deskIamBindings = useAutoDesk(bindings, 'iam-bindings', { source: bindings, local: true });
+  const deskPamGrants = useAutoDesk(grants, 'pam-grants', { source: grants, local: true });
   return (
     <div className="p-6 max-w-4xl space-y-8">
       <div>
@@ -181,7 +187,8 @@ export default function AdminIamPage() {
       </form>
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">Bindings</h2>
-        {bindings.map((b) => (
+        <AutoToolbar desk={deskIamBindings} noSearch />
+        {deskIamBindings.visible.map((b) => (
           <div key={`${b.user_id}-${b.entity_type}-${b.entity_id}-${b.role}`} className="flex items-center justify-between gap-3 text-xs font-mono">
             <span>{b.user_id} · {b.entity_type}:{b.entity_id} · {b.role}</span>
             <button
@@ -199,11 +206,13 @@ export default function AdminIamPage() {
             </button>
           </div>
         ))}
+        <DeskPager desk={deskIamBindings} />
         {bindings.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
       </section>
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">Grants</h2>
-        {grants.map((g) => (
+        <AutoToolbar desk={deskPamGrants} />
+        {deskPamGrants.visible.map((g) => (
           <div key={g.id} className="flex items-center justify-between gap-3 text-xs font-mono">
             <span>{g.user_id} · {g.action} · {g.status} · {g.expires_at || ''}</span>
             {g.status === 'active' && (
@@ -217,6 +226,7 @@ export default function AdminIamPage() {
             )}
           </div>
         ))}
+        <DeskPager desk={deskPamGrants} />
       </section>
     </div>
   );

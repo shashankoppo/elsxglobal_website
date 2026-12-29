@@ -43,6 +43,8 @@ export const DATE_RANGES = [
   { value: '90d', label: 'Last 90 days' },
   { value: 'month', label: 'This month' },
   { value: 'lastmonth', label: 'Last month' },
+  { value: 'year', label: 'This year' },
+  { value: '12m', label: 'Last 12 months' },
   { value: 'custom', label: 'Custom range' },
 ];
 
@@ -63,6 +65,8 @@ export function rangeBounds(state: Pick<DeskFilterState, 'range' | 'from' | 'to'
     case '90d': return [now.getTime() - 90 * DAY, Infinity];
     case 'month': return [new Date(now.getFullYear(), now.getMonth(), 1).getTime(), Infinity];
     case 'lastmonth': return [new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(), new Date(now.getFullYear(), now.getMonth(), 1).getTime() - 1];
+    case 'year': return [new Date(now.getFullYear(), 0, 1).getTime(), Infinity];
+    case '12m': return [now.getTime() - 365 * DAY, Infinity];
     case 'custom': {
       if (!state.from && !state.to) return null;
       const a = state.from ? new Date(`${state.from}T00:00:00`).getTime() : -Infinity;
@@ -168,6 +172,64 @@ export function csvCell(v: unknown): string {
 
 export function rowsToCsv<T>(rows: T[], columns: Array<{ label: string; value: (r: T) => unknown }>): string {
   return [columns.map((c) => csvCell(c.label)).join(','), ...rows.map((r) => columns.map((c) => csvCell(c.value(r))).join(','))].join('\r\n');
+}
+
+const HIDDEN = /(pass(word|wd)?|secret|token|hash|hmac|signature|api_?key|private|credential|auth_?code|otp|cookie|html|body|license_?key|key_?prefix)/i;
+const DATE_KEYS = ['created_at', 'createdAt', 'timestamp', 'requestedAt', 'requested_at', 'sent_at', 'started_at', 'startedAt', 'issued_at', 'occurred_at', 'recorded_at', 'date', 'periodStart', 'starts_at', 'updated_at', 'updatedAt', 'at'];
+const FACET_KEYS = /^(status|state|type|kind|category|tier|plan|plan_name|planName|region|location|provider|engine|runtime|mode|role|priority|severity|source|gateway|method|environment|program|product|product_type|template|job_type|billing_cycle|currency|level|outcome|protocol|version|channel|scope|action|event_type|eventType|trigger|regionLabel|adapter|model|branch|setup_status|setupStatus|provisioning_mode|plan_tier|intent|journey|stage|actor|owner_email|ownerEmail|customer_email|user_email|email|assigned_to|discount_type|product_id|risk_tier|riskTier|outcome|contentType|recordType|maturity|visibility|interval|period|unit|zone|customerEmail|contactEmail|contact_email|actor_email|actorEmail|recipient|audience|trigger_event|targetService|service)$/;
+const AMOUNT_KEYS = ['total_paise', 'totalPaise', 'amount_paise', 'amountPaise', 'price_paise', 'pricePaise', 'mrrPaise', 'balancePaise', 'balance_paise', 'mrrInr', 'amountInr', 'total', 'amount', 'price'];
+
+export const fieldLabel = (key: string) => {
+  const s = key.replace(/_?paise$/i, '').replace(/(.+?)(Label|_label)$/, '$1').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').trim().toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+/** Derive date, facet, amount, sort, and export settings from the shape of loaded rows. */
+export function inferDesk<T>(rows: T[], skip: string[] = []) {
+  const sample = rows.slice(0, 200) as unknown as Row[];
+  const keys = [...new Set(sample.flatMap((r) => (r && typeof r === 'object' ? Object.keys(r) : [])))].filter((k) => !HIDDEN.test(k));
+  const get = (r: T, k: string) => (r as unknown as Row)?.[k];
+  const values = (k: string) => sample.map((r) => r[k]).filter((v) => v !== null && v !== undefined && v !== '');
+  const scalar = (k: string) => values(k).every((v) => typeof v !== 'object');
+  const dateKey = DATE_KEYS.find((k) => keys.includes(k) && values(k).length && !Number.isNaN(toTime(values(k)[0])));
+  const amountKey = AMOUNT_KEYS.find((k) => keys.includes(k) && values(k).length && values(k).every((v) => Number.isFinite(Number(v))));
+  const amount = amountKey ? (r: T) => (Number(get(r, amountKey)) || 0) / (/paise$/i.test(amountKey) ? 100 : 1) : undefined;
+  const facets: Facet<T>[] = [];
+  for (const k of keys) {
+    if (skip.includes(k) || facets.length >= 8) continue;
+    const vs = values(k);
+    if (!vs.length) continue;
+    const distinct = new Set(vs.map(String)).size;
+    if (vs.every((v) => typeof v === 'boolean')) {
+      facets.push({ key: k, label: fieldLabel(k), value: (r) => (get(r, k) ? 'yes' : 'no'), options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] });
+    } else if ((FACET_KEYS.test(k) || /(_type|Type|_status|Status|_state|State|_role|Role|_tier|Tier|_cycle|Cycle|_mode|Mode)$/.test(k)) && scalar(k) && distinct <= 60) {
+      facets.push({ key: k, label: fieldLabel(k), value: (r) => get(r, k) });
+    }
+  }
+  const sorts: SortOption<T>[] = [];
+  for (const k of keys) {
+    if (sorts.length >= 6) break;
+    const vs = values(k);
+    if (!vs.length || !scalar(k) || /(^id$|_id$|Id$)/.test(k)) continue;
+    if (/(_at|At|_date|Date|date|timestamp|periodStart|periodEnd)$/.test(k)) sorts.push({ key: k, label: fieldLabel(k), value: (r) => toTime(get(r, k)) });
+    else if (vs.every((v) => typeof v === 'number')) sorts.push({ key: k, label: fieldLabel(k), value: (r) => Number(get(r, k)) });
+    else if (/^(name|title|domain|hostname|email|user_email|customer_email|customerEmail|customerName|companyName|company_name|ownerEmail|subject|recipient|slug|code)$/.test(k)) sorts.push({ key: k, label: fieldLabel(k), value: (r) => get(r, k), dir: 'asc' });
+  }
+  const columns = keys.filter(scalar).slice(0, 30).map((k) => ({ label: k, value: (r: T) => get(r, k) }));
+  const search = (r: T, q: string) => {
+    const needle = q.trim().toLowerCase();
+    return !needle || keys.some((k) => {
+      const v = get(r, k);
+      return v != null && (typeof v === 'object' ? JSON.stringify(v) : String(v)).toLowerCase().includes(needle);
+    });
+  };
+  return {
+    date: dateKey ? (r: T) => get(r, dateKey) : undefined,
+    dateLabel: dateKey ? fieldLabel(dateKey).replace(/ at$/, '') : undefined,
+    amount,
+    amountLabel: amountKey ? fieldLabel(amountKey) : undefined,
+    facets, sorts, columns, search,
+  };
 }
 
 export function relativeTime(v: unknown, now = Date.now()): string {

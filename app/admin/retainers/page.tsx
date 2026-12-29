@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
@@ -70,6 +71,7 @@ export default function AdminRetainersPage() {
     await load();
   }
 
+  const deskRetainers = useAutoDesk(ledgers, 'retainers', { source: ledgers });
   return (
     <div className="p-6 space-y-6 max-w-4xl">
       <div>
@@ -108,6 +110,7 @@ export default function AdminRetainersPage() {
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border">
+        <AutoToolbar desk={deskRetainers} />
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-left">
             <tr>
@@ -120,7 +123,7 @@ export default function AdminRetainersPage() {
             </tr>
           </thead>
           <tbody>
-            {ledgers.map((l) => (
+            {deskRetainers.visible.map((l) => (
               <tr key={l.id} className="border-t border-border">
                 <td className="p-3 font-mono text-xs">
                   <button
@@ -155,6 +158,7 @@ export default function AdminRetainersPage() {
             ) : null}
           </tbody>
         </table>
+        <DeskPager desk={deskRetainers} />
       </div>
 
       <div className="rounded-xl border border-border p-4 space-y-3">

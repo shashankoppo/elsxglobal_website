@@ -274,6 +274,14 @@ export const DOMAIN_OPERATION_LABELS: Record<string, string> = {
   'staff-freeze': 'Paused by staff',
   'staff-unfreeze': 'Resumed by staff',
   renew: 'Renewed domain',
+  register: 'Registered domain',
+  'staff-record': 'Registration recorded by staff',
+  'staff-import': 'Linked from registrar account',
+  'staff-move': 'Moved to another account',
+  'staff-remind': 'Renewal reminder sent',
+  'auto-renew-on': 'Renewal billing turned on',
+  'auto-renew-off': 'Renewal billing turned off',
+  'staff-billing-date': 'Billing date changed',
 };
 
 export const operationLabel = (op: string) => DOMAIN_OPERATION_LABELS[op] || op;

@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { useAdmin } from '../layout-client';
@@ -87,6 +88,7 @@ export default function AccessRatesPage() {
     await load();
   }
 
+  const deskAccessRates = useAutoDesk(rows, 'access-rates', { source: rows });
   return (
     <div className="space-y-4">
       <ConsolePageHeader
@@ -129,6 +131,7 @@ export default function AccessRatesPage() {
         </form>
       ) : null}
       <div className="overflow-x-auto rounded-lg border border-border">
+        <AutoToolbar desk={deskAccessRates} />
         <table className="w-full text-sm">
           <thead className="bg-muted/30 text-left">
             <tr>
@@ -143,7 +146,7 @@ export default function AccessRatesPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {deskAccessRates.visible.map((row) => (
               <tr key={row.id || `${row.scope}:${row.scope_key}`} className="border-t border-border">
                 <td className="p-2">{row.scope}</td>
                 <td className="p-2 font-mono text-xs">{row.scope_key}</td>
@@ -162,6 +165,7 @@ export default function AccessRatesPage() {
             ) : null}
           </tbody>
         </table>
+        <DeskPager desk={deskAccessRates} />
       </div>
     </div>
   );

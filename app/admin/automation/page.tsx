@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { useAdmin } from '../layout-client';
@@ -64,6 +65,8 @@ export default function AutomationPage() {
     await load();
   }
 
+  const deskAutomationRules = useAutoDesk(rules, 'automation-rules', { source: rules });
+  const deskAutomationRuns = useAutoDesk(runs, 'automation-runs', { source: runs, local: true });
   return (
     <div className="space-y-4 admin-page-enter">
       <ConsolePageHeader
@@ -97,8 +100,9 @@ export default function AutomationPage() {
       ) : (
         <p className="text-sm text-muted-foreground">Staff can inspect rules. Only master can change them.</p>
       )}
+      <AutoToolbar desk={deskAutomationRules} />
       <ul className="space-y-2">
-        {rules.map((rule) => (
+        {deskAutomationRules.visible.map((rule) => (
           <li key={rule.id} className="rounded-lg border border-border p-3 flex flex-wrap items-center justify-between gap-2 admin-row-enter">
             <div>
               <p className="text-sm font-medium">{rule.name}</p>
@@ -124,14 +128,16 @@ export default function AutomationPage() {
           </li>
         ))}
       </ul>
+      <DeskPager desk={deskAutomationRules} />
       <section>
         <h2 className="text-sm font-semibold mb-2">Recent runs</h2>
+        <AutoToolbar desk={deskAutomationRuns}><a href="/admin/logs/?source=automation&range=all" className="text-[12px] text-primary hover:underline">Full history in Logs</a></AutoToolbar>
         <ul className="text-xs text-muted-foreground space-y-1">
-          {runs.map((run) => (
+          {deskAutomationRuns.visible.map((run) => (
             <li key={String(run.id)}>{String(run.created_at || '').slice(0, 19)} · {String(run.trigger_event)} · {String(run.status)} · {String(run.detail || '')}</li>
           ))}
-          {!runs.length ? <li>No automation runs yet.</li> : null}
         </ul>
+        <DeskPager desk={deskAutomationRuns} />
       </section>
     </div>
   );

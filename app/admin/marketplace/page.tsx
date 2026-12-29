@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
@@ -33,8 +34,8 @@ export default function AdminMarketplacePage() {
   async function load() {
     const [syncRes, listRes, offerRes] = await Promise.all([
       adminFetch('marketplace-sync-seeds', {}),
-      adminFetch('marketplace-list-listings', { limit: 100 }),
-      adminFetch('marketplace-list-private-offers', { limit: 50 }),
+      adminFetch('marketplace-list-listings', { limit: 500 }),
+      adminFetch('marketplace-list-private-offers', { limit: 500 }),
     ]);
     const syncJson = await syncRes.json().catch(() => ({}));
     const listJson = await listRes.json().catch(() => ({}));
@@ -107,6 +108,8 @@ export default function AdminMarketplacePage() {
     await load();
   }
 
+  const deskMarketplaceListings = useAutoDesk(listings, 'marketplace-listings', { source: listings });
+  const deskMarketplaceOffers = useAutoDesk(offers, 'marketplace-offers', { source: offers, local: true });
   return (
     <div className="p-6 max-w-5xl space-y-6">
       <div>
@@ -238,8 +241,9 @@ export default function AdminMarketplacePage() {
 
       <div>
         <h2 className="font-medium mb-2">Listings ({listings.length})</h2>
+        <AutoToolbar desk={deskMarketplaceListings} />
         <ul className="text-sm space-y-2 max-h-80 overflow-auto">
-          {listings.map((l) => (
+          {deskMarketplaceListings.visible.map((l) => (
             <li
               key={String(l.id || l.slug)}
               className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2"
@@ -257,18 +261,21 @@ export default function AdminMarketplacePage() {
             </li>
           ))}
         </ul>
+        <DeskPager desk={deskMarketplaceListings} />
       </div>
 
       <div>
         <h2 className="font-medium mb-2">Private offers ({offers.length})</h2>
+        <AutoToolbar desk={deskMarketplaceOffers} />
         <ul className="text-sm space-y-1 max-h-48 overflow-auto">
-          {offers.map((o) => (
+          {deskMarketplaceOffers.visible.map((o) => (
             <li key={String(o.id)} className="font-mono text-xs">
               {String(o.id).slice(0, 8)} · {String(o.status)} · ₹
               {(Number(o.amount_paise || 0) / 100).toLocaleString('en-IN')}
             </li>
           ))}
         </ul>
+        <DeskPager desk={deskMarketplaceOffers} />
       </div>
     </div>
   );

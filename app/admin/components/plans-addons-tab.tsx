@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from './desk-kit';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { adminFetch } from './admin-fetch';
@@ -42,6 +43,7 @@ export function PlansTab({ plans, actionLoading, togglePlanActive, deletePlan, s
     setSyncing(false);
   };
 
+  const deskPlansTab = useAutoDesk(visiblePlans, 'plans-tab', { source: plans });
   return (
     <div className="animate-fade-in space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border/50">
@@ -125,6 +127,7 @@ export function PlansTab({ plans, actionLoading, togglePlanActive, deletePlan, s
             </div>
           ) : (
             <div className="overflow-x-auto">
+              <AutoToolbar desk={deskPlansTab} noSearch />
               <table className="w-full text-left">
                 <thead className="bg-muted/20 border-b border-border/50">
                   <tr>
@@ -138,7 +141,7 @@ export function PlansTab({ plans, actionLoading, togglePlanActive, deletePlan, s
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30 text-[12px]">
-                  {visiblePlans.map((plan) => (
+                  {deskPlansTab.visible.map((plan) => (
                     <tr key={plan.id as string} className="hover:bg-muted/5 transition-colors">
                       <td className="px-4 py-2 font-medium text-foreground whitespace-nowrap">{plan.name as string}</td>
                       <td className="px-4 py-2 whitespace-nowrap"><span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-muted text-muted-foreground">{plan.tier as string}</span></td>
@@ -161,6 +164,7 @@ export function PlansTab({ plans, actionLoading, togglePlanActive, deletePlan, s
                   ))}
                 </tbody>
               </table>
+              <DeskPager desk={deskPlansTab} />
             </div>
           )}
         </div>
@@ -189,6 +193,7 @@ export function AddonsTab({ addons, actionLoading, toggleAddonActive, deleteAddo
     setSaving(false);
   };
 
+  const deskAddons = useAutoDesk(visibleAddons, 'addons', { source: addons, local: true });
   return (
     <div className="animate-fade-in space-y-4 mt-8">
       <div className="flex items-center justify-between pb-4 border-b border-border/50">
@@ -243,6 +248,7 @@ export function AddonsTab({ addons, actionLoading, toggleAddonActive, deleteAddo
             </div>
           ) : (
             <div className="overflow-x-auto">
+              <AutoToolbar desk={deskAddons} noSearch />
               <table className="w-full text-left">
                 <thead className="bg-muted/20 border-b border-border/50">
                   <tr>
@@ -255,7 +261,7 @@ export function AddonsTab({ addons, actionLoading, toggleAddonActive, deleteAddo
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30 text-[12px]">
-                  {visibleAddons.map((addon) => (
+                  {deskAddons.visible.map((addon) => (
                     <tr key={addon.id as string} className="hover:bg-muted/5 transition-colors">
                       <td className="px-4 py-2 font-medium text-foreground whitespace-nowrap">{addon.name as string}</td>
                       <td className="px-4 py-2 whitespace-nowrap"><span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-muted text-muted-foreground">{addon.category as string}</span></td>
@@ -277,6 +283,7 @@ export function AddonsTab({ addons, actionLoading, toggleAddonActive, deleteAddo
                   ))}
                 </tbody>
               </table>
+              <DeskPager desk={deskAddons} />
             </div>
           )}
         </div>

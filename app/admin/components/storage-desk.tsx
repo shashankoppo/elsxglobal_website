@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, HardDrive, Loader2, RefreshCw, Search } from 'lucide-react';
 import { adminFetch } from './admin-fetch';
+import { AutoToolbar, DeskPager, useAutoDesk } from './desk-kit';
 import {
   adminApiError,
   bucketMatchesQuery,
@@ -83,6 +84,7 @@ export function StorageDesk({ showToast }: { showToast: (t: 'success' | 'error',
       return bucketMatchesQuery(b, query);
     });
   }, [buckets, query, status]);
+  const desk = useAutoDesk(filtered, 'storage', { source: buckets, skip: ['status'] });
 
   return (
     <div className="space-y-3 console-page">
@@ -130,6 +132,7 @@ export function StorageDesk({ showToast }: { showToast: (t: 'success' | 'error',
           <option value="suspended">Suspended</option>
         </select>
       </div>
+      <AutoToolbar desk={desk} noSearch />
 
       {error ? (
         <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400">{error}</div>
@@ -137,7 +140,7 @@ export function StorageDesk({ showToast }: { showToast: (t: 'success' | 'error',
 
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-      ) : filtered.length === 0 ? (
+      ) : desk.filtered.length === 0 ? (
         <div className="console-empty">
           <AlertTriangle className="h-5 w-5 text-text-muted-v4 mb-1" />
           <p className="title">{error ? 'Inventory unavailable' : 'No buckets'}</p>
@@ -157,7 +160,7 @@ export function StorageDesk({ showToast }: { showToast: (t: 'success' | 'error',
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((b) => (
+                {desk.visible.map((b) => (
                   <tr key={b.id} data-selected={selectedId === b.id || undefined} className="cursor-pointer" onClick={() => setSelectedId(b.id)}>
                     <td>
                       <p className="font-medium">{b.name}</p>
@@ -174,6 +177,7 @@ export function StorageDesk({ showToast }: { showToast: (t: 'success' | 'error',
                 ))}
               </tbody>
             </table>
+            <DeskPager desk={desk} />
           </div>
 
           <div className="console-panel p-3 min-h-[280px]">

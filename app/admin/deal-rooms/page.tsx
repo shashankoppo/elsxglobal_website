@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminProductHeader } from '@/components/console/ProductConsole';
@@ -21,7 +22,7 @@ export default function AdminDealRoomsPage() {
   });
 
   const load = useCallback(async () => {
-    const res = await adminFetch('list-deal-rooms', { limit: 100 });
+    const res = await adminFetch('list-deal-rooms', { limit: 500 });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       setMsg((json as { error?: string }).error || 'Load failed — redeploy for migrations');
@@ -68,6 +69,7 @@ export default function AdminDealRoomsPage() {
     await load();
   }
 
+  const deskDealRooms = useAutoDesk(visible, 'deal-rooms', { source: rooms });
   return (
     <div className="space-y-4 p-4 md:p-6">
       <AdminProductHeader
@@ -126,8 +128,10 @@ export default function AdminDealRoomsPage() {
       ) : !visible.length ? (
         <ConsoleEmpty title="No rooms match this filter" hint="Clear search or status to see the full inventory." />
       ) : (
+      <>
+      <AutoToolbar desk={deskDealRooms} noSearch />
       <ul className="space-y-2 text-sm">
-        {visible.map((r) => (
+        {deskDealRooms.visible.map((r) => (
           <li key={String(r.id)} className="rounded border border-border px-3 py-2 space-y-1">
             <p className="font-mono text-xs">
               {String(r.title)} · {String(r.kind)} · {String(r.status)}
@@ -157,6 +161,8 @@ export default function AdminDealRoomsPage() {
           </li>
         ))}
       </ul>
+      <DeskPager desk={deskDealRooms} />
+      </>
       )}
     </div>
   );

@@ -138,7 +138,7 @@ export function LeadsTab({ leads, onRefresh, statusColors, loadError }: { leads:
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const res = await adminFetch('get-leads', { q: debouncedQuery, status: statusFilter, limit: 200 });
+      const res = await adminFetch('get-leads', { q: debouncedQuery, status: statusFilter, limit: 500 });
       const json = await res.json().catch(() => ({}));
       if (cancelled) return;
       if (!res.ok) {
@@ -319,7 +319,7 @@ export function PaymentsTab() {
 
   const fetchTransactions = useCallback(async (q = debouncedQuery, status = statusFilter) => {
     setLoadError('');
-    const res = await adminFetch('get-transactions', { q, status, limit: 200 });
+    const res = await adminFetch('get-transactions', { q, status, limit: 500 });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       setLoadError((json as { error?: string }).error || 'Unable to load transactions');

@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 type Sop = {
@@ -129,6 +130,7 @@ export default function AdminSopsPage() {
     }
   }
 
+  const deskSops = useAutoDesk(filtered, 'sops', { source: sops });
   return (
     <div className="space-y-4 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -187,6 +189,7 @@ export default function AdminSopsPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
         <div className="rounded-lg border border-hairline overflow-x-auto">
+          <AutoToolbar desk={deskSops} noSearch />
           <table className="w-full text-left text-xs">
             <thead className="bg-ink-surface text-text-muted-v4 border-b border-hairline">
               <tr>
@@ -206,7 +209,7 @@ export default function AdminSopsPage() {
                   </td>
                 </tr>
               )}
-              {filtered.map((s) => (
+              {deskSops.visible.map((s) => (
                 <tr
                   key={s.id}
                   className={`cursor-pointer hover:bg-ink-surface/50 ${selected?.id === s.id ? 'bg-ink-surface/70' : ''}`}
@@ -234,6 +237,7 @@ export default function AdminSopsPage() {
               )}
             </tbody>
           </table>
+          <DeskPager desk={deskSops} />
         </div>
 
         <div className="space-y-4">

@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { MODEL_REGISTRY } from '@/lib/models/registry';
@@ -33,6 +34,7 @@ export default function AdminModelsPage() {
     });
   }, [model?.id]);
 
+  const deskModelRecords = useAutoDesk(records, 'model-records', { source: records });
   return (
     <div className="space-y-4">
       <ConsolePageHeader
@@ -98,13 +100,17 @@ export default function AdminModelsPage() {
               <h3 className="text-sm font-semibold mb-2">Live records</h3>
               {recordError ? <p className="text-xs text-red-400">{recordError}</p> : null}
               {records.length ? (
+                <>
+                <AutoToolbar desk={deskModelRecords} />
                 <ul className="text-xs space-y-1">
-                  {records.map((row) => (
+                  {deskModelRecords.visible.map((row) => (
                     <li key={String(row.id || JSON.stringify(row).slice(0, 40))} className="font-mono">
                       {String(row[model.recName] || row.email || row.id || 'record')}
                     </li>
                   ))}
                 </ul>
+                <DeskPager desk={deskModelRecords} />
+                </>
               ) : (
                 <p className="text-xs text-muted-foreground">No live rows in this table yet.</p>
               )}

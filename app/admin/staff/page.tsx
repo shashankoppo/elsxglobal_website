@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { adminFetch } from '../components/admin-fetch';
@@ -107,6 +108,7 @@ export default function AdminStaffPage() {
     await load();
   }
 
+  const deskStaff = useAutoDesk(filtered, 'staff', { source: rows });
   if (!context) return null;
 
   return (
@@ -180,6 +182,7 @@ export default function AdminStaffPage() {
       />
 
       <div className="rounded-lg border border-border overflow-x-auto">
+        <AutoToolbar desk={deskStaff} noSearch />
         <table className="w-full text-xs text-left">
           <thead className="bg-muted/30 text-muted-foreground">
             <tr>
@@ -191,7 +194,7 @@ export default function AdminStaffPage() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((row) => (
+            {deskStaff.visible.map((row) => (
               <tr key={row.id} className="border-t border-border">
                 <td className="px-3 py-2">{row.email}</td>
                 <td className="px-3 py-2">
@@ -231,6 +234,7 @@ export default function AdminStaffPage() {
             ) : null}
           </tbody>
         </table>
+        <DeskPager desk={deskStaff} />
       </div>
     </div>
   );

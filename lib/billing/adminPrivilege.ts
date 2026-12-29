@@ -352,6 +352,8 @@ export const ADMIN_ACTION_PERMISSIONS: Record<string, AdminPermission> = {
   'save-saved-view': 'admin.access',
   'delete-saved-view': 'admin.access',
   'search-audit-log': 'admin.activity',
+  'get-dashboard-analytics': 'admin.stats',
+  'search-platform-logs': 'admin.activity',
   'update-lead': 'admin.invoices.write',
   'get-email-log': 'admin.read',
   'staff-session': 'admin.access',

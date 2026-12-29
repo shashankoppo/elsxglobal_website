@@ -202,6 +202,7 @@ export async function querySiteSummary(
     .select('event_name, path, visitor_id')
     .eq('site_id', siteId)
     .gte('occurred_at', since)
+    .order('occurred_at', { ascending: false })
     .limit(5000);
   if (error) throw new DomainError('validation', 'Query failed', 503);
   const rows = data || [];

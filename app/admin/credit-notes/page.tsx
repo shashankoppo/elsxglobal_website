@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { useAdmin } from '../layout-client';
@@ -45,6 +46,7 @@ export default function AdminCreditNotesPage() {
     return hay.includes(query.trim().toLowerCase());
   });
 
+  const deskCreditNotes = useAutoDesk(visible, 'credit-notes', { source: notes });
   if (!context) return null;
 
   return (
@@ -74,6 +76,7 @@ export default function AdminCreditNotesPage() {
         className="w-full max-w-md rounded border border-border bg-background px-3 py-2 text-sm"
       />
       <div className="rounded-xl border border-border overflow-x-auto">
+        <AutoToolbar desk={deskCreditNotes} noSearch />
         <table className="w-full text-xs text-left">
           <thead className="bg-muted/30 text-muted-foreground">
             <tr>
@@ -87,7 +90,7 @@ export default function AdminCreditNotesPage() {
             </tr>
           </thead>
           <tbody>
-            {visible.map((n) => (
+            {deskCreditNotes.visible.map((n) => (
               <tr key={n.id} className="border-t border-border">
                 <td className="px-3 py-2 font-mono whitespace-nowrap">
                   {new Date(n.created_at).toLocaleString()}
@@ -121,6 +124,7 @@ export default function AdminCreditNotesPage() {
             )}
           </tbody>
         </table>
+        <DeskPager desk={deskCreditNotes} />
       </div>
     </div>
   );

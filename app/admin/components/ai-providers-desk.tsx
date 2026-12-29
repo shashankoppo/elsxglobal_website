@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, KeyRound, Loader2, RefreshCw, Search } from 'lucide-react';
 import { adminFetch } from './admin-fetch';
+import { AutoToolbar, DeskPager, useAutoDesk } from './desk-kit';
 import {
   AI_PROVIDER_STATUSES,
   adminApiError,
@@ -111,6 +112,7 @@ export function AiProvidersDesk({
       return providerMatchesQuery(row, query);
     });
   }, [providers, query, status]);
+  const desk = useAutoDesk(filtered, 'ai-providers', { source: providers, skip: ['status'] });
 
   return (
     <div className="space-y-3 console-page">
@@ -166,6 +168,7 @@ export function AiProvidersDesk({
           ))}
         </select>
       </div>
+      <AutoToolbar desk={desk} noSearch />
 
       {error ? (
         <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400">{error}</div>
@@ -173,7 +176,7 @@ export function AiProvidersDesk({
 
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-      ) : filtered.length === 0 ? (
+      ) : desk.filtered.length === 0 ? (
         <div className="console-empty">
           <AlertTriangle className="h-5 w-5 text-text-muted-v4 mb-1" />
           <p className="title">{error ? emptyCopy.title : providers.length > 0 ? 'No matching providers' : emptyCopy.title}</p>
@@ -201,7 +204,7 @@ export function AiProvidersDesk({
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((row) => (
+                {desk.visible.map((row) => (
                   <tr
                     key={row.id}
                     data-selected={selectedId === row.id || undefined}
@@ -225,6 +228,7 @@ export function AiProvidersDesk({
                 ))}
               </tbody>
             </table>
+            <DeskPager desk={desk} />
           </div>
 
           <div className="console-panel p-3 min-h-[280px]">

@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useEffect, useState } from 'react';
 
 type AppRow = {
@@ -48,6 +49,7 @@ export default function AdminAppsPage() {
     await load();
   }
 
+  const deskApps = useAutoDesk(apps, 'apps', { source: apps });
   return (
     <div className="p-6 max-w-3xl space-y-4">
       <div>
@@ -82,8 +84,9 @@ export default function AdminAppsPage() {
         </div>
       ) : null}
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+      <AutoToolbar desk={deskApps} />
       <ul className="space-y-2">
-        {apps.map((a) => (
+        {deskApps.visible.map((a) => (
           <li
             key={a.id}
             className="rounded-xl border border-border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
@@ -112,6 +115,7 @@ export default function AdminAppsPage() {
           </li>
         ))}
       </ul>
+      <DeskPager desk={deskApps} />
     </div>
   );
 }

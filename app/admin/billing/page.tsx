@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useState, useEffect, useMemo } from 'react';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { PanelCard } from '@/components/ui/panel-card';
@@ -599,7 +600,7 @@ export default function AdminBillingPage() {
   // Handle Export Subscriptions CSV
   const handleExportSubscriptionsCsv = () => {
     const headers = ['Subscription ID', 'Customer Name', 'Email', 'Plan', 'Status', 'Billing Cycle', 'MRR (INR)', 'Period Start', 'Period End'];
-    const rows = filteredSubscriptions.map(s => [
+    const rows = deskSubscriptions.filtered.map(s => [
       s.id,
       `"${s.customerName.replace(/"/g, '""')}"`,
       s.customerEmail,
@@ -672,6 +673,10 @@ export default function AdminBillingPage() {
     }
   };
 
+  const deskSubscriptions = useAutoDesk(filteredSubscriptions, 'subscriptions', { source: subscriptions, skip: ['status'] });
+  const deskCreditBalances = useAutoDesk(balances, 'credit-balances', { source: balances, local: true });
+  const deskCreditLedger = useAutoDesk(creditLedger, 'credit-ledger', { source: creditLedger, local: true });
+  const deskBillingResellers = useAutoDesk(resellers, 'billing-resellers', { source: resellers, local: true });
   return (
     <div className="space-y-6 text-text-primary-v4">
       {/* Toast Notification */}
@@ -1064,6 +1069,7 @@ export default function AdminBillingPage() {
 
           {/* Subscriptions Table */}
           <div className="rounded-lg bg-ink border border-hairline overflow-x-auto shadow-sm">
+            <AutoToolbar desk={deskSubscriptions} noSearch />
             <table className="w-full text-left text-xs">
               <thead className="bg-ink-surface border-b border-hairline text-text-muted-v4 font-medium">
                 <tr>
@@ -1084,7 +1090,7 @@ export default function AdminBillingPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredSubscriptions.map(sub => (
+                  deskSubscriptions.visible.map(sub => (
                     <tr key={sub.id} className="hover:bg-ink-surface/40 transition-colors">
                       <td className="px-4 py-3">
                         <div className="font-semibold text-text-primary-v4">{sub.customerName}</div>
@@ -1169,6 +1175,7 @@ export default function AdminBillingPage() {
                 )}
               </tbody>
             </table>
+            <DeskPager desk={deskSubscriptions} />
           </div>
           <div className="flex items-center justify-between text-xs text-text-muted-v4">
             <span>{subTotal} subscription{subTotal === 1 ? '' : 's'} · page {subPage} of {subTotalPages}</span>
@@ -1244,6 +1251,7 @@ export default function AdminBillingPage() {
               Customer Credit Balances
             </h3>
             <div className="overflow-x-auto">
+              <AutoToolbar desk={deskCreditBalances} />
               <table className="w-full text-left text-xs">
                 <thead className="bg-ink-surface border-b border-hairline text-text-muted-v4">
                   <tr>
@@ -1255,7 +1263,7 @@ export default function AdminBillingPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
-                  {balances.map(b => (
+                  {deskCreditBalances.visible.map(b => (
                     <tr key={b.userId} className="hover:bg-ink-surface/40">
                       <td className="px-4 py-2.5">
                         <div className="font-medium text-text-primary-v4">{b.customerName}</div>
@@ -1291,6 +1299,7 @@ export default function AdminBillingPage() {
                   ))}
                 </tbody>
               </table>
+              <DeskPager desk={deskCreditBalances} />
             </div>
           </div>
 
@@ -1301,6 +1310,7 @@ export default function AdminBillingPage() {
               Full Credit Ledger Audit Trail
             </h3>
             <div className="overflow-x-auto">
+              <AutoToolbar desk={deskCreditLedger} />
               <table className="w-full text-left text-xs">
                 <thead className="bg-ink-surface border-b border-hairline text-text-muted-v4">
                   <tr>
@@ -1314,7 +1324,7 @@ export default function AdminBillingPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
-                  {creditLedger.map(c => {
+                  {deskCreditLedger.visible.map(c => {
                     const isPositive = c.amountPaise > 0;
                     return (
                       <tr key={c.id} className="hover:bg-ink-surface/40">
@@ -1351,6 +1361,7 @@ export default function AdminBillingPage() {
                   })}
                 </tbody>
               </table>
+              <DeskPager desk={deskCreditLedger} />
             </div>
           </div>
         </div>
@@ -1381,6 +1392,7 @@ export default function AdminBillingPage() {
           </div>
 
           <div className="rounded-lg bg-ink border border-hairline overflow-x-auto shadow-sm">
+            <AutoToolbar desk={deskBillingResellers} />
             <table className="w-full text-left text-xs">
               <thead className="bg-ink-surface border-b border-hairline text-text-muted-v4">
                 <tr>
@@ -1395,7 +1407,7 @@ export default function AdminBillingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">
-                {resellers.map(res => (
+                {deskBillingResellers.visible.map(res => (
                   <tr key={res.id} className="hover:bg-ink-surface/40">
                     <td className="px-4 py-3">
                       <div className="font-semibold text-text-primary-v4">{res.companyName}</div>
@@ -1452,6 +1464,7 @@ export default function AdminBillingPage() {
                 ))}
               </tbody>
             </table>
+            <DeskPager desk={deskBillingResellers} />
           </div>
         </div>
       )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useState } from 'react';
 
 type Stage = { id: string; title: string; happens: string; staffDo: string; href?: string };
@@ -89,6 +90,8 @@ export default function AdminLifecyclePage() {
     }
   }
 
+  const deskLifecycle = useAutoDesk(directory, 'lifecycle', { source: directory });
+  const deskLifecycleEvents = useAutoDesk(events, 'lifecycle-events', { source: events, local: true });
   return (
     <div className="p-6 max-w-5xl space-y-6">
       <div>
@@ -130,6 +133,7 @@ export default function AdminLifecyclePage() {
             <p className="p-4 text-sm text-muted-foreground">No auth.users rows found yet.</p>
           ) : (
             <div className="overflow-x-auto">
+              <AutoToolbar desk={deskLifecycle} />
               <table className="w-full text-left text-[12px]">
                 <thead>
                   <tr className="border-b border-border/50 text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -141,7 +145,7 @@ export default function AdminLifecyclePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {directory.map((row) => (
+                  {deskLifecycle.visible.map((row) => (
                     <tr key={row.id} className="border-b border-border/30 last:border-0">
                       <td className="px-4 py-2.5 font-medium">{row.email || '—'}</td>
                       <td className="px-4 py-2.5 text-muted-foreground">
@@ -162,6 +166,7 @@ export default function AdminLifecyclePage() {
                   ))}
                 </tbody>
               </table>
+              <DeskPager desk={deskLifecycle} />
             </div>
           )}
         </section>
@@ -237,11 +242,13 @@ export default function AdminLifecyclePage() {
       {events.length > 0 && (
         <section className="space-y-1">
           <h2 className="text-sm font-semibold">Notes</h2>
-          {events.map((event) => (
+          <AutoToolbar desk={deskLifecycleEvents}><a href="/admin/logs/?source=lifecycle&range=all" className="text-[12px] text-primary hover:underline">Full history in Logs</a></AutoToolbar>
+          {deskLifecycleEvents.visible.map((event) => (
             <p key={event.id} className="text-xs font-mono">
               {event.created_at} · {event.actor} · {event.stage} · {event.note || ''}
             </p>
           ))}
+          <DeskPager desk={deskLifecycleEvents} />
         </section>
       )}
     </div>

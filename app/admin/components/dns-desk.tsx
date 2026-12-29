@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Globe, Loader2, RefreshCw, Search } from 'lucide-react';
 import { adminFetch } from './admin-fetch';
+import { AutoToolbar, DeskPager, useAutoDesk } from './desk-kit';
 import {
   DNS_ZONE_STATUSES,
   adminApiError,
@@ -144,10 +145,12 @@ export function DnsDesk({
       return zoneMatchesQuery(row, query);
     });
   }, [zones, query, status]);
+  const desk = useAutoDesk(filteredZones, 'dns', { source: zones, skip: ['status'] });
 
   const filteredIndex = useMemo(() => {
     return recordsIndex.filter((row) => recordMatchesQuery(row, recordQuery || query));
   }, [recordsIndex, recordQuery, query]);
+  const indexDesk = useAutoDesk(filteredIndex, 'dns-records', { source: recordsIndex, local: true });
 
   const visibleRecords = useMemo(() => {
     return records.filter((row) => recordMatchesQuery(row, recordQuery));
@@ -203,6 +206,7 @@ export function DnsDesk({
           ))}
         </select>
       </div>
+      <AutoToolbar desk={desk} noSearch />
 
       {error ? (
         <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400">{error}</div>
@@ -210,7 +214,7 @@ export function DnsDesk({
 
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-      ) : filteredZones.length === 0 ? (
+      ) : desk.filtered.length === 0 ? (
         <div className="console-empty">
           <AlertTriangle className="h-5 w-5 text-text-muted-v4 mb-1" />
           <p className="title">{error ? emptyCopy.title : zones.length > 0 ? 'No matching zones' : emptyCopy.title}</p>
@@ -230,7 +234,7 @@ export function DnsDesk({
                 </tr>
               </thead>
               <tbody>
-                {filteredZones.map((row) => (
+                {desk.visible.map((row) => (
                   <tr key={row.id} data-selected={selectedId === row.id || undefined} className="cursor-pointer" onClick={() => setSelectedId(row.id)}>
                     <td>
                       <p className="font-medium console-mono">{row.domain}</p>
@@ -247,6 +251,7 @@ export function DnsDesk({
                 ))}
               </tbody>
             </table>
+            <DeskPager desk={desk} />
             {mode === 'records' ? (
               <div className="border-t border-hairline mt-3 pt-3">
                 <label className="console-search mb-2">
@@ -258,14 +263,15 @@ export function DnsDesk({
                     aria-label="Search DNS records"
                   />
                 </label>
-                {filteredIndex.length === 0 ? (
+                <AutoToolbar desk={indexDesk} noSearch />
+                {indexDesk.filtered.length === 0 ? (
                   <p className="text-[12px] text-text-muted-v4 px-1">
                     {recordsIndex.length === 0
                       ? 'No stored records across listed zones. Empty is correct — nothing is simulated.'
                       : 'Search hid every stored record.'}
                   </p>
                 ) : (
-                  <table>
+                  <div><table>
                     <thead>
                       <tr>
                         <th>Type</th>
@@ -275,7 +281,7 @@ export function DnsDesk({
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredIndex.map((row) => (
+                      {indexDesk.visible.map((row) => (
                         <tr
                           key={row.id}
                           className="cursor-pointer"
@@ -290,6 +296,7 @@ export function DnsDesk({
                       ))}
                     </tbody>
                   </table>
+                  <DeskPager desk={indexDesk} /></div>
                 )}
               </div>
             ) : null}

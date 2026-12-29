@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { useAdmin } from '../layout-client';
@@ -41,7 +42,7 @@ export default function AdminUsagePage() {
     setBusy('load');
     setError('');
     const res = await adminFetch('list-usage-summary', {
-      limit: 200,
+      limit: 500,
       days,
       productType: product,
       q: appliedSearch,
@@ -111,6 +112,7 @@ export default function AdminUsagePage() {
     if (!dryRun) await load();
   }
 
+  const deskUsage = useAutoDesk(rows, 'usage', { source: rows });
   if (!context) return null;
 
   return (
@@ -134,7 +136,7 @@ export default function AdminUsagePage() {
             onChange={(e) => setDays(Number(e.target.value))}
             className="mt-1 block rounded border px-2 py-1.5 text-sm bg-background"
           >
-            {USAGE_PERIOD_DAYS.map((d) => (
+            {[...USAGE_PERIOD_DAYS, 180, 365].map((d) => (
               <option key={d} value={d}>
                 {d} days
               </option>
@@ -229,6 +231,7 @@ export default function AdminUsagePage() {
       )}
 
       <div className="rounded-xl border border-border overflow-x-auto">
+        <AutoToolbar desk={deskUsage} noSearch />
         <table className="w-full text-xs text-left">
           <thead className="bg-muted/30 text-muted-foreground">
             <tr>
@@ -241,7 +244,7 @@ export default function AdminUsagePage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {deskUsage.visible.map((r) => (
               <tr key={r.id} className="border-t border-border">
                 <td className="px-3 py-2 font-mono whitespace-nowrap">
                   {r.created_at ? new Date(r.created_at).toLocaleString('en-IN') : 'Date not stored'}
@@ -270,6 +273,7 @@ export default function AdminUsagePage() {
             )}
           </tbody>
         </table>
+        <DeskPager desk={deskUsage} />
       </div>
 
       <section className="space-y-2">

@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
@@ -40,6 +41,7 @@ export default function AdminConnectorsPage() {
     void load();
   }, []);
 
+  const deskConnectors = useAutoDesk(rows, 'connectors', { source: rows });
   return (
     <div className="space-y-4 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -70,6 +72,7 @@ export default function AdminConnectorsPage() {
       {err && <p className="text-sm text-rose-400">{err}</p>}
 
       <div className="rounded-lg border border-hairline overflow-x-auto">
+        <AutoToolbar desk={deskConnectors} />
         <table className="w-full text-left text-xs">
           <thead className="bg-ink-surface text-text-muted-v4 border-b border-hairline">
             <tr>
@@ -81,7 +84,7 @@ export default function AdminConnectorsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-hairline">
-            {rows.map((r) => (
+            {deskConnectors.visible.map((r) => (
               <tr key={r.id}>
                 <td className="px-3 py-2">
                   <div className="font-semibold text-text-primary-v4">{r.name}</div>
@@ -124,6 +127,7 @@ export default function AdminConnectorsPage() {
             )}
           </tbody>
         </table>
+        <DeskPager desk={deskConnectors} />
       </div>
     </div>
   );

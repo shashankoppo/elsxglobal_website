@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useState, useEffect } from 'react';
 import { 
   ShieldAlert, ShieldCheck, CheckCircle2, XCircle, AlertTriangle, 
@@ -118,6 +119,7 @@ export default function AdminApprovalQueuePage() {
     }
   };
 
+  const deskApprovals = useAutoDesk(requests, 'approvals', { source: requests });
   return (
     <div className="space-y-6">
       {/* Header Banner */}
@@ -201,7 +203,8 @@ export default function AdminApprovalQueuePage() {
             <div className="text-xs font-mono uppercase tracking-wider text-text-muted-v4 px-1">
               {activeTab === 'history' ? 'Decided requests' : 'Active pending requests'} ({requests.length})
             </div>
-            {requests.map((req) => {
+            <AutoToolbar desk={deskApprovals} />
+            {deskApprovals.visible.map((req) => {
               const isSelected = selectedReq?.requestId === req.requestId;
               return (
                 <div
@@ -243,6 +246,7 @@ export default function AdminApprovalQueuePage() {
                 </div>
               );
             })}
+            <DeskPager desk={deskApprovals} />
           </div>
 
           {/* Right Column: Detailed Diff & Authorization Panel */}

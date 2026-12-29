@@ -193,7 +193,7 @@ export async function runDomainSync(trigger: 'cron' | 'staff', options: { force?
         const recent = await sql(`SELECT 1 FROM public.domain_price_history WHERE summary LIKE 'Synced NameSilo costs%' AND created_at > now() - interval '20 hours' LIMIT 1`);
         if (!recent[0]) {
           const { handleDomainPricingAdmin } = await import('@/lib/domains/pricingAdmin');
-          const res = await handleDomainPricingAdmin('sync-domain-costs', {}, { from: () => { throw new Error('pg'); } });
+          const res = await handleDomainPricingAdmin('sync-domain-costs', {}, { from: () => { throw new Error('pg'); } }, 'scheduled sync');
           summary.costs = res.body.message || res.body.error;
         }
       }

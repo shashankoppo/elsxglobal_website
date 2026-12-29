@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Database, Key, Loader2, RefreshCw, Search } from 'lucide-react';
 import { adminFetch } from './admin-fetch';
+import { AutoToolbar, DeskPager, useAutoDesk } from './desk-kit';
 import {
   adminApiError,
   keyMatchesQuery,
@@ -168,10 +169,12 @@ export function KvDesk({ showToast }: { showToast: (t: 'success' | 'error', m: s
       return keysIndex.some((entry) => entry.namespaceId === row.id && keyMatchesQuery(entry, query));
     });
   }, [namespaces, keysIndex, query, status]);
+  const desk = useAutoDesk(filteredNamespaces, 'kv', { source: namespaces, skip: ['status'] });
 
   const filteredIndex = useMemo(() => {
     return keysIndex.filter((row) => keyMatchesQuery(row, keyQuery || query));
   }, [keysIndex, keyQuery, query]);
+  const indexDesk = useAutoDesk(filteredIndex, 'kv-keys', { source: keysIndex, local: true });
 
   const visibleKeys = useMemo(() => {
     return keys.filter((row) => keyMatchesQuery(row, keyQuery));
@@ -226,6 +229,7 @@ export function KvDesk({ showToast }: { showToast: (t: 'success' | 'error', m: s
           <option value="recorded">Inventory recorded</option>
         </select>
       </div>
+      <AutoToolbar desk={desk} noSearch />
 
       {error ? (
         <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400">{error}</div>
@@ -233,7 +237,7 @@ export function KvDesk({ showToast }: { showToast: (t: 'success' | 'error', m: s
 
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-      ) : filteredNamespaces.length === 0 ? (
+      ) : desk.filtered.length === 0 ? (
         <div className="console-empty">
           <AlertTriangle className="h-5 w-5 text-text-muted-v4 mb-1" />
           <p className="title">{error ? emptyCopy.title : namespaces.length > 0 ? 'No matching namespaces' : emptyCopy.title}</p>
@@ -254,7 +258,7 @@ export function KvDesk({ showToast }: { showToast: (t: 'success' | 'error', m: s
                 </tr>
               </thead>
               <tbody>
-                {filteredNamespaces.map((row) => (
+                {desk.visible.map((row) => (
                   <tr key={row.id} data-selected={selectedId === row.id || undefined} className="cursor-pointer" onClick={() => setSelectedId(row.id)}>
                     <td>
                       <p className="font-medium console-mono">{row.name}</p>
@@ -272,6 +276,7 @@ export function KvDesk({ showToast }: { showToast: (t: 'success' | 'error', m: s
                 ))}
               </tbody>
             </table>
+            <DeskPager desk={desk} />
             <div className="border-t border-hairline mt-3 pt-3">
               <label className="console-search mb-2">
                 <Search aria-hidden />
@@ -282,14 +287,15 @@ export function KvDesk({ showToast }: { showToast: (t: 'success' | 'error', m: s
                   aria-label="Search KV keys"
                 />
               </label>
-              {filteredIndex.length === 0 ? (
+              <AutoToolbar desk={indexDesk} noSearch />
+                {indexDesk.filtered.length === 0 ? (
                 <p className="text-[12px] text-text-muted-v4 px-1">
                   {keysIndex.length === 0
                     ? 'No stored keys across listed namespaces. Empty is correct — nothing is simulated.'
                     : 'Search hid every stored key.'}
                 </p>
               ) : (
-                <table>
+                <div><table>
                   <thead>
                     <tr>
                       <th>Key</th>
@@ -301,7 +307,7 @@ export function KvDesk({ showToast }: { showToast: (t: 'success' | 'error', m: s
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredIndex.map((row) => (
+                    {indexDesk.visible.map((row) => (
                       <tr
                         key={row.id}
                         className="cursor-pointer"
@@ -325,6 +331,7 @@ export function KvDesk({ showToast }: { showToast: (t: 'success' | 'error', m: s
                     ))}
                   </tbody>
                 </table>
+                  <DeskPager desk={indexDesk} /></div>
               )}
             </div>
           </div>

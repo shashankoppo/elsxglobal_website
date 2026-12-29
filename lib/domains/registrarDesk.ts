@@ -231,7 +231,32 @@ async function paidTransferId(admin: AdminLike, orderId: unknown): Promise<strin
   }
 }
 
+async function logFulfillment(serviceId: string, operation: 'register' | 'renew', result: { ok: boolean; message: string }, summary: Record<string, unknown>) {
+  try {
+    const { withPgClient } = await import('@/lib/db/pgFallback');
+    await withPgClient((client) => client.query(
+      `INSERT INTO public.domain_operations (service_id, user_id, domain, operation, idempotency_key, status, request_summary, response_detail, actor, completed_at)
+       SELECT id, user_id, lower(coalesce(domain, hostname, '')), $2, $3, $4, $5::jsonb, $6, 'system', now()
+       FROM public.hosting_services WHERE id = $1 ON CONFLICT (idempotency_key) DO NOTHING`,
+      [serviceId, operation, `${operation}:${serviceId}:${Date.now()}`, result.ok ? 'completed' : 'failed', JSON.stringify(summary), result.message.slice(0, 500)],
+    ));
+  } catch {
+    // Logging must not change the registrar outcome.
+  }
+}
+
 export async function registerPaidDomain(
+  admin: AdminLike,
+  serviceId: string,
+): Promise<{ ok: boolean; message: string }> {
+  const result = await runRegistration(admin, serviceId);
+  if (!['Domain is already registered.', 'Service not found', 'This service is not a domain registration.', 'Transfer paid and waiting for staff review.'].includes(result.message)) {
+    await logFulfillment(serviceId, 'register', result, {});
+  }
+  return result;
+}
+
+async function runRegistration(
   admin: AdminLike,
   serviceId: string,
 ): Promise<{ ok: boolean; message: string }> {
@@ -389,7 +414,13 @@ export async function registerPaidDomain(
   return { ok: true, message: note };
 }
 
-export async function renewPaidDomain(admin: AdminLike, serviceId: string, years = 1): Promise<{ ok: boolean; message: string }> {
+export async function renewPaidDomain(admin: AdminLike, serviceId: string, years = 1, logged = false): Promise<{ ok: boolean; message: string }> {
+  const result = await runRenewal(admin, serviceId, years);
+  if (!logged && result.message !== 'Not a domain service.') await logFulfillment(serviceId, 'renew', result, { years });
+  return result;
+}
+
+async function runRenewal(admin: AdminLike, serviceId: string, years: number): Promise<{ ok: boolean; message: string }> {
   const { data: service } = await admin.from('hosting_services').select('*').eq('id', serviceId).maybeSingle();
   if (!service || !isDomainService(service)) return { ok: true, message: 'Not a domain service.' };
   const domain = normalizeDomainName(service.domain || service.hostname);
@@ -460,7 +491,7 @@ export async function renewDomainForInvoice(admin: AdminLike, serviceId: string,
   }).catch(() => undefined);
   if (!claimed) return;
   const priced = await domainInvoiceRenewal(admin, serviceId);
-  const result = await renewPaidDomain(admin, serviceId, priced?.years || 1);
+  const result = await renewPaidDomain(admin, serviceId, priced?.years || 1, true);
   await withPgClient((client) => client.query(
     'UPDATE public.domain_operations SET status = $2, response_detail = $3, completed_at = now() WHERE id = $1',
     [claimed, result.ok ? 'completed' : 'failed', result.message],

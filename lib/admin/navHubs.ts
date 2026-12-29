@@ -60,7 +60,7 @@ export const ADMIN_HUBS: NavGroupDef[] = [
       { id: 'health', label: 'System health', icon: 'ops', items: ['ops', 'orchestration', 'terminal', 'sops'] },
       { id: 'automation', label: 'Automation', icon: 'automation', items: ['automation', 'connectors', 'allocations', 'models'] },
       { id: 'mail', label: 'Mail', icon: 'emails', items: ['emails'] },
-      { id: 'team', label: 'Team & audit', icon: 'staff', items: ['staff', 'access', 'iam', 'activity'] },
+      { id: 'team', label: 'Team & audit', icon: 'staff', items: ['staff', 'access', 'iam', 'activity', 'logs'] },
       { id: 'settings', label: 'Settings', icon: 'settings-site', items: ['settings-site', 'settings-payment', 'settings-platform', 'settings-provisioning', 'settings-integrations', 'settings-access'] },
     ],
   },

@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
@@ -16,7 +17,7 @@ export default function AdminReferralsPage() {
 
   const load = useCallback(async () => {
     setBusy('load');
-    const res = await adminFetch('list-referral-rewards', { limit: 100 });
+    const res = await adminFetch('list-referral-rewards', { limit: 500 });
     const json = await res.json().catch(() => ({}));
     setBusy('');
     if (!res.ok) {
@@ -67,6 +68,9 @@ export default function AdminReferralsPage() {
     await load();
   }
 
+  const deskReferralCodes = useAutoDesk(codes, 'referral-codes', { source: codes });
+  const deskReferralAttributions = useAutoDesk(attributions, 'referral-attributions', { source: attributions, local: true });
+  const deskReferralRewards = useAutoDesk(rewards, 'referral-rewards', { source: rewards, local: true });
   return (
     <div className="p-6 max-w-5xl space-y-6">
       <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -108,13 +112,17 @@ export default function AdminReferralsPage() {
             No referral codes yet. Issue one for a customer, or wait until they open Referrals in the portal.
           </p>
         ) : (
+          <>
+          <AutoToolbar desk={deskReferralCodes} />
           <ul className="space-y-2 text-sm">
-            {codes.map((c) => (
+            {deskReferralCodes.visible.map((c) => (
               <li key={String(c.id)} className="rounded border border-border px-3 py-2 font-mono text-xs">
                 {String(c.code)} · user {String(c.user_id)} · {c.active === false ? 'inactive' : 'active'}
               </li>
             ))}
           </ul>
+          <DeskPager desk={deskReferralCodes} />
+          </>
         )}
       </section>
 
@@ -125,14 +133,18 @@ export default function AdminReferralsPage() {
             No referred checkouts yet.
           </p>
         ) : (
+          <>
+          <AutoToolbar desk={deskReferralAttributions} />
           <ul className="space-y-2 text-sm">
-            {attributions.map((a) => (
+            {deskReferralAttributions.visible.map((a) => (
               <li key={String(a.id)} className="rounded border border-border px-3 py-2 font-mono text-xs">
                 referrer {String(a.referrer_user_id).slice(0, 8)} → referee {String(a.referee_user_id).slice(0, 8)}
                 {a.order_id ? ` · order ${String(a.order_id).slice(0, 8)}` : ''}
               </li>
             ))}
           </ul>
+          <DeskPager desk={deskReferralAttributions} />
+          </>
         )}
       </section>
 
@@ -143,8 +155,10 @@ export default function AdminReferralsPage() {
             No rewards yet. A pending reward is created after a referred order is paid and claimed.
           </p>
         ) : (
+          <>
+          <AutoToolbar desk={deskReferralRewards} />
           <ul className="space-y-2 text-sm">
-            {rewards.map((r) => (
+            {deskReferralRewards.visible.map((r) => (
               <li key={String(r.id)} className="rounded border border-border px-3 py-2 flex justify-between gap-2">
                 <span className="font-mono text-xs">
                   {String(r.referrer_user_id)} · ₹
@@ -163,6 +177,8 @@ export default function AdminReferralsPage() {
               </li>
             ))}
           </ul>
+          <DeskPager desk={deskReferralRewards} />
+          </>
         )}
       </section>
     </div>

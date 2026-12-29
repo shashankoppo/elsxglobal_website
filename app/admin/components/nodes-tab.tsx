@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from './desk-kit';
 import { useState, useEffect } from 'react';
 import { adminFetch } from './admin-fetch';
 import { Loader2, Plus, Server, Edit3, Trash2, CheckCircle, AlertCircle, Save, X as XIcon, Lock } from 'lucide-react';
@@ -115,6 +116,7 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
     </div>
   );
 
+  const deskNodes = useAutoDesk(nodes, 'nodes', { source: nodes });
   return (
     <div className="animate-fade-in space-y-4">
       <div
@@ -248,6 +250,7 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
             </div>
           ) : (
             <div className="overflow-x-auto">
+              <AutoToolbar desk={deskNodes} />
               <table className="w-full text-left">
                 <thead className="bg-muted/20 border-b border-border/50">
                   <tr>
@@ -261,7 +264,7 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30 text-[12px]">
-                  {nodes.map((node) => (
+                  {deskNodes.visible.map((node) => (
                     <tr key={node.id} className="hover:bg-muted/5 transition-colors group">
                       <td className="px-4 py-2 font-medium text-foreground whitespace-nowrap">
                         <div className="flex items-center gap-2">
@@ -300,6 +303,7 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
                   ))}
                 </tbody>
               </table>
+              <DeskPager desk={deskNodes} />
             </div>
           )}
         </div>

@@ -131,6 +131,7 @@ export const NAV_PERMISSION: Record<string, AdminPermission> = {
   payments: 'admin.orders.read',
   leads: 'admin.read',
   activity: 'admin.activity',
+  logs: 'admin.activity',
   notifications: 'admin.access',
   models: 'admin.read',
   allocations: 'admin.read',

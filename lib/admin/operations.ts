@@ -30,6 +30,8 @@ export const OPS_ACTIONS = new Set([
   'save-saved-view',
   'delete-saved-view',
   'search-audit-log',
+  'get-dashboard-analytics',
+  'search-platform-logs',
 ]);
 
 const ENTITY_READ: Record<string, AdminPermission> = {
@@ -116,10 +118,18 @@ async function dailyOps(role: AdminRole, days: number) {
          FROM public.support_tickets t LEFT JOIN auth.users u ON u.id = t.user_id
          WHERE t.status IN ('open', 'in_progress', 'pending')
          ORDER BY t.created_at ASC LIMIT 200`) : none,
-    sql(`SELECT d.id, d.domain, d.expires_at, d.auto_renew, d.status, d.user_id, u.email AS customer_email
-         FROM public.domain_registrations d LEFT JOIN auth.users u ON u.id = d.user_id
-         WHERE d.expires_at IS NOT NULL AND d.expires_at <= now() + make_interval(days => $1::int)
-           AND COALESCE(d.status, '') NOT IN ('cancelled', 'transferred', 'deleted')
+    sql(`SELECT * FROM (
+           SELECT s.id, COALESCE(s.domain, s.hostname) AS domain, s.user_id, u.email AS customer_email,
+             COALESCE(CASE WHEN s.specs_json->'registrar'->>'expires' ~ '^\\d{4}-\\d{2}-\\d{2}' THEN left(s.specs_json->'registrar'->>'expires', 10)::timestamptz END,
+               s.next_renewal_at, s.renewal_date) AS expires_at,
+             COALESCE(h.auto_renew, false) AS auto_renew,
+             COALESCE(s.specs_json->'registrar'->>'status', s.status) AS status
+           FROM public.hosting_services s
+           LEFT JOIN auth.users u ON u.id = s.user_id
+           LEFT JOIN LATERAL (SELECT auto_renew FROM public.hosting_subscriptions x WHERE x.service_id = s.id LIMIT 1) h ON true
+           WHERE (s.plan_id LIKE 'domain-%' OR lower(COALESCE(s.tier, '')) = 'domain' OR s.plan_name ILIKE '%Domain Registration')
+             AND COALESCE(s.status, '') NOT IN ('cancelled', 'canceled', 'terminated', 'deleted')
+         ) d WHERE d.expires_at IS NOT NULL AND d.expires_at <= now() + make_interval(days => $1::int)
          ORDER BY d.expires_at ASC LIMIT 200`, [Math.max(days, 30)]),
     one(`SELECT
       (SELECT count(*) FROM public.orchestration_jobs WHERE state IN ('failed', 'dead_letter')) AS jobs_failed,
@@ -387,6 +397,17 @@ async function handle(ctx: Ctx): Promise<Result> {
       if (!uuid(p.id)) return fail('Unknown view');
       await sql(`DELETE FROM public.admin_ops_views WHERE id = $1 AND owner_id = $2`, [p.id, user.id]);
       return ok({ ok: true });
+    }
+
+    case 'get-dashboard-analytics': {
+      const { loadDashboardAnalytics } = await import('@/lib/admin/dashboardAnalytics');
+      return ok({ data: await loadDashboardAnalytics(p, role) });
+    }
+
+    case 'search-platform-logs': {
+      const { searchPlatformLogs } = await import('@/lib/admin/platformLogs');
+      const data = await searchPlatformLogs(p, role);
+      return data ? ok({ data }) : fail('Your role cannot view this log', 403);
     }
 
     case 'search-audit-log': {

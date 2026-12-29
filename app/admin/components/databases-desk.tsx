@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Database, Loader2, RefreshCw, Search } from 'lucide-react';
 import { adminFetch } from './admin-fetch';
+import { AutoToolbar, DeskPager, useAutoDesk } from './desk-kit';
 import { DATABASE_STATUSES } from '@/lib/managed-db/inventory';
 import {
   adminApiError,
@@ -153,6 +154,7 @@ export function DatabasesDesk({ showToast }: { showToast: (t: 'success' | 'error
       return databaseMatchesQuery(row, query);
     });
   }, [databases, query, status]);
+  const desk = useAutoDesk(filtered, 'databases', { source: databases, skip: ['status'] });
 
   return (
     <div className="space-y-3 console-page">
@@ -201,6 +203,7 @@ export function DatabasesDesk({ showToast }: { showToast: (t: 'success' | 'error
           ))}
         </select>
       </div>
+      <AutoToolbar desk={desk} noSearch />
 
       {error ? (
         <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-400">{error}</div>
@@ -208,7 +211,7 @@ export function DatabasesDesk({ showToast }: { showToast: (t: 'success' | 'error
 
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-      ) : filtered.length === 0 ? (
+      ) : desk.filtered.length === 0 ? (
         <div className="console-empty">
           <AlertTriangle className="h-5 w-5 text-text-muted-v4 mb-1" />
           <p className="title">{error ? emptyCopy.title : databases.length > 0 ? 'No matching databases' : emptyCopy.title}</p>
@@ -230,7 +233,7 @@ export function DatabasesDesk({ showToast }: { showToast: (t: 'success' | 'error
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((row) => (
+                {desk.visible.map((row) => (
                   <tr key={row.id} data-selected={selectedId === row.id || undefined} className="cursor-pointer" onClick={() => setSelectedId(row.id)}>
                     <td>
                       <p className="font-medium">{row.name}</p>
@@ -249,6 +252,7 @@ export function DatabasesDesk({ showToast }: { showToast: (t: 'success' | 'error
                 ))}
               </tbody>
             </table>
+            <DeskPager desk={desk} />
           </div>
 
           <div className="console-panel p-3 min-h-[280px]">

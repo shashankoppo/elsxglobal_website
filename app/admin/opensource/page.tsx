@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 
@@ -64,6 +65,7 @@ export default function AdminOpensourcePage() {
     await load();
   }
 
+  const deskOss = useAutoDesk(rows, 'oss', { source: rows });
   return (
     <div className="p-6 max-w-4xl space-y-6">
       <div>
@@ -130,8 +132,9 @@ export default function AdminOpensourcePage() {
 
       <div>
         <h2 className="font-medium mb-2">Configured ({rows.length})</h2>
+        <AutoToolbar desk={deskOss} />
         <ul className="space-y-2 text-sm">
-          {rows.map((r) => (
+          {deskOss.visible.map((r) => (
             <li key={String(r.id)} className="rounded border border-border px-3 py-2 flex justify-between gap-2">
               <span className="font-mono text-xs">
                 {String(r.provider)} · {String(r.name)} · {String(r.status)} ·{' '}
@@ -147,6 +150,7 @@ export default function AdminOpensourcePage() {
             </li>
           ))}
         </ul>
+        <DeskPager desk={deskOss} />
       </div>
 
       <div>

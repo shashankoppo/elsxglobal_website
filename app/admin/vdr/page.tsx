@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminProductHeader } from '@/components/console/ProductConsole';
@@ -36,6 +37,7 @@ export default function AdminVdrPage() {
     void load();
   }, [load]);
 
+  const deskVdr = useAutoDesk(rooms, 'vdr', { source: rooms });
   return (
     <div className="space-y-4 p-4 md:p-6">
       <AdminProductHeader
@@ -61,8 +63,10 @@ export default function AdminVdrPage() {
       {rooms.length === 0 && !msg ? (
         <ConsoleEmpty title={query ? 'No VaultVDR rooms match this search' : 'No VaultVDR rooms'} hint="Customer-created rooms appear here after the first-party VDR migration is applied." />
       ) : rooms.length === 0 ? null : (
+        <>
+        <AutoToolbar desk={deskVdr} noSearch />
         <ul className="divide-y divide-hairline rounded border border-hairline">
-          {rooms.map((room) => (
+          {deskVdr.visible.map((room) => (
             <li key={room.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
               <div>
                 <p className="text-sm font-medium">{room.title}</p>
@@ -90,6 +94,8 @@ export default function AdminVdrPage() {
             </li>
           ))}
         </ul>
+        <DeskPager desk={deskVdr} />
+        </>
       )}
     </div>
   );

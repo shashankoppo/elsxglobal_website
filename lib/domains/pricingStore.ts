@@ -66,11 +66,25 @@ export function loadPricingConfig(fresh = false): Promise<PricingConfig> {
   return cache.value;
 }
 
-async function history(scope: string, summary: string) {
-  await query('INSERT INTO public.domain_price_history (scope, summary) VALUES ($1, $2)', [scope, summary.slice(0, 300)]);
+type Changes = Record<string, [unknown, unknown]>;
+
+export function diffRecords(before: object | null | undefined, after: object): Changes {
+  const a = (before || {}) as Record<string, unknown>;
+  const out: Changes = {};
+  for (const [key, value] of Object.entries(after)) {
+    if (JSON.stringify(a[key] ?? null) !== JSON.stringify(value ?? null)) out[key] = [a[key] ?? null, value ?? null];
+  }
+  return out;
 }
 
-export async function savePricingPolicy(raw: Partial<DomainPricingPolicy>) {
+async function history(scope: string, summary: string, actor = '', changes: Record<string, unknown> = {}) {
+  await query('INSERT INTO public.domain_price_history (scope, summary, actor, changes) VALUES ($1, $2, $3, $4::jsonb)', [
+    scope, summary.slice(0, 300), actor.slice(0, 254), JSON.stringify(changes),
+  ]).catch(() => query('INSERT INTO public.domain_price_history (scope, summary) VALUES ($1, $2)', [scope, summary.slice(0, 300)]));
+}
+
+export async function savePricingPolicy(raw: Partial<DomainPricingPolicy>, actor = '') {
+  const before = (await loadPricingConfig(true)).policy;
   const policy = normalizePolicy(raw);
   await query(
     `INSERT INTO public.domain_pricing_settings (id, policy, updated_at) VALUES (1, $1, now())
@@ -78,12 +92,14 @@ export async function savePricingPolicy(raw: Partial<DomainPricingPolicy>) {
     [JSON.stringify(policy)],
   );
   cache = null;
-  await history('policy', 'Updated global domain pricing rules');
+  await history('policy', 'Updated global domain pricing rules', actor, diffRecords(before, policy));
   return policy;
 }
 
-export async function saveRateOverrides(rows: Array<Partial<DomainRateOverride>>, summary?: string) {
+export async function saveRateOverrides(rows: Array<Partial<DomainRateOverride>>, summary?: string, actor = '') {
   const catalog = new Map(listDomainTlds().map((tld) => [tld.planId, tld]));
+  const previous = new Map((await loadPricingConfig(true)).overrides.map((row) => [row.planId, row]));
+  const bulk: Record<string, Changes> = {};
   const saved: DomainRateOverride[] = [];
   for (const raw of rows) {
     const tld = catalog.get(String(raw.planId || ''));
@@ -95,23 +111,28 @@ export async function saveRateOverrides(rows: Array<Partial<DomainRateOverride>>
       [tld.planId, JSON.stringify(rate)],
     );
     saved.push(rate);
-    if (!summary) {
-      await history(tld.tld, `${tld.tld}: register ₹${rate.registerPaise / 100}, renew ₹${rate.renewPaise / 100}, transfer ₹${rate.transferPaise / 100}${rate.enabled ? '' : ' (disabled)'}`);
+    const changes = diffRecords(previous.get(tld.planId), rate);
+    if (summary) {
+      if (Object.keys(changes).length) bulk[tld.tld] = changes;
+    } else {
+      await history(tld.tld, `${tld.tld}: register ₹${rate.registerPaise / 100}, renew ₹${rate.renewPaise / 100}, transfer ₹${rate.transferPaise / 100}${rate.enabled ? '' : ' (disabled)'}`, actor, changes);
     }
   }
   cache = null;
-  if (summary && saved.length) await history('bulk', summary);
+  if (summary && saved.length) await history('bulk', summary, actor, bulk);
   return saved;
 }
 
-export async function resetRateOverride(planId: string) {
-  await query('DELETE FROM public.domain_tld_rates WHERE plan_id = $1', [planId]);
+export async function resetRateOverride(planId: string, actor = '') {
+  const rows = await query('DELETE FROM public.domain_tld_rates WHERE plan_id = $1 RETURNING rate', [planId]);
   cache = null;
-  await history(planId, `Reset ${planId} to catalog defaults`);
+  const tld = listDomainTlds().find((row) => row.planId === planId);
+  await history(tld?.tld || planId, `Reset ${tld?.tld || planId} to catalog defaults`, actor, tld && rows[0] ? diffRecords(rows[0].rate, defaultRateOverride(tld)) : {});
 }
 
-export async function listPriceHistory() {
-  return query('SELECT id, scope, summary, created_at FROM public.domain_price_history ORDER BY created_at DESC LIMIT 50').catch(() => []);
+export async function listPriceHistory(limit = 500) {
+  return query('SELECT id, scope, summary, actor, changes, created_at FROM public.domain_price_history ORDER BY created_at DESC LIMIT $1', [limit])
+    .catch(() => query('SELECT id, scope, summary, created_at FROM public.domain_price_history ORDER BY created_at DESC LIMIT $1', [limit]).catch(() => []));
 }
 
 export async function loadAccountPolicy(userId: string): Promise<DomainAccountPolicy> {
@@ -124,23 +145,24 @@ export async function listAccountPolicies() {
   return rows.map((row) => ({ ...normalizeAccountPolicy(String(row.user_id), row.policy), email: String(row.email || ''), updatedAt: row.updated_at }));
 }
 
-export async function saveAccountPolicy(email: string, raw: Partial<DomainAccountPolicy>) {
+export async function saveAccountPolicy(email: string, raw: Partial<DomainAccountPolicy>, actor = '') {
   const address = email.trim().toLowerCase();
   const users = await query('SELECT id, email FROM auth.users WHERE lower(email) = $1 LIMIT 1', [address]);
   if (!users[0]) return null;
   const policy = normalizeAccountPolicy(String(users[0].id), raw);
+  const prior = await query('SELECT policy FROM public.domain_account_policies WHERE user_id = $1', [policy.userId]).catch(() => []);
   await query(
     `INSERT INTO public.domain_account_policies (user_id, email, policy, updated_at) VALUES ($1, $2, $3, now())
      ON CONFLICT (user_id) DO UPDATE SET email = EXCLUDED.email, policy = EXCLUDED.policy, updated_at = now()`,
     [policy.userId, address, JSON.stringify(policy)],
   );
-  await history('account', `Updated domain policy for ${address}`);
+  await history('account', `Updated domain policy for ${address}`, actor, diffRecords(normalizeAccountPolicy(policy.userId, prior[0]?.policy), policy));
   return policy;
 }
 
-export async function deleteAccountPolicy(userId: string) {
-  const rows = await query('DELETE FROM public.domain_account_policies WHERE user_id = $1 RETURNING email', [userId]);
-  if (rows[0]) await history('account', `Removed domain policy for ${rows[0].email}`);
+export async function deleteAccountPolicy(userId: string, actor = '') {
+  const rows = await query('DELETE FROM public.domain_account_policies WHERE user_id = $1 RETURNING email, policy', [userId]);
+  if (rows[0]) await history('account', `Removed domain policy for ${rows[0].email}`, actor, diffRecords(normalizeAccountPolicy(userId, rows[0].policy), normalizeAccountPolicy(userId, null)));
 }
 
 export async function countOwnedDomains(userId: string): Promise<number> {

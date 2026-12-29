@@ -70,7 +70,7 @@ export function toInventory(row: Row): DomainInventoryRow {
   };
 }
 
-const COLUMNS = `s.id, s.user_id, s.domain, s.hostname, s.plan_id, s.plan_name, s.tier, s.status, s.setup_status,
+const COLUMNS = `s.id, s.user_id, s.order_id, s.domain, s.hostname, s.plan_id, s.plan_name, s.tier, s.status, s.setup_status,
   s.specs_json, s.created_at, s.issued_at, s.renewal_date, s.next_renewal_at`;
 
 export async function listInventory(userId?: string, limit = 2000): Promise<DomainInventoryRow[]> {

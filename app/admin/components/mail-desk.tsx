@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from './desk-kit';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, RefreshCw, Send } from 'lucide-react';
 import { adminFetch } from './admin-fetch';
@@ -192,6 +193,13 @@ export function MailDesk() {
     });
   }, [outbox, search]);
 
+  const visibleMailboxes = useMemo(() => mailboxes.filter((row) => `${row.local_part || ''}@${row.domain || ''} ${row.forward_to || ''} ${row.status || ''}`.toLowerCase().includes(mailboxSearch.trim().toLowerCase())), [mailboxes, mailboxSearch]);
+  const deskMailboxes = useAutoDesk(visibleMailboxes, 'mailboxes', { source: mailboxes, local: true });
+  const deskMailOutbox = useAutoDesk(filteredOutbox, 'mail-outbox', { source: outbox });
+  const deskMailLog = useAutoDesk(filteredLog, 'mail-log', { source: emails, local: true });
+  const deskMailTemplates = useAutoDesk(templates, 'mail-templates', { source: templates, local: true });
+  const deskMailSuppressions = useAutoDesk(suppressions, 'mail-suppressions', { source: suppressions, local: true });
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16">
@@ -312,6 +320,7 @@ export function MailDesk() {
       {tab === 'queue' ? (
         <div className="rounded-lg bg-background border border-border overflow-hidden">
           <div className="overflow-x-auto">
+            <AutoToolbar desk={deskMailOutbox} noSearch><a href="/admin/logs/?source=mail&range=all" className="text-[12px] text-primary hover:underline">Full history in Logs</a></AutoToolbar>
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
@@ -323,7 +332,7 @@ export function MailDesk() {
                 </tr>
               </thead>
               <tbody className="text-[12px]">
-                {filteredOutbox.map((row) => (
+                {deskMailOutbox.visible.map((row) => (
                   <tr key={row.id} className="border-b border-border/30 last:border-0">
                     <td className="px-4 py-2.5 truncate max-w-[180px] text-muted-foreground">{row.recipient}</td>
                     <td className="px-4 py-2.5 font-medium truncate max-w-[260px]">{row.subject}</td>
@@ -357,6 +366,7 @@ export function MailDesk() {
                 ) : null}
               </tbody>
             </table>
+            <DeskPager desk={deskMailOutbox} />
           </div>
         </div>
       ) : null}
@@ -370,6 +380,7 @@ export function MailDesk() {
         ) : (
           <div className="rounded-lg bg-background border border-border overflow-hidden">
             <div className="overflow-x-auto">
+              <AutoToolbar desk={deskMailLog} noSearch><a href="/admin/logs/?source=email-log&range=all" className="text-[12px] text-primary hover:underline">Full history in Logs</a></AutoToolbar>
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border/50 bg-muted/20 text-[10px] text-muted-foreground uppercase tracking-wider">
@@ -381,7 +392,7 @@ export function MailDesk() {
                   </tr>
                 </thead>
                 <tbody className="text-[12px]">
-                  {filteredLog.map((row) => (
+                  {deskMailLog.visible.map((row) => (
                     <tr key={row.id} className="border-b border-border/30 last:border-0">
                       <td className="px-4 py-2.5 truncate max-w-[180px] text-muted-foreground">{row.recipient}</td>
                       <td className="px-4 py-2.5 font-medium truncate max-w-[260px]">{row.subject}</td>
@@ -398,6 +409,7 @@ export function MailDesk() {
                   ))}
                 </tbody>
               </table>
+              <DeskPager desk={deskMailLog} />
             </div>
           </div>
         )
@@ -406,6 +418,7 @@ export function MailDesk() {
       {tab === 'templates' ? (
         <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
           <div className="rounded-lg border border-border overflow-hidden">
+            <AutoToolbar desk={deskMailTemplates} />
             <table className="w-full text-left text-[12px]">
               <thead>
                 <tr className="border-b border-border/50 bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -415,7 +428,7 @@ export function MailDesk() {
                 </tr>
               </thead>
               <tbody>
-                {templates.map((row) => (
+                {deskMailTemplates.visible.map((row) => (
                   <tr key={row.id} className="border-t border-border/40">
                     <td className="px-3 py-2">
                       <div className="font-medium">{row.id}</div>
@@ -431,6 +444,7 @@ export function MailDesk() {
                 ))}
               </tbody>
             </table>
+            <DeskPager desk={deskMailTemplates} />
           </div>
           <div className="rounded-lg border border-border bg-[#0b1220] min-h-[360px] overflow-hidden">
             {preview ? (
@@ -534,6 +548,7 @@ export function MailDesk() {
             className="w-full px-3 py-1.5 rounded-md bg-background border border-border text-[13px]"
           />
           <div className="rounded-lg border border-border overflow-hidden">
+            <AutoToolbar desk={deskMailboxes} noSearch />
             <table className="w-full text-left text-[12px]">
               <thead>
                 <tr className="border-b border-border/50 bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -553,12 +568,7 @@ export function MailDesk() {
                     <td className="px-3 py-4 text-muted-foreground" colSpan={5}>No mailbox rows stored.</td>
                   </tr>
                 ) : (
-                  mailboxes
-                    .filter((row) => {
-                      const hay = `${row.local_part || ''}@${row.domain || ''} ${row.forward_to || ''} ${row.status || ''}`.toLowerCase();
-                      return hay.includes(mailboxSearch.trim().toLowerCase());
-                    })
-                    .map((row) => (
+                  deskMailboxes.visible.map((row) => (
                     <tr key={row.id} className="border-b border-border/40">
                       <td className="px-3 py-2">{row.local_part}@{row.domain}</td>
                       <td className="px-3 py-2">{row.forward_to || '—'}</td>
@@ -570,6 +580,7 @@ export function MailDesk() {
                 )}
               </tbody>
             </table>
+            <DeskPager desk={deskMailboxes} />
           </div>
         </div>
       ) : null}
@@ -606,6 +617,7 @@ export function MailDesk() {
             <p className="text-sm text-muted-foreground">Suppression changes require master site settings access.</p>
           )}
           <div className="rounded-lg border border-border overflow-hidden">
+            <AutoToolbar desk={deskMailSuppressions} />
             <table className="w-full text-left text-[12px]">
               <thead>
                 <tr className="border-b border-border/50 bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -616,7 +628,7 @@ export function MailDesk() {
                 </tr>
               </thead>
               <tbody>
-                {suppressions.map((row) => (
+                {deskMailSuppressions.visible.map((row) => (
                   <tr key={row.email} className="border-t border-border/40">
                     <td className="px-3 py-2">{row.email}</td>
                     <td className="px-3 py-2">{row.reason || 'manual'}</td>
@@ -648,6 +660,7 @@ export function MailDesk() {
                 ) : null}
               </tbody>
             </table>
+            <DeskPager desk={deskMailSuppressions} />
           </div>
         </div>
       ) : null}

@@ -1,18 +1,29 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAdmin } from '../layout-client';
 import { DomainDesk, type DomainDeskView } from '../components/domain-desk';
 import { DomainPricingDesk } from '../components/domain-pricing-desk';
 
-const TABS: Array<[DomainDeskView | 'pricing', string]> = [
-  ['overview', 'Overview'], ['domains', 'Domains'], ['transfers', 'Transfers'], ['customers', 'Customers'],
-  ['pricing', 'Pricing and policies'], ['sync', 'Sync'], ['api', 'API'], ['activity', 'Activity'],
+type View = DomainDeskView | 'pricing';
+const TABS: Array<[View, string]> = [
+  ['overview', 'Overview'], ['domains', 'Domains'], ['sales', 'Sales and margins'], ['quote', 'Quote'], ['transfers', 'Transfers'], ['customers', 'Customers'],
+  ['pricing', 'Pricing and policies'], ['sync', 'Sync'], ['api', 'API'], ['activity', 'Activity log'],
 ];
 
 export default function AdminDomainsPage() {
   const context = useAdmin();
-  const [view, setView] = useState<DomainDeskView | 'pricing'>('overview');
+  const [view, setViewState] = useState<View>('overview');
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get('view');
+    if (v && TABS.some(([id]) => id === v)) setViewState(v as View);
+  }, []);
+  const setView = useCallback((v: View) => {
+    setViewState(v);
+    const url = new URL(window.location.href);
+    if (v === 'overview') url.searchParams.delete('view'); else url.searchParams.set('view', v);
+    window.history.replaceState(window.history.state, '', url.href);
+  }, []);
   if (!context) return null;
   return (
     <div className="space-y-4">

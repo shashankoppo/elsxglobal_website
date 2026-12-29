@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
@@ -153,6 +154,8 @@ export default function AllocationsPage() {
     if (auditId === id) await openAudit(id);
   }
 
+  const deskAllocations = useAutoDesk(rows, 'allocations', { source: rows });
+  const deskAllocationEvents = useAutoDesk(events, 'allocation-events', { source: events, local: true });
   return (
     <div className="space-y-4 admin-page-enter">
       <ConsolePageHeader
@@ -228,6 +231,7 @@ export default function AllocationsPage() {
         <p className="text-sm text-muted-foreground">Your role can inspect scoped allocations. Only master can grant, override, or revoke.</p>
       )}
       <div className="overflow-x-auto rounded-lg border border-border">
+        <AutoToolbar desk={deskAllocations} noSearch />
         <table className="w-full text-sm">
           <thead className="bg-muted/30 text-left">
             <tr>
@@ -242,7 +246,7 @@ export default function AllocationsPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {deskAllocations.visible.map((row) => (
               <tr key={row.id} className="border-t border-border admin-row-enter">
                 <td className="p-2 font-mono text-xs">{row.recipient_user_id.slice(0, 8)} · {row.recipient_kind}</td>
                 <td className="p-2">{row.resource_kind}</td>
@@ -265,6 +269,7 @@ export default function AllocationsPage() {
             {!rows.length ? <tr><td className="p-3 text-muted-foreground" colSpan={8}>No allocations in your scope.</td></tr> : null}
           </tbody>
         </table>
+        <DeskPager desk={deskAllocations} />
       </div>
       {auditId ? (
         <section className="rounded-lg border border-border p-4 space-y-2 admin-drawer">
@@ -272,11 +277,13 @@ export default function AllocationsPage() {
             <h2 className="text-sm font-semibold">Allocation audit</h2>
             <button type="button" className="text-xs underline" onClick={() => { setAuditId(''); setEvents([]); }}>Close</button>
           </div>
-          {events.length ? events.map((event) => (
+          <AutoToolbar desk={deskAllocationEvents}><a href="/admin/logs/?source=allocations&range=all" className="text-[12px] text-primary hover:underline">Full history in Logs</a></AutoToolbar>
+          {events.length ? deskAllocationEvents.visible.map((event) => (
             <p key={event.id} className="text-xs text-muted-foreground">
               {String(event.created_at || '').slice(0, 19)} · {event.event_type} · remaining {event.remaining_after ?? '—'} · {event.actor_email || 'system'} · {event.reason || ''}
             </p>
           )) : <p className="text-xs text-muted-foreground">No audit events yet.</p>}
+          <DeskPager desk={deskAllocationEvents} />
         </section>
       ) : null}
     </div>

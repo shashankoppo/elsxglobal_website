@@ -27,6 +27,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
       { id: 'approval-queue', href: '/admin/approval-queue/', label: 'Approvals', manages: 'Dual-control queue for critical actions', badgeable: true },
       { id: 'actions', href: '/admin/actions/', label: 'Action gateway', manages: 'Action gateway trail and intent tests' },
       { id: 'activity', href: '/admin/activity/', label: 'Activity log', manages: 'Staff actions' },
+      { id: 'logs', href: '/admin/logs/', label: 'Log explorer', manages: 'Security, billing, domain, job, and email logs in one search' },
       { id: 'notifications', href: '/admin/notifications/', label: 'Notifications', manages: 'Live billing, security, system, and SLA events', badgeable: true },
       { id: 'models', href: '/admin/models/', label: 'Models', manages: 'IR-model registry for platform entities' },
     ],

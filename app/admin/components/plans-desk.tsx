@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { adminFetch } from './admin-fetch';
+import { AutoToolbar, useAutoDesk } from './desk-kit';
 import {
   formatPlanInr,
   groupPlans,
@@ -70,7 +71,8 @@ export function PlansDesk({
     });
   }, [rows, query, category, visibility]);
 
-  const groups = useMemo(() => groupPlans(filtered), [filtered]);
+  const desk = useAutoDesk(filtered, 'plans', { source: rows, skip: ['category'] });
+  const groups = groupPlans(desk.filtered);
   const stats = useMemo(() => summarizePlans(rows), [rows]);
   const categories = useMemo(() => {
     const set = new Set(rows.map((p) => String(p.category || p.tier || 'custom')));
@@ -192,7 +194,8 @@ export function PlansDesk({
               <option value="retired">Retired / disabled</option>
             </select>
           </div>
-          <p className="text-[12px] text-muted-foreground">{filtered.length} plan(s) in this view · {rows.length} in catalog</p>
+          <AutoToolbar desk={desk} noSearch />
+          <p className="text-[12px] text-muted-foreground">{desk.filtered.length} plan(s) in this view · {rows.length} in catalog</p>
         </>
       )}
 

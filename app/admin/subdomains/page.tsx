@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 
@@ -79,6 +80,7 @@ export default function AdminSubdomainsPage() {
     await load();
   }
 
+  const deskSubdomains = useAutoDesk(surfaces, 'subdomains', { source: surfaces });
   return (
     <div className="p-6 max-w-5xl space-y-6">
       <div>
@@ -113,7 +115,8 @@ export default function AdminSubdomainsPage() {
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : (
         <div className="space-y-3">
-          {surfaces.map((s) => (
+          <AutoToolbar desk={deskSubdomains} />
+          {deskSubdomains.visible.map((s) => (
             <article key={s.id} className="rounded border border-border p-4 space-y-2">
               <div className="flex flex-wrap justify-between gap-2">
                 <div>
@@ -153,6 +156,7 @@ export default function AdminSubdomainsPage() {
               )}
             </article>
           ))}
+          <DeskPager desk={deskSubdomains} />
         </div>
       )}
     </div>

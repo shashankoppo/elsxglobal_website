@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { adminFetch } from '../components/admin-fetch';
@@ -233,6 +234,9 @@ export default function AdminPartnersPage() {
     await load();
   }
 
+  const deskResellers = useAutoDesk(filteredResellers, 'resellers', { source: resellers });
+  const deskPartnerProfiles = useAutoDesk(visibleProfiles, 'partner-profiles', { source: profiles, local: true });
+  const deskPartnerOps = useAutoDesk(visibleOps, 'partner-ops', { source: ops, local: true });
   return (
     <div className="p-6 space-y-6 max-w-6xl">
       <div>
@@ -332,6 +336,7 @@ export default function AdminPartnersPage() {
           <p className="text-sm text-muted-foreground">None match. Approve a reseller application, then authorize.</p>
         ) : (
           <div className="overflow-x-auto">
+            <AutoToolbar desk={deskResellers} noSearch />
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground">
                 <tr>
@@ -344,7 +349,7 @@ export default function AdminPartnersPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredResellers.map((r) => (
+                {deskResellers.visible.map((r) => (
                   <tr key={r.id} className="border-t border-border/50">
                     <td className="py-2 pr-3">
                       <div className="font-medium">{r.company_name || '—'}</div>
@@ -379,6 +384,7 @@ export default function AdminPartnersPage() {
                 ))}
               </tbody>
             </table>
+            <DeskPager desk={deskResellers} />
           </div>
         )}
       </section>
@@ -583,8 +589,10 @@ export default function AdminPartnersPage() {
         {visibleProfiles.length === 0 ? (
           <p className="text-sm text-muted-foreground">No saved capacity or delivery profiles yet.</p>
         ) : (
+          <>
+          <AutoToolbar desk={deskPartnerProfiles} noSearch />
           <ul className="space-y-2">
-            {visibleProfiles.map((row) => (
+            {deskPartnerProfiles.visible.map((row) => (
               <li key={`${row.user_id}-${row.program}`} className="border-b border-border/40 pb-3 last:border-0 space-y-1">
                 <div className="flex flex-wrap justify-between gap-2 text-sm">
                   <strong>{row.program}</strong>
@@ -601,6 +609,8 @@ export default function AdminPartnersPage() {
               </li>
             ))}
           </ul>
+          <DeskPager desk={deskPartnerProfiles} />
+          </>
         )}
       </section>
 
@@ -618,8 +628,10 @@ export default function AdminPartnersPage() {
         ) : visibleOps.length === 0 ? (
           <p className="text-sm text-muted-foreground">No partner work items match this search.</p>
         ) : (
+          <>
+          <AutoToolbar desk={deskPartnerOps} noSearch />
           <ul className="space-y-2">
-            {visibleOps.map((item) => (
+            {deskPartnerOps.visible.map((item) => (
               <li key={item.id} className="border-b border-border/40 pb-3 last:border-0 space-y-1">
                 <div className="flex flex-wrap justify-between gap-2 text-sm">
                   <strong>{item.title}</strong>
@@ -647,6 +659,8 @@ export default function AdminPartnersPage() {
               </li>
             ))}
           </ul>
+          <DeskPager desk={deskPartnerOps} />
+          </>
         )}
       </section>
 
@@ -825,11 +839,13 @@ function ApplicationList({
   authorize: { id: string; margin: string; creditInr: string };
   setAuthorize: (value: { id: string; margin: string; creditInr: string }) => void;
 }) {
+  const deskPartnerApps = useAutoDesk(rows, 'partner-apps', { source: rows, local: true });
   if (rows.length === 0) return null;
   return (
     <section className="space-y-3">
       <h2 className="text-sm font-semibold">{title}</h2>
-      {rows.map((row) => (
+      <AutoToolbar desk={deskPartnerApps} noSearch />
+      {deskPartnerApps.visible.map((row) => (
         <article key={row.id} className="rounded border border-border p-4 space-y-2">
           <div className="flex flex-wrap justify-between gap-2">
             <strong>{row.company_name}</strong>
@@ -903,6 +919,7 @@ function ApplicationList({
           )}
         </article>
       ))}
+      <DeskPager desk={deskPartnerApps} />
     </section>
   );
 }

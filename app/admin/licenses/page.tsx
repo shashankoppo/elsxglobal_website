@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminProductHeader } from '@/components/console/ProductConsole';
@@ -80,6 +81,7 @@ export default function AdminLicensesPage() {
     if (res.ok) await load();
   }
 
+  const deskLicenses = useAutoDesk(rows, 'licenses', { source: rows });
   return (
     <div className="space-y-4 p-4 md:p-6">
       <AdminProductHeader
@@ -149,6 +151,7 @@ export default function AdminLicensesPage() {
         <ConsoleEmpty title={query ? 'No licenses match this search' : 'No licenses issued'} hint="Issue a license above, or fulfill a license SKU to mint the first row." />
       ) : (
         <div className="overflow-x-auto rounded border border-hairline">
+          <AutoToolbar desk={deskLicenses} noSearch />
           <table className="w-full text-left text-[12.5px]">
             <thead className="bg-muted/30 text-[10px] uppercase tracking-wide text-text-muted-v4">
               <tr>
@@ -162,7 +165,7 @@ export default function AdminLicensesPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
+              {deskLicenses.visible.map((row) => (
                 <tr key={row.id} className="border-t border-hairline">
                   <td className="px-3 py-2 font-medium">{row.product_id}</td>
                   <td className="px-3 py-2 font-mono text-[11px]">
@@ -192,6 +195,7 @@ export default function AdminLicensesPage() {
               ))}
             </tbody>
           </table>
+          <DeskPager desk={deskLicenses} />
         </div>
       )}
     </div>

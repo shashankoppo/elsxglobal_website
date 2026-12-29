@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { useAdmin } from '../layout-client';
@@ -31,7 +32,7 @@ export default function AdminOrchestrationPage() {
     setBusy('load');
     setMsg('');
     const res = await adminFetch('list-orchestration-jobs', {
-      limit: 100,
+      limit: 1000,
       state: stateFilter || undefined,
     });
     const json = await res.json().catch(() => ({}));
@@ -78,6 +79,7 @@ export default function AdminOrchestrationPage() {
     await load();
   }
 
+  const deskOrchestration = useAutoDesk(jobs, 'orchestration', { source: jobs });
   if (!context) return null;
 
   return (
@@ -127,6 +129,7 @@ export default function AdminOrchestrationPage() {
       {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
 
       <div className="rounded-xl border border-border overflow-x-auto">
+        <AutoToolbar desk={deskOrchestration}><a href="/admin/logs/?source=jobs&range=all" className="text-[12px] text-primary hover:underline">Full history in Logs</a></AutoToolbar>
         <table className="w-full text-xs text-left">
           <thead className="bg-muted/30 text-muted-foreground">
             <tr>
@@ -139,7 +142,7 @@ export default function AdminOrchestrationPage() {
             </tr>
           </thead>
           <tbody>
-            {jobs.map((j) => (
+            {deskOrchestration.visible.map((j) => (
               <tr key={j.id} className="border-t border-border align-top">
                 <td className="px-3 py-2 font-mono whitespace-nowrap">
                   <button type="button" className="underline" onClick={() => setOpenJob(j)}>
@@ -168,6 +171,7 @@ export default function AdminOrchestrationPage() {
             )}
           </tbody>
         </table>
+        <DeskPager desk={deskOrchestration} />
       </div>
       {openJob ? (
         <div className="rounded-xl border border-border p-4 space-y-2 text-sm">

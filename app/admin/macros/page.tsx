@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { useAdmin } from '../layout-client';
@@ -70,6 +71,7 @@ export default function AdminMacrosPage() {
     await load();
   }
 
+  const deskMacros = useAutoDesk(visible, 'macros', { source: macros });
   if (!context) return null;
 
   return (
@@ -140,8 +142,9 @@ export default function AdminMacrosPage() {
         className="w-full rounded border px-3 py-2 text-sm bg-background"
       />
 
+      <AutoToolbar desk={deskMacros} noSearch />
       <ul className="space-y-2">
-        {visible.map((m) => (
+        {deskMacros.visible.map((m) => (
           <li key={m.id} className="rounded-xl border border-border p-3 text-sm space-y-1">
             <div className="flex justify-between gap-2">
               <span className="font-medium">{m.title}</span>
@@ -188,10 +191,8 @@ export default function AdminMacrosPage() {
             ) : null}
           </li>
         ))}
-        {visible.length === 0 && (
-          <p className="text-sm text-muted-foreground">{msg && !macros.length ? 'Macros could not be loaded.' : macros.length ? 'No macros match this search.' : 'No macros yet.'}</p>
-        )}
       </ul>
+      <DeskPager desk={deskMacros} />
     </div>
   );
 }

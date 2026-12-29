@@ -31,7 +31,7 @@ export type Tab =
   | 'overview' | 'daily-ops' | 'backend' | 'orders' | 'plans' | 'addons' | 'coupons' | 'services' | 'users' | 'tickets'
   | 'invoices' | 'leads' | 'payments' | 'billing' | 'emails' | 'settings-payment'
   | 'settings-provisioning' | 'settings-site' | 'settings-platform' | 'settings-integrations' | 'settings-nodes'
-  | 'cloud' | 'approval-queue' | 'actions' | 'terminal' | 'activity' | 'ai-governance' | 'security'
+  | 'cloud' | 'approval-queue' | 'actions' | 'terminal' | 'activity' | 'logs' | 'ai-governance' | 'security'
   | 'workers' | 'storage' | 'dns' | 'tunnels' | 'containers' | 'databases' | 'pages'
   | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'quotes' | 'marketplace' | 'opensource' | 'deal-rooms' | 'apps' | 'referrals' | 'retainers' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
   | 'hosting-power' | 'domains' | 'orchestration' | 'usage' | 'cdn' | 'waf' | 'onion'
@@ -117,6 +117,7 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   payments: Wallet,
   leads: DbIcon,
   activity: ShieldCheck,
+  logs: ShieldCheck,
   notifications: Bell,
   emails: Send,
   'settings-payment': CreditCard,

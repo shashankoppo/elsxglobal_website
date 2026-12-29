@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { AutoToolbar, DeskPager, btn, ctl, downloadCsv, useAutoDesk } from '../components/desk-kit';
+import { rowsToCsv } from '@/lib/admin/deskFilters';
 import { AdminProductHeader } from '@/components/console/ProductConsole';
 import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip } from '@/components/console/ConsoleKit';
 
@@ -22,12 +24,18 @@ type Summary = {
   sinceHours: number;
 };
 
+const RANGES: Array<[number, string]> = [[24, 'Last 24 hours'], [168, 'Last 7 days'], [720, 'Last 30 days'], [2160, 'Last 90 days'], [8760, 'Last 12 months']];
+
 export default function AdminAnalyticsPage() {
   const [sites, setSites] = useState<Site[]>([]);
   const [selected, setSelected] = useState<string>('');
   const [summary, setSummary] = useState<Summary | null>(null);
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(true);
+  const [hours, setHours] = useState(168);
+  const [tick, setTick] = useState(0);
+  const [pathQuery, setPathQuery] = useState('');
+  const desk = useAutoDesk(sites, 'analytics-sites');
 
   const loadSites = useCallback(async () => {
     setLoading(true);
@@ -38,7 +46,7 @@ export default function AdminAnalyticsPage() {
     if (!res.ok) setMsg(json.error?.message || json.error || 'Could not load analytics sites');
     if (!selected && rows[0]) setSelected(rows[0].id);
     setLoading(false);
-  }, [selected]);
+  }, [selected, hours, tick]);
 
   useEffect(() => {
     loadSites();
@@ -50,7 +58,7 @@ export default function AdminAnalyticsPage() {
       return;
     }
     (async () => {
-      const res = await fetch(`/api/v1/analytics/query?site_id=${selected}&since_hours=24`);
+      const res = await fetch(`/api/v1/analytics/query?site_id=${selected}&since_hours=${hours}`);
       const json = await res.json();
       if (res.ok) {
         setSummary(json.data || json);
@@ -64,7 +72,8 @@ export default function AdminAnalyticsPage() {
 
   async function createSite(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
     const res = await fetch('/api/v1/analytics/sites', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -76,7 +85,7 @@ export default function AdminAnalyticsPage() {
       return;
     }
     setMsg(`Created. Write key (once): ${json.data?.write_key || json.write_key}`);
-    e.currentTarget.reset();
+    form.reset();
     await loadSites();
   }
 
@@ -107,7 +116,8 @@ export default function AdminAnalyticsPage() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
           <div className="divide-y divide-hairline rounded border border-hairline">
-            {sites.map((s) => (
+            <AutoToolbar desk={desk} placeholder="Search sites" />
+            {desk.visible.map((s) => (
               <button
                 key={s.id}
                 type="button"
@@ -120,24 +130,36 @@ export default function AdminAnalyticsPage() {
                 </div>
               </button>
             ))}
+            <DeskPager desk={desk} />
           </div>
           <div className="space-y-3 rounded border border-hairline p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="Date range" className={ctl} value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+                {RANGES.map(([h, label]) => <option key={h} value={h}>{label}</option>)}
+              </select>
+              <button type="button" className={btn} onClick={() => setTick((t) => t + 1)}>Refresh</button>
+              {summary?.topPaths.length ? <button type="button" className={btn} onClick={() => downloadCsv('analytics-paths', rowsToCsv(summary.topPaths, [{ label: 'path', value: (p) => p.path }, { label: 'count', value: (p) => p.count }]))}>Export paths</button> : null}
+            </div>
             {summary ? (
               <>
                 <ConsoleStatStrip
                   items={[
-                    { label: `Events (${summary.sinceHours}h)`, value: summary.eventCount },
+                    { label: `Events (${summary.sinceHours >= 48 ? `${Math.round(summary.sinceHours / 24)}d` : `${summary.sinceHours}h`})`, value: summary.eventCount },
                     { label: 'Pageviews', value: summary.pageviews },
                     { label: 'Visitors', value: summary.uniqueVisitors },
                   ]}
                 />
+                {summary.eventCount >= 5000 ? <p className="text-xs text-warn">Showing the latest 5,000 events in this range.</p> : null}
                 <div>
-                  <p className="mb-1 text-xs font-semibold">Top paths</p>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold">Top paths</p>
+                    <input aria-label="Filter paths" placeholder="Filter paths" className={ctl} value={pathQuery} onChange={(e) => setPathQuery(e.target.value)} />
+                  </div>
                   {!summary.topPaths.length ? (
                     <p className="text-xs text-text-muted-v4">No paths yet.</p>
                   ) : null}
                   <ul className="space-y-1 font-mono text-xs">
-                    {summary.topPaths.map((p) => (
+                    {summary.topPaths.filter((p) => p.path.toLowerCase().includes(pathQuery.trim().toLowerCase())).map((p) => (
                       <li key={p.path} className="flex justify-between gap-2">
                         <span className="truncate">{p.path}</span>
                         <span>{p.count}</span>

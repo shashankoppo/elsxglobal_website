@@ -1,5 +1,6 @@
 'use client';
 
+import { AutoToolbar, DeskPager, useAutoDesk } from './desk-kit';
 import { useState, useEffect } from 'react';
 import { adminFetch } from './admin-fetch';
 import { Loader2, Plus, Tag, Trash2, Edit, Save } from 'lucide-react';
@@ -72,6 +73,8 @@ export function CouponsTab({ showToast }: { showToast: (t: 'success' | 'error', 
     }
   };
 
+  const visibleCoupons = coupons.filter((coupon) => String(coupon.code || '').toLowerCase().includes(query.trim().toLowerCase()));
+  const deskCoupons = useAutoDesk(visibleCoupons, 'coupons', { source: coupons });
   if (loading) return <div className="flex items-center justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
 
   return (
@@ -163,6 +166,7 @@ export function CouponsTab({ showToast }: { showToast: (t: 'success' | 'error', 
              </div>
           ) : (
             <div className="overflow-x-auto">
+              <AutoToolbar desk={deskCoupons} noSearch />
               <table className="w-full text-left">
                 <thead className="bg-muted/20 border-b border-border/50">
                   <tr>
@@ -179,7 +183,7 @@ export function CouponsTab({ showToast }: { showToast: (t: 'success' | 'error', 
                       <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">No coupons match this search.</td>
                     </tr>
                   ) : null}
-                  {coupons.filter((coupon) => String(coupon.code || '').toLowerCase().includes(query.trim().toLowerCase())).map(coupon => (
+                  {deskCoupons.visible.map(coupon => (
                     <tr key={coupon.id} className="hover:bg-muted/5 transition-colors group">
                       <td className="px-4 py-2">
                         <div className="flex items-center gap-2 font-mono font-medium text-foreground">
@@ -208,6 +212,7 @@ export function CouponsTab({ showToast }: { showToast: (t: 'success' | 'error', 
                   ))}
                 </tbody>
               </table>
+              <DeskPager desk={deskCoupons} />
             </div>
           )}
         </div>

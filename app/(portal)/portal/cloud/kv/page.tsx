@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Database, Key, Loader2, Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
@@ -20,6 +22,18 @@ import {
   sanitizeNamespaceName,
   sanitizeTtlSeconds,
 } from '@/lib/kv/keys';
+import {
+  asList,
+  asRecord,
+  dataOf,
+  gatewayPending,
+  getJson,
+  matchesQuery,
+  sendJson,
+  text,
+} from '@/lib/portal/desks/ai-storage-http';
+
+const DESK_WORKFLOW_ID = 'kv';
 
 const KV_DESK_PATH = '/portal/cloud/kv';
 const KV_HONESTY = 'Keys stay in the platform store on this deployment. Empty stays empty.';
@@ -51,21 +65,6 @@ type PendingMutation =
   | { action: 'delete_key'; namespaceId: string; key: string; intentId: string }
   | { action: 'delete_namespace'; namespaceId: string; intentId: string };
 
-function apiError(payload: unknown, fallback: string) {
-  if (!payload || typeof payload !== 'object') return fallback;
-  const body = payload as { error?: string | { message?: string } };
-  if (typeof body.error === 'string') return body.error;
-  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
-  return fallback;
-}
-
-function gatewayPayload(json: Record<string, unknown>): ActionExecutionResult | null {
-  const data = (json.data || json) as ActionExecutionResult & { gateway?: ActionExecutionResult };
-  if (data?.status && data.status !== 'executed') return data;
-  if (data?.gateway?.status && data.gateway.status !== 'executed') return data.gateway;
-  return null;
-}
-
 export default function KvManagementPage() {
   const [namespaces, setNamespaces] = useState<Namespace[]>([]);
   const [entries, setEntries] = useState<KvEntry[]>([]);
@@ -79,6 +78,8 @@ export default function KvManagementPage() {
   const [notice, setNotice] = useState('');
   const [backendTitle, setBackendTitle] = useState('Account key-value inventory');
   const [backendDetail, setBackendDetail] = useState('');
+  const [backendStore, setBackendStore] = useState('');
+  const [backendReachable, setBackendReachable] = useState<boolean | null>(null);
   const [stats, setStats] = useState({ totalNamespaces: 0, totalKeys: 0, totalSizeLabel: '0 B' });
   const [truncated, setTruncated] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -110,58 +111,75 @@ export default function KvManagementPage() {
   const loadNamespaces = useCallback(async (keepId?: string | null) => {
     setLoading(true);
     setError('');
-    try {
-      const res = await fetch('/api/cloud/kv');
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setNamespaces([]);
-        setError(apiError(json, 'Namespaces could not be loaded.'));
-        return;
-      }
-      const data = json.data || json;
-      const list = Array.isArray(data.namespaces) ? data.namespaces : [];
-      setNamespaces(list);
-      setBackendTitle(data.backend?.title || 'Account key-value inventory');
-      setBackendDetail(data.backend?.detail || '');
-      setStats({
-        totalNamespaces: Number(data.stats?.totalNamespaces || list.length),
-        totalKeys: Number(data.stats?.totalKeys || 0),
-        totalSizeLabel: data.stats?.totalSizeLabel || '0 B',
-      });
-      setSelectedId((prev) => {
-        const wanted = keepId === undefined ? prev : keepId;
-        if (wanted && list.some((ns: Namespace) => ns.id === wanted)) return wanted;
-        return list[0]?.id || null;
-      });
-    } catch {
+    const result = await getJson('/api/cloud/kv', 'Namespaces could not be loaded.');
+    if (!result.ok) {
       setNamespaces([]);
-      setError('Namespaces could not be loaded.');
-    } finally {
+      setBackendStore('');
+      setBackendReachable(null);
+      setError(result.error || 'Namespaces could not be loaded.');
       setLoading(false);
+      return;
     }
+    const data = dataOf(result.json);
+    const list = asList(data.namespaces).map((row) => ({
+      id: text(row.id),
+      name: text(row.name),
+      description: text(row.description) || null,
+      entryCount: Number(row.entryCount || 0),
+      sizeBytes: Number(row.sizeBytes || 0),
+      sizeLabel: text(row.sizeLabel, formatBytes(Number(row.sizeBytes || 0))),
+      createdAt: text(row.createdAt, text(row.created_at)),
+    }));
+    setNamespaces(list);
+    const backend = asRecord(data.backend);
+    setBackendTitle(text(backend.title, 'Account key-value inventory'));
+    setBackendDetail(text(backend.detail));
+    setBackendStore(text(backend.mode) || text(backend.store));
+    setBackendReachable(typeof backend.reachable === 'boolean' ? backend.reachable : null);
+    const statsRow = asRecord(data.stats);
+    setStats({
+      totalNamespaces: Number(statsRow.totalNamespaces || list.length),
+      totalKeys: Number(statsRow.totalKeys || 0),
+      totalSizeLabel: text(statsRow.totalSizeLabel, '0 B'),
+    });
+    setSelectedId((prev) => {
+      const wanted = keepId === undefined ? prev : keepId;
+      if (wanted && list.some((ns) => ns.id === wanted)) return wanted;
+      return list[0]?.id || null;
+    });
+    setLoading(false);
   }, []);
 
   const loadEntries = useCallback(async (namespaceId: string) => {
     setKeysLoading(true);
-    try {
-      const res = await fetch(`/api/cloud/kv?namespace=${encodeURIComponent(namespaceId)}`);
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setEntries([]);
-        setError(apiError(json, 'Keys could not be loaded.'));
-        return;
-      }
-      const data = json.data || json;
-      const list = Array.isArray(data.entries) ? data.entries : [];
-      setEntries(list);
-      setTruncated(Boolean(data.truncated));
-      setSelectedKey((prev) => (prev && list.some((entry: KvEntry) => entry.key === prev) ? prev : list[0]?.key || null));
-    } catch {
+    const result = await getJson(`/api/cloud/kv?namespace=${encodeURIComponent(namespaceId)}`, 'Keys could not be loaded.');
+    if (!result.ok) {
       setEntries([]);
-      setError('Keys could not be loaded.');
-    } finally {
+      setError(result.error || 'Keys could not be loaded.');
       setKeysLoading(false);
+      return;
     }
+    const data = dataOf(result.json);
+    const list = asList(data.entries).map((row) => ({
+      key: text(row.key),
+      value: text(row.value),
+      preview: text(row.preview, text(row.value)),
+      sizeBytes: Number(row.sizeBytes || 0),
+      ttlSeconds: typeof row.ttlSeconds === 'number' ? row.ttlSeconds : null,
+      expiresAt: text(row.expiresAt) || null,
+      updatedAt: text(row.updatedAt),
+    }));
+    setEntries(list);
+    const backend = asRecord(data.backend);
+    if (Object.keys(backend).length) {
+      setBackendTitle(text(backend.title, 'Account key-value inventory'));
+      setBackendDetail(text(backend.detail));
+      setBackendStore(text(backend.mode) || text(backend.store));
+      setBackendReachable(typeof backend.reachable === 'boolean' ? backend.reachable : null);
+    }
+    setTruncated(Boolean(data.truncated));
+    setSelectedKey((prev) => (prev && list.some((entry) => entry.key === prev) ? prev : list[0]?.key || null));
+    setKeysLoading(false);
   }, []);
 
   const { live } = useDeskSync({
@@ -186,17 +204,14 @@ export default function KvManagementPage() {
     void loadEntries(selectedId);
   }, [selectedId, loadEntries]);
 
-  const filteredNamespaces = useMemo(() => {
-    const q = nsSearch.trim().toLowerCase();
-    if (!q) return namespaces;
-    return namespaces.filter((ns) => ns.name.includes(q) || (ns.description || '').toLowerCase().includes(q));
-  }, [namespaces, nsSearch]);
-
-  const filteredEntries = useMemo(() => {
-    const q = keySearch.trim().toLowerCase();
-    if (!q) return entries;
-    return entries.filter((entry) => entry.key.toLowerCase().includes(q) || entry.value.toLowerCase().includes(q));
-  }, [entries, keySearch]);
+  const filteredNamespaces = useMemo(
+    () => namespaces.filter((ns) => matchesQuery(`${ns.name} ${ns.description || ''}`, nsSearch)),
+    [namespaces, nsSearch],
+  );
+  const filteredEntries = useMemo(
+    () => entries.filter((entry) => matchesQuery(`${entry.key} ${entry.value}`, keySearch)),
+    [entries, keySearch],
+  );
 
   const copyText = async (id: string, value: string) => {
     await navigator.clipboard.writeText(value);
@@ -207,70 +222,53 @@ export default function KvManagementPage() {
   const mutate = async (payload: Record<string, unknown>, confirmationToken?: string, intentId?: string) => {
     setBusy(true);
     setError('');
-    try {
-      const res = await fetch('/api/cloud/kv', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...payload,
-          options: confirmationToken || intentId ? { confirmationToken, intentId } : undefined,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (res.status === 402) {
-        setError(apiError(json, 'Purchase a KV plan before creating a namespace.'));
-        return false;
-      }
-      const pendingGateway = gatewayPayload(json);
-      if (pendingGateway) {
-        setGatewayResult(pendingGateway);
-        setGatewayOpen(true);
-        return { pending: true as const, intentId: pendingGateway.intentId };
-      }
-      if (!res.ok || json.success === false) {
-        setError(apiError(json, 'The key-value change was not saved.'));
-        return false;
-      }
-      return json.data || json;
-    } catch {
-      setError('The key-value change was not saved.');
+    const result = await sendJson(
+      '/api/cloud/kv',
+      'POST',
+      { ...payload, options: confirmationToken || intentId ? { confirmationToken, intentId } : undefined },
+      'The key-value change was not saved.',
+    );
+    setBusy(false);
+    if (result.status === 402) {
+      setError(result.error || 'Purchase a KV plan before creating a namespace.');
       return false;
-    } finally {
-      setBusy(false);
     }
+    const pendingGateway = gatewayPending(result.json);
+    if (pendingGateway) {
+      setGatewayResult(dataOf(result.json) as unknown as ActionExecutionResult);
+      setGatewayOpen(true);
+      return { pending: true as const, intentId: pendingGateway.intentId || intentId || '' };
+    }
+    if (!result.ok) {
+      setError(result.error || 'The key-value change was not saved.');
+      return false;
+    }
+    return dataOf(result.json);
   };
 
   const remove = async (namespaceId: string, key?: string, confirmationToken?: string, intentId?: string) => {
     setBusy(true);
     setError('');
-    try {
-      const params = new URLSearchParams({ namespace: namespaceId });
-      if (key) params.set('key', key);
-      const res = await fetch(`/api/cloud/kv?${params.toString()}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          options: confirmationToken || intentId ? { confirmationToken, intentId } : undefined,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      const pendingGateway = gatewayPayload(json);
-      if (pendingGateway) {
-        setGatewayResult(pendingGateway);
-        setGatewayOpen(true);
-        return { pending: true as const, intentId: pendingGateway.intentId };
-      }
-      if (!res.ok) {
-        setError(apiError(json, key ? 'The key was not deleted.' : 'The namespace was not deleted.'));
-        return false;
-      }
-      return json.data || json;
-    } catch {
-      setError(key ? 'The key was not deleted.' : 'The namespace was not deleted.');
-      return false;
-    } finally {
-      setBusy(false);
+    const params = new URLSearchParams({ namespace: namespaceId });
+    if (key) params.set('key', key);
+    const result = await sendJson(
+      `/api/cloud/kv?${params.toString()}`,
+      'DELETE',
+      { options: confirmationToken || intentId ? { confirmationToken, intentId } : undefined },
+      key ? 'The key was not deleted.' : 'The namespace was not deleted.',
+    );
+    setBusy(false);
+    const pendingGateway = gatewayPending(result.json);
+    if (pendingGateway) {
+      setGatewayResult(dataOf(result.json) as unknown as ActionExecutionResult);
+      setGatewayOpen(true);
+      return { pending: true as const, intentId: pendingGateway.intentId || intentId || '' };
     }
+    if (!result.ok) {
+      setError(result.error || (key ? 'The key was not deleted.' : 'The namespace was not deleted.'));
+      return false;
+    }
+    return dataOf(result.json);
   };
 
   const createNamespace = async (name: string, description: string, confirmationToken?: string, intentId?: string) => {
@@ -285,13 +283,9 @@ export default function KvManagementPage() {
       setNsFormError('Description must be 240 characters or fewer.');
       return;
     }
-    const result = await mutate(
-      { action: 'create_namespace', name: safeName, description: safeDescription },
-      confirmationToken,
-      intentId,
-    );
+    const result = await mutate({ action: 'create_namespace', name: safeName, description: safeDescription }, confirmationToken, intentId);
     if (result && typeof result === 'object' && 'pending' in result) {
-      setPending({ action: 'create_namespace', name: safeName, description: safeDescription, intentId: result.intentId });
+      setPending({ action: 'create_namespace', name: safeName, description: safeDescription, intentId: String(result.intentId || '') });
       return;
     }
     if (!result) {
@@ -302,7 +296,7 @@ export default function KvManagementPage() {
     setNewNsName('');
     setNewNsDescription('');
     setNotice(`Namespace ${safeName} saved on this account.`);
-    const createdId = (result as { namespace?: Namespace }).namespace?.id;
+    const createdId = text(asRecord((result as Record<string, unknown>).namespace).id);
     await loadNamespaces(createdId || selectedId);
   };
 
@@ -313,13 +307,9 @@ export default function KvManagementPage() {
       setNsFormError('Description must be 240 characters or fewer.');
       return;
     }
-    const result = await mutate(
-      { action: 'update_namespace', namespaceId: selected.id, description },
-      confirmationToken,
-      intentId,
-    );
+    const result = await mutate({ action: 'update_namespace', namespaceId: selected.id, description }, confirmationToken, intentId);
     if (result && typeof result === 'object' && 'pending' in result) {
-      setPending({ action: 'update_namespace', namespaceId: selected.id, description, intentId: result.intentId });
+      setPending({ action: 'update_namespace', namespaceId: selected.id, description, intentId: String(result.intentId || '') });
       return;
     }
     if (!result) return;
@@ -346,13 +336,9 @@ export default function KvManagementPage() {
       setEntryFormError(`TTL must be a whole number of seconds up to ${MAX_TTL_SECONDS}, or left empty.`);
       return;
     }
-    const result = await mutate(
-      { action: 'put', namespaceId: selected.id, key, value, ttl },
-      confirmationToken,
-      intentId,
-    );
+    const result = await mutate({ action: 'put', namespaceId: selected.id, key, value, ttl }, confirmationToken, intentId);
     if (result && typeof result === 'object' && 'pending' in result) {
-      setPending({ action: 'put', namespaceId: selected.id, key, value, ttl, intentId: result.intentId });
+      setPending({ action: 'put', namespaceId: selected.id, key, value, ttl, intentId: String(result.intentId || '') });
       return;
     }
     if (!result) {
@@ -371,7 +357,7 @@ export default function KvManagementPage() {
     if (!confirmationToken && !window.confirm(`Delete key ${key} from this namespace?`)) return;
     const result = await remove(selected.id, key, confirmationToken, intentId);
     if (result && typeof result === 'object' && 'pending' in result) {
-      setPending({ action: 'delete_key', namespaceId: selected.id, key, intentId: result.intentId });
+      setPending({ action: 'delete_key', namespaceId: selected.id, key, intentId: String(result.intentId || '') });
       return;
     }
     if (!result) return;
@@ -386,7 +372,7 @@ export default function KvManagementPage() {
     if (!confirmationToken && !window.confirm(`Delete namespace ${selected.name} and its keys from this account?`)) return;
     const result = await remove(selected.id, undefined, confirmationToken, intentId);
     if (result && typeof result === 'object' && 'pending' in result) {
-      setPending({ action: 'delete_namespace', namespaceId: selected.id, intentId: result.intentId });
+      setPending({ action: 'delete_namespace', namespaceId: selected.id, intentId: String(result.intentId || '') });
       return;
     }
     if (!result) return;
@@ -422,14 +408,9 @@ export default function KvManagementPage() {
           setBulkError(`Skipped remaining keys after invalid entry ${rawKey}.`);
           break;
         }
-        const res = await fetch('/api/cloud/kv', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'put', namespaceId: selected.id, key, value }),
-        });
-        if (!res.ok) {
-          const json = await res.json().catch(() => ({}));
-          setBulkError(apiError(json, `Key ${key} was not saved.`));
+        const result = await sendJson('/api/cloud/kv', 'POST', { action: 'put', namespaceId: selected.id, key, value });
+        if (!result.ok) {
+          setBulkError(result.error || `Key ${key} was not saved.`);
           break;
         }
         saved += 1;
@@ -478,6 +459,8 @@ export default function KvManagementPage() {
     setShowEntryForm(true);
   };
 
+  const connected = backendReachable === true || /valkey|redis/i.test(backendTitle);
+
   return (
     <div className="space-y-5">
       <ConsolePageHeader
@@ -499,24 +482,27 @@ export default function KvManagementPage() {
         }
       />
 
-      <ProductConnect product="kv" resource={namespaces.find((row) => row.id === selectedId)?.name} />
+      <ProviderStatusBanner connected={connected} provider="Key-value adapter" detail={backendDetail || KV_HONESTY} />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
 
-      <ConsoleStatStrip
-        items={[
-          { label: 'Namespaces', value: stats.totalNamespaces },
-          { label: 'Keys', value: stats.totalKeys },
-          { label: 'Stored', value: stats.totalSizeLabel, tone: 'signal' },
-          { label: 'Store', value: 'Platform store' },
-          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'signal' : 'warn' },
-        ]}
-      />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <HonestMeter label="Namespaces" value={loading ? null : stats.totalNamespaces} />
+        <HonestMeter label="Keys" value={loading ? null : stats.totalKeys} />
+        <HonestMeter label="Stored" value={loading ? null : stats.totalSizeLabel} />
+        <HonestMeter label="Store" value={loading ? null : backendStore || null} />
+        <HonestMeter label="Live sync" value={live ? 'connected' : 'reconnecting'} />
+      </div>
+
+      <ProductConnect product="kv" resource={namespaces.find((row) => row.id === selectedId)?.name} />
 
       <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
         <p className="text-xs font-semibold text-text-primary-v4">{backendTitle}</p>
-        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
-          {backendDetail || KV_HONESTY}
-        </p>
-        <p className="text-[11px] text-text-muted-v4 mt-1 leading-relaxed">{KV_HONESTY}</p>
+        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">{backendDetail || KV_HONESTY}</p>
+        <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-text-secondary-v4">
+          <li>Create a namespace after a KV plan is on the account.</li>
+          <li>Put keys with an optional TTL. Expired keys leave this list.</li>
+          <li>Read and write through /api/cloud/kv with this account session.</li>
+        </ol>
       </div>
 
       {error ? <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div> : null}
@@ -533,13 +519,7 @@ export default function KvManagementPage() {
             <ConsoleEmpty
               title={namespaces.length === 0 ? 'No namespaces yet' : 'No namespaces match this filter'}
               hint="Empty stays empty. Create a namespace after a KV plan is on the account."
-              action={
-                namespaces.length === 0 ? (
-                  <ConsoleBtn variant="primary" onClick={() => setShowCreateNs(true)}>
-                    New namespace
-                  </ConsoleBtn>
-                ) : null
-              }
+              action={namespaces.length === 0 ? <ConsoleBtn variant="primary" onClick={() => setShowCreateNs(true)}>New namespace</ConsoleBtn> : null}
             />
           ) : (
             <div className="space-y-2">
@@ -548,9 +528,7 @@ export default function KvManagementPage() {
                   key={ns.id}
                   type="button"
                   onClick={() => setSelectedId(ns.id)}
-                  className={`w-full text-left p-3 rounded-xl border ${
-                    selectedId === ns.id ? 'border-signal bg-signal/5' : 'border-hairline bg-ink-surface'
-                  }`}
+                  className={`w-full text-left p-3 rounded-xl border ${selectedId === ns.id ? 'border-signal bg-signal/5' : 'border-hairline bg-ink-surface'}`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -588,13 +566,7 @@ export default function KvManagementPage() {
                     <ConsoleBtn onClick={() => void copyText('ns', selected.name)}>
                       <Copy className="h-3.5 w-3.5" /> {copied === 'ns' ? 'Copied name' : 'Copy name'}
                     </ConsoleBtn>
-                    <ConsoleBtn
-                      onClick={() => {
-                        setEditNsDescription(selected.description || '');
-                        setNsFormError('');
-                        setShowEditNs(true);
-                      }}
-                    >
+                    <ConsoleBtn onClick={() => { setEditNsDescription(selected.description || ''); setNsFormError(''); setShowEditNs(true); }}>
                       <Pencil className="h-3.5 w-3.5" /> Edit
                     </ConsoleBtn>
                     <ConsoleBtn variant="primary" onClick={() => openCreateEntry()}>
@@ -609,7 +581,6 @@ export default function KvManagementPage() {
                   </div>
                 </div>
                 <p className="text-[11px] text-text-muted-v4">
-                  Read and write through <span className="font-mono">/api/cloud/kv</span> with this account session.
                   Help:{' '}
                   <a className="text-signal" href={`mailto:${CONTACT.email.support}`}>
                     {CONTACT.email.support}
@@ -618,9 +589,7 @@ export default function KvManagementPage() {
               </div>
 
               <ConsoleToolbar search={keySearch} onSearchChange={setKeySearch} searchPlaceholder="Search keys or values" />
-              {truncated ? (
-                <p className="text-[11px] text-amber-300">Showing the first 500 keys in this namespace. Narrow the search if a key is missing.</p>
-              ) : null}
+              {truncated ? <p className="text-[11px] text-amber-300">Showing the first 500 keys in this namespace. Narrow the search if a key is missing.</p> : null}
 
               {keysLoading ? (
                 <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-8 justify-center">
@@ -630,13 +599,7 @@ export default function KvManagementPage() {
                 <ConsoleEmpty
                   title={entries.length === 0 ? 'This namespace has no keys' : 'No keys match this search'}
                   hint="Empty stays empty. Add a key, or import a JSON object of pairs. Expired keys are removed from this list."
-                  action={
-                    entries.length === 0 ? (
-                      <ConsoleBtn variant="primary" onClick={() => openCreateEntry()}>
-                        Add key
-                      </ConsoleBtn>
-                    ) : null
-                  }
+                  action={entries.length === 0 ? <ConsoleBtn variant="primary" onClick={() => openCreateEntry()}>Add key</ConsoleBtn> : null}
                 />
               ) : (
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
@@ -664,7 +627,6 @@ export default function KvManagementPage() {
                       </tbody>
                     </table>
                   </div>
-
                   <div className="xl:col-span-5 rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
                     {selectedEntry ? (
                       <>
@@ -707,35 +669,17 @@ export default function KvManagementPage() {
 
       {showCreateNs ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <form
-            className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void createNamespace(newNsName, newNsDescription);
-            }}
-          >
+          <form className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4" onSubmit={(e) => { e.preventDefault(); void createNamespace(newNsName, newNsDescription); }}>
             <h3 className="text-sm font-semibold text-text-primary-v4">New namespace</h3>
             <label className="block text-xs text-text-secondary-v4">
               Name
-              <input
-                value={newNsName}
-                onChange={(e) => setNewNsName(e.target.value)}
-                required
-                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs font-mono text-text-primary-v4"
-                placeholder="app-config"
-              />
+              <input value={newNsName} onChange={(e) => setNewNsName(e.target.value)} required className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs font-mono text-text-primary-v4" placeholder="app-config" />
             </label>
             <label className="block text-xs text-text-secondary-v4">
               Description
-              <input
-                value={newNsDescription}
-                onChange={(e) => setNewNsDescription(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
-                placeholder="Optional note for this account"
-              />
+              <input value={newNsDescription} onChange={(e) => setNewNsDescription(e.target.value)} className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4" />
             </label>
             {nsFormError ? <p className="text-xs text-red-300">{nsFormError}</p> : null}
-            <p className="text-[11px] text-text-muted-v4">The namespace is stored for this signed-in account only.</p>
             <div className="flex justify-end gap-2">
               <ConsoleBtn type="button" onClick={() => setShowCreateNs(false)}>Cancel</ConsoleBtn>
               <ConsoleBtn variant="primary" type="submit" disabled={busy}>Save namespace</ConsoleBtn>
@@ -746,22 +690,12 @@ export default function KvManagementPage() {
 
       {showEditNs && selected ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <form
-            className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void updateNamespace();
-            }}
-          >
+          <form className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4" onSubmit={(e) => { e.preventDefault(); void updateNamespace(); }}>
             <h3 className="text-sm font-semibold text-text-primary-v4">Edit namespace</h3>
             <p className="text-xs font-mono text-text-primary-v4">{selected.name}</p>
             <label className="block text-xs text-text-secondary-v4">
               Description
-              <input
-                value={editNsDescription}
-                onChange={(e) => setEditNsDescription(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
-              />
+              <input value={editNsDescription} onChange={(e) => setEditNsDescription(e.target.value)} className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4" />
             </label>
             {nsFormError ? <p className="text-xs text-red-300">{nsFormError}</p> : null}
             <div className="flex justify-end gap-2">
@@ -774,46 +708,19 @@ export default function KvManagementPage() {
 
       {showEntryForm ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <form
-            className="w-full max-w-lg rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void saveEntry();
-            }}
-          >
+          <form className="w-full max-w-lg rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4" onSubmit={(e) => { e.preventDefault(); void saveEntry(); }}>
             <h3 className="text-sm font-semibold text-text-primary-v4">{isEditing ? 'Edit key' : 'Add key'}</h3>
             <label className="block text-xs text-text-secondary-v4">
               Key
-              <input
-                value={entryKey}
-                onChange={(e) => setEntryKey(e.target.value)}
-                disabled={isEditing}
-                required
-                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs font-mono text-text-primary-v4 disabled:opacity-60"
-                placeholder="user:4821:prefs"
-              />
+              <input value={entryKey} onChange={(e) => setEntryKey(e.target.value)} disabled={isEditing} required className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs font-mono text-text-primary-v4 disabled:opacity-60" />
             </label>
             <label className="block text-xs text-text-secondary-v4">
               Value
-              <textarea
-                rows={6}
-                value={entryValue}
-                onChange={(e) => setEntryValue(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs font-mono text-text-primary-v4"
-                placeholder='{"theme":"dark"}'
-              />
+              <textarea rows={6} value={entryValue} onChange={(e) => setEntryValue(e.target.value)} className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs font-mono text-text-primary-v4" />
             </label>
             <label className="block text-xs text-text-secondary-v4">
               TTL seconds (optional)
-              <input
-                type="number"
-                min={1}
-                max={MAX_TTL_SECONDS}
-                value={entryTtl}
-                onChange={(e) => setEntryTtl(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs font-mono text-text-primary-v4"
-                placeholder="Leave empty for no expiry"
-              />
+              <input type="number" min={1} max={MAX_TTL_SECONDS} value={entryTtl} onChange={(e) => setEntryTtl(e.target.value)} className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs font-mono text-text-primary-v4" />
             </label>
             {entryFormError ? <p className="text-xs text-red-300">{entryFormError}</p> : null}
             <div className="flex justify-end gap-2">
@@ -826,22 +733,9 @@ export default function KvManagementPage() {
 
       {showBulk && selected ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <form
-            className="w-full max-w-lg rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void importBulk();
-            }}
-          >
+          <form className="w-full max-w-lg rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4" onSubmit={(e) => { e.preventDefault(); void importBulk(); }}>
             <h3 className="text-sm font-semibold text-text-primary-v4">Import JSON into {selected.name}</h3>
-            <textarea
-              rows={8}
-              value={bulkJson}
-              onChange={(e) => setBulkJson(e.target.value)}
-              required
-              className="w-full rounded-lg border border-hairline bg-ink p-3 text-xs font-mono text-text-primary-v4"
-              placeholder={'{\n  "feature:checkout": "on"\n}'}
-            />
+            <textarea rows={8} value={bulkJson} onChange={(e) => setBulkJson(e.target.value)} required className="w-full rounded-lg border border-hairline bg-ink p-3 text-xs font-mono text-text-primary-v4" />
             {bulkError ? <p className="text-xs text-red-300">{bulkError}</p> : null}
             <div className="flex justify-end gap-2">
               <ConsoleBtn type="button" onClick={() => setShowBulk(false)}>Cancel</ConsoleBtn>
@@ -851,13 +745,7 @@ export default function KvManagementPage() {
         </div>
       ) : null}
 
-      <ActionConfirmationModal
-        isOpen={gatewayOpen}
-        onClose={() => setGatewayOpen(false)}
-        result={gatewayResult}
-        onConfirmTier1={confirmPending}
-        onVerifyTier2={confirmPending}
-      />
+      <ActionConfirmationModal isOpen={gatewayOpen} onClose={() => setGatewayOpen(false)} result={gatewayResult} onConfirmTier1={confirmPending} onVerifyTier2={confirmPending} />
     </div>
   );
 }

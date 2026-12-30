@@ -67,14 +67,48 @@ function persistMessage(code?: string) {
   return 'The record was not saved.';
 }
 
-function backendCopy() {
-  const redis = String(process.env.REDIS_URL || process.env.VALKEY_URL || '').trim();
+function cacheStoreName() {
+  const redis = String(process.env.REDIS_URL || '').trim();
+  const valkey = String(process.env.VALKEY_URL || '').trim();
+  if (valkey && !redis) return 'Valkey';
+  if (redis || valkey) return redis ? 'Redis' : 'Valkey';
+  return null;
+}
+
+async function backendCopy() {
+  const cacheName = cacheStoreName();
+  const { redisConfigured } = await import('@/lib/oss/redis');
+  const cacheConfigured = Boolean(cacheName) && redisConfigured();
+  let reachable: boolean | null = null;
+  if (cacheConfigured) {
+    try {
+      const { redisKvReady } = await import('@/lib/kv/redisKv');
+      reachable = await redisKvReady();
+    } catch {
+      reachable = false;
+    }
+  } else if (cacheName) {
+    reachable = false;
+  }
+
+  const store = reachable === true && cacheName ? cacheName : 'Postgres';
+  const mode = !cacheName
+    ? 'Postgres inventory'
+    : reachable
+      ? `${cacheName} preferred`
+      : `${cacheName} unreachable`;
+
   return {
     configured: true,
-    title: redis ? 'Valkey key-value adapter' : 'Account key-value inventory',
-    detail: redis
+    store,
+    mode,
+    reachable,
+    title: reachable === true && cacheName ? `${cacheName} key-value adapter` : 'Account key-value inventory',
+    detail: reachable === true && cacheName
       ? 'Key reads prefer Valkey or Redis when it answers. Namespace metadata and the Postgres entry table remain the fallback. This is not a globally replicated edge KV.'
-      : 'Namespaces and keys are stored for this signed-in account. TTL uses the expires_at column when you set one. This is inventory CRUD on the platform database. It is not a globally replicated edge KV, and it does not publish latency maps.',
+      : cacheName
+        ? 'A Valkey or Redis URL is set, but the cache did not answer. Namespaces and keys stay on the platform Postgres inventory until the cache is reachable. This is not a globally replicated edge KV.'
+        : 'Namespaces and keys are stored for this signed-in account. TTL uses the expires_at column when you set one. This is inventory CRUD on the platform database. It is not a globally replicated edge KV, and it does not publish latency maps.',
   };
 }
 
@@ -255,7 +289,7 @@ export async function GET(req: NextRequest) {
         count: entries.length,
         truncated,
         limit: MAX_LIST_KEYS,
-        backend: backendCopy(),
+        backend: await backendCopy(),
       });
     }
 
@@ -280,7 +314,7 @@ export async function GET(req: NextRequest) {
         totalBytes,
         totalSizeLabel: formatBytes(totalBytes),
       },
-      backend: backendCopy(),
+      backend: await backendCopy(),
       user: { id: user.id, email: user.email },
     });
   } catch {

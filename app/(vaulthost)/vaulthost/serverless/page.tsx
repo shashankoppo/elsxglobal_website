@@ -38,7 +38,7 @@ const DESKS = [
     portal: `${WORKERS_PORTAL_PATH}/`,
     api: '/api/cloud/workers',
     summary:
-      'Stores a worker name, planned route, and source for the signed-in account. The default script states that runtime execution is not attached yet.',
+      'Stores a worker name, planned route, and source. Requests to /w/<name>/ run that script on this deployment.',
     ships: [
       `Source up to ${SCRIPT_KB} KB per worker.`,
       'Inventory suspend and resume. Logs appear only when rows exist.',
@@ -64,7 +64,7 @@ const DESKS = [
       'Creates need a paid Pages plan. Builder status is reported on the desk.',
     ],
     doesNot: [
-      'Creating a project does not publish a preview URL.',
+      'Creating a project does not publish a global Pages CDN. /p/<name>/ reports stored deployment state.',
       'A reachable builder is not a global Pages CDN.',
       'Under-30-second deploy times and edge bandwidth figures are not published.',
     ],
@@ -83,8 +83,8 @@ const DESKS = [
       'Creates need a paid Queues plan. Broker status is reported on the desk.',
     ],
     doesNot: [
-      'Publish, consume, and purge stay unavailable until a broker is attached.',
-      'The default desk states that no live broker is attached.',
+      'Publish, consume, ack, and purge run on this deployment message store.',
+      'The default desk states that no live queue broker is attached.',
       'Throughput, consumer lag, and exactly-once delivery are not published.',
     ],
   },

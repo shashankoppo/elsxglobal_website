@@ -15,7 +15,7 @@ export default function VaultPagesPage() {
       <PageHeroV4
         eyebrow="VaultPages"
         title={<>Project inventory for git-backed sites. <span className="text-signal">Not a Pages CDN.</span></>}
-        description="Store a project name, git remote, branch, and optional hostname for this account. Creating a project does not publish a preview URL or a global CDN deploy. Builder status is reported on the desk."
+        description="Store a project name, git remote, branch, and optional hostname. Open /p/<name>/ for project and deployment state on this deployment. Creating a project is not a global CDN deploy."
       />
 
       <div className="v4-section-sm border-y border-hairline bg-ink-surface">
@@ -27,7 +27,7 @@ export default function VaultPagesPage() {
             </div>
             <div>
               <div className="text-3xl font-medium text-text-primary-v4 mb-1">No invented</div>
-              <div className="text-sm text-text-muted-v4">Preview URLs</div>
+              <div className="text-sm text-text-muted-v4">Custom hostnames</div>
             </div>
             <div>
               <div className="text-3xl font-medium text-text-primary-v4 mb-1">Builder</div>
@@ -60,7 +60,7 @@ export default function VaultPagesPage() {
             <PanelCard className="v4-panel h-full flex flex-col p-6">
               <Globe className="w-8 h-8 text-signal mb-4" />
               <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Hostnames you store</h3>
-              <p className="text-text-secondary-v4">A hostname appears only when you save one. The desk does not invent preview URLs when the field is empty.</p>
+              <p className="text-text-secondary-v4">A custom hostname appears only when you save one. Deployment state is at /p/&lt;name&gt;/.</p>
             </PanelCard>
             <PanelCard className="v4-panel h-full flex flex-col p-6">
               <Shield className="w-8 h-8 text-signal mb-4" />

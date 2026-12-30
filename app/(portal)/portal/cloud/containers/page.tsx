@@ -8,6 +8,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/co
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
+import { ProductConnect } from '@/components/console/ProductConnect';
 import {
   sanitizeContainerPort,
   sanitizeDisplayName,
@@ -341,6 +342,8 @@ export default function ContainersManagementPage() {
           </>
         }
       />
+
+      <ProductConnect product="containers" resource={selected?.namespace || selected?.displayName} />
 
       <ConsoleStatStrip
         items={[

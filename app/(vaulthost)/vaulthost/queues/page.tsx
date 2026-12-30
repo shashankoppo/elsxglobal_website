@@ -14,7 +14,7 @@ export default function QueuesPage() {
       <PageHeroV4
         eyebrow="VaultQueues"
         title={<>Queue inventory on this account. <span className="text-signal">Broker reported separately.</span></>}
-        description="Store queue names, length limits, and optional dead-letter names for this signed-in account. Publish, consume, and purge stay unavailable until a broker is attached. Throughput and consumer lag are not published."
+        description="Store queue names, length limits, and optional dead-letter names. Publish, consume, ack, and purge run on this deployment. Throughput and consumer lag are not published."
       />
 
       <section className="v4-section-sm border-b border-hairline bg-ink-surface-2">
@@ -54,11 +54,11 @@ export default function QueuesPage() {
             <PanelCard className="h-full bg-ink-surface-2 p-6">
               <Shield className="w-8 h-8 text-signal mb-4" />
               <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">Message rows</h3>
-              <p className="text-text-secondary-v4 text-sm leading-relaxed">Stored rows, when they exist, are inventory. They are not proof of delivery, retries, or lag.</p>
+              <p className="text-text-secondary-v4 text-sm leading-relaxed">Publish stores a message. Consume returns a receipt. Ack deletes that message. Consumer lag stays unpublished.</p>
             </PanelCard>
             <PanelCard className="h-full bg-ink-surface-2 p-6">
               <h3 className="text-xl font-semibold text-text-primary-v4 mb-3">Honest broker status</h3>
-              <p className="text-text-secondary-v4 text-sm leading-relaxed">The desk states that no live broker is attached. It does not invent exactly-once delivery or a publish latency figure.</p>
+              <p className="text-text-secondary-v4 text-sm leading-relaxed">The default path is the on-deployment message store. A broker probe can still report later. The desk does not invent exactly-once delivery.</p>
             </PanelCard>
           </div>
         </div>
@@ -71,7 +71,7 @@ export default function QueuesPage() {
             <ol className="space-y-3 text-text-secondary-v4 list-decimal list-inside">
               <li>Checkout a VaultQueues plan in INR.</li>
               <li>Create a queue on the portal desk.</li>
-              <li>Treat publish and consume as closed until the desk reports a broker.</li>
+              <li>Publish a message, consume it, then ack the receipt.</li>
             </ol>
             <p className="mt-6 text-sm text-text-muted-v4">Questions: {CONTACT.email.support}</p>
             <Link href="/portal/cloud/queues/" className="inline-flex items-center gap-2 mt-6 text-sm text-signal">

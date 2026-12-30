@@ -8,6 +8,7 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { sanitizeKeyName } from '@/lib/ai/gatewayDesk';
+import { ProductConnect } from '@/components/console/ProductConnect';
 
 type TabId = 'overview' | 'keys' | 'spend' | 'playground' | 'status';
 
@@ -308,6 +309,8 @@ export default function AIGatewayPortalPage() {
           </ConsoleBtn>
         }
       />
+
+      <ProductConnect product="ai" />
 
       <ConsoleStatStrip
         items={[

@@ -183,16 +183,25 @@ export async function POST(req: NextRequest) {
       return err('BAD_REQUEST', 'Submit CDN actions on this endpoint. Actor identity is taken from the signed-in session.', { status: 400 });
     }
 
+    if (action === 'purge' || action === 'invalidate') {
+      const id = String(body.id || body.policyId || '');
+      if (!id) return err('BAD_REQUEST', 'Policy ID is required to purge.', { status: 400 });
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      const existing = await getCdnPolicy(supabase, user.id, id, ownerIds);
+      if (!existing) return err('NOT_FOUND', 'CDN policy not found.', { status: 404 });
+      const { purgeCdnCache } = await import('@/lib/cdn/originProxy');
+      purgeCdnCache(id);
+      return ok({ purged: true, id });
+    }
+
     if (
-      action === 'purge' ||
-      action === 'invalidate' ||
       action === 'push' ||
       action === 'deploy' ||
       action === 'analytics' ||
       action === 'metrics'
     ) {
       return fleetUnavailable(
-        action === 'purge' || action === 'invalidate' ? 'purged' : action === 'push' || action === 'deploy' ? 'pushed' : 'measured',
+        action === 'push' || action === 'deploy' ? 'pushed' : 'measured',
       );
     }
 

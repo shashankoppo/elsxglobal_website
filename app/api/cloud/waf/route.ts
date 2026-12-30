@@ -184,6 +184,25 @@ export async function POST(req: NextRequest) {
       return err('BAD_REQUEST', 'Submit WAF actions on this endpoint. Actor identity is taken from the signed-in session.', { status: 400 });
     }
 
+    if (action === 'inspect') {
+      const id = String(body.id || body.policyId || '');
+      const sampleUrl = String(body.url || '');
+      if (!id) return err('BAD_REQUEST', 'Policy ID is required to inspect.', { status: 400 });
+      if (!sampleUrl) return err('BAD_REQUEST', 'A sample URL is required to inspect.', { status: 400 });
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      const existing = await getWafPolicy(supabase, user.id, id, ownerIds);
+      if (!existing) return err('NOT_FOUND', 'WAF policy not found.', { status: 404 });
+      const { inspectRequest } = await import('@/lib/waf/inspect');
+      const mode = String((existing as { mode?: string }).mode || 'detect') === 'block' ? 'block' : 'detect';
+      const decision = inspectRequest({
+        url: sampleUrl,
+        userAgent: String(body.userAgent || ''),
+        body: String(body.body || ''),
+        mode,
+      });
+      return ok({ decision, mode, policyId: id });
+    }
+
     if (
       action === 'push' ||
       action === 'deploy' ||

@@ -143,11 +143,11 @@ export const PORTAL_CLOUD_DESKS: readonly PortalCloudDesk[] = [
     api: '/api/cloud/workers',
     listKey: 'workers',
     countNoun: 'workers',
-    inventory: 'Worker name, planned route, and source stored for the signed-in account.',
+    inventory: 'Worker name, planned route, and source stored for the signed-in account. Invoke URL is /w/<name>/.',
     limits: `Source up to ${SCRIPT_KB} KB. Latency and cold-start time are unpublished.`,
-    fallbackRuntimeTitle: 'Isolate runtime is not attached',
+    fallbackRuntimeTitle: 'On-deployment worker invoke',
     fallbackRuntimeDetail:
-      'Runtime status is reported on the desk when an adapter answers. A loopback adapter is not a fleet.',
+      'Requests to /w/<name>/ run the stored script on this deployment. A loopback adapter is not a fleet.',
   },
   {
     id: 'pages',
@@ -161,7 +161,7 @@ export const PORTAL_CLOUD_DESKS: readonly PortalCloudDesk[] = [
     limits: `Up to ${MAX_DEPLOYMENTS} stored deployment rows per project when they exist.`,
     fallbackRuntimeTitle: 'Pages builder inventory',
     fallbackRuntimeDetail:
-      'Builder status is reported on the desk. Creating a project does not publish a CDN preview URL.',
+      'Project and deployment state answer at /p/<name>/. A builder runs only when that adapter is attached.',
   },
   {
     id: 'queues',
@@ -172,8 +172,8 @@ export const PORTAL_CLOUD_DESKS: readonly PortalCloudDesk[] = [
     listKey: 'queues',
     countNoun: 'queues',
     inventory: 'Queue names, optional max length, and an optional failed-queue name.',
-    limits: `Max length, when set, is between 1 and ${MAX_MAX_LENGTH.toLocaleString('en-IN')}. Publish, consume, and purge stay closed until a broker is attached.`,
-    fallbackRuntimeTitle: BROKER_ABSENT.title,
+    limits: `Max length, when set, is between 1 and ${MAX_MAX_LENGTH.toLocaleString('en-IN')}. Publish, consume, ack, and purge run on this deployment.`,
+    fallbackRuntimeTitle: 'Platform queue store',
     fallbackRuntimeDetail: BROKER_ABSENT.detail,
   },
   {
@@ -213,7 +213,7 @@ export const PORTAL_CLOUD_DESKS: readonly PortalCloudDesk[] = [
     listKey: 'policies',
     countNoun: 'policies',
     inventory: 'Policy names, domains, origins, and cache TTL for the signed-in account.',
-    limits: `Up to ${MAX_CDN_POLICIES} policy rows. Saving policy does not push a live cache or publish hit rates.`,
+    limits: `Up to ${MAX_CDN_POLICIES} policy rows. /c/<policy>/ caches the stored origin on this deployment. Hit rates stay unpublished.`,
     fallbackRuntimeTitle: CDN_ADAPTER_ABSENT.title,
     fallbackRuntimeDetail: CDN_ADAPTER_ABSENT.detail,
   },
@@ -226,7 +226,7 @@ export const PORTAL_CLOUD_DESKS: readonly PortalCloudDesk[] = [
     listKey: 'policies',
     countNoun: 'policies',
     inventory: 'Detect or block mode and ruleset metadata for the signed-in account.',
-    limits: `Up to ${MAX_WAF_POLICIES} policy rows. Saving a rule does not enforce live blocking or count hits.`,
+    limits: `Up to ${MAX_WAF_POLICIES} policy rows. Active policies inspect public /c/ and /w/ requests on this deployment.`,
     fallbackRuntimeTitle: WAF_ADAPTER_ABSENT.title,
     fallbackRuntimeDetail: WAF_ADAPTER_ABSENT.detail,
   },

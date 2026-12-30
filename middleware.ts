@@ -278,7 +278,11 @@ export async function middleware(request: NextRequest) {
       pathname.startsWith('/_next') ||
       pathname.startsWith('/reseller') ||
       pathname.startsWith('/r/') ||
-      pathname.startsWith('/t/')
+      pathname.startsWith('/t/') ||
+      pathname.startsWith('/w/') ||
+      pathname.startsWith('/c/') ||
+      pathname.startsWith('/p/') ||
+      pathname.startsWith('/s/')
     if (!skipRewrite) {
       const slug = await lookupResellerSlugForHost(bareHostname(requestHost), anonKey)
       if (slug) {

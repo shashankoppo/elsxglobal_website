@@ -203,7 +203,7 @@ function listPayload(rows: QueueRow[], live = false) {
         }
       : BROKER_ABSENT,
     honesty:
-      'This desk is account inventory. It does not provide SQS or Cloudflare Queues parity, live throughput, or consumer lag.',
+      'Publish, consume, ack, and purge run on this deployment message store. Throughput and consumer lag stay unpublished. This is not a live queue fleet.',
   };
 }
 
@@ -272,44 +272,92 @@ export async function POST(req: NextRequest) {
       action === 'consume' ||
       action === 'ack'
     ) {
-      const { probeQueueBroker } = await import('@/lib/admin/queuesDesk');
-      const probe = await probeQueueBroker();
-      if (!(probe.configured && probe.reachable && !probe.loopback)) {
-        return err(
-          'BROKER_NOT_CONFIGURED',
-          'A queue broker is not configured. Nothing was delivered, consumed, or purged.',
-          { status: 503 },
-        );
-      }
+      const queueName = sanitizeQueueName(body.name || body.queueName || body.queue);
+      const queueId = String(body.queueId || body.id || '');
+      if (!queueName && !isUuid(queueId)) return err('BAD_REQUEST', 'Queue name or id is required.', { status: 400 });
+      const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
+      let lookup = supabase.from('cloud_queues').select('id, user_id, name, rabbitmq_queue_name, max_length').in('user_id', ownerIds);
+      lookup = queueName ? lookup.eq('name', queueName) : lookup.eq('id', queueId);
+      const { data: owned } = await lookup.maybeSingle();
+      if (!owned) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
+      const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(owned.user_id || user.id));
+      if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
+      const owner = String(owned.user_id || user.id);
+
       if (action === 'publish' || action === 'publish_message') {
-        const queueName = sanitizeQueueName(body.name || body.queueName || body.queue);
-        if (!queueName) return err('BAD_REQUEST', 'Queue name is required to publish.', { status: 400 });
-        const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
-        const { data: owned } = await supabase
-          .from('cloud_queues')
-          .select('id, user_id, name, rabbitmq_queue_name')
-          .in('user_id', ownerIds)
-          .eq('name', queueName)
-          .maybeSingle();
-        if (!owned) return err('NOT_FOUND', 'Queue not found.', { status: 404 });
-        const blockedOp = await refuseUnlessCloudOperator(supabase, user.id, String(owned.user_id || user.id));
-        if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
-        const { RabbitMQClient } = await import('@/lib/queue/rabbitmq');
-        const broker = new RabbitMQClient();
-        const published = await broker.publishMessage(
-          String(owned.rabbitmq_queue_name || owned.name),
-          (body.message as string | Record<string, unknown>) || ''
-        );
-        if (!published.success || !published.data?.routed) {
-          return err('UNAVAILABLE', 'The broker did not accept that message.', { status: 503 });
+        const payload = body.message ?? body.body ?? '';
+        const text = typeof payload === 'string' ? payload : JSON.stringify(payload);
+        if (!text || text.length > 64_000) return err('BAD_REQUEST', 'Message must be 1 to 64000 characters.', { status: 400 });
+        const { error: insertError } = await supabase.from(QUEUE_MESSAGE_TABLE).insert({
+          user_id: owner,
+          queue_id: owned.id,
+          body: text,
+          payload: typeof payload === 'object' ? payload : null,
+          status: 'available',
+        });
+        if (insertError) return err('UNAVAILABLE', 'The message was not stored.', { status: 503 });
+        const { probeQueueBroker } = await import('@/lib/admin/queuesDesk');
+        const probe = await probeQueueBroker();
+        if (probe.configured && probe.reachable && !probe.loopback) {
+          const { RabbitMQClient } = await import('@/lib/queue/rabbitmq');
+          const broker = new RabbitMQClient();
+          await broker.publishMessage(String(owned.rabbitmq_queue_name || owned.name), payload as string | Record<string, unknown>);
         }
-        return ok({ published: true, routed: true });
+        return ok({ published: true, stored: true });
       }
-      return err(
-        'BROKER_NOT_CONFIGURED',
-        'Consume, ack, and purge stay unavailable until a dedicated consumer path is attached.',
-        { status: 503 },
-      );
+
+      if (action === 'consume') {
+        const now = new Date().toISOString();
+        await supabase
+          .from(QUEUE_MESSAGE_TABLE)
+          .update({ status: 'available', receipt: null })
+          .eq('user_id', owner)
+          .eq('queue_id', owned.id)
+          .eq('status', 'in_flight')
+          .lt('visible_at', now);
+        const { data: rows, error: readError } = await supabase
+          .from(QUEUE_MESSAGE_TABLE)
+          .select('id, body, payload, created_at')
+          .eq('user_id', owner)
+          .eq('queue_id', owned.id)
+          .eq('status', 'available')
+          .lte('visible_at', now)
+          .order('created_at', { ascending: true })
+          .limit(1);
+        if (readError) return err('UNAVAILABLE', 'Messages could not be consumed.', { status: 503 });
+        const row = rows?.[0];
+        if (!row) return ok({ message: null });
+        const receipt = crypto.randomBytes(16).toString('hex');
+        const visible = new Date(Date.now() + 30_000).toISOString();
+        const { data: claimed } = await supabase
+          .from(QUEUE_MESSAGE_TABLE)
+          .update({ status: 'in_flight', receipt, visible_at: visible })
+          .eq('id', row.id)
+          .eq('user_id', owner)
+          .eq('status', 'available')
+          .select('id, body, payload, created_at');
+        if (!claimed?.[0]) return ok({ message: null });
+        return ok({ message: { id: claimed[0].id, body: claimed[0].body, payload: claimed[0].payload, receipt, createdAt: claimed[0].created_at } });
+      }
+
+      if (action === 'ack') {
+        const receipt = String(body.receipt || '');
+        const messageId = String(body.messageId || body.id || '');
+        if (!receipt && !isUuid(messageId)) return err('BAD_REQUEST', 'Receipt or message id is required to ack.', { status: 400 });
+        let ack = supabase.from(QUEUE_MESSAGE_TABLE).delete().eq('user_id', owner).eq('queue_id', owned.id);
+        ack = receipt ? ack.eq('receipt', receipt) : ack.eq('id', messageId);
+        const { error: ackError } = await ack;
+        if (ackError) return err('UNAVAILABLE', 'The message was not acknowledged.', { status: 503 });
+        return ok({ acked: true });
+      }
+
+      const { error: purgeError } = await supabase
+        .from(QUEUE_MESSAGE_TABLE)
+        .delete()
+        .eq('user_id', owner)
+        .eq('queue_id', owned.id);
+      if (purgeError) return err('UNAVAILABLE', 'The queue was not purged.', { status: 503 });
+      return ok({ purged: true });
     }
 
     if (action === 'create_queue' || action === 'create') {
@@ -376,7 +424,7 @@ export async function POST(req: NextRequest) {
       return ok({
         status: 'executed',
         queue: mapQueue(inserted as QueueRow),
-        message: 'The queue name was recorded. No broker is attached, so messages are not delivered.',
+        message: 'The queue name was recorded. Publish, consume, ack, and purge run on this deployment.',
         gateway: gateway.result,
         broker: BROKER_ABSENT,
       });
@@ -405,7 +453,7 @@ export async function POST(req: NextRequest) {
       if (error) return err('PERSIST_FAILED', 'The queue record was not deleted.', { status: 503 });
       return ok({
         status: 'executed',
-        message: 'Queue record deleted. No broker was attached.',
+        message: 'Queue record deleted.',
         gateway: gateway.result,
       });
     }

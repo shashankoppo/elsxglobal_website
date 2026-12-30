@@ -7,6 +7,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/co
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
+import { ProductConnect } from '@/components/console/ProductConnect';
 import {
   MAX_TTL_SECONDS,
   MAX_VALUE_BYTES,
@@ -482,6 +483,8 @@ export default function KvManagementPage() {
           </>
         }
       />
+
+      <ProductConnect product="kv" resource={namespaces.find((row) => row.id === selectedId)?.name} />
 
       <ConsoleStatStrip
         items={[

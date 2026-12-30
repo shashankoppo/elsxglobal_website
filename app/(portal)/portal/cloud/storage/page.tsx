@@ -7,6 +7,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/co
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { STORAGE_REGIONS, formatBytes } from '@/lib/storage/objectKeys';
+import { ProductConnect } from '@/components/console/ProductConnect';
 
 type Bucket = {
   id: string;
@@ -270,7 +271,7 @@ export default function StorageManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="Object storage"
-        description="Create buckets, upload objects, and download them from this account. Region values are inventory labels."
+        description="Create buckets, upload objects, and download them from this account. Public buckets also answer at /s/<bucket>/<key>."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Object storage' },
@@ -286,6 +287,8 @@ export default function StorageManagementPage() {
           </>
         }
       />
+
+      <ProductConnect product="storage" resource={selected?.name} />
 
       <ConsoleStatStrip
         items={[
@@ -385,7 +388,7 @@ export default function StorageManagementPage() {
                   </div>
                 </div>
                 <p className="text-[11px] text-text-secondary-v4">
-                  Public-read is recorded as {selected.publicAccess ? 'requested' : 'off'}. Downloads stay authenticated to this account.
+                  Public-read is {selected.publicAccess ? 'on' : 'off'}. Authenticated downloads stay on this desk. Public objects answer at /s/{selected.name}/ plus the object key.
                 </p>
               </div>
 
@@ -449,6 +452,16 @@ export default function StorageManagementPage() {
                               >
                                 <Download className="h-3.5 w-3.5" /> Download
                               </a>
+                              {selected.publicAccess ? (
+                                <a
+                                  className="inline-flex items-center gap-1 text-signal"
+                                  href={`/s/${encodeURIComponent(selected.name)}/${obj.key.split('/').map(encodeURIComponent).join('/')}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  Public URL
+                                </a>
+                              ) : null}
                               <button type="button" className="text-red-400" onClick={() => void deleteObject(obj.key)}>
                                 Delete
                               </button>

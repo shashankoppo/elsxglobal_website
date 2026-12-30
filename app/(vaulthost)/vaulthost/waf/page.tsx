@@ -48,7 +48,7 @@ const DESK_FACTS = [
   {
     title: 'Detect or block, stored as inventory',
     detail:
-      'A policy records a name, detect or block mode, owasp_core ruleset metadata, and an optional hostname. Saving a row does not attach a live firewall, count hits, or report blocked attacks. The desk reports adapter status later until the edge-waf connector leaves later.',
+      'A policy records a name, detect or block mode, owasp_core ruleset metadata, and an optional hostname. Active policies inspect public /c/ and /w/ requests on this deployment. Hits and blocked-attack counts stay unpublished. The desk reports adapter status later until the edge-waf connector leaves later.',
   },
   {
     title: `Up to ${MAX_POLICY_ROWS} policy rows`,
@@ -120,7 +120,7 @@ const FAQS = [
   {
     question: 'Does detect or block mode stop traffic today?',
     answer:
-      'No. Detect and block are stored intent. The desk reports adapter status later. Hits and blocked counts stay unpublished. Analytics and enforce actions return that a live WAF adapter is not attached.',
+      'Active policies inspect public /c/ and /w/ requests on this deployment. Block mode returns 403 on a match. Hits and blocked counts stay unpublished. Analytics and enforce actions still return that a live WAF adapter is not attached.',
   },
   {
     question: 'Which policy fields can I store?',

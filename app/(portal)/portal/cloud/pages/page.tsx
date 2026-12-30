@@ -7,6 +7,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/co
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
+import { ProductConnect } from '@/components/console/ProductConnect';
 import {
   sanitizeBranch,
   sanitizeBuildCommand,
@@ -469,7 +470,7 @@ export default function PagesManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="Pages"
-        description="Store git-backed project inventory for this account. Builds, preview URLs, and CDN delivery are reported only when a builder and stored hostname exist."
+        description="Store git-backed projects, then open /p/<name>/ for project and deployment state on this deployment."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Pages' },
@@ -491,6 +492,8 @@ export default function PagesManagementPage() {
           </>
         }
       />
+
+      <ProductConnect product="pages" resource={selected?.name} />
 
       <ConsoleStatStrip
         items={[
@@ -584,8 +587,17 @@ export default function PagesManagementPage() {
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       ) : (
-                        <p className="text-[11px] text-text-muted-v4 mt-1">No hostname is stored. This desk does not invent a preview URL.</p>
+                        <p className="text-[11px] text-text-muted-v4 mt-1">No custom hostname is stored. Deployment state is at /p/{selected.name}/.</p>
                       )}
+                      <a
+                        href={`/p/${encodeURIComponent(selected.name)}/`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-signal mt-1"
+                      >
+                        Open /p/{selected.name}/
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <ConsoleBtn onClick={() => void copyText('name', selected.name)}>

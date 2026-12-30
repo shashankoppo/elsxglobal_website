@@ -146,7 +146,8 @@ describe('admin queues desk', () => {
     expect(desk).toMatch(/queuesInventoryEmptyCopy/);
     expect(desk).toMatch(/not an empty catalog|emptyCopy/);
     expect(desk).not.toMatch(/Play\/Pause|Raw row JSON|exactly-once delivery fleet|delivery state/i);
-    expect(customerQueues).toMatch(/BROKER_NOT_CONFIGURED/);
+    expect(customerQueues).toMatch(/QUEUE_MESSAGE_TABLE/);
+    expect(customerQueues).toMatch(/action === 'consume'/);
     expect(canPerformAdminAction('ops_admin', 'list-queues-inventory')).toBe(true);
     expect(canPerformAdminAction('readonly_admin', 'list-queues-inventory')).toBe(true);
     expect(canPerformAdminAction('none', 'list-queues-inventory')).toBe(false);

@@ -9,6 +9,7 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { DATABASE_ENGINES, DATABASE_REGIONS, catalogPlans } from '@/lib/managed-db/inventory';
+import { ProductConnect } from '@/components/console/ProductConnect';
 
 type CatalogPlan = {
   id: string;
@@ -287,6 +288,8 @@ export default function DatabaseManagementPage() {
           </>
         }
       />
+
+      <ProductConnect product="database" resource={selected?.name} />
 
       <ConsoleStatStrip
         items={[

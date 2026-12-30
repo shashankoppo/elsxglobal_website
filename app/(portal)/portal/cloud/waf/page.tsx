@@ -8,6 +8,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/co
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
+import { ProductConnect } from '@/components/console/ProductConnect';
 import {
   sanitizeMode,
   sanitizePolicyName,
@@ -115,6 +116,7 @@ export default function PortalWafPage() {
   const [formDomain, setFormDomain] = useState('');
   const [formMode, setFormMode] = useState('detect');
   const [formRuleset, setFormRuleset] = useState('owasp_core');
+  const [inspectUrl, setInspectUrl] = useState('');
   const [formStatus, setFormStatus] = useState('draft');
   const [formError, setFormError] = useState('');
   const [gatewayOpen, setGatewayOpen] = useState(false);
@@ -311,6 +313,31 @@ export default function PortalWafPage() {
     await loadDesk(null);
   };
 
+  const inspectSample = async () => {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      const res = await fetch('/api/cloud/waf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'inspect',
+          id: selected.id,
+          url: inspectUrl || `${window.location.origin}/w/sample/?q=1`,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNotice(apiError(json, 'The sample request was not inspected.'));
+        return;
+      }
+      const data = (json.data || json) as { decision?: { action?: string; rule?: string } };
+      setNotice(`Inspect ${data.decision?.action || 'allow'}${data.decision?.rule ? `: ${data.decision.rule}` : ''}.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const fleetNotice = async (action: 'hits' | 'analytics') => {
     setBusy(true);
     try {
@@ -385,7 +412,7 @@ export default function PortalWafPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="VaultWAF"
-        description="Store detect or block policy for this account. Live enforcement, rule hits, and blocked-attack counts stay unpublished until a WAF adapter is attached."
+        description="Store detect or block policy. Active policies inspect public /c/ and /w/ requests on this deployment."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'VaultWAF' },
@@ -401,6 +428,8 @@ export default function PortalWafPage() {
           </>
         }
       />
+
+      <ProductConnect product="waf" resource={selected?.name} />
 
       <ConsoleStatStrip
         items={[
@@ -549,13 +578,27 @@ export default function PortalWafPage() {
                   </ul>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
-                <ConsoleBtn onClick={() => void fleetNotice('hits')} disabled={busy}>
-                  Hits unavailable
-                </ConsoleBtn>
-                <ConsoleBtn onClick={() => void fleetNotice('analytics')} disabled={busy}>
-                  Analytics unavailable
-                </ConsoleBtn>
+              <div className="space-y-2">
+                <label className="block text-xs text-text-primary-v4">
+                  Sample URL
+                  <input
+                    value={inspectUrl}
+                    onChange={(e) => setInspectUrl(e.target.value)}
+                    placeholder="https://www.elsxglobal.com/w/sample/?q=1%3D1"
+                    className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                  />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <ConsoleBtn onClick={() => void inspectSample()} disabled={busy}>
+                    Inspect sample
+                  </ConsoleBtn>
+                  <ConsoleBtn onClick={() => void fleetNotice('hits')} disabled={busy}>
+                    Hits unavailable
+                  </ConsoleBtn>
+                  <ConsoleBtn onClick={() => void fleetNotice('analytics')} disabled={busy}>
+                    Analytics unavailable
+                  </ConsoleBtn>
+                </div>
               </div>
             </div>
           )}

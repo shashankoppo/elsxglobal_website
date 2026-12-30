@@ -8,6 +8,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/co
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
+import { ProductConnect } from '@/components/console/ProductConnect';
 import {
   sanitizeCacheTtl,
   sanitizeOriginUrl,
@@ -304,7 +305,11 @@ export default function PortalCdnPage() {
         body: JSON.stringify({ action, id: selected?.id }),
       });
       const json = await res.json().catch(() => ({}));
-      setNotice(apiError(json, 'A live CDN adapter is not attached. Nothing was changed.'));
+      if (!res.ok) {
+        setNotice(apiError(json, action === 'purge' ? 'The cache was not purged.' : 'A live CDN adapter is not attached. Nothing was changed.'));
+        return;
+      }
+      setNotice(action === 'purge' ? 'In-process cache purged for this policy.' : 'CDN action finished.');
     } finally {
       setBusy(false);
     }
@@ -369,7 +374,7 @@ export default function PortalCdnPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="VaultCDN"
-        description="Store cache policy for this account. Live edge push, cache hit rates, and PoP maps stay unpublished until a CDN adapter is attached."
+        description="Store origin and TTL, then open /c/<policy>/ to cache that origin on this deployment. Hit rates and PoP maps stay unpublished."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'VaultCDN' },
@@ -385,6 +390,8 @@ export default function PortalCdnPage() {
           </>
         }
       />
+
+      <ProductConnect product="cdn" resource={selected?.name} />
 
       <ConsoleStatStrip
         items={[
@@ -518,8 +525,16 @@ export default function PortalCdnPage() {
                 </div>
               </dl>
               <div className="flex flex-wrap gap-2">
+                <a
+                  href={`/c/${encodeURIComponent(selected.name)}/`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center rounded-lg border border-hairline px-3 py-1.5 text-xs text-signal"
+                >
+                  Open /c/{selected.name}/
+                </a>
                 <ConsoleBtn onClick={() => void fleetNotice('purge')} disabled={busy}>
-                  Purge unavailable
+                  Purge cache
                 </ConsoleBtn>
                 <ConsoleBtn onClick={() => void fleetNotice('analytics')} disabled={busy}>
                   Analytics unavailable

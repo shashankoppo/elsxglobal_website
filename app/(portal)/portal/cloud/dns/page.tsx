@@ -9,6 +9,7 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { DNS_RECORD_TYPES } from '@/lib/dns/records';
+import { ProductConnect } from '@/components/console/ProductConnect';
 
 type Zone = {
   id: string;
@@ -295,6 +296,8 @@ export default function DNSManagementPage() {
           </>
         }
       />
+
+      <ProductConnect product="dns" resource={selected?.domain} />
 
       <ConsoleStatStrip
         items={[

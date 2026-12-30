@@ -8,6 +8,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/co
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
+import { ProductConnect } from '@/components/console/ProductConnect';
 import { sanitizeDeadLetterName, sanitizeMaxLength, sanitizeQueueName } from '@/lib/queues/inventory';
 
 type CatalogPlan = {
@@ -89,6 +90,8 @@ export default function QueuesManagementPage() {
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
   const [pending, setPending] = useState<PendingMutation | null>(null);
+  const [receipt, setReceipt] = useState('');
+  const [consumed, setConsumed] = useState('');
 
   const selected = queues.find((row) => row.id === selectedId) || null;
 
@@ -247,16 +250,43 @@ export default function QueuesManagementPage() {
     await loadDesk(null);
   };
 
-  const brokerNotice = async (action: 'publish' | 'purge') => {
+  const brokerNotice = async (action: 'publish' | 'purge' | 'consume') => {
     setBusy(true);
     try {
       const res = await fetch('/api/cloud/queues', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, queueId: selected?.id, queueName: selected?.name }),
+        body: JSON.stringify({
+          action,
+          queueId: selected?.id,
+          queueName: selected?.name,
+          message: action === 'publish' ? `portal-${Date.now()}` : undefined,
+        }),
       });
       const json = await res.json().catch(() => ({}));
-      setNotice(apiError(json, 'A queue broker is not configured. Nothing was delivered or purged.'));
+      if (!res.ok) {
+        setNotice(apiError(json, 'The queue action was not completed.'));
+        return;
+      }
+      if (action === 'consume') {
+        const data = (json.data || json) as { message?: { body?: string; receipt?: string } | null };
+        if (!data.message) {
+          setReceipt('');
+          setConsumed('');
+          setNotice('No available message.');
+        } else {
+          setReceipt(String(data.message.receipt || ''));
+          setConsumed(String(data.message.body || ''));
+          setNotice('Message consumed. Ack it within 30 seconds or it becomes available again.');
+        }
+      } else {
+        setNotice(action === 'publish' ? 'Message published.' : 'Queue purged.');
+        if (action === 'purge') {
+          setReceipt('');
+          setConsumed('');
+        }
+      }
+      await loadDesk(selectedId);
     } finally {
       setBusy(false);
     }
@@ -266,7 +296,7 @@ export default function QueuesManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="Queues"
-        description="Record queue names for this account. Message counts, consumer lag, and throughput stay unpublished until a broker is attached."
+        description="Create a queue, publish a message, then consume and ack it. Consumer lag and throughput stay unpublished."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Queues' },
@@ -282,6 +312,8 @@ export default function QueuesManagementPage() {
           </>
         }
       />
+
+      <ProductConnect product="queues" resource={selected?.name} />
 
       <ConsoleStatStrip
         items={[
@@ -434,12 +466,44 @@ export default function QueuesManagementPage() {
                 )}
                 <div className="flex flex-wrap gap-2">
                   <ConsoleBtn onClick={() => void brokerNotice('publish')} disabled={busy}>
-                    Publish unavailable
+                    Publish
+                  </ConsoleBtn>
+                  <ConsoleBtn onClick={() => void brokerNotice('consume')} disabled={busy}>
+                    Consume
                   </ConsoleBtn>
                   <ConsoleBtn onClick={() => void brokerNotice('purge')} disabled={busy}>
-                    Purge unavailable
+                    Purge
+                  </ConsoleBtn>
+                  <ConsoleBtn
+                    onClick={() => {
+                      if (!selected || !receipt) return;
+                      setBusy(true);
+                      void fetch('/api/cloud/queues', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'ack', queueId: selected.id, queueName: selected.name, receipt }),
+                      })
+                        .then(async (res) => {
+                          const json = await res.json().catch(() => ({}));
+                          if (!res.ok) {
+                            setNotice(apiError(json, 'The message was not acknowledged.'));
+                            return;
+                          }
+                          setReceipt('');
+                          setConsumed('');
+                          setNotice('Message acknowledged.');
+                          await loadDesk(selectedId);
+                        })
+                        .finally(() => setBusy(false));
+                    }}
+                    disabled={busy || !receipt}
+                  >
+                    Ack
                   </ConsoleBtn>
                 </div>
+                {consumed ? (
+                  <p className="text-xs text-text-secondary-v4 break-all">In flight: {consumed}</p>
+                ) : null}
               </div>
             </>
           )}

@@ -17,7 +17,7 @@ const ROUTE_RE = /^[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%*-]+$/;
 
 export const DEFAULT_WORKER_SCRIPT = `export default {
   async fetch() {
-    return new Response('Worker source is stored. Runtime execution is not attached yet.');
+    return new Response('ok');
   },
 };
 `;
@@ -157,7 +157,7 @@ export function backendCopy(probe: RuntimeProbe): WorkersBackendCopy {
     fleet: false,
     title: 'Isolate runtime is not attached',
     detail:
-      'Creating a worker stores inventory and source for this account. The default localhost workerd address is not treated as a fleet. Until WORKERD_API_URL is set and a real runtime answers, recorded workers will not execute requests.',
+      'Creating a worker stores inventory and source for this account. Requests to /w/<name>/ execute on this deployment. The default localhost workerd address is not treated as a fleet.',
   };
 }
 

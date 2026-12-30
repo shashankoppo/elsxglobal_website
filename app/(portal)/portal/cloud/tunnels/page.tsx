@@ -9,6 +9,7 @@ import { TunnelDetail } from '@/components/console/TunnelDetail';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
+import { ProductConnect } from '@/components/console/ProductConnect';
 import {
   FRP_RELEASES_URL,
   sanitizeProtocol,
@@ -385,6 +386,8 @@ export default function TunnelsManagementPage() {
           </>
         }
       />
+
+      <ProductConnect product="tunnels" resource={selected?.name} />
 
       <ConsoleStatStrip
         items={[

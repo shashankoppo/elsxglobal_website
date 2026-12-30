@@ -17,7 +17,7 @@ export default function VaultWorkersPage() {
       <PageHeroV4
         eyebrow="VaultWorkers"
         title={<>Worker inventory on this account. <span className="text-signal">Runtime is reported separately.</span></>}
-        description="Store a worker name, planned route, and source for this signed-in account. Saving a script is not a worldwide isolate deploy. Latency, PoP count, and cold-start time are not published."
+        description="Store a worker name, planned route, and source, then open /w/<name>/ to run it on this deployment. Saving a script is not a worldwide isolate deploy. Latency, PoP count, and cold-start time are not published."
       />
 
       <div className="py-8 sm:py-12 border-y border-hairline bg-ink-surface">
@@ -59,7 +59,7 @@ export default function VaultWorkersPage() {
               <PanelCard className="v4-panel h-full flex flex-col p-6">
                 <Code2 className="w-8 h-8 text-signal mb-4" />
                 <h3 className="text-xl font-medium text-text-primary-v4 mb-2">Stored source</h3>
-                <p className="text-text-secondary-v4">Create a worker, paste source up to {SCRIPT_KB} KB, and keep a planned route. The default script states that runtime execution is not attached yet.</p>
+                <p className="text-text-secondary-v4">Create a worker, paste source up to {SCRIPT_KB} KB, and keep a planned route. Requests to /w/&lt;name&gt;/ run that script on this deployment.</p>
               </PanelCard>
             </ScrollReveal>
             <ScrollReveal delay={0.1}>

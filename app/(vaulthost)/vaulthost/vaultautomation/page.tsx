@@ -77,7 +77,7 @@ const SHIPPED_PATHS = [
   {
     title: 'Queues desk stores inventory',
     detail: QUEUES_PLAN
-      ? `${QUEUES_PLAN.name} (${QUEUES_PLAN.id}) sells queue inventory on the signed-in account. The desk stores a name, a length limit, and an optional failed-queue name. Publish, consume, and purge stay unavailable until a broker is attached. A live broker is not claimed.`
+      ? `${QUEUES_PLAN.name} (${QUEUES_PLAN.id}) sells queue inventory on the signed-in account. The desk stores a name, a length limit, and an optional failed-queue name. Publish, consume, ack, and purge run on this deployment. A live broker fleet is not claimed.`
       : 'The queues desk stores inventory for the signed-in account. A live broker is not claimed.',
   },
   {

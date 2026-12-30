@@ -20,14 +20,14 @@ export const BROKER_ABSENT = {
   available: false,
   title: 'Queue broker is not attached',
   detail:
-    'Queue names are stored for this signed-in account. There is no live broker on this desk. Message counts, consumer lag, and throughput are not published. Publish, consume, and purge stay unavailable.',
+    'Queue names and messages are stored for this signed-in account. Publish, consume, ack, and purge run on this deployment. Consumer lag and throughput are not published. This is not a live queue fleet.',
 } as const;
 
 export const MESSAGES_ABSENT = {
   available: false,
   title: 'No message rows on this desk',
   detail:
-    'This desk lists stored message rows only when they exist for the signed-in account. No broker is attached, so messages are not delivered and lag is not measured.',
+    'This desk lists stored message rows only when they exist for the signed-in account. Consumer lag is not measured.',
 } as const;
 
 export type QueueCatalogPlan = {
@@ -146,14 +146,14 @@ export function messagesCopy(available: boolean, rowCount: number) {
     return {
       available: true,
       title: 'Stored message rows',
-      detail: 'These rows are inventory records for this account. They are not proof of a live broker, delivery, or consumer lag.',
+      detail: 'These rows are stored on this deployment. Consumer lag is still not published.',
     };
   }
   if (available) {
     return {
       available: true,
       title: 'No stored messages',
-      detail: 'The message table is reachable and this queue has no rows. Delivery and lag are still not published because no broker is attached.',
+      detail: 'The message table is reachable and this queue has no rows. Consumer lag is still not published.',
     };
   }
   return { ...MESSAGES_ABSENT };

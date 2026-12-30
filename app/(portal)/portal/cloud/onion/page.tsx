@@ -7,6 +7,7 @@ import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { CONTACT } from '@/lib/contact';
 import { sanitizeServiceName, sanitizeTargetServiceId } from '@/lib/onion/inventory-shared';
+import { ProductConnect } from '@/components/console/ProductConnect';
 
 type CatalogPlan = {
   id: string;
@@ -266,6 +267,8 @@ export default function OnionHostingPage() {
           </>
         }
       />
+
+      <ProductConnect product="onion" resource={selected?.name} />
 
       <ConsoleStatStrip
         items={[

@@ -7,6 +7,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/co
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
+import { ProductConnect } from '@/components/console/ProductConnect';
 import {
   DEFAULT_WORKER_SCRIPT,
   sanitizeRoutePattern,
@@ -203,6 +204,22 @@ export default function WorkersManagementPage() {
     setTimeout(() => setCopied(null), 1500);
   };
 
+  const invokeWorker = async () => {
+    if (!selected) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch(`/w/${encodeURIComponent(selected.name)}/`);
+      const text = await res.text();
+      setNotice(`Invoke ${res.status}: ${text.slice(0, 240) || 'empty body'}`);
+      if (selectedId) await loadDetail(selectedId);
+    } catch {
+      setError('The invoke URL could not be reached.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const mutate = async (
     payload: Record<string, unknown>,
     confirmationToken?: string,
@@ -377,7 +394,7 @@ export default function WorkersManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="Workers"
-        description="Store worker names, planned routes, and source for this account. Isolate execution is reported only when a runtime is attached."
+        description="Save a worker script, then open /w/<name>/ to run it on this deployment. Suspended workers do not answer."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Workers' },
@@ -399,6 +416,8 @@ export default function WorkersManagementPage() {
           </>
         }
       />
+
+      <ProductConnect product="workers" resource={workers.find((row) => row.id === selectedId)?.name} />
 
       <ConsoleStatStrip
         items={[
@@ -482,6 +501,12 @@ export default function WorkersManagementPage() {
                     <div className="flex flex-wrap gap-2">
                       <ConsoleBtn onClick={() => void copyText('name', selected.name)}>
                         <Copy className="h-3.5 w-3.5" /> {copied === 'name' ? 'Copied name' : 'Copy name'}
+                      </ConsoleBtn>
+                      <ConsoleBtn onClick={() => void copyText('invoke', `${window.location.origin}/w/${selected.name}/`)}>
+                        <Copy className="h-3.5 w-3.5" /> {copied === 'invoke' ? 'Copied URL' : 'Copy invoke URL'}
+                      </ConsoleBtn>
+                      <ConsoleBtn onClick={() => void invokeWorker()} disabled={busy || selected.inventoryStatus === 'suspended'}>
+                        Invoke /w/{selected.name}/
                       </ConsoleBtn>
                       {selected.inventoryStatus === 'suspended' ? (
                         <ConsoleBtn onClick={() => void toggleWorker('resume_worker')} disabled={busy}>

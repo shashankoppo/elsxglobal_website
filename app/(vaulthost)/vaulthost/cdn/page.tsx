@@ -61,7 +61,7 @@ const DESK_FACTS = [
   {
     title: 'Hit rates, PoPs, and bandwidth stay unpublished',
     detail:
-      'Policy rows return cache hit rate, PoP coverage, and bandwidth as unpublished. Analytics, metrics, and pops queries on the CDN API return that a live adapter is not attached. Purge, invalidate, push, and deploy actions return the same refusal. This landing does not invent a cache-hit percentage, a latency figure, or a PoP count.',
+      'Policy rows return cache hit rate, PoP coverage, and bandwidth as unpublished. /c/<policy>/ caches the stored origin on this deployment. Purge drops that in-process cache. Analytics, metrics, push, and deploy still report that a live adapter is not attached. This landing does not invent a cache-hit percentage, a latency figure, or a PoP count.',
   },
   {
     title: 'Create checks entitlement',
@@ -487,7 +487,7 @@ export default function VaultCdnPage() {
                   <li>Only cdn-starter and cdn-pro are published. There is no free CDN tier and no third CDN pack.</li>
                   <li>No live global CDN adapter, counted PoP fleet, or image optimizer.</li>
                   <li>No published cache-hit rate, latency figure, bandwidth-savings percentage, or PoP map.</li>
-                  <li>Stored TTL is cache intent. Saving a policy does not push content to an edge.</li>
+                  <li>Stored TTL is used by /c/&lt;policy&gt;/ on this deployment. Saving a policy does not push content to a global edge.</li>
                   <li>Catalog origin counts and custom cache-key bullets are labels, not desk-enforced fleet caps.</li>
                   <li>Control-plane rate limits on this website are not a customer-site CDN.</li>
                   <li>A support ticket is a staff thread. It is not a CDN pipeline.</li>

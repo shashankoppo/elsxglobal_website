@@ -9,6 +9,8 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   sanitizeCacheTtl,
@@ -16,6 +18,8 @@ import {
   sanitizePolicyDomain,
   sanitizePolicyName,
 } from '@/lib/cdn/inventory';
+
+const DESK_WORKFLOW_ID = 'cache';
 
 type CatalogPlan = {
   id: string;
@@ -401,13 +405,32 @@ export default function PortalCdnPage() {
 
       <ProductConnect product="cdn" resource={selected?.name} />
 
+      <ProviderStatusBanner
+        connected={false}
+        provider="edge-cdn"
+        detail="The edge-cdn adapter is STATUS later. Stored origins cache at /c/<policy>/ on this deployment."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <HonestMeter label="Policies" value={policies.length} />
+        <HonestMeter label="Cache hit rate" value={null} />
+        <HonestMeter label="PoPs" value={null} />
+        <HonestMeter label="Bandwidth" value={null} unavailable="Unmetered" />
+      </div>
+
+      <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
+        <p className="text-xs font-semibold text-text-primary-v4">Single-deployment origin</p>
+        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
+          This deployment caches the stored origin at /c/&lt;policy&gt;/. Inventory cacheHitRate is null and pops is null.
+          A global PoP map is not published.
+        </p>
+      </div>
+
       <ConsoleStatStrip
         items={[
-          { label: 'Policies', value: policies.length },
-          { label: 'Cache hit rate', value: 'Unavailable' },
-          { label: 'PoPs', value: 'Unavailable' },
-          { label: 'Bandwidth', value: 'Unmetered' },
           { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
+          { label: 'Cache path', value: '/c/<policy>/' },
         ]}
       />
 
@@ -524,7 +547,7 @@ export default function PortalCdnPage() {
                 </div>
                 <div>
                   <dt className="text-text-muted-v4">PoP map</dt>
-                  <dd className="text-text-secondary-v4">Not published</dd>
+                  <dd className="text-text-secondary-v4">Unavailable — pops is null</dd>
                 </div>
                 <div>
                   <dt className="text-text-muted-v4">Updated</dt>

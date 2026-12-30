@@ -3,33 +3,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download, HardDrive, Loader2, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { STORAGE_REGIONS, formatBytes } from '@/lib/storage/objectKeys';
 import { ProductConnect } from '@/components/console/ProductConnect';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import {
+  asList,
+  asRecord,
+  dataOf,
+  formatWhen,
+  gatewayPending,
+  getJson,
+  honestStorageCopy,
+  matchesQuery,
+  publicObjectPath,
+  rewriteAdapterError,
+  sendForm,
+  sendJson,
+  text,
+} from '@/lib/portal/desks/ai-storage-http';
+
+const DESK_WORKFLOW_ID = 'object-storage';
 
 const STORAGE_DESK_PATH = '/portal/cloud/storage';
 const STORAGE_HONESTY =
   'Buckets and objects stay on this account. Public objects answer at /s/<bucket>/<key> on this deployment. Empty stays empty.';
-
-function honestAdapterCopy(title: string, detail: string) {
-  const blob = `${title} ${detail}`;
-  if (/s3/i.test(blob)) {
-    return {
-      title: 'Object store on this deployment',
-      detail:
-        'Object bytes are stored for this account. Authenticated downloads stay on this desk. Public objects answer at /s/<bucket>/<key>.',
-    };
-  }
-  return {
-    title: title || 'Platform file store',
-    detail:
-      detail ||
-      'Object bytes are stored on this deployment’s file store. Public objects answer at /s/<bucket>/<key>.',
-  };
-}
 
 type Bucket = {
   id: string;
@@ -54,14 +56,6 @@ type StorageObject = {
   uploadedAt: string;
 };
 
-function apiError(payload: unknown, fallback: string) {
-  if (!payload || typeof payload !== 'object') return fallback;
-  const body = payload as { error?: string | { message?: string }; data?: { error?: string } };
-  if (typeof body.error === 'string') return body.error;
-  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
-  return fallback;
-}
-
 export default function StorageManagementPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [buckets, setBuckets] = useState<Bucket[]>([]);
@@ -73,17 +67,19 @@ export default function StorageManagementPage() {
   const [objectsLoading, setObjectsLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [adapter, setAdapter] = useState('platform');
   const [adapterTitle, setAdapterTitle] = useState('Platform file store');
   const [adapterDetail, setAdapterDetail] = useState('');
   const [maxUploadBytes, setMaxUploadBytes] = useState(10 * 1024 * 1024);
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
   const [newRegion, setNewRegion] = useState('ap_south_mumbai');
+  const [newPublic, setNewPublic] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
-  const [pendingCreate, setPendingCreate] = useState<{ name: string; region: string } | null>(null);
+  const [pendingCreate, setPendingCreate] = useState<{ name: string; region: string; publicAccess: boolean } | null>(null);
 
   const selected = buckets.find((b) => b.id === selectedId) || null;
   const selectedIdRef = useRef(selectedId);
@@ -94,49 +90,59 @@ export default function StorageManagementPage() {
   const loadBuckets = useCallback(async () => {
     setLoading(true);
     setError('');
-    try {
-      const res = await fetch('/api/cloud/storage');
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setBuckets([]);
-        setError(apiError(json, 'Storage could not be loaded.'));
-        return;
-      }
-      const data = json.data || json;
-      const list = Array.isArray(data.buckets) ? data.buckets : [];
-      setBuckets(list);
-      const adapter = honestAdapterCopy(data.adapterTitle || 'Platform file store', data.adapterDetail || '');
-      setAdapterTitle(adapter.title);
-      setAdapterDetail(adapter.detail);
-      if (data.maxUploadBytes) setMaxUploadBytes(Number(data.maxUploadBytes));
-      setSelectedId((prev) => (prev && list.some((b: Bucket) => b.id === prev) ? prev : list[0]?.id || null));
-    } catch {
+    const result = await getJson('/api/cloud/storage', 'Storage could not be loaded.');
+    if (!result.ok) {
       setBuckets([]);
-      setError('Storage could not be loaded.');
-    } finally {
+      setError(result.error || 'Storage could not be loaded.');
       setLoading(false);
+      return;
     }
+    const data = dataOf(result.json);
+    const list = asList(data.buckets).map((row) => ({
+      id: text(row.id),
+      name: text(row.name),
+      region: text(row.region),
+      regionLabel: text(row.regionLabel, text(row.region, '—')),
+      objects: Number(row.objects || 0),
+      sizeBytes: Number(row.sizeBytes || 0),
+      sizeLabel: text(row.sizeLabel, formatBytes(Number(row.sizeBytes || 0))),
+      publicAccess: Boolean(row.publicAccess),
+      created: text(row.created, text(row.created_at)),
+      status: text(row.status, 'active'),
+    }));
+    setBuckets(list);
+    const copy = honestStorageCopy(text(data.adapterTitle), text(data.adapterDetail));
+    setAdapter(text(data.adapter, 'platform'));
+    setAdapterTitle(copy.title);
+    setAdapterDetail(copy.detail);
+    if (data.maxUploadBytes) setMaxUploadBytes(Number(data.maxUploadBytes));
+    setSelectedId((prev) => (prev && list.some((b) => b.id === prev) ? prev : list[0]?.id || null));
+    setLoading(false);
   }, []);
 
   const loadObjects = useCallback(async (bucketId: string, prefix: string) => {
     setObjectsLoading(true);
-    try {
-      const params = new URLSearchParams({ bucket: bucketId });
-      if (prefix.trim()) params.set('prefix', prefix.trim());
-      const res = await fetch(`/api/cloud/storage?${params.toString()}`);
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setObjects([]);
-        setError(apiError(json, 'Objects could not be loaded.'));
-        return;
-      }
-      const data = json.data || json;
-      setObjects(Array.isArray(data.objects) ? data.objects : []);
-    } catch {
+    const params = new URLSearchParams({ bucket: bucketId });
+    if (prefix.trim()) params.set('prefix', prefix.trim());
+    const result = await getJson(`/api/cloud/storage?${params.toString()}`, 'Objects could not be loaded.');
+    if (!result.ok) {
       setObjects([]);
-    } finally {
+      setError(result.error || 'Objects could not be loaded.');
       setObjectsLoading(false);
+      return;
     }
+    setObjects(
+      asList(dataOf(result.json).objects).map((row) => ({
+        id: text(row.id, text(row.key)),
+        key: text(row.key),
+        sizeBytes: Number(row.sizeBytes || 0),
+        sizeLabel: text(row.sizeLabel, formatBytes(Number(row.sizeBytes || 0))),
+        contentType: text(row.contentType, 'application/octet-stream'),
+        etag: text(row.etag),
+        uploadedAt: text(row.uploadedAt),
+      })),
+    );
+    setObjectsLoading(false);
   }, []);
 
   const { live } = useDeskSync({
@@ -160,11 +166,10 @@ export default function StorageManagementPage() {
     void loadObjects(selectedId, objectSearch);
   }, [selectedId, objectSearch, loadObjects]);
 
-  const filteredBuckets = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return buckets;
-    return buckets.filter((b) => b.name.toLowerCase().includes(q) || b.id.toLowerCase().includes(q));
-  }, [buckets, search]);
+  const filteredBuckets = useMemo(
+    () => buckets.filter((b) => matchesQuery(`${b.name} ${b.id}`, search)),
+    [buckets, search],
+  );
 
   const totals = useMemo(() => {
     const bytes = buckets.reduce((sum, b) => sum + (b.sizeBytes || 0), 0);
@@ -178,96 +183,89 @@ export default function StorageManagementPage() {
     setTimeout(() => setCopied(null), 1500);
   };
 
-  const createBucket = async (payload: { name: string; region: string }, confirmationToken?: string) => {
+  const createBucket = async (
+    payload: { name: string; region: string; publicAccess: boolean },
+    confirmationToken?: string,
+  ) => {
     setBusy(true);
     setError('');
-    try {
-      const res = await fetch('/api/cloud/storage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'create_bucket',
-          bucket: payload,
-          options: confirmationToken ? { confirmationToken } : undefined,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (res.status === 402) {
-        setError(apiError(json, 'Purchase an object storage plan before creating a bucket.'));
-        return;
-      }
-      const data = json.data || json;
-      if (data.status && data.status !== 'executed') {
-        setPendingCreate(payload);
-        setGatewayResult(data as ActionExecutionResult);
-        setGatewayOpen(true);
-        return;
-      }
-      if (!res.ok || json.success === false) {
-        setError(apiError(json, 'The bucket was not created.'));
-        return;
-      }
-      setShowCreate(false);
-      setNewName('');
-      setNotice(`Bucket ${payload.name} created.`);
-      await loadBuckets();
-      if (data.bucket?.id) setSelectedId(data.bucket.id);
-    } catch {
-      setError('The bucket was not created.');
-    } finally {
-      setBusy(false);
+    const result = await sendJson(
+      '/api/cloud/storage',
+      'POST',
+      {
+        action: 'create_bucket',
+        bucket: payload,
+        publicAccess: payload.publicAccess,
+        options: confirmationToken ? { confirmationToken } : undefined,
+      },
+      'The bucket was not created.',
+    );
+    setBusy(false);
+    if (result.status === 402) {
+      setError(result.error || 'Purchase an object storage plan before creating a bucket.');
+      return;
     }
+    const pending = gatewayPending(result.json);
+    if (pending) {
+      setPendingCreate(payload);
+      setGatewayResult(dataOf(result.json) as unknown as ActionExecutionResult);
+      setGatewayOpen(true);
+      return;
+    }
+    if (!result.ok) {
+      setError(rewriteAdapterError(result.error || 'The bucket was not created.'));
+      return;
+    }
+    setShowCreate(false);
+    setNewName('');
+    setNewPublic(false);
+    setNotice(`Bucket ${payload.name} created.`);
+    await loadBuckets();
+    const created = asRecord(dataOf(result.json).bucket);
+    if (text(created.id)) setSelectedId(text(created.id));
   };
 
   const uploadFiles = async (files: FileList | null) => {
     if (!selected || !files?.length) return;
     setBusy(true);
     setError('');
-    try {
-      for (const file of Array.from(files)) {
-        const form = new FormData();
-        form.set('bucket', selected.id);
-        form.set('key', file.name);
-        form.set('file', file);
-        const res = await fetch('/api/cloud/storage', { method: 'POST', body: form });
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setError(apiError(json, `Upload failed for ${file.name}.`));
-          return;
-        }
+    for (const file of Array.from(files)) {
+      const form = new FormData();
+      form.set('bucket', selected.id);
+      form.set('key', file.name);
+      form.set('file', file);
+      const result = await sendForm('/api/cloud/storage', form, `Upload failed for ${file.name}.`);
+      if (!result.ok) {
+        setError(result.error || `Upload failed for ${file.name}.`);
+        setBusy(false);
+        if (fileRef.current) fileRef.current.value = '';
+        return;
       }
-      setNotice(files.length === 1 ? `Uploaded ${files[0].name}.` : `Uploaded ${files.length} objects.`);
-      await loadBuckets();
-      await loadObjects(selected.id, objectSearch);
-    } catch {
-      setError('The upload did not complete.');
-    } finally {
-      setBusy(false);
-      if (fileRef.current) fileRef.current.value = '';
     }
+    setNotice(files.length === 1 ? `Uploaded ${files[0].name}.` : `Uploaded ${files.length} objects.`);
+    await loadBuckets();
+    await loadObjects(selected.id, objectSearch);
+    setBusy(false);
+    if (fileRef.current) fileRef.current.value = '';
   };
 
   const deleteObject = async (key: string) => {
     if (!selected) return;
     if (!window.confirm(`Delete object ${key}?`)) return;
     setBusy(true);
-    try {
-      const res = await fetch('/api/cloud/storage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'delete_object', bucketId: selected.id, key }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(apiError(json, 'The object was not deleted.'));
-        return;
-      }
-      setNotice(`Deleted ${key}.`);
-      await loadBuckets();
-      await loadObjects(selected.id, objectSearch);
-    } finally {
-      setBusy(false);
+    const result = await sendJson('/api/cloud/storage', 'POST', {
+      action: 'delete_object',
+      bucketId: selected.id,
+      key,
+    });
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error || 'The object was not deleted.');
+      return;
     }
+    setNotice(`Deleted ${key}.`);
+    await loadBuckets();
+    await loadObjects(selected.id, objectSearch);
   };
 
   const deleteBucket = async () => {
@@ -278,30 +276,24 @@ export default function StorageManagementPage() {
       : `Delete empty bucket ${selected.name}?`;
     if (!window.confirm(prompt)) return;
     setBusy(true);
-    try {
-      const res = await fetch('/api/cloud/storage', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'delete_bucket', id: selected.id, force }),
-      });
-      const json = await res.json().catch(() => ({}));
-      const data = json.data || json;
-      if (data.status && data.status !== 'executed') {
-        setGatewayResult(data as ActionExecutionResult);
-        setGatewayOpen(true);
-        return;
-      }
-      if (!res.ok) {
-        setError(apiError(json, 'The bucket was not deleted.'));
-        return;
-      }
-      setNotice(`Deleted bucket ${selected.name}.`);
-      setSelectedId(null);
-      await loadBuckets();
-    } finally {
-      setBusy(false);
+    const result = await sendJson('/api/cloud/storage', 'POST', { action: 'delete_bucket', id: selected.id, force });
+    setBusy(false);
+    const pending = gatewayPending(result.json);
+    if (pending) {
+      setGatewayResult(dataOf(result.json) as unknown as ActionExecutionResult);
+      setGatewayOpen(true);
+      return;
     }
+    if (!result.ok) {
+      setError(result.error || 'The bucket was not deleted.');
+      return;
+    }
+    setNotice(`Deleted bucket ${selected.name}.`);
+    setSelectedId(null);
+    await loadBuckets();
   };
+
+  const connected = adapter === 'minio';
 
   return (
     <div className="space-y-5">
@@ -324,32 +316,36 @@ export default function StorageManagementPage() {
         }
       />
 
-      <ProductConnect product="storage" resource={selected?.name} />
-
-      <ConsoleStatStrip
-        items={[
-          { label: 'Buckets', value: buckets.length },
-          { label: 'Objects', value: totals.objectsCount },
-          { label: 'Stored', value: formatBytes(totals.bytes), tone: 'signal' },
-          { label: 'Upload limit', value: formatBytes(maxUploadBytes) },
-          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'signal' : 'warn' },
-        ]}
+      <ProviderStatusBanner
+        connected={connected}
+        provider="Object store adapter"
+        detail={adapterDetail || STORAGE_HONESTY}
       />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <HonestMeter label="Buckets" value={loading ? null : buckets.length} />
+        <HonestMeter label="Objects" value={loading ? null : totals.objectsCount} />
+        <HonestMeter label="Stored" value={loading ? null : formatBytes(totals.bytes)} />
+        <HonestMeter label="Upload limit" value={formatBytes(maxUploadBytes)} />
+        <HonestMeter label="Live sync" value={live ? 'connected' : 'reconnecting'} />
+      </div>
+
+      <ProductConnect product="storage" resource={selected?.name} />
 
       <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
         <p className="text-xs font-semibold text-text-primary-v4">{adapterTitle}</p>
-        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
-          {adapterDetail || STORAGE_HONESTY}
-        </p>
+        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">{adapterDetail || STORAGE_HONESTY}</p>
         <p className="text-[11px] text-text-muted-v4 mt-1 leading-relaxed">{STORAGE_HONESTY}</p>
+        <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-text-secondary-v4">
+          <li>Create a bucket. Turn on public-read only when objects should answer at /s/&lt;bucket&gt;/&lt;key&gt;.</li>
+          <li>Upload from this desk. Authenticated download stays on /api/cloud/storage.</li>
+          <li>Empty stays empty until an object is stored.</li>
+        </ol>
       </div>
 
-      {error ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div>
-      ) : null}
-      {notice ? (
-        <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-xs text-green-300">{notice}</div>
-      ) : null}
+      {error ? <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div> : null}
+      {notice ? <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-xs text-green-300">{notice}</div> : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-4 space-y-3">
@@ -417,16 +413,16 @@ export default function StorageManagementPage() {
                     <ConsoleBtn onClick={() => void copyText('id', selected.id)}>
                       <Copy className="h-3.5 w-3.5" /> {copied === 'id' ? 'Copied ID' : 'Copy ID'}
                     </ConsoleBtn>
-                    <ConsoleBtn onClick={() => void copyText('uri', `vault://${selected.name}`)}>
-                      <Copy className="h-3.5 w-3.5" /> {copied === 'uri' ? 'Copied URI' : 'Copy URI'}
-                    </ConsoleBtn>
                     <ConsoleBtn variant="danger" onClick={() => void deleteBucket()} disabled={busy}>
                       <Trash2 className="h-3.5 w-3.5" /> Delete bucket
                     </ConsoleBtn>
                   </div>
                 </div>
                 <p className="text-[11px] text-text-secondary-v4">
-                  Public-read is {selected.publicAccess ? 'on' : 'off'}. Authenticated downloads stay on this desk. Public objects answer at /s/{selected.name}/ plus the object key.
+                  Public-read is {selected.publicAccess ? 'on' : 'off'}. Authenticated downloads stay on this desk.
+                  {selected.publicAccess
+                    ? ` Public objects answer at /s/${selected.name}/ plus the object key.`
+                    : ' Public URLs stay closed until public-read is on at create time.'}
                 </p>
               </div>
 
@@ -441,13 +437,7 @@ export default function StorageManagementPage() {
                 <Upload className="h-5 w-5 mx-auto text-text-muted-v4 mb-2" />
                 <p className="text-sm text-text-primary-v4">Drop files here or choose from disk</p>
                 <p className="text-[11px] text-text-muted-v4 mt-1">Portal uploads are stored. Maximum {formatBytes(maxUploadBytes)} per object.</p>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => void uploadFiles(e.target.files)}
-                />
+                <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => void uploadFiles(e.target.files)} />
                 <div className="mt-3">
                   <ConsoleBtn variant="primary" onClick={() => fileRef.current?.click()} disabled={busy}>
                     {busy ? 'Working…' : 'Upload objects'}
@@ -481,7 +471,7 @@ export default function StorageManagementPage() {
                           <td className="px-3 py-2 font-mono text-text-primary-v4">{obj.key}</td>
                           <td className="px-3 py-2">{obj.sizeLabel}</td>
                           <td className="px-3 py-2 text-text-muted-v4">{obj.contentType}</td>
-                          <td className="px-3 py-2 text-text-muted-v4">{obj.uploadedAt ? obj.uploadedAt.slice(0, 19).replace('T', ' ') : '—'}</td>
+                          <td className="px-3 py-2 text-text-muted-v4">{formatWhen(obj.uploadedAt)}</td>
                           <td className="px-3 py-2">
                             <div className="flex justify-end gap-2">
                               <a
@@ -493,7 +483,7 @@ export default function StorageManagementPage() {
                               {selected.publicAccess ? (
                                 <a
                                   className="inline-flex items-center gap-1 text-signal"
-                                  href={`/s/${encodeURIComponent(selected.name)}/${obj.key.split('/').map(encodeURIComponent).join('/')}`}
+                                  href={publicObjectPath(selected.name, obj.key)}
                                   target="_blank"
                                   rel="noreferrer"
                                 >
@@ -522,7 +512,7 @@ export default function StorageManagementPage() {
             className="w-full max-w-md rounded-2xl border border-hairline bg-ink-surface p-5 space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              void createBucket({ name: newName, region: newRegion });
+              void createBucket({ name: newName, region: newRegion, publicAccess: newPublic });
             }}
           >
             <h3 className="text-sm font-semibold text-text-primary-v4">Create bucket</h3>
@@ -549,6 +539,10 @@ export default function StorageManagementPage() {
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="flex items-center gap-2 text-xs text-text-secondary-v4">
+              <input type="checkbox" checked={newPublic} onChange={(e) => setNewPublic(e.target.checked)} />
+              Public-read. Objects then answer at /s/&lt;bucket&gt;/&lt;key&gt;.
             </label>
             <div className="flex justify-end gap-2">
               <ConsoleBtn type="button" onClick={() => setShowCreate(false)}>

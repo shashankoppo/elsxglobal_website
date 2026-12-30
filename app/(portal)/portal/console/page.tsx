@@ -16,6 +16,10 @@ import {
 import { Loader2, RefreshCw } from 'lucide-react';
 import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'console';
 
 type ConsolePayload = {
   resources: OpsResource[];
@@ -125,6 +129,19 @@ export default function OperationsConsolePage() {
           { label: 'Paid desks', value: payload?.desks.length || 0 },
         ]}
       />
+
+      <ProviderStatusBanner
+        connected={!error}
+        provider="Operations inventory"
+        detail="Console inventory is a signed-in read of servers, domains, invoices, and tickets."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Resources" value={resources.length} />
+        <HonestMeter label="Servers" value={resources.filter((row) => row.kind === 'compute').length} />
+        <HonestMeter label="Invoices" value={payload?.invoices.length ?? null} />
+        <HonestMeter label="Open tickets" value={payload?.tickets.length ?? null} />
+      </div>
 
       <ConsoleTabs
         items={[

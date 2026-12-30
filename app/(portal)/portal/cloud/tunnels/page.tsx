@@ -10,6 +10,8 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   FRP_RELEASES_URL,
@@ -18,6 +20,8 @@ import {
   sanitizeTunnelName,
   type TunnelProtocol,
 } from '@/lib/tunnel/inventory';
+
+const DESK_WORKFLOW_ID = 'tunnels';
 
 const TUNNEL_DESK_PATH = '/portal/cloud/tunnels';
 const TUNNEL_HONESTY =
@@ -87,6 +91,13 @@ function statusTone(status: string) {
   if (status === 'online') return 'text-good';
   if (status === 'error') return 'text-red-300';
   return 'text-amber-300';
+}
+
+function publishedUrl(tunnel: Tunnel, backend: Backend): string {
+  if (!tunnel.publicUrl) return '';
+  if (backend.relay) return tunnel.publicUrl;
+  if (backend.dnsPublished) return tunnel.publicUrl;
+  return '';
 }
 
 export default function TunnelsManagementPage() {
@@ -377,7 +388,7 @@ export default function TunnelsManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="VaultTunnel"
-        description={`Create a named tunnel, run the VaultHost connector on the origin machine, then publish a public URL. Add routes, replicas, and access from this desk. ${TUNNEL_HONESTY}`}
+        description={`Create a named tunnel, run the VaultHost FRP connector (vh-connect) on the origin machine, then publish a public URL only when this runtime publishes it. ${TUNNEL_HONESTY}`}
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { label: 'VaultTunnel' },
@@ -401,6 +412,27 @@ export default function TunnelsManagementPage() {
       />
 
       <ProductConnect product="tunnels" resource={selected?.name} />
+
+      <ProviderStatusBanner
+        connected={backend.configured || backend.relay === true}
+        provider="VaultHost FRP connector"
+        detail={
+          backend.relay
+            ? 'Named tunnels publish through the in-process relay on this deployment when the connector checks in.'
+            : backend.configured
+              ? backend.reachable
+                ? 'FRP ingress answered the last probe. Public hostnames appear only when DNS for this deployment resolves.'
+                : 'FRP ingress is configured but did not answer the last probe. Tunnels stay saved on this desk.'
+              : 'FRP ingress is not configured. The in-process relay still accepts VaultHost connector check-ins.'
+        }
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Tunnels" value={loading ? null : tunnels.length} />
+        <HonestMeter label="Healthy" value={loading ? null : onlineCount} />
+        <HonestMeter label="Ingress" value={backend.configured ? (backend.reachable ? 'Reachable' : 'Unreachable') : backend.relay ? 'Relay' : 'Not configured'} />
+        <HonestMeter label="Public DNS" value={backend.relay ? 'Relay path' : backend.dnsPublished ? 'Resolves' : 'Not published'} />
+      </div>
 
       <ConsoleStatStrip
         items={[
@@ -478,7 +510,7 @@ export default function TunnelsManagementPage() {
                     <span className="text-xs font-semibold text-text-primary-v4">{tunnel.name}</span>
                     <span className={`text-[10px] font-mono ${statusTone(tunnel.status)}`}>{tunnel.statusLabel}</span>
                   </div>
-                  <p className="text-[11px] text-text-muted-v4 mt-1 truncate">{tunnel.publicUrl || tunnel.hostname || tunnel.target}</p>
+                  <p className="text-[11px] text-text-muted-v4 mt-1 truncate">{publishedUrl(tunnel, backend) || tunnel.target}</p>
                 </button>
               ))}
             </div>
@@ -496,19 +528,19 @@ export default function TunnelsManagementPage() {
                 <div>
                   <h2 className="text-sm font-semibold text-text-primary-v4">{selected.name}</h2>
                   <p className={`text-[11px] mt-1 ${statusTone(selected.status)}`}>{selected.statusLabel}</p>
-                  {selected.publicUrl ? (
-                    <p className="text-[11px] font-mono text-text-secondary-v4 mt-1 break-all">{selected.publicUrl}</p>
-                  ) : selected.hostname ? (
-                    <p className="text-[11px] font-mono text-text-secondary-v4 mt-1 break-all">{selected.hostname}</p>
-                  ) : null}
+                  {publishedUrl(selected, backend) ? (
+                    <p className="text-[11px] font-mono text-text-secondary-v4 mt-1 break-all">{publishedUrl(selected, backend)}</p>
+                  ) : (
+                    <p className="text-[11px] text-text-muted-v4 mt-1">Public URL is unpublished until the tunnel runtime publishes it.</p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {selected.publicUrl ? (
+                  {publishedUrl(selected, backend) ? (
                     <>
-                      <a href={selected.publicUrl} target="_blank" rel="noreferrer">
+                      <a href={publishedUrl(selected, backend)} target="_blank" rel="noreferrer">
                         <ConsoleBtn>Open public URL</ConsoleBtn>
                       </a>
-                      <ConsoleBtn onClick={() => void copyText('public-url', selected.publicUrl)}>
+                      <ConsoleBtn onClick={() => void copyText('public-url', publishedUrl(selected, backend))}>
                         <Copy className="h-3.5 w-3.5" /> {copied === 'public-url' ? 'Copied' : 'Copy public URL'}
                       </ConsoleBtn>
                     </>

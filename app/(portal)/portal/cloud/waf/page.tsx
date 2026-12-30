@@ -9,6 +9,8 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   sanitizeMode,
@@ -16,6 +18,8 @@ import {
   sanitizeRuleset,
   sanitizeTargetDomain,
 } from '@/lib/waf/inventory';
+
+const DESK_WORKFLOW_ID = 'waf';
 
 const WAF_DESK_PATH = '/portal/cloud/waf';
 const WAF_HONESTY =
@@ -444,13 +448,24 @@ export default function PortalWafPage() {
 
       <ProductConnect product="waf" resource={selected?.name} />
 
+      <ProviderStatusBanner
+        connected={false}
+        provider="edge-waf"
+        detail="The edge-waf adapter is STATUS later. Active policies inspect public /c/ and /w/ requests on this deployment."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <HonestMeter label="Policies" value={policies.length} />
+        <HonestMeter label="Rule hits" value={null} />
+        <HonestMeter label="Blocked attacks" value={null} />
+        <HonestMeter label="Requests" value={null} unavailable="Unmetered" />
+      </div>
+
       <ConsoleStatStrip
         items={[
-          { label: 'Policies', value: policies.length },
-          { label: 'Rule hits', value: 'Unavailable' },
-          { label: 'Blocked attacks', value: 'Unavailable' },
-          { label: 'Requests', value: 'Unmetered' },
           { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
+          { label: 'Inspect path', value: '/c/ and /w/' },
         ]}
       />
 
@@ -564,7 +579,7 @@ export default function PortalWafPage() {
                 </div>
                 <div>
                   <dt className="text-text-muted-v4">Blocked attacks</dt>
-                  <dd className="text-text-secondary-v4">Not published</dd>
+                  <dd className="text-text-secondary-v4">Unavailable</dd>
                 </div>
                 <div>
                   <dt className="text-text-muted-v4">Updated</dt>
@@ -588,6 +603,38 @@ export default function PortalWafPage() {
                     ))}
                   </ul>
                 )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <ConsoleBtn
+                  disabled={busy || selected.mode === 'detect'}
+                  onClick={() =>
+                    void updatePolicy({
+                      id: selected.id,
+                      name: selected.name,
+                      mode: 'detect',
+                      ruleset: selected.ruleset,
+                      targetDomain: selected.targetDomain || '',
+                      status: selected.inventoryStatus === 'disabled' ? 'disabled' : 'draft',
+                    })
+                  }
+                >
+                  Detect
+                </ConsoleBtn>
+                <ConsoleBtn
+                  disabled={busy || selected.mode === 'block'}
+                  onClick={() =>
+                    void updatePolicy({
+                      id: selected.id,
+                      name: selected.name,
+                      mode: 'block',
+                      ruleset: selected.ruleset,
+                      targetDomain: selected.targetDomain || '',
+                      status: selected.inventoryStatus === 'disabled' ? 'disabled' : 'draft',
+                    })
+                  }
+                >
+                  Block
+                </ConsoleBtn>
               </div>
               <div className="space-y-2">
                 <label className="block text-xs text-text-primary-v4">

@@ -4,13 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Copy, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { sanitizeDeadLetterName, sanitizeMaxLength, sanitizeQueueName } from '@/lib/queues/inventory';
+import { adapterConnected, apiError, dataOf, formatWhen, gatewayPending } from '@/lib/portal/desks/compute-http';
+
+const DESK_WORKFLOW_ID = 'queues';
 
 type CatalogPlan = {
   id: string;
@@ -43,20 +48,14 @@ type PendingMutation =
   | { action: 'create_queue'; name: string; durable: boolean; maxLength?: number; dlxName?: string; intentId: string }
   | { action: 'delete_queue'; id: string; intentId: string };
 
-function apiError(payload: unknown, fallback: string) {
-  if (!payload || typeof payload !== 'object') return fallback;
-  const body = payload as { error?: string | { message?: string }; checkout?: string };
-  if (typeof body.error === 'string') return body.error;
-  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
-  return fallback;
-}
-
-function gatewayPayload(json: Record<string, unknown>): ActionExecutionResult | null {
-  const data = (json.data || json) as ActionExecutionResult & { gateway?: ActionExecutionResult };
-  if (data?.status && data.status !== 'executed') return data;
-  if (data?.gateway?.status && data.gateway.status !== 'executed') return data.gateway;
-  return null;
-}
+const LEAVES = [
+  { id: 'overview', href: '/portal/cloud/queues', label: 'Overview' },
+  { id: 'messages', href: '/portal/cloud/queues/messages', label: 'Messages' },
+  { id: 'consumers', href: '/portal/cloud/queues/consumers', label: 'Consumers' },
+  { id: 'dead-letter', href: '/portal/cloud/queues/dead-letter', label: 'Dead letter' },
+  { id: 'metrics', href: '/portal/cloud/queues/metrics', label: 'Metrics' },
+  { id: 'settings', href: '/portal/cloud/queues/settings', label: 'Settings' },
+];
 
 function formatInr(paise: number) {
   const rupees = Math.trunc(paise / 100);
@@ -76,8 +75,7 @@ export default function QueuesManagementPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [backendTitle, setBackendTitle] = useState('Queue inventory');
-  const [backendDetail, setBackendDetail] = useState('');
+  const [backend, setBackend] = useState({ configured: false, reachable: false, title: 'Queue inventory', detail: '' });
   const [honesty, setHonesty] = useState('');
   const [plans, setPlans] = useState<CatalogPlan[]>([]);
   const [busy, setBusy] = useState(false);
@@ -87,6 +85,7 @@ export default function QueuesManagementPage() {
   const [newDurable, setNewDurable] = useState(true);
   const [newMaxLength, setNewMaxLength] = useState('');
   const [newDlxName, setNewDlxName] = useState('');
+  const [publishBody, setPublishBody] = useState('');
   const [formError, setFormError] = useState('');
   const [gatewayOpen, setGatewayOpen] = useState(false);
   const [gatewayResult, setGatewayResult] = useState<ActionExecutionResult | null>(null);
@@ -95,12 +94,13 @@ export default function QueuesManagementPage() {
   const [consumed, setConsumed] = useState('');
 
   const selected = queues.find((row) => row.id === selectedId) || null;
+  const connected = adapterConnected(backend);
 
   const loadDesk = useCallback(async (keepId?: string | null) => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/cloud/queues');
+      const res = await fetch('/api/cloud/queues', { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setQueues([]);
@@ -109,16 +109,22 @@ export default function QueuesManagementPage() {
         setError(apiError(json, 'Queues could not be loaded.'));
         return;
       }
-      const data = json.data || json;
-      const list = Array.isArray(data.queues) ? data.queues : [];
+      const data = dataOf(json);
+      const list = Array.isArray(data.queues) ? (data.queues as QueueItem[]) : [];
       setQueues(list);
-      setBackendTitle(data.backend?.title || 'Queue inventory');
-      setBackendDetail(data.backend?.detail || '');
-      setHonesty(data.honesty || '');
-      setPlans(Array.isArray(data.catalog?.plans) ? data.catalog.plans : []);
+      const broker = (data.broker || data.backend || {}) as Record<string, unknown>;
+      setBackend({
+        configured: Boolean(broker.configured),
+        reachable: Boolean(broker.reachable),
+        title: String(broker.title || (data.backend as { title?: string } | undefined)?.title || 'Queue inventory'),
+        detail: String(broker.detail || (data.backend as { detail?: string } | undefined)?.detail || ''),
+      });
+      setHonesty(typeof data.honesty === 'string' ? data.honesty : '');
+      const catalog = data.catalog && typeof data.catalog === 'object' ? (data.catalog as { plans?: CatalogPlan[] }) : {};
+      setPlans(Array.isArray(catalog.plans) ? catalog.plans : []);
       setSelectedId((prev) => {
         const wanted = keepId === undefined ? prev : keepId;
-        if (wanted && list.some((row: QueueItem) => row.id === wanted)) return wanted;
+        if (wanted && list.some((row) => row.id === wanted)) return wanted;
         return list[0]?.id || null;
       });
     } catch {
@@ -134,20 +140,21 @@ export default function QueuesManagementPage() {
   const loadDetail = useCallback(async (id: string) => {
     setDetailLoading(true);
     try {
-      const res = await fetch(`/api/cloud/queues?id=${encodeURIComponent(id)}`);
+      const res = await fetch(`/api/cloud/queues?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setMessages([]);
         setError(apiError(json, 'Queue detail could not be loaded.'));
         return;
       }
-      const data = json.data || json;
+      const data = dataOf(json);
       if (data.queue) {
-        setQueues((prev) => prev.map((row) => (row.id === data.queue.id ? data.queue : row)));
+        setQueues((prev) => prev.map((row) => (row.id === (data.queue as QueueItem).id ? (data.queue as QueueItem) : row)));
       }
-      setMessages(Array.isArray(data.messages) ? data.messages : []);
-      setMessagesTitle(data.messagesStatus?.title || 'No message rows on this desk');
-      setMessagesDetail(data.messagesStatus?.detail || '');
+      setMessages(Array.isArray(data.messages) ? (data.messages as QueueMessage[]) : []);
+      const status = data.messagesStatus as { title?: string; detail?: string } | undefined;
+      setMessagesTitle(status?.title || 'No message rows on this desk');
+      setMessagesDetail(status?.detail || '');
     } catch {
       setMessages([]);
       setError('Queue detail could not be loaded.');
@@ -208,17 +215,17 @@ export default function QueuesManagementPage() {
         setError(apiError(json, 'Purchase a queues plan before recording a queue.'));
         return false;
       }
-      const pendingGateway = gatewayPayload(json);
+      const pendingGateway = gatewayPending(json);
       if (pendingGateway) {
-        setGatewayResult(pendingGateway);
+        setGatewayResult(pendingGateway as ActionExecutionResult);
         setGatewayOpen(true);
         return { pending: true as const, intentId: pendingGateway.intentId };
       }
-      if (!res.ok || json.success === false) {
+      if (!res.ok || (json as { success?: boolean }).success === false) {
         setError(apiError(json, 'The queue request was not completed.'));
         return false;
       }
-      return json.data || json;
+      return dataOf(json);
     } catch {
       setError('The queue request was not completed.');
       return false;
@@ -243,7 +250,7 @@ export default function QueuesManagementPage() {
     setNewMaxLength('');
     setNewDlxName('');
     setFormError('');
-    setNotice(`Queue ${payload.name} was recorded. Publish, consume, ack, and purge run on this deployment.`);
+    setNotice(`Queue ${payload.name} recorded. Publish, consume, ack, and purge run on this deployment.`);
     await loadDesk((result as { queue?: QueueItem }).queue?.id);
   };
 
@@ -259,6 +266,7 @@ export default function QueuesManagementPage() {
   };
 
   const brokerNotice = async (action: 'publish' | 'purge' | 'consume') => {
+    if (!selected) return;
     setBusy(true);
     try {
       const res = await fetch('/api/cloud/queues', {
@@ -266,9 +274,9 @@ export default function QueuesManagementPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action,
-          queueId: selected?.id,
-          queueName: selected?.name,
-          message: action === 'publish' ? `portal-${Date.now()}` : undefined,
+          queueId: selected.id,
+          queueName: selected.name,
+          message: action === 'publish' ? publishBody.trim() || `portal-${Date.now()}` : undefined,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -277,7 +285,7 @@ export default function QueuesManagementPage() {
         return;
       }
       if (action === 'consume') {
-        const data = (json.data || json) as { message?: { body?: string; receipt?: string } | null };
+        const data = dataOf(json) as { message?: { body?: string; receipt?: string } | null };
         if (!data.message) {
           setReceipt('');
           setConsumed('');
@@ -289,22 +297,23 @@ export default function QueuesManagementPage() {
         }
       } else {
         setNotice(action === 'publish' ? 'Message published.' : 'Queue purged.');
+        if (action === 'publish') setPublishBody('');
         if (action === 'purge') {
           setReceipt('');
           setConsumed('');
         }
       }
-      await loadDesk(selectedId);
+      await loadDetail(selected.id);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <ConsolePageHeader
         title="Queues"
-        description="Create a queue, publish a message, then consume and ack it on this deployment. Consumer lag and throughput stay unpublished."
+        description="Create a queue, publish a message, then consume and ack it on this deployment."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Queues' },
@@ -315,39 +324,39 @@ export default function QueuesManagementPage() {
               <RefreshCw className="h-3.5 w-3.5" /> Refresh
             </ConsoleBtn>
             <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
-              <Plus className="h-3.5 w-3.5" /> Record queue
+              <Plus className="h-3.5 w-3.5" /> Create queue
             </ConsoleBtn>
           </>
         }
       />
 
-      <ProductConnect product="queues" resource={selected?.name} />
+      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === 'overview' }))} />
 
-      <ConsoleStatStrip
-        items={[
-          { label: 'Queues', value: queues.length },
-          { label: 'Messages', value: selected ? messages.length : '—' },
-          { label: 'Consumer lag', value: 'Unavailable' },
-          { label: 'Throughput', value: 'Unmetered' },
-        ]}
+      <ProviderStatusBanner
+        connected={connected}
+        provider="Queue broker"
+        detail={backend.detail || honesty || 'Publish, consume, ack, and purge still run on this deployment message store.'}
       />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
 
-      <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
-        <p className="text-xs font-semibold text-text-primary-v4">{backendTitle}</p>
-        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
-          {backendDetail || 'Loading inventory status…'}
-        </p>
-        {honesty ? <p className="text-[11px] text-text-muted-v4 mt-1 leading-relaxed">{honesty}</p> : null}
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+        <HonestMeter label="Queues" value={queues.length} />
+        <HonestMeter label="Stored messages" value={selected ? messages.length : null} unavailable="Select a queue" />
+        <HonestMeter label="Available" value={null} />
+        <HonestMeter label="Consumer lag" value={null} />
+        <HonestMeter label="Throughput" value={null} />
       </div>
 
+      <ProductConnect product="queues" resource={selected?.name} />
+
       {error ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div>
+        <div className="rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</div>
       ) : null}
       {notice ? (
-        <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-xs text-green-300">{notice}</div>
+        <div className="rounded border border-green-500/30 bg-green-500/10 px-3 py-2 text-xs text-green-300">{notice}</div>
       ) : null}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-4 space-y-3">
           <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter queues" />
           {loading ? (
@@ -357,42 +366,52 @@ export default function QueuesManagementPage() {
           ) : filtered.length === 0 ? (
             <ConsoleEmpty
               title={queues.length === 0 ? 'No queues on this account' : 'No queues match this filter'}
-              hint="Record a queue name after a queues plan is on the account. Publish, consume, ack, and purge run on this deployment."
+              hint="Create a queue after a queues plan is on the account."
               action={
                 queues.length === 0 ? (
                   <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
-                    Record queue
+                    Create queue
                   </ConsoleBtn>
                 ) : null
               }
             />
           ) : (
-            <div className="space-y-2">
-              {filtered.map((row) => (
-                <button
-                  key={row.id}
-                  type="button"
-                  onClick={() => setSelectedId(row.id)}
-                  className={`w-full text-left p-3 rounded-xl border ${
-                    selectedId === row.id ? 'border-signal bg-signal/5' : 'border-hairline bg-ink-surface'
-                  }`}
-                >
-                  <p className="text-sm font-semibold font-mono truncate text-text-primary-v4">{row.name}</p>
-                  <p className="text-[11px] text-text-muted-v4 mt-0.5">
-                    {row.inventoryStatusLabel} · {row.runtimeStatusLabel}
-                  </p>
-                </button>
-              ))}
+            <div className="overflow-hidden rounded border border-hairline">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-hairline text-xs text-text-muted-v4">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Queue</th>
+                    <th className="px-3 py-2 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((row) => (
+                    <tr
+                      key={row.id}
+                      className={`border-b border-hairline last:border-0 cursor-pointer ${
+                        selectedId === row.id ? 'bg-signal/5' : ''
+                      }`}
+                      onClick={() => setSelectedId(row.id)}
+                    >
+                      <td className="px-3 py-2 font-mono text-xs text-text-primary-v4">{row.name}</td>
+                      <td className="px-3 py-2 text-[11px] text-text-muted-v4">
+                        {row.inventoryStatusLabel}
+                        <span className="block">{row.runtimeStatusLabel}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
 
         <div className="lg:col-span-8 space-y-3">
           {!selected ? (
-            <ConsoleEmpty title="Select a queue" hint="Choose a recorded queue to review inventory fields and message rows." />
+            <ConsoleEmpty title="Select a queue" hint="Choose a queue to publish, consume, and inspect stored messages." />
           ) : (
             <>
-              <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
+              <div className="rounded border border-hairline bg-ink-surface p-4 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-sm font-semibold font-mono text-text-primary-v4">{selected.name}</h2>
@@ -409,12 +428,12 @@ export default function QueuesManagementPage() {
                       variant="danger"
                       disabled={busy}
                       onClick={() => {
-                        if (window.confirm(`Delete inventory record ${selected.name}?`)) {
+                        if (window.confirm(`Delete queue ${selected.name}?`)) {
                           void deleteQueue(selected.id);
                         }
                       }}
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> Delete record
+                      <Trash2 className="h-3.5 w-3.5" /> Delete
                     </ConsoleBtn>
                   </div>
                 </div>
@@ -432,48 +451,44 @@ export default function QueuesManagementPage() {
                     <dd className="font-mono text-text-primary-v4">{selected.brokerName || 'Not recorded'}</dd>
                   </div>
                   <div>
-                    <dt className="text-text-muted-v4">Vhost</dt>
-                    <dd className="font-mono text-text-primary-v4">{selected.vhost || 'Not recorded'}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-text-muted-v4">Messages</dt>
-                    <dd className="text-text-secondary-v4">{messages.length}</dd>
-                  </div>
-                  <div>
                     <dt className="text-text-muted-v4">Created</dt>
-                    <dd className="font-mono text-text-primary-v4">
-                      {selected.createdAt ? new Date(selected.createdAt).toLocaleString('en-IN') : 'Not recorded'}
-                    </dd>
+                    <dd className="font-mono text-text-primary-v4">{formatWhen(selected.createdAt)}</dd>
                   </div>
                 </dl>
               </div>
 
-              <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
+              <div className="rounded border border-hairline bg-ink-surface p-4 space-y-3">
                 <h3 className="text-xs font-semibold text-text-primary-v4">{messagesTitle}</h3>
                 <p className="text-[11px] text-text-secondary-v4 leading-relaxed">
                   {messagesDetail || 'Messages are listed only when stored rows exist for this queue.'}
                 </p>
+                <label className="block text-xs text-text-primary-v4">
+                  Message body
+                  <textarea
+                    value={publishBody}
+                    onChange={(event) => setPublishBody(event.target.value)}
+                    className="mt-1 w-full min-h-[5rem] rounded border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                    placeholder="invoice.created"
+                  />
+                </label>
                 {detailLoading ? (
                   <div className="flex items-center gap-2 text-xs text-text-muted-v4 py-4">
                     <Loader2 className="h-4 w-4 animate-spin" /> Loading queue detail
                   </div>
                 ) : messages.length === 0 ? (
-                  <ConsoleEmpty
-                    title="No messages to show"
-                    hint="Empty means this desk has no stored rows for the queue. It is not a live depth of zero."
-                  />
+                  <ConsoleEmpty title="No messages to show" hint="Publish a message to store it on this queue." />
                 ) : (
                   <ul className="space-y-2">
                     {messages.map((row) => (
-                      <li key={row.id} className="rounded-lg border border-hairline bg-ink px-3 py-2">
-                        <p className="text-[11px] font-mono text-text-muted-v4">{row.createdAt || row.id}</p>
+                      <li key={row.id} className="rounded border border-hairline bg-ink px-3 py-2">
+                        <p className="text-[11px] font-mono text-text-muted-v4">{formatWhen(row.createdAt) || row.id}</p>
                         <p className="text-xs text-text-primary-v4 mt-1 break-all">{row.preview || 'Empty payload'}</p>
                       </li>
                     ))}
                   </ul>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <ConsoleBtn onClick={() => void brokerNotice('publish')} disabled={busy}>
+                  <ConsoleBtn variant="primary" onClick={() => void brokerNotice('publish')} disabled={busy}>
                     Publish
                   </ConsoleBtn>
                   <ConsoleBtn onClick={() => void brokerNotice('consume')} disabled={busy}>
@@ -500,7 +515,7 @@ export default function QueuesManagementPage() {
                           setReceipt('');
                           setConsumed('');
                           setNotice('Message acknowledged.');
-                          await loadDesk(selectedId);
+                          await loadDetail(selected.id);
                         })
                         .finally(() => setBusy(false));
                     }}
@@ -509,14 +524,20 @@ export default function QueuesManagementPage() {
                     Ack
                   </ConsoleBtn>
                 </div>
-                {consumed ? (
-                  <p className="text-xs text-text-secondary-v4 break-all">In flight: {consumed}</p>
-                ) : null}
+                {consumed ? <p className="text-xs text-text-secondary-v4 break-all">In flight: {consumed}</p> : null}
               </div>
             </>
           )}
         </div>
       </div>
+
+      <p className="text-[11px] text-text-muted-v4">
+        Need a plan first?{' '}
+        <Link href="/vaulthost/pricing?category=queues" className="text-signal">
+          View queue plans
+        </Link>
+        . Support: {CONTACT.email.support}.
+      </p>
 
       {showCreate ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
@@ -547,10 +568,8 @@ export default function QueuesManagementPage() {
               });
             }}
           >
-            <h3 className="text-sm font-semibold text-text-primary-v4">Record a queue</h3>
-            <p className="text-[11px] text-text-muted-v4">
-              This stores a queue name on the account. Publish, consume, ack, and purge run on this deployment.
-            </p>
+            <h3 className="text-sm font-semibold text-text-primary-v4">Create a queue</h3>
+            <p className="text-[11px] text-text-muted-v4">Publish, consume, ack, and purge run on this deployment.</p>
             {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
             <label className="block text-xs text-text-secondary-v4">
               Name
@@ -558,16 +577,12 @@ export default function QueuesManagementPage() {
                 value={newName}
                 onChange={(event) => setNewName(event.target.value)}
                 required
-                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+                className="mt-1 w-full rounded border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
                 placeholder="invoice-jobs"
               />
             </label>
             <label className="flex items-center gap-2 text-xs text-text-secondary-v4">
-              <input
-                type="checkbox"
-                checked={newDurable}
-                onChange={(event) => setNewDurable(event.target.checked)}
-              />
+              <input type="checkbox" checked={newDurable} onChange={(event) => setNewDurable(event.target.checked)} />
               Store durable flag
             </label>
             <label className="block text-xs text-text-secondary-v4">
@@ -575,7 +590,7 @@ export default function QueuesManagementPage() {
               <input
                 value={newMaxLength}
                 onChange={(event) => setNewMaxLength(event.target.value)}
-                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+                className="mt-1 w-full rounded border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
                 placeholder="50000"
               />
             </label>
@@ -584,29 +599,21 @@ export default function QueuesManagementPage() {
               <input
                 value={newDlxName}
                 onChange={(event) => setNewDlxName(event.target.value)}
-                className="mt-1 w-full rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
+                className="mt-1 w-full rounded border border-hairline bg-ink px-3 py-2 text-xs text-text-primary-v4"
                 placeholder="invoice-jobs-dlq"
               />
             </label>
             {plans.length > 0 ? (
               <p className="text-[11px] text-text-muted-v4">
-                Catalog:{' '}
-                {plans.map((plan) => `${plan.name} ${formatInr(plan.monthlyPaise)}/mo`).join(' · ')}
+                Catalog: {plans.map((plan) => `${plan.name} ${formatInr(plan.monthlyPaise)}/mo`).join(' · ')}
               </p>
             ) : null}
-            <p className="text-[11px] text-text-muted-v4">
-              Need a plan first?{' '}
-              <Link href="/vaulthost/pricing?category=queues" className="text-signal">
-                View queue plans
-              </Link>
-              . Support: {CONTACT.email.support}.
-            </p>
             <div className="flex justify-end gap-2">
               <ConsoleBtn type="button" onClick={() => setShowCreate(false)}>
                 Cancel
               </ConsoleBtn>
               <ConsoleBtn variant="primary" type="submit" disabled={busy}>
-                {busy ? 'Recording…' : 'Record'}
+                {busy ? 'Saving…' : 'Create'}
               </ConsoleBtn>
             </div>
           </form>

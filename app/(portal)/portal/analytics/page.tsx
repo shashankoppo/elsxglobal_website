@@ -7,6 +7,10 @@ import { ConsoleBtn, ConsoleDisclosure, ConsoleEmpty } from '@/components/consol
 import { useAccountLicense } from '@/components/console/useAccountLicense';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { DeskBarChart } from '@/components/portal/DeskBarChart';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'analytics';
 
 type Site = { id: string; name: string; domain: string | null; write_key_prefix: string; is_active?: boolean };
 type Summary = {
@@ -37,9 +41,25 @@ export default function PortalAnalyticsPage() {
   const [msg, setMsg] = useState('');
   const [listError, setListError] = useState('');
   const [entitled, setEntitled] = useState(true);
+  const [posthogConnected, setPosthogConnected] = useState(false);
+  const [plausibleConnected, setPlausibleConnected] = useState(false);
   const license = useAccountLicense('analytics');
 
   const load = useCallback(async () => {
+    const connectorsRes = await fetch('/api/platform/connectors?family=analytics', { cache: 'no-store' });
+    const connectorsJson = connectorsRes.ok ? await connectorsRes.json().catch(() => ({})) : {};
+    const connectors = Array.isArray(connectorsJson?.data?.connectors)
+      ? connectorsJson.data.connectors
+      : Array.isArray(connectorsJson?.connectors)
+        ? connectorsJson.connectors
+        : [];
+    const posthogKey = Boolean(process.env.NEXT_PUBLIC_POSTHOG_KEY);
+    const plausibleDomain = Boolean(process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN);
+    const posthogRow = connectors.find((row: { id?: string }) => row.id === 'posthog');
+    const plausibleRow = connectors.find((row: { id?: string }) => row.id === 'plausible');
+    setPosthogConnected(posthogKey && posthogRow?.status !== 'missing');
+    setPlausibleConnected(plausibleDomain && plausibleRow?.status !== 'missing');
+
     const res = await fetch('/api/v1/analytics/sites', { cache: 'no-store' });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -168,6 +188,28 @@ export default function PortalAnalyticsPage() {
       ]}
       actions={<Link href="/portal/console" className="console-btn">Operations console</Link>}
     >
+      <ProviderStatusBanner
+        connected={entitled && !listError}
+        provider="VaultAnalytics"
+        detail="First-party sites, write keys, and stored event counts run on this deployment."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <ProviderStatusBanner
+        connected={posthogConnected}
+        provider="PostHog"
+        detail="PostHog is a partial connector. First-party VaultAnalytics still records sites and queries stored events."
+      />
+      <ProviderStatusBanner
+        connected={plausibleConnected}
+        provider="Plausible"
+        detail="Plausible is a partial connector. First-party VaultAnalytics still records sites and queries stored events."
+      />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Sites" value={sites.length} />
+        <HonestMeter label="Events" value={summary ? summary.eventCount : null} />
+        <HonestMeter label="Pageviews" value={summary ? summary.pageviews : null} />
+        <HonestMeter label="Visitors" value={summary ? summary.uniqueVisitors : null} />
+      </div>
       {msg ? <p className="text-sm text-bad">{msg}</p> : null}
       {listError ? <p className="text-sm text-bad">{listError}</p> : null}
       {writeKeyOnce ? (

@@ -1,13 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Copy, Loader2, Pause, Play, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
-import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   DEFAULT_WORKER_SCRIPT,
@@ -15,6 +18,9 @@ import {
   sanitizeScript,
   sanitizeWorkerName,
 } from '@/lib/workers/inventory';
+import { adapterConnected, apiError, dataOf, formatWhen, gatewayPending } from '@/lib/portal/desks/compute-http';
+
+const DESK_WORKFLOW_ID = 'workers';
 
 type WorkerRow = {
   id: string;
@@ -42,7 +48,6 @@ type Backend = {
   configured: boolean;
   reachable: boolean;
   loopback: boolean;
-  fleet: boolean;
   title: string;
   detail: string;
 };
@@ -54,20 +59,15 @@ type PendingMutation =
   | { action: 'resume_worker'; id: string; intentId: string }
   | { action: 'delete_worker'; id: string; intentId: string };
 
-function apiError(payload: unknown, fallback: string) {
-  if (!payload || typeof payload !== 'object') return fallback;
-  const body = payload as { error?: string | { message?: string } };
-  if (typeof body.error === 'string') return body.error;
-  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
-  return fallback;
-}
-
-function gatewayPayload(json: Record<string, unknown>): ActionExecutionResult | null {
-  const data = (json.data || json) as ActionExecutionResult & { gateway?: ActionExecutionResult };
-  if (data?.status && data.status !== 'executed') return data;
-  if (data?.gateway?.status && data.gateway.status !== 'executed') return data.gateway;
-  return null;
-}
+const LEAVES = [
+  { id: 'overview', href: '/portal/cloud/workers', label: 'Overview' },
+  { id: 'deployments', href: '/portal/cloud/workers/deployments', label: 'Deployments' },
+  { id: 'metrics', href: '/portal/cloud/workers/metrics', label: 'Metrics' },
+  { id: 'logs', href: '/portal/cloud/workers/logs', label: 'Logs' },
+  { id: 'bindings', href: '/portal/cloud/workers/bindings', label: 'Bindings' },
+  { id: 'triggers', href: '/portal/cloud/workers/triggers', label: 'Triggers' },
+  { id: 'settings', href: '/portal/cloud/workers/settings', label: 'Settings' },
+];
 
 export default function WorkersManagementPage() {
   const [workers, setWorkers] = useState<WorkerRow[]>([]);
@@ -83,11 +83,14 @@ export default function WorkersManagementPage() {
     configured: false,
     reachable: false,
     loopback: false,
-    fleet: false,
     title: 'Isolate runtime is not attached',
     detail: '',
   });
-  const [meterDetail, setMeterDetail] = useState('Request volume is not metered on this desk.');
+  const [meters, setMeters] = useState<{ requests24h: number | null; latencyMs: number | null; errorRate: number | null }>({
+    requests24h: null,
+    latencyMs: null,
+    errorRate: null,
+  });
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -102,12 +105,13 @@ export default function WorkersManagementPage() {
   const [pending, setPending] = useState<PendingMutation | null>(null);
 
   const selected = workers.find((row) => row.id === selectedId) || null;
+  const connected = adapterConnected(backend);
 
   const loadDesk = useCallback(async (keepId?: string | null) => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/cloud/workers');
+      const res = await fetch('/api/cloud/workers', { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setWorkers([]);
@@ -115,21 +119,26 @@ export default function WorkersManagementPage() {
         setError(apiError(json, 'Workers could not be loaded.'));
         return;
       }
-      const data = json.data || json;
-      const list = Array.isArray(data.workers) ? data.workers : [];
+      const data = dataOf(json);
+      const list = Array.isArray(data.workers) ? (data.workers as WorkerRow[]) : [];
       setWorkers(list);
+      const nextBackend = (data.backend || {}) as Backend;
       setBackend({
-        configured: Boolean(data.backend?.configured),
-        reachable: Boolean(data.backend?.reachable),
-        loopback: Boolean(data.backend?.loopback),
-        fleet: false,
-        title: data.backend?.title || 'Isolate runtime is not attached',
-        detail: data.backend?.detail || '',
+        configured: Boolean(nextBackend.configured),
+        reachable: Boolean(nextBackend.reachable),
+        loopback: Boolean(nextBackend.loopback),
+        title: nextBackend.title || 'Isolate runtime is not attached',
+        detail: nextBackend.detail || '',
       });
-      setMeterDetail(data.meters?.detail || 'Request volume is not metered on this desk.');
+      const nextMeters = (data.meters || {}) as Record<string, unknown>;
+      setMeters({
+        requests24h: typeof nextMeters.requests24h === 'number' ? nextMeters.requests24h : null,
+        latencyMs: typeof nextMeters.latencyMs === 'number' ? nextMeters.latencyMs : null,
+        errorRate: typeof nextMeters.errorRate === 'number' ? nextMeters.errorRate : null,
+      });
       setSelectedId((prev) => {
         const wanted = keepId === undefined ? prev : keepId;
-        if (wanted && list.some((row: WorkerRow) => row.id === wanted)) return wanted;
+        if (wanted && list.some((row) => row.id === wanted)) return wanted;
         return list[0]?.id || null;
       });
     } catch {
@@ -144,30 +153,21 @@ export default function WorkersManagementPage() {
   const loadDetail = useCallback(async (id: string) => {
     setDetailLoading(true);
     try {
-      const res = await fetch(`/api/cloud/workers?id=${encodeURIComponent(id)}`);
+      const res = await fetch(`/api/cloud/workers?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(apiError(json, 'Worker detail could not be loaded.'));
         return;
       }
-      const data = json.data || json;
-      if (data.worker) {
-        setWorkers((prev) => prev.map((row) => (row.id === data.worker.id ? { ...row, ...data.worker } : row)));
-        setEditRoute(data.worker.route || '');
-        setEditScript(data.worker.script || '');
+      const data = dataOf(json);
+      const worker = data.worker as WorkerRow | undefined;
+      if (worker) {
+        setWorkers((prev) => prev.map((row) => (row.id === worker.id ? { ...row, ...worker } : row)));
+        setEditRoute(worker.route || '');
+        setEditScript(worker.script || '');
       }
-      setLogs(Array.isArray(data.logs) ? data.logs : []);
-      setLogsDetail(data.logsMeta?.detail || 'Execution logs are not collected yet.');
-      if (data.backend) {
-        setBackend({
-          configured: Boolean(data.backend.configured),
-          reachable: Boolean(data.backend.reachable),
-          loopback: Boolean(data.backend.loopback),
-          fleet: false,
-          title: data.backend.title || 'Isolate runtime is not attached',
-          detail: data.backend.detail || '',
-        });
-      }
+      setLogs(Array.isArray(data.logs) ? (data.logs as WorkerLog[]) : []);
+      setLogsDetail(String((data.logsMeta as { detail?: string } | undefined)?.detail || 'Execution logs are not collected yet.'));
     } catch {
       setError('Worker detail could not be loaded.');
     } finally {
@@ -218,8 +218,8 @@ export default function WorkersManagementPage() {
     setError('');
     try {
       const res = await fetch(`/w/${encodeURIComponent(selected.name)}/`);
-      const text = await res.text();
-      setNotice(`Invoke ${res.status}: ${text.slice(0, 240) || 'empty body'}`);
+      const body = await res.text();
+      setNotice(`Invoke ${res.status}: ${body.slice(0, 240) || 'empty body'}`);
       if (selectedId) await loadDetail(selectedId);
     } catch {
       setError('The invoke URL could not be reached.');
@@ -253,17 +253,17 @@ export default function WorkersManagementPage() {
         setError(apiError(json, 'Purchase an edge compute plan before creating a worker.'));
         return false;
       }
-      const pendingGateway = gatewayPayload(json);
+      const pendingGateway = gatewayPending(json);
       if (pendingGateway) {
-        setGatewayResult(pendingGateway);
+        setGatewayResult(pendingGateway as ActionExecutionResult);
         setGatewayOpen(true);
         return { pending: true as const, intentId: pendingGateway.intentId };
       }
-      if (!res.ok || json.success === false) {
+      if (!res.ok || (json as { success?: boolean }).success === false) {
         setError(apiError(json, 'The worker change was not saved.'));
         return false;
       }
-      return json.data || json;
+      return dataOf(json);
     } catch {
       setError('The worker change was not saved.');
       return false;
@@ -289,12 +289,7 @@ export default function WorkersManagementPage() {
       setFormError('Script must be text up to 256 KB.');
       return;
     }
-    const result = await mutate(
-      { action: 'create_worker', name, route, script },
-      confirmationToken,
-      stepUpAuthToken,
-      intentId,
-    );
+    const result = await mutate({ action: 'create_worker', name, route, script }, confirmationToken, stepUpAuthToken, intentId);
     if (result && typeof result === 'object' && 'pending' in result) {
       setPending({ action: 'create_worker', name, route, script, intentId: String(result.intentId || '') });
       return;
@@ -308,7 +303,7 @@ export default function WorkersManagementPage() {
     setNewName('');
     setNewRoute('');
     setNewScript(DEFAULT_WORKER_SCRIPT);
-    setNotice(data.notice || `Worker ${name} saved to inventory. Runtime execution is not confirmed.`);
+    setNotice(data.notice || `Worker ${name} saved. Invoke it at /w/${name}/.`);
     await loadDesk(data.worker?.id || selectedId);
   };
 
@@ -325,19 +320,14 @@ export default function WorkersManagementPage() {
       setError('Script must be text up to 256 KB.');
       return;
     }
-    const result = await mutate(
-      { action: 'update_worker', name, route, script },
-      confirmationToken,
-      stepUpAuthToken,
-      intentId,
-    );
+    const result = await mutate({ action: 'update_worker', name, route, script }, confirmationToken, stepUpAuthToken, intentId);
     if (result && typeof result === 'object' && 'pending' in result) {
       setPending({ action: 'update_worker', name, route, script, intentId: String(result.intentId || '') });
       return;
     }
     if (!result) return;
     const data = result as { notice?: string };
-    setNotice(data.notice || 'Source saved to inventory. This is not a finished global rollout.');
+    setNotice(data.notice || 'Source saved. Invoke the worker at /w/' + name + '/.');
     await loadDesk(selected.id);
   };
 
@@ -355,13 +345,13 @@ export default function WorkersManagementPage() {
     }
     if (!result) return;
     const data = result as { notice?: string };
-    setNotice(data.notice || 'Inventory status saved. Runtime is still not confirmed.');
+    setNotice(data.notice || 'Inventory status saved.');
     await loadDesk(selected.id);
   };
 
   const deleteWorker = async (confirmationToken?: string, stepUpAuthToken?: string, intentId?: string) => {
     if (!selected) return;
-    if (!confirmationToken && !stepUpAuthToken && !window.confirm(`Delete worker ${selected.name} from this account inventory?`)) {
+    if (!confirmationToken && !stepUpAuthToken && !window.confirm(`Delete worker ${selected.name} from this account?`)) {
       return;
     }
     const result = await mutate({ action: 'delete_worker', id: selected.id }, confirmationToken, stepUpAuthToken, intentId);
@@ -370,7 +360,7 @@ export default function WorkersManagementPage() {
       return;
     }
     if (!result) return;
-    setNotice(`Deleted ${selected.name} from inventory.`);
+    setNotice(`Deleted ${selected.name}.`);
     setSelectedId(null);
     await loadDesk(null);
   };
@@ -399,10 +389,10 @@ export default function WorkersManagementPage() {
   const suspended = workers.filter((row) => row.inventoryStatus === 'suspended').length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <ConsolePageHeader
         title="Workers"
-        description="Save a worker script, then open /w/<name>/ to run it on this deployment. Isolate fleets are not attached. Suspended workers do not answer."
+        description="Save a worker script, then invoke /w/<name>/ on this deployment. Suspended workers do not answer."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Workers' },
@@ -425,34 +415,34 @@ export default function WorkersManagementPage() {
         }
       />
 
-      <ProductConnect product="workers" resource={workers.find((row) => row.id === selectedId)?.name} />
+      <ConsoleTabs items={LEAVES.map((item) => ({ href: item.href, label: item.label, active: item.id === 'overview' }))} />
 
-      <ConsoleStatStrip
-        items={[
-          { label: 'Workers', value: workers.length },
-          { label: 'Recorded', value: recorded },
-          { label: 'Suspended', value: suspended },
-          { label: 'Requests 24h', value: 'Not metered' },
-        ]}
+      <ProviderStatusBanner
+        connected={connected}
+        provider="Workerd adapter"
+        detail={
+          backend.detail ||
+          'Scripts still invoke at /w/<name>/ on this deployment even when the isolate adapter is missing.'
+        }
       />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
 
-      <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-1">
-        <p className="text-xs font-semibold text-text-primary-v4">{backend.title}</p>
-        <p className="text-[11px] text-text-secondary-v4 leading-relaxed">{backend.detail}</p>
-        <p className="text-[11px] text-text-muted-v4">{meterDetail}</p>
-        <p className="text-[11px] text-text-muted-v4">
-          Help:{' '}
-          <a className="text-signal" href={`mailto:${CONTACT.email.support}`}>
-            {CONTACT.email.support}
-          </a>
-        </p>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
+        <HonestMeter label="Workers" value={workers.length} />
+        <HonestMeter label="Recorded" value={recorded} />
+        <HonestMeter label="Suspended" value={suspended} />
+        <HonestMeter label="Requests 24h" value={meters.requests24h} />
+        <HonestMeter label="Latency" value={meters.latencyMs} />
+        <HonestMeter label="Error rate" value={meters.errorRate} />
       </div>
 
+      <ProductConnect product="workers" resource={selected?.name} />
+
       {error ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">{error}</div>
+        <div className="rounded border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">{error}</div>
       ) : null}
       {notice ? (
-        <div className="rounded-xl border border-signal/30 bg-signal/10 px-4 py-3 text-xs text-text-primary-v4">{notice}</div>
+        <div className="rounded border border-signal/30 bg-signal/10 px-3 py-2 text-xs text-text-primary-v4">{notice}</div>
       ) : null}
 
       {loading ? (
@@ -460,69 +450,89 @@ export default function WorkersManagementPage() {
           <Loader2 className="h-4 w-4 animate-spin" /> Loading workers
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div className="lg:col-span-4 space-y-3">
             <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search workers or routes" />
             {filtered.length === 0 ? (
               <ConsoleEmpty
                 title={workers.length === 0 ? 'No workers on this account' : 'No matching workers'}
-                hint="Create a worker to store a name, planned route, and source. This does not start a global isolate fleet."
+                hint="Create a worker to store a name, route, and source. Invoke happens at /w/<name>/ on this deployment."
+                action={
+                  workers.length === 0 ? (
+                    <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
+                      Create worker
+                    </ConsoleBtn>
+                  ) : null
+                }
               />
             ) : (
-              <div className="space-y-2">
-                {filtered.map((row) => (
-                  <button
-                    key={row.id}
-                    type="button"
-                    onClick={() => setSelectedId(row.id)}
-                    className={`w-full text-left p-3 rounded-xl border ${
-                      selectedId === row.id ? 'border-signal bg-signal/5' : 'border-hairline bg-ink-surface'
-                    }`}
-                  >
-                    <p className="text-sm font-semibold font-mono truncate text-text-primary-v4">{row.name}</p>
-                    <p className="text-[11px] text-text-muted-v4 mt-0.5 truncate">{row.route || 'No route stored'}</p>
-                    <p className="text-[11px] text-text-secondary-v4 mt-1">{row.inventoryStatusLabel}</p>
-                    <p className="text-[11px] text-amber-300 mt-0.5">{row.runtimeStatusLabel}</p>
-                  </button>
-                ))}
+              <div className="overflow-hidden rounded border border-hairline">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-hairline text-xs text-text-muted-v4">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Name</th>
+                      <th className="px-3 py-2 font-medium">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((row) => (
+                      <tr
+                        key={row.id}
+                        className={`border-b border-hairline last:border-0 cursor-pointer ${
+                          selectedId === row.id ? 'bg-signal/5' : ''
+                        }`}
+                        onClick={() => setSelectedId(row.id)}
+                      >
+                        <td className="px-3 py-2">
+                          <p className="font-mono text-xs text-text-primary-v4">{row.name}</p>
+                          <p className="text-[11px] text-text-muted-v4 truncate">{row.route || `/w/${row.name}/`}</p>
+                        </td>
+                        <td className="px-3 py-2 text-[11px] text-text-secondary-v4">
+                          {row.inventoryStatusLabel}
+                          <span className="block text-text-muted-v4">{row.runtimeStatusLabel}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
 
           <div className="lg:col-span-8 space-y-3">
             {!selected ? (
-              <ConsoleEmpty title="Select a worker" hint="Choose a worker to inspect stored source, inventory status, and logs." />
+              <ConsoleEmpty title="Select a worker" hint="Choose a worker to inspect source, invoke, and stored logs." />
             ) : (
               <>
-                <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-3">
+                <div className="rounded border border-hairline bg-ink-surface p-4 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h2 className="text-sm font-semibold font-mono text-text-primary-v4">{selected.name}</h2>
                       <p className="text-[11px] text-text-muted-v4 mt-1">
                         {selected.inventoryStatusLabel} · {selected.runtimeStatusLabel}
-                        {selected.updatedAt ? ` · updated ${selected.updatedAt.slice(0, 19).replace('T', ' ')}` : ''}
+                        {selected.updatedAt ? ` · updated ${formatWhen(selected.updatedAt)}` : ''}
                       </p>
                       <p className="text-[11px] text-text-secondary-v4 mt-1">
-                        {selected.scriptBytes} bytes of source stored. Runtime field is an inventory default, not a live isolate report.
+                        {selected.scriptBytes} bytes stored. Invoke{' '}
+                        <Link className="text-signal" href={`/w/${selected.name}/`} target="_blank">
+                          /w/{selected.name}/
+                        </Link>
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <ConsoleBtn onClick={() => void copyText('name', selected.name)}>
-                        <Copy className="h-3.5 w-3.5" /> {copied === 'name' ? 'Copied name' : 'Copy name'}
-                      </ConsoleBtn>
                       <ConsoleBtn onClick={() => void copyText('invoke', `${window.location.origin}/w/${selected.name}/`)}>
                         <Copy className="h-3.5 w-3.5" /> {copied === 'invoke' ? 'Copied URL' : 'Copy invoke URL'}
                       </ConsoleBtn>
                       <ConsoleBtn onClick={() => void invokeWorker()} disabled={busy || selected.inventoryStatus === 'suspended'}>
-                        Invoke /w/{selected.name}/
+                        Invoke
                       </ConsoleBtn>
                       {selected.inventoryStatus === 'suspended' ? (
                         <ConsoleBtn onClick={() => void toggleWorker('resume_worker')} disabled={busy}>
-                          <Play className="h-3.5 w-3.5" /> Resume inventory
+                          <Play className="h-3.5 w-3.5" /> Resume
                         </ConsoleBtn>
                       ) : (
                         <ConsoleBtn onClick={() => void toggleWorker('suspend_worker')} disabled={busy}>
-                          <Pause className="h-3.5 w-3.5" /> Suspend inventory
+                          <Pause className="h-3.5 w-3.5" /> Suspend
                         </ConsoleBtn>
                       )}
                       <ConsoleBtn variant="danger" onClick={() => void deleteWorker()} disabled={busy}>
@@ -538,19 +548,19 @@ export default function WorkersManagementPage() {
                   ) : (
                     <div className="space-y-3">
                       <label className="block text-xs text-text-primary-v4">
-                        Planned route
+                        Route
                         <input
                           value={editRoute}
                           onChange={(e) => setEditRoute(e.target.value)}
-                          className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                          className="mt-1 w-full rounded border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
                         />
                       </label>
                       <label className="block text-xs text-text-primary-v4">
-                        Stored source
+                        Source
                         <textarea
                           value={editScript}
                           onChange={(e) => setEditScript(e.target.value)}
-                          className="mt-1 w-full h-48 rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                          className="mt-1 w-full h-48 rounded border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
                         />
                       </label>
                       <ConsoleBtn variant="primary" onClick={() => void saveWorker()} disabled={busy}>
@@ -560,17 +570,16 @@ export default function WorkersManagementPage() {
                   )}
                 </div>
 
-                <div className="rounded-xl border border-hairline bg-ink-surface p-4 space-y-2">
+                <div className="rounded border border-hairline bg-ink-surface p-4 space-y-2">
                   <p className="text-xs font-semibold text-text-primary-v4">Stored logs</p>
                   <p className="text-[11px] text-text-muted-v4">{logsDetail}</p>
                   {logs.length === 0 ? (
-                    <ConsoleEmpty title="No stored logs" hint="This desk does not invent request traces or colo maps." />
+                    <ConsoleEmpty title="No stored logs" hint="Empty stays empty until an invocation writes a log row." />
                   ) : (
                     <div className="space-y-1 font-mono text-[11px] text-text-secondary-v4">
                       {logs.map((log) => (
                         <p key={log.id}>
-                          {log.timestamp ? log.timestamp.slice(0, 19).replace('T', ' ') : '—'} {log.method} {log.path}{' '}
-                          {log.statusCode ?? '—'} {log.message}
+                          {formatWhen(log.timestamp)} {log.method} {log.path} {log.statusCode ?? '—'} {log.message}
                         </p>
                       ))}
                     </div>
@@ -582,29 +591,34 @@ export default function WorkersManagementPage() {
         </div>
       )}
 
+      <p className="text-[11px] text-text-muted-v4">
+        Help:{' '}
+        <a className="text-signal" href={`mailto:${CONTACT.email.support}`}>
+          {CONTACT.email.support}
+        </a>
+      </p>
+
       {showCreate ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="w-full max-w-lg rounded-2xl border border-hairline bg-ink-surface p-5 space-y-3">
-            <h3 className="text-sm font-semibold text-text-primary-v4">Create worker inventory</h3>
-            <p className="text-[11px] text-text-secondary-v4">
-              Saves a name, planned route, and source for this account. It does not deploy isolates worldwide.
-            </p>
+            <h3 className="text-sm font-semibold text-text-primary-v4">Create worker</h3>
+            <p className="text-[11px] text-text-secondary-v4">Saves name, route, and source. Invoke at /w/&lt;name&gt;/.</p>
             <label className="block text-xs text-text-primary-v4">
               Name
               <input
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                className="mt-1 w-full rounded border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
                 placeholder="auth-router"
               />
             </label>
             <label className="block text-xs text-text-primary-v4">
-              Planned route
+              Route
               <input
                 value={newRoute}
                 onChange={(e) => setNewRoute(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
-                placeholder="/auth-router/*"
+                className="mt-1 w-full rounded border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                placeholder="/w/auth-router/"
               />
             </label>
             <label className="block text-xs text-text-primary-v4">
@@ -612,14 +626,14 @@ export default function WorkersManagementPage() {
               <textarea
                 value={newScript}
                 onChange={(e) => setNewScript(e.target.value)}
-                className="mt-1 w-full h-32 rounded-xl border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
+                className="mt-1 w-full h-32 rounded border border-hairline bg-ink-surface-2 px-3 py-2 text-xs font-mono"
               />
             </label>
             {formError ? <p className="text-[11px] text-red-300">{formError}</p> : null}
             <div className="flex justify-end gap-2">
               <ConsoleBtn onClick={() => setShowCreate(false)}>Cancel</ConsoleBtn>
               <ConsoleBtn variant="primary" onClick={() => void createWorker()} disabled={busy}>
-                Save inventory
+                Create
               </ConsoleBtn>
             </div>
           </div>

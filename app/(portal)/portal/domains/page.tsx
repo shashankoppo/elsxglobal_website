@@ -22,6 +22,22 @@ import type { DomainLifecycle } from '@/lib/domains/lifecycle';
 import { DEFAULT_DOMAIN_PREFERENCES, type DomainPreferences, type PortfolioReport } from '@/lib/domains/portfolio';
 import { formatPaise } from '@/lib/i18n/format';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+import { CONTACT } from '@/lib/contact';
+import { DomainRegistrarPanel } from './registrar-panel';
+import type { RegistrarCapabilities } from '@/lib/domains/registrarCapabilities';
+
+const DESK_WORKFLOW_ID = 'domain-list';
+
+type RegistrarDesk = {
+  provider: string;
+  connected: boolean;
+  configured: boolean;
+  sandbox: boolean;
+  message: string;
+  capabilities: RegistrarCapabilities;
+};
 
 type DomainRow = {
   id: string;
@@ -141,6 +157,7 @@ export default function PortalDomainsPage() {
   const [sort, setSort] = useState<'name' | 'expiry' | 'price' | 'newest'>('expiry');
   const [renewYears, setRenewYears] = useState(1);
   const [error, setError] = useState('');
+  const [registrar, setRegistrar] = useState<RegistrarDesk | null>(null);
   const selected = rows.find((row) => row.id === selectedId) || null;
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
@@ -162,6 +179,7 @@ export default function PortalDomainsPage() {
       setTemplates(Array.isArray(json.templates) ? json.templates : []);
       setApiKeys(Array.isArray(json.apiKeys) ? json.apiKeys : []);
       setApiUsage(json.apiUsage || null);
+      setRegistrar(json.registrar && typeof json.registrar === 'object' ? json.registrar as RegistrarDesk : null);
       setError('');
     } catch {
       setError('Could not load domains');
@@ -244,8 +262,23 @@ export default function PortalDomainsPage() {
         { label: 'Pending', value: rows.filter((row) => matchesFilter(row, 'pending')).length },
       ]}
     >
+      <ProviderStatusBanner
+        connected={Boolean(registrar?.connected)}
+        provider={registrar?.provider === 'namecheap' ? 'Namecheap' : registrar?.provider === 'resellerclub' ? 'ResellerClub' : 'NameSilo'}
+        detail={registrar?.message || 'Registrar status is loading. Local domain inventory stays visible.'}
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-4">
+        <HonestMeter label="Domains" value={rows.length} />
+        <HonestMeter label="Registrar" value={registrar?.provider || null} />
+        <HonestMeter label="Lock actions" value={registrar?.capabilities.lock.supported ? 'Available' : registrar ? 'Unavailable' : null} />
+        <HonestMeter label="Transfer code" value={registrar?.capabilities['email-auth-code'].supported ? 'Available' : registrar ? 'Unavailable' : null} />
+      </div>
       <p className="text-xs text-text-muted-v4">
-        VaultHost registers and renews names through the NameSilo reseller API. This desk is not an ICANN registrar console. Empty stays empty until a domain is on the account.
+        VaultHost is a NameSilo reseller, not an ICANN registrar. Selected provider APIs run only when credentials are saved. Empty stays empty until a domain is on the account.
+        Support: <a className="text-signal" href={`mailto:${CONTACT.email.support}`}>{CONTACT.email.support}</a>
+        {' · '}
+        <a className="text-signal" href={CONTACT.whatsapp.url}>{CONTACT.phone.primary}</a>
       </p>
 
       {error ? (
@@ -273,21 +306,40 @@ export default function PortalDomainsPage() {
               {selected.manageable === false ? (
                 <p className="text-sm text-text-muted-v4">Only the account owner can change this domain&apos;s settings.</p>
               ) : (
-                <DomainControls
-                  key={selected.id}
-                  serviceId={selected.id}
-                  domain={(selected.domain || '').toLowerCase()}
-                  templates={templates}
-                  forwardUrl={selected.registrar?.forward_url}
-                  forwardType={selected.registrar?.forward_type}
-                  privacySupported={selected.privacy_supported !== false}
-                  transferring={selected.registrar?.status === 'transfer_pending'}
-                  nameservers={selected.registrar?.nameservers || []}
-                  locked={selected.registrar?.locked ?? null}
-                  privacy={selected.registrar?.privacy ?? null}
-                  registered={selected.registrar?.status === 'registered'}
-                  onDone={() => void load()}
-                />
+                <>
+                  <DomainRegistrarPanel
+                    key={`${selected.id}-ops`}
+                    serviceId={selected.id}
+                    domain={(selected.domain || '').toLowerCase()}
+                    nameservers={selected.registrar?.nameservers || []}
+                    locked={selected.registrar?.locked ?? null}
+                    privacy={selected.registrar?.privacy ?? null}
+                    registered={selected.registrar?.status === 'registered'}
+                    connected={Boolean(registrar?.connected)}
+                    capabilities={registrar?.capabilities || null}
+                    privacySupported={selected.privacy_supported !== false}
+                    onDone={() => void load()}
+                  />
+                  {registrar?.provider === 'namesilo' || !registrar?.provider ? (
+                    <DomainControls
+                      key={selected.id}
+                      serviceId={selected.id}
+                      domain={(selected.domain || '').toLowerCase()}
+                      templates={templates}
+                      forwardUrl={selected.registrar?.forward_url}
+                      forwardType={selected.registrar?.forward_type}
+                      privacySupported={selected.privacy_supported !== false}
+                      transferring={selected.registrar?.status === 'transfer_pending'}
+                      nameservers={selected.registrar?.nameservers || []}
+                      locked={selected.registrar?.locked ?? null}
+                      privacy={selected.registrar?.privacy ?? null}
+                      registered={selected.registrar?.status === 'registered'}
+                      onDone={() => void load()}
+                    />
+                  ) : (
+                    <p className="text-xs text-text-muted-v4">Forwarding, DNSSEC, and glue records stay on the NameSilo reseller path. This domain is on {registrar.provider}.</p>
+                  )}
+                </>
               )}
             </div>
             <aside className="space-y-4">

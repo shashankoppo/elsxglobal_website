@@ -9,11 +9,17 @@ import Link from 'next/link';
 import { CONTACT } from '@/lib/contact';
 import { PayInvoiceButton } from '@/components/portal/PayInvoiceButton';
 import { presentInvoiceTax } from '@/lib/billing/invoiceTaxPresentation';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'usage';
 
 export default function InvoicePage() {
   const params = useParams();
   const [invoice, setInvoice] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const razorpayReady = Boolean(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID);
 
   useEffect(() => {
     const fetchInvoice = async () => {
@@ -29,8 +35,10 @@ export default function InvoicePage() {
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.invoice) {
         setInvoice(null);
+        setLoadError(typeof json.error === 'string' ? json.error : 'Invoice could not be loaded');
       } else {
         setInvoice(json.invoice);
+        setLoadError('');
       }
       setLoading(false);
     };
@@ -45,8 +53,10 @@ export default function InvoicePage() {
   if (loading) return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
 
   if (!invoice) return (
-    <div className="flex flex-col items-center justify-center min-h-screen">
+    <div className="flex flex-col items-center justify-center min-h-screen gap-4 px-4">
       <h1 className="text-2xl font-bold mb-4">Invoice could not be loaded</h1>
+      <p className="text-sm text-gray-500">{loadError || 'Invoice could not be loaded'}</p>
+      <HonestMeter label="Invoice" value={null} />
       <Link href="/portal/dashboard" className="text-primary hover:underline">Return to Dashboard</Link>
     </div>
   );
@@ -89,6 +99,37 @@ export default function InvoicePage() {
 
   return (
     <div className="min-h-screen bg-white text-black py-8 px-4 sm:px-8">
+      <div className="max-w-4xl mx-auto mb-4 space-y-2 print:hidden">
+        <ProviderStatusBanner
+          connected={razorpayReady}
+          provider="Razorpay"
+          detail="Unpaid invoices collect from the wallet first, then a Razorpay payment link."
+        />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+        <div className="grid gap-2 sm:grid-cols-3">
+          <HonestMeter
+            label="Total"
+            value={
+              invoice.total != null && invoice.total !== ''
+                ? String(invoice.total)
+                : invoice.amount != null && invoice.amount !== ''
+                  ? String(invoice.amount)
+                  : null
+            }
+          />
+          <HonestMeter
+            label={presentInvoiceTax(invoice, invoice.hosting_orders || {}).taxLineLabel}
+            value={
+              presentInvoiceTax(invoice, invoice.hosting_orders || {}).taxKnown
+                ? presentInvoiceTax(invoice, invoice.hosting_orders || {}).taxAmount
+                : null
+            }
+            unavailable="Tax unavailable"
+          />
+          <HonestMeter label="Status" value={invoice.status || null} />
+        </div>
+      </div>
+
       {/* Non-printable controls */}
       <div className="max-w-4xl mx-auto mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 print:hidden">
         <Link href="/portal/billing" className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-black">

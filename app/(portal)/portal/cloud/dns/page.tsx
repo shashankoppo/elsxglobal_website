@@ -11,6 +11,10 @@ import { CONTACT } from '@/lib/contact';
 import { DNS_RECORD_TYPES } from '@/lib/dns/records';
 import { ProductConnect } from '@/components/console/ProductConnect';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { ProviderStatusBanner, HonestMeter } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'dns';
 
 type Zone = {
   id: string;
@@ -78,6 +82,8 @@ export default function DNSManagementPage() {
   const [backendTitle, setBackendTitle] = useState('VaultDNS');
   const [backendDetail, setBackendDetail] = useState('');
   const [backendConfigured, setBackendConfigured] = useState(false);
+  const [backendReachable, setBackendReachable] = useState<boolean | null>(null);
+  const [probeFailed, setProbeFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [showCreateZone, setShowCreateZone] = useState(false);
@@ -111,6 +117,8 @@ export default function DNSManagementPage() {
       setBackendTitle(data.backend?.title || 'VaultDNS');
       setBackendDetail(data.backend?.detail || '');
       setBackendConfigured(Boolean(data.backend?.configured));
+      setBackendReachable(typeof data.backend?.reachable === 'boolean' ? data.backend.reachable : null);
+      setProbeFailed(Boolean(data.backend?.probeFailed) || (Boolean(data.backend?.configured) && data.backend?.reachable === false));
       setSelectedId((prev) => {
         const wanted = zoneId || prev;
         if (wanted && nextZones.some((z: Zone) => z.id === wanted)) return wanted;
@@ -301,6 +309,26 @@ export default function DNSManagementPage() {
       />
 
       <ProductConnect product="dns" resource={selected?.domain} />
+
+      <ProviderStatusBanner
+        connected={backendConfigured && !probeFailed}
+        provider="PowerDNS"
+        detail={
+          probeFailed
+            ? 'PowerDNS is configured but the health probe failed. Account zones and records still load from inventory.'
+            : backendDetail || 'PowerDNS status is loading. Account records stay visible.'
+        }
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-4">
+        <HonestMeter label="Zones" value={zones.length} />
+        <HonestMeter label="Records" value={totalRecords} />
+        <HonestMeter label="Adapter" value={backendConfigured ? (probeFailed ? 'Probe failed' : 'Configured') : 'Not configured'} />
+        <HonestMeter label="Reachable" value={backendReachable == null ? null : backendReachable ? 'Yes' : 'No'} />
+      </div>
+      <p className="text-xs text-text-muted-v4">
+        DNS help: <a className="text-signal" href={`mailto:${CONTACT.email.support}`}>{CONTACT.email.support}</a>
+      </p>
 
       <ConsoleStatStrip
         items={[

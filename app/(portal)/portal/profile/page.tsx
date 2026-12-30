@@ -7,6 +7,10 @@ import { CONTACT } from '@/lib/contact';
 import { QRCodeSVG } from 'qrcode.react';
 import { useDeskSync } from '@/hooks/use-desk-sync';
 import { deskCommsById } from '@/lib/portal/desk-comms';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'profile';
 
 const PROFILE_PLAN = deskCommsById('profile');
 const API_TOKENS_PLAN = deskCommsById('api-tokens');
@@ -389,6 +393,14 @@ export default function ProfilePage() {
           <div className="text-xs text-text-muted-v4 mt-1">
             Live sync {live ? 'connected' : 'reconnecting'}
             {PROFILE_PLAN?.honesty ? ` · ${PROFILE_PLAN.honesty}` : ''}
+          </div>
+          <div className="mt-3 space-y-2">
+            <ProviderStatusBanner connected={Boolean(user)} provider="Profile" detail="Profile writes stay on the signed-in user. API key secrets are shown once." />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <HonestMeter label="MFA" value={mfaEnabled ? 'enabled' : 'off'} />
+              <HonestMeter label="API keys" value={apiKeys.length} />
+            </div>
           </div>
         </div>
       </div>

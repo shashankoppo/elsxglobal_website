@@ -5,6 +5,10 @@ import { Building2, UserPlus } from 'lucide-react'
 import { PanelCard } from '@/components/ui/panel-card'
 import { useDeskSync } from '@/hooks/use-desk-sync'
 import { deskCommsById } from '@/lib/portal/desk-comms'
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner'
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'members';
 
 const MEMBERS_PLAN = deskCommsById('members')
 
@@ -230,6 +234,18 @@ export default function OrganizationPage() {
           {MEMBERS_PLAN?.honesty ? ` ${MEMBERS_PLAN.honesty}` : ''}
           {' '}Live sync {live ? 'connected' : 'reconnecting'}.
         </p>
+      </div>
+
+      <ProviderStatusBanner
+        connected={!loading}
+        provider="Organizations"
+        detail="Memberships load from the organizations API. Staff rights are never granted from org roles."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <HonestMeter label="Memberships" value={loading ? null : memberships.length} />
+        <HonestMeter label="Pending invites" value={loading ? null : pendingInvites.length} />
+        <HonestMeter label="Roster" value={loading ? null : members.length} />
       </div>
 
       {msg ? <p className="text-sm text-signal">{msg}</p> : null}

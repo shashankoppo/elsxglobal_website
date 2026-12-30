@@ -5,11 +5,26 @@ import { Copy, Key, Loader2, Play, RefreshCw, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationModal';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { sanitizeKeyName } from '@/lib/ai/gatewayDesk';
 import { ProductConnect } from '@/components/console/ProductConnect';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import {
+  asList,
+  asRecord,
+  dataOf,
+  formatWhen,
+  gatewayPending,
+  getJson,
+  matchesQuery,
+  sendJson,
+  text,
+} from '@/lib/portal/desks/ai-storage-http';
+
+const DESK_WORKFLOW_ID = 'ai-gateway';
 
 type TabId = 'overview' | 'keys' | 'spend' | 'playground' | 'status';
 
@@ -25,11 +40,7 @@ type Runtime = {
   modelCount: number;
 };
 
-type Playground = {
-  available: boolean;
-  title: string;
-  detail: string;
-};
+type Playground = { available: boolean; title: string; detail: string };
 
 type AiKey = {
   id: string;
@@ -56,12 +67,7 @@ type SpendRecord = {
   created_at: string | null;
 };
 
-type FulfillmentHint = {
-  serviceId: string;
-  planId: string | null;
-  status: string | null;
-  hint: string;
-};
+type FulfillmentHint = { serviceId: string; planId: string | null; status: string | null; hint: string };
 
 type Desk = {
   runtime: Runtime;
@@ -70,11 +76,7 @@ type Desk = {
   keys: AiKey[];
   keysError: string | null;
   fulfillmentHints: FulfillmentHint[];
-  spend: {
-    last24h: SpendWindow;
-    monthToDate: SpendWindow;
-    recent: SpendRecord[];
-  };
+  spend: { last24h: SpendWindow; monthToDate: SpendWindow; recent: SpendRecord[] };
   sessionApi: string;
   publicChatPath: string;
   publicChatNote: string;
@@ -86,34 +88,80 @@ type PendingMutation =
   | { action: 'revoke_key'; keyId: string; intentId: string }
   | { action: 'test_prompt'; prompt: string; model: string; intentId: string };
 
-function apiError(payload: unknown, fallback: string) {
-  if (!payload || typeof payload !== 'object') return fallback;
-  const body = payload as { error?: string | { message?: string } };
-  if (typeof body.error === 'string') return body.error;
-  if (body.error && typeof body.error === 'object' && body.error.message) return body.error.message;
-  return fallback;
-}
+const EMPTY_SPEND: SpendWindow = {
+  tokens: null,
+  spendPaise: null,
+  spendInr: null,
+  recordCount: null,
+  available: false,
+  detail: 'Usage is unavailable until a completion writes a meter row.',
+};
 
-function gatewayPayload(json: Record<string, unknown>): ActionExecutionResult | null {
-  const data = (json.data || json) as ActionExecutionResult & { gateway?: ActionExecutionResult };
-  if (data?.status && data.status !== 'executed') return data;
-  if (data?.gateway?.status && data.gateway.status !== 'executed') return data.gateway;
-  return null;
-}
-
-function formatWhen(value: string | null) {
-  if (!value) return '—';
-  return value.slice(0, 19).replace('T', ' ');
-}
-
-function formatTokens(value: number | null) {
-  if (value == null) return '—';
-  return value.toLocaleString();
-}
-
-function formatInr(value: number | null) {
-  if (value == null) return '—';
-  return `₹${value.toFixed(2)}`;
+function parseDesk(json: unknown): Desk {
+  const data = dataOf(json);
+  const runtime = asRecord(data.runtime);
+  const playground = asRecord(data.playground);
+  const spend = asRecord(data.spend);
+  const keys = asList(data.keys).map((row) => ({
+    id: text(row.id),
+    name: text(row.name),
+    prefix: text(row.prefix, text(row.key_prefix)),
+    createdAt: text(row.createdAt, text(row.created_at)),
+    lastUsedAt: text(row.lastUsedAt, text(row.last_used_at)) || null,
+    active: row.active !== false && row.is_active !== false,
+  }));
+  const parseWindow = (value: unknown): SpendWindow => {
+    const row = asRecord(value);
+    return {
+      tokens: typeof row.tokens === 'number' ? row.tokens : null,
+      spendPaise: typeof row.spendPaise === 'number' ? row.spendPaise : null,
+      spendInr: typeof row.spendInr === 'number' ? row.spendInr : null,
+      recordCount: typeof row.recordCount === 'number' ? row.recordCount : null,
+      available: Boolean(row.available),
+      detail: text(row.detail, EMPTY_SPEND.detail),
+    };
+  };
+  return {
+    runtime: {
+      configured: Boolean(runtime.configured),
+      reachable: Boolean(runtime.reachable),
+      authenticated: Boolean(runtime.authenticated),
+      operational: Boolean(runtime.operational),
+      status: text(runtime.status, 'unknown'),
+      title: text(runtime.title, 'Gateway probe'),
+      detail: text(runtime.detail, 'Completions run after the gateway probe succeeds.'),
+      latencyMs: typeof runtime.latencyMs === 'number' ? runtime.latencyMs : null,
+      modelCount: typeof runtime.modelCount === 'number' ? runtime.modelCount : 0,
+    },
+    playground: {
+      available: Boolean(playground.available),
+      title: text(playground.title, 'Playground'),
+      detail: text(playground.detail, 'Playground stays closed until the gateway probe succeeds.'),
+    },
+    models: Array.isArray(data.models) ? data.models.map((item) => String(item)).filter(Boolean) : [],
+    keys,
+    keysError: text(data.keysError) || null,
+    fulfillmentHints: asList(data.fulfillmentHints).map((row) => ({
+      serviceId: text(row.serviceId),
+      planId: text(row.planId) || null,
+      status: text(row.status) || null,
+      hint: text(row.hint),
+    })),
+    spend: {
+      last24h: parseWindow(spend.last24h),
+      monthToDate: parseWindow(spend.monthToDate),
+      recent: asList(spend.recent).map((row) => ({
+        quantity: Number(row.quantity || 0),
+        unit_price_paise: Number(row.unit_price_paise || 0),
+        amount_paise: Number(row.amount_paise || 0),
+        created_at: text(row.created_at) || null,
+      })),
+    },
+    sessionApi: text(data.sessionApi, '/api/cloud/ai-gateway'),
+    publicChatPath: text(data.publicChatPath, '/api/v1/ai/chat/completions'),
+    publicChatNote: text(data.publicChatNote),
+    honesty: text(data.honesty, 'Completions run after the gateway probe succeeds.'),
+  };
 }
 
 export default function AIGatewayPortalPage() {
@@ -139,32 +187,20 @@ export default function AIGatewayPortalPage() {
   const loadDesk = useCallback(async () => {
     setLoading(true);
     setError('');
-    try {
-      const res = await fetch('/api/cloud/ai-gateway');
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setDesk(null);
-        setError(apiError(json, 'AI gateway desk could not be loaded.'));
-        return;
-      }
-      const data = (json.data || json) as Desk;
-      setDesk(data);
-      const models = Array.isArray(data.models) ? data.models : [];
-      setSelectedModel((prev) => (prev && models.includes(prev) ? prev : models[0] || ''));
-    } catch {
+    const result = await getJson('/api/cloud/ai-gateway', 'AI gateway desk could not be loaded.');
+    if (!result.ok) {
       setDesk(null);
-      setError('AI gateway desk could not be loaded.');
-    } finally {
+      setError(result.error || 'AI gateway desk could not be loaded.');
       setLoading(false);
+      return;
     }
+    const next = parseDesk(result.json);
+    setDesk(next);
+    setSelectedModel((prev) => (prev && next.models.includes(prev) ? prev : next.models[0] || ''));
+    setLoading(false);
   }, []);
 
-  useDeskSync({
-    path: '/portal/cloud/ai',
-    onRemoteChange: () => {
-      void loadDesk();
-    },
-  });
+  useDeskSync({ path: '/portal/cloud/ai', onRemoteChange: () => void loadDesk() });
 
   useEffect(() => {
     void loadDesk();
@@ -185,44 +221,32 @@ export default function AIGatewayPortalPage() {
     setBusy(true);
     setError('');
     setNotice('');
-    try {
-      const res = await fetch('/api/cloud/ai-gateway', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...payload,
-          options:
-            confirmationToken || stepUpAuthToken || intentId
-              ? { confirmationToken, stepUpAuthToken, intentId }
-              : undefined,
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-      if (res.status === 402) {
-        setError(apiError(json, 'Purchase an AI gateway plan before creating keys or using the playground.'));
-        return null;
-      }
-      const pendingGateway = gatewayPayload(json);
-      if (pendingGateway) {
-        setGatewayResult(pendingGateway);
-        setGatewayOpen(true);
-        setPending({
-          ...(payload as PendingMutation),
-          intentId: pendingGateway.intentId || intentId || '',
-        } as PendingMutation);
-        return null;
-      }
-      if (!res.ok) {
-        setError(apiError(json, 'The AI gateway request failed.'));
-        return null;
-      }
-      return (json.data || json) as Record<string, unknown>;
-    } catch {
-      setError('The AI gateway request failed.');
+    const result = await sendJson(
+      '/api/cloud/ai-gateway',
+      'POST',
+      {
+        ...payload,
+        options: confirmationToken || stepUpAuthToken || intentId ? { confirmationToken, stepUpAuthToken, intentId } : undefined,
+      },
+      'The AI gateway request failed.',
+    );
+    setBusy(false);
+    const pendingGateway = gatewayPending(result.json);
+    if (pendingGateway) {
+      setGatewayResult(dataOf(result.json) as unknown as ActionExecutionResult);
+      setGatewayOpen(true);
+      setPending({ ...(payload as PendingMutation), intentId: pendingGateway.intentId || intentId || '' });
       return null;
-    } finally {
-      setBusy(false);
     }
+    if (result.status === 402) {
+      setError(result.error || 'Purchase an AI gateway plan before creating keys or using the playground.');
+      return null;
+    }
+    if (!result.ok) {
+      setError(result.error || 'The AI gateway request failed.');
+      return null;
+    }
+    return dataOf(result.json);
   };
 
   const createKey = async () => {
@@ -234,7 +258,7 @@ export default function AIGatewayPortalPage() {
     setFormError('');
     const data = await mutate({ action: 'create_key', name });
     if (!data) return;
-    const secret = typeof data.secret === 'string' ? data.secret : '';
+    const secret = text(data.secret);
     setRevealedSecret(secret);
     setShowCreate(false);
     setNewKeyName('');
@@ -251,62 +275,46 @@ export default function AIGatewayPortalPage() {
 
   const sendPrompt = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!desk?.playground.available) {
-      setError(desk?.playground.detail || 'Playground unavailable.');
+    if (!desk?.playground.available || !desk.runtime.operational) {
+      setError(desk?.playground.detail || 'Completions stay unavailable until the gateway probe succeeds.');
+      setCompletion('');
       return;
     }
     if (!prompt.trim()) return;
     setCompletion('');
-    const data = await mutate({
-      action: 'test_prompt',
-      prompt: prompt.trim(),
-      model: selectedModel,
-    });
+    const data = await mutate({ action: 'test_prompt', prompt: prompt.trim(), model: selectedModel });
     if (!data) return;
-    setCompletion(typeof data.response === 'string' ? data.response : '');
-    setNotice(
-      data.fellBack
-        ? `Answered by fallback model ${String(data.model || '')}`
-        : `Answered by ${String(data.model || 'model')}`,
-    );
+    setCompletion(text(data.response));
+    setNotice(data.fellBack ? `Answered by fallback model ${text(data.model)}` : `Answered by ${text(data.model, 'model')}`);
     await loadDesk();
   };
 
   const confirmPending = async (token: string, tier: 'tier1' | 'tier2') => {
     if (!pending) return;
-    const data = await mutate(
-      pending,
-      tier === 'tier1' ? token : undefined,
-      tier === 'tier2' ? token : undefined,
-      pending.intentId,
-    );
+    const data = await mutate(pending, tier === 'tier1' ? token : undefined, tier === 'tier2' ? token : undefined, pending.intentId);
     setGatewayOpen(false);
     setPending(null);
     if (!data) return;
-    if (pending.action === 'create_key' && typeof data.secret === 'string') {
-      setRevealedSecret(data.secret);
+    if (pending.action === 'create_key' && text(data.secret)) {
+      setRevealedSecret(text(data.secret));
       setNotice('Copy the secret now. It will not be shown again.');
     }
-    if (pending.action === 'test_prompt' && typeof data.response === 'string') {
-      setCompletion(data.response);
-    }
+    if (pending.action === 'test_prompt' && text(data.response)) setCompletion(text(data.response));
     await loadDesk();
   };
 
   const filteredKeys = useMemo(() => {
     const rows = desk?.keys || [];
-    const q = keySearch.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((row) => [row.name, row.prefix, row.id].some((value) => value.toLowerCase().includes(q)));
+    return rows.filter((row) => matchesQuery(`${row.name} ${row.prefix} ${row.id}`, keySearch));
   }, [desk?.keys, keySearch]);
 
-  const runtimeTone = desk?.runtime.operational ? 'good' : desk?.runtime.configured ? 'warn' : 'bad';
+  const connected = Boolean(desk?.runtime.operational);
 
   return (
     <div className="v4-page space-y-4">
       <ConsolePageHeader
         title="AI gateway"
-        description="Account keys, usage records, and a live gateway probe. Completions run after the gateway probe succeeds. LiteLLM is optional and is not in the default stack."
+        description="Account keys, usage records, and a live gateway probe. Completions run after the gateway probe succeeds."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'AI gateway' },
@@ -318,16 +326,24 @@ export default function AIGatewayPortalPage() {
         }
       />
 
-      <ProductConnect product="ai" />
-
-      <ConsoleStatStrip
-        items={[
-          { label: 'Runtime', value: desk?.runtime.status || (loading ? '…' : 'unknown'), tone: runtimeTone },
-          { label: 'Models listed', value: desk?.models.length ?? (loading ? '…' : 0) },
-          { label: 'Active keys', value: desk?.keys.length ?? (loading ? '…' : 0) },
-          { label: 'Tokens 24h', value: formatTokens(desk?.spend.last24h.tokens ?? (loading ? null : 0)) },
-        ]}
+      <ProviderStatusBanner
+        connected={connected}
+        provider="AI gateway"
+        detail={desk?.runtime.detail || 'Completions stay closed until a live probe of the configured gateway succeeds.'}
       />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Runtime" value={desk?.runtime.status || (loading ? null : 'unavailable')} />
+        <HonestMeter label="Models listed" value={desk ? desk.models.length : null} />
+        <HonestMeter label="Active keys" value={desk ? desk.keys.length : null} />
+        <HonestMeter
+          label="Tokens 24h"
+          value={desk?.spend.last24h.available ? desk.spend.last24h.tokens : null}
+        />
+      </div>
+
+      <ProductConnect product="ai" />
 
       <ConsoleTabs
         items={[
@@ -348,19 +364,24 @@ export default function AIGatewayPortalPage() {
       {notice ? <p className="text-sm text-emerald-400">{notice}</p> : null}
 
       {!loading && !desk && error ? (
-        <ConsoleEmpty
-          title="Desk unavailable"
-          hint={`Sign in and retry. ${CONTACT.email.support}`}
-          action={<ConsoleBtn onClick={() => void loadDesk()}>Retry</ConsoleBtn>}
-        />
+        <ConsoleEmpty title="Desk unavailable" hint={`Sign in and retry. ${CONTACT.email.support}`} action={<ConsoleBtn onClick={() => void loadDesk()}>Retry</ConsoleBtn>} />
       ) : null}
 
       {desk && tab === 'overview' ? (
         <div className="space-y-4">
           <div className="rounded-2xl border border-hairline p-4 space-y-2">
+            <p className="text-sm font-medium">Setup</p>
+            <ol className="list-decimal space-y-1 pl-4 text-xs text-text-secondary-v4">
+              <li>Purchase an AI gateway plan if create or playground returns a payment gate.</li>
+              <li>Create a gateway key. The secret is shown once and stored as a hash.</li>
+              <li>Wait for the live probe to list models. Completions stay closed until that probe succeeds.</li>
+              <li>Call {desk.publicChatPath} with the key, or use the session playground on this desk.</li>
+            </ol>
+            <p className="text-xs text-text-muted-v4">{desk.honesty}</p>
+          </div>
+          <div className="rounded-2xl border border-hairline p-4 space-y-2">
             <p className="text-sm font-medium">{desk.runtime.title}</p>
             <p className="text-xs text-text-secondary-v4">{desk.runtime.detail}</p>
-            <p className="text-xs text-text-muted-v4">{desk.honesty}</p>
           </div>
           <div className="rounded-2xl border border-hairline p-4 space-y-2">
             <p className="text-sm font-medium">How to call it</p>
@@ -390,9 +411,7 @@ export default function AIGatewayPortalPage() {
           {revealedSecret ? (
             <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-2">
               <p className="text-sm font-medium">Secret shown once</p>
-              <p className="text-xs text-text-secondary-v4">
-                Copy this value now. The desk stores a hash and will not list the secret again.
-              </p>
+              <p className="text-xs text-text-secondary-v4">Copy this value now. The desk stores a hash and will not list the secret again.</p>
               <div className="flex items-center gap-2 font-mono text-xs bg-ink-surface-2 border border-hairline rounded-xl px-3 py-2">
                 <code className="truncate">{revealedSecret}</code>
                 <button type="button" onClick={() => void copyText('secret', revealedSecret)}>
@@ -409,6 +428,7 @@ export default function AIGatewayPortalPage() {
             <ConsoleEmpty
               title="No gateway keys"
               hint="Create a key to authenticate the public chat path. Secrets are shown once and never listed."
+              action={<ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>Create key</ConsoleBtn>}
             />
           ) : (
             <div className="space-y-2">
@@ -432,9 +452,7 @@ export default function AIGatewayPortalPage() {
           {(desk.fulfillmentHints || []).length > 0 ? (
             <div className="rounded-2xl border border-hairline p-4 space-y-2">
               <p className="text-sm font-medium">Fulfillment key hints</p>
-              <p className="text-xs text-text-muted-v4">
-                These hints were stored when an AI plan was fulfilled. Full virtual keys are not kept on this desk.
-              </p>
+              <p className="text-xs text-text-muted-v4">These hints were stored when an AI plan was fulfilled. Full virtual keys are not kept on this desk.</p>
               {desk.fulfillmentHints.map((row) => (
                 <p key={row.serviceId} className="text-xs font-mono">
                   {row.planId || 'AI plan'} · {row.hint} · {row.status || 'recorded'}
@@ -449,10 +467,10 @@ export default function AIGatewayPortalPage() {
         <div className="space-y-4">
           <ConsoleStatStrip
             items={[
-              { label: 'Tokens 24h', value: formatTokens(desk.spend.last24h.tokens) },
-              { label: 'Spend 24h', value: formatInr(desk.spend.last24h.spendInr) },
-              { label: 'Tokens MTD', value: formatTokens(desk.spend.monthToDate.tokens) },
-              { label: 'Spend MTD', value: formatInr(desk.spend.monthToDate.spendInr) },
+              { label: 'Tokens 24h', value: desk.spend.last24h.tokens == null ? 'Unavailable' : desk.spend.last24h.tokens.toLocaleString() },
+              { label: 'Spend 24h', value: desk.spend.last24h.spendInr == null ? 'Unavailable' : `₹${desk.spend.last24h.spendInr.toFixed(2)}` },
+              { label: 'Tokens MTD', value: desk.spend.monthToDate.tokens == null ? 'Unavailable' : desk.spend.monthToDate.tokens.toLocaleString() },
+              { label: 'Spend MTD', value: desk.spend.monthToDate.spendInr == null ? 'Unavailable' : `₹${desk.spend.monthToDate.spendInr.toFixed(2)}` },
             ]}
           />
           <p className="text-xs text-text-secondary-v4">{desk.spend.last24h.detail}</p>
@@ -464,7 +482,7 @@ export default function AIGatewayPortalPage() {
                 <div key={`${row.created_at}-${index}`} className="rounded-xl border border-hairline p-3 text-xs font-mono flex justify-between gap-3">
                   <span>{formatWhen(row.created_at)}</span>
                   <span>
-                    {Number(row.quantity || 0).toLocaleString()} tokens · {formatInr(Number(row.amount_paise || 0) / 100)}
+                    {Number(row.quantity || 0).toLocaleString()} tokens · ₹{(Number(row.amount_paise || 0) / 100).toFixed(2)}
                   </span>
                 </div>
               ))}
@@ -479,8 +497,8 @@ export default function AIGatewayPortalPage() {
             <p className="text-sm font-medium">{desk.playground.title}</p>
             <p className="text-xs text-text-secondary-v4">{desk.playground.detail}</p>
           </div>
-          {!desk.playground.available ? (
-            <ConsoleEmpty title="Playground unavailable" hint={desk.playground.detail} />
+          {!desk.playground.available || !desk.runtime.operational ? (
+            <ConsoleEmpty title="Playground unavailable" hint={desk.playground.detail || 'Completions run after the gateway probe succeeds.'} />
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <form onSubmit={(e) => void sendPrompt(e)} className="rounded-2xl border border-hairline p-4 space-y-3">
@@ -527,17 +545,13 @@ export default function AIGatewayPortalPage() {
           <div className="rounded-xl border border-hairline p-4 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-medium text-sm">{desk.runtime.title}</h3>
-              <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border border-hairline">
-                {desk.runtime.status}
-              </span>
+              <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border border-hairline">{desk.runtime.status}</span>
             </div>
             <p className="text-xs text-text-muted-v4">{desk.runtime.detail}</p>
             <p className="text-[11px] font-mono text-text-secondary-v4">
-              Probe latency: {desk.runtime.latencyMs == null ? '—' : `${desk.runtime.latencyMs} ms`}
+              Probe latency: {desk.runtime.latencyMs == null ? 'Unavailable' : `${desk.runtime.latencyMs} ms`}
             </p>
-            <p className="text-[11px] font-mono text-text-secondary-v4">
-              {desk.models.length ? desk.models.slice(0, 20).join(', ') : 'No models listed'}
-            </p>
+            <p className="text-[11px] font-mono text-text-secondary-v4">{desk.models.length ? desk.models.slice(0, 20).join(', ') : 'No models listed'}</p>
           </div>
         </div>
       ) : null}

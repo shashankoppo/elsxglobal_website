@@ -9,7 +9,11 @@ import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { apiErrorMessage } from '@/lib/portal/desk-contract';
 import { connectorHasCheckedIn, connectorOs, type ConnectorReplica } from '@/lib/portal/connector-inventory';
 import { CONTACT } from '@/lib/contact';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+
+const DESK_WORKFLOW_ID = 'connectors';
 
 type TunnelCreateMeta = {
   id: string;
@@ -44,12 +48,21 @@ type ConnectorInfo = {
 type Backend = {
   configured: boolean;
   reachable: boolean;
+  dnsPublished?: boolean;
+  relay?: boolean;
   title: string;
   detail: string;
 };
 
+function publishedUrl(url: string | undefined, backend: Backend): string {
+  if (!url) return '';
+  if (backend.relay || url.includes('/t/')) return url;
+  if (backend.dnsPublished) return url;
+  return '';
+}
+
 const HONESTY =
-  'Connectors are VaultHost FRP check-ins on this deployment. Named tunnels that have never checked in stay on the tunnels desk. Isolate fleets and third-party tunnel agents are not attached.';
+  'Connectors are VaultHost FRP (vh-connect) check-ins on this deployment. Named tunnels that have never checked in stay on the tunnels desk. Isolate fleets and third-party tunnel agents are not attached.';
 
 export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
   const service = catalogServiceById('connectors');
@@ -59,6 +72,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
   const [deskRows, setDeskRows] = useState<DeskTunnel[]>([]);
   const [connector, setConnector] = useState<ConnectorInfo | null>(null);
   const [backend, setBackend] = useState<Backend>({ configured: false, reachable: false, title: 'VaultTunnel', detail: '' });
+  const [tunnelApiOk, setTunnelApiOk] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
@@ -87,9 +101,12 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
     const data = tunnelJson?.data || tunnelJson || {};
     setNamedTunnels(tunnelRes.ok && Array.isArray(data.tunnels) ? data.tunnels : []);
     setConnector(data.connector || null);
+    setTunnelApiOk(tunnelRes.ok);
     setBackend({
       configured: Boolean(data.backend?.configured),
       reachable: Boolean(data.backend?.reachable),
+      dnsPublished: Boolean(data.backend?.dnsPublished),
+      relay: Boolean(data.backend?.relay),
       title: data.backend?.title || 'VaultTunnel',
       detail: data.backend?.detail || '',
     });
@@ -186,6 +203,18 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
           </>
         }
       />
+      <ProviderStatusBanner
+        connected={tunnelApiOk && (backend.configured || backend.relay === true)}
+        provider="VaultHost FRP connector"
+        detail={backend.detail || HONESTY}
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Connectors" value={loading ? null : connectors.length} />
+        <HonestMeter label="Checked in" value={loading ? null : online} />
+        <HonestMeter label="Waiting" value={loading ? null : waiting.length} />
+        <HonestMeter label="Ingress" value={backend.configured ? (backend.reachable ? 'Reachable' : 'Unreachable') : backend.relay ? 'Relay' : 'Not configured'} />
+      </div>
       <ConsoleStatStrip
         items={[
           { label: 'Connectors', value: connectors.length },
@@ -284,7 +313,7 @@ export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
                         <td>{row.health || named?.statusLabel || named?.status || 'recorded'}</td>
                         <td>{row.lastSeenAt || '—'}</td>
                         <td>{replica?.connectedAt || (row.live?.online ? 'online now' : 'checked in')}</td>
-                        <td className="font-mono text-xs">{row.publicUrl || named?.publicUrl || row.target || named?.target || '—'}</td>
+                        <td className="font-mono text-xs">{publishedUrl(row.publicUrl || named?.publicUrl, backend) || row.target || named?.target || '—'}</td>
                         <td>
                           <ConsoleBtn variant="danger" disabled={busy} onClick={() => void revoke(row.id)}>Revoke</ConsoleBtn>
                         </td>

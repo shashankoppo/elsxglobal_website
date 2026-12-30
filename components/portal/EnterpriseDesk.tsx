@@ -3,12 +3,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { ENTERPRISE_DESKS, type EnterpriseKind } from '@/lib/portal/enterprise';
 import { catalogServiceById } from '@/lib/portal/service-catalog';
 import { leavesForService } from '@/lib/portal/catalog-leaves';
-import { deskComms, deskCreateBody } from '@/lib/portal/desk-comms';
+import { deskComms } from '@/lib/portal/desk-comms';
 import { apiErrorMessage } from '@/lib/portal/desk-contract';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+
+const DESK_WORKFLOW_ID = 'ent-config';
 
 const KIND_DESK: Record<EnterpriseKind, string> = {
   zt: 'ent-zt',
@@ -21,6 +25,18 @@ const KIND_DESK: Record<EnterpriseKind, string> = {
 };
 
 const RECORD_KINDS = new Set<EnterpriseKind>(['zt', 'rules', 'network', 'config']);
+const inputClass = 'h-8 rounded border border-hairline bg-background px-2 text-sm';
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function payloadText(record: Record<string, unknown>, key: string): string {
+  const payload = asRecord(record.payload);
+  const value = payload[key] ?? record[key];
+  if (value == null || value === '') return '';
+  return String(value);
+}
 
 export function EnterpriseDesk({ kind, leaf }: { kind: EnterpriseKind; leaf?: string }) {
   const desk = ENTERPRISE_DESKS.find((item) => item.kind === kind);
@@ -33,9 +49,25 @@ export function EnterpriseDesk({ kind, leaf }: { kind: EnterpriseKind; leaf?: st
   const [tickets, setTickets] = useState<Array<Record<string, unknown>>>([]);
   const [events, setEvents] = useState<Array<Record<string, unknown>>>([]);
   const [name, setName] = useState('');
+  const [fieldA, setFieldA] = useState('');
+  const [fieldB, setFieldB] = useState('');
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editA, setEditA] = useState('');
+  const [editB, setEditB] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const fieldKeys =
+    kind === 'zt'
+      ? (['policy', 'sessions'] as const)
+      : kind === 'rules'
+        ? (['match', 'action'] as const)
+        : kind === 'network'
+          ? (['site', 'hostname'] as const)
+          : (['key', 'value'] as const);
 
   const load = useCallback(async () => {
     if (!plan) return;
@@ -69,11 +101,11 @@ export function EnterpriseDesk({ kind, leaf }: { kind: EnterpriseKind; leaf?: st
     setRecords((json?.data?.records || []) as Array<Record<string, unknown>>);
     setTickets((json?.data?.tickets || []) as Array<Record<string, unknown>>);
     setEvents((json?.data?.events || []) as Array<Record<string, unknown>>);
-    if (kind === 'support') {
+    if (kind === 'support' || kind === 'sla') {
       const fromDesk = json?.data?.tickets;
       if (Array.isArray(fromDesk) && fromDesk.length > 0) {
         setTickets(fromDesk as Array<Record<string, unknown>>);
-      } else {
+      } else if (kind === 'support') {
         const support = await fetch('/api/portal/support', { cache: 'no-store' });
         const supportJson = await support.json().catch(() => null);
         const rows = supportJson?.data?.tickets || supportJson?.tickets || [];
@@ -88,11 +120,38 @@ export function EnterpriseDesk({ kind, leaf }: { kind: EnterpriseKind; leaf?: st
     void load();
   }, [load]);
 
-  const filtered = useMemo(() => {
+  const filteredRecords = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return records;
-    return records.filter((record) => `${record.name || ''} ${record.status || ''}`.toLowerCase().includes(q));
-  }, [records, search]);
+    return records.filter((record) => {
+      if (statusFilter && String(record.status || '') !== statusFilter) return false;
+      if (!q) return true;
+      return `${record.name || ''} ${record.status || ''} ${JSON.stringify(record.payload || {})}`.toLowerCase().includes(q);
+    });
+  }, [records, search, statusFilter]);
+
+  const filteredTickets = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return tickets;
+    return tickets.filter((ticket) => `${ticket.subject || ''} ${ticket.title || ''} ${ticket.status || ''} ${ticket.priority || ''}`.toLowerCase().includes(q));
+  }, [tickets, search]);
+
+  const filteredEvents = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return events;
+    return events.filter((event) => `${event.action || ''} ${event.stage || ''} ${event.kind || ''} ${event.detail || ''} ${event.note || ''}`.toLowerCase().includes(q));
+  }, [events, search]);
+
+  const selected = filteredRecords.find((record) => String(record.id) === selectedId) || filteredRecords[0] || null;
+
+  useEffect(() => {
+    if (!selected) {
+      setEditA('');
+      setEditB('');
+      return;
+    }
+    setEditA(payloadText(selected, fieldKeys[0]));
+    setEditB(payloadText(selected, fieldKeys[1]));
+  }, [selected, fieldKeys]);
 
   if (!desk || !service || !plan) {
     return <ConsoleEmpty title="Unknown enterprise desk" hint="That enterprise page is not on this portal." />;
@@ -110,12 +169,11 @@ export function EnterpriseDesk({ kind, leaf }: { kind: EnterpriseKind; leaf?: st
   }
 
   const writableRecords = RECORD_KINDS.has(kind);
-  const showRecords = writableRecords && (activeLeaf === 'overview' || activeLeaf === 'records');
+  const showRecords = writableRecords && (activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'settings');
   const showRecordEvents = writableRecords && activeLeaf === 'events';
-  const showSla = kind === 'sla' && (activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'events');
-  const showAudit = kind === 'audit' && (activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'events');
-  const showSupport = kind === 'support' && (activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'events');
-  const showSettings = activeLeaf === 'settings';
+  const showSla = kind === 'sla';
+  const showAudit = kind === 'audit';
+  const showSupport = kind === 'support';
 
   async function create() {
     if (!plan || !writableRecords) return;
@@ -124,52 +182,75 @@ export function EnterpriseDesk({ kind, leaf }: { kind: EnterpriseKind; leaf?: st
       setError('Name must be 2–63 characters of letters, numbers, or hyphens.');
       return;
     }
+    setBusy(true);
+    const payload: Record<string, string> = {};
+    if (fieldA.trim()) payload[fieldKeys[0]] = fieldA.trim();
+    if (fieldB.trim()) payload[fieldKeys[1]] = fieldB.trim();
     const res = await fetch(plan.api.create, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(deskCreateBody(plan, { name: trimmed, environment: '', metadata: {} })),
+      body: JSON.stringify({ kind, name: trimmed, payload }),
     });
+    const json = await res.json().catch(() => null);
+    setBusy(false);
     if (!res.ok) {
-      const json = await res.json().catch(() => null);
       setError(apiErrorMessage(json, 'The record was not saved.'));
       return;
     }
     setName('');
+    setFieldA('');
+    setFieldB('');
+    await load();
+  }
+
+  async function saveSelected() {
+    if (!selected) return;
+    setBusy(true);
+    const res = await fetch('/api/portal/enterprise', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: String(selected.id),
+        payload: { [fieldKeys[0]]: editA.trim(), [fieldKeys[1]]: editB.trim() },
+      }),
+    });
+    const json = await res.json().catch(() => null);
+    setBusy(false);
+    if (!res.ok) setError(apiErrorMessage(json, 'The record was not updated.'));
     await load();
   }
 
   async function setStatus(id: string, status: string) {
-    if (!plan || !writableRecords) return;
-    const res = await fetch(plan.api.action, {
+    setBusy(true);
+    const res = await fetch('/api/portal/enterprise', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, status }),
     });
-    if (!res.ok) {
-      const json = await res.json().catch(() => null);
-      setError(apiErrorMessage(json, 'The record was not updated.'));
-    }
+    const json = await res.json().catch(() => null);
+    setBusy(false);
+    if (!res.ok) setError(apiErrorMessage(json, 'The record was not updated.'));
     await load();
   }
 
   async function remove(id: string) {
-    if (!plan || !writableRecords) return;
-    const res = await fetch(`${plan.api.remove}?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (!res.ok) {
-      const json = await res.json().catch(() => null);
-      setError(apiErrorMessage(json, 'The record was not deleted.'));
-    }
+    setBusy(true);
+    const res = await fetch(`/api/portal/enterprise?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const json = await res.json().catch(() => null);
+    setBusy(false);
+    if (!res.ok) setError(apiErrorMessage(json, 'The record was not deleted.'));
     await load();
   }
 
   async function exportAudit() {
-    if (!plan) return;
-    const res = await fetch(plan.api.action, {
+    setBusy(true);
+    const res = await fetch('/api/portal/enterprise', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ kind: 'audit', action: 'export' }),
     });
     const json = await res.json().catch(() => null);
+    setBusy(false);
     if (!res.ok) {
       setError(apiErrorMessage(json, 'The export was not created.'));
       return;
@@ -184,14 +265,15 @@ export function EnterpriseDesk({ kind, leaf }: { kind: EnterpriseKind; leaf?: st
   }
 
   async function raisePriority(ticketId: string) {
-    if (!plan) return;
-    const res = await fetch(plan.api.action, {
+    setBusy(true);
+    const res = await fetch('/api/portal/enterprise', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ kind: 'support', action: 'priority', ticketId }),
     });
+    const json = await res.json().catch(() => null);
+    setBusy(false);
     if (!res.ok) {
-      const json = await res.json().catch(() => null);
       setError(apiErrorMessage(json, 'Ticket priority was not updated.'));
       return;
     }
@@ -200,94 +282,152 @@ export function EnterpriseDesk({ kind, leaf }: { kind: EnterpriseKind; leaf?: st
 
   const metrics =
     kind === 'sla' || kind === 'support'
-      ? [{ label: 'Tickets', value: tickets.length }]
+      ? tickets.length
       : kind === 'audit'
-        ? [{ label: 'Events', value: events.length }]
-        : [{ label: 'Records', value: records.length }];
+        ? events.length
+        : records.length;
 
   return (
     <div className="space-y-4">
       <ConsolePageHeader
         title={desk.label}
         description={plan.honesty}
-        metrics={metrics}
+        breadcrumbs={[
+          { href: '/portal', label: 'Portal' },
+          { href: '/portal/hub/enterprise', label: 'Enterprise' },
+          { label: desk.label },
+        ]}
+        actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>}
       />
       {leaves.length > 0 ? (
         <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
       ) : null}
-      <p className="text-xs text-text-muted-v4">{live ? 'Live sync connected.' : 'Live sync reconnecting.'} Empty stays empty.</p>
+      <ProviderStatusBanner
+        connected={enterprise === true}
+        provider="Enterprise entitlement"
+        detail={enterprise ? 'Enterprise desks are open on this account.' : 'Checking the enterprise gate.'}
+      />
+      <DeskWorkflow deskId={KIND_DESK[kind] || DESK_WORKFLOW_ID} leaf={activeLeaf} />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <HonestMeter label={kind === 'audit' ? 'Events' : kind === 'sla' || kind === 'support' ? 'Tickets' : 'Records'} value={loading ? null : metrics} />
+        <HonestMeter label="Live sync" value={live ? 'connected' : 'reconnecting'} />
+        <HonestMeter label="Gate" value={enterprise ? 'open' : loading ? null : 'closed'} />
+      </div>
       {error ? <p className="text-sm text-bad">{error}</p> : null}
       {loading || (enterprise === null && !error) ? <p className="text-sm text-text-muted-v4">Loading enterprise desk…</p> : null}
-      {showSettings ? (
-        <ConsoleEmpty
-          title="Enterprise settings stay on this account"
-          hint={`${plan.honesty} Writes on this desk follow the desk contract. Empty stays empty.`}
-        />
-      ) : null}
-      {showRecordEvents ? (
-        <ConsoleEmpty title="No enterprise events" hint="Empty stays empty until this desk writes a change." />
-      ) : null}
+
+      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter enterprise desk">
+        {writableRecords ? (
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={inputClass} aria-label="Filter status">
+            <option value="">All statuses</option>
+            <option value="recorded">recorded</option>
+            <option value="disabled">disabled</option>
+          </select>
+        ) : null}
+      </ConsoleToolbar>
+
       {showSla ? (
-        tickets.length === 0 && !loading ? (
+        filteredTickets.length === 0 && !loading ? (
           <ConsoleEmpty title="No SLA rows" hint="Empty stays empty until this account has support tickets." />
         ) : (
           <ul className="space-y-2">
-            {tickets.map((ticket) => (
+            {filteredTickets.map((ticket) => (
               <li key={String(ticket.id)} className="rounded border border-hairline p-3 text-sm">
-                {String(ticket.subject || ticket.title || ticket.id)} · {String(ticket.priority || 'medium')} · first response {String(ticket.first_response_at || 'pending')}
+                {String(ticket.subject || ticket.title || ticket.id)} · {String(ticket.priority || 'medium')} · first response{' '}
+                {String(ticket.first_response_at || 'pending')} · resolved {String(ticket.resolved_at || 'open')}
               </li>
             ))}
           </ul>
         )
       ) : null}
+
       {showAudit ? (
         <div className="space-y-2">
-          <ConsoleBtn onClick={() => void exportAudit()}>Export audit JSON</ConsoleBtn>
-          {events.length === 0 && !loading ? <ConsoleEmpty title="No audit rows" hint="Empty stays empty until a desk writes a change." /> : null}
-          {events.map((event) => (
+          <ConsoleBtn onClick={() => void exportAudit()} disabled={busy}>
+            Export audit JSON
+          </ConsoleBtn>
+          {filteredEvents.length === 0 && !loading ? <ConsoleEmpty title="No audit rows" hint="Empty stays empty until a desk writes a change." /> : null}
+          {filteredEvents.map((event) => (
             <div key={String(event.id)} className="rounded border border-hairline p-3 text-sm">
-              {String(event.action || event.stage || event.kind)} · {String(event.created_at || '')}
+              {String(event.action || event.stage || event.kind)} · {String(event.detail || event.note || '')} · {String(event.created_at || '')}
             </div>
           ))}
         </div>
       ) : null}
+
       {showSupport ? (
         <div className="space-y-2">
           <p className="text-sm text-text-muted-v4">Raise an existing ticket to urgent priority.</p>
-          {tickets.length === 0 && !loading ? (
+          {filteredTickets.length === 0 && !loading ? (
             <ConsoleEmpty title="No tickets" hint="Empty stays empty until this account opens a support ticket." />
           ) : (
-            tickets.map((ticket) => (
-              <div key={String(ticket.id)} className="rounded border border-hairline p-3 flex items-center justify-between text-sm">
+            filteredTickets.map((ticket) => (
+              <div key={String(ticket.id)} className="flex items-center justify-between rounded border border-hairline p-3 text-sm">
                 <span>
-                  {String(ticket.subject || ticket.title || ticket.id)} · {String(ticket.priority || 'medium')}
+                  {String(ticket.subject || ticket.title || ticket.id)} · {String(ticket.priority || 'medium')} · {String(ticket.status || '')}
                 </span>
-                <ConsoleBtn onClick={() => void raisePriority(String(ticket.id))}>Mark urgent</ConsoleBtn>
+                <ConsoleBtn onClick={() => void raisePriority(String(ticket.id))} disabled={busy}>
+                  Mark urgent
+                </ConsoleBtn>
               </div>
             ))
           )}
         </div>
       ) : null}
+
+      {showRecordEvents ? (
+        <ConsoleEmpty title="No enterprise events" hint="Empty stays empty until this desk writes a change." />
+      ) : null}
+
       {showRecords ? (
         <>
-          <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter enterprise records">
-            <input value={name} onChange={(event) => setName(event.target.value)} placeholder="enterprise-record" className="h-8 rounded border border-hairline bg-background px-2 text-sm" />
-            <ConsoleBtn variant="primary" onClick={() => void create()}>Create</ConsoleBtn>
-          </ConsoleToolbar>
-          {filtered.length === 0 && !loading ? (
+          {activeLeaf !== 'settings' ? (
+            <div className="grid gap-2 rounded border border-hairline p-3 md:grid-cols-4">
+              <input value={name} onChange={(event) => setName(event.target.value)} placeholder="enterprise-record" className={inputClass} />
+              <input value={fieldA} onChange={(event) => setFieldA(event.target.value)} placeholder={fieldKeys[0]} className={inputClass} />
+              <input value={fieldB} onChange={(event) => setFieldB(event.target.value)} placeholder={fieldKeys[1]} className={inputClass} />
+              <ConsoleBtn variant="primary" onClick={() => void create()} disabled={busy || !name.trim()}>
+                Create
+              </ConsoleBtn>
+            </div>
+          ) : null}
+          {filteredRecords.length === 0 && !loading ? (
             <ConsoleEmpty title="No enterprise records" hint="Empty stays empty. Create a record to store it on this account." />
           ) : (
-            filtered.map((record) => (
-              <div key={String(record.id)} className="rounded border border-hairline p-3 flex flex-wrap items-center gap-2 text-sm">
-                <span className="min-w-0 flex-1">
-                  {String(record.name)} · {String(record.status)} · rev {String(record.revision || 1)}
-                </span>
-                <ConsoleBtn onClick={() => void setStatus(String(record.id), String(record.status) === 'disabled' ? 'recorded' : 'disabled')}>
-                  {String(record.status) === 'disabled' ? 'Enable' : 'Disable'}
-                </ConsoleBtn>
-                <ConsoleBtn variant="danger" onClick={() => void remove(String(record.id))}>Delete</ConsoleBtn>
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,22rem)]">
+              <div className="space-y-2">
+                {filteredRecords.map((record) => (
+                  <div key={String(record.id)} className="flex flex-wrap items-center gap-2 rounded border border-hairline p-3 text-sm">
+                    <button type="button" className="min-w-0 flex-1 text-left font-medium underline" onClick={() => setSelectedId(String(record.id))}>
+                      {String(record.name)} · {String(record.status)} · rev {String(record.revision || 1)}
+                    </button>
+                    <ConsoleBtn onClick={() => void setStatus(String(record.id), String(record.status) === 'disabled' ? 'recorded' : 'disabled')} disabled={busy}>
+                      {String(record.status) === 'disabled' ? 'Enable' : 'Disable'}
+                    </ConsoleBtn>
+                    <ConsoleBtn variant="danger" onClick={() => void remove(String(record.id))} disabled={busy}>
+                      Delete
+                    </ConsoleBtn>
+                  </div>
+                ))}
               </div>
-            ))
+              {selected ? (
+                <div className="space-y-2 rounded border border-hairline p-3">
+                  <p className="text-sm font-medium">{String(selected.name)}</p>
+                  <p className="text-xs text-text-muted-v4">{String(selected.status)}</p>
+                  <label className="grid gap-1 text-xs text-text-muted-v4">
+                    {fieldKeys[0]}
+                    <input value={editA} onChange={(event) => setEditA(event.target.value)} className={inputClass} />
+                  </label>
+                  <label className="grid gap-1 text-xs text-text-muted-v4">
+                    {fieldKeys[1]}
+                    <input value={editB} onChange={(event) => setEditB(event.target.value)} className={inputClass} />
+                  </label>
+                  <ConsoleBtn variant="primary" onClick={() => void saveSelected()} disabled={busy}>
+                    Save record
+                  </ConsoleBtn>
+                </div>
+              ) : null}
+            </div>
           )}
         </>
       ) : null}

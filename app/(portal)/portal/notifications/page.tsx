@@ -4,6 +4,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { Bell, Check, Clock, Info, CheckCircle, AlertCircle, Settings } from 'lucide-react';
 import { PanelCard } from '@/components/ui/panel-card';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'alerts';
 
 interface Notification {
   id: string;
@@ -32,6 +36,70 @@ const DEFAULT_PREFS: Prefs = {
   renewal_reminders_enabled: true,
 };
 
+type AlertRule = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  condition_kind: 'metric' | 'notification';
+  metric_product: string | null;
+  metric_field: string | null;
+  metric_window_days: number;
+  notification_type: string | null;
+  notification_severity: string | null;
+  notification_unread_only: boolean;
+  comparator: string;
+  threshold: number;
+  channel: 'in_app' | 'email';
+  last_fired_at: string | null;
+};
+
+type RuleDraft = {
+  name: string;
+  condition_kind: 'metric' | 'notification';
+  metric_product: string;
+  metric_field: 'amount_paise' | 'quantity';
+  metric_window_days: string;
+  notification_type: string;
+  notification_severity: string;
+  notification_unread_only: boolean;
+  comparator: string;
+  threshold: string;
+  channel: 'in_app' | 'email';
+};
+
+const DEFAULT_RULE_DRAFT: RuleDraft = {
+  name: '',
+  condition_kind: 'metric',
+  metric_product: '',
+  metric_field: 'amount_paise',
+  metric_window_days: '30',
+  notification_type: '',
+  notification_severity: '',
+  notification_unread_only: false,
+  comparator: 'gte',
+  threshold: '0',
+  channel: 'in_app',
+};
+
+function formatLastFire(value: string | null): string {
+  if (!value) return '—';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return parsed.toLocaleString();
+}
+
+function ruleConditionLabel(rule: AlertRule): string {
+  if (rule.condition_kind === 'metric') {
+    const product = rule.metric_product || 'all products';
+    const field = rule.metric_field === 'quantity' ? 'quantity' : 'amount_paise';
+    return `usage ${product} ${field} ${rule.comparator} ${rule.threshold} / ${rule.metric_window_days}d`;
+  }
+  const type = rule.notification_type || 'any type';
+  const severity = rule.notification_severity || 'any severity';
+  const unread = rule.notification_unread_only ? ' unread' : '';
+  return `notifications ${type} ${severity}${unread} ${rule.comparator} ${rule.threshold}`;
+}
+
 export default function NotificationsPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -40,13 +108,64 @@ export default function NotificationsPage() {
   const [prefsSaving, setPrefsSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [pushConfigured, setPushConfigured] = useState(false);
+  const [smsHint, setSmsHint] = useState(false);
+  const [rules, setRules] = useState<AlertRule[]>([]);
+  const [rulesError, setRulesError] = useState('');
+  const [rulesLoading, setRulesLoading] = useState(true);
+  const [mailReady, setMailReady] = useState(false);
+  const [ruleDraft, setRuleDraft] = useState<RuleDraft>(DEFAULT_RULE_DRAFT);
+  const [ruleSaving, setRuleSaving] = useState(false);
+  const [ruleNotice, setRuleNotice] = useState('');
 
   const fetchNotifications = useCallback(async () => {
     try {
-      const [listRes, prefsRes] = await Promise.all([
+      const [listRes, prefsRes, pushRes, alertsRes] = await Promise.all([
         fetch('/api/portal/notifications', { cache: 'no-store' }),
         fetch('/api/portal/notification-preferences', { cache: 'no-store' }),
+        fetch('/api/portal/push', { cache: 'no-store' }),
+        fetch('/api/portal/alerts', { cache: 'no-store' }),
       ]);
+      if (alertsRes.status === 401) {
+        setRules([]);
+        setRulesError('');
+        setRulesLoading(false);
+      } else if (!alertsRes.ok) {
+        const alertsJson = await alertsRes.json().catch(() => ({}));
+        const message =
+          alertsJson?.error?.message || alertsJson?.error || 'Alert rules could not be loaded.';
+        setRules([]);
+        setRulesError(String(message));
+        setRulesLoading(false);
+      } else {
+        const alertsJson = await alertsRes.json().catch(() => ({}));
+        const payload = alertsJson?.data || alertsJson;
+        const rows = Array.isArray(payload?.rules) ? payload.rules : [];
+        setRules(
+          rows.map((item: Record<string, unknown>) => ({
+            id: String(item.id),
+            name: String(item.name || 'Alert rule'),
+            enabled: Boolean(item.enabled),
+            condition_kind: item.condition_kind === 'notification' ? 'notification' : 'metric',
+            metric_product: item.metric_product ? String(item.metric_product) : null,
+            metric_field: item.metric_field ? String(item.metric_field) : null,
+            metric_window_days: Number(item.metric_window_days) || 30,
+            notification_type: item.notification_type ? String(item.notification_type) : null,
+            notification_severity: item.notification_severity ? String(item.notification_severity) : null,
+            notification_unread_only: Boolean(item.notification_unread_only),
+            comparator: String(item.comparator || 'gte'),
+            threshold: Number(item.threshold || 0),
+            channel: item.channel === 'email' ? 'email' : 'in_app',
+            last_fired_at: item.last_fired_at ? String(item.last_fired_at) : null,
+          }))
+        );
+        setMailReady(Boolean(payload?.mailReady));
+        setRulesError('');
+        setRulesLoading(false);
+      }
+      const pushJson = pushRes.ok ? await pushRes.json().catch(() => ({})) : {};
+      setPushConfigured(Boolean(pushJson?.data?.configured || pushJson?.configured || pushJson?.data?.publicKey || pushJson?.publicKey));
+      setSmsHint(Boolean(prefs.sms_enabled));
       if (listRes.status === 401) {
         setNotifications([]);
         setLoading(false);
@@ -91,12 +210,16 @@ export default function NotificationsPage() {
             offers_enabled: p.offers_enabled !== false,
             renewal_reminders_enabled: p.renewal_reminders_enabled !== false,
           });
+          setSmsHint(Boolean(p.sms_enabled));
         }
       }
     } catch (e) {
       console.warn('Real notifications fetch error:', e);
       setNotifications([]);
       setLoadError('Notifications could not be loaded.');
+      setRules([]);
+      setRulesError('Alert rules could not be loaded.');
+      setRulesLoading(false);
     } finally {
       setLoading(false);
     }
@@ -204,10 +327,10 @@ export default function NotificationsPage() {
             <span className="text-xs text-text-primary-v4 font-medium">Notifications</span>
           </div>
           <h1 className="text-2xl font-bold text-text-primary-v4 mt-1 flex items-center gap-2.5">
-            <Bell className="h-6 w-6 text-signal" /> Notifications Center
+            <Bell className="h-6 w-6 text-signal" /> Alerts and notifications
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5">
-            Billing, renewal reminders, offers, and support updates.
+            Alarm rules evaluate stored usage and inbox rows. The inbox below still lists account notices.
             {live ? ' Live sync connected.' : ' Live sync reconnecting.'}
           </p>
         </div>
@@ -220,6 +343,314 @@ export default function NotificationsPage() {
         </button>
       </div>
 
+      <ProviderStatusBanner
+        connected={!loadError}
+        provider="Account notifications"
+        detail="This inbox lists stored notifications for the signed-in account."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <ProviderStatusBanner
+        connected={!rulesError}
+        provider="Alarm rules"
+        detail="Rules compare stored usage_records or notifications. Last fire stays empty until a rule evaluates true. This desk is not CloudWatch."
+      />
+      <ProviderStatusBanner
+        connected={pushConfigured}
+        provider="Browser push"
+        detail="Push delivery needs VAPID keys and a service worker. Inbox rows still load when push is off."
+      />
+      <ProviderStatusBanner
+        connected={mailReady}
+        provider="Email channel"
+        detail="Email delivery uses the existing mail path when a transport is configured. In-app delivery still writes an inbox row."
+      />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Inbox" value={loading || loadError ? null : notifications.length} />
+        <HonestMeter label="Unread" value={loading || loadError ? null : notifications.filter((row) => !row.read).length} />
+        <HonestMeter label="Rules" value={rulesLoading || rulesError ? null : rules.length} />
+        <HonestMeter
+          label="Last fire"
+          value={
+            rulesLoading || rulesError
+              ? null
+              : rules.some((row) => row.last_fired_at)
+                ? formatLastFire(rules.find((row) => row.last_fired_at)?.last_fired_at || null)
+                : null
+          }
+          unavailable="Empty until a rule evaluates true"
+        />
+      </div>
+
+      <PanelCard className="p-5 space-y-4">
+        <div>
+          <h2 className="text-sm font-bold text-text-primary-v4">Alarm rules</h2>
+          <p className="text-xs text-text-secondary-v4 mt-1">
+            Create a metric rule against stored usage, or a notification rule against inbox rows. Disable a rule to stop evaluation.
+          </p>
+        </div>
+        <form
+          className="grid gap-3 md:grid-cols-2 lg:grid-cols-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void (async () => {
+              setRuleSaving(true);
+              setRuleNotice('');
+              try {
+                const body: Record<string, unknown> = {
+                  name: ruleDraft.name,
+                  condition_kind: ruleDraft.condition_kind,
+                  comparator: ruleDraft.comparator,
+                  threshold: Number(ruleDraft.threshold),
+                  channel: ruleDraft.channel,
+                };
+                if (ruleDraft.condition_kind === 'metric') {
+                  body.metric_product = ruleDraft.metric_product || null;
+                  body.metric_field = ruleDraft.metric_field;
+                  body.metric_window_days = Number(ruleDraft.metric_window_days);
+                } else {
+                  body.notification_type = ruleDraft.notification_type || null;
+                  body.notification_severity = ruleDraft.notification_severity || null;
+                  body.notification_unread_only = ruleDraft.notification_unread_only;
+                }
+                const res = await fetch('/api/portal/alerts', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(body),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  setRuleNotice(String(json?.error?.message || json?.error || 'Alert rule could not be saved.'));
+                  return;
+                }
+                setRuleDraft(DEFAULT_RULE_DRAFT);
+                setRuleNotice('Rule saved. Last fire stays empty until stored data matches.');
+                await fetchNotifications();
+              } catch {
+                setRuleNotice('Alert rule could not be saved.');
+              } finally {
+                setRuleSaving(false);
+              }
+            })();
+          }}
+        >
+          <label className="text-xs text-text-secondary-v4">
+            Name
+            <input
+              className="mt-1 w-full rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-xs text-text-primary-v4"
+              value={ruleDraft.name}
+              onChange={(event) => setRuleDraft((prev) => ({ ...prev, name: event.target.value }))}
+              required
+            />
+          </label>
+          <label className="text-xs text-text-secondary-v4">
+            Condition
+            <select
+              className="mt-1 w-full rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-xs text-text-primary-v4"
+              value={ruleDraft.condition_kind}
+              onChange={(event) =>
+                setRuleDraft((prev) => ({
+                  ...prev,
+                  condition_kind: event.target.value === 'notification' ? 'notification' : 'metric',
+                }))
+              }
+            >
+              <option value="metric">Stored usage metric</option>
+              <option value="notification">Stored notification</option>
+            </select>
+          </label>
+          <label className="text-xs text-text-secondary-v4">
+            Channel
+            <select
+              className="mt-1 w-full rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-xs text-text-primary-v4"
+              value={ruleDraft.channel}
+              onChange={(event) =>
+                setRuleDraft((prev) => ({
+                  ...prev,
+                  channel: event.target.value === 'email' ? 'email' : 'in_app',
+                }))
+              }
+            >
+              <option value="in_app">In-app inbox</option>
+              <option value="email">Email{mailReady ? '' : ' (mail path when configured)'}</option>
+            </select>
+          </label>
+          {ruleDraft.condition_kind === 'metric' ? (
+            <>
+              <label className="text-xs text-text-secondary-v4">
+                Product
+                <input
+                  className="mt-1 w-full rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-xs text-text-primary-v4"
+                  placeholder="all products"
+                  value={ruleDraft.metric_product}
+                  onChange={(event) => setRuleDraft((prev) => ({ ...prev, metric_product: event.target.value }))}
+                />
+              </label>
+              <label className="text-xs text-text-secondary-v4">
+                Metric
+                <select
+                  className="mt-1 w-full rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-xs text-text-primary-v4"
+                  value={ruleDraft.metric_field}
+                  onChange={(event) =>
+                    setRuleDraft((prev) => ({
+                      ...prev,
+                      metric_field: event.target.value === 'quantity' ? 'quantity' : 'amount_paise',
+                    }))
+                  }
+                >
+                  <option value="amount_paise">amount_paise</option>
+                  <option value="quantity">quantity</option>
+                </select>
+              </label>
+              <label className="text-xs text-text-secondary-v4">
+                Window days
+                <input
+                  className="mt-1 w-full rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-xs text-text-primary-v4"
+                  type="number"
+                  min={1}
+                  max={90}
+                  value={ruleDraft.metric_window_days}
+                  onChange={(event) => setRuleDraft((prev) => ({ ...prev, metric_window_days: event.target.value }))}
+                />
+              </label>
+            </>
+          ) : (
+            <>
+              <label className="text-xs text-text-secondary-v4">
+                Notification type
+                <select
+                  className="mt-1 w-full rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-xs text-text-primary-v4"
+                  value={ruleDraft.notification_type}
+                  onChange={(event) => setRuleDraft((prev) => ({ ...prev, notification_type: event.target.value }))}
+                >
+                  <option value="">Any type</option>
+                  {['system', 'billing', 'security', 'support', 'offer', 'renewal'].map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs text-text-secondary-v4">
+                Severity
+                <select
+                  className="mt-1 w-full rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-xs text-text-primary-v4"
+                  value={ruleDraft.notification_severity}
+                  onChange={(event) => setRuleDraft((prev) => ({ ...prev, notification_severity: event.target.value }))}
+                >
+                  <option value="">Any severity</option>
+                  {['info', 'success', 'warn', 'error'].map((severity) => (
+                    <option key={severity} value={severity}>
+                      {severity}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-xs text-text-secondary-v4 mt-6">
+                <input
+                  type="checkbox"
+                  className="accent-signal"
+                  checked={ruleDraft.notification_unread_only}
+                  onChange={(event) =>
+                    setRuleDraft((prev) => ({ ...prev, notification_unread_only: event.target.checked }))
+                  }
+                />
+                Unread only
+              </label>
+            </>
+          )}
+          <label className="text-xs text-text-secondary-v4">
+            Comparator
+            <select
+              className="mt-1 w-full rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-xs text-text-primary-v4"
+              value={ruleDraft.comparator}
+              onChange={(event) => setRuleDraft((prev) => ({ ...prev, comparator: event.target.value }))}
+            >
+              {['gte', 'gt', 'lte', 'lt', 'eq'].map((op) => (
+                <option key={op} value={op}>
+                  {op}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs text-text-secondary-v4">
+            Threshold
+            <input
+              className="mt-1 w-full rounded-btn border border-hairline bg-ink-surface px-3 py-2 text-xs text-text-primary-v4"
+              type="number"
+              value={ruleDraft.threshold}
+              onChange={(event) => setRuleDraft((prev) => ({ ...prev, threshold: event.target.value }))}
+              required
+            />
+          </label>
+          <div className="flex items-end">
+            <button
+              type="submit"
+              disabled={ruleSaving || !ruleDraft.name.trim()}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-btn v4-btn-secondary text-xs font-semibold hover:border-signal transition-colors disabled:opacity-50"
+            >
+              {ruleSaving ? 'Saving…' : 'Create rule'}
+            </button>
+          </div>
+        </form>
+        {ruleNotice ? <p className="text-xs text-text-secondary-v4">{ruleNotice}</p> : null}
+        {rulesLoading ? (
+          <p className="text-xs text-text-secondary-v4">Loading rules…</p>
+        ) : rulesError ? (
+          <p className="text-xs text-text-secondary-v4">{rulesError}</p>
+        ) : rules.length === 0 ? (
+          <p className="text-xs text-text-secondary-v4">No alarm rules yet. Empty stays empty until you create one.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-text-muted-v4">
+                  <th className="py-2 pr-3">Rule</th>
+                  <th className="py-2 pr-3">Condition</th>
+                  <th className="py-2 pr-3">Channel</th>
+                  <th className="py-2 pr-3">Last fire</th>
+                  <th className="py-2 pr-3">State</th>
+                  <th className="py-2"> </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rules.map((rule) => (
+                  <tr key={rule.id} className="border-t border-hairline">
+                    <td className="py-2 pr-3 text-text-primary-v4">{rule.name}</td>
+                    <td className="py-2 pr-3 text-text-secondary-v4">{ruleConditionLabel(rule)}</td>
+                    <td className="py-2 pr-3">{rule.channel === 'email' ? 'email' : 'in-app'}</td>
+                    <td className="py-2 pr-3 font-mono">{formatLastFire(rule.last_fired_at)}</td>
+                    <td className="py-2 pr-3">{rule.enabled ? 'enabled' : 'disabled'}</td>
+                    <td className="py-2">
+                      <button
+                        type="button"
+                        className="text-signal"
+                        onClick={() => {
+                          void (async () => {
+                            const res = await fetch('/api/portal/alerts', {
+                              method: 'PATCH',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ id: rule.id, enabled: !rule.enabled }),
+                            });
+                            if (!res.ok) {
+                              setRuleNotice('Alert rule could not be updated.');
+                              return;
+                            }
+                            await fetchNotifications();
+                          })();
+                        }}
+                      >
+                        {rule.enabled ? 'Disable' : 'Enable'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </PanelCard>
+
+      <h2 className="text-sm font-bold text-text-primary-v4">Inbox</h2>
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-3 space-y-4">
           <div className="flex gap-2 overflow-x-auto pb-2 terminal-scrollbar">

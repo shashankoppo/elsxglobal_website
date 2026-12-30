@@ -19,6 +19,10 @@ import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect
 import { customerServiceKind } from '@/lib/portal/customerServiceSituation';
 import { serviceProductDesk } from '@/lib/portal/serviceProductDesk';
 import { serviceCapabilities } from '@/lib/portal/serviceDetail';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'services';
 
 interface ServiceItem {
   id: string;
@@ -440,6 +444,22 @@ export default function ServicesManagementPage() {
             <Plus className="w-4 h-4" /> Buy a product
           </Link>
         </div>
+      </div>
+
+      <ProviderStatusBanner
+        connected={!loadError}
+        provider="Service inventory"
+        detail="This list reads purchased services and open orders for the signed-in account."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Services" value={loading || loadError ? null : services.length} />
+        <HonestMeter label="Running" value={loading || loadError ? null : activeCount} />
+        <HonestMeter label="Awaiting access" value={loading || loadError ? null : setupNeededCount} />
+        <HonestMeter
+          label="Public IP"
+          value={loading || loadError ? null : services.filter((s) => Boolean(s.ip_address || s.ip)).length}
+        />
       </div>
 
       {/* Stats */}

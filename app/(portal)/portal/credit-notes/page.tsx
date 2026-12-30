@@ -1,7 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
+import { ConsoleBtn, ConsoleEmpty, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+import { formatInr } from '@/lib/billing/customerLedger';
+
+const DESK_WORKFLOW_ID = 'usage';
 
 type Note = {
   id: string;
@@ -17,77 +24,110 @@ export default function PortalCreditNotesPage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
 
-  useEffect(() => {
-    fetch('/api/portal/credit-notes')
-      .then(async (r) => {
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error || 'Failed');
-        setNotes(j.creditNotes || []);
-      })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Failed'))
-      .finally(() => setLoading(false));
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/portal/credit-notes', { cache: 'no-store' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof json.error === 'string' ? json.error : 'Credit notes could not be loaded.');
+      setError('');
+      setNotes(Array.isArray(json.creditNotes) ? json.creditNotes : []);
+    } catch (e: unknown) {
+      setNotes([]);
+      setError(e instanceof Error ? e.message : 'Credit notes could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return notes;
+    return notes.filter((note) =>
+      [note.reason, note.refund_reference, note.invoice_id, note.order_id].some((value) =>
+        String(value || '').toLowerCase().includes(q),
+      ),
+    );
+  }, [notes, search]);
+
+  const total = notes.reduce((sum, note) => sum + (Number.isFinite(Number(note.amount)) ? Number(note.amount) : 0), 0);
+
   return (
-    <div className="max-w-3xl mx-auto p-6 space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold">Credit notes</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Refund credit notes for your account. Amounts are stored as invoice currency units from the refunded order.
-          Empty is honest — not a sample ledger.
-        </p>
-        <p className="text-xs mt-2">
-          <Link href="/portal/invoice" className="text-signal underline">
-            Invoices
-          </Link>
-          {' · '}
-          <Link href="/portal/retainers" className="text-signal underline">
-            Retainer hours
-          </Link>
-        </p>
+    <div className="space-y-4">
+      <ConsolePageHeader
+        title="Credit notes"
+        description="Refund credit notes for this account. Amounts are stored invoice currency units from the refunded order. Empty is honest."
+        breadcrumbs={[{ href: '/portal/billing', label: 'Billing' }, { label: 'Credit notes' }]}
+        actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>}
+      />
+      <ProviderStatusBanner
+        connected={!error}
+        provider="Credit notes"
+        detail="A credit note is recorded after a refund. It does not move money by itself."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <HonestMeter label="Credit notes" value={loading || error ? null : notes.length} />
+        <HonestMeter label="Stored total" value={loading || error ? null : formatInr(total)} />
+        <HonestMeter label="Linked invoices" value={loading || error ? null : notes.filter((note) => note.invoice_id).length} />
       </div>
-
-      {loading && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {error && <p className="text-sm text-red-500">{error}</p>}
-
-      <div className="rounded-xl border border-border overflow-x-auto">
-        <table className="w-full text-sm text-left">
-          <thead className="bg-muted/30 text-xs text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2">Date</th>
-              <th className="px-3 py-2">Amount</th>
-              <th className="px-3 py-2">Reason</th>
-              <th className="px-3 py-2">PDF</th>
-            </tr>
-          </thead>
-          <tbody>
-            {notes.map((n) => (
-              <tr key={n.id} className="border-t border-border">
-                <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
-                  {new Date(n.created_at).toLocaleDateString()}
-                </td>
-                <td className="px-3 py-2">₹{Number(n.amount).toLocaleString('en-IN')}</td>
-                <td className="px-3 py-2 text-xs text-muted-foreground max-w-[14rem] truncate">
-                  {n.reason || '—'}
-                </td>
-                <td className="px-3 py-2">
-                  <a href={`/api/portal/credit-notes/${n.id}`} className="text-signal underline text-xs">
-                    Download
-                  </a>
-                </td>
-              </tr>
-            ))}
-            {!loading && !error && notes.length === 0 && (
+      <p className="text-xs">
+        <Link href="/portal/invoice" className="text-signal underline">Invoices</Link>
+        {' · '}
+        <Link href="/portal/retainers" className="text-signal underline">Retainer hours</Link>
+      </p>
+      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter reason, invoice, or refund" />
+      {loading ? <p className="text-sm text-text-muted-v4">Loading credit notes…</p> : null}
+      {error ? (
+        <ConsoleEmpty title="Credit notes could not be loaded" hint={error} action={<ConsoleBtn onClick={() => void load()}>Retry</ConsoleBtn>} />
+      ) : null}
+      {!loading && !error && filtered.length === 0 ? (
+        <ConsoleEmpty title="No credit notes on this account" hint="Empty stays empty until a refund writes a credit note." />
+      ) : null}
+      {!loading && !error && filtered.length > 0 ? (
+        <div className="console-table-wrap">
+          <table>
+            <thead>
               <tr>
-                <td colSpan={4} className="px-3 py-6 text-muted-foreground text-sm">
-                  No credit notes on this account.
-                </td>
+                <th>Date</th>
+                <th>Amount</th>
+                <th>Reason</th>
+                <th>Invoice</th>
+                <th>PDF</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {filtered.map((note) => (
+                <tr key={note.id}>
+                  <td className="whitespace-nowrap">{new Date(note.created_at).toLocaleDateString('en-IN')}</td>
+                  <td>{Number.isFinite(Number(note.amount)) ? formatInr(Number(note.amount)) : 'Amount not stored'}</td>
+                  <td>{note.reason || '—'}</td>
+                  <td>
+                    {note.invoice_id ? (
+                      <Link href={`/portal/invoice/${note.invoice_id}`} className="row-link">
+                        {note.invoice_id.slice(0, 8)}
+                      </Link>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td>
+                    <a href={`/api/portal/credit-notes/${note.id}`} className="text-signal underline text-xs">
+                      Download
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
     </div>
   );
 }

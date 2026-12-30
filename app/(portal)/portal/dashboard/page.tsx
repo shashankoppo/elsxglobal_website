@@ -18,6 +18,10 @@ import { motion } from 'framer-motion';
 import { fadeUp, stagger, useScrollReveal } from '@/lib/animations';
 import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServiceSelect';
 import { ConsoleDisclosure } from '@/components/console/ConsoleKit';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'overview';
 
 function statusLabel(status: string | undefined) {
   if (!status) return 'Not started';
@@ -236,6 +240,19 @@ export default function PortalDashboardPage() {
       {loadError ? (
         <p className="text-sm text-error">{loadError} Live account rows are hidden until this load succeeds.</p>
       ) : null}
+
+      <ProviderStatusBanner
+        connected={!loadError}
+        provider="Account records"
+        detail="Overview reads purchases, invoices, tickets, usage meters, and recent desk events."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Active services" value={loadError ? null : activeServices} />
+        <HonestMeter label="Invoices" value={loadError ? null : invoices.length} />
+        <HonestMeter label="Open tickets" value={loadError ? null : openTickets} />
+        <HonestMeter label="Usage rows" value={loadError ? null : usageRows.length} />
+      </div>
 
       <motion.div variants={fadeUp} className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {[

@@ -5,11 +5,18 @@ import Link from 'next/link';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
 import { DeskBarChart } from '@/components/portal/DeskBarChart';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { catalogServiceById } from '@/lib/portal/service-catalog';
 import { leavesForService } from '@/lib/portal/catalog-leaves';
 import { apiErrorMessage } from '@/lib/portal/desk-contract';
 import { bucketCountsByDay, bucketSumsByDay } from '@/lib/portal/desk-series';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { LogsConsole } from '@/components/portal/desks/logsConsole';
+import { TracesConsole } from '@/components/portal/desks/tracesConsole';
+import { DashboardsConsole } from '@/components/portal/desks/dashboardsConsole';
+
+const DESK_WORKFLOW_ID = 'obs-overview';
 
 type NotificationRow = {
   id: string;
@@ -50,6 +57,7 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
   const [usageCount, setUsageCount] = useState(0);
   const [logResources, setLogResources] = useState<CatalogResource[]>([]);
   const [traceResources, setTraceResources] = useState<CatalogResource[]>([]);
+  const [dashboardResources, setDashboardResources] = useState<CatalogResource[]>([]);
   const [logEvents, setLogEvents] = useState<CatalogEvent[]>([]);
   const [traceEvents, setTraceEvents] = useState<CatalogEvent[]>([]);
   const [recentLogs, setRecentLogs] = useState<RecentEvent[]>([]);
@@ -65,12 +73,13 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
     if (!opts?.silent) setLoading(true);
     const usageParams = new URLSearchParams({ days: days || '30' });
     if (query.trim()) usageParams.set('q', query.trim());
-    const [noticeRes, siteRes, usageRes, logRes, traceRes, logEventRes, traceEventRes] = await Promise.all([
+    const [noticeRes, siteRes, usageRes, logRes, traceRes, dashRes, logEventRes, traceEventRes] = await Promise.all([
       fetch('/api/portal/notifications', { cache: 'no-store' }),
       fetch('/api/v1/analytics/sites', { cache: 'no-store' }),
       fetch(`/api/portal/usage/explorer?${usageParams.toString()}`, { cache: 'no-store' }),
       fetch('/api/portal/catalog?kind=logs', { cache: 'no-store' }),
       fetch('/api/portal/catalog?kind=traces', { cache: 'no-store' }),
+      fetch('/api/portal/catalog?kind=dashboards', { cache: 'no-store' }),
       fetch('/api/sync/recent?kind=logs&limit=50', { cache: 'no-store' }),
       fetch('/api/sync/recent?kind=traces&limit=50', { cache: 'no-store' }),
     ]);
@@ -79,6 +88,7 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
     const usageJson = await usageRes.json().catch(() => null);
     const logJson = await logRes.json().catch(() => null);
     const traceJson = await traceRes.json().catch(() => null);
+    const dashJson = await dashRes.json().catch(() => null);
     const logEventJson = await logEventRes.json().catch(() => null);
     const traceEventJson = await traceEventRes.json().catch(() => null);
 
@@ -115,6 +125,12 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
       failures.push(apiErrorMessage(traceJson, 'Trace datasets could not be loaded.'));
     } else {
       setTraceResources((traceJson?.data?.resources || []) as CatalogResource[]);
+    }
+    if (!dashRes.ok) {
+      setDashboardResources([]);
+      failures.push(apiErrorMessage(dashJson, 'Dashboard records could not be loaded.'));
+    } else {
+      setDashboardResources((dashJson?.data?.resources || []) as CatalogResource[]);
     }
     setLogEvents(logEventRes.ok ? ((logEventJson?.data?.events || []) as CatalogEvent[]) : []);
     setTraceEvents(traceEventRes.ok ? ((traceEventJson?.data?.events || []) as CatalogEvent[]) : []);
@@ -163,6 +179,10 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
     await load({ silent: true });
   }
 
+  if (leaf === 'logs') return <LogsConsole leaf="overview" />;
+  if (leaf === 'traces') return <TracesConsole leaf="overview" />;
+  if (leaf === 'dashboards') return <DashboardsConsole leaf="overview" />;
+
   if (!known) {
     return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on the observability overview." />;
   }
@@ -182,20 +202,36 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
           </ConsoleBtn>
         }
       />
+      <ProviderStatusBanner
+        connected={false}
+        provider="Observability collector"
+        detail="This overview reads stored notifications, usage meters, catalog rows, and analytics sites. It is not a live PoP fleet."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Unread alerts" value={loading ? null : unread} />
+        <HonestMeter label="Log datasets" value={loading ? null : logResources.length} />
+        <HonestMeter label="Trace datasets" value={loading ? null : traceResources.length} />
+        <HonestMeter label="Dashboards" value={loading ? null : dashboardResources.length} />
+        <HonestMeter label="Usage rows" value={loading ? null : usageCount} />
+        <HonestMeter label="Live tail" value={null} unavailable="Unavailable" />
+      </div>
       <ConsoleStatStrip
         items={[
-          { label: 'Unread alerts', value: unread, tone: unread ? 'warn' : 'good' },
-          { label: 'Log datasets', value: logResources.length },
-          { label: 'Trace datasets', value: traceResources.length },
-          { label: 'Usage rows', value: usageCount },
+          { label: 'Unread alerts', value: loading ? 'Unavailable' : unread, tone: unread ? 'warn' : 'good' },
+          { label: 'Log datasets', value: loading ? 'Unavailable' : logResources.length },
+          { label: 'Trace datasets', value: loading ? 'Unavailable' : traceResources.length },
+          { label: 'Usage rows', value: loading ? 'Unavailable' : usageCount },
           { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
         ]}
       />
       <p className="text-xs text-text-muted-v4">
         Charts use stored usage, alerts, and catalog events only.{' '}
-        <Link href="/portal/desk/logs" className="text-signal">Logs</Link>
+        <Link href="/portal/hub/observability/logs" className="text-signal">Logs</Link>
         {' · '}
-        <Link href="/portal/desk/traces" className="text-signal">Traces</Link>
+        <Link href="/portal/hub/observability/traces" className="text-signal">Traces</Link>
+        {' · '}
+        <Link href="/portal/hub/observability/dashboards" className="text-signal">Dashboards</Link>
         {' · '}
         <Link href="/portal/analytics" className="text-signal">Analytics</Link>
         {' · '}
@@ -323,7 +359,7 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
                   {logResources.map((row) => (
                     <tr key={`log-res-${row.id}`}>
                       <td>
-                        <Link href="/portal/desk/logs" className="row-link">{row.name || row.id}</Link>
+                        <Link href="/portal/hub/observability/logs" className="row-link">{row.name || row.id}</Link>
                       </td>
                       <td>{row.status || 'recorded'}</td>
                       <td>{row.updated_at || '—'}</td>
@@ -358,7 +394,7 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
                   {traceResources.map((row) => (
                     <tr key={`trace-res-${row.id}`}>
                       <td>
-                        <Link href="/portal/desk/traces" className="row-link">{row.name || row.id}</Link>
+                        <Link href="/portal/hub/observability/traces" className="row-link">{row.name || row.id}</Link>
                       </td>
                       <td>{row.status || 'recorded'}</td>
                       <td>{row.updated_at || '—'}</td>
@@ -376,6 +412,17 @@ export function ObservabilityDesk({ leaf = 'overview' }: { leaf?: string }) {
             </div>
           )}
 
+          <h2 className="text-sm font-semibold">Dashboards</h2>
+          {dashboardResources.length === 0 ? (
+            <ConsoleEmpty title="No dashboard rows" hint="Empty stays empty until the dashboards desk stores a view." />
+          ) : (
+            dashboardResources.map((row) => (
+              <div key={row.id} className="rounded border border-hairline p-3 text-sm">
+                <Link href="/portal/hub/observability/dashboards" className="text-signal">{row.name || row.id}</Link>
+                <span className="block text-xs text-text-muted-v4">{row.status || 'recorded'}</span>
+              </div>
+            ))
+          )}
           <h2 className="text-sm font-semibold">Analytics sites</h2>
           {sites.length === 0 ? (
             <ConsoleEmpty title="No analytics sites" hint="Empty stays empty until an entitled account creates a site." />

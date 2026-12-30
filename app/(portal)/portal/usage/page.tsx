@@ -13,6 +13,10 @@ import { USAGE_PERIOD_DAYS, USAGE_PRODUCT_CATALOG } from '@/lib/usage/explorer';
 import { DeskBarChart } from '@/components/portal/DeskBarChart';
 import { bucketSumsByDay } from '@/lib/portal/desk-series';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'usage';
 
 type ProductRow = {
   product_type: string;
@@ -216,6 +220,35 @@ export default function PortalUsageExplorerPage() {
           Apply search
         </ConsoleBtn>
       </ConsoleToolbar>
+
+      <ProviderStatusBanner
+        connected={Boolean(data) && !error}
+        provider="Usage meters"
+        detail="This desk reads stored usage_records only. Empty windows stay empty."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter
+          label="Metered total (ex-tax)"
+          value={data && !loading && data.record_count > 0 ? formatPaise(data.total_paise) : null}
+          unavailable={data && !loading && data.record_count === 0 ? 'No meter rows' : 'Unavailable'}
+        />
+        <HonestMeter
+          label="Uninvoiced"
+          value={data && !loading && data.record_count > 0 ? formatPaise(data.uninvoiced_paise) : null}
+          unavailable={data && !loading && data.record_count === 0 ? 'No meter rows' : 'Unavailable'}
+        />
+        <HonestMeter
+          label={data?.tax.tax_line_label || 'Tax'}
+          value={
+            data && !loading && data.record_count > 0 && data.tax.tax_known && data.tax.tax_paise != null
+              ? formatPaise(data.tax.tax_paise)
+              : null
+          }
+          unavailable={data && !loading ? (data.record_count === 0 ? 'No meter rows' : 'Tax not yet stored') : 'Unavailable'}
+        />
+        <HonestMeter label="Meter rows" value={data && !loading ? data.record_count : null} />
+      </div>
 
       {error ? (
         <p className="text-sm text-red-400 rounded-lg border border-red-500/30 bg-red-500/10 p-3">{error}</p>

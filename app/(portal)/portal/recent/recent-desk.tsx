@@ -11,6 +11,10 @@ import { apiErrorMessage } from '@/lib/portal/desk-contract';
 import { bucketCountsByDay } from '@/lib/portal/desk-series';
 import { recentEventActor, recentEventHref } from '@/lib/portal/recent-links';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'recent';
 
 type EventRow = {
   id: string;
@@ -110,6 +114,17 @@ export function RecentDesk({ leaf = 'overview' }: { leaf?: string }) {
           </ConsoleBtn>
         }
       />
+      <ProviderStatusBanner
+        connected={!error}
+        provider="Recent events"
+        detail="Recent is an event read. Empty stays empty until a desk writes."
+      />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <HonestMeter label="Events" value={loading || error ? null : events.length} />
+        <HonestMeter label="Shown" value={loading || error ? null : filtered.length} />
+        <HonestMeter label="Live sync" value={live ? 'connected' : 'reconnecting'} />
+      </div>
       <ConsoleStatStrip
         items={[
           { label: 'Events', value: events.length },

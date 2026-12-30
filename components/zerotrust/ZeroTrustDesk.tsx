@@ -14,6 +14,10 @@ import { EVENT_KINDS } from '@/lib/zerotrust/config';
 import { list, OS_NAMES, type GatewayRule, type Group, type Policy, type Verdict, type ZtList } from '@/lib/zerotrust/policy';
 import type { ZtApp, ZtDesk, ZtIdp, ZtSettings } from '@/lib/zerotrust/store';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'zt-overview';
 
 const ZT_HONESTY =
   'Zero Trust uses the account Access desk. Isolate fleets are not attached. This desk does not operate Tor.';
@@ -71,7 +75,7 @@ function policySummary(p: Policy, desk: ZtDesk): string {
   return bits.join(' · ') || 'No conditions';
 }
 
-export function ZeroTrustDesk({ initialTab = 'overview' }: { initialTab?: Tab }) {
+export function ZeroTrustDesk({ initialTab = 'overview', deskId = DESK_WORKFLOW_ID }: { initialTab?: Tab; deskId?: string }) {
   const [desk, setDesk] = useState<ZtDesk | null>(null);
   const [owner, setOwner] = useState('');
   const [canEdit, setCanEdit] = useState(false);
@@ -92,6 +96,9 @@ export function ZeroTrustDesk({ initialTab = 'overview' }: { initialTab?: Tab })
   const [found, setFound] = useState<ZtDesk['events'] | null>(null);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [settings, setSettings] = useState<ZtSettings | null>(null);
+  const [storeConnected, setStoreConnected] = useState(true);
+  const [tunnelCount, setTunnelCount] = useState<number | null>(null);
+  const [onlineTunnels, setOnlineTunnels] = useState<number | null>(null);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) {
@@ -101,8 +108,12 @@ export function ZeroTrustDesk({ initialTab = 'overview' }: { initialTab?: Tab })
     try {
       const res = await fetch('/api/portal/zero-trust');
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(deskError(json, 'Zero Trust could not be loaded.'));
+      if (!res.ok) {
+        setStoreConnected(false);
+        throw new Error(deskError(json, 'Zero Trust could not be loaded.'));
+      }
       const d = json.data;
+      setStoreConnected(true);
       if (!d.entitled) {
         setCheckout(d.checkout);
         return;
@@ -111,6 +122,16 @@ export function ZeroTrustDesk({ initialTab = 'overview' }: { initialTab?: Tab })
       setSettings(d.desk.settings);
       setOwner(d.owner);
       setCanEdit(d.canEdit);
+      const tunnelsRes = await fetch('/api/cloud/tunnel', { cache: 'no-store' });
+      const tunnelsJson = await tunnelsRes.json().catch(() => null);
+      if (tunnelsRes.ok) {
+        const list = Array.isArray(tunnelsJson?.data?.tunnels) ? tunnelsJson.data.tunnels : [];
+        setTunnelCount(list.length);
+        setOnlineTunnels(list.filter((row: { status?: string }) => row.status === 'online').length);
+      } else {
+        setTunnelCount(null);
+        setOnlineTunnels(null);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Zero Trust could not be loaded.');
     } finally {
@@ -216,6 +237,8 @@ export function ZeroTrustDesk({ initialTab = 'overview' }: { initialTab?: Tab })
       actions={
         <>
           <Link className="console-btn" href="/portal/cloud/tunnels">Tunnels</Link>
+          <Link className="console-btn" href="/portal/desk/gateway">Gateway</Link>
+          <Link className="console-btn" href="/portal/connectors">Connectors</Link>
           <ConsoleBtn onClick={() => void load()} disabled={loading}><RefreshCw className="h-3.5 w-3.5" /> Refresh</ConsoleBtn>
         </>
       }
@@ -265,6 +288,27 @@ export function ZeroTrustDesk({ initialTab = 'overview' }: { initialTab?: Tab })
   return (
     <div className="space-y-5">
       {header}
+      <ProviderStatusBanner
+        connected={storeConnected}
+        provider="Zero Trust Access store"
+        detail={storeConnected ? 'Apps, policies, and sessions load from the Access API on this account.' : 'The Access store did not respond. Usage stays blocked until the store returns.'}
+      />
+      <DeskWorkflow deskId={deskId} leaf={initialTab} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label="Applications" value={desk.apps.length} />
+        <HonestMeter label="Policies" value={desk.policies.length} />
+        <HonestMeter label="Allowed (14d)" value={desk.daily.length ? allowed : null} />
+        <HonestMeter label="Denied (14d)" value={desk.daily.length ? denied : null} />
+        <HonestMeter label="Tunnels" value={tunnelCount} />
+        <HonestMeter label="Tunnels online" value={onlineTunnels} />
+        <HonestMeter label="Gateway requests" value={desk.apps.some((app) => app.gatewaySeenAt) ? desk.apps.reduce((sum, app) => sum + (Number(app.gatewayInfo.requests) || 0), 0) : null} />
+      </div>
+      <div className="flex flex-wrap gap-2 text-xs">
+        <Link className="underline" href="/portal/desk/dex">Digital experience</Link>
+        <Link className="underline" href="/portal/desk/casb">CASB</Link>
+        <Link className="underline" href="/portal/desk/dlp">DLP</Link>
+        <Link className="underline" href="/portal/desk/browser-isolation">Browser isolation</Link>
+      </div>
       <ConsoleStatStrip
         items={[
           { label: 'Applications', value: desk.apps.length },

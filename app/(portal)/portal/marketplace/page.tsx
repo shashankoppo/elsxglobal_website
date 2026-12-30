@@ -9,6 +9,10 @@ import {
   maturityBadge,
 } from '@/lib/marketplace/honesty';
 import { useDeskSync } from '@/hooks/use-desk-sync';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+
+const DESK_WORKFLOW_ID = 'integration-apps';
 
 type Listing = {
   slug: string;
@@ -141,6 +145,18 @@ export default function PortalMarketplacePage() {
       <div>
         <h1 className="text-xl font-semibold">{MARKETPLACE_STOREFRONT.title}</h1>
         <p className="text-sm text-muted-foreground mt-1">{MARKETPLACE_STOREFRONT.subtitle}</p>
+        <div className="mt-3 space-y-2">
+          <ProviderStatusBanner
+            connected={listings.length > 0 || installs.length > 0}
+            provider="Marketplace"
+            detail="Enable writes an account entitlement. Listings stay empty when none are published."
+          />
+      <DeskWorkflow deskId={DESK_WORKFLOW_ID} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <HonestMeter label="Listings" value={listings.length} />
+            <HonestMeter label="Enabled" value={installs.length} />
+          </div>
+        </div>
         <p className="text-xs mt-2">
           <Link href="/vaulthost/kb/marketplace-enable-modules" className="text-signal underline">
             How enabling works

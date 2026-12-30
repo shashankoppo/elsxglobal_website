@@ -27,7 +27,7 @@ export function EntitlementGate({
     <div className="rounded-xl border border-hairline bg-ink-surface p-6 space-y-3">
       <p className="text-sm font-medium text-text-primary-v4">This desk is not on your account</p>
       <p className="text-sm text-text-secondary-v4">
-        VaultHost opens a control desk only after the matching plan is paid. Other products on the account do not unlock it.
+        This control desk opens after the matching plan is paid and recorded on the account. Other products do not unlock it.
       </p>
       <div className="flex flex-wrap gap-2">
         <Link href={checkoutForApp(appId)} className="console-btn" data-variant="primary">

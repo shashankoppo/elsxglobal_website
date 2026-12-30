@@ -1,7 +1,7 @@
 import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { ok, err } from '@/lib/core/api-response'
 import { listAppStates } from '@/lib/apps'
-import { intersectEnabledApps } from '@/lib/portal/entitlements'
+import { openPaidDesks } from '@/lib/portal/entitlements'
 import { loadCustomerEntitlements } from '@/lib/portal/loadEntitlements'
 import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess'
 import {
@@ -85,7 +85,7 @@ export async function GET() {
       return err('CONSOLE_LOAD_FAILED', 'Console inventory could not be loaded.', { status: 500 })
     }
 
-    const allowed = intersectEnabledApps(
+    const allowed = openPaidDesks(
       apps.filter((app) => app.enabled).map((app) => app.id),
       entitled,
     )

@@ -6,7 +6,7 @@
  */
 
 import { APP_REGISTRY } from '@/lib/apps/registry'
-import { getPlan, type PlanCategory } from '@/lib/platform/plan-registry'
+import { getPlan, PLAN_REGISTRY, type PlanCategory } from '@/lib/platform/plan-registry'
 
 export const ACCOUNT_APP_IDS = [
   'commerce',
@@ -76,9 +76,91 @@ export const CLOUD_DESK_APP_IDS: Record<string, string> = {
 
 export type EntitlementInput = {
   planIds?: Array<string | null | undefined>
+  categories?: Iterable<PlanCategory>
   orgMember?: boolean
   reseller?: boolean
   partner?: boolean
+}
+
+export type OwnedPlanRecord = {
+  plan_id?: string | null
+  planId?: string | null
+  plan_name?: string | null
+  planName?: string | null
+  plan_tier?: string | null
+  tier?: string | null
+  notes?: unknown
+  specs_json?: unknown
+}
+
+const KIND_CATEGORY: Record<string, PlanCategory> = {
+  tunnel: 'tunnels',
+  workers: 'edge_compute',
+  storage: 'object_storage',
+  database: 'managed_db',
+  dns: 'dns',
+  kv: 'kv_store',
+  pages: 'pages',
+  queues: 'queues',
+  containers: 'containers',
+  cdn: 'cdn',
+  waf: 'waf',
+  onion: 'privacy',
+  ai: 'ai_services',
+  analytics: 'analytics',
+  email: 'email_hosting',
+  domain: 'domains',
+  wordpress: 'wordpress',
+  hosting: 'shared_hosting',
+  compute: 'vps',
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value) return null
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value) as unknown
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null
+    } catch {
+      return null
+    }
+  }
+  return typeof value === 'object' ? (value as Record<string, unknown>) : null
+}
+
+function planFromName(name: string) {
+  const needle = name.trim().toLowerCase()
+  if (!needle) return undefined
+  return PLAN_REGISTRY.find((plan) => plan.name.toLowerCase() === needle)
+}
+
+export function resolveOwnedPlanId(row: OwnedPlanRecord): string | null {
+  const direct = getPlan(String(row.plan_id || row.planId || ''))
+  if (direct) return direct.id
+  for (const blob of [row.notes, row.specs_json]) {
+    const record = asRecord(blob)
+    const nested = getPlan(String(record?.registry_plan_id || record?.plan_id || record?.planId || ''))
+    if (nested) return nested.id
+  }
+  const named = planFromName(String(row.plan_name || row.planName || ''))
+  return named?.id || null
+}
+
+export function planIdsFromOwnedRows(rows: OwnedPlanRecord[]): string[] {
+  return rows.map(resolveOwnedPlanId).filter((id): id is string => Boolean(id))
+}
+
+export function categoriesFromOwnedRows(rows: OwnedPlanRecord[]): Set<PlanCategory> {
+  const categories = categoriesFromPlanIds(planIdsFromOwnedRows(rows))
+  for (const row of rows) {
+    const specs = asRecord(row.specs_json)
+    const kind = String(specs?.product_kind || '').toLowerCase()
+    if (KIND_CATEGORY[kind]) categories.add(KIND_CATEGORY[kind])
+    const planName = String(row.plan_name || row.planName || '').toLowerCase()
+    if (/\btunnel\b/.test(planName)) categories.add('tunnels')
+    if (/\bworker/.test(planName)) categories.add('edge_compute')
+  }
+  return categories
 }
 
 export function categoriesFromPlanIds(planIds: Array<string | null | undefined>): Set<PlanCategory> {
@@ -93,6 +175,7 @@ export function categoriesFromPlanIds(planIds: Array<string | null | undefined>)
 export function entitledAppIds(input: EntitlementInput): Set<string> {
   const ids = new Set<string>(ACCOUNT_APP_IDS)
   const categories = categoriesFromPlanIds(input.planIds || [])
+  for (const category of input.categories || []) categories.add(category)
   for (const category of categories) {
     for (const appId of CATEGORY_APP_IDS[category] || []) ids.add(appId)
     if (CLOUD_CATEGORIES.has(category)) ids.add('cloud')
@@ -107,6 +190,17 @@ export function intersectEnabledApps(platformEnabled: Iterable<string>, entitled
   const allowed = new Set<string>()
   for (const id of platformEnabled) {
     if (entitled.has(id)) allowed.add(id)
+  }
+  return allowed
+}
+
+/** Paid product desks stay open even if a platform toggle hid the unpaid catalog. */
+export function openPaidDesks(platformEnabled: Iterable<string>, entitled: Set<string>): Set<string> {
+  const platform = new Set(platformEnabled)
+  const allowed = new Set<string>()
+  const account = new Set<string>(ACCOUNT_APP_IDS)
+  for (const id of entitled) {
+    if (platform.has(id) || !account.has(id)) allowed.add(id)
   }
   return allowed
 }

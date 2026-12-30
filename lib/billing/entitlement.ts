@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import { createServiceClient } from '@/lib/supabase/server';
-import { getPlan, type PlanCategory } from '@/lib/platform/plan-registry';
+import type { PlanCategory } from '@/lib/platform/plan-registry';
+import { categoriesFromOwnedRows, type OwnedPlanRecord } from '@/lib/portal/entitlements';
 import type { ActionIntent } from '@/lib/action-gateway/types';
 
 export function categoryFromGatewayIntent(intent: Pick<ActionIntent, 'targetService' | 'resourceUri'>): PlanCategory | undefined {
@@ -80,7 +81,7 @@ export async function blockUnpaidCloudCreate(
     }
     const { data: orders } = await admin
       .from('hosting_orders')
-      .select('id, plan_id')
+      .select('id, plan_id, plan_name, plan_tier, notes')
       .in('user_id', ownerIds)
       .in('status', ENTITLED_ORDER)
       .limit(50);
@@ -95,19 +96,17 @@ export async function blockUnpaidCloudCreate(
           { status: 402 }
         );
       }
-      const hasCategory = orders.some((o) => getPlan(String(o.plan_id || ''))?.category === opts.category);
+      const hasCategory = categoriesFromOwnedRows(orders as OwnedPlanRecord[]).has(opts.category);
       if (hasCategory) return null;
     }
 
     if (opts?.category) {
       const { data: services } = await admin
         .from('hosting_services')
-        .select('id, plan_id')
+        .select('id, plan_id, plan_name, tier, specs_json')
         .in('user_id', ownerIds)
         .limit(50);
-      const hasService = (services || []).some(
-        (s) => getPlan(String(s.plan_id || ''))?.category === opts.category
-      );
+      const hasService = categoriesFromOwnedRows((services || []) as OwnedPlanRecord[]).has(opts.category);
       if (hasService) return null;
     }
 

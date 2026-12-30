@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server'
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege'
 import { partnerOpsDeskOpen } from '@/lib/partners/ops'
-import { checkoutForApp, entitledAppIds } from '@/lib/portal/entitlements'
+import {
+  categoriesFromOwnedRows,
+  checkoutForApp,
+  entitledAppIds,
+  planIdsFromOwnedRows,
+  type OwnedPlanRecord,
+} from '@/lib/portal/entitlements'
 
 type QueryClient = {
   from: (table: string) => any /* PostgREST builder — TODO: generate types */
@@ -37,21 +43,29 @@ export async function loadCustomerEntitlements(supabase: QueryClient, userId: st
     }
   }
 
-  const [services, orders, memberships, reseller, applications] = await Promise.all([
-    supabase.from('hosting_services').select('plan_id').in('user_id', ownerIds).limit(100),
-    supabase.from('hosting_orders').select('plan_id, status').in('user_id', ownerIds).limit(100),
+  const [servicesPrimary, ordersPrimary, memberships, reseller, applications] = await Promise.all([
+    supabase.from('hosting_services').select('plan_id, plan_name, tier, specs_json, status').in('user_id', ownerIds).limit(100),
+    supabase.from('hosting_orders').select('plan_id, plan_name, plan_tier, notes, status').in('user_id', ownerIds).limit(100),
     supabase.from('organization_members').select('org_id').eq('user_id', userId).eq('status', 'active').limit(20),
     supabase.from('resellers').select('id, status').eq('user_id', userId).limit(1),
     supabase.from('partner_applications').select('program, status').eq('user_id', userId).limit(20),
   ])
+  const services = servicesPrimary.error
+    ? await supabase.from('hosting_services').select('plan_id, plan_name, tier, status').in('user_id', ownerIds).limit(100)
+    : servicesPrimary
+  const orders = ordersPrimary.error
+    ? await supabase.from('hosting_orders').select('plan_id, plan_name, plan_tier, status').in('user_id', ownerIds).limit(100)
+    : ordersPrimary
 
-  const entitledOrders = rows<{ plan_id?: string; status?: string }>(orders.data).filter((row) =>
+  const entitledOrders = rows<OwnedPlanRecord & { status?: string }>(orders.data).filter((row) =>
     ENTITLED_ORDER.includes(String(row.status || '')),
   )
-  const planIds = [
-    ...rows<{ plan_id?: string }>(services.data).map((row) => row.plan_id),
-    ...entitledOrders.map((row) => row.plan_id),
+  const ownedRows = [
+    ...rows<OwnedPlanRecord>(services.data),
+    ...entitledOrders,
   ]
+  const planIds = planIdsFromOwnedRows(ownedRows)
+  const categories = categoriesFromOwnedRows(ownedRows)
   const resellerRows = rows<{ id?: string; status?: string }>(reseller.data)
   const resellerStatus = resellerRows[0]?.status || null
   const partner = rows<{ program?: string; status?: string }>(applications.data).some((row) =>
@@ -64,6 +78,7 @@ export async function loadCustomerEntitlements(supabase: QueryClient, userId: st
 
   return entitledAppIds({
     planIds,
+    categories,
     orgMember: rows(memberships.data).length > 0,
     reseller: resellerRows.length > 0 || String(resellerStatus || '') === 'active',
     partner,

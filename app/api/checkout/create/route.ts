@@ -611,6 +611,7 @@ export async function POST(req: Request) {
         referral_code: String(requestedReferralCode || '').trim() || null,
         sold_by_reseller_id: attributedResellerId,
         reseller_slug: resellerSlug || null,
+        registry_plan_id: planId,
       }),
       status: 'pending_payment',
       issued_at: new Date().toISOString(),

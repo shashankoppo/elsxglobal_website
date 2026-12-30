@@ -112,15 +112,17 @@ export default function TunnelsManagementPage() {
 
   const selected = tunnels.find((tunnel) => tunnel.id === selectedId) || null;
 
-  const loadDesk = useCallback(async (keepId?: string | null) => {
-    setLoading(true);
-    setError('');
+  const loadDesk = useCallback(async (keepId?: string | null, silent = false) => {
+    if (!silent) setLoading(true);
+    if (!silent) setError('');
     try {
       const res = await fetch('/api/cloud/tunnel');
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setTunnels([]);
-        setSelectedId(null);
+        if (!silent) {
+          setTunnels([]);
+          setSelectedId(null);
+        }
         setError(apiError(json, 'Tunnels could not be loaded.'));
         return;
       }
@@ -142,11 +144,13 @@ export default function TunnelsManagementPage() {
         return list[0]?.id || null;
       });
     } catch {
-      setTunnels([]);
-      setSelectedId(null);
+      if (!silent) {
+        setTunnels([]);
+        setSelectedId(null);
+      }
       setError('Tunnels could not be loaded.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -182,6 +186,18 @@ export default function TunnelsManagementPage() {
   useEffect(() => {
     void loadDesk();
   }, [loadDesk]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void loadDesk(selectedId, true);
+    }, 8000);
+    const onFocus = () => { void loadDesk(selectedId, true); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [loadDesk, selectedId]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -422,7 +438,7 @@ export default function TunnelsManagementPage() {
           ) : filtered.length === 0 ? (
             <ConsoleEmpty
               title={tunnels.length === 0 ? 'No tunnels yet' : 'No tunnels match this filter'}
-              hint="Create a tunnel after a tunnels plan is on the account. The connector still has to be started on your machine."
+              hint="Create a named tunnel, copy the connector command, and run it beside the local service. The public URL comes online when the connector checks in."
               action={
                 <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
                   Create tunnel
@@ -462,8 +478,18 @@ export default function TunnelsManagementPage() {
                 <div>
                   <h2 className="text-sm font-semibold text-text-primary-v4">{selected.name}</h2>
                   <p className={`text-[11px] mt-1 ${statusTone(selected.status)}`}>{selected.statusLabel}</p>
+                  {selected.publicUrl ? (
+                    <p className="text-[11px] font-mono text-text-secondary-v4 mt-1 break-all">{selected.publicUrl}</p>
+                  ) : selected.hostname ? (
+                    <p className="text-[11px] font-mono text-text-secondary-v4 mt-1 break-all">{selected.hostname}</p>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {selected.publicUrl ? (
+                    <ConsoleBtn onClick={() => void copyText('public-url', selected.publicUrl)}>
+                      <Copy className="h-3.5 w-3.5" /> {copied === 'public-url' ? 'Copied' : 'Copy public URL'}
+                    </ConsoleBtn>
+                  ) : null}
                   <ConsoleBtn onClick={() => void rotateToken()} disabled={busy}>
                     Rotate token
                   </ConsoleBtn>
@@ -472,6 +498,12 @@ export default function TunnelsManagementPage() {
                   </ConsoleBtn>
                 </div>
               </div>
+
+              {selected.status !== 'online' ? (
+                <p className="text-[11px] text-amber-200 leading-relaxed">
+                  Start the connector on the machine that hosts {selected.target || 'the local service'}. This tunnel comes online when that connector checks in. No inbound port is required.
+                </p>
+              ) : null}
 
               <TunnelDetail
                 id={selected.id}

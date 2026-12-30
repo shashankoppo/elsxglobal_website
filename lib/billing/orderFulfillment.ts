@@ -615,6 +615,7 @@ export async function fulfillOrder(
         specs_json: {
           ...specsJson,
           product_kind: purchasedDesk.kind,
+          registry_plan_id: String(config.registry_plan_id || order.plan_id || ''),
           ...(config.one_click_app ? { one_click_app: String(config.one_click_app) } : {}),
         },
         ssh_port: purchasedDesk.usesServerConsole ? 22 : null,

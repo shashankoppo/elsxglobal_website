@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
 import { getEnabledPortalNav, listAppStates } from '@/lib/apps';
-import { intersectEnabledApps } from '@/lib/portal/entitlements';
+import { openPaidDesks } from '@/lib/portal/entitlements';
 import { loadCustomerEntitlements } from '@/lib/portal/loadEntitlements';
 
 export async function GET(request: Request) {
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
       loadCustomerEntitlements(supabase, auth.user.id),
     ]);
     const platformEnabled = apps.filter((app) => app.enabled).map((app) => app.id);
-    const allowed = intersectEnabledApps(platformEnabled, entitled);
+    const allowed = openPaidDesks(platformEnabled, entitled);
     return NextResponse.json({
       data: {
         nav: nav.filter((item) => allowed.has(item.appId)),

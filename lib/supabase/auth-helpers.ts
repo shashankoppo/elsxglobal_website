@@ -99,13 +99,23 @@ export async function requireAuth(): Promise<AuthContext | AuthFail> {
   // Read tenant_id and role exclusively from app_metadata (server-set, immutable by user)
   const tenantId = (user.app_metadata?.tenant_id as string | undefined) ?? user.id;
   const role = user.app_metadata?.role as string | undefined;
-  const masterAdminEmail = (process.env.MASTER_ADMIN_EMAIL || ['admin', 'elsxglobal.com'].join('@')).toLowerCase();
-  const isAdmin =
-    role === 'superadmin' ||
-    role === 'admin' ||
-    role === 'master_admin' ||
-    user.app_metadata?.claims_admin === true ||
-    user.email?.toLowerCase() === masterAdminEmail;
+  const { isMasterAdminFromAppMetadata } = await import('@/lib/billing/adminPrivilege');
+  const isAdmin = isMasterAdminFromAppMetadata(user);
+
+  try {
+    const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal.data?.nextLevel === 'aal2' && aal.data?.currentLevel !== 'aal2') {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: 'Multi-factor authentication required', hint: 'Complete the second factor, then retry' },
+          { status: 401 }
+        ),
+      };
+    }
+  } catch {
+    /* AAL probe failure does not invent a session; getUser() remains the gate */
+  }
 
   return {
     ok: true,

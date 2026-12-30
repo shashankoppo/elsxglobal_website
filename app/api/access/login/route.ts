@@ -107,13 +107,13 @@ export async function POST(request: Request) {
       if (!perEmail.ok || !perOwner.ok) return err('RATE_LIMITED', 'Too many codes requested. Try again later.', { status: 429 });
       if (!orgBlock(ctx, ip, email) && emailMaySignIn(ctx.policies, email, ctx.groups, ctx.lists)) {
         const code = await createOtp(ctx.app, email);
-        const { deliverMail } = await import('@/lib/mail/transport');
-        const sent = await deliverMail({
+        const { deliverImmediateMail } = await import('@/lib/mail/immediate');
+        const sent = await deliverImmediateMail({
           to: email,
           subject: `${code} is your sign-in code for ${ctx.app.name}`,
           text: `Your sign-in code for ${ctx.app.name} is ${code}. It expires in 10 minutes. If you did not request it, ignore this email.`,
           html: `<p>Your sign-in code for <strong>${escapeHtml(ctx.app.name)}</strong> is</p><p style="font-size:28px;letter-spacing:6px;font-weight:700">${code}</p><p>It expires in 10 minutes. If you did not request it, ignore this email.</p>`,
-        });
+        }, { template: 'zt_otp', body: '[sign-in code omitted]' });
         if (!sent.ok) return err('UNAVAILABLE', 'The sign-in code could not be sent. Try again shortly.', { status: 503 });
       }
       return ok({ sent: true });

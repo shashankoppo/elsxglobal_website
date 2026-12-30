@@ -40,6 +40,14 @@ export async function POST(request: Request) {
     if (error || !data.user || !isStaffAdminFromAppMetadata(data.user)) {
       return err('FORBIDDEN', 'Staff admin or admin secret required', { status: 403 });
     }
+    try {
+      const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal.data?.nextLevel === 'aal2' && aal.data?.currentLevel !== 'aal2') {
+        return err('UNAUTHORIZED', 'Authenticator verification required', { status: 401 });
+      }
+    } catch {
+      /* AAL probe failure does not invent a session */
+    }
     authorized = true;
   }
 

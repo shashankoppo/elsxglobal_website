@@ -3,7 +3,6 @@ import { type SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import {
   isMasterAdminFromAppMetadata,
-  normalizeAdminUsersRole,
   resolveAdminRoleFromAppMetadata,
   type AdminRole,
 } from '@/lib/billing/adminPrivilege';
@@ -15,7 +14,7 @@ export interface AdminAuthResult {
   status: number;
   supabaseAdmin: SupabaseClient | null;
   userId?: string | null;
-  /** Canonical staff role after app_metadata (+ optional admin_users) resolution. */
+  /** Canonical staff role after app_metadata resolution. */
   role?: AdminRole;
 }
 
@@ -89,6 +88,20 @@ export async function verifyAdminRequest(request: Request): Promise<AdminAuthRes
       };
     }
 
+    try {
+      const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal.data?.nextLevel === 'aal2' && aal.data?.currentLevel !== 'aal2') {
+        return {
+          authorized: false,
+          error: 'Authenticator verification required',
+          status: 401,
+          supabaseAdmin: null,
+        };
+      }
+    } catch {
+      /* AAL probe failure does not invent a session */
+    }
+
     if (isMasterAdminFromAppMetadata(user)) {
       return {
         authorized: true,
@@ -108,25 +121,6 @@ export async function verifyAdminRequest(request: Request): Promise<AdminAuthRes
         userId: user.id,
         role: metadataRole,
       };
-    }
-
-    const { data: adminRecord } = await supabaseAdmin
-      .from('admin_users')
-      .select('id, role, is_active')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (adminRecord && adminRecord.is_active) {
-      const dbRole = normalizeAdminUsersRole(adminRecord.role);
-      if (dbRole !== 'none') {
-        return {
-          authorized: true,
-          status: 200,
-          supabaseAdmin,
-          userId: user.id,
-          role: dbRole,
-        };
-      }
     }
   } catch (err) {
     console.warn('Session admin check warning:', err);

@@ -175,12 +175,12 @@ export const getEmailLog: AdminActionHandler = async ({ supabaseAdmin }) => {
     .from('email_log')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(500);
+    .limit(1000);
   const { data: outbox } = await supabaseAdmin
     .from('mail_outbox')
     .select('id, recipient, subject, template, status, attempts, last_error, next_attempt_at, created_at, sent_at')
     .order('created_at', { ascending: false })
-    .limit(500);
+    .limit(1000);
   const { data: suppressions } = await supabaseAdmin
     .from('mail_suppressions')
     .select('email, reason, created_at')

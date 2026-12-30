@@ -4,12 +4,14 @@
  * Usage: node scripts/notification-collect.mjs
  * Requires ADMIN_SECRET + public site URL (or NOTIFICATION_COLLECT_URL).
  */
+import { loadAdminSecret } from './load-admin-secret.mjs';
+
 const base =
   process.env.NOTIFICATION_COLLECT_URL ||
   process.env.NEXT_PUBLIC_SITE_URL ||
   process.env.METER_COLLECT_URL ||
   '';
-const secret = process.env.ADMIN_SECRET || '';
+const secret = loadAdminSecret();
 
 if (!base || !secret) {
   console.error('[notification-collect] Missing SITE_URL or ADMIN_SECRET');

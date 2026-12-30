@@ -4,13 +4,15 @@
  * Usage: node scripts/usage-invoice.mjs [--dry-run]
  * Requires ADMIN_SECRET + public site URL.
  */
+import { loadAdminSecret } from './load-admin-secret.mjs';
+
 const dryRun = process.argv.includes('--dry-run');
 const base =
   process.env.USAGE_INVOICE_URL ||
   process.env.NEXT_PUBLIC_SITE_URL ||
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
   '';
-const secret = process.env.ADMIN_SECRET || '';
+const secret = loadAdminSecret();
 
 if (!base || !secret) {
   console.error('[usage-invoice] Missing USAGE_INVOICE_URL/SITE_URL or ADMIN_SECRET');

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import crypto from 'crypto';
 import { HybridPqcEngine } from '@/lib/crypto/hybrid-pqc';
 import { isMasterAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
+import { CONTACT } from '@/lib/contact';
 
 describe('Security & Authentication Guards', () => {
   describe('Admin privilege source (app_metadata only)', () => {
@@ -41,17 +42,17 @@ describe('Security & Authentication Guards', () => {
       expect(isMasterAdminFromAppMetadata(forgedPayloadUser)).toBe(false);
     });
 
-    it('honours app_metadata.claims_admin only', () => {
+    it('does not grant master from email or claims_admin alone', () => {
+      expect(
+        isMasterAdminFromAppMetadata({
+          email: CONTACT.email.general,
+          app_metadata: {},
+        })
+      ).toBe(false);
       expect(
         isMasterAdminFromAppMetadata({
           email: 'user@example.com',
           app_metadata: { claims_admin: true },
-        })
-      ).toBe(true);
-      expect(
-        isMasterAdminFromAppMetadata({
-          email: 'user@example.com',
-          app_metadata: {},
         })
       ).toBe(false);
     });

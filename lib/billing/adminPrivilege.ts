@@ -408,13 +408,8 @@ export function isMasterAdminFromAppMetadata(user: {
   email?: string | null;
   app_metadata?: Record<string, unknown> | null;
 }): boolean {
-  const masterAdminEmail = (process.env.MASTER_ADMIN_EMAIL || 'admin@elsxglobal.com').toLowerCase();
   const role = user.app_metadata?.role;
-  return (
-    user.email?.toLowerCase() === masterAdminEmail ||
-    (typeof role === 'string' && MASTER_ROLES.has(role)) ||
-    user.app_metadata?.claims_admin === true
-  );
+  return typeof role === 'string' && MASTER_ROLES.has(role);
 }
 
 /**

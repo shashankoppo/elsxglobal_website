@@ -154,7 +154,7 @@ export async function POST(req: Request, ctx: Ctx) {
       await emitMailEvent('deal_room_invite', {
         to: String(part.email || body.email || ''),
         subject: `Invite: ${room.title}`,
-        message: `You were invited to the deal room “${room.title}”. Sign in with this email and accept with invite token ${token}. The token is shown once.`,
+        message: `You were invited to the deal room “${room.title}”. Sign in with this email and open the invite link. The token is shown once to the owner and is not stored in the mail log.`,
         href: `${site}/portal/deal-room/${room.id}/?invite=${encodeURIComponent(token)}`,
       }).catch(() => null);
       const { notifyPartnerIfEnabled } = await import('@/lib/partners/notifyPartner');

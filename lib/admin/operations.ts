@@ -133,9 +133,9 @@ async function dailyOps(role: AdminRole, days: number) {
          ORDER BY d.expires_at ASC LIMIT 200`, [Math.max(days, 30)]),
     one(`SELECT
       (SELECT count(*) FROM public.orchestration_jobs WHERE state IN ('failed', 'dead_letter')) AS jobs_failed,
-      (SELECT count(*) FROM public.orchestration_jobs WHERE state = 'pending') AS jobs_pending,
+      (SELECT count(*) FROM public.orchestration_jobs WHERE state IN ('pending', 'running')) AS jobs_pending,
       (SELECT count(*) FROM public.mail_outbox WHERE status IN ('failed', 'dead')) AS mail_failed,
-      (SELECT count(*) FROM public.mail_outbox WHERE status = 'queued') AS mail_queued,
+      (SELECT count(*) FROM public.mail_outbox WHERE status IN ('queued', 'sending', 'skipped')) AS mail_queued,
       (SELECT count(*) FROM public.hosting_services WHERE status IN ('provisioning', 'pending_provisioning', 'awaiting_credentials', 'awaiting_setup', 'awaiting_ip')) AS services_waiting,
       (SELECT count(*) FROM public.hosting_services WHERE status = 'suspended') AS services_suspended,
       (SELECT count(*) FROM public.infrastructure_nodes WHERE status IN ('offline', 'error', 'degraded', 'maintenance')) AS nodes_offline`),

@@ -77,7 +77,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Webhook claim unavailable', received: false }, { status: 503 });
     }
     const settle = async (body: Record<string, unknown>, status = 200) => {
-      if (status < 500) await finishWebhookEvent(supabaseAdmin, 'razorpay', claim.eventId, 'processed');
+      if (status >= 200 && status < 300) {
+        await finishWebhookEvent(supabaseAdmin, 'razorpay', claim.eventId, 'processed');
+      } else {
+        await finishWebhookEvent(supabaseAdmin, 'razorpay', claim.eventId, 'failed');
+      }
       return NextResponse.json(body, { status });
     };
 

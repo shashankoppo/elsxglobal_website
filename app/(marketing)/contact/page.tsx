@@ -208,7 +208,7 @@ export default function ContactPage() {
                       <div>
                         <label className="v4-readout text-[10px] uppercase tracking-widest text-text-muted-v4">Message</label>
                         <textarea
-                          required rows={4} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })}
+                          required minLength={8} rows={4} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })}
                           className="mt-1.5 w-full px-4 py-2.5 rounded-btn border border-hairline bg-ink-surface-2 text-sm text-text-primary-v4 placeholder:text-text-muted-v4 focus:border-signal focus:outline-none transition-colors resize-none"
                           placeholder="Tell us about your project..."
                         />

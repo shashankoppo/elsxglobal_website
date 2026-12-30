@@ -30,7 +30,7 @@ export async function emitResellerInviteMail(opts: {
       href,
       message: `${company} invited ${opts.to} to their VaultHost customer list. Sign in with this email and accept the invite. Checkout and invoices stay on VaultHost. This invite expires ${opts.expiresAt}.`,
     });
-    return { mailed: Boolean(result.sent || result.outboxId) };
+    return { mailed: Boolean(result.sent) };
   } catch {
     return { mailed: false };
   }

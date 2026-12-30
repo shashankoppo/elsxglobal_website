@@ -2,6 +2,7 @@ import { CONTACT } from '@/lib/contact'
 import { emitMailEvent } from '@/lib/mail'
 import { createUserScopedClient } from '@/lib/supabase/server'
 import { ok, err } from '@/lib/core/api-response'
+import { clientIpFromHeaders, consumeRateLimit } from '@/lib/http/rateLimit'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,7 +26,13 @@ export async function POST(request: Request) {
     const sourceRaw = String(body.source || 'contact_form').trim() || 'contact_form'
     const source = sourceRaw === 'project_brief' ? 'project_brief' : 'contact_form'
 
-    if (!name || !email.includes('@') || message.length < 8) {
+    const ip = clientIpFromHeaders(request.headers)
+    const budget = consumeRateLimit(`contact:${ip}`, { limit: 8, windowMs: 10 * 60_000 })
+    if (!budget.ok) {
+      return err('RATE_LIMITED', 'Too many messages from this network. Try again later.', { status: 429 })
+    }
+
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || message.length < 8) {
       return err('VALIDATION_ERROR', 'Name, email, and a short message are required', { status: 400 })
     }
 

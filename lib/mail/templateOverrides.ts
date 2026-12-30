@@ -6,6 +6,7 @@
 
 import type { MailEventId, MailEventPayload } from '@/lib/mail/events';
 import { CONTACT } from '@/lib/contact';
+import { sanitizeMailHtml } from '@/lib/mail/sanitize';
 
 export type MailTemplateOverride = {
   event_id: string;
@@ -93,12 +94,8 @@ export function applyMailTemplateOverride(
   const vars = mailPlaceholderMap(payload);
   const subject = interpolateMail(override.subject || fallback.subject, vars, false).trim() || fallback.subject;
   const text = interpolateMail(override.body_text || fallback.text, vars, false).trim() || fallback.text;
-  const rawHtml = interpolateMail(override.body_html || '', vars, true).trim();
-  const html = rawHtml
-    ? rawHtml.startsWith('<!DOCTYPE') || rawHtml.startsWith('<html')
-      ? rawHtml
-      : layout(subject, rawHtml)
-    : fallback.html;
+  const rawHtml = sanitizeMailHtml(interpolateMail(override.body_html || '', vars, true).trim());
+  const html = rawHtml ? layout(subject, rawHtml) : fallback.html;
   return { subject, html, text };
 }
 

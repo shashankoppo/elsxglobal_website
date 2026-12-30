@@ -337,8 +337,8 @@ export async function POST(request: Request) {
           metadata,
           created_at: new Date().toISOString(),
         });
-      } catch {
-        // Non-fatal — never block the primary action on audit insert failure
+      } catch (auditErr) {
+        console.error('[admin] activity log insert failed', auditErr instanceof Error ? auditErr.message : auditErr);
       }
     };
 
@@ -1279,6 +1279,11 @@ export async function POST(request: Request) {
           { error: 'user_id, a privileged action, and a reason of at least 8 characters are required' },
           { status: 400 }
         );
+      }
+      const { data: staffUser, error: staffErr } = await supabaseAdmin.auth.admin.getUserById(subjectId);
+      const { resolveAdminRoleFromAppMetadata } = await import('@/lib/billing/adminPrivilege');
+      if (staffErr || !staffUser?.user || resolveAdminRoleFromAppMetadata(staffUser.user) === 'none') {
+        return NextResponse.json({ error: 'PAM grants can only be issued to a current staff account' }, { status: 400 });
       }
       const expires = new Date(Date.now() + PAM_GRANT_MINUTES * 60_000).toISOString();
       const { error: pamErr } = await supabaseAdmin.from('pam_grants').insert({
@@ -2678,8 +2683,10 @@ export async function POST(request: Request) {
     if (action === 'run-renewal-reminders') {
       const { runRenewalReminderCollector } = await import('@/lib/notifications');
       const result = await runRenewalReminderCollector(supabaseAdmin);
-      await logActivity('renewal_reminders', 'Renewal reminder collector ran', result);
-      return NextResponse.json({ ok: true, ...result });
+      const { drainMailOutbox } = await import('@/lib/mail/outbox');
+      const mail = await drainMailOutbox(50);
+      await logActivity('renewal_reminders', 'Renewal reminder collector ran', { ...result, mail });
+      return NextResponse.json({ ok: true, ...result, mail });
     }
 
     if (action === 'expire-due-subscriptions') {
@@ -3157,25 +3164,34 @@ export async function POST(request: Request) {
         process.env.NEXT_PUBLIC_SITE_URL ||
         process.env.NEXT_PUBLIC_SUPABASE_URL ||
         'https://www.elsxglobal.com';
-      const { data: linkData, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
-        type: 'recovery',
-        email: targetEmail,
-        options: {
-          redirectTo: `${siteUrl.replace(/\/$/, '')}/portal/reset-password/`,
+      const redirectTo = `${siteUrl.replace(/\/$/, '')}/portal/reset-password/`;
+      const supabaseUrl =
+        process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://api-gw:8000';
+      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (!anonKey) {
+        return NextResponse.json({ error: 'Auth is not configured' }, { status: 500 });
+      }
+      const recover = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/recover`, {
+        method: 'POST',
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${anonKey}`,
+          'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ email: targetEmail, redirect_to: redirectTo }),
       });
-      if (linkErr) throw linkErr;
+      if (!recover.ok) {
+        return NextResponse.json({ error: 'Password reset mail could not be sent' }, { status: 503 });
+      }
 
-      await logActivity('user_password_reset', `Password reset link generated for ${targetEmail}`, {
-        userId: userId || linkData?.user?.id,
+      await logActivity('user_password_reset', `Password reset mail requested for ${targetEmail}`, {
+        userId: userId || null,
         email: targetEmail,
       });
 
       return NextResponse.json({
         ok: true,
-        message: 'Password reset link generated. Delivery depends on Auth SMTP configuration.',
-        // Do not return the raw link to the browser in production responses beyond ok —
-        // operators should use Auth email. Link omitted from JSON for safety.
+        message: 'Password reset mail was requested from Auth. Delivery depends on SMTP on the auth service.',
       });
     }
 
@@ -3304,11 +3320,23 @@ export async function POST(request: Request) {
       }
       if (payload.sendReset === true) {
         const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://www.elsxglobal.com';
-        await supabaseAdmin.auth.admin.generateLink({
-          type: 'recovery',
-          email,
-          options: { redirectTo: `${siteUrl.replace(/\/$/, '')}/portal/reset-password/` },
-        });
+        const supabaseUrl =
+          process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://api-gw:8000';
+        const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        if (anonKey) {
+          await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/recover`, {
+            method: 'POST',
+            headers: {
+              apikey: anonKey,
+              Authorization: `Bearer ${anonKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              email,
+              redirect_to: `${siteUrl.replace(/\/$/, '')}/portal/reset-password/`,
+            }),
+          });
+        }
       }
       await logActivity('user_onboard', `Onboarded customer ${email}`, {
         userId: created.user.id,
@@ -4065,13 +4093,24 @@ export async function POST(request: Request) {
     if (action === 'invite-org-member') {
       const { inviteOrgMember } = await import('@/lib/orgs');
       try {
+        const inviteEmail = String(payload.email || '').trim().toLowerCase();
         const member = await inviteOrgMember(supabaseAdmin, {
           orgId: String(payload.org_id || payload.orgId || ''),
-          email: String(payload.email || ''),
+          email: inviteEmail,
           role: String(payload.role || 'viewer') as 'owner' | 'operator' | 'billing' | 'viewer',
           invitedBy: user.id,
         });
-        await logActivity('org_invite', `Invited ${payload.email} to org`, {
+        if (inviteEmail) {
+          const { emitMailEvent } = await import('@/lib/mail');
+          void emitMailEvent('org_invite', {
+            to: inviteEmail,
+            subject: 'You were invited to an ELSxGlobal organization',
+            message:
+              'A teammate invited you to an agency organization. Sign in to Portal → Agency / Org and accept the invite before shared seats open.',
+            href: '/portal/organization',
+          });
+        }
+        await logActivity('org_invite', `Invited ${inviteEmail} to org`, {
           orgId: payload.org_id,
           role: payload.role,
         });
@@ -8652,7 +8691,11 @@ export async function POST(request: Request) {
         }));
         return NextResponse.json({ ok: true, modelId, records });
       }
-      const { data, error } = await supabaseAdmin.from(model.table).select('*').limit(20);
+      const cols = (model.fields || [])
+        .map((field) => field.name)
+        .filter((name) => /^[a-z_][a-z0-9_]*$/i.test(name) && !/password|secret|api_key|token|hash|credential/i.test(name));
+      const select = cols.length ? cols.join(',') : 'id';
+      const { data, error } = await supabaseAdmin.from(model.table).select(select).limit(20);
       if (error) return NextResponse.json({ error: 'Model records could not be loaded' }, { status: 503 });
       return NextResponse.json({ ok: true, modelId, records: data || [] });
     }
@@ -8679,6 +8722,7 @@ export async function POST(request: Request) {
           { id: 'meter', schedule: '0 * * * *', path: 'scripts/meter-collect.mjs', purpose: 'Hourly usage meters' },
           { id: 'notifications', schedule: '15 6 * * *', path: 'scripts/notification-collect.mjs', purpose: 'Renewal and offer notices' },
           { id: 'mail', schedule: '*/5 * * * *', path: 'scripts/mail-drain.mjs', purpose: 'Retry failed transactional mail' },
+          { id: 'orchestration', schedule: '*/5 * * * *', path: 'scripts/orchestration-drain.mjs', purpose: 'Reclaim stuck jobs and process the outbox' },
           { id: 'usage-invoice', schedule: '45 6 * * *', path: 'scripts/usage-invoice.mjs', purpose: 'Unbilled usage invoices' },
         ],
       });

@@ -16,7 +16,6 @@ function rolesFromVerifiedAuth(user: {
 }): string[] {
   if (!user.isAdmin) return ['developer'];
   if (user.role === 'admin' || user.role === 'master_admin') return ['admin'];
-  // superadmin, claims_admin, or master email
   return ['super_admin', 'admin'];
 }
 
@@ -28,8 +27,8 @@ async function resolveBoundActor(req: NextRequest): Promise<
   | { ok: true; actor: ActionActor; user?: { id: string; email?: string | null; app_metadata?: Record<string, unknown> | null } }
   | { ok: false; response: NextResponse }
 > {
-  const clientIp =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+  const { clientIpFromHeaders } = await import('@/lib/http/rateLimit');
+  const clientIp = clientIpFromHeaders(req.headers) === 'unknown' ? '127.0.0.1' : clientIpFromHeaders(req.headers);
 
   if (hasValidAdminSecret(req)) {
     const tenantId = req.headers.get('x-vaulthost-tenant');

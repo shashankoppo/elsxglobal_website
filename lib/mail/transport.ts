@@ -7,6 +7,7 @@ export type OutboundMail = {
   html: string
   text: string
   replyTo?: string
+  headers?: Record<string, string>
 }
 
 export type TransportResult = {
@@ -65,6 +66,7 @@ async function sendViaSmtp(mail: OutboundMail): Promise<TransportResult> {
     html: mail.html,
     text: mail.text,
     replyTo: mail.replyTo || CONTACT.email.support,
+    headers: mail.headers,
   })
 
   return {
@@ -91,6 +93,7 @@ async function sendViaResend(mail: OutboundMail): Promise<TransportResult> {
       html: mail.html,
       text: mail.text,
       reply_to: mail.replyTo || CONTACT.email.support,
+      headers: mail.headers,
     }),
   })
 

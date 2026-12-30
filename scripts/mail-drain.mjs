@@ -3,12 +3,14 @@
  * Retry due transactional mail from the outbox.
  * Usage: node scripts/mail-drain.mjs
  */
+import { loadAdminSecret } from './load-admin-secret.mjs';
+
 const base =
   process.env.MAIL_DRAIN_URL ||
   process.env.NEXT_PUBLIC_SITE_URL ||
   process.env.NOTIFICATION_COLLECT_URL ||
   '';
-const secret = process.env.ADMIN_SECRET || '';
+const secret = loadAdminSecret();
 
 if (!base || !secret) {
   console.error('[mail-drain] Missing SITE_URL or ADMIN_SECRET');

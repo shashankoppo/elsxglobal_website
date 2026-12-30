@@ -163,13 +163,13 @@ async function extraPublicProbes(): Promise<ProbeResult[]> {
     });
   }
 
-  const smtp = Boolean((process.env.SMTP_HOST || '').trim());
+  const smtp = Boolean((process.env.SMTP_HOST || '').trim() || (process.env.RESEND_API_KEY || '').trim());
   probes.push({
     id: 'mail',
     name: 'Outbound mail',
     status: smtp ? 'operational' : 'unknown',
     latencyMs: null,
-    detail: smtp ? 'SMTP_HOST is set' : 'SMTP_HOST is not set',
+    detail: smtp ? 'SMTP or Resend is configured on the app' : 'SMTP_HOST and RESEND_API_KEY are unset',
     live: true,
   });
 

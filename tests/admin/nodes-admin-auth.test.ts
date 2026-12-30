@@ -22,8 +22,13 @@ function queryChain(result: QueryResult) {
 
 let listResult: QueryResult = { data: [], error: null };
 
+const livePam = {
+  data: [{ action: 'set-node-api-key', status: 'active', expires_at: new Date(Date.now() + 60 * 60_000).toISOString() }],
+  error: null,
+};
+
 const createServiceClient = vi.fn(() => ({
-  from: vi.fn(() => queryChain(listResult)),
+  from: vi.fn((table: string) => queryChain(table === 'pam_grants' ? livePam : listResult)),
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -69,6 +74,7 @@ describe('admin infrastructure nodes auth', () => {
     getUser.mockReset();
     createServiceClient.mockClear();
     listResult = { data: [], error: null };
+    livePam.data = [{ action: 'set-node-api-key', status: 'active', expires_at: new Date(Date.now() + 60 * 60_000).toISOString() }];
   });
 
   it('rejects unauthenticated get-nodes with 401', async () => {
@@ -154,5 +160,23 @@ describe('admin infrastructure nodes auth', () => {
     expect(payload).not.toMatch(/NEWNODESECRETVALUE88|THISISAFULLNODESECRET99|"api_key"/);
     expect(body.data.api_key_configured).toBe(true);
     expect(body.data.api_key_masked).toBe('PVEA…UE88');
+  });
+
+  it('blocks ops set-node-api-key without a live PAM grant', async () => {
+    getUser.mockResolvedValue({ data: { user: staffUser }, error: null });
+    livePam.data = [];
+    const { POST } = await import('@/app/api/admin/route');
+    const res = await POST(
+      new Request('http://localhost/api/admin', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'set-node-api-key',
+          id: leakyRow.id,
+          api_key: 'PVEAPIToken=root@pam!NEWNODESECRETVALUE88',
+        }),
+      }),
+    );
+    expect(res.status).toBe(403);
   });
 });

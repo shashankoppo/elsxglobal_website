@@ -82,7 +82,22 @@ export async function processOrchestrationJob(
     : { ok: false, processed: 0, error: claimed.last_error || 'Retry ran and the job failed again' };
 }
 
+async function reclaimStuckJobs(admin: SupabaseClient): Promise<void> {
+  const stale = new Date(Date.now() - 15 * 60_000).toISOString();
+  await admin
+    .from('orchestration_jobs')
+    .update({
+      state: 'failed',
+      last_error: 'Reclaimed after worker timeout',
+      next_run_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('state', 'running')
+    .lt('updated_at', stale);
+}
+
 export async function processOrchestrationBatch(admin: SupabaseClient, limit = 5): Promise<number> {
+  await reclaimStuckJobs(admin);
   const jobs = await claimJobs(admin, limit);
   let done = 0;
   for (const job of jobs) {

@@ -7,6 +7,7 @@ import {
   normalizeAdminUsersRole,
   resolveAdminRoleFromAppMetadata,
 } from '@/lib/billing/adminPrivilege';
+import { CONTACT } from '@/lib/contact';
 
 describe('A-01 multi-role admin RBAC', () => {
   it('resolves master from app_metadata.role=admin', () => {
@@ -59,6 +60,18 @@ describe('A-01 multi-role admin RBAC', () => {
       })
     ).toBe(false);
     expect(isMasterAdminFromAppMetadata({ email: 'x@y.z', app_metadata: {} })).toBe(false);
+    expect(
+      isMasterAdminFromAppMetadata({
+        email: CONTACT.email.general,
+        app_metadata: {},
+      })
+    ).toBe(false);
+    expect(
+      resolveAdminRoleFromAppMetadata({
+        email: CONTACT.email.general,
+        app_metadata: { claims_admin: true },
+      })
+    ).toBe('none');
   });
 
   it('allows billing_admin to refund but not delete nodes', () => {

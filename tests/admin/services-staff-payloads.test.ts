@@ -99,6 +99,16 @@ vi.mock('@/lib/mail', () => ({
   emitMailEvent: vi.fn(async () => undefined),
 }));
 
+vi.mock('@/lib/db/pgFallback', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/db/pgFallback')>('@/lib/db/pgFallback');
+  return {
+    ...actual,
+    withPgClient: async () => {
+      throw new Error('pg unavailable in unit test');
+    },
+  };
+});
+
 vi.mock('@/lib/notifications', () => ({
   notifyUser: vi.fn(async () => undefined),
 }));
@@ -161,6 +171,14 @@ describe('remaining staff hosting credential payloads', () => {
       organization_members: { data: [], error: null },
       reseller_customers: { data: [], error: null },
       admin_activity_log: { data: null, error: null },
+      pam_grants: {
+        data: [{
+          action: 'deliver-credentials',
+          status: 'active',
+          expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
+        }],
+        error: null,
+      },
       cloud_workers: {
         data: [
           {

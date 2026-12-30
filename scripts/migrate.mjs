@@ -861,11 +861,6 @@ async function ensureServiceRoles() {
         );
       ELSE
         SELECT id INTO v_admin_id FROM auth.users WHERE email = 'admin@elsxglobal.com';
-        UPDATE auth.users
-        SET email_confirmed_at = COALESCE(email_confirmed_at, now()),
-            raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb) || '{"provider":"email","providers":["email"],"role":"superadmin"}'::jsonb,
-            is_super_admin = true
-        WHERE id = v_admin_id;
       END IF;
 
       -- Identity for admin
@@ -894,10 +889,6 @@ async function ensureServiceRoles() {
       IF NOT EXISTS (SELECT 1 FROM public.admin_users WHERE email = 'admin@elsxglobal.com') THEN
         INSERT INTO public.admin_users (user_id, email, role, is_active, created_at, updated_at)
         VALUES (v_admin_id, 'admin@elsxglobal.com', 'superadmin', true, now(), now());
-      ELSE
-        UPDATE public.admin_users
-        SET user_id = v_admin_id, is_active = true, role = 'superadmin'
-        WHERE email = 'admin@elsxglobal.com';
       END IF;
 
       -- Demo Client in auth.users (seed ONLY if absent; never overwrite password on redeploy)

@@ -7,13 +7,13 @@ export function escapeHtml(v: string) {
 
 export async function sendMail(to: string, subject: string, lines: string[]): Promise<boolean> {
   try {
-    const { deliverMail } = await import('@/lib/mail/transport');
-    const sent = await deliverMail({
+    const { deliverImmediateMail } = await import('@/lib/mail/immediate');
+    const sent = await deliverImmediateMail({
       to,
       subject: subject.replace(/[\r\n]/g, ' ').slice(0, 200),
       text: lines.join('\n\n'),
       html: lines.map((l) => `<p>${escapeHtml(l)}</p>`).join(''),
-    });
+    }, { template: 'zt_notice', body: lines.join('\n\n').slice(0, 2000) });
     return Boolean(sent.ok);
   } catch {
     return false;

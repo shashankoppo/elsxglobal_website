@@ -17,6 +17,17 @@ info() { echo -e "${CYAN}  ➜${NC}  $*"; }
 
 mkdir -p "$LOG_DIR" "$BACKUP_DIR"
 
+CRON_ENV_FILE="${CRON_ENV_FILE:-/opt/elsxglobal/.cron-env}"
+if [ -n "${ADMIN_SECRET:-}" ]; then
+  umask 077
+  mkdir -p "$(dirname "$CRON_ENV_FILE")"
+  printf 'ADMIN_SECRET=%s\n' "$ADMIN_SECRET" > "$CRON_ENV_FILE"
+  chmod 600 "$CRON_ENV_FILE"
+  ok "Wrote cron secret file $CRON_ENV_FILE"
+else
+  info "ADMIN_SECRET was not in this shell. Cron scripts will read $CRON_ENV_FILE if you write it later."
+fi
+
 # Create logrotate config
 cat > /etc/logrotate.d/elsxglobal <<'LOGROTATE'
 /var/log/elsxglobal/*.log {
@@ -47,20 +58,23 @@ CRON_CONTENT="# ================================================================
 # Health check + auto-heal every 5 minutes (restarts crashed containers, logs issues)
 */5 * * * * $SCRIPT_DIR/health-monitor.sh --auto-heal --quiet >> $LOG_DIR/health.log 2>&1
 
-# A-03: hourly storage/tunnel meter collectors (requires ADMIN_SECRET in environment)
-0 * * * * METER_COLLECT_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/meter-collect.mjs >> $LOG_DIR/meter-collect.log 2>&1
+# A-03: hourly storage/tunnel meter collectors (secret from env or /opt/elsxglobal/.cron-env)
+0 * * * * METER_COLLECT_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/meter-collect.mjs >> $LOG_DIR/meter-collect.log 2>&1
 
 # Domain registrar sync every 2 hours
-30 */2 * * * DOMAIN_SYNC_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/domain-sync.mjs >> $LOG_DIR/domain-sync.log 2>&1
+30 */2 * * * DOMAIN_SYNC_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/domain-sync.mjs >> $LOG_DIR/domain-sync.log 2>&1
 
 # Daily renewal / offer notification collector at 06:15 UTC
-15 6 * * * NOTIFICATION_COLLECT_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/notification-collect.mjs >> $LOG_DIR/notification-collect.log 2>&1
+15 6 * * * NOTIFICATION_COLLECT_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/notification-collect.mjs >> $LOG_DIR/notification-collect.log 2>&1
 
 # Mail outbox drain every 5 minutes (retries failed transactional mail)
-*/5 * * * * MAIL_DRAIN_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/mail-drain.mjs >> $LOG_DIR/mail-drain.log 2>&1
+*/5 * * * * MAIL_DRAIN_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/mail-drain.mjs >> $LOG_DIR/mail-drain.log 2>&1
+
+# Orchestration drain every 5 minutes (reclaim stuck running jobs)
+*/5 * * * * ORCHESTRATION_DRAIN_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/orchestration-drain.mjs >> $LOG_DIR/orchestration-drain.log 2>&1
 
 # Daily usage → supplemental invoice at 06:45 UTC (flip usage_records.invoiced)
-45 6 * * * USAGE_INVOICE_URL=$SITE_URL ADMIN_SECRET=\$ADMIN_SECRET node $SCRIPT_DIR/usage-invoice.mjs >> $LOG_DIR/usage-invoice.log 2>&1
+45 6 * * * USAGE_INVOICE_URL=$SITE_URL CRON_ENV_FILE=$CRON_ENV_FILE node $SCRIPT_DIR/usage-invoice.mjs >> $LOG_DIR/usage-invoice.log 2>&1
 
 # Weekly safe Docker cleanup (Sunday 3:00 AM UTC — prunes dangling images & >7d cache only)
 0 3 * * 0 docker image prune -f >> $LOG_DIR/cleanup.log 2>&1 && docker builder prune -f --filter \"until=168h\" >> $LOG_DIR/cleanup.log 2>&1
@@ -80,6 +94,8 @@ info "  • Health monitor + auto-heal every 5 minutes → $LOG_DIR/health.log"
 info "  • Hourly meter collectors (storage/tunnel) → $LOG_DIR/meter-collect.log"
 info "  • Domain registrar sync every 2 hours → $LOG_DIR/domain-sync.log"
 info "  • Daily renewal notification collector (06:15 UTC) → $LOG_DIR/notification-collect.log"
+info "  • Mail outbox drain every 5 minutes → $LOG_DIR/mail-drain.log"
+info "  • Orchestration drain every 5 minutes → $LOG_DIR/orchestration-drain.log"
 info "  • Daily usage invoice job (06:45 UTC) → $LOG_DIR/usage-invoice.log"
 info "  • Weekly safe Docker image & build-cache cleanup (Sundays 3:00 AM UTC)"
 info "  • Monthly log rotation on 1st of each month"

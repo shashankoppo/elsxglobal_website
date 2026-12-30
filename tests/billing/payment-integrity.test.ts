@@ -17,6 +17,9 @@ describe('payment integrity and collection sync', () => {
     expect(events).toMatch(/finishWebhookEvent/);
     expect(read('app/api/webhooks/razorpay/route.ts')).toMatch(/finishWebhookEvent/);
     expect(read('app/api/webhooks/stripe/route.ts')).toMatch(/claim.retry|finishWebhookEvent/);
+    expect(read('app/api/webhooks/razorpay/route.ts')).toMatch(/status >= 200 && status < 300/);
+    expect(read('app/api/webhooks/stripe/route.ts')).toMatch(/status >= 200 && status < 300/);
+    expect(read('lib/billing/webhookEvents.ts')).toMatch(/\['failed'\]/);
   });
 
   it('settles the renewal invoice being collected instead of voiding it', () => {

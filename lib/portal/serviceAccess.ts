@@ -123,7 +123,7 @@ export async function listBillingOwnerIds(
   return Array.from(
     new Set([
       callerId,
-      ...grants.filter((row) => row.role === 'billing' || row.role === 'operator' || row.role === 'viewer').map((row) => row.ownerId),
+      ...grants.filter((row) => row.role === 'billing' || row.role === 'operator').map((row) => row.ownerId),
     ])
   );
 }

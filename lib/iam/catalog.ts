@@ -28,10 +28,27 @@ export const PAM_REQUIRED_ACTIONS = new Set([
   'set-admin-role',
   'save-payment-settings',
   'delete-node',
+  'set-node-api-key',
+  'save-provisioning-settings',
+  'reveal-service-credentials',
+  'deliver-credentials',
+  'wallet-credit',
   'bulk-delete-orders',
   'delete-customer-user',
   'correct-customer-identity',
 ]);
+
+/** PAM actions a scoped staff role can actually perform after a grant. */
+export const PAM_SCOPED_ACTIONS = [
+  'refund-order',
+  'save-payment-settings',
+  'delete-node',
+  'set-node-api-key',
+  'save-provisioning-settings',
+  'reveal-service-credentials',
+  'deliver-credentials',
+  'wallet-credit',
+] as const;
 
 export const PAM_GRANT_MINUTES = 60;
 

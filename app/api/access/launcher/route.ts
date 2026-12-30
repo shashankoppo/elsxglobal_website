@@ -107,13 +107,13 @@ export async function POST(request: Request) {
       if (!orgBlock(ctx, ip, email) && emailMaySignIn(policies, email, ctx.groups, ctx.lists)) {
         const code = await createOtp(ctx.app, email);
         const label = t.settings.teamName || 'your apps';
-        const { deliverMail } = await import('@/lib/mail/transport');
-        const sent = await deliverMail({
+        const { deliverImmediateMail } = await import('@/lib/mail/immediate');
+        const sent = await deliverImmediateMail({
           to: email,
           subject: `${code} is your sign-in code for ${label}`,
           text: `Your sign-in code for ${label} is ${code}. It expires in 10 minutes.`,
           html: `<p>Your sign-in code for <strong>${escapeHtml(label)}</strong> is</p><p style="font-size:28px;letter-spacing:6px;font-weight:700">${code}</p><p>It expires in 10 minutes.</p>`,
-        });
+        }, { template: 'zt_otp', body: '[sign-in code omitted]' });
         if (!sent.ok) return err('UNAVAILABLE', 'The sign-in code could not be sent.', { status: 503 });
       }
       return ok({ sent: true });

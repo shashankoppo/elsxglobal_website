@@ -480,6 +480,9 @@ export async function middleware(request: NextRequest) {
     if (!user && !isValidAdminSecret(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    if (user && !isValidAdminSecret(request) && (await sessionMfaRequired())) {
+      return NextResponse.json({ error: 'Authenticator verification required' }, { status: 401 })
+    }
     // Dual-control approvals only — MCP/intent stay available to authenticated tenants
     const isApprovalsMutation =
       pathname.startsWith('/api/action-gateway/approvals') && request.method !== 'GET'
@@ -493,6 +496,18 @@ export async function middleware(request: NextRequest) {
     if (!user && !isValidAdminSecret(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    if (user && !isValidAdminSecret(request) && (await sessionMfaRequired())) {
+      return NextResponse.json({ error: 'Authenticator verification required' }, { status: 401 })
+    }
+  }
+
+  if (
+    user &&
+    pathname.startsWith('/api/portal') &&
+    !pathname.startsWith('/api/portal/contact') &&
+    (await sessionMfaRequired())
+  ) {
+    return NextResponse.json({ error: 'Authenticator verification required' }, { status: 401 })
   }
 
   const isShareRedeem = pathname.startsWith('/api/vdr/share')

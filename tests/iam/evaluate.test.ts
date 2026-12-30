@@ -30,6 +30,8 @@ describe('PAM grants', () => {
   it('requires elevation for destructive staff actions', () => {
     expect(PAM_REQUIRED_ACTIONS.has('refund-order')).toBe(true);
     expect(PAM_REQUIRED_ACTIONS.has('delete-customer-user')).toBe(true);
+    expect(PAM_REQUIRED_ACTIONS.has('wallet-credit')).toBe(true);
+    expect(PAM_REQUIRED_ACTIONS.has('reveal-service-credentials')).toBe(true);
     expect(PAM_REQUIRED_ACTIONS.has('approve-order')).toBe(false);
   });
 

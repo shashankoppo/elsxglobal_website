@@ -452,7 +452,7 @@ export function MailDesk() {
                 <div className="px-3 py-2 border-b border-white/10 text-[12px] text-slate-200">
                   {preview.event} · {preview.subject}
                 </div>
-                <iframe title="Mail preview" className="w-full h-[280px] bg-[#0b1220]" srcDoc={preview.html} />
+                <iframe title="Mail preview" sandbox="" className="w-full h-[280px] bg-[#0b1220]" srcDoc={preview.html} />
                 {canControl ? (
                   <div className="p-3 space-y-2 bg-background border-t border-border">
                     <input className="w-full rounded border border-border bg-background px-3 py-2 text-sm" value={templateDraft.subject} onChange={(e) => setTemplateDraft({ ...templateDraft, subject: e.target.value })} />
@@ -524,7 +524,7 @@ export function MailDesk() {
             </div>
             <div className="rounded-lg border border-border bg-[#0b1220] min-h-[360px] overflow-hidden">
               {preview?.event === 'staff_notice' ? (
-                <iframe title="Compose preview" className="w-full h-[420px] bg-[#0b1220]" srcDoc={preview.html} />
+                <iframe title="Compose preview" sandbox="" className="w-full h-[420px] bg-[#0b1220]" srcDoc={preview.html} />
               ) : (
                 <p className="p-6 text-[13px] text-slate-400">Preview the branded staff notice before sending.</p>
               )}

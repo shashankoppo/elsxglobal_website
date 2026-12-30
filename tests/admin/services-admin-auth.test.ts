@@ -29,6 +29,16 @@ const createServiceClient = vi.fn(() => ({
   from: vi.fn((table: string) => {
     if (table === 'hosting_orders') return queryChain(ordersResult);
     if (table === 'admin_activity_log') return queryChain({ data: null, error: null });
+    if (table === 'pam_grants') {
+      return queryChain({
+        data: [{
+          action: 'reveal-service-credentials',
+          status: 'active',
+          expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
+        }],
+        error: null,
+      });
+    }
     const q = queryChain(servicesResult);
     q.maybeSingle = vi.fn(async () => revealResult);
     return q;
@@ -182,5 +192,22 @@ describe('admin list-services credential auth', () => {
     expect(body.data.password).toBe(FULL_PASSWORD);
     expect(body.data.username).toBe('root');
     expect(body.data.id).toBe(leakyRow.id);
+  });
+
+  it('blocks ops reveal without a live PAM grant', async () => {
+    getUser.mockResolvedValue({ data: { user: staffUser }, error: null });
+    createServiceClient.mockImplementation(() => ({
+      from: vi.fn((table: string) => {
+        if (table === 'pam_grants') return queryChain({ data: [], error: null });
+        if (table === 'hosting_orders') return queryChain(ordersResult);
+        if (table === 'admin_activity_log') return queryChain({ data: null, error: null });
+        const q = queryChain(servicesResult);
+        q.maybeSingle = vi.fn(async () => revealResult);
+        return q;
+      }),
+      auth: { admin: { getUserById: vi.fn() } },
+    }));
+    const res = await postAdmin('reveal-service-credentials', { serviceId: leakyRow.id });
+    expect(res.status).toBe(403);
   });
 });

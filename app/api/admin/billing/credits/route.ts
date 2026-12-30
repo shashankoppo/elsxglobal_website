@@ -80,6 +80,13 @@ export async function POST(request: Request) {
   }
   const denied = denyUnlessAdminPermission(auth, 'admin.invoices.write');
   if (denied) return denied;
+  const { denyUnlessPamGrant } = await import('@/lib/iam/requirePam');
+  const pamDenied = await denyUnlessPamGrant(auth.supabaseAdmin, {
+    role: auth.role,
+    userId: auth.userId,
+    action: 'wallet-credit',
+  });
+  if (pamDenied) return pamDenied;
 
   try {
     const body = await request.json();
@@ -148,6 +155,18 @@ export async function POST(request: Request) {
 
     if (balanceError) {
       console.warn('Could not upsert credit_balances directly:', balanceError.message);
+    }
+
+    try {
+      await auth.supabaseAdmin.from('admin_activity_log').insert({
+        admin_user_id: auth.userId,
+        type: 'wallet_credit',
+        description: `Wallet ${type} ${deltaPaise} paise for ${userId}`,
+        metadata: { userId, amountPaise: deltaPaise, type, referenceId: referenceId || null },
+        created_at: new Date().toISOString(),
+      });
+    } catch (auditErr) {
+      console.error('[credits] activity log insert failed', auditErr instanceof Error ? auditErr.message : auditErr);
     }
 
     return NextResponse.json({

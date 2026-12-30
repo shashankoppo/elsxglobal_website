@@ -58,7 +58,8 @@ export async function claimWebhookEvent(
         return { claimed: false, duplicate: true, eventId };
       }
       const createdAt = data?.created_at ? new Date(String(data.created_at)).getTime() : 0;
-      const stale = !createdAt || Date.now() - createdAt >= 120_000;
+      const failed = String(data?.status || '') === 'failed';
+      const stale = failed || !createdAt || Date.now() - createdAt >= 120_000;
       if (!stale) {
         return { claimed: false, duplicate: false, failed: true, eventId };
       }
@@ -69,8 +70,10 @@ export async function claimWebhookEvent(
         .update({ created_at: takenAt, status: 'processing' })
         .eq('provider', provider)
         .eq('event_id', eventId)
-        .eq('status', 'processing');
-      takeQuery = createdAt ? takeQuery.lte('created_at', cutoff) : takeQuery.is('created_at', null);
+        .in('status', failed ? ['failed'] : ['processing']);
+      if (!failed) {
+        takeQuery = createdAt ? takeQuery.lte('created_at', cutoff) : takeQuery.is('created_at', null);
+      }
       const { data: taken } = await takeQuery.select('event_id').maybeSingle();
       if (taken?.event_id) {
         return { claimed: true, duplicate: false, retry: true, eventId };

@@ -1,9 +1,11 @@
+import crypto from 'crypto'
 import { CONTACT } from '@/lib/contact'
 import { MAIL_EVENTS, type MailEventId, type MailEventPayload } from '@/lib/mail/events'
 import { renderMail } from '@/lib/mail/templates'
 import { deliverMail, resolveMailTransportReady } from '@/lib/mail/transport'
 import { attemptOutboxSend, enqueueMail, type OutboxRow } from '@/lib/mail/outbox'
 import { mailAdminClient } from '@/lib/mail/client'
+import { offerUnsubscribeUrl } from '@/lib/mail/unsubscribe'
 
 function adminClient() {
   return mailAdminClient()
@@ -47,18 +49,35 @@ function relatedId(event: MailEventId, payload: MailEventPayload): string | null
     return payload.serviceId || null
   }
   if (event === 'invoice_issued') return payload.invoiceId || payload.orderId || null
-  if (event === 'contact_lead' || event === 'offer_notice') return null
-  return payload.orderId || null
+  if (event === 'contact_lead' || event === 'offer_notice') return payload.email || payload.href || null
+  return payload.orderId || payload.href || null
 }
 
-function idempotencyKey(event: MailEventId, payload: MailEventPayload, to: string): string {
-  const rel = relatedId(event, payload) || payload.subject || payload.planName || 'none'
-  const day = new Date().toISOString().slice(0, 13)
+export function mailIdempotencyKey(event: MailEventId, payload: MailEventPayload, to: string): string {
+  const rel = relatedId(event, payload) || payload.subject || payload.planName || ''
+  const hour = new Date().toISOString().slice(0, 13)
+  if (!relatedId(event, payload) || event === 'contact_lead' || event === 'offer_notice' || event === 'staff_notice') {
+    const digest = crypto
+      .createHash('sha256')
+      .update(`${payload.email || ''}|${payload.subject || ''}|${payload.message || ''}|${payload.href || ''}`)
+      .digest('hex')
+      .slice(0, 16)
+    const minute = new Date().toISOString().slice(0, 16)
+    return `${event}:${to}:${digest}:${minute}`.slice(0, 240)
+  }
   if (event === 'onion_request_update') {
     const stamp = payload.hostname || payload.subject || 'update'
-    return `${event}:${to}:${rel}:${stamp}:${day}`.slice(0, 240)
+    return `${event}:${to}:${rel}:${stamp}:${hour}`.slice(0, 240)
   }
-  return `${event}:${to}:${rel}:${day}`.slice(0, 240)
+  return `${event}:${to}:${rel}:${hour}`.slice(0, 240)
+}
+
+function redactInviteLog(event: MailEventId, body: string): string {
+  if (event !== 'deal_room_invite' && event !== 'reseller_invite') return body
+  return body
+    .replace(/invite token [A-Za-z0-9._-]+/gi, 'invite token [redacted]')
+    .replace(/invite=[^&\s]+/gi, 'invite=[redacted]')
+    .replace(/token=[^&\s]+/gi, 'token=[redacted]')
 }
 
 export type EmitMailResult = {
@@ -87,9 +106,20 @@ export async function emitMailEvent(
     }
 
     const { renderMailWithOverrides } = await import('@/lib/mail/templateOverrides')
-    const rendered = await renderMailWithOverrides(event, payload, adminClient())
+    let rendered = await renderMailWithOverrides(event, payload, adminClient())
+    if (event === 'offer_notice') {
+      const unsub = offerUnsubscribeUrl(to)
+      if (unsub) {
+        rendered = {
+          ...rendered,
+          text: `${rendered.text}\n\nStop offer mail: ${unsub}`,
+          html: `${rendered.html}<p style="margin-top:16px;font-size:12px;color:#9fb0cc;"><a href="${unsub}" style="color:#7db4ff;">Unsubscribe from offer mail</a></p>`,
+        }
+      }
+    }
+    const replyTo = event === 'contact_lead' ? payload.email || CONTACT.email.general : CONTACT.email.support
     const queued = await enqueueMail({
-      idempotencyKey: idempotencyKey(event, payload, to),
+      idempotencyKey: mailIdempotencyKey(event, payload, to),
       to,
       subject: rendered.subject,
       html: rendered.html,
@@ -97,14 +127,14 @@ export async function emitMailEvent(
       template: event,
       relatedId: relatedId(event, payload),
       relatedType: relatedType(event),
-      replyTo: event === 'contact_lead' ? payload.email || CONTACT.email.general : CONTACT.email.support,
+      replyTo,
     })
 
     if (queued.status === 'suppressed') {
       await logEmail({
         recipient: to,
         subject: rendered.subject,
-        body: rendered.text,
+        body: redactInviteLog(event, rendered.text),
         template: event,
         related_id: relatedId(event, payload),
         related_type: relatedType(event),
@@ -124,7 +154,7 @@ export async function emitMailEvent(
         const result = await attemptOutboxSend(admin, data as OutboxRow)
         return {
           sent: result.sent,
-          skipped: result.status === 'skipped',
+          skipped: !result.sent,
           error: result.error,
           outboxId: queued.id,
         }
@@ -157,7 +187,7 @@ export async function emitMailEvent(
     await logEmail({
       recipient: to,
       subject: rendered.subject,
-      body: rendered.text,
+      body: redactInviteLog(event, rendered.text),
       template: event,
       related_id: relatedId(event, payload),
       related_type: relatedType(event),

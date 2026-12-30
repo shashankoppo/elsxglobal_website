@@ -16,8 +16,9 @@ export type RateLimitResult = {
 
 export function clientIpFromHeaders(headers: Headers): string {
   return (
-    headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    headers.get('cf-connecting-ip')?.trim() ||
     headers.get('x-real-ip')?.trim() ||
+    headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     'unknown'
   );
 }

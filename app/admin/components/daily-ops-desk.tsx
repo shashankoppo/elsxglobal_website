@@ -249,9 +249,9 @@ export function DailyOpsDesk({ role, me, showToast }: { role: AdminRole; me: str
     { label: 'Services waiting', n: data.health.services_waiting, href: '/admin/services/' },
     { label: 'Suspended services', n: data.health.services_suspended, href: '/admin/services/?status=suspended' },
     { label: 'Failed jobs', n: data.health.jobs_failed, href: '/admin/orchestration/' },
-    { label: 'Queued jobs', n: data.health.jobs_pending, href: '/admin/orchestration/' },
+    { label: 'Open jobs', n: data.health.jobs_pending, href: '/admin/orchestration/' },
     { label: 'Failed mail', n: data.health.mail_failed, href: '/admin/emails/' },
-    { label: 'Queued mail', n: data.health.mail_queued, href: '/admin/emails/' },
+    { label: 'Waiting mail', n: data.health.mail_queued, href: '/admin/emails/' },
     { label: 'Nodes offline', n: data.health.nodes_offline, href: '/admin/settings-nodes/' },
   ];
 

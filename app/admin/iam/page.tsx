@@ -4,11 +4,13 @@ import { AutoToolbar, DeskPager, useAutoDesk } from '../components/desk-kit';
 import { useEffect, useState } from 'react';
 import { adminFetch } from '../components/admin-fetch';
 import { AdminUserPicker } from '../components/AdminUserPicker';
+import { useAdmin } from '../layout-client';
+import { PAM_SCOPED_ACTIONS } from '@/lib/iam/catalog';
 
 type Binding = { id?: string; user_id: string; entity_type: string; entity_id: string; role: string };
 type Grant = { id: string; user_id: string; action: string; status: string; expires_at: string | null; reason: string };
 
-function OrgPanel({ onDone }: { onDone: (msg: string) => void }) {
+function OrgPanel({ onDone, canWrite }: { onDone: (msg: string) => void; canWrite: boolean }) {
   const [orgs, setOrgs] = useState<{ id: string; name: string; slug: string }[]>([]);
   const [name, setName] = useState('');
   const [ownerId, setOwnerId] = useState('');
@@ -30,6 +32,8 @@ function OrgPanel({ onDone }: { onDone: (msg: string) => void }) {
   const deskOrgs = useAutoDesk(orgs, 'orgs', { source: orgs });
   return (
     <div className="grid gap-4 sm:grid-cols-2 rounded border border-border p-4">
+      {canWrite ? (
+      <>
       <form
         className="space-y-2"
         onSubmit={async (e) => {
@@ -69,6 +73,10 @@ function OrgPanel({ onDone }: { onDone: (msg: string) => void }) {
         </select>
         <button className="rounded bg-signal px-3 py-2 text-sm font-semibold text-black" type="submit">Invite</button>
       </form>
+      </>
+      ) : (
+        <p className="sm:col-span-2 text-sm text-muted-foreground">Organization writes require a master admin. Scoped staff can read the roster.</p>
+      )}
       <div className="sm:col-span-2 space-y-1">
         <AutoToolbar desk={deskOrgs} />
         {deskOrgs.visible.map((o) => (
@@ -82,6 +90,8 @@ function OrgPanel({ onDone }: { onDone: (msg: string) => void }) {
 }
 
 export default function AdminIamPage() {
+  const adminCtx = useAdmin();
+  const canWrite = adminCtx?.admin?.role === 'master';
   const [bindings, setBindings] = useState<Binding[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);
   const [msg, setMsg] = useState('');
@@ -150,7 +160,8 @@ export default function AdminIamPage() {
       </form>
       {loading ? <p className="text-sm text-muted-foreground">Loading identity records…</p> : null}
       {!loading && bindings.length === 0 ? <p className="text-sm text-muted-foreground">No entity bindings yet.</p> : null}
-      <OrgPanel onDone={(m) => { setMsg(m); load(); }} />
+      <OrgPanel canWrite={canWrite} onDone={(m) => { setMsg(m); load(); }} />
+      {canWrite ? (
       <form onSubmit={bind} className="grid gap-2 sm:grid-cols-2 rounded border border-border p-4">
         <h2 className="sm:col-span-2 text-sm font-semibold">Entity binding</h2>
         <AdminUserPicker value={form.user_id} onChange={(id) => setForm({ ...form, user_id: id })} placeholder="User email or UUID" />
@@ -174,23 +185,29 @@ export default function AdminIamPage() {
         </select>
         <button className="sm:col-span-2 w-fit rounded bg-signal px-3 py-2 text-sm font-semibold text-black" type="submit">Save binding</button>
       </form>
+      ) : (
+        <p className="text-sm text-muted-foreground">Only a master admin can bind people or issue PAM grants. Request a grant from master before a scoped destructive action.</p>
+      )}
+      {canWrite ? (
       <form onSubmit={issue} className="grid gap-2 sm:grid-cols-2 rounded border border-border p-4">
         <h2 className="sm:col-span-2 text-sm font-semibold">PAM grant (60 minutes)</h2>
         <AdminUserPicker value={pam.user_id} onChange={(id) => setPam({ ...pam, user_id: id })} placeholder="Staff email or UUID" />
         <select value={pam.pam_action} onChange={(e) => setPam({ ...pam, pam_action: e.target.value })} className="rounded border border-border bg-background px-3 py-2 text-sm">
-          {['refund-order', 'revoke-admin', 'set-admin-role', 'save-payment-settings', 'delete-node', 'bulk-delete-orders', 'delete-customer-user', 'correct-customer-identity'].map((a) => (
+          {PAM_SCOPED_ACTIONS.map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
         </select>
         <input required minLength={8} placeholder="Reason" value={pam.reason} onChange={(e) => setPam({ ...pam, reason: e.target.value })} className="sm:col-span-2 rounded border border-border bg-background px-3 py-2 text-sm" />
         <button className="w-fit rounded bg-signal px-3 py-2 text-sm font-semibold text-black" type="submit">Issue grant</button>
       </form>
+      ) : null}
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">Bindings</h2>
         <AutoToolbar desk={deskIamBindings} noSearch />
         {deskIamBindings.visible.map((b) => (
           <div key={`${b.user_id}-${b.entity_type}-${b.entity_id}-${b.role}`} className="flex items-center justify-between gap-3 text-xs font-mono">
             <span>{b.user_id} · {b.entity_type}:{b.entity_id} · {b.role}</span>
+            {canWrite ? (
             <button
               type="button"
               className="rounded bg-red-500/20 px-2 py-1"
@@ -204,6 +221,7 @@ export default function AdminIamPage() {
             >
               Unbind
             </button>
+            ) : null}
           </div>
         ))}
         <DeskPager desk={deskIamBindings} />
@@ -215,7 +233,7 @@ export default function AdminIamPage() {
         {deskPamGrants.visible.map((g) => (
           <div key={g.id} className="flex items-center justify-between gap-3 text-xs font-mono">
             <span>{g.user_id} · {g.action} · {g.status} · {g.expires_at || ''}</span>
-            {g.status === 'active' && (
+            {canWrite && g.status === 'active' && (
               <button type="button" className="rounded bg-red-500/20 px-2 py-1" onClick={async () => {
                 if (!window.confirm('Revoke this PAM grant?')) return;
                 const res = await adminFetch('pam-revoke', { id: g.id });

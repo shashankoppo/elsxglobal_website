@@ -4,12 +4,14 @@
  * Usage: node scripts/meter-collect.mjs
  * Requires ADMIN_SECRET + public site URL (or METER_COLLECT_URL).
  */
+import { loadAdminSecret } from './load-admin-secret.mjs';
+
 const base =
   process.env.METER_COLLECT_URL ||
   process.env.NEXT_PUBLIC_SITE_URL ||
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
   '';
-const secret = process.env.ADMIN_SECRET || '';
+const secret = loadAdminSecret();
 
 if (!base || !secret) {
   console.error('[meter-collect] Missing METER_COLLECT_URL/SITE_URL or ADMIN_SECRET');

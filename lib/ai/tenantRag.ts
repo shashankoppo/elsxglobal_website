@@ -1,15 +1,18 @@
 /**
- * Tenant-isolated retrieval. Uses embeddings when LiteLLM answers; otherwise lexical.
- * Does not invent documents or traffic.
+ * Tenant-isolated retrieval over documents the caller stored.
+ * Uses embeddings when the gateway probe succeeds; otherwise lexical over those documents.
+ * Does not invent documents, KB articles, or product-route neighbors.
  */
 
 import { LiteLLMClient } from '@/lib/ai/litellm';
-import { searchKnowledgeBase, type KnowledgeHit } from '@/lib/ai/agents/knowledge';
+import type { KnowledgeHit } from '@/lib/ai/agents/knowledge';
 
 export type TenantRagResult = {
   mode: 'vector' | 'lexical';
   note: string;
   hits: KnowledgeHit[];
+  gatewayOperational: boolean;
+  gatewayDetail: string;
 };
 
 function cosine(a: number[], b: number[]): number {
@@ -26,6 +29,60 @@ function cosine(a: number[], b: number[]): number {
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
 
+function scoreText(query: string, hay: string): number {
+  const tokens = query
+    .toLowerCase()
+    .split(/[^a-z0-9+]+/i)
+    .filter((token) => token.length > 1);
+  if (!tokens.length) return 0;
+  const text = hay.toLowerCase();
+  let score = 0;
+  for (const token of tokens) {
+    if (text.includes(token)) score += 1;
+  }
+  return score;
+}
+
+function lexicalTenantHits(
+  query: string,
+  tenantId: string,
+  docs: Array<{ id: string; title: string; body: string }>,
+): KnowledgeHit[] {
+  return docs
+    .map((doc) => ({
+      source: 'kb' as const,
+      id: `${tenantId}:${doc.id}`,
+      title: doc.title,
+      excerpt: doc.body.slice(0, 240),
+      score: scoreText(query, `${doc.title} ${doc.body}`),
+    }))
+    .filter((hit) => hit.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
+}
+
+async function probeGateway(): Promise<{ operational: boolean; detail: string }> {
+  try {
+    const litellm = new LiteLLMClient();
+    const probe = await litellm.probeRuntime();
+    if (probe.ok && probe.configured && probe.reachable && probe.authenticated) {
+      return {
+        operational: true,
+        detail: probe.message || 'Gateway runtime answered the live probe.',
+      };
+    }
+    return {
+      operational: false,
+      detail: probe.message || 'Gateway probe has not succeeded.',
+    };
+  } catch (error: unknown) {
+    return {
+      operational: false,
+      detail: error instanceof Error ? error.message : 'Gateway probe failed.',
+    };
+  }
+}
+
 export async function retrieveTenantKnowledge(opts: {
   query: string;
   tenantId: string;
@@ -33,13 +90,27 @@ export async function retrieveTenantKnowledge(opts: {
 }): Promise<TenantRagResult> {
   const query = String(opts.query || '').trim();
   const tenantDocs = (opts.documents || []).filter((doc) => doc.id && doc.body);
-  const lexical = searchKnowledgeBase(query, 5, 'portal');
+  const gateway = await probeGateway();
 
-  if (!process.env.LITELLM_BASE_URL || !tenantDocs.length) {
+  if (!tenantDocs.length) {
     return {
       mode: 'lexical',
-      note: 'Embeddings are unavailable or this tenant has no stored documents. Lexical retrieval was used.',
+      note: 'This tenant has no stored documents. Hits stay empty.',
+      hits: [],
+      gatewayOperational: gateway.operational,
+      gatewayDetail: gateway.detail,
+    };
+  }
+
+  const lexical = lexicalTenantHits(query, opts.tenantId, tenantDocs);
+
+  if (!gateway.operational) {
+    return {
+      mode: 'lexical',
+      note: `Gateway probe did not succeed (${gateway.detail}). Vector retrieval stayed closed. Lexical retrieval used documents stored on this tenant.`,
       hits: lexical,
+      gatewayOperational: false,
+      gatewayDetail: gateway.detail,
     };
   }
 
@@ -51,8 +122,10 @@ export async function retrieveTenantKnowledge(opts: {
     if (!embedded.success || !queryVec) {
       return {
         mode: 'lexical',
-        note: 'Embeddings helper did not return vectors. Lexical retrieval was used.',
+        note: 'Embeddings helper did not return vectors. Lexical retrieval used documents stored on this tenant.',
         hits: lexical,
+        gatewayOperational: true,
+        gatewayDetail: gateway.detail,
       };
     }
     const ranked = tenantDocs
@@ -69,20 +142,26 @@ export async function retrieveTenantKnowledge(opts: {
     if (!ranked.length) {
       return {
         mode: 'lexical',
-        note: 'Vector retrieval returned no tenant hits. Lexical retrieval was used.',
+        note: 'Vector retrieval returned no tenant hits. Lexical retrieval used documents stored on this tenant.',
         hits: lexical,
+        gatewayOperational: true,
+        gatewayDetail: gateway.detail,
       };
     }
     return {
       mode: 'vector',
-      note: 'Tenant-isolated vector retrieval.',
+      note: 'Tenant-isolated vector retrieval over stored documents.',
       hits: ranked,
+      gatewayOperational: true,
+      gatewayDetail: gateway.detail,
     };
   } catch {
     return {
       mode: 'lexical',
-      note: 'Embeddings helper failed. Lexical retrieval was used.',
+      note: 'Embeddings helper failed. Lexical retrieval used documents stored on this tenant.',
       hits: lexical,
+      gatewayOperational: true,
+      gatewayDetail: gateway.detail,
     };
   }
 }

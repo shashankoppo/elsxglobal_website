@@ -360,12 +360,19 @@ async function deskPost(req: NextRequest) {
             .map((doc) => ({ id: String(doc.id), title: String(doc.title || doc.id), body: String(doc.body) }))
         : [];
       const ragOwner = await resolveCloudCreateOwnerId(supabase, user.id, body.owner_id != null ? String(body.owner_id) : null);
-      const retrieved = await retrieveTenantKnowledge({
-        query,
-        tenantId: ragOwner.error ? user.id : ragOwner.ownerId,
-        documents: docs,
-      });
-      return ok(retrieved);
+      if (ragOwner.error) return err('FORBIDDEN', ragOwner.error, { status: 403 });
+      try {
+        const retrieved = await retrieveTenantKnowledge({
+          query,
+          tenantId: ragOwner.ownerId,
+          documents: docs,
+        });
+        return ok(retrieved);
+      } catch {
+        return err('UPSTREAM_UNAVAILABLE', 'Retrieval did not return hits. A failed retrieve does not invent neighbors.', {
+          status: 503,
+        });
+      }
     }
 
     if (action === 'test_prompt' || action === 'completion' || action === 'chat') {

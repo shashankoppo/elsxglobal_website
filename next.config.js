@@ -108,6 +108,7 @@ const nextConfig = {
       '@posthog/mcp',
       'nodemailer',
       'web-push',
+      'sharp',
     ],
   },
   webpack: (config) => {
@@ -129,6 +130,7 @@ const nextConfig = {
       'ssh2',
       'nodemailer',
       'web-push',
+      'sharp',
     ];
     return config;
   },

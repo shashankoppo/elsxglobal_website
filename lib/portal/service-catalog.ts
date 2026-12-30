@@ -143,7 +143,7 @@ export const CATALOG_SERVICES: readonly CatalogService[] = [
   desk('d1', 'Serverless SQL', 'database', 'Account SQL databases recorded for this deployment.', [NAME, ENV], ['Engine', 'Status']),
   desk('hyperdrive', 'Hyperdrive', 'database', 'Database acceleration configs pointing at a recorded origin.', [NAME, HOST], ['Origin', 'Status']),
 
-  desk('images', 'Images', 'images', 'Image bucket and transformation records.', [NAME], ['Variants', 'Status']),
+  desk('images', 'Images', 'images', 'Uploaded images and in-process transform variants on this deployment.', [NAME], ['Variants', 'Status']),
   desk('stream', 'Stream', 'images', 'Video asset records.', [NAME], ['Duration', 'Status']),
 
   desk('zt-overview', 'Zero Trust overview', 'zeroTrust', 'Access, gateway, and tunnel posture for this account.', [NAME], ['Apps', 'Policies'], '/portal/zero-trust'),

@@ -51,3 +51,6 @@ supabase/.temp/
 .gate-*.log
 .docker-svc.txt
 
+# Local Pages and Images byte stores
+.data/
+

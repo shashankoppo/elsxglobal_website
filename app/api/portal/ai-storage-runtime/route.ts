@@ -12,6 +12,17 @@ import { createUserScopedClient } from '@/lib/supabase/server';
 import { MAX_OBJECT_BYTES, formatBytes, sanitizeBucketName, sanitizeObjectKey } from '@/lib/storage/objectKeys';
 import { putStoredObject } from '@/lib/storage/objectStore';
 import { listCloudDeskOwnerIds } from '@/lib/portal/cloudDeskAccess';
+import {
+  inspectImage,
+  parseTransformSpec,
+  probeImageRuntime,
+  readStoredImage,
+  removeStoredImage,
+  sanitizeVariantName,
+  storeOriginalImage,
+  storeVariantImage,
+  transformImage,
+} from '@/lib/images/runtime';
 
 const PRODUCTS = new Set(['d1', 'vectorize', 'hyperdrive', 'images', 'stream', 'secrets', 'artifacts']);
 const RESOURCE_SELECT = 'id, kind, name, status, environment, metadata, revision, created_at, updated_at';
@@ -432,15 +443,57 @@ async function ensureArtifactsBucket(supabase: Client, userId: string): Promise<
 
 async function capabilities(supabase: Client, user: { id: string }) {
   const storage = await storageCapability(supabase, user);
+  const images = await probeImageRuntime();
   return {
     d1: { engine: 'sqlite-memory', isolated: true },
     vectorize: { search: 'brute-force' },
     hyperdrive: { originStored: true, poolLatency: null, poolConnected: false },
-    images: { transform: false, reason: 'No image transform library is installed on this deployment.' },
+    images: {
+      transform: images.ok,
+      engine: images.engine,
+      version: images.version,
+      reason: images.reason,
+    },
     stream: { playback: false, reason: 'No stream playback backend is attached.' },
     secrets: { writeOnly: true, hash: 'sha256' },
     artifacts: { storage: storage.available, buckets: storage.buckets, detail: storage.detail },
   };
+}
+
+type StoredVariant = {
+  name: string;
+  format: string;
+  width: number;
+  height: number;
+  bytes: number;
+  quality: number;
+  fit: string;
+  latencyMs: number;
+};
+
+function storedVariants(metadata: Record<string, unknown>): StoredVariant[] {
+  const raw = metadata.variants;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => {
+      const row = item as Record<string, unknown>;
+      return {
+        name: String(row.name || ''),
+        format: String(row.format || ''),
+        width: Number(row.width) || 0,
+        height: Number(row.height) || 0,
+        bytes: Number(row.bytes) || 0,
+        quality: Number(row.quality) || 0,
+        fit: String(row.fit || ''),
+        latencyMs: Number(row.latencyMs) || 0,
+      };
+    })
+    .filter((row) => row.name);
+}
+
+function imagePreviewPath(id: string, preview: string): string {
+  return `/api/portal/ai-storage-runtime?product=images&id=${encodeURIComponent(id)}&preview=${encodeURIComponent(preview)}`;
 }
 
 export async function GET(req: NextRequest) {
@@ -453,7 +506,54 @@ export async function GET(req: NextRequest) {
   if (!product) return ok({ capabilities: caps });
   if (!PRODUCTS.has(product)) return err('BAD_REQUEST', 'Unknown runtime product.', { status: 400 });
 
-  if (product === 'images') return ok({ capabilities: caps.images, transform: false });
+  if (product === 'images') {
+    const preview = String(url.searchParams.get('preview') || '');
+    if (preview) {
+      if (!id) return err('BAD_REQUEST', 'Image id is required.', { status: 400 });
+      const row = await loadOwned(supabase, user.id, 'images', id);
+      if (!row) return err('NOT_FOUND', 'That image is not on this desk.', { status: 404 });
+      const variantName = preview === 'original' ? null : sanitizeVariantName(preview);
+      if (preview !== 'original' && !variantName) return err('BAD_REQUEST', 'Variant name is invalid.', { status: 400 });
+      const format = preview === 'original'
+        ? String(row.metadata.originalFormat || 'png')
+        : storedVariants(row.metadata).find((item) => item.name === variantName)?.format || '';
+      if (!format) return err('NOT_FOUND', 'That variant is not stored on this image.', { status: 404 });
+      const stored = await readStoredImage({
+        userId: user.id,
+        resourceId: row.id,
+        variant: variantName,
+        format,
+      });
+      if (!stored.ok) return err('NOT_FOUND', stored.error, { status: 404 });
+      return new Response(new Uint8Array(stored.body), {
+        status: 200,
+        headers: {
+          'Content-Type': stored.contentType,
+          'Cache-Control': 'private, no-store',
+        },
+      });
+    }
+    if (!id) return ok({ capabilities: caps.images, transform: caps.images.transform });
+    const row = await loadOwned(supabase, user.id, 'images', id);
+    if (!row) return err('NOT_FOUND', 'That image is not on this desk.', { status: 404 });
+    const variants = storedVariants(row.metadata);
+    return ok({
+      resource: row,
+      capabilities: caps.images,
+      stored: Boolean(row.metadata.stored),
+      original: row.metadata.stored
+        ? {
+            width: Number(row.metadata.originalWidth) || 0,
+            height: Number(row.metadata.originalHeight) || 0,
+            format: String(row.metadata.originalFormat || ''),
+            bytes: Number(row.metadata.originalBytes) || 0,
+            preview: imagePreviewPath(row.id, 'original'),
+          }
+        : null,
+      variants: variants.map((item) => ({ ...item, preview: imagePreviewPath(row.id, item.name) })),
+      lastTransformMs: typeof row.metadata.lastTransformMs === 'number' ? row.metadata.lastTransformMs : null,
+    });
+  }
   if (product === 'stream') return ok({ capabilities: caps.stream, playback: false });
   if (product === 'hyperdrive') {
     if (!id) return ok({ capabilities: caps.hyperdrive });
@@ -668,6 +768,85 @@ async function handleJson(supabase: Client, userId: string, body: Record<string,
     return ok({ resource: publicSecret(patched) });
   }
 
+  if (product === 'images' && action === 'transform') {
+    const probe = await probeImageRuntime();
+    if (!probe.ok) return err('UNAVAILABLE', probe.reason, { status: 503 });
+    const row = await loadOwned(supabase, userId, 'images', id);
+    if (!row) return err('NOT_FOUND', 'That image is not on this desk.', { status: 404 });
+    if (!row.metadata.stored) return err('BAD_REQUEST', 'Upload an image before transforming.', { status: 400 });
+    const variantName = sanitizeVariantName(body.variant || body.name);
+    if (!variantName) return err('BAD_REQUEST', 'Variant name must be 1–40 letters, numbers, underscores, or hyphens.', { status: 400 });
+    const parsed = parseTransformSpec(body);
+    if (!parsed.ok) return err('BAD_REQUEST', parsed.error, { status: 400 });
+    const original = await readStoredImage({
+      userId,
+      resourceId: row.id,
+      format: String(row.metadata.originalFormat || 'png'),
+    });
+    if (!original.ok) return err('NOT_FOUND', original.error, { status: 404 });
+    const transformed = await transformImage(original.body, parsed.spec);
+    if ('error' in transformed) return err('BAD_REQUEST', transformed.error, { status: 400 });
+    const previous = storedVariants(row.metadata).find((item) => item.name === variantName);
+    if (previous && previous.format !== transformed.meta.format) {
+      await removeStoredImage({ userId, resourceId: row.id, variant: variantName, format: previous.format });
+    }
+    const saved = await storeVariantImage({
+      userId,
+      resourceId: row.id,
+      name: variantName,
+      body: transformed.body,
+      format: transformed.meta.format,
+    });
+    if (!saved.ok) return err('STORE_FAILED', saved.error, { status: 503 });
+    const nextVariant: StoredVariant = {
+      name: variantName,
+      format: transformed.meta.format,
+      width: transformed.meta.width,
+      height: transformed.meta.height,
+      bytes: transformed.meta.bytes,
+      quality: parsed.spec.quality,
+      fit: parsed.spec.fit,
+      latencyMs: transformed.latencyMs,
+    };
+    const variants = [...storedVariants(row.metadata).filter((item) => item.name !== variantName), nextVariant];
+    const patched = await patchResource(supabase, userId, row, {
+      ...row.metadata,
+      variants,
+      lastTransformMs: transformed.latencyMs,
+      lastTransformAt: new Date().toISOString(),
+      lastVariant: variantName,
+    });
+    await writeEvent(supabase, userId, row.id, 'images', 'transform', `${variantName} ${transformed.meta.width}x${transformed.meta.height} ${transformed.latencyMs}ms`);
+    return ok({
+      resource: patched,
+      variant: { ...nextVariant, preview: imagePreviewPath(row.id, variantName) },
+      latencyMs: transformed.latencyMs,
+      originalPreview: imagePreviewPath(row.id, 'original'),
+    });
+  }
+
+  if (product === 'images' && action === 'delete-variant') {
+    const row = await loadOwned(supabase, userId, 'images', id);
+    if (!row) return err('NOT_FOUND', 'That image is not on this desk.', { status: 404 });
+    const variantName = sanitizeVariantName(body.variant || body.name);
+    if (!variantName) return err('BAD_REQUEST', 'Variant name is required.', { status: 400 });
+    const current = storedVariants(row.metadata).find((item) => item.name === variantName);
+    if (!current) return err('NOT_FOUND', 'That variant is not stored on this image.', { status: 404 });
+    await removeStoredImage({ userId, resourceId: row.id, variant: variantName, format: current.format });
+    const variants = storedVariants(row.metadata).filter((item) => item.name !== variantName);
+    const patched = await patchResource(supabase, userId, row, { ...row.metadata, variants });
+    await writeEvent(supabase, userId, row.id, 'images', 'delete-variant', variantName);
+    return ok({ resource: patched, variants });
+  }
+
+  if (product === 'images' && action === 'delete-bytes') {
+    const row = await loadOwned(supabase, userId, 'images', id);
+    if (!row) return err('NOT_FOUND', 'That image is not on this desk.', { status: 404 });
+    await removeStoredImage({ userId, resourceId: row.id });
+    await writeEvent(supabase, userId, row.id, 'images', 'delete-bytes', row.name);
+    return ok({ deleted: true });
+  }
+
   if (product === 'hyperdrive' && action === 'save-origin') {
     const row = await loadOwned(supabase, userId, 'hyperdrive', id);
     if (!row) return err('NOT_FOUND', 'That accelerator is not on this desk.', { status: 404 });
@@ -684,8 +863,50 @@ async function handleJson(supabase: Client, userId: string, body: Record<string,
   return err('BAD_REQUEST', 'Unknown runtime action.', { status: 400 });
 }
 
-async function handleArtifactUpload(supabase: Client, user: { id: string }, req: NextRequest) {
-  const form = await req.formData();
+async function handleImageUpload(supabase: Client, user: { id: string }, form: FormData) {
+  const probe = await probeImageRuntime();
+  if (!probe.ok) return err('UNAVAILABLE', probe.reason, { status: 503 });
+  const id = asText(form.get('id'), 80);
+  const file = form.get('file');
+  const row = await loadOwned(supabase, user.id, 'images', id);
+  if (!row) return err('NOT_FOUND', 'That image is not on this desk.', { status: 404 });
+  if (!(file instanceof File)) return err('BAD_REQUEST', 'Attach an image file to upload.', { status: 400 });
+  if (file.size <= 0) return err('BAD_REQUEST', 'The selected file is empty.', { status: 400 });
+  const body = Buffer.from(await file.arrayBuffer());
+  const inspected = await inspectImage(body);
+  if ('error' in inspected) return err('BAD_REQUEST', inspected.error, { status: 400 });
+  if (row.metadata.stored && row.metadata.originalFormat) {
+    await removeStoredImage({ userId: user.id, resourceId: row.id });
+  }
+  const saved = await storeOriginalImage({
+    userId: user.id,
+    resourceId: row.id,
+    body,
+    format: inspected.format,
+  });
+  if (!saved.ok) return err('STORE_FAILED', saved.error, { status: 503 });
+  const patched = await patchResource(supabase, user.id, row, {
+    ...row.metadata,
+    stored: true,
+    originalFormat: inspected.format,
+    originalWidth: inspected.width,
+    originalHeight: inspected.height,
+    originalBytes: inspected.bytes,
+    originalName: asText(file.name, 120) || 'image',
+    variants: [],
+    lastTransformMs: null,
+  });
+  await writeEvent(supabase, user.id, row.id, 'images', 'upload', `${inspected.width}x${inspected.height} ${inspected.format}`);
+  return ok({
+    resource: patched,
+    original: {
+      ...inspected,
+      preview: imagePreviewPath(row.id, 'original'),
+    },
+  });
+}
+
+async function handleArtifactUpload(supabase: Client, user: { id: string }, form: FormData) {
   const id = asText(form.get('id'), 80);
   const file = form.get('file');
   const row = await loadOwned(supabase, user.id, 'artifacts', id);
@@ -752,7 +973,9 @@ export async function POST(req: NextRequest) {
   if (!user) return err('UNAUTHORIZED', 'Sign in to use this runtime.', { status: 401 });
   const contentType = req.headers.get('content-type') || '';
   if (contentType.includes('multipart/form-data')) {
-    return handleArtifactUpload(supabase, user, req);
+    const form = await req.formData();
+    if (asText(form.get('product'), 40) === 'images') return handleImageUpload(supabase, user, form);
+    return handleArtifactUpload(supabase, user, form);
   }
   const body = asRecord(await req.json().catch(() => null));
   if (!Object.keys(body).length) return err('BAD_REQUEST', 'JSON body is required.', { status: 400 });

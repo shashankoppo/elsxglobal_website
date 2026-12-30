@@ -303,7 +303,7 @@ export type AiStorageCapabilities = {
   d1: { engine: string; isolated: boolean };
   vectorize: { search: string };
   hyperdrive: { originStored: boolean; poolLatency: number | null; poolConnected: boolean };
-  images: { transform: boolean; reason: string };
+  images: { transform: boolean; reason: string; engine?: string; version?: string | null };
   stream: { playback: boolean; reason: string };
   secrets: { writeOnly: boolean; hash: string };
   artifacts: { storage: boolean; buckets: { id: string; name: string }[]; detail: string };
@@ -327,7 +327,9 @@ export async function loadAiStorageCapabilities(): Promise<{
       },
       images: {
         transform: Boolean(asRecord(caps.images).transform),
-        reason: text(asRecord(caps.images).reason, 'No image transform library is installed on this deployment.'),
+        reason: text(asRecord(caps.images).reason, 'The image transform runtime has not answered.'),
+        engine: text(asRecord(caps.images).engine) || undefined,
+        version: asRecord(caps.images).version == null ? null : text(asRecord(caps.images).version) || null,
       },
       stream: {
         playback: Boolean(asRecord(caps.stream).playback),

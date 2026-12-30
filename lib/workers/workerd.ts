@@ -1,4 +1,10 @@
 import { createClient } from '@/lib/supabase/resilientClient';
+import {
+  isLoopbackRuntimeUrl,
+  normalizeWorkerdUrl,
+  probeWorkerdAt,
+  workerdBaseUrl,
+} from '@/lib/workers/inventory';
 
 export interface Worker {
   id: string;
@@ -25,11 +31,62 @@ export interface WorkerLog {
 }
 
 export interface WorkerMetrics {
-  requests: number;
-  errors: number;
-  p50Ms: number;
-  p99Ms: number;
-  cpuTimeMs: number;
+  requests: number | null;
+  errors: number | null;
+  p50Ms: number | null;
+  p99Ms: number | null;
+  cpuTimeMs: number | null;
+  published: boolean;
+  detail: string;
+}
+
+export type WorkerdAdapterResolution = {
+  url: string;
+  source: 'env' | 'settings';
+  loopback: boolean;
+};
+
+const INVOKE_TIMEOUT_MS = 5_000;
+const UNPUBLISHED_METRICS_DETAIL =
+  'Workerd adapter metrics are unpublished while the daemon is down, unconfigured, or did not return a metrics payload. Null is not a healthy zero.';
+
+function unpublishedWorkerMetrics(): WorkerMetrics {
+  return {
+    requests: null,
+    errors: null,
+    p50Ms: null,
+    p99Ms: null,
+    cpuTimeMs: null,
+    published: false,
+    detail: UNPUBLISHED_METRICS_DETAIL,
+  };
+}
+
+function metricNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function looksLikeManagementCatalog(payload: unknown): boolean {
+  if (!payload || typeof payload !== 'object') return false;
+  const rec = payload as Record<string, unknown>;
+  if (typeof rec.service === 'string' && /workerd API/i.test(rec.service)) return true;
+  return Array.isArray(rec.routes) && rec.status == null && rec.invoked == null;
+}
+
+function parseInvokePayload(payload: unknown): { status: number; headers: Record<string, string>; body: string } | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const rec = payload as Record<string, unknown>;
+  if (rec.invoked !== true && rec.executed !== true) return null;
+  const status = typeof rec.status === 'number' ? rec.status : typeof rec.statusCode === 'number' ? rec.statusCode : null;
+  if (status == null || status < 100 || status > 599) return null;
+  const headers: Record<string, string> = {};
+  if (rec.headers && typeof rec.headers === 'object' && !Array.isArray(rec.headers)) {
+    for (const [key, value] of Object.entries(rec.headers as Record<string, unknown>)) {
+      if (typeof value === 'string') headers[key] = value;
+    }
+  }
+  const body = rec.body == null ? '' : typeof rec.body === 'string' ? rec.body : JSON.stringify(rec.body);
+  return { status, headers, body };
 }
 
 export interface WorkerdResponse<T = any> {
@@ -105,17 +162,42 @@ export class WorkerdClient {
   }
 
   /**
+   * Resolves WORKERD_API_URL or a configured adapter URL.
+   * Does not fall back to the default localhost:8787 address.
+   */
+  async resolveAdapter(): Promise<WorkerdAdapterResolution | null> {
+    const fromEnv = workerdBaseUrl();
+    if (fromEnv) {
+      return { url: fromEnv, source: 'env', loopback: isLoopbackRuntimeUrl(fromEnv) };
+    }
+    const fromSettings = normalizeWorkerdUrl(await this.getConfigValue('workerd_api_url'));
+    if (fromSettings) {
+      return { url: fromSettings, source: 'settings', loopback: isLoopbackRuntimeUrl(fromSettings) };
+    }
+    return null;
+  }
+
+  async probeAdapter(): Promise<WorkerdAdapterResolution & { reachable: boolean } | null> {
+    const adapter = await this.resolveAdapter();
+    if (!adapter) return null;
+    const probe = await probeWorkerdAt(adapter.url);
+    return { ...adapter, reachable: probe.reachable };
+  }
+
+  /**
    * Dispatches an HTTP request to the workerd management API daemon.
    * @param endpoint Management endpoint path
    * @param method HTTP method
    * @param body Optional request payload
    */
   private async fetchWorkerdAPI(endpoint: string, method: string = 'GET', body?: any): Promise<Response> {
-    const rawUrl = (await this.getConfigValue('workerd_api_url', 'WORKERD_API_URL')) || 'http://localhost:8787';
-    const baseUrl = rawUrl.replace(/\/+$/, '');
+    const adapter = await this.resolveAdapter();
+    if (!adapter) {
+      throw new Error('WORKERD_UNCONFIGURED');
+    }
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
 
-    return fetch(`${baseUrl}${cleanEndpoint}`, {
+    return fetch(`${adapter.url}${cleanEndpoint}`, {
       method,
       headers: {
         'Content-Type': 'application/json',
@@ -123,6 +205,91 @@ export class WorkerdClient {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
+  }
+
+  /**
+   * Sends the inbound HTTP request to the configured workerd adapter.
+   * Returns null when the adapter did not execute the worker.
+   */
+  async invokeOnAdapter(
+    adapterUrl: string,
+    workerName: string,
+    script: string,
+    request: Request,
+  ): Promise<Response | null> {
+    const inboundUrl = new URL(request.url);
+    const headers: Record<string, string> = {};
+    request.headers.forEach((value, key) => {
+      headers[key] = value;
+    });
+    const body =
+      request.method === 'GET' || request.method === 'HEAD' ? '' : await request.clone().text().catch(() => '');
+    const payload = {
+      name: workerName,
+      slug: workerName,
+      script,
+      method: request.method,
+      url: request.url,
+      path: inboundUrl.pathname + inboundUrl.search,
+      headers,
+      body,
+    };
+    const endpoints = [
+      `/api/workers/${encodeURIComponent(workerName)}/invoke`,
+      `/workers/${encodeURIComponent(workerName)}/invoke`,
+    ];
+
+    for (const endpoint of endpoints) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), INVOKE_TIMEOUT_MS);
+      try {
+        const res = await fetch(`${adapterUrl}${endpoint}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/plain, */*',
+            'X-VaultHost-Worker-Invoke': '1',
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        const invokedHeader = res.headers.get('x-workerd-invoke') || res.headers.get('x-vaulthost-workerd');
+        const contentType = res.headers.get('content-type') || '';
+        if (invokedHeader === '1') {
+          const passthrough = new Headers(res.headers);
+          passthrough.delete('content-encoding');
+          passthrough.delete('transfer-encoding');
+          return new Response(res.body, { status: res.status, headers: passthrough });
+        }
+        if (res.status === 404 || res.status === 405 || res.status === 501) {
+          continue;
+        }
+        if (!contentType.includes('application/json')) {
+          continue;
+        }
+        const parsed: unknown = await res.json().catch(() => null);
+        if (looksLikeManagementCatalog(parsed)) {
+          continue;
+        }
+        const invokeResult = parseInvokePayload(parsed);
+        if (invokeResult) {
+          return new Response(invokeResult.body, {
+            status: invokeResult.status,
+            headers: invokeResult.headers,
+          });
+        }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'invoke failed';
+        const aborted = err instanceof Error && (err.name === 'AbortError' || message.includes('aborted'));
+        if (aborted) {
+          throw new Error('WORKERD_INVOKE_TIMEOUT');
+        }
+        console.warn('[WorkerdClient] workerd invoke call error:', message);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return null;
   }
 
   /**
@@ -380,23 +547,36 @@ export class WorkerdClient {
       try {
         const res = await this.fetchWorkerdAPI(`/api/workers/${encodeURIComponent(slug)}/metrics`, 'GET');
         if (res.ok) {
-          const metrics: WorkerMetrics = await res.json();
-          return { success: true, data: metrics };
+          const raw: unknown = await res.json().catch(() => null);
+          if (raw && typeof raw === 'object' && !looksLikeManagementCatalog(raw)) {
+            const rec = raw as Record<string, unknown>;
+            const metrics: WorkerMetrics = {
+              requests: metricNumber(rec.requests),
+              errors: metricNumber(rec.errors),
+              p50Ms: metricNumber(rec.p50Ms ?? rec.p50_ms),
+              p99Ms: metricNumber(rec.p99Ms ?? rec.p99_ms),
+              cpuTimeMs: metricNumber(rec.cpuTimeMs ?? rec.cpu_time_ms),
+              published: true,
+              detail: 'These figures came from the configured workerd adapter. They are not a worldwide fleet meter.',
+            };
+            if (
+              metrics.requests != null ||
+              metrics.errors != null ||
+              metrics.p50Ms != null ||
+              metrics.p99Ms != null ||
+              metrics.cpuTimeMs != null
+            ) {
+              return { success: true, data: metrics };
+            }
+          }
         }
       } catch (daemonErr: any) {
-        console.warn('[WorkerdClient] Daemon metrics fetch error:', daemonErr.message);
+        if (daemonErr?.message !== 'WORKERD_UNCONFIGURED') {
+          console.warn('[WorkerdClient] Daemon metrics fetch error:', daemonErr.message);
+        }
       }
 
-      // Default placeholder metrics when daemon is unavailable
-      const defaultMetrics: WorkerMetrics = {
-        requests: 0,
-        errors: 0,
-        p50Ms: 1.2,
-        p99Ms: 4.8,
-        cpuTimeMs: 0.8,
-      };
-
-      return { success: true, data: defaultMetrics };
+      return { success: true, data: unpublishedWorkerMetrics() };
     } catch (error: any) {
       return { success: false, error: error.message || 'Unknown error occurred while fetching worker metrics' };
     }

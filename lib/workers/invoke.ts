@@ -1,6 +1,8 @@
-/** In-process worker invoke for this deployment. Not an edge isolate fleet. */
+/** Worker invoke for this deployment. Prefers a configured workerd adapter when it answers. Not an edge isolate fleet. */
 
 import vm from 'node:vm';
+import { invokeHonestyCopy, isLoopbackRuntimeUrl } from '@/lib/workers/inventory';
+import { WorkerdClient } from '@/lib/workers/workerd';
 
 const MAX_BODY = 1_000_000;
 const TIMEOUT_MS = 5_000;
@@ -24,6 +26,84 @@ function transformScript(script: string): string {
   return script
     .replace(/export\s+default\s+/g, 'module.exports = ')
     .replace(/export\s+(async\s+)?function\s+/g, '$1function ');
+}
+
+export type InvokeRuntime = 'workerd-adapter' | 'in-process-vm';
+
+function withInvokeHonesty(response: Response, runtime: InvokeRuntime, note: string): Response {
+  const headers = new Headers(response.headers);
+  headers.set('x-vaulthost-worker-runtime', runtime);
+  headers.set('x-vaulthost-worker-fleet', 'false');
+  headers.set('x-vaulthost-worker-note', invokeHonestyCopy(runtime, note));
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+export async function invokeWorkerRequest(script: string, request: Request, workerName: string): Promise<Response> {
+  const client = new WorkerdClient();
+  const adapter = await client.probeAdapter();
+
+  if (!adapter) {
+    console.info(
+      `[workers] /w/${workerName}/ has no configured workerd adapter; running in-process vm. Default localhost:8787 is not treated as a fleet.`,
+    );
+    const fallback = await invokeWorkerScript(script, request);
+    return withInvokeHonesty(
+      fallback,
+      'in-process-vm',
+      'No workerd adapter is configured. This /w request ran in-process on this deployment. The default localhost workerd address is not a fleet.',
+    );
+  }
+
+  if (!adapter.reachable) {
+    console.warn(
+      `[workers] configured workerd adapter did not answer for /w/${workerName}/; falling back to in-process vm. workerd did not run.`,
+    );
+    const fallback = await invokeWorkerScript(script, request);
+    return withInvokeHonesty(
+      fallback,
+      'in-process-vm',
+      'The configured workerd adapter did not answer. This /w request ran in-process on this deployment. workerd did not run.',
+    );
+  }
+
+  try {
+    const dispatched = await client.invokeOnAdapter(adapter.url, workerName, script, request);
+    if (dispatched) {
+      const loopbackNote = adapter.loopback || isLoopbackRuntimeUrl(adapter.url)
+        ? ' This is a loopback adapter, not a fleet.'
+        : '';
+      console.info(`[workers] /w/${workerName}/ dispatched through the configured workerd adapter.${loopbackNote}`);
+      return withInvokeHonesty(
+        dispatched,
+        'workerd-adapter',
+        `This /w request was dispatched to the configured workerd adapter. That adapter is not a Cloudflare fleet.${loopbackNote}`,
+      );
+    }
+    console.warn(
+      `[workers] workerd adapter answered health for /w/${workerName}/ but did not execute the request; falling back to in-process vm.`,
+    );
+    const fallback = await invokeWorkerScript(script, request);
+    return withInvokeHonesty(
+      fallback,
+      'in-process-vm',
+      'The configured workerd adapter answered but did not execute this request. This /w request ran in-process on this deployment.',
+    );
+  } catch (error) {
+    const code = error instanceof Error ? error.message : '';
+    if (code === 'WORKERD_INVOKE_TIMEOUT') {
+      console.warn(`[workers] workerd invoke timed out for /w/${workerName}/. Not falling back, because the adapter may have started the request.`);
+      throw new Error('WORKER_TIMEOUT');
+    }
+    console.warn(
+      `[workers] workerd invoke failed for /w/${workerName}/; falling back to in-process vm. workerd did not complete the request.`,
+    );
+    const fallback = await invokeWorkerScript(script, request);
+    return withInvokeHonesty(
+      fallback,
+      'in-process-vm',
+      'The configured workerd adapter did not complete this request. This /w request ran in-process on this deployment. workerd did not run.',
+    );
+  }
 }
 
 export async function invokeWorkerScript(script: string, request: Request): Promise<Response> {

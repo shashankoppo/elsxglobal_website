@@ -98,9 +98,20 @@ export function runtimeStatusLabel(probe: RuntimeProbe, inventory: InventoryStat
   return 'Adapter answered; fleet not verified';
 }
 
+export function normalizeWorkerdUrl(raw: unknown): string | null {
+  const value = String(raw || '').trim().replace(/\/+$/, '');
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
 export function workerdBaseUrl(env: Record<string, string | undefined> = process.env): string | null {
-  const raw = String(env.WORKERD_API_URL || '').trim().replace(/\/+$/, '');
-  return raw || null;
+  return normalizeWorkerdUrl(env.WORKERD_API_URL);
 }
 
 export function isLoopbackHost(hostname: string): boolean {
@@ -125,7 +136,7 @@ export function backendCopy(probe: RuntimeProbe): WorkersBackendCopy {
       fleet: false,
       title: 'Loopback workerd adapter answered',
       detail:
-        'Worker names, routes, and source are stored for this signed-in account. A loopback workerd URL is a local adapter, not a live global isolate fleet. Request counts are not metered here, and saving a script is not a worldwide deploy.',
+        'Worker names, routes, and source are stored for this signed-in account. A loopback workerd URL is a local adapter, not a live global isolate fleet. When the adapter accepts an invoke, /w/<name>/ is dispatched there. If it does not execute the request, /w falls back in-process and that fallback is not workerd. Request counts are not metered here, and saving a script is not a worldwide deploy.',
     };
   }
   if (probe.configured && probe.reachable) {
@@ -136,7 +147,7 @@ export function backendCopy(probe: RuntimeProbe): WorkersBackendCopy {
       fleet: false,
       title: 'Configured workerd adapter answered',
       detail:
-        'Worker inventory belongs to this signed-in account. The adapter health check succeeded. That does not prove V8 isolates are deployed worldwide, and this desk does not claim Cloudflare Workers parity or a sub-30-second global rollout.',
+        'Worker inventory belongs to this signed-in account. The adapter health check succeeded. When the adapter accepts an invoke, /w/<name>/ is dispatched there. That does not prove V8 isolates are deployed worldwide, and this desk does not claim Cloudflare Workers parity or a sub-30-second global rollout. If the adapter does not execute the request, /w falls back in-process.',
     };
   }
   if (probe.configured && !probe.reachable) {
@@ -147,7 +158,7 @@ export function backendCopy(probe: RuntimeProbe): WorkersBackendCopy {
       fleet: false,
       title: 'Workerd adapter is configured but not reachable',
       detail:
-        'Inventory can still be created and source can be saved. Runtime stays unconfirmed until the adapter health endpoint answers. Do not treat recorded routes as live request handlers.',
+        'Inventory can still be created and source can be saved. The configured adapter did not answer, so workerd did not run. Requests to /w/<name>/ fall back to in-process execution on this deployment.',
     };
   }
   return {
@@ -157,8 +168,16 @@ export function backendCopy(probe: RuntimeProbe): WorkersBackendCopy {
     fleet: false,
     title: 'Isolate runtime is not attached',
     detail:
-      'Creating a worker stores inventory and source for this account. Requests to /w/<name>/ execute on this deployment. The default localhost workerd address is not treated as a fleet.',
+      'Creating a worker stores inventory and source for this account. Requests to /w/<name>/ execute in-process on this deployment when no workerd adapter is configured. The default localhost workerd address is not treated as a fleet.',
   };
+}
+
+export function invokeHonestyCopy(runtime: 'workerd-adapter' | 'in-process-vm', reason: string): string {
+  if (reason) return reason;
+  if (runtime === 'workerd-adapter') {
+    return 'This /w request was dispatched to the configured workerd adapter. That adapter is not a Cloudflare fleet.';
+  }
+  return 'This /w request ran in-process on this deployment. workerd did not run.';
 }
 
 export function meterCopy() {
@@ -187,9 +206,7 @@ export function supportLine() {
   return `Desk: ${CONTACT.website.main}${WORKERS_PORTAL_PATH}. Help: ${CONTACT.email.support}.`;
 }
 
-export async function probeWorkerd(env: Record<string, string | undefined> = process.env): Promise<RuntimeProbe> {
-  const base = workerdBaseUrl(env);
-  if (!base) return { configured: false, reachable: false, loopback: false };
+export async function probeWorkerdAt(base: string): Promise<RuntimeProbe> {
   const loopback = isLoopbackRuntimeUrl(base);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2000);
@@ -205,4 +222,10 @@ export async function probeWorkerd(env: Record<string, string | undefined> = pro
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function probeWorkerd(env: Record<string, string | undefined> = process.env): Promise<RuntimeProbe> {
+  const base = workerdBaseUrl(env);
+  if (!base) return { configured: false, reachable: false, loopback: false };
+  return probeWorkerdAt(base);
 }

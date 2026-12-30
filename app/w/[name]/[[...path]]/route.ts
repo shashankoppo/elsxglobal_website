@@ -1,6 +1,6 @@
 import { consumeRateLimit, clientIpFromHeaders } from '@/lib/http/rateLimit';
 import { sanitizeWorkerName } from '@/lib/workers/inventory';
-import { invokeWorkerScript, readInvokeBody } from '@/lib/workers/invoke';
+import { invokeWorkerRequest, readInvokeBody } from '@/lib/workers/invoke';
 import { inspectAccountRequest } from '@/lib/waf/enforce';
 import { sql } from '@/lib/zerotrust/db';
 
@@ -37,11 +37,13 @@ async function handle(request: Request, rawName: string) {
     if (decision.action === 'block') {
       return Response.json({ error: 'This request was blocked by the account WAF policy.', rule: decision.rule }, { status: 403 });
     }
-    const response = await invokeWorkerScript(String(row.script_code || ''), inbound);
+    const response = await invokeWorkerRequest(String(row.script_code || ''), inbound, name);
+    const runtime = response.headers.get('x-vaulthost-worker-runtime') || 'in-process-vm';
+    const invokeNote = decision.action === 'detect' ? `invoke detect:${decision.rule}` : 'invoke';
     await sql(
       `INSERT INTO public.cloud_worker_logs (worker_id, method, path, status_code, message)
        VALUES ($1, $2, $3, $4, $5)`,
-      [row.id, request.method, new URL(request.url).pathname, response.status, decision.action === 'detect' ? `invoke detect:${decision.rule}` : 'invoke'],
+      [row.id, request.method, new URL(request.url).pathname, response.status, `${invokeNote} runtime:${runtime}`],
     ).catch(() => undefined);
     return response;
   } catch (error) {

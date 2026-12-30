@@ -179,20 +179,30 @@ export async function runDomainControl(input: {
     return { ok: false, message: 'Register or sync the domain before changing lock, nameservers, or the auth code.' };
   }
 
-  if (input.action === 'email-auth-code' && summary?.locked) {
+  if (ready.provider === 'namesilo' && input.action === 'email-auth-code' && summary?.locked) {
     return { ok: false, message: 'Unlock the domain before NameSilo emails the transfer code.' };
   }
 
   if (ready.provider !== 'namesilo') {
+    const live = await import('@/lib/domains/registrarLive');
+    const { registrarActionReason, registrarActionSupported } = await import('@/lib/domains/registrarCapabilities');
+    const capabilityId = input.action === 'privacy-on' || input.action === 'privacy-off' ? 'privacy' : input.action === 'lock' || input.action === 'unlock' ? 'lock' : input.action;
+    if (capabilityId !== 'sync' && capabilityId !== 'lock' && capabilityId !== 'privacy' && capabilityId !== 'nameservers' && capabilityId !== 'email-auth-code') {
+      return { ok: false, message: registrarActionReason(ready.provider, 'sync') };
+    }
+    if (!registrarActionSupported(ready.provider, capabilityId as 'sync' | 'lock' | 'privacy' | 'nameservers' | 'email-auth-code')) {
+      return { ok: false, message: registrarActionReason(ready.provider, capabilityId as 'sync' | 'lock' | 'privacy' | 'nameservers' | 'email-auth-code') };
+    }
     if (input.action === 'sync') {
-      const { syncSelectedDomain } = await import('@/lib/domains/registrarLive');
-      const info = await syncSelectedDomain(settings, domain);
+      const info = await live.syncSelectedDomain(settings, domain);
       if (!info.ok) return { ok: false, message: info.message || `${ready.provider} has no record of this domain on the account.` };
       await saveRegistrar(service, {
         provider: ready.provider,
         status: 'registered',
         expires: info.expires,
         nameservers: info.nameservers,
+        locked: info.locked ?? summary?.locked,
+        privacy: info.privacy ?? summary?.privacy,
         message: info.message,
         environment: ready.sandbox ? 'sandbox' : 'live',
       }, input.admin);
@@ -206,23 +216,66 @@ export async function runDomainControl(input: {
       if (hosts.length < 2 || hosts.some((host) => !isNameserver(host))) {
         return { ok: false, message: 'Enter at least two valid nameserver hostnames.' };
       }
-      const { applySelectedRegistrationPrefs, syncSelectedDomain } = await import('@/lib/domains/registrarLive');
-      await applySelectedRegistrationPrefs(settings, domain, { nameservers: hosts, privacy: Boolean(summary?.privacy) });
-      const info = await syncSelectedDomain(settings, domain);
+      await live.applySelectedRegistrationPrefs(settings, domain, { nameservers: hosts, privacy: Boolean(summary?.privacy) });
+      const info = await live.syncSelectedDomain(settings, domain);
       if (!info.ok) return { ok: false, message: info.message || `${ready.provider} did not update nameservers.` };
       await saveRegistrar(service, {
         provider: ready.provider,
         status: 'registered',
         expires: info.expires,
         nameservers: info.nameservers || hosts,
+        locked: info.locked ?? summary?.locked,
+        privacy: info.privacy ?? summary?.privacy,
         message: `Nameservers updated at ${ready.provider}.`,
         environment: ready.sandbox ? 'sandbox' : 'live',
       }, input.admin);
       return { ok: true, message: `Nameservers updated at ${ready.provider}.` };
     }
+    if (input.action === 'lock' || input.action === 'unlock') {
+      const result = await live.setSelectedLock(settings, domain, input.action === 'lock');
+      if (!result.ok) return { ok: false, message: result.message };
+      const info = await live.syncSelectedDomain(settings, domain);
+      await saveRegistrar(service, {
+        provider: ready.provider,
+        status: 'registered',
+        locked: info.locked ?? (input.action === 'lock'),
+        privacy: info.privacy ?? summary?.privacy,
+        expires: info.expires || summary?.expires,
+        nameservers: info.nameservers || summary?.nameservers,
+        message: result.message,
+        environment: ready.sandbox ? 'sandbox' : 'live',
+      }, input.admin);
+      return { ok: true, message: result.message };
+    }
+    if (input.action === 'privacy-on' || input.action === 'privacy-off') {
+      const result = await live.setSelectedPrivacy(settings, domain, input.action === 'privacy-on');
+      if (!result.ok) return { ok: false, message: result.message };
+      const info = await live.syncSelectedDomain(settings, domain);
+      await saveRegistrar(service, {
+        provider: ready.provider,
+        status: 'registered',
+        privacy: info.privacy ?? (input.action === 'privacy-on'),
+        locked: info.locked ?? summary?.locked,
+        expires: info.expires || summary?.expires,
+        nameservers: info.nameservers || summary?.nameservers,
+        message: result.message,
+        environment: ready.sandbox ? 'sandbox' : 'live',
+      }, input.admin);
+      return { ok: true, message: result.message };
+    }
+    if (input.action === 'email-auth-code') {
+      const result = await live.getSelectedAuthCode(settings, domain);
+      if (!result.ok) return { ok: false, message: result.message };
+      return {
+        ok: true,
+        message: result.authCode
+          ? `Transfer code: ${result.authCode}. Copy it now. It is not stored on this service.`
+          : result.message,
+      };
+    }
     return {
       ok: false,
-      message: `${ready.provider} lock, privacy, and transfer-code actions are completed at the registrar. VaultHost is a reseller, not an ICANN registrar.`,
+      message: `${ready.provider} did not complete that action.`,
     };
   }
 
@@ -362,11 +415,39 @@ export async function runRegistrarDns(input: {
   const settings = await loadRegistrarSettings();
   const ready = registrarReadiness(settings);
   if (!ready.live) return { ok: false, message: 'Registrar DNS is unavailable right now. Contact support.' };
-  if (ready.provider !== 'namesilo') {
-    return { ok: false, message: `${ready.provider} DNS is managed at the registrar. VaultHost is a reseller, not an ICANN registrar.` };
-  }
   if (registrarSummary(service)?.status !== 'registered') {
     return { ok: false, message: 'Sync this domain before managing its DNS records.' };
+  }
+  if (ready.provider !== 'namesilo') {
+    const { registrarActionSupported, registrarActionReason } = await import('@/lib/domains/registrarCapabilities');
+    if (!registrarActionSupported(ready.provider, 'dns')) {
+      return { ok: false, message: registrarActionReason(ready.provider, 'dns') };
+    }
+    const live = await import('@/lib/domains/registrarLive');
+    if (input.action === 'dns-list') {
+      const listed = await live.listSelectedDns(settings, domain);
+      return listed.ok
+        ? { ok: true, message: listed.message, records: listed.records as NameSiloDnsRecord[] }
+        : { ok: false, message: listed.message };
+    }
+    if (input.actor !== 'staff') {
+      const blocked = await customerChangeBlock(service, input.userId, 'dns');
+      if (blocked) return { ok: false, message: blocked };
+    }
+    const recordId = text(input.recordId);
+    if (input.action !== 'dns-add' && !recordId) return { ok: false, message: 'Choose a DNS record.' };
+    if (input.action === 'dns-delete') {
+      const deleted = await live.deleteSelectedDns(settings, domain, recordId);
+      return deleted.ok
+        ? { ok: true, message: 'DNS record deleted.', records: deleted.records as NameSiloDnsRecord[] }
+        : { ok: false, message: deleted.message };
+    }
+    const parsed = normalizeRegistrarDnsInput(domain, input.record || {});
+    if (!parsed.ok) return parsed;
+    const saved = await live.saveSelectedDns(settings, domain, parsed.record, input.action === 'dns-update' ? recordId : undefined);
+    return saved.ok
+      ? { ok: true, message: 'DNS record saved.', records: saved.records as NameSiloDnsRecord[] }
+      : { ok: false, message: saved.message };
   }
   const client = nameSiloFromSettings(settings);
 

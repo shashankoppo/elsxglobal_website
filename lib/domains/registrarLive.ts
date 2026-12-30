@@ -12,7 +12,26 @@ export type LiveRegistrarResult = {
   message: string;
   expires?: string;
   nameservers?: string[];
+  locked?: boolean | null;
+  privacy?: boolean | null;
   pending?: boolean;
+};
+
+export type LiveDnsRecord = {
+  id: string;
+  type: string;
+  host: string;
+  value: string;
+  ttl: number;
+  distance: number;
+};
+
+export type LiveDnsInput = {
+  type: string;
+  host: string;
+  value: string;
+  ttl?: number;
+  distance?: number;
 };
 
 function text(value: unknown): string {
@@ -298,6 +317,8 @@ export async function syncSelectedDomain(
       message: 'Synced from Namecheap.',
       expires: info.data.expires,
       nameservers: info.data.nameservers,
+      locked: info.data.locked,
+      privacy: info.data.whoisGuard,
     };
   }
   if (provider === 'resellerclub') {
@@ -308,12 +329,18 @@ export async function syncSelectedDomain(
     if (!details.ok) return { ok: false, provider, message: details.message };
     const data = details.data || {};
     const expires = data.endtime ? new Date(Number(data.endtime) * 1000).toISOString() : undefined;
+    const theft = text(data.theftprotection || data['theftprotection'] || data.isOrderSuspendedUponExpiry);
+    const privacyRaw = text(data.isprivacyprotected || data.privacyprotection || data['privacy-protection']);
+    const locked = theft ? ['true', '1', 'yes', 'enabled'].includes(theft.toLowerCase()) : null;
+    const privacy = privacyRaw ? ['true', '1', 'yes', 'enabled'].includes(privacyRaw.toLowerCase()) : (typeof data.isprivacyprotected === 'boolean' ? data.isprivacyprotected : null);
     return {
       ok: true,
       provider,
       message: 'Synced from ResellerClub.',
       expires,
       nameservers: resellerClubNameserversFromDetails(data),
+      locked,
+      privacy,
     };
   }
   return { ok: false, provider, message: 'NameSilo sync stays on the NameSilo client.' };
@@ -359,6 +386,258 @@ export async function listSelectedDomains(
     return { ok: true, message: 'ResellerClub inventory loaded.', data: rows };
   }
   return { ok: false, message: 'NameSilo inventory stays on the NameSilo client.' };
+}
+
+async function resellerClubOrderId(settings: Record<string, unknown>, domain: string): Promise<{ ok: boolean; orderId: string; message: string; data?: Record<string, unknown> }> {
+  const details = await resellerClubCall(settings, 'domains/details-by-name.json', {
+    'domain-name': domain,
+    options: 'All',
+  });
+  const data = details.data || {};
+  const orderId = String(data.orderid || data.entityid || '');
+  if (!details.ok || !orderId) {
+    return { ok: false, orderId: '', message: details.message || 'ResellerClub has no order id for this domain.' };
+  }
+  return { ok: true, orderId, message: details.message, data };
+}
+
+export async function setSelectedLock(
+  settings: Record<string, unknown>,
+  domain: string,
+  locked: boolean,
+): Promise<LiveRegistrarResult> {
+  const provider = registrarProvider(settings);
+  if (provider === 'namecheap') {
+    const result = await new NamecheapClient(settings).setRegistrarLock(domain, locked);
+    return { ok: result.success, provider, message: result.success ? `Namecheap ${locked ? 'locked' : 'unlocked'} this domain.` : result.error || 'Namecheap did not update the lock.' };
+  }
+  if (provider === 'resellerclub') {
+    const order = await resellerClubOrderId(settings, domain);
+    if (!order.ok) return { ok: false, provider, message: order.message };
+    const result = await resellerClubCall(settings, locked ? 'domains/enable-theft-protection.json' : 'domains/disable-theft-protection.json', {
+      'order-id': order.orderId,
+    });
+    return { ok: result.ok, provider, message: result.ok ? `ResellerClub ${locked ? 'locked' : 'unlocked'} this domain.` : result.message };
+  }
+  return { ok: false, provider, message: 'NameSilo lock stays on the NameSilo client.' };
+}
+
+export async function setSelectedPrivacy(
+  settings: Record<string, unknown>,
+  domain: string,
+  privacy: boolean,
+): Promise<LiveRegistrarResult> {
+  const provider = registrarProvider(settings);
+  if (provider === 'namecheap') {
+    const client = new NamecheapClient(settings);
+    const result = privacy ? await client.enableWhoisGuard(domain) : await client.disableWhoisGuard(domain);
+    return { ok: result.success, provider, message: result.success ? `Namecheap WhoisGuard turned ${privacy ? 'on' : 'off'}.` : result.error || 'Namecheap did not update WhoisGuard.' };
+  }
+  if (provider === 'resellerclub') {
+    const order = await resellerClubOrderId(settings, domain);
+    if (!order.ok) return { ok: false, provider, message: order.message };
+    const result = await resellerClubCall(settings, 'domains/modify-privacy-protection.json', {
+      'order-id': order.orderId,
+      'protect-privacy': privacy ? 'true' : 'false',
+      reason: 'Customer request from VaultHost',
+    });
+    return { ok: result.ok, provider, message: result.ok ? `ResellerClub privacy turned ${privacy ? 'on' : 'off'}.` : result.message };
+  }
+  return { ok: false, provider, message: 'NameSilo privacy stays on the NameSilo client.' };
+}
+
+export async function getSelectedAuthCode(
+  settings: Record<string, unknown>,
+  domain: string,
+): Promise<LiveRegistrarResult & { authCode?: string }> {
+  const provider = registrarProvider(settings);
+  if (provider === 'namecheap') {
+    return {
+      ok: false,
+      provider,
+      message: 'Namecheap XML API has no command that returns or emails a transfer code.',
+    };
+  }
+  if (provider === 'resellerclub') {
+    const order = await resellerClubOrderId(settings, domain);
+    if (!order.ok) return { ok: false, provider, message: order.message };
+    const data = order.data || {};
+    const code = text(data.domsecret || data.domainsecret || data['domain-secret'] || data.authcode);
+    if (!code) {
+      return { ok: false, provider, message: 'ResellerClub did not return a domain secret for this name.' };
+    }
+    return { ok: true, provider, message: 'ResellerClub returned the domain secret.', authCode: code };
+  }
+  return { ok: false, provider, message: 'NameSilo emails the transfer code. The NameSilo client stays on domainControl.' };
+}
+
+function namecheapHostToRecord(host: { id: string; name: string; type: string; address: string; mxPref: number; ttl: number }): LiveDnsRecord {
+  return {
+    id: host.id,
+    type: host.type,
+    host: host.name || '@',
+    value: host.address,
+    ttl: host.ttl,
+    distance: host.mxPref,
+  };
+}
+
+export async function listSelectedDns(
+  settings: Record<string, unknown>,
+  domain: string,
+): Promise<{ ok: boolean; message: string; records?: LiveDnsRecord[] }> {
+  const provider = registrarProvider(settings);
+  if (provider === 'namecheap') {
+    const listed = await new NamecheapClient(settings).getHosts(domain);
+    if (!listed.success || !listed.data) return { ok: false, message: listed.error || 'Namecheap DNS records could not be loaded.' };
+    return { ok: true, message: 'Namecheap DNS records loaded.', records: listed.data.map(namecheapHostToRecord) };
+  }
+  if (provider === 'resellerclub') {
+    await resellerClubCall(settings, 'dns/activate.json', { 'domain-name': domain });
+    const listed = await resellerClubCall(settings, 'dns/manage/search-records.json', {
+      'domain-name': domain,
+      'no-of-records': '50',
+      'page-no': '1',
+    });
+    if (!listed.ok) return { ok: false, message: listed.message };
+    const records: LiveDnsRecord[] = [];
+    for (const [key, value] of Object.entries(listed.data || {})) {
+      if (!value || typeof value !== 'object') continue;
+      const row = value as Record<string, unknown>;
+      const type = text(row.type).toUpperCase();
+      if (!type) continue;
+      records.push({
+        id: key,
+        type,
+        host: text(row.host || row.name) || '@',
+        value: text(row.value || row.address || row.ip),
+        ttl: Math.trunc(Number(row.ttl) || 7200),
+        distance: Math.trunc(Number(row.priority || row.mxpriority) || 10),
+      });
+    }
+    return { ok: true, message: 'ResellerClub DNS records loaded.', records };
+  }
+  return { ok: false, message: 'NameSilo DNS stays on the NameSilo client.' };
+}
+
+function resellerClubAddPath(type: string): string | null {
+  if (type === 'A') return 'dns/manage/add-ipv4-record.json';
+  if (type === 'AAAA') return 'dns/manage/add-ipv6-record.json';
+  if (type === 'CNAME') return 'dns/manage/add-cname-record.json';
+  if (type === 'MX') return 'dns/manage/add-mx-record.json';
+  if (type === 'TXT') return 'dns/manage/add-txt-record.json';
+  if (type === 'NS') return 'dns/manage/add-ns-record.json';
+  if (type === 'SRV') return 'dns/manage/add-srv-record.json';
+  return null;
+}
+
+function resellerClubDeletePath(type: string): string | null {
+  if (type === 'A') return 'dns/manage/delete-ipv4-record.json';
+  if (type === 'AAAA') return 'dns/manage/delete-ipv6-record.json';
+  if (type === 'CNAME') return 'dns/manage/delete-cname-record.json';
+  if (type === 'MX') return 'dns/manage/delete-mx-record.json';
+  if (type === 'TXT') return 'dns/manage/delete-txt-record.json';
+  if (type === 'NS') return 'dns/manage/delete-ns-record.json';
+  if (type === 'SRV') return 'dns/manage/delete-srv-record.json';
+  return null;
+}
+
+export async function saveSelectedDns(
+  settings: Record<string, unknown>,
+  domain: string,
+  record: LiveDnsInput,
+  recordId?: string,
+): Promise<{ ok: boolean; message: string; records?: LiveDnsRecord[] }> {
+  const provider = registrarProvider(settings);
+  const type = text(record.type).toUpperCase();
+  if (provider === 'namecheap') {
+    if (type === 'CAA' || type === 'SRV') {
+      return { ok: false, message: `Namecheap DNS in this adapter does not write ${type} records.` };
+    }
+    const client = new NamecheapClient(settings);
+    const listed = await client.getHosts(domain);
+    if (!listed.success || !listed.data) return { ok: false, message: listed.error || 'Namecheap DNS records could not be loaded.' };
+    const next = listed.data.filter((row) => row.id !== recordId);
+    next.push({
+      id: recordId || 'new',
+      name: text(record.host) || '@',
+      type,
+      address: text(record.value),
+      mxPref: Math.trunc(Number(record.distance) || 10),
+      ttl: Math.trunc(Number(record.ttl) || 1800),
+    });
+    const saved = await client.setHosts(domain, next);
+    if (!saved.success) return { ok: false, message: saved.error || 'Namecheap did not save DNS records.' };
+    return listSelectedDns(settings, domain);
+  }
+  if (provider === 'resellerclub') {
+    if (recordId) {
+      const listed = await listSelectedDns(settings, domain);
+      const current = listed.records?.find((row) => row.id === recordId);
+      if (!current) return { ok: false, message: 'ResellerClub DNS record was not found.' };
+      const deleted = await deleteSelectedDns(settings, domain, recordId);
+      if (!deleted.ok) return deleted;
+    }
+    await resellerClubCall(settings, 'dns/activate.json', { 'domain-name': domain });
+    const path = resellerClubAddPath(type);
+    if (!path) return { ok: false, message: `ResellerClub DNS in this adapter does not write ${type} records.` };
+    const host = text(record.host) === '@' ? '' : text(record.host);
+    const params: Record<string, string> = {
+      'domain-name': domain,
+      value: host,
+      ttl: String(Math.trunc(Number(record.ttl) || 7200)),
+    };
+    if (type === 'A') params.ip = text(record.value);
+    else if (type === 'AAAA') params.ipv6 = text(record.value);
+    else if (type === 'MX') {
+      params.value = text(record.value);
+      params.host = host;
+      params.priority = String(Math.trunc(Number(record.distance) || 10));
+    } else if (type === 'CNAME') {
+      params.value = host;
+      params.cname = text(record.value);
+    } else {
+      params.value = text(record.value);
+      params.host = host;
+    }
+    const saved = await resellerClubCall(settings, path, params);
+    if (!saved.ok) return { ok: false, message: saved.message };
+    return listSelectedDns(settings, domain);
+  }
+  return { ok: false, message: 'NameSilo DNS stays on the NameSilo client.' };
+}
+
+export async function deleteSelectedDns(
+  settings: Record<string, unknown>,
+  domain: string,
+  recordId: string,
+): Promise<{ ok: boolean; message: string; records?: LiveDnsRecord[] }> {
+  const provider = registrarProvider(settings);
+  if (provider === 'namecheap') {
+    const client = new NamecheapClient(settings);
+    const listed = await client.getHosts(domain);
+    if (!listed.success || !listed.data) return { ok: false, message: listed.error || 'Namecheap DNS records could not be loaded.' };
+    const next = listed.data.filter((row) => row.id !== recordId);
+    if (next.length === listed.data.length) return { ok: false, message: 'Namecheap DNS record was not found.' };
+    const saved = await client.setHosts(domain, next);
+    if (!saved.success) return { ok: false, message: saved.error || 'Namecheap did not delete that DNS record.' };
+    return listSelectedDns(settings, domain);
+  }
+  if (provider === 'resellerclub') {
+    const listed = await listSelectedDns(settings, domain);
+    const current = listed.records?.find((row) => row.id === recordId);
+    if (!current) return { ok: false, message: listed.message || 'ResellerClub DNS record was not found.' };
+    const path = resellerClubDeletePath(current.type);
+    if (!path) return { ok: false, message: `ResellerClub DNS in this adapter does not delete ${current.type} records.` };
+    const host = current.host === '@' ? '' : current.host;
+    const params: Record<string, string> = { 'domain-name': domain, host, value: current.value };
+    if (current.type === 'A') params.ip = current.value;
+    if (current.type === 'AAAA') params.ipv6 = current.value;
+    const deleted = await resellerClubCall(settings, path, params);
+    if (!deleted.ok) return { ok: false, message: deleted.message };
+    return listSelectedDns(settings, domain);
+  }
+  return { ok: false, message: 'NameSilo DNS stays on the NameSilo client.' };
 }
 
 export async function probeResellerClub(settings: Record<string, unknown>) {

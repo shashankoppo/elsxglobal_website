@@ -137,15 +137,20 @@ export async function executeCatalogAction(
     );
     metadata[key] = value;
   } else if (action === 'health_check') {
-    metadata.lastHealthAt = new Date().toISOString();
-    metadata.lastHealth = 'recorded';
-    detail = 'health recorded on this deployment';
+    return {
+      error: 'Health check is unavailable on this catalog record. Probe a saved origin on the networking desk when that runtime is attached.',
+      status: 400 as const,
+    };
   } else if (action === 'purge') {
-    metadata.lastPurgeAt = new Date().toISOString();
+    return {
+      error: 'Purge is unavailable on this catalog desk. CDN origin cache purge lives on the CDN product API, not on catalog cache-rule records.',
+      status: 400 as const,
+    };
   } else if (action === 'deploy' || action === 'run' || action === 'trigger') {
-    metadata.lastRunAt = new Date().toISOString();
-    metadata.lastRun = action;
-    status = 'recorded';
+    return {
+      error: 'This product action is unavailable. No deploy, run, or trigger runtime is attached to this catalog record.',
+      status: 400 as const,
+    };
   } else if (action === 'query') {
     metadata.lastQueryAt = new Date().toISOString();
     metadata.lastQuery = asText(payload.query || payload.q || '', 500);
@@ -154,15 +159,20 @@ export async function executeCatalogAction(
     if (!host) return { error: 'A valid hostname is required.', status: 400 as const };
     metadata.hostname = host;
   } else if (action === 'test_webhook') {
+    if (String(current.kind) !== 'webhooks' && input.kind !== 'webhooks') {
+      return { error: 'Webhook tests are only available on the webhooks desk.', status: 400 as const };
+    }
     const url = asText(payload.url || metadata.url, 300);
     if (!/^https:\/\//i.test(url)) return { error: 'Webhook tests require an https URL.', status: 400 as const };
     try {
-      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ping: true, kind: input.kind }) });
+      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ping: true, kind: 'webhooks' }) });
       metadata.lastDeliveryStatus = res.status;
       metadata.lastDeliveryAt = new Date().toISOString();
+      detail = `webhook POST HTTP ${res.status}`;
     } catch {
       metadata.lastDeliveryStatus = 0;
       metadata.lastDeliveryAt = new Date().toISOString();
+      detail = 'webhook POST failed';
     }
   } else if (action === 'merge') {
     Object.assign(metadata, mergeMetadata(metadata, payload, Number(current.revision) || 1, Number(payload.revision) || 0, userId));

@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleDisclosure, ConsoleEmpty, ConsoleStatStrip, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
 import type { DeskContract, DeskRow } from '@/lib/portal/desk-contract';
+import { workflowForDesk } from '@/lib/portal/desks/hyperscaler-workflows';
 import {
   catalogProductById,
   createMetadataFromFields,
@@ -68,6 +71,24 @@ function rowHaystack(row: DeskRow): string {
   return `${row.name} ${row.status} ${row.environment || ''} ${Object.values(row.metadata || {}).join(' ')}`.toLowerCase();
 }
 
+const PROBE_KINDS = new Set(['load-balancing', 'spectrum', 'wan', 'network-routes', 'dex']);
+const PRODUCT_VERBS = new Set(['deploy', 'run', 'trigger', 'purge', 'health_check']);
+
+function catalogRuntimeAction(deskId: string, action: string): 'real' | 'unavailable' | 'other' {
+  if (action === 'test_webhook' && deskId === 'webhooks') return 'real';
+  if (action === 'run' && deskId === 'workers-ai') return 'real';
+  if (action === 'health_check' && PROBE_KINDS.has(deskId)) return 'real';
+  if (PRODUCT_VERBS.has(action)) return 'unavailable';
+  return 'other';
+}
+
+function realProductButtons(deskId: string): Array<{ action: string; label: string }> {
+  if (deskId === 'webhooks') return [{ action: 'test_webhook', label: 'Test delivery' }];
+  if (deskId === 'workers-ai') return [{ action: 'run', label: 'Run playground' }];
+  if (PROBE_KINDS.has(deskId)) return [{ action: 'health_check', label: 'Probe origin' }];
+  return [];
+}
+
 export function CatalogProductConsole({
   contract,
   leaf,
@@ -77,6 +98,7 @@ export function CatalogProductConsole({
   error,
   live,
   backendNote,
+  lastResult,
   onRefresh,
   onCreate,
   onSave,
@@ -91,6 +113,7 @@ export function CatalogProductConsole({
   error: string | null;
   live: boolean;
   backendNote?: string;
+  lastResult?: string | null;
   onRefresh: () => void;
   onCreate: (input: { name: string; environment: string; metadata: Record<string, string> }) => Promise<void>;
   onSave: (row: DeskRow, metadata: Record<string, string>) => Promise<void>;
@@ -98,6 +121,7 @@ export function CatalogProductConsole({
   onDelete: (row: DeskRow) => Promise<void>;
 }) {
   const product = catalogProductById(contract.id);
+  const workflow = workflowForDesk(contract.id);
   const activeLeaf = leaf || 'overview';
   const leafDef = contract.leaves.find((item) => item.id === activeLeaf) || contract.leaves[0];
   const editor = leafEditorFor(contract.id, activeLeaf);
@@ -128,6 +152,10 @@ export function CatalogProductConsole({
   const selected = filtered.find((row) => row.id === selectedId) || filtered[0] || null;
   const disabled = rows.filter((row) => row.status === 'disabled').length;
   const recorded = rows.filter((row) => row.status !== 'disabled').length;
+  const latestRevision = rows.reduce((max, row) => Math.max(max, row.revision || 0), 0);
+  const monitorLeaf = ['logs', 'events', 'metrics', 'analytics', 'query', 'alerts'].includes(activeLeaf);
+  const settingsLeaf = activeLeaf === 'settings';
+  const configureLeaf = activeLeaf !== 'overview' && !monitorLeaf && !settingsLeaf;
 
   useEffect(() => {
     if (!selected || !product) {
@@ -200,6 +228,12 @@ export function CatalogProductConsole({
         if (!value || field.secret) continue;
         await onAction(selected, 'settings', { key: field.key, value });
       }
+    } else if (catalogRuntimeAction(contract.id, editor.action) === 'unavailable') {
+      for (const field of editor.fields) {
+        const value = (leafValues[field.key] || '').trim();
+        if (!value || field.secret) continue;
+        await onAction(selected, 'settings', { key: field.key, value });
+      }
     } else {
       await onAction(selected, editor.action, payload);
       for (const field of editor.fields) {
@@ -211,12 +245,6 @@ export function CatalogProductConsole({
     setBusy(false);
   }
 
-  const stats = [
-    { label: product.resourceNoun, value: rows.length },
-    { label: 'Recorded', value: recorded, tone: 'good' as const },
-    { label: 'Disabled', value: disabled, tone: disabled ? ('warn' as const) : ('default' as const) },
-  ];
-
   return (
     <div className="space-y-4">
       <ConsolePageHeader
@@ -227,7 +255,11 @@ export function CatalogProductConsole({
           { href: `/portal/hub/${contract.group}`, label: contract.group },
           { label: contract.label },
         ]}
-        metrics={stats}
+        metrics={[
+          { label: product.resourceNoun, value: rows.length },
+          { label: 'Recorded', value: recorded, tone: 'good' as const },
+          { label: 'Disabled', value: disabled, tone: disabled ? ('warn' as const) : ('default' as const) },
+        ]}
         actions={
           <ConsoleBtn onClick={() => onRefresh()} disabled={loading}>
             Refresh
@@ -243,6 +275,14 @@ export function CatalogProductConsole({
           }))}
         />
       )}
+      <ProviderStatusBanner connected={false} provider={contract.label} detail={workflow.adapter} />
+      <DeskWorkflow deskId={contract.id} leaf={activeLeaf} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <HonestMeter label={product.resourceNoun} value={loading ? null : rows.length} />
+        <HonestMeter label="Recorded" value={loading ? null : recorded} />
+        <HonestMeter label="Latest revision" value={latestRevision || null} />
+        <HonestMeter label="Live runtime meters" value={null} />
+      </div>
       <ConsoleDisclosure title="About this desk">
         <p className="text-xs text-text-muted-v4">{product.honesty}</p>
         {backendNote ? <p className="text-xs text-text-muted-v4">{backendNote}</p> : null}
@@ -251,8 +291,12 @@ export function CatalogProductConsole({
         </p>
       </ConsoleDisclosure>
 
-      {activeLeaf === 'overview' ? (
-        <ConsoleDisclosure title={product.createTitle}>
+      {lastResult ? (
+        <div className="rounded border border-hairline px-3 py-2 text-sm text-text-primary-v4">Last action: {lastResult}</div>
+      ) : null}
+
+      {activeLeaf === 'overview' || activeLeaf === 'records' ? (
+        <ConsoleDisclosure title={`1. Create · ${product.createTitle}`}>
           <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
             <label className="grid gap-1 text-xs text-text-muted-v4">
               Name
@@ -300,6 +344,7 @@ export function CatalogProductConsole({
       {!loading && filtered.length > 0 ? (
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,22rem)]">
           <div className="overflow-x-auto rounded border border-hairline">
+            <p className="border-b border-hairline px-2 py-1 text-xs text-text-muted-v4">List</p>
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-text-muted-v4">
                 <tr>
@@ -310,6 +355,7 @@ export function CatalogProductConsole({
                     </th>
                   ))}
                   <th className="p-2">Status</th>
+                  <th className="p-2">Rev</th>
                   <th className="p-2">Actions</th>
                 </tr>
               </thead>
@@ -323,6 +369,7 @@ export function CatalogProductConsole({
                       </td>
                     ))}
                     <td className="p-2">{row.status}</td>
+                    <td className="p-2">{row.revision || '—'}</td>
                     <td className="p-2">
                       <div className="flex flex-wrap gap-1">
                         <ConsoleBtn
@@ -354,11 +401,13 @@ export function CatalogProductConsole({
 
           {selected ? (
             <div className="space-y-3 rounded border border-hairline p-3">
+              <p className="text-xs text-text-muted-v4">Detail</p>
               <p className="text-sm font-medium">{selected.name}</p>
               <p className="text-xs text-text-muted-v4">
                 {selected.status}
                 {selected.environment ? ` · ${selected.environment}` : ''}
                 {selected.revision ? ` · rev ${selected.revision}` : ''}
+                {selected.updated_at ? ` · ${selected.updated_at}` : ''}
               </p>
               <ConsoleStatStrip
                 items={product.columns.slice(0, 4).map((key) => ({
@@ -373,8 +422,9 @@ export function CatalogProductConsole({
                 <p className="text-xs text-text-muted-v4">Secret value is write-only after save.</p>
               ) : null}
 
-              {editing ? (
+              {editing || settingsLeaf ? (
                 <div className="space-y-2">
+                  <p className="text-sm font-medium">{settingsLeaf ? 'Settings' : `Edit ${product.resourceNoun}`}</p>
                   {product.fields
                     .filter((field) => field.edit !== false && !field.secret)
                     .map((field) => (
@@ -394,9 +444,49 @@ export function CatalogProductConsole({
                 </div>
               ) : null}
 
-              {activeLeaf !== 'overview' && editor ? (
+              {configureLeaf && editor ? (
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">{editor.title}</p>
+                  <p className="text-sm font-medium">Configure · {editor.title}</p>
+                  <p className="text-xs text-text-muted-v4">{editor.hint}</p>
+                  {catalogRuntimeAction(contract.id, editor.action) === 'unavailable' ? (
+                    <p className="text-xs text-text-muted-v4">
+                      {editor.action.replace('_', ' ')} is unavailable on this catalog desk. Saved fields stay inventory only.
+                    </p>
+                  ) : null}
+                  {editor.fields.map((field) => (
+                    <FieldInput
+                      key={field.key}
+                      field={field}
+                      value={leafValues[field.key] || ''}
+                      onChange={(value) => setLeafValues((prev) => ({ ...prev, [field.key]: value }))}
+                    />
+                  ))}
+                  {catalogRuntimeAction(contract.id, editor.action) === 'unavailable' ? (
+                    <div className="flex flex-wrap gap-2">
+                      <ConsoleBtn disabled>
+                        {editor.action.replace('_', ' ')} unavailable
+                      </ConsoleBtn>
+                      {editor.fields.length > 0 ? (
+                        <ConsoleBtn variant="primary" onClick={() => void runLeaf()} disabled={busy}>
+                          Save fields
+                        </ConsoleBtn>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <ConsoleBtn variant="primary" onClick={() => void runLeaf()} disabled={busy}>
+                      {contract.id === 'workers-ai' && editor.action === 'run'
+                        ? 'Run playground'
+                        : PROBE_KINDS.has(contract.id) && editor.action === 'health_check'
+                          ? 'Probe origin'
+                          : editor.submitLabel}
+                    </ConsoleBtn>
+                  )}
+                </div>
+              ) : null}
+
+              {monitorLeaf && editor ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Monitor · {editor.title}</p>
                   <p className="text-xs text-text-muted-v4">{editor.hint}</p>
                   {editor.fields.map((field) => (
                     <FieldInput
@@ -407,7 +497,11 @@ export function CatalogProductConsole({
                     />
                   ))}
                   <ConsoleBtn variant="primary" onClick={() => void runLeaf()} disabled={busy}>
-                    {editor.submitLabel}
+                    {contract.id === 'webhooks' && activeLeaf === 'events'
+                      ? 'Test delivery'
+                      : contract.id === 'ai-search' && editor.action === 'query'
+                        ? 'Retrieve'
+                        : editor.submitLabel}
                   </ConsoleBtn>
                 </div>
               ) : null}
@@ -416,6 +510,25 @@ export function CatalogProductConsole({
                 <ConsoleBtn onClick={() => void onAction(selected, selected.status === 'disabled' ? 'enable' : 'disable')}>
                   {selected.status === 'disabled' ? 'Enable' : 'Disable'}
                 </ConsoleBtn>
+                {realProductButtons(contract.id).map((item) => (
+                  <ConsoleBtn
+                    key={item.action}
+                    onClick={() =>
+                      void onAction(
+                        selected,
+                        item.action,
+                        item.action === 'test_webhook'
+                          ? { url: metaText(selected.metadata, 'url') }
+                          : item.action === 'run'
+                            ? { promptNote: metaText(selected.metadata, 'promptNote'), model: metaText(selected.metadata, 'model') }
+                            : undefined,
+                      )
+                    }
+                    disabled={busy}
+                  >
+                    {item.label}
+                  </ConsoleBtn>
+                ))}
                 <ConsoleBtn variant="danger" onClick={() => void onDelete(selected)}>
                   {product.deleteLabel}
                 </ConsoleBtn>
@@ -425,21 +538,19 @@ export function CatalogProductConsole({
         </div>
       ) : null}
 
-      {editor?.showEvents || activeLeaf === 'logs' || activeLeaf === 'events' || activeLeaf === 'metrics' || activeLeaf === 'analytics' ? (
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{leafDef?.label || 'Events'}</p>
-          {events.length === 0 ? (
-            <ConsoleEmpty title="No events yet" hint="Empty stays empty until this desk writes a change." />
-          ) : (
-            events.map((event, index) => (
-              <div key={event.id || String(index)} className="rounded border border-hairline p-3 text-sm">
-                {(event.action || 'event') + ' · ' + (event.outcome || event.detail || '')}
-                <span className="block text-xs text-text-muted-v4">{event.created_at}</span>
-              </div>
-            ))
-          )}
-        </div>
-      ) : null}
+      <div className="space-y-2">
+        <p className="text-sm font-medium">History · {leafDef?.label || 'Events'}</p>
+        {events.length === 0 ? (
+          <ConsoleEmpty title="No events yet" hint="Empty stays empty until this desk writes a change." />
+        ) : (
+          events.map((event, index) => (
+            <div key={event.id || String(index)} className="rounded border border-hairline p-3 text-sm">
+              {(event.action || 'event') + ' · ' + (event.outcome || event.detail || '')}
+              <span className="block text-xs text-text-muted-v4">{event.created_at}</span>
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 }

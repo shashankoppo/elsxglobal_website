@@ -1,5 +1,11 @@
-import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
+import { IntegrationAppsConsole } from '@/components/portal/desks/integration-appsConsole';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 
 export default function MarketplaceLeafPage({ params }: { params: { leaf: string } }) {
-  return <UniqueDeskLeaf deskId="integration-apps" leaf={params.leaf} />;
+  return (
+    <div className="space-y-4">
+      <DeskWorkflow deskId="integration-apps" leaf={params.leaf} />
+      <IntegrationAppsConsole leaf={params.leaf} />
+    </div>
+  );
 }

@@ -1,5 +1,7 @@
-import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
+'use client';
 
-export default function NotificationsLeafPage({ params }: { params: { leaf: string } }) {
-  return <UniqueDeskLeaf deskId="alerts" leaf={params.leaf} />;
+import NotificationsPage from '../page';
+
+export default function NotificationsLeafPage() {
+  return <NotificationsPage />;
 }

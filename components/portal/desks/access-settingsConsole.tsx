@@ -1,0 +1,176 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
+import { ConsoleBtn, ConsoleEmpty, ConsoleTabs, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { HonestMeter, ProviderStatusBanner } from '@/components/portal/ProviderStatusBanner';
+import { catalogServiceById } from '@/lib/portal/service-catalog';
+import { leavesForService } from '@/lib/portal/catalog-leaves';
+import { apiErrorMessage } from '@/lib/portal/desk-contract';
+import { useDeskSync } from '@/hooks/use-desk-sync';
+
+const KIND = 'access-settings';
+const inputClass = 'h-8 rounded border border-hairline bg-background px-2 text-sm';
+
+type Entity = { entityType: string; entityId: string; role: string; source: string };
+type Grant = { id: string; action: string; status: string; expires_at: string | null };
+
+export function AccessSettingsConsole({ leaf }: { leaf?: string }) {
+  const service = catalogServiceById(KIND);
+  const leaves = service ? leavesForService(service) : [];
+  const activeLeaf = leaf || 'overview';
+  const [email, setEmail] = useState('');
+  const [userId, setUserId] = useState('');
+  const [staffRole, setStaffRole] = useState('');
+  const [entities, setEntities] = useState<Entity[]>([]);
+  const [grants, setGrants] = useState<Grant[]>([]);
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const res = await fetch('/api/iam/whoami', { cache: 'no-store' });
+    const json = await res.json().catch(() => null);
+    if (res.ok) {
+      const payload = json?.data && typeof json.data === 'object' ? json.data : json;
+      setConnected(true);
+      setError(null);
+      setEmail(String(payload?.email || ''));
+      setUserId(String(payload?.userId || ''));
+      setStaffRole(String(payload?.staffRole || 'none'));
+      setEntities(Array.isArray(payload?.entities) ? payload.entities : []);
+      setGrants(Array.isArray(payload?.pamGrants) ? payload.pamGrants : []);
+      setLoading(false);
+      return;
+    }
+    setConnected(false);
+    setEmail('');
+    setUserId('');
+    setStaffRole('');
+    setEntities([]);
+    setGrants([]);
+    setError(apiErrorMessage(json, 'Access settings could not be loaded.'));
+    setLoading(false);
+  }, []);
+
+  const { live } = useDeskSync({ path: '/portal/access', onRemoteChange: () => void load() });
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const filteredEntities = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return entities;
+    return entities.filter((row) => `${row.entityType} ${row.entityId} ${row.role} ${row.source}`.toLowerCase().includes(q));
+  }, [entities, search]);
+
+  const filteredGrants = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return grants;
+    return grants.filter((row) => `${row.action} ${row.status} ${row.id}`.toLowerCase().includes(q));
+  }, [grants, search]);
+
+  if (!service) return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
+  if (leaf && !leaves.some((item) => item.id === leaf)) {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on this desk." />;
+  }
+
+  return (
+    <div className="space-y-4">
+      <ConsolePageHeader
+        title="Access settings"
+        description="Staff rights come from app_metadata on the server identity record."
+        breadcrumbs={[
+          { href: '/portal', label: 'Portal' },
+          { href: '/portal/access', label: 'Access' },
+        ]}
+        actions={<ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>}
+      />
+      <ConsoleTabs items={leaves.map((item) => ({ href: item.href, label: item.label, active: item.id === activeLeaf }))} />
+      <ProviderStatusBanner
+        connected={connected}
+        provider="IAM identity"
+        detail={connected ? 'Whoami loaded staff role, entity bindings, and PAM grants.' : 'IAM whoami is unavailable. The desk shows the whoami API error. Session revoke is not offered here.'}
+      />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <HonestMeter label="Staff role" value={loading ? null : staffRole || 'none'} />
+        <HonestMeter label="Entities" value={loading ? null : entities.length} />
+        <HonestMeter label="PAM grants" value={loading ? null : grants.length} />
+      </div>
+      <p className="text-xs text-text-muted-v4">Live sync {live ? 'connected' : 'reconnecting'}. This desk is a read of the signed-in identity.</p>
+      {error ? <p className="text-sm text-bad">{error}</p> : null}
+      {loading ? <p className="text-sm text-text-muted-v4">Loading access…</p> : null}
+
+      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter access" />
+
+      {(activeLeaf === 'overview' || activeLeaf === 'records' || activeLeaf === 'settings') && !loading ? (
+        <div className="space-y-3">
+          <p className="text-sm">
+            Signed in as {email || 'unknown'}
+            {userId ? ` · user ${userId}` : ''}
+          </p>
+          {filteredEntities.length === 0 ? (
+            <ConsoleEmpty title="No entity bindings" hint="Customer self-binding appears after the identity record loads." />
+          ) : (
+            <div className="overflow-x-auto rounded border border-hairline">
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs text-text-muted-v4">
+                  <tr>
+                    <th className="p-2">Entity</th>
+                    <th className="p-2">Id</th>
+                    <th className="p-2">Role</th>
+                    <th className="p-2">Source</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredEntities.map((row, index) => (
+                    <tr key={`${row.entityType}-${row.entityId}-${index}`} className="border-t border-hairline">
+                      <td className="p-2">{row.entityType}</td>
+                      <td className="p-2">{row.entityId}</td>
+                      <td className="p-2">{row.role}</td>
+                      <td className="p-2">{row.source}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {activeLeaf === 'events' ? (
+        filteredGrants.length === 0 ? (
+          <ConsoleEmpty title="No PAM grants" hint="Empty stays empty until a privileged grant is recorded." />
+        ) : (
+          <div className="overflow-x-auto rounded border border-hairline">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs text-text-muted-v4">
+                <tr>
+                  <th className="p-2">Grant</th>
+                  <th className="p-2">Action</th>
+                  <th className="p-2">Status</th>
+                  <th className="p-2">Expires</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredGrants.map((row) => (
+                  <tr key={row.id} className="border-t border-hairline">
+                    <td className="p-2">{row.id}</td>
+                    <td className="p-2">{row.action}</td>
+                    <td className="p-2">{row.status}</td>
+                    <td className="p-2">{row.expires_at || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+export default AccessSettingsConsole;

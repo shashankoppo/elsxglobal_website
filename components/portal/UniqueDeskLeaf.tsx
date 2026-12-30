@@ -2,8 +2,9 @@
 
 import { ConsoleEmpty } from '@/components/console/ConsoleKit';
 import { BoundDeskLeaf } from '@/components/portal/BoundDeskLeaf';
-import { CatalogDesk } from '@/components/portal/CatalogDesk';
+import { CatalogDeskHost } from '@/components/portal/CatalogDeskHost';
 import { DedicatedDeskLeaf } from '@/components/portal/DedicatedDeskLeaf';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import {
   CATALOG_GROUPS,
   catalogServiceById,
@@ -30,10 +31,15 @@ export function UniqueDeskLeaf({ deskId, leaf }: { deskId: string; leaf: string 
     return <ConsoleEmpty title="Unknown desk" hint="That catalog page is not on this portal." />;
   }
   if (plan.mode === 'catalog' || service.inventoryKind) {
-    return <CatalogDesk id={service.id} leaf={leaf} />;
+    return <CatalogDeskHost id={service.id} leaf={leaf} />;
   }
   if (plan.mode === 'dedicated') {
     return <DedicatedDeskLeaf deskId={service.id} leaf={leaf} />;
   }
-  return <BoundDeskLeaf deskId={service.id} leaf={leaf} />;
+  return (
+    <div className="space-y-4">
+      <DeskWorkflow deskId={service.id} leaf={leaf} />
+      <BoundDeskLeaf deskId={service.id} leaf={leaf} />
+    </div>
+  );
 }

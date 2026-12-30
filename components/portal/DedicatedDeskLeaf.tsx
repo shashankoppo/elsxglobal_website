@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ConsoleEmpty } from '@/components/console/ConsoleKit';
 import { DeskConsole } from '@/components/portal/DeskConsole';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 import { DedicatedProductLeaf } from '@/components/portal/leaves/DedicatedProductLeaf';
 import { catalogServiceById } from '@/lib/portal/service-catalog';
 import { apiErrorMessage, deskContract, extractDeskRows, type DeskRow } from '@/lib/portal/desk-contract';
@@ -121,8 +122,14 @@ function CatalogFallbackLeaf({ deskId, leaf }: { deskId: string; leaf: string })
 }
 
 export function DedicatedDeskLeaf({ deskId, leaf }: { deskId: string; leaf: string }) {
-  if (PRODUCT_DESKS.has(deskId)) {
-    return <DedicatedProductLeaf deskId={deskId} leaf={leaf} />;
-  }
-  return <CatalogFallbackLeaf deskId={deskId} leaf={leaf} />;
+  return (
+    <div className="space-y-4">
+      <DeskWorkflow deskId={deskId} leaf={leaf} />
+      {PRODUCT_DESKS.has(deskId) ? (
+        <DedicatedProductLeaf deskId={deskId} leaf={leaf} />
+      ) : (
+        <CatalogFallbackLeaf deskId={deskId} leaf={leaf} />
+      )}
+    </div>
+  );
 }

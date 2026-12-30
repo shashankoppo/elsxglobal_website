@@ -1,5 +1,11 @@
-import { ApiTokensDesk } from './api-tokens-desk';
+import { ApiTokensConsole } from '@/components/portal/desks/api-tokensConsole';
+import { DeskWorkflow } from '@/components/portal/DeskWorkflow';
 
 export default function ApiTokensPage() {
-  return <ApiTokensDesk leaf="overview" />;
+  return (
+    <div className="space-y-4">
+      <DeskWorkflow deskId="api-tokens" leaf="overview" />
+      <ApiTokensConsole leaf="overview" />
+    </div>
+  );
 }

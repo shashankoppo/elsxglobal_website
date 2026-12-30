@@ -6,6 +6,7 @@ import {
   customerServicesPayloadLeaksSecret,
 } from '@/lib/portal/customerServices'
 import { listAccessibleOwnerIds, resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess'
+import { readAccountEmailSends, type SendClient } from '@/lib/portal/email-sends'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,6 +39,7 @@ export async function GET() {
   }
 
   const emailServices = []
+  const relatedIds: string[] = []
   for (const row of (services || []) as unknown as Record<string, unknown>[]) {
     const planId = asText(row.plan_id)
     if (!(EMAIL_PLAN_IDS.has(planId) || asText(row.plan_name).toLowerCase().includes('email'))) {
@@ -45,6 +47,10 @@ export async function GET() {
     }
     const access = await resolveCustomerServiceAccess(auth.supabase, row, auth.userId)
     if (!access.allowed) continue
+    const serviceId = asText(row.id)
+    if (serviceId) relatedIds.push(serviceId)
+    const orderId = asText(row.order_id)
+    if (orderId) relatedIds.push(orderId)
     emailServices.push({
       id: row.id,
       plan_id: row.plan_id,
@@ -68,17 +74,48 @@ export async function GET() {
     return NextResponse.json({ error: 'Could not load mailboxes.' }, { status: 500 })
   }
 
+  const { data: orders } = await auth.supabase
+    .from('hosting_orders')
+    .select('id')
+    .in('user_id', ownerFilter)
+    .order('created_at', { ascending: false })
+    .limit(200)
+  for (const row of (orders || []) as Array<{ id?: unknown }>) {
+    const orderId = asText(row.id)
+    if (orderId) relatedIds.push(orderId)
+  }
+
+  const mailboxRows = (mailboxes || []) as Array<{ id?: unknown; domain?: unknown; local_part?: unknown }>
+  const mailboxRecipients: string[] = []
+  for (const row of mailboxRows) {
+    const mailboxId = asText(row.id)
+    if (mailboxId) relatedIds.push(mailboxId)
+    const local = asText(row.local_part)
+    const domain = asText(row.domain)
+    if (local && domain) mailboxRecipients.push(`${local}@${domain}`)
+  }
+
+  const sendLog = await readAccountEmailSends(auth.supabase as unknown as SendClient, {
+    email: asText(auth.user.email),
+    relatedIds,
+    mailboxRecipients,
+  })
+
   const payload = {
     services: emailServices,
     mailboxes: mailboxes || [],
+    sends: sendLog.sends,
+    sendSource: sendLog.source,
+    sendsUnavailable: sendLog.unavailable,
     workflow: [
       'Buy email-starter or email-business.',
       'Wait for staff or adapter fulfillment and recorded credentials.',
       'Save a domain on the service, then create the mailbox.',
       'Publish MX, SPF, DKIM, and DMARC at the domain owner. This desk does not auto-write those records.',
+      'Read stored mail_outbox and email_log rows for this account. Empty stays empty.',
     ],
     honesty:
-      'Mailbox create and remove talk to the configured panel adapter. An empty list means no mailbox row exists yet. This desk is not a live global mail fleet.',
+      'Mailbox create and remove talk to the configured panel adapter. Send history lists mail_outbox and email_log rows for this account. Stored status is shown as recorded. Empty stays empty. This desk does not invent sends or claim delivery without a stored provider result.',
   }
 
   if (customerServicesPayloadLeaksSecret(payload) || /"password_hash"\s*:/i.test(JSON.stringify(payload))) {

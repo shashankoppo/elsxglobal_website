@@ -85,13 +85,25 @@ async function probeHealth(opts?: { heal?: boolean }): Promise<Snapshot> {
   let healAttempted = false;
 
   const directProbe = hasDbUrl
-    ? withPgClient(async (client) => {
-        await client.query('SELECT 1');
-      }).then(
-        () => 'connected',
-        () => 'error',
-      )
-    : Promise.resolve('unconfigured');
+    ? (async () => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            withPgClient(async (client) => {
+              await client.query('SELECT 1');
+            }).then(
+              () => 'connected' as const,
+              () => 'error' as const,
+            ),
+            new Promise<'error'>((resolve) => {
+              timer = setTimeout(() => resolve('error'), 4000);
+            }),
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      })()
+    : Promise.resolve('unconfigured' as const);
   const authTarget = process.env.GOTRUE_URL || 'http://auth:9999';
   const authProbe = fetch(`${authTarget}/health`, { signal: AbortSignal.timeout(3000) }).then(
     (res) => (res.ok ? 'connected' : 'error'),

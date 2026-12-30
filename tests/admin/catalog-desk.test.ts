@@ -43,11 +43,14 @@ describe('admin catalog desks', () => {
     expect(ids).toContain('catalog');
     expect(ids).toContain('workers');
     expect(ids).toContain('logs');
+    expect(ids).toContain('catalog-logs');
     for (const kind of EXPECTED) {
       expect(ids).toContain(catalogAdminNavId(kind));
       expect(NAV_PERMISSION[catalogAdminNavId(kind)]).toBe('admin.read');
       expect(canAccessAdminPath('ops_admin', catalogAdminHref(kind))).toBe(true);
+      expect(canAccessAdminPath('ops_admin', `${catalogAdminHref(kind)}detail`)).toBe(true);
     }
+    expect(canAccessAdminPath('ops_admin', '/admin/logs/')).toBe(true);
     const hubbed = ADMIN_HUBS.flatMap((group) => group.hubs.flatMap((hub) => hub.items));
     expect(hubbed).toContain('catalog');
     expect(hubbed).toContain('catalog-logs');

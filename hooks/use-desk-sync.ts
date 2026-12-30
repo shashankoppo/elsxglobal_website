@@ -21,6 +21,8 @@ type Options = {
   enabled?: boolean;
 };
 
+const prefetchInflight = new Map<string, Promise<void>>();
+
 function channelsForPath(path: string): string[] {
   const primary = channelForPath(path);
   const planned = deskCommsForPath(path)?.subscribe || [];
@@ -42,22 +44,35 @@ export function useDeskSync({ path, onRemoteChange, enabled = true }: Options) {
   const channelKey = channelsForPath(path).join('|');
 
   const prefetch = useCallback(async (target = path) => {
-    const plan = prefetchPlan(target);
-    await Promise.all(
-      plan.anticipate.map((api) => fetch(api, { credentials: 'include', cache: 'no-store' }).catch(() => null))
-    );
-    await fetch(`/api/sync/prefetch?path=${encodeURIComponent(target)}`, { credentials: 'include' }).catch(() => null);
+    const existing = prefetchInflight.get(target);
+    if (existing) return existing;
+    const run = (async () => {
+      const plan = prefetchPlan(target);
+      await Promise.all(
+        plan.anticipate.map((api) => fetch(api, { credentials: 'include', cache: 'no-store' }).catch(() => null))
+      );
+    })().finally(() => {
+      prefetchInflight.delete(target);
+    });
+    prefetchInflight.set(target, run);
+    return run;
   }, [path]);
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;
     const channels = channelKey.split('|').filter(Boolean);
-    const sources = channels.map((item) => new EventSource(`/api/sync/stream/?channel=${encodeURIComponent(item)}`));
-    let opened = 0;
-    for (const source of sources) {
+    let source: EventSource | null = null;
+    let stopped = false;
+    let retryMs = 4_000;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const connect = () => {
+      if (stopped) return;
+      source?.close();
+      source = new EventSource(`/api/sync/stream/?channel=${encodeURIComponent(channel)}`);
       source.addEventListener('ready', () => {
-        opened += 1;
-        if (opened > 0) setLive(true);
+        retryMs = 4_000;
+        setLive(true);
       });
       source.addEventListener('sync', (message) => {
         try {
@@ -73,11 +88,22 @@ export function useDeskSync({ path, onRemoteChange, enabled = true }: Options) {
           /* ignore malformed frames */
         }
       });
-      source.onerror = () => setLive(false);
-    }
+      source.onerror = () => {
+        setLive(false);
+        source?.close();
+        source = null;
+        if (stopped) return;
+        retryTimer = setTimeout(connect, retryMs);
+        retryMs = Math.min(30_000, retryMs * 2);
+      };
+    };
+
+    connect();
     void prefetch(path);
     return () => {
-      for (const source of sources) source.close();
+      stopped = true;
+      clearTimeout(retryTimer);
+      source?.close();
     };
   }, [channel, channelKey, enabled, path, prefetch]);
 

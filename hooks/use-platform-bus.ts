@@ -17,10 +17,15 @@ type Listener = (events: PlatformBusEvent[]) => void;
 const listeners = new Set<Listener>();
 let source: EventSource | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let retryMs = 4_000;
 
 function connect() {
   if (source || !listeners.size || document.hidden) return;
   source = new EventSource('/api/bus/stream/');
+  source.addEventListener('ready', () => {
+    retryMs = 4_000;
+  });
   source.addEventListener('bus', (message) => {
     try {
       const parsed = JSON.parse((message as MessageEvent).data) as { events?: PlatformBusEvent[] };
@@ -30,9 +35,18 @@ function connect() {
       /* ignore malformed frames */
     }
   });
+  source.onerror = () => {
+    source?.close();
+    source = null;
+    if (!listeners.size || document.hidden) return;
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(connect, retryMs);
+    retryMs = Math.min(30_000, retryMs * 2);
+  };
 }
 
 function disconnect() {
+  clearTimeout(retryTimer);
   source?.close();
   source = null;
 }

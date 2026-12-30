@@ -155,9 +155,17 @@ export function staffRoleLabel(role: AdminRole): string {
   return STAFF_ROLE_LABELS[role];
 }
 
+export function resolveAdminNavId(navId: string): string {
+  if (NAV_PERMISSION[navId]) return navId;
+  const catalogId = catalogAdminNavId(navId);
+  if (NAV_PERMISSION[catalogId]) return catalogId;
+  return navId;
+}
+
 export function canAccessNavItem(role: AdminRole, navId: string): boolean {
   if (role === 'none') return false;
-  const required = NAV_PERMISSION[navId] || 'admin.approvals';
+  if (role === 'master') return true;
+  const required = NAV_PERMISSION[resolveAdminNavId(navId)] || 'admin.approvals';
   return hasAdminPermission(role, required);
 }
 
@@ -174,14 +182,23 @@ export function filterAdminNav(role: AdminRole, sections: AdminNavSection[] = AD
 export function navItemForPath(pathname: string, sections: AdminNavSection[] = ADMIN_NAV): AdminNavItem | null {
   const clean = pathname.replace(/\/+$/, '') || '/admin';
   if (clean === '/admin') return sections.flatMap((s) => s.items).find((item) => item.id === 'overview') || null;
-  const match = sections
-    .flatMap((s) => s.items)
-    .find((item) => item.href.replace(/\/+$/, '') === clean);
-  return match || null;
+  const items = sections.flatMap((s) => s.items);
+  const exact = items.find((item) => item.href.replace(/\/+$/, '') === clean);
+  if (exact) return exact;
+  return (
+    items
+      .filter((item) => {
+        const href = item.href.replace(/\/+$/, '');
+        return href !== '/admin' && (clean === href || clean.startsWith(`${href}/`));
+      })
+      .sort((a, b) => b.href.length - a.href.length)[0] || null
+  );
 }
 
 export function canAccessAdminPath(role: AdminRole, pathname: string): boolean {
   if (pathname.includes('/login') || pathname.includes('/reset') || pathname.includes('/setup')) return true;
+  if (role === 'master') return true;
+  if (role === 'none') return false;
   const item = navItemForPath(pathname);
   if (!item) return hasAdminPermission(role, 'admin.access');
   return canAccessNavItem(role, item.id);

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { appIdForPortalPath, checkoutForApp } from '@/lib/portal/entitlements';
+import { ACCOUNT_APP_IDS, appIdForPortalPath, checkoutForApp } from '@/lib/portal/entitlements';
 
 export function EntitlementGate({
   pathname,
@@ -14,6 +14,7 @@ export function EntitlementGate({
 }) {
   const appId = appIdForPortalPath(pathname);
   if (!appId) return <>{children}</>;
+  if ((ACCOUNT_APP_IDS as readonly string[]).includes(appId)) return <>{children}</>;
   if (!enabledApps) {
     return (
       <div className="rounded-xl border border-hairline bg-ink-surface p-6 space-y-2">

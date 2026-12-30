@@ -137,9 +137,10 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
         }
         if (appsRes.ok) {
           const json = await appsRes.json();
-          const ids = new Set<string>(
-            (json.data?.apps || []).map((a: { id: string }) => String(a.id))
-          );
+          const ids = new Set<string>([
+            ...ACCOUNT_APP_IDS,
+            ...(json.data?.apps || []).map((a: { id: string }) => String(a.id)),
+          ]);
           setEnabledApps(ids);
         } else {
           setEnabledApps(new Set(ACCOUNT_APP_IDS));

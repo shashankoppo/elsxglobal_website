@@ -1,5 +1,5 @@
-import { CatalogDesk } from '@/components/portal/CatalogDesk';
+import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
 
 export default function CatalogDeskLeafPage({ params }: { params: { id: string; leaf: string } }) {
-  return <CatalogDesk id={params.id} leaf={params.leaf} />;
+  return <UniqueDeskLeaf deskId={params.id} leaf={params.leaf} />;
 }

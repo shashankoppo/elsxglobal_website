@@ -1,5 +1,6 @@
 import { channelForPath } from '@/lib/sync/channels';
 import { prefetchForDeskPath } from '@/lib/portal/desk-comms';
+import { withoutPrefetchSelf } from '@/lib/sync/poll';
 
 const RELATED: Record<string, string[]> = {
   '/portal/domains': ['/api/portal/domains', '/api/cloud/dns'],
@@ -25,24 +26,25 @@ const RELATED: Record<string, string[]> = {
 export function relatedApisForPath(pathname: string): string[] {
   const path = pathname.replace(/\/+$/, '') || '/portal';
   const exact = RELATED[path];
-  if (exact) return exact;
+  if (exact) return withoutPrefetchSelf(exact);
   const prefix = Object.keys(RELATED)
     .sort((a, b) => b.length - a.length)
     .find((key) => path === key || path.startsWith(`${key}/`));
-  if (prefix) return RELATED[prefix];
+  if (prefix) return withoutPrefetchSelf(RELATED[prefix]);
   if (path.startsWith('/portal/desk/')) {
     const kind = path.slice('/portal/desk/'.length).split('/')[0];
-    return [`/api/portal/catalog?kind=${encodeURIComponent(kind)}`, '/api/sync/prefetch'];
+    return [`/api/portal/catalog?kind=${encodeURIComponent(kind)}`];
   }
   const planned = prefetchForDeskPath(path);
-  if (planned?.length) return planned;
+  if (planned?.length) return withoutPrefetchSelf(planned);
   return ['/api/portal/notifications'];
 }
 
 export function prefetchPlan(pathname: string) {
+  const apis = withoutPrefetchSelf(relatedApisForPath(pathname));
   return {
     channel: channelForPath(pathname),
-    apis: relatedApisForPath(pathname),
-    anticipate: relatedApisForPath(pathname).slice(0, 3),
+    apis,
+    anticipate: apis.slice(0, 3),
   };
 }

@@ -347,7 +347,7 @@ function catalogPlan(service: CatalogService): DeskCommsPlan {
       { method: 'DELETE', path: '/api/portal/catalog?id=', purpose: 'Delete a record' },
     ],
     subscribe: deskSubscribe(service.id),
-    prefetch: [list, '/api/sync/prefetch'],
+    prefetch: [list],
     state: 'CatalogDesk holds rows in React state, reloads on SSE, and applies optimistic create/delete.',
     api: binding(list, '/api/portal/catalog', '/api/portal/catalog', '/api/portal/catalog', 'catalog'),
     modularApi: null,

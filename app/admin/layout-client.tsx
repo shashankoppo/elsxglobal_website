@@ -165,6 +165,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [admin, setAdmin] = useState<AdminInfo | null>(null);
+  const [sessionError, setSessionError] = useState('');
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -396,16 +397,28 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         const session = sessionRes.ok ? await sessionRes.json().catch(() => ({})) : {};
         const role = (session.role as AdminRole) || 'none';
         if (isMounted) {
-          setAdmin({
-            email: session.email || CONTACT.email.general,
-            name: sessionRes.ok ? staffRoleLabel(role) : 'Administrator',
-            role,
-            permissions: Array.isArray(session.permissions) ? session.permissions : [],
-          });
+          if (!sessionRes.ok || role === 'none') {
+            setSessionError('Staff session could not be loaded. Refresh the page or sign in again.');
+            setAdmin({
+              email: session.email || CONTACT.email.general,
+              name: 'Administrator',
+              role: 'none',
+              permissions: [],
+            });
+          } else {
+            setSessionError('');
+            setAdmin({
+              email: session.email || CONTACT.email.general,
+              name: staffRoleLabel(role),
+              role,
+              permissions: Array.isArray(session.permissions) ? session.permissions : [],
+            });
+          }
           setLoading(false);
         }
       } catch {
         if (isMounted) {
+          setSessionError('Staff session could not be loaded. Refresh the page or sign in again.');
           setAdmin({ email: CONTACT.email.general, name: 'Administrator', role: 'none', permissions: [] });
           setLoading(false);
         }
@@ -833,7 +846,15 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
             {/* Page content */}
             <main className="flex-1 p-4 sm:p-5 w-full min-w-0 overflow-auto">
               <div key={activeTabId} className="admin-page-enter console-page w-full max-w-[1600px]">
-                {deskAllowed ? (
+                {sessionError ? (
+                  <div className="rounded-lg border border-border p-6 space-y-2">
+                    <h1 className="text-lg font-semibold">Staff session could not be loaded</h1>
+                    <p className="text-sm text-muted-foreground">{sessionError}</p>
+                    <Link href="/admin/login/" className="text-sm underline">
+                      Sign in again
+                    </Link>
+                  </div>
+                ) : deskAllowed ? (
                   <>
                     <HubTabs groups={navGroups} activeId={activeTabId} badges={badgeMap} onNavigate={resetDeskFilters} />
                     {children}
@@ -854,7 +875,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </div>
-      <AdminCommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <AdminCommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} role={staffRole} />
       <AdminAssistant />
     </AdminContext.Provider>
   );

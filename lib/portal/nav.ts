@@ -90,7 +90,7 @@ function uniqueNav(items: PortalNavItem[]): PortalNavItem[] {
   const seen = new Set<string>();
   const out: PortalNavItem[] = [];
   for (const item of items) {
-    const key = `${item.group}:${item.href}:${item.label}`;
+    const key = item.href.replace(/\/+$/, '') || item.href;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(item);
@@ -99,12 +99,6 @@ function uniqueNav(items: PortalNavItem[]): PortalNavItem[] {
 }
 
 export const PORTAL_NAV: readonly PortalNavItem[] = uniqueNav([
-  ...CATALOG_GROUPS.filter((group) => group.id !== 'overview').map((group) => ({
-    href: group.href,
-    label: `${group.label} overview`,
-    group: group.id,
-    enterpriseOnly: group.id === 'enterprise',
-  })),
   ...CATALOG_SERVICES.map((service) => ({
     href: service.href,
     label: service.label,
@@ -113,6 +107,12 @@ export const PORTAL_NAV: readonly PortalNavItem[] = uniqueNav([
     enterpriseOnly: Boolean(service.enterpriseOnly),
   })),
   ...EXTRA_NAV,
+  ...CATALOG_GROUPS.filter((group) => group.id !== 'overview').map((group) => ({
+    href: group.href,
+    label: `${group.label} overview`,
+    group: group.id,
+    enterpriseOnly: group.id === 'enterprise',
+  })),
 ]);
 
 export function portalNavExpandedByDefault(groupId: PortalNavGroup, activeGroup: PortalNavGroup): boolean {

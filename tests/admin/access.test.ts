@@ -6,6 +6,7 @@ import {
   canAccessNavItem,
   filterAdminNav,
   permissionMatrix,
+  resolveAdminNavId,
 } from '@/lib/admin/access';
 import { canPerformAdminAction } from '@/lib/billing/adminPrivilege';
 
@@ -46,6 +47,12 @@ describe('staff desk access', () => {
     expect(canPerformAdminAction('readonly_admin', 'set-admin-role')).toBe(false);
     expect(canAccessAdminPath('support_admin', '/admin/settings-payment/')).toBe(false);
     expect(canAccessAdminPath('master', '/admin/settings-payment/')).toBe(true);
+    expect(resolveAdminNavId('logs')).toBe('logs');
+    expect(resolveAdminNavId('catalog-logs')).toBe('catalog-logs');
+    expect(canAccessNavItem('ops_admin', 'logs')).toBe(true);
+    expect(canAccessNavItem('ops_admin', 'catalog-logs')).toBe(true);
+    expect(canAccessAdminPath('master', '/admin/catalog/logs/')).toBe(true);
+    expect(canAccessAdminPath('none', '/admin/overview/')).toBe(false);
   });
 
   it('keeps API guards aligned with compose and session actions', () => {

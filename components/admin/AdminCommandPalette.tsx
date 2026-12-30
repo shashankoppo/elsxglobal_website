@@ -2,19 +2,22 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ADMIN_NAV } from '@/lib/admin/nav';
+import { canAccessAdminPath, filterAdminNav } from '@/lib/admin/access';
+import type { AdminRole } from '@/lib/billing/adminPrivilege';
 
 export function AdminCommandPalette({
   open,
   onClose,
+  role = 'none',
 }: {
   open: boolean;
   onClose: () => void;
+  role?: AdminRole;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const items = useMemo(() => {
-    const desks = ADMIN_NAV.flatMap((section) =>
+    const desks = filterAdminNav(role).flatMap((section) =>
       section.items.map((item) => ({ href: item.href, label: `${section.title} · ${item.label}`, hint: item.manages }))
     );
     const actions = [
@@ -22,12 +25,12 @@ export function AdminCommandPalette({
       { href: '/admin/staff/', label: 'Action · Assign staff role', hint: 'Master role assignment' },
       { href: '/admin/quotes/', label: 'Action · Create quote', hint: 'Sales quote desk' },
       { href: '/admin/automation/', label: 'Action · Automation rules', hint: 'Event driven actions' },
-    ];
+    ].filter((item) => canAccessAdminPath(role, item.href));
     const all = [...desks, ...actions];
     const q = query.trim().toLowerCase();
     if (!q) return all.slice(0, 20);
     return all.filter((item) => `${item.label} ${item.hint}`.toLowerCase().includes(q)).slice(0, 20);
-  }, [query]);
+  }, [query, role]);
 
   useEffect(() => {
     if (!open) setQuery('');

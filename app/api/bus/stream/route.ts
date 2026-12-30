@@ -1,12 +1,12 @@
 import { NextRequest } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
 import { listBusEventsSince } from '@/lib/bus/eventBus';
+import { nextPollDelayMs, SYNC_IDLE_PING_MS, SYNC_POLL_MIN_MS } from '@/lib/sync/poll';
 
 export const dynamic = 'force-dynamic';
 
-const POLL_MS = 4_000;
 const MAX_LIFETIME_MS = 5 * 60_000;
-const MAX_STREAMS_PER_USER = 10;
+const MAX_STREAMS_PER_USER = 2;
 
 const streams = new Map<string, Array<() => void>>();
 
@@ -65,21 +65,41 @@ export async function GET(request: NextRequest) {
       // Bounded lifetime: the browser reconnects, and an abandoned stream cannot poll forever.
       lifetime = setTimeout(close, MAX_LIFETIME_MS);
 
-      send('ready', { ok: true });
+      send('ready', { ok: true, pollMs: SYNC_POLL_MIN_MS });
       let since = new Date(Date.now() - 5_000).toISOString();
+      let emptyStreak = 0;
+      let polling = true;
       const tick = async () => {
         if (closed) return;
-        const rows = await listBusEventsSince(supabase, since, 40);
-        if (closed) return;
-        if (rows.length) {
-          since = String(rows[rows.length - 1]?.created_at || since);
-          send('bus', { events: rows });
-        } else {
-          send('ping', { t: Date.now() });
+        if (!polling) {
+          send('ping', { t: Date.now(), idle: true });
+          timer = setTimeout(() => void tick(), SYNC_IDLE_PING_MS);
+          return;
         }
-        if (!closed) timer = setTimeout(() => void tick(), POLL_MS);
+        try {
+          const rows = await listBusEventsSince(supabase, since, 40);
+          if (closed) return;
+          if (rows.length) {
+            emptyStreak = 0;
+            since = String(rows[rows.length - 1]?.created_at || since);
+            send('bus', { events: rows });
+          } else {
+            emptyStreak += 1;
+            send('ping', { t: Date.now() });
+          }
+        } catch {
+          emptyStreak += 1;
+        }
+        const delay = nextPollDelayMs(emptyStreak);
+        if (delay == null) {
+          polling = false;
+          send('idle', { reason: 'no-data' });
+          timer = setTimeout(() => void tick(), SYNC_IDLE_PING_MS);
+          return;
+        }
+        if (!closed) timer = setTimeout(() => void tick(), delay);
       };
-      timer = setTimeout(() => void tick(), POLL_MS);
+      timer = setTimeout(() => void tick(), SYNC_POLL_MIN_MS);
     },
     cancel() {
       close();

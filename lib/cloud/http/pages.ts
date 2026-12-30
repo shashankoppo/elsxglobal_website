@@ -12,6 +12,15 @@ import {
   resolveCloudCreateOwnerId,
 } from '@/lib/portal/cloudDeskAccess';
 import {
+  filesFromFormData,
+  inspectPagesAssets,
+  parsePagesAssetPayload,
+  persistPagesAssets,
+  removePagesAssets,
+  type PagesAssetFile,
+} from '@/lib/pages/assets';
+import { CoolifyClient } from '@/lib/pages/coolify';
+import {
   MAX_DEPLOYMENTS,
   backendCopy,
   deployRequestNote,
@@ -286,6 +295,7 @@ export async function GET(req: NextRequest) {
     if (projectKey) {
       const match = projects.find((item) => item.id === projectKey || item.name === projectKey);
       if (!match) return err('NOT_FOUND', 'Pages project not found.', { status: 404 });
+      const matchRow = projectRows.find((row) => row.id === match.id);
       const deployments = deploymentRows
         .filter((row) => row.project_id === match.id)
         .map((row) => mapDeployment(row, probe));
@@ -298,6 +308,11 @@ export async function GET(req: NextRequest) {
         logsMeta: logsCopy(logs.length > 0),
         backend,
         meters: meterCopy(),
+        assets: await inspectPagesAssets({
+          projectId: match.id,
+          tenantId: String(matchRow?.user_id || user.id),
+          supabase: supabase as unknown as Parameters<typeof inspectPagesAssets>[0]['supabase'],
+        }),
         user: { id: user.id, email: user.email },
       });
     }
@@ -316,6 +331,10 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const contentType = req.headers.get('content-type') || '';
+    if (contentType.includes('multipart/form-data')) {
+      return publishMultipart(req);
+    }
     const parsed = await req.json().catch(() => null);
     if (!parsed || typeof parsed !== 'object') {
       return err('BAD_REQUEST', 'JSON body is required.', { status: 400 });
@@ -466,7 +485,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (action === 'deploy' || action === 'request_deploy') {
+    if (action === 'deploy' || action === 'request_deploy' || action === 'upload_assets' || action === 'publish') {
       return recordDeploy(req, body, options);
     }
 
@@ -503,7 +522,63 @@ export async function PUT(req: NextRequest) {
   }
 }
 
-async function recordDeploy(req: NextRequest, body: Record<string, unknown>, options: GatewayOptions) {
+function assetsFromDeployBody(body: Record<string, unknown>): { ok: true; files: PagesAssetFile[] } | { ok: false; message: string } {
+  if (typeof body.html === 'string' && body.html.trim() && body.files == null) {
+    return parsePagesAssetPayload([{ path: 'index.html', content: body.html, encoding: 'utf8' }]);
+  }
+  return parsePagesAssetPayload(body.files);
+}
+
+async function optionalCoolifyNote(
+  supabase: ReturnType<typeof createServerClient>,
+  projectId: string,
+  probe: BuilderProbe,
+): Promise<string | null> {
+  if (!probe.configured || !probe.reachable) return null;
+  try {
+    const { data } = await supabase
+      .from('cloud_pages_projects')
+      .select('coolify_project_id')
+      .eq('id', projectId)
+      .maybeSingle();
+    const coolifyId = data && typeof data === 'object' ? String((data as { coolify_project_id?: string }).coolify_project_id || '') : '';
+    if (!coolifyId) return 'Builder answered. No Coolify application id is stored, so no remote build was started.';
+    const client = new CoolifyClient();
+    const triggered = await client.triggerDeploy(coolifyId);
+    if (!triggered.success) {
+      return 'Builder answered. The optional Coolify deploy request was not accepted. Stored files, if any, are still served from this process.';
+    }
+    return 'Optional Coolify deploy was requested. /p/ still serves only files stored on this deployment.';
+  } catch {
+    return 'Builder probe succeeded. Optional Coolify was not used for file serving.';
+  }
+}
+
+async function publishMultipart(req: NextRequest) {
+  const { user } = await sessionUser(req);
+  if (!user) return err('UNAUTHORIZED', 'Sign in to publish Pages files.', { status: 401 });
+  const form = await req.formData().catch(() => null);
+  if (!form) return err('BAD_REQUEST', 'Multipart form data is required.', { status: 400 });
+  const parsedFiles = await filesFromFormData(form);
+  if (!parsedFiles.ok) return err('BAD_REQUEST', parsedFiles.message, { status: 400 });
+  if (parsedFiles.files.length === 0) {
+    return err('BAD_REQUEST', 'Upload at least index.html to publish a site.', { status: 400 });
+  }
+  const projectId = String(form.get('projectId') || form.get('id') || '');
+  return recordDeploy(
+    req,
+    { action: 'publish', projectId, files: [] },
+    {},
+    parsedFiles.files,
+  );
+}
+
+async function recordDeploy(
+  req: NextRequest,
+  body: Record<string, unknown>,
+  options: GatewayOptions,
+  uploadedFiles?: PagesAssetFile[],
+) {
   const { supabase, user } = await sessionUser(req);
   if (!user) return err('UNAUTHORIZED', 'Sign in to request a deployment.', { status: 401 });
 
@@ -521,29 +596,89 @@ async function recordDeploy(req: NextRequest, body: Record<string, unknown>, opt
   if (blockedOp) return err('FORBIDDEN', blockedOp, { status: 403 });
   const projectOwnerId = String(project.user_id || user.id);
 
+  const parsedFiles = uploadedFiles ? { ok: true as const, files: uploadedFiles } : assetsFromDeployBody(body);
+  if (!parsedFiles.ok) return err('BAD_REQUEST', parsedFiles.message, { status: 400 });
+  const files = parsedFiles.files;
+
   const probe = await probePagesBuilder();
   const gate = await gatewayOrContinue(
     user.id,
     'deploy',
     `compute://pages/projects/${project.id}/deployments`,
-    { projectId: project.id },
+    { projectId: project.id, fileCount: files.length },
     options,
   );
   if (gate.pending) return gate.pending;
 
-  const note = deployRequestNote(probe);
+  const coolifyNote = await optionalCoolifyNote(supabase, project.id, probe);
+  const note = files.length > 0
+    ? `Static files received for in-process hosting at /p/${project.name}/. This is not a global CDN publish.`
+    : deployRequestNote(probe);
   const { data: inserted, error: insertError } = await supabase
     .from('cloud_deployments')
     .insert({
       project_id: project.id,
       user_id: projectOwnerId,
-      status: 'queued',
-      logs: note,
+      status: files.length > 0 ? 'building' : 'queued',
+      logs: [note, coolifyNote].filter(Boolean).join('\n'),
     })
     .select(DEPLOYMENT_SELECT)
     .single();
   if (insertError || !inserted) {
     return err('PERSIST_FAILED', 'The deployment request was not saved.', { status: 503 });
+  }
+
+  if (files.length > 0) {
+    const stored = await persistPagesAssets({
+      supabase: supabase as unknown as Parameters<typeof persistPagesAssets>[0]['supabase'],
+      tenantId: projectOwnerId,
+      projectId: project.id,
+      deploymentId: String(inserted.id),
+      files,
+    });
+    if (!stored.ok) {
+      await supabase
+        .from('cloud_deployments')
+        .update({
+          status: 'failed',
+          logs: `${note}\n${stored.message}`,
+          completed_at: new Date().toISOString(),
+        })
+        .eq('id', inserted.id)
+        .eq('user_id', projectOwnerId);
+      return err('STORE_FAILED', stored.message, { status: 503 });
+    }
+
+    const storedNote = `Stored ${stored.fileCount} file(s) on this deployment (${stored.store}). Open /p/${project.name}/ to read the hosted site.`;
+    const { data: completed } = await supabase
+      .from('cloud_deployments')
+      .update({
+        status: 'success',
+        logs: [note, coolifyNote, storedNote].filter(Boolean).join('\n'),
+        completed_at: new Date().toISOString(),
+      })
+      .eq('id', inserted.id)
+      .eq('user_id', projectOwnerId)
+      .select(DEPLOYMENT_SELECT)
+      .single();
+
+    await supabase
+      .from('cloud_pages_projects')
+      .update({
+        last_deploy_at: inserted.created_at || new Date().toISOString(),
+        status: 'live',
+      })
+      .eq('id', project.id)
+      .eq('user_id', projectOwnerId);
+
+    return ok({
+      status: 'executed',
+      deployment: mapDeployment((completed || { ...inserted, status: 'success' }) as DeploymentRow, probe),
+      assets: { stored: true, fileCount: stored.fileCount, preview: `/p/${project.name}/` },
+      message: storedNote,
+      backend: backendCopy(probe),
+      gateway: gate.result,
+    });
   }
 
   await supabase
@@ -555,6 +690,7 @@ async function recordDeploy(req: NextRequest, body: Record<string, unknown>, opt
   return ok({
     status: 'executed',
     deployment: mapDeployment(inserted as DeploymentRow, probe),
+    assets: { stored: false, fileCount: 0, preview: `/p/${project.name}/` },
     message: note,
     backend: backendCopy(probe),
     gateway: gate.result,
@@ -586,6 +722,7 @@ async function deleteOwnedProject(
 
   const { error } = await supabase.from('cloud_pages_projects').delete().eq('id', existing.id).eq('user_id', projectOwnerId);
   if (error) return err('PERSIST_FAILED', 'The project was not deleted.', { status: 503 });
+  await removePagesAssets(existing.id);
   return ok({ status: 'executed', message: 'Project inventory deleted.', gateway: gate.result });
 }
 

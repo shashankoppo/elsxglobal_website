@@ -49,3 +49,69 @@ export async function runTenantReadOnlyQuery(opts: {
     await client.end().catch(() => undefined);
   }
 }
+
+const METER_SQL =
+  'SELECT (SELECT count(*)::bigint FROM pg_stat_activity WHERE datname = current_database()) AS connections, pg_database_size(current_database())::bigint AS storage_bytes';
+const STORAGE_SQL = 'SELECT pg_database_size(current_database())::bigint AS storage_bytes';
+const CONNECTIONS_SQL =
+  'SELECT count(*)::bigint AS connections FROM pg_stat_activity WHERE datname = current_database()';
+
+function finiteCount(value: unknown): number | null {
+  const next = Number(value);
+  if (!Number.isFinite(next) || next < 0) return null;
+  return Math.trunc(next);
+}
+
+export async function probeTenantDatabaseMeters(opts: {
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  password: string;
+}): Promise<{ connections: number | null; storageBytes: number | null; queryLatencyMs: number | null } | null> {
+  const client = new Client({
+    host: opts.host,
+    port: opts.port,
+    database: opts.database,
+    user: opts.user,
+    password: opts.password,
+    connectionTimeoutMillis: 4000,
+    statement_timeout: 5000,
+  });
+  try {
+    await client.connect();
+    const started = Date.now();
+    let connections: number | null = null;
+    let storageBytes: number | null = null;
+    try {
+      const result = await client.query(METER_SQL);
+      const row = (result.rows?.[0] || {}) as { connections?: unknown; storage_bytes?: unknown };
+      connections = finiteCount(row.connections);
+      storageBytes = finiteCount(row.storage_bytes);
+    } catch {
+      try {
+        const storage = await client.query(STORAGE_SQL);
+        storageBytes = finiteCount((storage.rows?.[0] as { storage_bytes?: unknown } | undefined)?.storage_bytes);
+      } catch {
+        storageBytes = null;
+      }
+      try {
+        const activity = await client.query(CONNECTIONS_SQL);
+        connections = finiteCount((activity.rows?.[0] as { connections?: unknown } | undefined)?.connections);
+      } catch {
+        connections = null;
+      }
+    }
+    const queryLatencyMs = Date.now() - started;
+    if (connections == null && storageBytes == null) return null;
+    return {
+      connections,
+      storageBytes,
+      queryLatencyMs: Number.isFinite(queryLatencyMs) && queryLatencyMs >= 0 ? Math.round(queryLatencyMs) : null,
+    };
+  } catch {
+    return null;
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}

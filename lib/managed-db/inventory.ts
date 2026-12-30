@@ -223,13 +223,92 @@ export function connectionFields(row: {
   };
 }
 
-export function backendCopy() {
+export const DATABASE_PROVIDER_ABSENT = {
+  connected: false,
+  provider: 'Managed SQL provider',
+  detail:
+    'No live RDS or Cloud SQL adapter is attached. Request rows stay in this deployment inventory. Create and list still run. CPU and IOPS stay unpublished. Connections, storage used, and query latency publish only after a live PostgreSQL probe on a recorded host.',
+} as const;
+
+export const UNPUBLISHED_DATABASE_METERS = [
+  { id: 'cpu', label: 'CPU' },
+  { id: 'connections', label: 'Connections' },
+  { id: 'storageUsed', label: 'Storage used' },
+  { id: 'queryLatency', label: 'Query latency' },
+  { id: 'iops', label: 'IOPS' },
+] as const;
+
+export type DatabaseMeterId = (typeof UNPUBLISHED_DATABASE_METERS)[number]['id'];
+
+export type DatabaseMeterValues = Record<DatabaseMeterId, string | number | null>;
+
+export type LiveDatabaseProbe = {
+  connections: number | null;
+  storageBytes: number | null;
+  queryLatencyMs: number | null;
+};
+
+export function unpublishedDatabaseMeters(): DatabaseMeterValues {
+  return {
+    cpu: null,
+    connections: null,
+    storageUsed: null,
+    queryLatency: null,
+    iops: null,
+  };
+}
+
+export function formatStorageUsed(bytes: number): string | null {
+  if (!Number.isFinite(bytes) || bytes < 0) return null;
+  if (bytes < 1024) return `${Math.trunc(bytes)} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+}
+
+export function metersFromLiveProbe(probe: LiveDatabaseProbe): DatabaseMeterValues {
+  const connections = probe.connections == null ? null : Number(probe.connections);
+  const storageBytes = probe.storageBytes == null ? null : Number(probe.storageBytes);
+  const queryLatencyMs = probe.queryLatencyMs == null ? null : Number(probe.queryLatencyMs);
+  const storageUsed =
+    storageBytes != null && Number.isFinite(storageBytes) && storageBytes >= 0 ? formatStorageUsed(storageBytes) : null;
+  return {
+    cpu: null,
+    connections: connections != null && Number.isFinite(connections) && connections >= 0 ? Math.trunc(connections) : null,
+    storageUsed,
+    queryLatency:
+      queryLatencyMs != null && Number.isFinite(queryLatencyMs) && queryLatencyMs >= 0 ? `${Math.round(queryLatencyMs)} ms` : null,
+    iops: null,
+  };
+}
+
+export function aggregateDatabaseMeters(
+  probes: Array<LiveDatabaseProbe | null>,
+  eligibleCount: number,
+): DatabaseMeterValues {
+  if (eligibleCount <= 0) return unpublishedDatabaseMeters();
+  const live = probes.filter((probe): probe is LiveDatabaseProbe => probe != null);
+  if (live.length === 0 || live.length !== eligibleCount) return unpublishedDatabaseMeters();
+  const connectionsReady = live.every((probe) => probe.connections != null && Number.isFinite(probe.connections) && probe.connections >= 0);
+  const storageReady = live.every((probe) => probe.storageBytes != null && Number.isFinite(probe.storageBytes) && probe.storageBytes >= 0);
+  const latencyReady = live.every((probe) => probe.queryLatencyMs != null && Number.isFinite(probe.queryLatencyMs) && probe.queryLatencyMs >= 0);
+  return metersFromLiveProbe({
+    connections: connectionsReady ? live.reduce((sum, probe) => sum + Number(probe.connections), 0) : null,
+    storageBytes: storageReady ? live.reduce((sum, probe) => sum + Number(probe.storageBytes), 0) : null,
+    queryLatencyMs: latencyReady ? live.reduce((max, probe) => Math.max(max, Number(probe.queryLatencyMs)), 0) : null,
+  });
+}
+
+export function backendCopy(meters: DatabaseMeterValues = unpublishedDatabaseMeters(), liveProbe = false) {
   return {
     configured: false,
     queryRunner: QUERY_RUNNER_ABSENT,
     title: 'Managed database inventory',
-    detail:
-      'Create requests are stored for this signed-in account. Host, port, and database name appear only after they are recorded. This desk does not operate a live RDS or Cloud SQL fleet, publish backups, or attach replicas.',
+    detail: liveProbe
+      ? 'Create requests are stored for this signed-in account. Connections and storage used come from a live PostgreSQL probe on a recorded host. Query latency is that probe SELECT round trip. CPU and IOPS stay unpublished. This desk does not operate a live RDS or Cloud SQL fleet, publish backups, or attach replicas.'
+      : 'Create requests are stored for this signed-in account. Host, port, and database name appear only after they are recorded. Connections, storage used, and query latency stay unpublished until a PostgreSQL host and credentials answer a probe. CPU and IOPS stay unpublished. This desk does not operate a live RDS or Cloud SQL fleet, publish backups, or attach replicas.',
+    adapter: DATABASE_PROVIDER_ABSENT,
+    meters,
   };
 }
 

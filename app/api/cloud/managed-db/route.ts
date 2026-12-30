@@ -12,16 +12,18 @@ import {
   resolveCloudCreateOwnerId,
 } from '@/lib/portal/cloudDeskAccess';
 import {
-
   QUERY_RUNNER_ABSENT,
   QUERY_RUNNER_SELECT,
+  aggregateDatabaseMeters,
   backendCopy,
   queryRunnerForInstance,
   catalogPlans,
   connectionFields,
   defaultEngineVersion,
+  defaultPort,
   engineLabel,
   isUuid,
+  metersFromLiveProbe,
   observedStatus,
   planTier,
   recordedHost,
@@ -31,7 +33,10 @@ import {
   sanitizeEngine,
   statusLabel,
   storageGbFromPlan,
+  unpublishedDatabaseMeters,
   normalizeRegion,
+  type DatabaseMeterValues,
+  type LiveDatabaseProbe,
 } from '@/lib/managed-db/inventory';
 import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
@@ -180,7 +185,57 @@ async function gatewayOrContinue(
   return { result };
 }
 
-function listPayload(rows: DatabaseRow[]) {
+function canProbePostgresMeters(row: DatabaseRow): boolean {
+  const engine = sanitizeEngine(row.engine) || 'postgres';
+  if (engine !== 'postgres') return false;
+  if (!recordedHost(row.host)) return false;
+  if (!credentialsRecorded(row)) return false;
+  if (!String(row.username || '').trim()) return false;
+  if (!String(row.database_name || '').trim()) return false;
+  return true;
+}
+
+async function probeOwnedPostgresMeters(rows: DatabaseRow[]): Promise<Map<string, LiveDatabaseProbe | null>> {
+  const probes = new Map<string, LiveDatabaseProbe | null>();
+  const eligible = rows.filter(canProbePostgresMeters);
+  if (eligible.length === 0) return probes;
+  const { probeTenantDatabaseMeters } = await import('@/lib/managed-db/queryRunner');
+  await Promise.all(
+    eligible.map(async (row) => {
+      const host = recordedHost(row.host);
+      const secret = String(row.connection_secret || '').trim();
+      if (!host || !secret) {
+        probes.set(row.id, null);
+        return;
+      }
+      const probe = await probeTenantDatabaseMeters({
+        host,
+        port: Number(row.port) > 0 ? Number(row.port) : defaultPort(row.engine),
+        database: String(row.database_name),
+        user: String(row.username),
+        password: secret,
+      });
+      probes.set(row.id, probe);
+    }),
+  );
+  return probes;
+}
+
+function metersForRow(row: DatabaseRow, probes: Map<string, LiveDatabaseProbe | null>): DatabaseMeterValues {
+  if (!canProbePostgresMeters(row)) return unpublishedDatabaseMeters();
+  const probe = probes.get(row.id);
+  return probe ? metersFromLiveProbe(probe) : unpublishedDatabaseMeters();
+}
+
+async function listPayload(rows: DatabaseRow[]) {
+  const probes = await probeOwnedPostgresMeters(rows);
+  const eligible = rows.filter(canProbePostgresMeters);
+  const deskMeters = aggregateDatabaseMeters(
+    eligible.map((row) => probes.get(row.id) ?? null),
+    eligible.length,
+  );
+  const liveProbe =
+    deskMeters.connections != null || deskMeters.storageUsed != null || deskMeters.queryLatency != null;
   const databases = rows.map((row) => {
     const credentials =
       row.connection_secret === undefined ? undefined : credentialsRecorded(row);
@@ -188,6 +243,7 @@ function listPayload(rows: DatabaseRow[]) {
     return {
       ...mapDatabase(safe),
       queryRunner: queryRunnerForInstance({ ...safe, credentialsRecorded: credentials }),
+      meters: metersForRow(row, probes),
     };
   });
   const anySelect = rows.some((row) => {
@@ -211,7 +267,7 @@ function listPayload(rows: DatabaseRow[]) {
         { id: 'mysql', label: 'MySQL 8' },
       ],
     },
-    backend: backendCopy(),
+    backend: backendCopy(deskMeters, liveProbe),
     queryRunner: anySelect ? QUERY_RUNNER_SELECT : QUERY_RUNNER_ABSENT,
   };
 }
@@ -228,22 +284,43 @@ async function deskGet(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const key = searchParams.get('id') || searchParams.get('name') || searchParams.get('database');
 
-    const { data, error } = await supabase
+    const listedWithSecret = await supabase
       .from('cloud_databases')
-      .select(DB_SELECT)
+      .select(DB_SELECT_WITH_SECRET)
       .in('user_id', ownerIds)
       .order('created_at', { ascending: false });
-    if (error) return err('PERSIST_FAILED', 'Databases could not be read.', { status: 503 });
-
-    const rows = (data || []) as DatabaseRow[];
-    const payload = listPayload(rows);
+    let rows: DatabaseRow[] = [];
+    if (listedWithSecret.error) {
+      const listed = await supabase
+        .from('cloud_databases')
+        .select(DB_SELECT)
+        .in('user_id', ownerIds)
+        .order('created_at', { ascending: false });
+      if (listed.error) return err('PERSIST_FAILED', 'Databases could not be read.', { status: 503 });
+      rows = (listed.data || []) as DatabaseRow[];
+    } else {
+      rows = (listedWithSecret.data || []) as DatabaseRow[];
+    }
+    const payload = await listPayload(rows);
 
     if (key) {
       const match = rows.find((row) => row.id === key || row.name === key);
       if (!match) return err('NOT_FOUND', 'Database not found.', { status: 404 });
+      const credentials = credentialsRecorded(match);
+      const safe = publicDatabaseRow(match);
+      const listed = payload.databases.find((row) => row.id === match.id);
+      const instanceMeters = listed?.meters || unpublishedDatabaseMeters();
+      const liveProbe =
+        instanceMeters.connections != null || instanceMeters.storageUsed != null || instanceMeters.queryLatency != null;
       return ok({
         ...payload,
-        database: mapDatabase(publicDatabaseRow(match)),
+        backend: backendCopy(instanceMeters, liveProbe),
+        database: {
+          ...mapDatabase(safe),
+          credentialsPresent: credentials,
+          queryRunner: queryRunnerForInstance({ ...safe, credentialsRecorded: credentials }),
+          meters: instanceMeters,
+        },
       });
     }
 

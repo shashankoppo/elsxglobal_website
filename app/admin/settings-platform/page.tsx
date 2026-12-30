@@ -14,6 +14,7 @@ type Status = {
     smtp_from?: string;
     smtp_sender_name?: string;
     guacamole_public_url?: string;
+    mail_provider?: string;
     smtp_pass_configured?: boolean;
   };
   completeInCoolify?: string[];
@@ -29,6 +30,7 @@ export default function PlatformSettingsPage() {
     smtp_from: '',
     smtp_sender_name: 'ELSxGlobal',
     guacamole_public_url: 'https://lab.elsxglobal.com/guacamole',
+    mail_provider: 'auto',
   });
   const [msg, setMsg] = useState('');
   const [msgTone, setMsgTone] = useState<'ok' | 'err'>('ok');
@@ -55,6 +57,7 @@ export default function PlatformSettingsPage() {
         smtp_from: controls.smtp_from || '',
         smtp_sender_name: controls.smtp_sender_name || 'ELSxGlobal',
         guacamole_public_url: controls.guacamole_public_url || 'https://lab.elsxglobal.com/guacamole',
+        mail_provider: controls.mail_provider || 'auto',
       });
     }
   }
@@ -116,6 +119,15 @@ export default function PlatformSettingsPage() {
           <form onSubmit={save} className="rounded border border-border p-4 space-y-3 text-sm">
             <h2 className="font-semibold">Editable controls</h2>
             <p className="text-muted-foreground">Blank password keeps the saved one. Console path stays /guacamole on lab.elsxglobal.com.</p>
+            <label className="block">
+              Mail provider
+              <select className="mt-1 w-full rounded border border-border bg-background px-3 py-2" value={(form.mail_provider || 'auto').toLowerCase()} onChange={(e) => setForm({ ...form, mail_provider: e.target.value })}>
+                <option value="auto">auto — SMTP, then Resend</option>
+                <option value="smtp">smtp — SMTP only</option>
+                <option value="resend">resend — Resend only</option>
+              </select>
+            </label>
+            <p className="text-muted-foreground">MAIL_PROVIDER=smtp, resend, or auto. Auto is the only mode that falls back between SMTP and Resend.</p>
             <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="SMTP host" value={form.smtp_host} onChange={(e) => setForm({ ...form, smtp_host: e.target.value })} />
             <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="SMTP port" value={form.smtp_port} onChange={(e) => setForm({ ...form, smtp_port: e.target.value })} />
             <input className="w-full rounded border border-border bg-background px-3 py-2" placeholder="SMTP user" value={form.smtp_user} onChange={(e) => setForm({ ...form, smtp_user: e.target.value })} />

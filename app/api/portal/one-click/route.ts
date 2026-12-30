@@ -27,6 +27,8 @@ import {
   customerSafeServiceRows,
 } from '@/lib/portal/customerServices';
 import { listAccessibleOwnerIds, resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic';
 
@@ -97,7 +99,7 @@ function specsOf(service: ServiceRow): Record<string, unknown> {
     : {};
 }
 
-export async function GET() {
+async function deskGet() {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
   if (error || !data.user) return fail('Unauthorized', 401);
@@ -154,7 +156,7 @@ export async function GET() {
   return NextResponse.json(payload);
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
   if (error || !data.user) return fail('Unauthorized', 401);
@@ -367,3 +369,7 @@ export async function POST(request: Request) {
   const done: Record<string, string> = { start: 'started', stop: 'stopped', restart: 'restarted', update: 'updated', remove: 'removed' };
   return respond({ ok: true, installs: next, message: `${app.name} ${done[verb]}.` });
 }
+
+const handlers = withDeskEvents('desk.services', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

@@ -5,10 +5,12 @@ import { createUserScopedClient } from '@/lib/supabase/server';
 import { partnerHasOpenDesk } from '@/lib/partners/desk-access';
 import { programById, type PartnerProgramId } from '@/lib/partners/programs';
 import {
+
   emptyPartnerProfile,
   PARTNER_PROFILE_SELECT,
   validatePartnerProfile,
 } from '@/lib/partners/profile';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 function asProgram(value: unknown): PartnerProgramId {
   return programById(String(value || 'infra'))?.id || 'infra';
@@ -18,7 +20,7 @@ function missingTable(message: string | undefined): boolean {
   return /partner_program_profiles|schema cache|does not exist/i.test(message || '');
 }
 
-export async function GET(request: Request) {
+async function deskGet(request: Request) {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) {
@@ -43,7 +45,7 @@ export async function GET(request: Request) {
   });
 }
 
-export async function PUT(request: Request) {
+async function deskPut(request: Request) {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) {
@@ -98,3 +100,7 @@ export async function PUT(request: Request) {
   }
   return NextResponse.json({ data: { profile: data }, error: null });
 }
+
+const handlers = withDeskEvents('portal.catalog', { GET: deskGet, PUT: deskPut });
+export const GET = handlers.GET;
+export const PUT = handlers.PUT;

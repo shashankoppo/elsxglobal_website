@@ -10,6 +10,7 @@ import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { DNS_RECORD_TYPES } from '@/lib/dns/records';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 
 type Zone = {
   id: string;
@@ -90,8 +91,8 @@ export default function DNSManagementPage() {
 
   const selected = zones.find((z) => z.id === selectedId) || null;
 
-  const loadDesk = useCallback(async (zoneId?: string | null) => {
-    setLoading(true);
+  const loadDesk = useCallback(async (zoneId?: string | null, opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     setError('');
     try {
       const params = zoneId ? `?zone=${encodeURIComponent(zoneId)}` : '';
@@ -123,6 +124,8 @@ export default function DNSManagementPage() {
       setLoading(false);
     }
   }, []);
+
+  useDeskSync({ path: '/portal/cloud/dns', onRemoteChange: () => void loadDesk(selectedId, { silent: true }) });
 
   useEffect(() => {
     void loadDesk(selectedId);
@@ -280,7 +283,7 @@ export default function DNSManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="Managed DNS"
-        description="Create zones and records for this account. Publication happens only when VaultDNS is configured and the registrar delegates."
+        description="Create zones and records for this account. Public resolution follows nameserver delegation. Publication happens only when VaultDNS is configured and the registrar delegates."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'DNS' },

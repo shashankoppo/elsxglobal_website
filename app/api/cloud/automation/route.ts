@@ -7,10 +7,12 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import { n8n, Workflow } from '@/lib/saas/n8n';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 let fallbackWorkflows: Workflow[] = [];
 
-export async function GET(req: NextRequest) {
+async function deskGet(req: NextRequest) {
   try {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
@@ -40,7 +42,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   try {
     const body = await req.json();
     const { action = 'toggle', id, active, name, nodes, connections, options = {}, intent } = body;
@@ -156,7 +158,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function deskDelete(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const body = await req.json().catch(() => ({}));
@@ -227,3 +229,8 @@ export async function DELETE(req: NextRequest) {
     return err('INTERNAL_ERROR', 'The automation request could not be completed.', { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('desk.workflows', { GET: deskGet, POST: deskPost, DELETE: deskDelete });
+export const GET = handlers.GET;
+export const POST = handlers.POST;
+export const DELETE = handlers.DELETE;

@@ -142,16 +142,39 @@ export function fulfillmentComponent(health?: Pick<HealthSnapshot, 'database' | 
 async function extraPublicProbes(): Promise<ProbeResult[]> {
   const probes: ProbeResult[] = [];
   try {
-    const { loadRegistrarSettings, registrarReadiness } = await import('@/lib/domains/registrarDesk');
-    const ready = registrarReadiness(await loadRegistrarSettings());
-    probes.push({
-      id: 'registrar',
-      name: 'Domain registrar',
-      status: ready.live ? 'operational' : ready.enabled ? 'degraded' : 'unknown',
-      latencyMs: null,
-      detail: ready.live ? 'live' : ready.enabled ? 'enabled, not live' : 'purchasing disabled',
-      live: true,
-    });
+    const { loadRegistrarSettings, probeRegistrar, registrarReadiness } = await import('@/lib/domains/registrarDesk');
+    const settings = await loadRegistrarSettings();
+    const ready = registrarReadiness(settings);
+    if (!ready.enabled) {
+      probes.push({
+        id: 'registrar',
+        name: 'Domain registrar',
+        status: 'unknown',
+        latencyMs: null,
+        detail: 'purchasing disabled',
+        live: true,
+      });
+    } else if (!ready.live) {
+      probes.push({
+        id: 'registrar',
+        name: 'Domain registrar',
+        status: 'degraded',
+        latencyMs: null,
+        detail: `${ready.provider} enabled, not live`,
+        live: true,
+      });
+    } else {
+      const started = Date.now();
+      const probed = await probeRegistrar(settings, ready.provider);
+      probes.push({
+        id: 'registrar',
+        name: 'Domain registrar',
+        status: probed.ok ? 'operational' : probed.reachable ? 'degraded' : 'outage',
+        latencyMs: Date.now() - started,
+        detail: probed.ok ? `${ready.provider} authenticated` : `${ready.provider} probe failed`,
+        live: true,
+      });
+    }
   } catch {
     probes.push({
       id: 'registrar',
@@ -163,15 +186,88 @@ async function extraPublicProbes(): Promise<ProbeResult[]> {
     });
   }
 
-  const smtp = Boolean((process.env.SMTP_HOST || '').trim() || (process.env.RESEND_API_KEY || '').trim());
-  probes.push({
-    id: 'mail',
-    name: 'Outbound mail',
-    status: smtp ? 'operational' : 'unknown',
-    latencyMs: null,
-    detail: smtp ? 'SMTP or Resend is configured on the app' : 'SMTP_HOST and RESEND_API_KEY are unset',
-    live: true,
-  });
+  try {
+    const { inspectMailTransports } = await import('@/lib/mail/transport');
+    const mail = await inspectMailTransports();
+    probes.push({
+      id: 'mail',
+      name: 'Outbound mail',
+      status: mail.ready ? 'operational' : mail.choice === 'auto' ? 'unknown' : 'degraded',
+      latencyMs: null,
+      detail: mail.detail,
+      live: true,
+    });
+  } catch {
+    probes.push({
+      id: 'mail',
+      name: 'Outbound mail',
+      status: 'unknown',
+      latencyMs: null,
+      detail: 'mail transport unread',
+      live: true,
+    });
+  }
+
+  try {
+    const { listAvailablePaymentProviders } = await import('@/lib/payments');
+    const providers = await listAvailablePaymentProviders();
+    const ready = providers.filter((row) => row.available).map((row) => row.displayName);
+    probes.push({
+      id: 'payments',
+      name: 'Payment providers',
+      status: ready.length ? 'operational' : 'unknown',
+      latencyMs: null,
+      detail: ready.length ? `${ready.join(' and ')} configured` : 'Razorpay and Stripe are not configured',
+      live: true,
+    });
+  } catch {
+    probes.push({
+      id: 'payments',
+      name: 'Payment providers',
+      status: 'unknown',
+      latencyMs: null,
+      detail: 'payment settings unread',
+      live: true,
+    });
+  }
+
+  try {
+    const { computeAgentConfigured, probeComputeAgent } = await import('@/lib/infra/computeAgent');
+    if (!computeAgentConfigured()) {
+      probes.push({
+        id: 'compute',
+        name: 'Local Docker compute',
+        status: 'unknown',
+        latencyMs: null,
+        detail: 'compute agent is not configured',
+        live: true,
+      });
+    } else {
+      const started = Date.now();
+      const health = await probeComputeAgent();
+      probes.push({
+        id: 'compute',
+        name: 'Local Docker compute',
+        status: health.ok ? 'operational' : 'degraded',
+        latencyMs: Date.now() - started,
+        detail: health.ok
+          ? health.docker
+            ? 'compute agent answered, Docker available'
+            : 'compute agent answered, Docker unavailable'
+          : 'compute agent did not answer',
+        live: true,
+      });
+    }
+  } catch {
+    probes.push({
+      id: 'compute',
+      name: 'Local Docker compute',
+      status: 'unknown',
+      latencyMs: null,
+      detail: 'compute probe unread',
+      live: true,
+    });
+  }
 
   try {
     const { withPgClient } = await import('@/lib/db/pgFallback');
@@ -217,6 +313,92 @@ async function extraPublicProbes(): Promise<ProbeResult[]> {
       live: true,
     });
   }
+  try {
+    const { redisPing, redisConfigured } = await import('@/lib/oss/redis');
+    if (redisConfigured()) {
+      const started = Date.now();
+      const ok = await redisPing();
+      probes.push({
+        id: 'valkey',
+        name: 'Valkey / Redis',
+        status: ok ? 'operational' : 'degraded',
+        latencyMs: Date.now() - started,
+        detail: ok ? 'PING answered' : 'configured but did not answer',
+        live: true,
+      });
+    }
+  } catch {
+    probes.push({
+      id: 'valkey',
+      name: 'Valkey / Redis',
+      status: 'unknown',
+      latencyMs: null,
+      detail: 'redis probe unread',
+      live: true,
+    });
+  }
+
+  try {
+    const { minioAdapterConfigured } = await import('@/lib/storage/objectStore');
+    if (minioAdapterConfigured()) {
+      const { MinIOClient } = await import('@/lib/storage/minio');
+      const started = Date.now();
+      const ok = await new MinIOClient().probeLive();
+      probes.push({
+        id: 'minio',
+        name: 'MinIO object store',
+        status: ok ? 'operational' : 'degraded',
+        latencyMs: Date.now() - started,
+        detail: ok ? 'health live answered' : 'configured but did not answer',
+        live: true,
+      });
+    }
+  } catch {
+    probes.push({
+      id: 'minio',
+      name: 'MinIO object store',
+      status: 'unknown',
+      latencyMs: null,
+      detail: 'minio probe unread',
+      live: true,
+    });
+  }
+
+  const ossHttp: Array<{ id: string; name: string; env: string }> = [
+    { id: 'varnish', name: 'Varnish / nginx cache', env: 'VARNISH_URL' },
+    { id: 'nginx-cache', name: 'nginx cache', env: 'NGINX_CACHE_URL' },
+    { id: 'coraza', name: 'Coraza WAF', env: 'CORAZA_URL' },
+    { id: 'umami', name: 'Umami analytics', env: 'UMAMI_URL' },
+    { id: 'uptime-kuma', name: 'Uptime Kuma', env: 'UPTIME_KUMA_URL' },
+    { id: 'prometheus', name: 'Prometheus', env: 'PROMETHEUS_URL' },
+  ];
+  for (const item of ossHttp) {
+    const url = String(process.env[item.env] || '').trim().replace(/\/+$/, '');
+    if (!url) continue;
+    try {
+      const { probeHttp } = await import('@/lib/oss/probe');
+      const started = Date.now();
+      const ok = await probeHttp(url);
+      probes.push({
+        id: item.id,
+        name: item.name,
+        status: ok ? 'operational' : 'degraded',
+        latencyMs: Date.now() - started,
+        detail: ok ? 'HTTP probe answered' : 'configured but did not answer',
+        live: true,
+      });
+    } catch {
+      probes.push({
+        id: item.id,
+        name: item.name,
+        status: 'unknown',
+        latencyMs: null,
+        detail: 'probe unread',
+        live: true,
+      });
+    }
+  }
+
   return probes;
 }
 
@@ -233,8 +415,9 @@ export async function collectPublicStatus(opts?: { openapiOk?: boolean }) {
     fulfillment.detail = 'auto requested, no healthy infrastructure nodes';
   }
   const hasOutage = payload.components.some((c) => c.status === 'outage');
+  const optionalUnknown = ['registrar', 'mail', 'dns', 'nodes', 'payments', 'compute'];
   const hasDegraded = payload.components.some((c) => c.status === 'degraded')
-    || payload.components.some((c) => c.status === 'unknown' && !['registrar', 'mail', 'dns', 'nodes'].includes(c.id));
+    || payload.components.some((c) => c.status === 'unknown' && !optionalUnknown.includes(c.id));
   payload.overall = hasOutage ? 'outage' : hasDegraded ? 'degraded' : 'operational';
   const app = payload.components.find((c) => c.id === 'app-health');
   if (app) app.latencyMs = Date.now() - started;

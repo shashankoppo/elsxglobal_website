@@ -159,6 +159,59 @@ async function importDomain(p: Row): Promise<Result> {
   const settings = await loadRegistrarSettings();
   const ready = registrarReadiness(settings);
   if (!ready.live) return err(ready.message, 409);
+  if (ready.provider !== 'namesilo') {
+    return withDomainLock(domain, async () => {
+      if (await findInventory(domain)) return err('This domain is already linked to a customer.', 409);
+      const { syncSelectedDomain } = await import('@/lib/domains/registrarLive');
+      const info = await syncSelectedDomain(settings, domain);
+      if (!info.ok) return err(info.message || `${ready.provider} has no record of this domain on the account.`, 409);
+      const expires = iso(info.expires);
+      if (!expires) return err(`${ready.provider} did not return an expiry date for this domain.`, 409);
+      const ctx = await loadPriceBook(user.id);
+      const renewal = serverQuote(ctx, tld.planId, 'renew', 1);
+      const autoRenew = p.autoRenew !== false;
+      const registrar = {
+        provider: ready.provider,
+        status: 'registered' as const,
+        expires,
+        nameservers: info.nameservers,
+        message: `Linked from the ${ready.provider} account by staff.`,
+        checked_at: new Date().toISOString(),
+        environment: ready.sandbox ? 'sandbox' as const : 'live' as const,
+      };
+      const id = await withPgClient(async (c) => {
+        await c.query('BEGIN');
+        try {
+          const planRow = (await c.query('SELECT id FROM public.hosting_plans WHERE id::text = $1', [tld.planId])).rows[0];
+          const planId = planRow ? String(planRow.id) : null;
+          const order = (await c.query(
+            `INSERT INTO public.hosting_orders (user_id, user_email, plan_id, plan_name, plan_tier, billing_cycle, term_months, quantity, subtotal, tax_amount, discount_amount, total, currency, status, payment_method, domain, notes, issued_at)
+             VALUES ($1, $2, $3, $4, 'domain', 'annual', 12, 1, 0, 0, 0, 0, 'INR', 'active', 'manual', $5, $6, now()) RETURNING id`,
+            [user.id, user.email, planId, plan.name, domain, 'Linked from the registrar account by staff.'],
+          )).rows[0];
+          const service = (await c.query(
+            `INSERT INTO public.hosting_services (user_id, order_id, plan_id, plan_name, tier, billing_cycle, domain, hostname, status, setup_status, provisioning_mode, renewal_date, next_renewal_at, issued_at, specs_json)
+             VALUES ($1, $2, $3, $4, 'domain', 'annual', $5, $5, 'active', 'ready', 'manual', $6, $6, now(), $7::jsonb) RETURNING id`,
+            [user.id, order.id, planId, plan.name, domain, expires, JSON.stringify({ registrar })],
+          )).rows[0];
+          const amount = renewal?.totalPaise || 0;
+          await c.query(
+            `INSERT INTO public.hosting_subscriptions (user_id, service_id, order_id, plan_id, plan_name, billing_cycle, status, current_period_end, amount, amount_paise, currency, auto_renew)
+             VALUES ($1, $2, $3, $4, $5, 'annual', $6, $7, $8, $9, 'INR', $10)`,
+            [user.id, service.id, order.id, planId, plan.name, autoRenew ? 'active' : 'cancel_at_period_end', expires, amount / 100, amount, autoRenew],
+          );
+          await c.query('COMMIT');
+          return String(service.id);
+        } catch (e) {
+          await c.query('ROLLBACK');
+          throw e;
+        }
+      });
+      await log({ id, userId: user.id, domain }, 'staff-import', `Linked to ${user.email}`);
+      await notify(user.id, 'system', `${domain} was added to your account`, `${domain} is now available in your domain console.`);
+      return ok({ message: `${domain} linked to ${user.email}.`, serviceId: id });
+    });
+  }
   const client = nameSiloFromSettings(settings);
   return withDomainLock(domain, async () => {
     if (await findInventory(domain)) return err('This domain is already linked to a customer.', 409);
@@ -295,6 +348,9 @@ export async function manageConsole(op: string, p: Row): Promise<Result | null> 
     const settings = await loadRegistrarSettings();
     const ready = registrarReadiness(settings);
     if (!ready.live) return err(ready.message, 409);
+    if (ready.provider !== 'namesilo') {
+      return err(`${ready.provider} transfer status is checked at the registrar. VaultHost is a reseller, not an ICANN registrar.`, 409);
+    }
     const res = await nameSiloFromSettings(settings).checkTransferStatus(String(rows[0].domain));
     return res.ok && res.data ? ok({ transfer: res.data }) : err(res.detail || 'NameSilo has no transfer status for this domain.', 409);
   }

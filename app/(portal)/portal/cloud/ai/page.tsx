@@ -9,6 +9,7 @@ import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { sanitizeKeyName } from '@/lib/ai/gatewayDesk';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 
 type TabId = 'overview' | 'keys' | 'spend' | 'playground' | 'status';
 
@@ -158,6 +159,13 @@ export default function AIGatewayPortalPage() {
     }
   }, []);
 
+  useDeskSync({
+    path: '/portal/cloud/ai',
+    onRemoteChange: () => {
+      void loadDesk();
+    },
+  });
+
   useEffect(() => {
     void loadDesk();
   }, [loadDesk]);
@@ -298,7 +306,7 @@ export default function AIGatewayPortalPage() {
     <div className="v4-page space-y-4">
       <ConsolePageHeader
         title="AI gateway"
-        description="Account keys, usage records, and a live gateway probe. LiteLLM is optional and is not in the default stack."
+        description="Account keys, usage records, and a live gateway probe. Completions run after the gateway probe succeeds. LiteLLM is optional and is not in the default stack."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'AI gateway' },

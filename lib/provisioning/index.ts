@@ -20,6 +20,7 @@ export { PterodactylAdapter } from './pterodactyl';
 export { ProxmoxAdapter } from './proxmox';
 export { HestiaCPAdapter } from './hestiacp';
 export { CyberPanelAdapter } from './cyberpanel';
+export { LocalComputeAdapter } from './localCompute';
 export { ProvisioningEngine, type ServiceMetrics } from './ProvisioningEngine';
 import { ProvisioningEngine } from './ProvisioningEngine';
 

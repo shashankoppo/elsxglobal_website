@@ -133,6 +133,18 @@ export function runtimeStatusLabel(): string {
 }
 
 export function adapterProbe() {
+  const varnish = String(process.env.VARNISH_URL || process.env.NGINX_CACHE_URL || '').trim();
+  if (varnish) {
+    return {
+      configured: true,
+      reachable: false,
+      fleet: false,
+      status: 'later' as const,
+      title: 'OSS cache adapter configured',
+      detail:
+        'Public /c/ requests prefer the configured Varnish or nginx cache. The in-process origin cache remains the fallback. This is not a global PoP fleet.',
+    };
+  }
   return { ...ADAPTER_ABSENT };
 }
 

@@ -183,6 +183,49 @@ export async function runDomainControl(input: {
     return { ok: false, message: 'Unlock the domain before NameSilo emails the transfer code.' };
   }
 
+  if (ready.provider !== 'namesilo') {
+    if (input.action === 'sync') {
+      const { syncSelectedDomain } = await import('@/lib/domains/registrarLive');
+      const info = await syncSelectedDomain(settings, domain);
+      if (!info.ok) return { ok: false, message: info.message || `${ready.provider} has no record of this domain on the account.` };
+      await saveRegistrar(service, {
+        provider: ready.provider,
+        status: 'registered',
+        expires: info.expires,
+        nameservers: info.nameservers,
+        message: info.message,
+        environment: ready.sandbox ? 'sandbox' : 'live',
+      }, input.admin);
+      if (summary?.status === 'transfer_pending' || text(service.status) === 'pending_provisioning') {
+        await activateDomainService(service.id, input.admin);
+      }
+      return { ok: true, message: info.message };
+    }
+    if (input.action === 'nameservers') {
+      const hosts = (input.nameservers || []).map((item) => text(item).toLowerCase()).filter(Boolean);
+      if (hosts.length < 2 || hosts.some((host) => !isNameserver(host))) {
+        return { ok: false, message: 'Enter at least two valid nameserver hostnames.' };
+      }
+      const { applySelectedRegistrationPrefs, syncSelectedDomain } = await import('@/lib/domains/registrarLive');
+      await applySelectedRegistrationPrefs(settings, domain, { nameservers: hosts, privacy: Boolean(summary?.privacy) });
+      const info = await syncSelectedDomain(settings, domain);
+      if (!info.ok) return { ok: false, message: info.message || `${ready.provider} did not update nameservers.` };
+      await saveRegistrar(service, {
+        provider: ready.provider,
+        status: 'registered',
+        expires: info.expires,
+        nameservers: info.nameservers || hosts,
+        message: `Nameservers updated at ${ready.provider}.`,
+        environment: ready.sandbox ? 'sandbox' : 'live',
+      }, input.admin);
+      return { ok: true, message: `Nameservers updated at ${ready.provider}.` };
+    }
+    return {
+      ok: false,
+      message: `${ready.provider} lock, privacy, and transfer-code actions are completed at the registrar. VaultHost is a reseller, not an ICANN registrar.`,
+    };
+  }
+
   return withDomainLock(domain, async () => {
     const client = nameSiloFromSettings(settings);
     const idempotency = `${input.action}:${domain}:${input.serviceId}:${Date.now()}`;
@@ -317,7 +360,11 @@ export async function runRegistrarDns(input: {
   }
   const domain = normalizeDomainName(service.domain || service.hostname);
   const settings = await loadRegistrarSettings();
-  if (!registrarReadiness(settings).live) return { ok: false, message: 'Registrar DNS is unavailable right now. Contact support.' };
+  const ready = registrarReadiness(settings);
+  if (!ready.live) return { ok: false, message: 'Registrar DNS is unavailable right now. Contact support.' };
+  if (ready.provider !== 'namesilo') {
+    return { ok: false, message: `${ready.provider} DNS is managed at the registrar. VaultHost is a reseller, not an ICANN registrar.` };
+  }
   if (registrarSummary(service)?.status !== 'registered') {
     return { ok: false, message: 'Sync this domain before managing its DNS records.' };
   }

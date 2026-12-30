@@ -252,6 +252,30 @@ ansible-playbook -i inventory.yml deploy-services.yml
         )}
       </div>
 
+      {/* Default VPS adapter */}
+      <div className="rounded-lg bg-background border border-border shadow-sm p-4">
+        <div className="flex items-center gap-3 mb-3">
+          <Server className="h-4 w-4 text-muted-foreground" />
+          <div>
+            <h3 className="font-medium text-[13px]">Default VPS adapter</h3>
+            <p className="text-[11px] text-muted-foreground">Used when a VPS order does not name a panel. Local Docker compute needs the compute agent on this host.</p>
+          </div>
+        </div>
+        <select
+          value={settings.default_vps_adapter || 'proxmox'}
+          onChange={(e) => setSettings({ ...settings, default_vps_adapter: e.target.value })}
+          className="input-base text-[13px] py-1.5 w-full"
+        >
+          <option value="proxmox">Proxmox VE</option>
+          <option value="local-compute">Local Docker compute</option>
+          <option value="docker">Docker (local compute)</option>
+          <option value="local">Local compute</option>
+          <option value="hestiacp">HestiaCP</option>
+          <option value="cyberpanel">CyberPanel</option>
+          <option value="pterodactyl">Pterodactyl</option>
+        </select>
+      </div>
+
       {/* Proxmox Config */}
       <div className="rounded-lg bg-background border border-border shadow-sm p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -750,7 +774,13 @@ ansible-playbook -i inventory.yml deploy-services.yml
                     ? settings.domains_api_key_configured
                       ? `NameSilo key saved${settings.namesilo_sandbox ? ' · sandbox' : ' · live'}`
                       : 'NameSilo selected — API key not saved'
-                    : `${settings.domains_provider} selected — automatic registration uses NameSilo`}
+                    : settings.domains_provider === 'namecheap'
+                      ? (settings.namecheap_api_user && (settings.namecheap_api_key || settings.namecheap_api_key_configured)
+                        ? 'Namecheap selected — automatic registration runs on Namecheap'
+                        : 'Namecheap selected — API user or key not saved')
+                      : (settings.domains_api_key_configured && (settings.domains_reseller_id || settings.domains_username) && settings.domains_customer_id
+                        ? 'ResellerClub selected — automatic registration runs on ResellerClub'
+                        : 'ResellerClub selected — reseller id, API key, customer id, contact ids, or nameservers not saved')}
               </p>
             </div>
           </div>
@@ -807,7 +837,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[13px] font-medium mb-1 block text-muted-foreground">Reseller Username / ID</label>
-                  <input type="text" value={settings.domains_username || ''} onChange={(e) => setSettings({ ...settings, domains_username: e.target.value })} placeholder="Reseller id" className="input-base text-[13px] py-1.5" />
+                  <input type="text" value={settings.domains_reseller_id || settings.domains_username || ''} onChange={(e) => setSettings({ ...settings, domains_reseller_id: e.target.value, domains_username: e.target.value })} placeholder="Reseller id" className="input-base text-[13px] py-1.5" />
                 </div>
                 <div>
                   <label className="text-[13px] font-medium mb-1 block text-muted-foreground">API Key</label>
@@ -816,7 +846,41 @@ ansible-playbook -i inventory.yml deploy-services.yml
                     <button onClick={() => toggleSecret('domain')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">{showSecret['domain'] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}</button>
                   </div>
                 </div>
-                <p className="sm:col-span-2 text-[11px] text-muted-foreground">ResellerClub credentials can be stored. Automatic registration on this desk runs through NameSilo.</p>
+                <div>
+                  <label className="text-[13px] font-medium mb-1 block text-muted-foreground">Customer ID</label>
+                  <input type="text" value={settings.domains_customer_id || ''} onChange={(e) => setSettings({ ...settings, domains_customer_id: e.target.value })} placeholder="ResellerClub customer id" className="input-base text-[13px] py-1.5" />
+                </div>
+                <div>
+                  <label className="text-[13px] font-medium mb-1 block text-muted-foreground">Registrant contact ID</label>
+                  <input type="text" value={settings.domains_reg_contact_id || ''} onChange={(e) => setSettings({ ...settings, domains_reg_contact_id: e.target.value })} className="input-base text-[13px] py-1.5" />
+                </div>
+                <div>
+                  <label className="text-[13px] font-medium mb-1 block text-muted-foreground">Admin contact ID</label>
+                  <input type="text" value={settings.domains_admin_contact_id || ''} onChange={(e) => setSettings({ ...settings, domains_admin_contact_id: e.target.value })} className="input-base text-[13px] py-1.5" />
+                </div>
+                <div>
+                  <label className="text-[13px] font-medium mb-1 block text-muted-foreground">Tech contact ID</label>
+                  <input type="text" value={settings.domains_tech_contact_id || ''} onChange={(e) => setSettings({ ...settings, domains_tech_contact_id: e.target.value })} className="input-base text-[13px] py-1.5" />
+                </div>
+                <div>
+                  <label className="text-[13px] font-medium mb-1 block text-muted-foreground">Billing contact ID</label>
+                  <input type="text" value={settings.domains_billing_contact_id || ''} onChange={(e) => setSettings({ ...settings, domains_billing_contact_id: e.target.value })} className="input-base text-[13px] py-1.5" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="text-[13px] font-medium mb-1 block text-muted-foreground">Nameservers</label>
+                  <input type="text" value={settings.domains_nameservers || ''} onChange={(e) => setSettings({ ...settings, domains_nameservers: e.target.value })} placeholder="ns1.example.net, ns2.example.net" className="input-base text-[13px] py-1.5" />
+                </div>
+                <div className="sm:col-span-2 flex items-center justify-between">
+                  <div>
+                    <h4 className="text-[12px] font-semibold text-foreground">Sandbox</h4>
+                    <p className="text-[11px] text-muted-foreground">Sandbox uses test.httpapi.com. Live uses httpapi.com.</p>
+                  </div>
+                  <ToggleSwitch
+                    checked={Boolean(settings.resellerclub_sandbox)}
+                    onChange={(v: boolean) => setSettings({ ...settings, resellerclub_sandbox: v })}
+                  />
+                </div>
+                <p className="sm:col-span-2 text-[11px] text-muted-foreground">When ResellerClub is selected, paid registrations, renewals, and sync run on ResellerClub. VaultHost is a reseller, not an ICANN registrar. Live registration needs the reseller id, API key, customer id, four contact ids, and at least two nameservers. Missing values fail instead of switching to another provider.</p>
               </div>
             )}
 
@@ -874,7 +938,7 @@ ansible-playbook -i inventory.yml deploy-services.yml
                   </button>
                 </div>
               </div>
-              <p className="text-[11px] text-muted-foreground">Namecheap credentials can be stored. Automatic registration on this desk runs through NameSilo.</p>
+              <p className="text-[11px] text-muted-foreground">When Namecheap is selected, paid registrations, renewals, and sync run on Namecheap. VaultHost is a reseller, not an ICANN registrar. If these credentials are missing, registration fails instead of switching to another provider.</p>
             </div>
             )}
           </div>

@@ -168,6 +168,12 @@ export async function ingestEvents(
   }));
   const { error } = await admin.from('analytics_events').insert(rows);
   if (error) throw new DomainError('validation', 'Event ingest failed', 503);
+  try {
+    const { forwardEventsToUmami } = await import('@/lib/analytics/umami');
+    await forwardEventsToUmami(events);
+  } catch {
+    /* first-party store already accepted the batch */
+  }
   return rows.length;
 }
 

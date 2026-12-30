@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { createUserScopedClient } from '@/lib/supabase/server';
 import { ok, err } from '@/lib/core/api-response';
 import {
+
   canInviteToOrg,
   canManageOrg,
   createOrganization,
@@ -21,6 +22,7 @@ import {
   archiveOrganization,
   leaveOrganization,
 } from '@/lib/orgs';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 /**
  * Agency IAM uses getUser() and the user-scoped client. Membership is read
@@ -62,7 +64,7 @@ async function requireUser() {
   return { ok: true as const, session, user: data.user, userId: data.user.id };
 }
 
-export async function GET() {
+async function deskGet() {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
   await claimOrgEmailInvites(auth.session, auth.userId, String(auth.user.email || ''));
@@ -73,7 +75,7 @@ export async function GET() {
   return ok({ memberships, pendingInvites });
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
 
@@ -254,3 +256,7 @@ export async function POST(request: Request) {
     return err('ORG_ERROR', publicOrgError(e), { status: 400 });
   }
 }
+
+const handlers = withDeskEvents('desk.members', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

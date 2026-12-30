@@ -8,6 +8,7 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   DEFAULT_WORKER_SCRIPT,
   sanitizeRoutePattern,
@@ -173,6 +174,13 @@ export default function WorkersManagementPage() {
       setDetailLoading(false);
     }
   }, []);
+
+  useDeskSync({
+    path: '/portal/cloud/workers',
+    onRemoteChange: () => {
+      void loadDesk(selectedId);
+    },
+  });
 
   useEffect(() => {
     void loadDesk();
@@ -394,7 +402,7 @@ export default function WorkersManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="Workers"
-        description="Save a worker script, then open /w/<name>/ to run it on this deployment. Suspended workers do not answer."
+        description="Save a worker script, then open /w/<name>/ to run it on this deployment. Isolate fleets are not attached. Suspended workers do not answer."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Workers' },

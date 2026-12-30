@@ -109,6 +109,46 @@ export const STRICT_PG_CLAIM_RPC_SQL = `
 SELECT * FROM public.claim_order_for_fulfillment($1::uuid)
 `.trim();
 
+async function hasEligibleLocalComputeNode(
+  supabaseAdmin: { from: (relation: string) => any },
+): Promise<boolean> {
+  try {
+    const { nodeIsEligibleForAutoFulfill } = await import('@/lib/provisioning/nodeSelect');
+    const { data, error } = await supabaseAdmin
+      .from('infrastructure_nodes')
+      .select('id, provider_type, status');
+    if (error || !Array.isArray(data)) return false;
+    return data.some((node: { provider_type?: string; status?: string }) =>
+      nodeIsEligibleForAutoFulfill(node),
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function pickAutoProvisionTarget(
+  supabaseAdmin: { from: (relation: string) => any },
+): Promise<{ adapter: string; nodeId: string | null } | null> {
+  try {
+    const { pickProvisionNode, canonicalAdapterId } = await import('@/lib/provisioning/nodeSelect');
+    const [{ data: nodes }, settings] = await Promise.all([
+      supabaseAdmin.from('infrastructure_nodes').select('id, provider_type, status, hostname'),
+      supabaseAdmin.from('provisioning_settings').select('default_vps_adapter').eq('id', 1).maybeSingle(),
+    ]);
+    const picked = pickProvisionNode(
+      Array.isArray(nodes) ? nodes : [],
+      settings?.data?.default_vps_adapter || process.env.DEFAULT_VPS_ADAPTER || '',
+    );
+    if (!picked?.provider_type) return null;
+    return {
+      adapter: canonicalAdapterId(picked.provider_type),
+      nodeId: picked.id ? String(picked.id) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Day-1 / launch default: prefer manual fulfillment unless infrastructure nodes exist
  * or FULFILLMENT_MODE=auto is explicitly set.
@@ -140,8 +180,11 @@ async function shouldUseManualFulfillment(
         return true;
       }
       if (!count || count < 1) {
-        console.info('[fulfillOrder] No active infrastructure_nodes — using manual fulfillment');
-        return true;
+        const localReady = await hasEligibleLocalComputeNode(supabaseAdmin);
+        if (!localReady) {
+          console.info('[fulfillOrder] No active infrastructure_nodes — using manual fulfillment');
+          return true;
+        }
       }
       return false;
     }
@@ -592,6 +635,7 @@ export async function fulfillOrder(
       // Host products stay pending until staff deliver access.
       // Desk products open the matching portal desk after payment.
       const renewalIso = renewalDate.toISOString();
+      const autoTarget = !deskReady && !manualOnly ? await pickAutoProvisionTarget(supabaseAdmin) : null;
       const svcPayload = {
         user_id: order.user_id,
         order_id: orderId,
@@ -612,6 +656,8 @@ export async function fulfillOrder(
         location: config.server_location || order.server_location || 'pune',
         provisioning_mode: deskReady ? 'manual' : (manualOnly ? 'manual' : 'auto'),
         setup_status: deskReady ? 'ready' : (manualOnly ? 'awaiting_credentials' : 'provisioning'),
+        ...(autoTarget?.adapter ? { adapter: autoTarget.adapter } : {}),
+        ...(autoTarget?.nodeId ? { node_id: autoTarget.nodeId } : {}),
         specs_json: {
           ...specsJson,
           product_kind: purchasedDesk.kind,

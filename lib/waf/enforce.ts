@@ -1,6 +1,7 @@
 /** Apply stored WAF policies to a public request on this deployment. */
 
-import { inspectRequest, type WafDecision } from '@/lib/waf/inspect';
+import { inspectWithPreferredEngine } from '@/lib/waf/coraza';
+import { type WafDecision } from '@/lib/waf/inspect';
 import { sql } from '@/lib/zerotrust/db';
 
 type PolicyRow = { mode: string; target_domain: string | null };
@@ -34,7 +35,7 @@ export async function inspectAccountRequest(input: {
   const matched = rows.filter((row) => applies(row, host));
   if (matched.length === 0) return { action: 'allow', rule: '' };
   const mode = matched.some((row) => row.mode === 'block') ? 'block' : 'detect';
-  return inspectRequest({
+  return inspectWithPreferredEngine({
     url: input.url,
     userAgent: input.userAgent,
     body: input.body,

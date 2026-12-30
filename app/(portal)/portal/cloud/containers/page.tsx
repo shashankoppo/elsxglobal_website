@@ -9,6 +9,7 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   sanitizeContainerPort,
   sanitizeDisplayName,
@@ -176,6 +177,13 @@ export default function ContainersManagementPage() {
     }
   }, []);
 
+  useDeskSync({
+    path: '/portal/cloud/containers',
+    onRemoteChange: () => {
+      void loadDesk(selectedId);
+    },
+  });
+
   useEffect(() => {
     void loadDesk();
   }, [loadDesk]);
@@ -326,7 +334,7 @@ export default function ContainersManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="Containers"
-        description="Record namespace and workload names for this account. Replica counts, logs, CPU, and memory stay unpublished until an orchestrator is attached."
+        description="Record namespace and workload names for this account. Containers stay inventory until a runtime is attached. Replica counts, logs, CPU, and memory stay unpublished."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Containers' },

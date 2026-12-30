@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { consumeRateLimit, clientIpFromHeaders } from '@/lib/http/rateLimit';
-import { assertDomainCheckout, loadRegistrarSettings, registrarReadiness } from '@/lib/domains/registrarDesk';
+import { assertDomainCheckout, checkRegistrarAvailability, loadRegistrarSettings, registrarReadiness } from '@/lib/domains/registrarDesk';
 import { getPlan } from '@/lib/platform/plan-registry';
-import { isRegistrableDomain, nameSiloFromSettings, normalizeDomainName } from '@/lib/domains/namesilo';
+import { isRegistrableDomain, normalizeDomainName } from '@/lib/domains/namesilo';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,7 +46,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ live: true, domain: gate.domain, available: true, premium: false });
   }
 
-  const checked = await nameSiloFromSettings(settings).checkAvailability([domain]);
+  const checked = await checkRegistrarAvailability(settings, [domain]);
   const row = checked.data?.[0];
   if (!checked.ok || !row) {
     return NextResponse.json({ live: true, error: 'Domain availability could not be confirmed.' }, { status: 503 });

@@ -255,7 +255,18 @@ export async function probeOrchestrator(
   env: Record<string, string | undefined> = process.env,
 ): Promise<OrchestratorProbe> {
   const base = k3sBaseUrl(env);
-  if (!base) return { configured: false, reachable: false, loopback: false };
+  if (!base) {
+    try {
+      const { computeAgentConfigured, probeComputeAgent } = await import('@/lib/infra/computeAgent');
+      if (computeAgentConfigured()) {
+        const health = await probeComputeAgent();
+        return { configured: true, reachable: health.ok && health.docker, loopback: false };
+      }
+    } catch {
+      /* k3s remains preferred when configured */
+    }
+    return { configured: false, reachable: false, loopback: false };
+  }
   const loopback = isLoopbackOrchestratorUrl(base);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2000);

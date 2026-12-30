@@ -148,6 +148,18 @@ export function rulesetLabel(ruleset: WafRuleset): string {
 }
 
 export function adapterProbe() {
+  const coraza = String(process.env.CORAZA_URL || process.env.WAF_INSPECT_URL || '').trim();
+  if (coraza) {
+    return {
+      configured: true,
+      reachable: false,
+      fleet: false,
+      status: 'later' as const,
+      title: 'Coraza inspect adapter configured',
+      detail:
+        'Inspect and public request checks prefer Coraza when it answers. The in-process inspector remains the fallback. This is not a managed WAF fleet.',
+    };
+  }
   return { ...ADAPTER_ABSENT };
 }
 

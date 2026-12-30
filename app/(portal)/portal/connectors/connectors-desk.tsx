@@ -1,0 +1,332 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
+import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { catalogServiceById } from '@/lib/portal/service-catalog';
+import { leavesForService } from '@/lib/portal/catalog-leaves';
+import { apiErrorMessage } from '@/lib/portal/desk-contract';
+import { connectorHasCheckedIn, connectorOs, type ConnectorReplica } from '@/lib/portal/connector-inventory';
+import { CONTACT } from '@/lib/contact';
+import { useDeskSync } from '@/hooks/use-desk-sync';
+
+type TunnelCreateMeta = {
+  id: string;
+  name: string;
+  status?: string;
+  statusLabel?: string;
+  hostname?: string;
+  target?: string;
+  publicUrl?: string;
+  connectedAt?: string | null;
+};
+
+type DeskTunnel = {
+  id: string;
+  name?: string;
+  protocol?: string;
+  target?: string;
+  lastSeenAt?: string | null;
+  health?: string;
+  publicUrl?: string;
+  connector?: Record<string, unknown>;
+  live?: { online?: boolean; replicas?: number };
+  replicas?: ConnectorReplica[];
+};
+
+type ConnectorInfo = {
+  host: string;
+  port: number;
+  steps: string[];
+};
+
+type Backend = {
+  configured: boolean;
+  reachable: boolean;
+  title: string;
+  detail: string;
+};
+
+const HONESTY =
+  'Connectors are VaultHost FRP check-ins on this deployment. Named tunnels that have never checked in stay on the tunnels desk. Isolate fleets and third-party tunnel agents are not attached.';
+
+export function ConnectorsDesk({ leaf = 'overview' }: { leaf?: string }) {
+  const service = catalogServiceById('connectors');
+  const leaves = service ? leavesForService(service) : [];
+  const known = leaves.some((item) => item.id === leaf);
+  const [namedTunnels, setNamedTunnels] = useState<TunnelCreateMeta[]>([]);
+  const [deskRows, setDeskRows] = useState<DeskTunnel[]>([]);
+  const [connector, setConnector] = useState<ConnectorInfo | null>(null);
+  const [backend, setBackend] = useState<Backend>({ configured: false, reachable: false, title: 'VaultTunnel', detail: '' });
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState('');
+  const [name, setName] = useState('');
+  const [protocol, setProtocol] = useState('http');
+  const [target, setTarget] = useState('http://127.0.0.1:8080');
+  const [revealed, setRevealed] = useState('');
+
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
+    const [tunnelRes, deskRes] = await Promise.all([
+      fetch('/api/cloud/tunnel', { cache: 'no-store' }),
+      fetch('/api/portal/tunnel-desk', { cache: 'no-store' }),
+    ]);
+    const tunnelJson = await tunnelRes.json().catch(() => null);
+    const deskJson = await deskRes.json().catch(() => null);
+    if (!deskRes.ok) {
+      setDeskRows([]);
+      setNamedTunnels([]);
+      setError(apiErrorMessage(deskJson, 'Connector check-ins could not be loaded.'));
+      setLoading(false);
+      return;
+    }
+    const data = tunnelJson?.data || tunnelJson || {};
+    setNamedTunnels(tunnelRes.ok && Array.isArray(data.tunnels) ? data.tunnels : []);
+    setConnector(data.connector || null);
+    setBackend({
+      configured: Boolean(data.backend?.configured),
+      reachable: Boolean(data.backend?.reachable),
+      title: data.backend?.title || 'VaultTunnel',
+      detail: data.backend?.detail || '',
+    });
+    setDeskRows(Array.isArray(deskJson?.data?.tunnels) ? deskJson.data.tunnels : []);
+    setError(tunnelRes.ok ? '' : apiErrorMessage(tunnelJson, 'Named tunnel metadata could not be loaded.'));
+    setLoading(false);
+  }, []);
+
+  const { live } = useDeskSync({ path: '/portal/connectors', onRemoteChange: () => void load({ silent: true }) });
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load({ silent: true });
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  const namedById = useMemo(() => {
+    const map = new Map<string, TunnelCreateMeta>();
+    for (const row of namedTunnels) map.set(row.id, row);
+    return map;
+  }, [namedTunnels]);
+
+  const connectors = useMemo(() => deskRows.filter((row) => connectorHasCheckedIn(row)), [deskRows]);
+  const waiting = useMemo(() => deskRows.filter((row) => !connectorHasCheckedIn(row)), [deskRows]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return connectors;
+    return connectors.filter((row) => {
+      const named = namedById.get(row.id);
+      return [row.name, named?.name, row.target, named?.target, row.health, connectorOs(row), row.publicUrl]
+        .some((value) => String(value || '').toLowerCase().includes(q));
+    });
+  }, [connectors, namedById, search]);
+
+  async function createConnector(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setNotice('');
+    const res = await fetch('/api/cloud/tunnel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create_tunnel', name, protocol, target }),
+    });
+    const json = await res.json().catch(() => null);
+    setBusy(false);
+    if (!res.ok) {
+      setError(apiErrorMessage(json, 'The connector tunnel was not saved.'));
+      return;
+    }
+    const token = typeof json?.data?.token === 'string' ? json.data.token : '';
+    setRevealed(token);
+    setNotice(token ? 'Copy the connector token now. It is not shown in full again. The connector appears here after the VaultHost agent checks in.' : 'Tunnel saved.');
+    setName('');
+    await load({ silent: true });
+  }
+
+  async function revoke(id: string) {
+    setBusy(true);
+    const res = await fetch(`/api/cloud/tunnel?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const json = await res.json().catch(() => null);
+    setBusy(false);
+    if (!res.ok) {
+      setError(apiErrorMessage(json, 'The connector tunnel was not revoked.'));
+      return;
+    }
+    await load({ silent: true });
+  }
+
+  if (!known) {
+    return <ConsoleEmpty title="Unknown leaf" hint="That sub-page is not on the Connectors desk." />;
+  }
+
+  const online = connectors.filter((row) => row.live?.online || row.health === 'Healthy').length;
+
+  return (
+    <div className="space-y-4">
+      <ConsolePageHeader
+        title="Connectors"
+        description={HONESTY}
+        breadcrumbs={[
+          { href: '/portal', label: 'Portal' },
+          { label: 'Connectors' },
+        ]}
+        actions={
+          <>
+            <Link href="/portal/cloud/tunnels" className="console-btn">Open tunnels</Link>
+            <ConsoleBtn onClick={() => void load()} disabled={loading}>Refresh</ConsoleBtn>
+          </>
+        }
+      />
+      <ConsoleStatStrip
+        items={[
+          { label: 'Connectors', value: connectors.length },
+          { label: 'Checked in', value: online, tone: online ? 'good' : undefined },
+          { label: 'Waiting', value: waiting.length },
+          { label: 'Ingress', value: backend.configured ? (backend.reachable ? 'Reachable' : 'Unreachable') : 'Not configured', tone: backend.reachable ? 'good' : 'warn' },
+          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
+        ]}
+      />
+      <p className="text-xs text-text-muted-v4">{backend.detail || HONESTY} Help: {CONTACT.email.support}.</p>
+      {error ? <p className="text-sm text-red-400">{error}</p> : null}
+      {notice ? <p className="text-sm text-text-secondary-v4">{notice}</p> : null}
+      {revealed ? (
+        <div className="rounded border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+          <p className="font-medium">Copy this token now</p>
+          <code className="block break-all text-xs">{revealed}</code>
+          <ConsoleBtn className="mt-2" onClick={() => setRevealed('')}>Dismiss</ConsoleBtn>
+        </div>
+      ) : null}
+      {loading ? <p className="text-sm text-text-muted-v4">Loading connectors…</p> : null}
+
+      {(leaf === 'overview' || leaf === 'settings') && !loading ? (
+        <form className="grid gap-3 md:grid-cols-3 rounded border border-hairline p-4" onSubmit={(event) => void createConnector(event)}>
+          <label className="space-y-1 text-sm">
+            <span>Name</span>
+            <input className="w-full rounded border border-hairline bg-background px-3 py-2" value={name} onChange={(e) => setName(e.target.value)} placeholder="office-api" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Protocol</span>
+            <select className="w-full rounded border border-hairline bg-background px-3 py-2" value={protocol} onChange={(e) => setProtocol(e.target.value)}>
+              <option value="http">http</option>
+              <option value="https">https</option>
+              <option value="tcp">tcp</option>
+              <option value="udp">udp</option>
+            </select>
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>Local target</span>
+            <input className="w-full rounded border border-hairline bg-background px-3 py-2 font-mono" value={target} onChange={(e) => setTarget(e.target.value)} />
+          </label>
+          <div className="md:col-span-3">
+            <ConsoleBtn variant="primary" type="submit" disabled={busy || !name.trim()}>Create connector tunnel</ConsoleBtn>
+          </div>
+        </form>
+      ) : null}
+
+      {leaf === 'settings' ? (
+        <div className="rounded border border-hairline p-4 text-sm text-text-secondary-v4 space-y-2">
+          <p>Install the VaultHost connector on the origin machine. Token rotation and public hostnames stay on the tunnels desk.</p>
+          {connector ? <p className="font-mono text-xs">Connector target: {connector.host}:{connector.port}</p> : null}
+          <ol className="list-decimal pl-4 space-y-1 text-xs">
+            {(connector?.steps || []).map((step) => <li key={step}>{step}</li>)}
+          </ol>
+        </div>
+      ) : null}
+
+      {(leaf === 'health' || leaf === 'check-in') && !loading ? (
+        <div className="rounded border border-hairline p-4 text-sm space-y-1">
+          <p className="font-medium">{backend.title}</p>
+          <p>Ingress configured: {backend.configured ? 'yes' : 'no'}</p>
+          <p>Ingress reachable: {backend.reachable ? 'yes' : 'no'}</p>
+          {connector ? <p className="font-mono text-xs">Check-in host {connector.host}:{connector.port}</p> : null}
+        </div>
+      ) : null}
+
+      {!loading ? (
+        <section className="space-y-2">
+          <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter connectors" />
+          {filtered.length === 0 ? (
+            <ConsoleEmpty title="No connectors" hint="Empty stays empty until a VaultHost connector checks in. Named tunnels without a check-in are listed below." />
+          ) : (
+            <div className="console-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>OS</th>
+                    <th>Health</th>
+                    <th>Last seen</th>
+                    <th>Check-in</th>
+                    <th>Target</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((row) => {
+                    const named = namedById.get(row.id);
+                    const os = connectorOs(row);
+                    const replica = (row.replicas || [])[0];
+                    return (
+                      <tr key={row.id}>
+                        <td>
+                          <Link href="/portal/cloud/tunnels" className="row-link">{row.name || named?.name || row.id}</Link>
+                        </td>
+                        <td>{os || 'not reported'}</td>
+                        <td>{row.health || named?.statusLabel || named?.status || 'recorded'}</td>
+                        <td>{row.lastSeenAt || '—'}</td>
+                        <td>{replica?.connectedAt || (row.live?.online ? 'online now' : 'checked in')}</td>
+                        <td className="font-mono text-xs">{row.publicUrl || named?.publicUrl || row.target || named?.target || '—'}</td>
+                        <td>
+                          <ConsoleBtn variant="danger" disabled={busy} onClick={() => void revoke(row.id)}>Revoke</ConsoleBtn>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {!loading && waiting.length > 0 && (leaf === 'overview' || leaf === 'check-in') ? (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold">Named tunnels waiting for check-in</h2>
+          <p className="text-xs text-text-muted-v4">These rows are saved tunnels. They are not connectors until the VaultHost agent reports last seen, OS, or a live replica.</p>
+          <div className="console-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Health</th>
+                  <th>Target</th>
+                </tr>
+              </thead>
+              <tbody>
+                {waiting.map((row) => {
+                  const named = namedById.get(row.id);
+                  return (
+                    <tr key={row.id}>
+                      <td>{row.name || named?.name || row.id}</td>
+                      <td>{row.health || 'Inactive'}</td>
+                      <td className="font-mono text-xs">{row.target || named?.target || '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}

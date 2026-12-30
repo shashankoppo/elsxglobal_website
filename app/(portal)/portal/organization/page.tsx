@@ -1,8 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Building2, UserPlus } from 'lucide-react'
 import { PanelCard } from '@/components/ui/panel-card'
+import { useDeskSync } from '@/hooks/use-desk-sync'
+import { deskCommsById } from '@/lib/portal/desk-comms'
+
+const MEMBERS_PLAN = deskCommsById('members')
 
 type Membership = {
   id: string
@@ -46,13 +50,14 @@ export default function OrganizationPage() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
 
-  async function load() {
-    setLoading(true)
-    const res = await fetch('/api/portal/organizations')
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
+    const res = await fetch('/api/portal/organizations', { cache: 'no-store' })
     const json = await res.json().catch(() => ({}))
     if (!res.ok) {
       setMemberships([])
       setPendingInvites([])
+      setMembers([])
       setMsg(json?.error?.message || json?.error || 'Organizations could not be loaded')
       setLoading(false)
       return
@@ -61,16 +66,25 @@ export default function OrganizationPage() {
     const pending = json?.data?.pendingInvites || json?.pendingInvites || []
     setMemberships(list)
     setPendingInvites(pending)
-    if (!rosterOrgId && list[0]?.org_id) {
+    if (list.length === 0) {
+      setMembers([])
+      setRosterOrgId('')
+    } else if (!rosterOrgId && list[0]?.org_id) {
       void loadMembers(list[0].org_id)
+    } else if (rosterOrgId) {
+      void loadMembers(rosterOrgId)
     }
     setLoading(false)
-  }
+  }, [rosterOrgId])
+
+  const { live } = useDeskSync({
+    path: '/portal/organization',
+    onRemoteChange: () => void load(true),
+  })
 
   useEffect(() => {
     void load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [load])
 
   async function loadMembers(orgId: string) {
     setRosterOrgId(orgId)
@@ -213,6 +227,8 @@ export default function OrganizationPage() {
         </h1>
         <p className="text-xs text-text-secondary-v4 mt-1">
           Shared billing seats under one company. Staff admin rights are never granted from org roles.
+          {MEMBERS_PLAN?.honesty ? ` ${MEMBERS_PLAN.honesty}` : ''}
+          {' '}Live sync {live ? 'connected' : 'reconnecting'}.
         </p>
       </div>
 

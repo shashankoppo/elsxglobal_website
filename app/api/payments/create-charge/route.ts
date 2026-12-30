@@ -223,6 +223,9 @@ export async function POST(request: Request) {
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : 'Charge create failed';
     console.error('[payments/create-charge]', msg);
+    if (/not configured|not enabled|Unsupported checkout/i.test(msg)) {
+      return NextResponse.json({ error: 'That payment method is not available. Choose another method or contact support.' }, { status: 503 });
+    }
     return NextResponse.json({ error: 'Unable to create payment. Contact support.' }, { status: 500 });
   }
 }

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 
 type Entry = {
   provider: string;
@@ -46,31 +47,38 @@ export default function OpensourceStackPage() {
   >([]);
   const [loadError, setLoadError] = useState('');
 
-  useEffect(() => {
-    fetch('/api/opensource/catalog')
-      .then(async (r) => {
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          setLoadError(j.error?.message || j.error || 'Open-source catalog could not be loaded');
-          setCatalog([]);
-          setConnectors([]);
-          return;
-        }
-        setLoadError('');
-        setCatalog(j.data?.catalog || []);
-        setConnectors(j.data?.connectors || []);
-      })
-      .catch(() => {
-        setLoadError('Open-source catalog could not be loaded');
-      });
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch('/api/opensource/catalog', { cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setLoadError(j.error?.message || j.error || 'Open-source catalog could not be loaded');
+        setCatalog([]);
+        setConnectors([]);
+        return;
+      }
+      setLoadError('');
+      setCatalog(j.data?.catalog || []);
+      setConnectors(j.data?.connectors || []);
+    } catch {
+      setLoadError('Open-source catalog could not be loaded');
+      setCatalog([]);
+      setConnectors([]);
+    }
   }, []);
+
+  useDeskSync({ path: '/portal/opensource', onRemoteChange: () => void load() });
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-6">
       <div>
         <h1 className="text-xl font-semibold">Open-source stack</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          VaultHost collaboration tools for deal rooms, files, and connected services.
+          VaultHost collaboration tools for deal rooms, files, and connected services. Adapter reachability is probed live. Unreachable stays unreachable. Empty stays empty.
         </p>
         {loadError ? <p className="mt-2 text-sm text-red-500">{loadError}</p> : null}
         <p className="text-xs mt-2">
@@ -79,6 +87,10 @@ export default function OpensourceStackPage() {
           </Link>
         </p>
       </div>
+
+      {catalog.length === 0 && !loadError ? (
+        <p className="text-sm text-muted-foreground">No adapter rows are published for this account yet.</p>
+      ) : null}
 
       <ul className="space-y-3">
         {catalog.map((e) => (

@@ -9,6 +9,8 @@ import {
 } from '@/lib/partners/collaborationSettings';
 import { partnerHasOpenDesk } from '@/lib/partners/desk-access';
 import { programById, type PartnerProgramId } from '@/lib/partners/programs';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 /**
  * Signed-in partner collaboration settings use getUser() and the user-scoped
@@ -19,7 +21,7 @@ function asProgram(value: unknown): PartnerProgramId {
   return programById(String(value || 'reseller'))?.id || 'reseller';
 }
 
-export async function GET(request: Request) {
+async function deskGet(request: Request) {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) {
@@ -42,7 +44,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function PUT(request: Request) {
+async function deskPut(request: Request) {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) {
@@ -90,3 +92,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: 'Unable to save settings' }, { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('portal.catalog', { GET: deskGet, PUT: deskPut });
+export const GET = handlers.GET;
+export const PUT = handlers.PUT;

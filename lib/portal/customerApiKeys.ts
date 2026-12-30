@@ -4,14 +4,19 @@
 
 import crypto from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { sanitizeCustomerApiScopes } from '@/lib/portal/customerApiScopes';
 
-export const CUSTOMER_API_KEY_SELECT = 'id, user_id, name, key_prefix, is_active, created_at, last_used_at';
+export { CUSTOMER_API_SCOPES, sanitizeCustomerApiScopes } from '@/lib/portal/customerApiScopes';
+
+export const CUSTOMER_API_KEY_SELECT =
+  'id, user_id, name, key_prefix, scopes, is_active, created_at, last_used_at';
 
 export type CustomerApiKeyPublic = {
   id: string;
   user_id: string;
   name: string;
   key_prefix: string;
+  scopes: string[];
   is_active: boolean;
   created_at: string | null;
   last_used_at: string | null;
@@ -27,11 +32,13 @@ export function mintCustomerApiKeyMaterial(): { raw: string; hash: string; prefi
 }
 
 export function publicCustomerApiKey(row: Record<string, unknown>): CustomerApiKeyPublic {
+  const scopes = Array.isArray(row.scopes) ? row.scopes.map(String).filter(Boolean) : [];
   return {
     id: String(row.id || ''),
     user_id: String(row.user_id || ''),
     name: String(row.name || 'API key'),
     key_prefix: String(row.key_prefix || ''),
+    scopes,
     is_active: row.is_active !== false,
     created_at: row.created_at ? String(row.created_at) : null,
     last_used_at: row.last_used_at ? String(row.last_used_at) : null,
@@ -58,11 +65,13 @@ export async function listCustomerApiKeys(
 export async function mintCustomerApiKey(
   supabase: SupabaseClient,
   userId: string,
-  name: string
+  name: string,
+  scopes?: unknown
 ): Promise<{ key: CustomerApiKeyPublic; secret: string }> {
   const label = name.trim().slice(0, 80) || `Default key ${new Date().toISOString().slice(0, 10)}`;
   const material = mintCustomerApiKeyMaterial();
   const id = crypto.randomUUID();
+  const granted = sanitizeCustomerApiScopes(scopes);
   const { data, error } = await supabase
     .from('api_keys')
     .insert({
@@ -71,12 +80,35 @@ export async function mintCustomerApiKey(
       name: label,
       key_hash: material.hash,
       key_prefix: material.prefix,
+      scopes: granted,
       is_active: true,
       created_at: new Date().toISOString(),
     })
     .select(CUSTOMER_API_KEY_SELECT)
     .maybeSingle();
   if (error || !data) throw new Error('The API key was not saved');
+  return { key: publicCustomerApiKey(data as Record<string, unknown>), secret: material.raw };
+}
+
+export async function rotateCustomerApiKey(
+  supabase: SupabaseClient,
+  userId: string,
+  keyId: string
+): Promise<{ key: CustomerApiKeyPublic; secret: string } | null> {
+  const material = mintCustomerApiKeyMaterial();
+  const { data, error } = await supabase
+    .from('api_keys')
+    .update({
+      key_hash: material.hash,
+      key_prefix: material.prefix,
+    })
+    .eq('id', keyId)
+    .eq('user_id', userId)
+    .eq('is_active', true)
+    .select(CUSTOMER_API_KEY_SELECT)
+    .maybeSingle();
+  if (error) throw new Error('The API key was not rotated');
+  if (!data) return null;
   return { key: publicCustomerApiKey(data as Record<string, unknown>), secret: material.raw };
 }
 

@@ -10,6 +10,7 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   FRP_RELEASES_URL,
   sanitizeProtocol,
@@ -17,6 +18,10 @@ import {
   sanitizeTunnelName,
   type TunnelProtocol,
 } from '@/lib/tunnel/inventory';
+
+const TUNNEL_DESK_PATH = '/portal/cloud/tunnels';
+const TUNNEL_HONESTY =
+  'Named tunnels check in through the VaultHost connector on this deployment. Isolate fleets are not attached.';
 
 type Tunnel = {
   id: string;
@@ -208,6 +213,14 @@ export default function TunnelsManagementPage() {
     void loadDetail(selectedId);
   }, [selectedId, loadDetail]);
 
+  const { live } = useDeskSync({
+    path: TUNNEL_DESK_PATH,
+    onRemoteChange: () => {
+      void loadDesk(selectedId, true);
+      if (selectedId) void loadDetail(selectedId);
+    },
+  });
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return tunnels;
@@ -364,7 +377,7 @@ export default function TunnelsManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="VaultTunnel"
-        description="Create a named tunnel, run the connector on the origin machine, then publish a public URL. Add routes, replicas, and access from this desk."
+        description={`Create a named tunnel, run the VaultHost connector on the origin machine, then publish a public URL. Add routes, replicas, and access from this desk. ${TUNNEL_HONESTY}`}
         breadcrumbs={[
           { href: '/portal', label: 'Portal' },
           { label: 'VaultTunnel' },
@@ -400,6 +413,7 @@ export default function TunnelsManagementPage() {
           },
           ...(backend.relay ? [] : [{ label: 'Public DNS', value: backend.dnsPublished ? 'Resolves' : 'Not published', tone: backend.dnsPublished ? ('good' as const) : ('warn' as const) }]),
           { label: 'Token storage', value: 'Hashed' },
+          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
         ]}
       />
 
@@ -408,6 +422,7 @@ export default function TunnelsManagementPage() {
         <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
           {backend.detail || 'Loading tunnel backend status…'}
         </p>
+        <p className="text-[11px] text-text-muted-v4 mt-1 leading-relaxed">{TUNNEL_HONESTY}</p>
       </div>
 
       {error ? <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div> : null}

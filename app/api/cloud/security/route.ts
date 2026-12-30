@@ -6,10 +6,12 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import {
+
   listCloudDeskOwnerIds,
   refuseUnlessCloudOperator,
   resolveCloudCreateOwnerId,
 } from '@/lib/portal/cloudDeskAccess';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 export interface FirewallRule {
   id: string;
@@ -54,7 +56,7 @@ function mapRule(row: {
   };
 }
 
-export async function GET() {
+async function deskGet() {
   try {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
@@ -81,7 +83,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   try {
     const body = await req.json();
     const { action, rule, enabled, options, intent } = body;
@@ -269,7 +271,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function deskDelete(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
@@ -320,3 +322,8 @@ export async function DELETE(req: NextRequest) {
     return err('INTERNAL_ERROR', 'The firewall rule was not deleted.', { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('desk.security-center', withDeskEvents('desk.waf', { GET: deskGet, POST: deskPost, DELETE: deskDelete }));
+export const GET = handlers.GET;
+export const POST = handlers.POST;
+export const DELETE = handlers.DELETE;

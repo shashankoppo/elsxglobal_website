@@ -13,6 +13,10 @@ import { SITE_URL } from '@/lib/metadata';
 import { EVENT_KINDS } from '@/lib/zerotrust/config';
 import { list, OS_NAMES, type GatewayRule, type Group, type Policy, type Verdict, type ZtList } from '@/lib/zerotrust/policy';
 import type { ZtApp, ZtDesk, ZtIdp, ZtSettings } from '@/lib/zerotrust/store';
+import { useDeskSync } from '@/hooks/use-desk-sync';
+
+const ZT_HONESTY =
+  'Zero Trust uses the account Access desk. Isolate fleets are not attached. This desk does not operate Tor.';
 
 const TABS = [
   ['overview', 'Overview'],
@@ -89,9 +93,11 @@ export function ZeroTrustDesk({ initialTab = 'overview' }: { initialTab?: Tab })
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [settings, setSettings] = useState<ZtSettings | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const res = await fetch('/api/portal/zero-trust');
       const json = await res.json().catch(() => ({}));
@@ -108,9 +114,15 @@ export function ZeroTrustDesk({ initialTab = 'overview' }: { initialTab?: Tab })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Zero Trust could not be loaded.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
+
+  const deskPath = initialTab === 'apps' ? '/portal/app-access' : '/portal/zero-trust';
+  const { live } = useDeskSync({
+    path: deskPath,
+    onRemoteChange: () => void load(true),
+  });
 
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('tab');
@@ -199,7 +211,7 @@ export function ZeroTrustDesk({ initialTab = 'overview' }: { initialTab?: Tab })
   const header = (
     <ConsolePageHeader
       title={initialTab === 'apps' ? 'Application access' : 'Zero Trust'}
-      description="Put identity-based access in front of your applications and private services."
+      description={`Put identity-based access in front of your applications and private services. ${ZT_HONESTY}`}
       breadcrumbs={[{ href: '/portal', label: 'Portal' }, { label: initialTab === 'apps' ? 'Application access' : 'Zero Trust' }]}
       actions={
         <>
@@ -261,8 +273,10 @@ export function ZeroTrustDesk({ initialTab = 'overview' }: { initialTab?: Tab })
           { label: 'Active sessions', value: desk.sessions.length },
           { label: 'Allowed (14d)', value: allowed, tone: 'good' },
           { label: 'Denied (14d)', value: denied, tone: denied ? 'warn' : undefined },
+          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
         ]}
       />
+      <p className="text-[11px] text-text-muted-v4 leading-relaxed">{ZT_HONESTY}</p>
       <div className="overflow-x-auto">
         <ConsoleTabs items={TABS.map(([k, label]) => ({ label: k === 'requests' && pendingRequests ? `${label} (${pendingRequests})` : label, active: tab === k, onClick: () => go(k) }))} />
       </div>

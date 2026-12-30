@@ -7,11 +7,13 @@ import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
 import { gitea, GiteaRepo, GiteaOrg } from '@/lib/saas/gitea';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 let fallbackRepos: GiteaRepo[] = [];
 let fallbackOrgs: GiteaOrg[] = [];
 
-export async function GET(req: NextRequest) {
+async function deskGet(req: NextRequest) {
   try {
     const supabase = createServerClient();
     const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
@@ -43,7 +45,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   try {
     const body = await req.json();
     const { action = 'create_repo', name, orgName, isPrivate = true, description, options = {}, intent } = body;
@@ -150,7 +152,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function deskDelete(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const body = await req.json().catch(() => ({}));
@@ -222,3 +224,8 @@ export async function DELETE(req: NextRequest) {
     return err('INTERNAL_ERROR', 'The git request could not be completed.', { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('desk.workers', withDeskEvents('desk.pages', { GET: deskGet, POST: deskPost, DELETE: deskDelete }));
+export const GET = handlers.GET;
+export const POST = handlers.POST;
+export const DELETE = handlers.DELETE;

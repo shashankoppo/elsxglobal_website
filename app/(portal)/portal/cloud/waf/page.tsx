@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Copy, Loader2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
@@ -9,12 +9,17 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   sanitizeMode,
   sanitizePolicyName,
   sanitizeRuleset,
   sanitizeTargetDomain,
 } from '@/lib/waf/inventory';
+
+const WAF_DESK_PATH = '/portal/cloud/waf';
+const WAF_HONESTY =
+  'Detect or block policies inspect public /c/ and /w/ requests on this deployment. Rule hits and blocked-attack counts stay unpublished. Empty stays empty.';
 
 type CatalogPlan = {
   id: string;
@@ -105,8 +110,6 @@ export default function PortalWafPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [backendTitle, setBackendTitle] = useState('WAF policy inventory');
-  const [backendDetail, setBackendDetail] = useState('');
-  const [honesty, setHonesty] = useState('');
   const [plans, setPlans] = useState<CatalogPlan[]>([]);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -124,12 +127,14 @@ export default function PortalWafPage() {
   const [pending, setPending] = useState<PendingMutation | null>(null);
 
   const selected = policies.find((row) => row.id === selectedId) || null;
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
 
   const loadDesk = useCallback(async (keepId?: string | null) => {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/cloud/waf');
+      const res = await fetch('/api/cloud/waf', { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setPolicies([]);
@@ -141,8 +146,6 @@ export default function PortalWafPage() {
       const list = Array.isArray(data.policies) ? data.policies : [];
       setPolicies(list);
       setBackendTitle(data.backend?.title || 'WAF policy inventory');
-      setBackendDetail(data.backend?.detail || '');
-      setHonesty(data.honesty || '');
       setPlans(Array.isArray(data.catalog?.plans) ? data.catalog.plans : []);
       setSelectedId((prev) => {
         const wanted = keepId === undefined ? prev : keepId;
@@ -161,7 +164,7 @@ export default function PortalWafPage() {
   const loadDetail = useCallback(async (id: string) => {
     setDetailLoading(true);
     try {
-      const res = await fetch(`/api/cloud/waf?id=${encodeURIComponent(id)}`);
+      const res = await fetch(`/api/cloud/waf?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(apiError(json, 'WAF policy detail could not be loaded.'));
@@ -177,6 +180,16 @@ export default function PortalWafPage() {
       setDetailLoading(false);
     }
   }, []);
+
+  const { live } = useDeskSync({
+    path: WAF_DESK_PATH,
+    onRemoteChange: () => {
+      void loadDesk().then(() => {
+        const id = selectedIdRef.current;
+        if (id) void loadDetail(id);
+      });
+    },
+  });
 
   useEffect(() => {
     void loadDesk();
@@ -262,7 +275,7 @@ export default function PortalWafPage() {
     if (!result) return;
     setShowCreate(false);
     setFormError('');
-    setNotice(`Policy ${payload.name} was stored. No live WAF adapter is attached.`);
+    setNotice(`Policy ${payload.name} was stored. Active policies inspect /c/ and /w/ on this deployment. Hits stay unpublished.`);
     await loadDesk((result as { policy?: PolicyItem }).policy?.id);
   };
 
@@ -298,7 +311,7 @@ export default function PortalWafPage() {
     if (!result) return;
     setShowEdit(false);
     setFormError('');
-    setNotice(`Policy ${payload.name} was updated. No live WAF adapter is attached.`);
+    setNotice(`Policy ${payload.name} was updated. Active policies inspect /c/ and /w/ on this deployment. Hits stay unpublished.`);
     await loadDesk(payload.id);
   };
 
@@ -309,7 +322,7 @@ export default function PortalWafPage() {
       return;
     }
     if (!result) return;
-    setNotice('WAF policy deleted. No live WAF adapter was attached.');
+    setNotice('WAF policy deleted. Remaining active policies still inspect /c/ and /w/ on this deployment.');
     await loadDesk(null);
   };
 
@@ -347,7 +360,7 @@ export default function PortalWafPage() {
         body: JSON.stringify({ action, id: selected?.id }),
       });
       const json = await res.json().catch(() => ({}));
-      setNotice(apiError(json, 'A live WAF adapter is not attached. Nothing was changed.'));
+      setNotice(apiError(json, 'Rule hits and blocked-attack counts are not published. Nothing was changed.'));
     } finally {
       setBusy(false);
     }
@@ -412,7 +425,7 @@ export default function PortalWafPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="VaultWAF"
-        description="Store detect or block policy. Active policies inspect public /c/ and /w/ requests on this deployment."
+        description={WAF_HONESTY}
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'VaultWAF' },
@@ -437,15 +450,13 @@ export default function PortalWafPage() {
           { label: 'Rule hits', value: 'Unavailable' },
           { label: 'Blocked attacks', value: 'Unavailable' },
           { label: 'Requests', value: 'Unmetered' },
+          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
         ]}
       />
 
       <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
         <p className="text-xs font-semibold text-text-primary-v4">{backendTitle}</p>
-        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
-          {backendDetail || 'Loading adapter status…'}
-        </p>
-        {honesty ? <p className="text-[11px] text-text-muted-v4 mt-1 leading-relaxed">{honesty}</p> : null}
+        <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">{WAF_HONESTY}</p>
       </div>
 
       {error ? (
@@ -622,7 +633,7 @@ export default function PortalWafPage() {
           >
             <h3 className="text-sm font-semibold text-text-primary-v4">{showEdit ? 'Update policy' : 'Record a policy'}</h3>
             <p className="text-[11px] text-text-muted-v4">
-              This stores detect or block intent on the account. It does not attach a live WAF or publish rule hits.
+              This stores detect or block intent on the account. Active policies inspect /c/ and /w/ on this deployment. Rule hits stay unpublished.
             </p>
             {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
             <label className="block text-xs text-text-secondary-v4">

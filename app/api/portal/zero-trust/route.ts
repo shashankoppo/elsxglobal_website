@@ -6,6 +6,8 @@ import { zeroTrustEntitled } from '@/lib/zerotrust/entitlement';
 import { manageZeroTrust, READ_ACTIONS, ZtError } from '@/lib/zerotrust/manage';
 import { loadDesk } from '@/lib/zerotrust/store';
 import { invalidateAccessCache } from '@/lib/zerotrust/runtime';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +34,7 @@ async function scope(auth: Auth, requested: string | null) {
   return { owner, owners, canEdit: role === 'owner' || role === 'operator', entitled: Boolean(role) && (await zeroTrustEntitled(user, owner)) };
 }
 
-export async function GET(request: Request) {
+async function deskGet(request: Request) {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   try {
@@ -44,7 +46,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -65,3 +67,7 @@ export async function POST(request: Request) {
     return err('UNAVAILABLE', 'The change was not saved. Try again shortly.', { status: 503 });
   }
 }
+
+const handlers = withDeskEvents('desk.access', withDeskEvents('desk.zt-overview', { GET: deskGet, POST: deskPost }));
+export const GET = handlers.GET;
+export const POST = handlers.POST;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Copy, Database, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
@@ -10,6 +10,12 @@ import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { DATABASE_ENGINES, DATABASE_REGIONS, catalogPlans } from '@/lib/managed-db/inventory';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
+import { deskCommsById } from '@/lib/portal/desk-comms';
+
+const DESK_PATH = '/portal/cloud/database';
+const DESK_PLAN = deskCommsById('managed-sql');
+const DESK_HONESTY = 'Request rows are stored here. The query runner stays unattached until a host is recorded. Empty stays empty.';
 
 type CatalogPlan = {
   id: string;
@@ -102,12 +108,14 @@ export default function DatabaseManagementPage() {
   const [pending, setPending] = useState<PendingMutation | null>(null);
 
   const selected = databases.find((row) => row.id === selectedId) || null;
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
 
-  const loadDesk = useCallback(async (keepId?: string | null) => {
-    setLoading(true);
+  const loadDesk = useCallback(async (keepId?: string | null, silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/cloud/managed-db');
+      const res = await fetch(DESK_PLAN?.api.list || '/api/cloud/managed-db', { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setDatabases([]);
@@ -138,13 +146,13 @@ export default function DatabaseManagementPage() {
       setSelectedId(null);
       setError('Databases could not be loaded.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   const loadDetail = useCallback(async (id: string) => {
     try {
-      const res = await fetch(`/api/cloud/managed-db?id=${encodeURIComponent(id)}`);
+      const res = await fetch(`${DESK_PLAN?.api.list || '/api/cloud/managed-db'}?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(apiError(json, 'Database detail could not be loaded.'));
@@ -158,6 +166,16 @@ export default function DatabaseManagementPage() {
       setError('Database detail could not be loaded.');
     }
   }, []);
+
+  const { live } = useDeskSync({
+    path: DESK_PATH,
+    onRemoteChange: () => {
+      void (async () => {
+        await loadDesk(selectedIdRef.current, true);
+        if (selectedIdRef.current) await loadDetail(selectedIdRef.current);
+      })();
+    },
+  });
 
   useEffect(() => {
     void loadDesk();
@@ -188,7 +206,7 @@ export default function DatabaseManagementPage() {
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/cloud/managed-db', {
+      const res = await fetch(DESK_PLAN?.api.action || '/api/cloud/managed-db', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -246,10 +264,15 @@ export default function DatabaseManagementPage() {
   };
 
   const runQueryNotice = async () => {
+    if (!selected?.queryRunner?.available) {
+      setQueryRows([]);
+      setNotice('Query runner is not attached until a host is recorded. SQL from this desk is not executed.');
+      return;
+    }
     setBusy(true);
     setQueryRows([]);
     try {
-      const res = await fetch('/api/cloud/managed-db', {
+      const res = await fetch(DESK_PLAN?.api.action || '/api/cloud/managed-db', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'query', id: selected?.id, sql: querySql }),
@@ -272,7 +295,7 @@ export default function DatabaseManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="Managed databases"
-        description="Request an instance from the plan catalog. Host and connection fields appear only after they are recorded."
+        description={`${DESK_HONESTY} Host and connection fields appear only after they are recorded.`}
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Managed databases' },
@@ -297,13 +320,14 @@ export default function DatabaseManagementPage() {
           { label: 'Pending host', value: databases.filter((row) => !row.connection.published).length, tone: 'warn' },
           { label: 'Host recorded', value: databases.filter((row) => row.connection.published).length, tone: 'signal' },
           { label: 'Query runner', value: queryAvailable || databases.some((row) => row.queryRunner?.available) ? 'Read-only SELECT' : 'Absent' },
+          { label: 'Live sync', value: live ? 'Connected' : 'Reconnecting', tone: live ? 'signal' : 'warn' },
         ]}
       />
 
       <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
         <p className="text-xs font-semibold text-text-primary-v4">{backendTitle}</p>
         <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
-          {backendDetail || 'Loading inventory status…'}
+          {backendDetail || DESK_HONESTY}
         </p>
       </div>
 
@@ -324,7 +348,7 @@ export default function DatabaseManagementPage() {
           ) : filtered.length === 0 ? (
             <ConsoleEmpty
               title={databases.length === 0 ? 'No databases on this account' : 'No databases match this filter'}
-              hint="Request an instance after a managed database plan is on the account. A host is listed only after assignment."
+              hint="Empty stays empty. Request an instance after a managed database plan is on the account. A host is listed only after assignment."
               action={
                 databases.length === 0 ? (
                   <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
@@ -444,8 +468,8 @@ export default function DatabaseManagementPage() {
                   placeholder={selected.queryRunner?.available ? 'SELECT 1' : 'SQL console is unavailable until host and credentials are recorded'}
                   className="w-full min-h-[88px] rounded-lg border border-hairline bg-ink px-3 py-2 text-xs text-text-muted-v4"
                 />
-                <ConsoleBtn onClick={() => void runQueryNotice()} disabled={busy || !selected.id}>
-                  {selected.queryRunner?.available ? 'Run read-only SELECT' : 'Query runner absent'}
+                <ConsoleBtn onClick={() => void runQueryNotice()} disabled={busy || !selected.id || !selected.queryRunner?.available}>
+                  {selected.queryRunner?.available ? 'Run read-only SELECT' : 'Query runner unattached'}
                 </ConsoleBtn>
                 {queryRows.length > 0 ? (
                   <pre className="overflow-x-auto rounded-lg border border-hairline bg-ink px-3 py-2 text-[11px] text-text-primary-v4">

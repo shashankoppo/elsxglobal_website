@@ -7,8 +7,18 @@ export function minioAdapterConfigured(): boolean {
     .replace(/^https?:\/\//i, '')
     .replace(/\/+$/, '');
   if (!endpoint) return false;
-  if (/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(endpoint)) return false;
   return true;
+}
+
+export async function resolveStorageAdapterLive(): Promise<StorageAdapter> {
+  if (!minioAdapterConfigured()) return 'platform';
+  try {
+    const minio = new MinIOClient();
+    if (await minio.probeLive()) return 'minio';
+  } catch {
+    /* platform file store remains the fallback */
+  }
+  return 'platform';
 }
 
 export type StorageAdapter = 'minio' | 'platform';
@@ -34,8 +44,8 @@ export function resolveStorageAdapter(): StorageAdapter {
 export function adapterCopy(adapter: StorageAdapter): { title: string; detail: string } {
   if (adapter === 'minio') {
     return {
-      title: 'S3-compatible adapter configured',
-      detail: 'Portal upload writes object bytes to the configured object-store adapter. This is not a global CDN.',
+      title: 'MinIO object store configured',
+      detail: 'Portal upload prefers MinIO when the health probe answers. The platform file store remains the fallback. This is not a global CDN.',
     };
   }
   return {
@@ -58,7 +68,7 @@ export async function putStoredObject(opts: {
   body: Buffer;
   contentType: string;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
-  const adapter = resolveStorageAdapter();
+  const adapter = await resolveStorageAdapterLive();
   if (adapter === 'minio') {
     const minio = new MinIOClient();
     const result = await minio.putObject(
@@ -67,10 +77,7 @@ export async function putStoredObject(opts: {
       opts.body,
       opts.contentType
     );
-    if (!result.success) {
-      return { ok: false, message: 'The object store rejected the upload.' };
-    }
-    return { ok: true };
+    if (result.success) return { ok: true };
   }
 
   const path = platformObjectPath(opts.tenantId, opts.bucketName, opts.objectKey);
@@ -90,14 +97,13 @@ export async function getStoredObject(opts: {
   bucketName: string;
   objectKey: string;
 }): Promise<{ ok: true; body: Buffer; contentType: string } | { ok: false; message: string }> {
-  const adapter = resolveStorageAdapter();
+  const adapter = await resolveStorageAdapterLive();
   if (adapter === 'minio') {
     const minio = new MinIOClient();
     const result = await minio.getObject(minioBucketName(opts.tenantId, opts.bucketName), opts.objectKey);
-    if (!result.success || !result.data) {
-      return { ok: false, message: 'The object could not be read from the object store.' };
+    if (result.success && result.data) {
+      return { ok: true, body: result.data.body, contentType: result.data.contentType };
     }
-    return { ok: true, body: result.data.body, contentType: result.data.contentType };
   }
 
   const path = platformObjectPath(opts.tenantId, opts.bucketName, opts.objectKey);
@@ -115,14 +121,11 @@ export async function removeStoredObject(opts: {
   bucketName: string;
   objectKey: string;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
-  const adapter = resolveStorageAdapter();
+  const adapter = await resolveStorageAdapterLive();
   if (adapter === 'minio') {
     const minio = new MinIOClient();
     const result = await minio.deleteObject(minioBucketName(opts.tenantId, opts.bucketName), opts.objectKey);
-    if (!result.success) {
-      return { ok: false, message: 'The object store could not delete this object.' };
-    }
-    return { ok: true };
+    if (result.success) return { ok: true };
   }
 
   const path = platformObjectPath(opts.tenantId, opts.bucketName, opts.objectKey);
@@ -134,13 +137,13 @@ export async function removeStoredObject(opts: {
 }
 
 export async function ensureAdapterBucket(tenantId: string, bucketName: string, region: string): Promise<void> {
-  if (resolveStorageAdapter() !== 'minio') return;
+  if ((await resolveStorageAdapterLive()) !== 'minio') return;
   const minio = new MinIOClient();
   await minio.createBucket(minioBucketName(tenantId, bucketName), region);
 }
 
 export async function removeAdapterBucket(tenantId: string, bucketName: string): Promise<void> {
-  if (resolveStorageAdapter() !== 'minio') return;
+  if ((await resolveStorageAdapterLive()) !== 'minio') return;
   const minio = new MinIOClient();
   await minio.deleteBucket(minioBucketName(tenantId, bucketName));
 }

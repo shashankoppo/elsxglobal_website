@@ -233,7 +233,7 @@ export function CheckoutClient() {
                 upi_enabled: Boolean(data.upi_enabled && data.upi_id),
                 bank_transfer_enabled: Boolean(data.bank_transfer_enabled),
                 has_any_method: Boolean(
-                  data.razorpay_enabled || (data.upi_enabled && data.upi_id) || data.bank_transfer_enabled
+                  data.razorpay_enabled || data.stripe_enabled || (data.upi_enabled && data.upi_id) || data.bank_transfer_enabled
                 ),
               };
             }
@@ -246,8 +246,8 @@ export function CheckoutClient() {
           setPaymentSettings(methods);
           setMethodsError(null);
           // Auto-select best available method so Pay is not stuck disabled
-          if (methods.stripe_enabled) setPaymentMethod('stripe');
-          else if (methods.razorpay_enabled) setPaymentMethod('razorpay');
+          if (methods.razorpay_enabled) setPaymentMethod('razorpay');
+          else if (methods.stripe_enabled) setPaymentMethod('stripe');
           else if (methods.upi_enabled) setPaymentMethod('upi_manual');
           else if (methods.bank_transfer_enabled) setPaymentMethod('bank_transfer');
           else setPaymentMethod(null);
@@ -1172,8 +1172,8 @@ export function CheckoutClient() {
                         if (!r.ok) throw new Error('retry_failed');
                         const methods = await r.json();
                         setPaymentSettings(methods);
-                        if (methods.stripe_enabled) setPaymentMethod('stripe');
-                        else if (methods.razorpay_enabled) setPaymentMethod('razorpay');
+                        if (methods.razorpay_enabled) setPaymentMethod('razorpay');
+                        else if (methods.stripe_enabled) setPaymentMethod('stripe');
                         else if (methods.upi_enabled) setPaymentMethod('upi_manual');
                         else if (methods.bank_transfer_enabled) setPaymentMethod('bank_transfer');
                         else setPaymentMethod(null);

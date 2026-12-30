@@ -12,6 +12,7 @@ import {
   resolveCloudCreateOwnerId,
 } from '@/lib/portal/cloudDeskAccess';
 import {
+
   QUERY_RUNNER_ABSENT,
   QUERY_RUNNER_SELECT,
   backendCopy,
@@ -32,6 +33,7 @@ import {
   storageGbFromPlan,
   normalizeRegion,
 } from '@/lib/managed-db/inventory';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 export interface ManagedDatabase {
   id: string;
@@ -214,7 +216,7 @@ function listPayload(rows: DatabaseRow[]) {
   };
 }
 
-export async function GET(req: NextRequest) {
+async function deskGet(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to view managed databases.', { status: 401 });
@@ -251,7 +253,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   try {
     const parsed = await req.json().catch(() => null);
     if (!parsed || typeof parsed !== 'object') return err('BAD_REQUEST', 'JSON body is required.', { status: 400 });
@@ -416,7 +418,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function deskDelete(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const body = await req.json().catch(() => ({}));
@@ -428,8 +430,13 @@ export async function DELETE(req: NextRequest) {
       headers: (() => { const h = new Headers(req.headers); h.set('Content-Type', 'application/json'); return h; })(),
       body: JSON.stringify({ action: 'delete_database', id, options: body.options }),
     });
-    return POST(fake);
+    return deskPost(fake);
   } catch {
     return err('INTERNAL_ERROR', 'The database could not be deleted.', { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('desk.managed-sql', { GET: deskGet, POST: deskPost, DELETE: deskDelete });
+export const GET = handlers.GET;
+export const POST = handlers.POST;
+export const DELETE = handlers.DELETE;

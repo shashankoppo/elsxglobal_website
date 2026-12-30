@@ -6,6 +6,7 @@ import { createUserScopedClient } from '@/lib/supabase/server';
 import { processActionIntent } from '@/lib/action-gateway/gateway';
 import { ActionIntent } from '@/lib/action-gateway/types';
 import { ok, err } from '@/lib/core/api-response';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 import {
   listCloudDeskOwnerIds,
   refuseUnlessCloudOperator,
@@ -126,7 +127,7 @@ function fleetUnavailable(action: string) {
   );
 }
 
-export async function GET(req: NextRequest) {
+async function deskGet(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to read WAF policies.', { status: 401 });
@@ -170,7 +171,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   try {
     const parsed = await req.json().catch(() => null);
     if (!parsed || typeof parsed !== 'object') return err('BAD_REQUEST', 'JSON body is required.', { status: 400 });
@@ -192,9 +193,9 @@ export async function POST(req: NextRequest) {
       const ownerIds = await listCloudDeskOwnerIds(supabase, user.id);
       const existing = await getWafPolicy(supabase, user.id, id, ownerIds);
       if (!existing) return err('NOT_FOUND', 'WAF policy not found.', { status: 404 });
-      const { inspectRequest } = await import('@/lib/waf/inspect');
+      const { inspectWithPreferredEngine } = await import('@/lib/waf/coraza');
       const mode = String((existing as { mode?: string }).mode || 'detect') === 'block' ? 'block' : 'detect';
-      const decision = inspectRequest({
+      const decision = await inspectWithPreferredEngine({
         url: sampleUrl,
         userAgent: String(body.userAgent || ''),
         body: String(body.body || ''),
@@ -327,7 +328,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function PATCH(req: NextRequest) {
+async function deskPatch(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const fake = new NextRequest(req.url, {
@@ -335,13 +336,13 @@ export async function PATCH(req: NextRequest) {
       headers: (() => { const h = new Headers(req.headers); h.set('Content-Type', 'application/json'); return h; })(),
       body: JSON.stringify({ ...body, action: 'update' }),
     });
-    return POST(fake);
+    return deskPost(fake);
   } catch {
     return err('INTERNAL_ERROR', 'The WAF policy could not be updated.', { status: 500 });
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function deskDelete(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const body = await req.json().catch(() => ({}));
@@ -352,8 +353,14 @@ export async function DELETE(req: NextRequest) {
       headers: (() => { const h = new Headers(req.headers); h.set('Content-Type', 'application/json'); return h; })(),
       body: JSON.stringify({ action: 'delete', id, options: body.options }),
     });
-    return POST(fake);
+    return deskPost(fake);
   } catch {
     return err('INTERNAL_ERROR', 'The WAF policy could not be deleted.', { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('desk.waf', { GET: deskGet, POST: deskPost, PATCH: deskPatch, DELETE: deskDelete });
+export const GET = handlers.GET;
+export const POST = handlers.POST;
+export const PATCH = handlers.PATCH;
+export const DELETE = handlers.DELETE;

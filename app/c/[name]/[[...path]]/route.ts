@@ -1,4 +1,4 @@
-import { consumeRateLimit, clientIpFromHeaders } from '@/lib/http/rateLimit';
+import { consumeRateLimitAsync, clientIpFromHeaders } from '@/lib/http/rateLimit';
 import { sanitizePolicyName } from '@/lib/cdn/inventory';
 import { proxyCdnOrigin } from '@/lib/cdn/originProxy';
 import { inspectAccountRequest } from '@/lib/waf/enforce';
@@ -13,7 +13,7 @@ function policySlug(raw: string): string | null {
 
 async function handle(request: Request, rawName: string, pathParts: string[] | undefined) {
   const ip = clientIpFromHeaders(request.headers);
-  const limited = consumeRateLimit(`cdn-http:${ip}`, { limit: 120, windowMs: 60_000 });
+  const limited = await consumeRateLimitAsync(`cdn-http:${ip}`, { limit: 120, windowMs: 60_000 });
   if (!limited.ok) return Response.json({ error: 'Too many requests. Retry shortly.' }, { status: 429 });
   const name = policySlug(rawName);
   if (!name) return Response.json({ error: 'CDN policy not found.' }, { status: 404 });

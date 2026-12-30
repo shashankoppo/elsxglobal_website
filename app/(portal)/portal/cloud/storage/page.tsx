@@ -8,6 +8,28 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { STORAGE_REGIONS, formatBytes } from '@/lib/storage/objectKeys';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
+
+const STORAGE_DESK_PATH = '/portal/cloud/storage';
+const STORAGE_HONESTY =
+  'Buckets and objects stay on this account. Public objects answer at /s/<bucket>/<key> on this deployment. Empty stays empty.';
+
+function honestAdapterCopy(title: string, detail: string) {
+  const blob = `${title} ${detail}`;
+  if (/s3/i.test(blob)) {
+    return {
+      title: 'Object store on this deployment',
+      detail:
+        'Object bytes are stored for this account. Authenticated downloads stay on this desk. Public objects answer at /s/<bucket>/<key>.',
+    };
+  }
+  return {
+    title: title || 'Platform file store',
+    detail:
+      detail ||
+      'Object bytes are stored on this deployment’s file store. Public objects answer at /s/<bucket>/<key>.',
+  };
+}
 
 type Bucket = {
   id: string;
@@ -64,6 +86,10 @@ export default function StorageManagementPage() {
   const [pendingCreate, setPendingCreate] = useState<{ name: string; region: string } | null>(null);
 
   const selected = buckets.find((b) => b.id === selectedId) || null;
+  const selectedIdRef = useRef(selectedId);
+  const objectSearchRef = useRef(objectSearch);
+  selectedIdRef.current = selectedId;
+  objectSearchRef.current = objectSearch;
 
   const loadBuckets = useCallback(async () => {
     setLoading(true);
@@ -79,8 +105,9 @@ export default function StorageManagementPage() {
       const data = json.data || json;
       const list = Array.isArray(data.buckets) ? data.buckets : [];
       setBuckets(list);
-      setAdapterTitle(data.adapterTitle || 'Platform file store');
-      setAdapterDetail(data.adapterDetail || '');
+      const adapter = honestAdapterCopy(data.adapterTitle || 'Platform file store', data.adapterDetail || '');
+      setAdapterTitle(adapter.title);
+      setAdapterDetail(adapter.detail);
       if (data.maxUploadBytes) setMaxUploadBytes(Number(data.maxUploadBytes));
       setSelectedId((prev) => (prev && list.some((b: Bucket) => b.id === prev) ? prev : list[0]?.id || null));
     } catch {
@@ -111,6 +138,15 @@ export default function StorageManagementPage() {
       setObjectsLoading(false);
     }
   }, []);
+
+  const { live } = useDeskSync({
+    path: STORAGE_DESK_PATH,
+    onRemoteChange: () => {
+      void loadBuckets();
+      const bucketId = selectedIdRef.current;
+      if (bucketId) void loadObjects(bucketId, objectSearchRef.current);
+    },
+  });
 
   useEffect(() => {
     void loadBuckets();
@@ -271,7 +307,7 @@ export default function StorageManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="Object storage"
-        description="Create buckets, upload objects, and download them from this account. Public buckets also answer at /s/<bucket>/<key>."
+        description={STORAGE_HONESTY}
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Object storage' },
@@ -296,14 +332,16 @@ export default function StorageManagementPage() {
           { label: 'Objects', value: totals.objectsCount },
           { label: 'Stored', value: formatBytes(totals.bytes), tone: 'signal' },
           { label: 'Upload limit', value: formatBytes(maxUploadBytes) },
+          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'signal' : 'warn' },
         ]}
       />
 
       <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
         <p className="text-xs font-semibold text-text-primary-v4">{adapterTitle}</p>
         <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
-          {adapterDetail || 'Loading storage adapter status…'}
+          {adapterDetail || STORAGE_HONESTY}
         </p>
+        <p className="text-[11px] text-text-muted-v4 mt-1 leading-relaxed">{STORAGE_HONESTY}</p>
       </div>
 
       {error ? (
@@ -323,7 +361,7 @@ export default function StorageManagementPage() {
           ) : filteredBuckets.length === 0 ? (
             <ConsoleEmpty
               title={buckets.length === 0 ? 'No buckets yet' : 'No buckets match this filter'}
-              hint="Create a bucket after an object storage plan is on the account."
+              hint="Empty stays empty. Create a bucket after an object storage plan is on the account."
               action={
                 buckets.length === 0 ? (
                   <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
@@ -424,7 +462,7 @@ export default function StorageManagementPage() {
                   <Loader2 className="h-4 w-4 animate-spin" /> Loading objects
                 </div>
               ) : objects.length === 0 ? (
-                <ConsoleEmpty title="This bucket is empty" hint="Upload a file to create the first object record." />
+                <ConsoleEmpty title="This bucket is empty" hint="Empty stays empty. Upload a file to create the first object record." />
               ) : (
                 <div className="overflow-x-auto rounded-xl border border-hairline">
                   <table className="w-full text-xs">

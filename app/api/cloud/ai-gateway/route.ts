@@ -27,6 +27,8 @@ import {
 } from '@/lib/ai/gatewayDesk';
 import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess';
 import { resolveCloudCreateOwnerId } from '@/lib/portal/cloudDeskAccess';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 type GatewayOptions = {
   confirmationToken?: string;
@@ -165,7 +167,7 @@ async function loadFulfillmentHints(supabase: ReturnType<typeof createServerClie
     .filter(Boolean);
 }
 
-export async function GET(req: NextRequest) {
+async function deskGet(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to open the AI gateway desk.', { status: 401 });
@@ -235,7 +237,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   try {
     const parsed = await req.json().catch(() => null);
     if (!parsed || typeof parsed !== 'object') {
@@ -488,3 +490,7 @@ export async function POST(req: NextRequest) {
     return err('INTERNAL_ERROR', `AI gateway request failed. ${supportLine()}`, { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('desk.ai-gateway', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

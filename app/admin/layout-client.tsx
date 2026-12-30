@@ -18,7 +18,7 @@ import Link from 'next/link';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { CONTACT } from '@/lib/contact';
 import { ADMIN_NAV } from '@/lib/admin/nav';
-import { canAccessAdminPath, filterAdminNav, staffRoleLabel } from '@/lib/admin/access';
+import { canAccessAdminPath, filterAdminNav, navItemForPath, staffRoleLabel } from '@/lib/admin/access';
 import type { AdminRole } from '@/lib/billing/adminPrivilege';
 import { buildNavHubs, findNavHub } from '@/lib/admin/navHubs';
 import { AdminSidebar, HubTabs } from './components/admin-sidebar';
@@ -36,7 +36,7 @@ export type Tab =
   | 'kv' | 'queues' | 'dns-records' | 'subdomains' | 'partners' | 'quotes' | 'marketplace' | 'opensource' | 'deal-rooms' | 'apps' | 'referrals' | 'retainers' | 'iam' | 'lifecycle' | 'connectors' | 'sops' | 'analytics'
   | 'hosting-power' | 'domains' | 'orchestration' | 'usage' | 'cdn' | 'waf' | 'onion'
     | 'staff' | 'macros' | 'credit-notes' | 'brand' | 'sync' | 'licenses' | 'vdr' | 'access' | 'onboarding' | 'notifications'
-    | 'models' | 'allocations' | 'automation' | 'ops' | 'settings-access';
+    | 'models' | 'allocations' | 'automation' | 'ops' | 'settings-access' | 'catalog';
 
 interface AdminInfo { email: string; name: string; role: AdminRole; permissions: string[]; }
 
@@ -91,6 +91,7 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   licenses: KeyRound,
   vdr: FolderLock,
   security: ShieldAlert,
+  catalog: Package,
   cloud: Globe,
   plans: Package,
   addons: Plus,
@@ -594,8 +595,10 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
 
   const cleanPath = pathname.replace(/\/+$/, '');
   const lastSegment = cleanPath.split('/').pop() || 'overview';
-  const activeTabId = (lastSegment && lastSegment !== 'admin') ? (lastSegment as Tab) : 'overview';
-  const activeLabel = navSections.flatMap((s) => s.items).find((i) => i.id === activeTabId)?.label
+  const navMatch = navItemForPath(pathname);
+  const activeTabId = (navMatch?.id || ((lastSegment && lastSegment !== 'admin') ? lastSegment : 'overview')) as Tab;
+  const activeLabel = navMatch?.label
+    || navSections.flatMap((s) => s.items).find((i) => i.id === activeTabId)?.label
     || 'Overview';
   const activeHub = findNavHub(navGroups, activeTabId);
   const deskAllowed = canAccessAdminPath(staffRole, pathname);

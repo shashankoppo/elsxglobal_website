@@ -74,6 +74,11 @@ describe('admin infrastructure nodes desk', () => {
       name: 'n1',
       api_key: FULL_SECRET,
     });
+    expect(sanitizeStaffNodeWrite({ name: 'lc', provider_type: 'local-compute' })).toEqual({
+      name: 'lc',
+      provider_type: 'local-compute',
+      hostname: 'local',
+    });
     expect(canPerformAdminAction('ops_admin', 'set-node-api-key')).toBe(true);
     expect(canPerformAdminAction('readonly_admin', 'set-node-api-key')).toBe(false);
     expect(canPerformAdminAction('readonly_admin', 'get-nodes')).toBe(true);

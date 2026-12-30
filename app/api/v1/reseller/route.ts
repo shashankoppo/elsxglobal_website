@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createServiceClient } from '@/lib/supabase/server';
 import { ok, err } from '@/lib/core/api-response';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 import { DomainError, problemFromDomainError } from '@/lib/modules/errors';
 import {
   assertActiveReseller,
@@ -89,7 +90,7 @@ function mapDomain(e: unknown) {
   return err('INTERNAL', 'Unexpected error', { status: 500 });
 }
 
-export async function GET(req: NextRequest) {
+async function deskGet(req: NextRequest) {
   try {
     const auth = await authenticateResellerKey(req);
     if (!auth) return err('UNAUTHORIZED', 'Invalid reseller API key', { status: 401 });
@@ -152,7 +153,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   try {
     const auth = await authenticateResellerKey(req);
     if (!auth) return err('UNAUTHORIZED', 'Invalid reseller API key', { status: 401 });
@@ -317,3 +318,7 @@ export async function POST(req: NextRequest) {
     return mapDomain(e);
   }
 }
+
+const handlers = withDeskEvents('portal.catalog', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

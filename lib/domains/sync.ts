@@ -169,27 +169,52 @@ export async function runDomainSync(trigger: 'cron' | 'staff', options: { force?
     const failures: Array<{ domain: string; error: string }> = [];
     const summary: Record<string, unknown> = {};
     try {
-      const client = nameSiloFromSettings(registrar);
-      const balance = await client.getAccountBalance();
-      if (balance.ok && balance.data) {
-        const usd = Number(balance.data.balance.replace(/,/g, '')) || 0;
-        summary.balanceUsd = usd;
-        summary.lowBalance = usd < settings.lowBalanceUsd;
-      } else if (!balance.ok) {
-        throw new Error(balance.detail);
-      }
       const queue = syncQueue(await listInventory(options.userId), settings, Date.now(), options.force);
       const deadline = Date.now() + 50_000;
-      for (const row of queue) {
-        if (Date.now() > deadline) { summary.truncated = true; break; }
-        checked += 1;
-        const result = await syncOne(client, row, settings).catch((e: unknown) => (e instanceof Error ? 'Could not save sync result.' : 'Sync failed.'));
-        if (result === 'changed') changed += 1;
-        else if (result !== 'same') failures.push({ domain: row.domain, error: result.slice(0, 200) });
+      if (ready.provider === 'namesilo') {
+        const client = nameSiloFromSettings(registrar);
+        const balance = await client.getAccountBalance();
+        if (balance.ok && balance.data) {
+          const usd = Number(balance.data.balance.replace(/,/g, '')) || 0;
+          summary.balanceUsd = usd;
+          summary.lowBalance = usd < settings.lowBalanceUsd;
+        } else if (!balance.ok) {
+          throw new Error(balance.detail);
+        }
+        for (const row of queue) {
+          if (Date.now() > deadline) { summary.truncated = true; break; }
+          checked += 1;
+          const result = await syncOne(client, row, settings).catch((e: unknown) => (e instanceof Error ? 'Could not save sync result.' : 'Sync failed.'));
+          if (result === 'changed') changed += 1;
+          else if (result !== 'same') failures.push({ domain: row.domain, error: result.slice(0, 200) });
+        }
+      } else {
+        const { syncSelectedDomain } = await import('@/lib/domains/registrarLive');
+        for (const row of queue) {
+          if (Date.now() > deadline) { summary.truncated = true; break; }
+          checked += 1;
+          const result = await withDomainLock(row.domain, async () => {
+            const info = await syncSelectedDomain(registrar, row.domain);
+            if (!info.ok) return info.message || `${ready.provider} did not return this domain.`;
+            await saveRegistrar(row.raw, {
+              provider: ready.provider,
+              status: 'registered',
+              expires: info.expires,
+              nameservers: info.nameservers,
+              message: info.message,
+              checked_at: new Date().toISOString(),
+              environment: ready.sandbox ? 'sandbox' : 'live',
+            });
+            if (row.status === 'pending_provisioning' || row.registrar?.status === 'transfer_pending') await activateDomainService(row.id);
+            return info.expires && row.registrar?.expires && info.expires !== row.registrar.expires ? 'changed' : 'same';
+          }).catch(() => 'Could not save sync result.');
+          if (result === 'changed') changed += 1;
+          else if (result !== 'same') failures.push({ domain: row.domain, error: String(result).slice(0, 200) });
+        }
       }
       summary.failures = failures.slice(0, 20);
       if (settings.refreshWatchlist) summary.watchlist = await refreshWatchlists().catch(() => null);
-      if (settings.syncCosts) {
+      if (settings.syncCosts && ready.provider === 'namesilo') {
         const recent = await sql(`SELECT 1 FROM public.domain_price_history WHERE summary LIKE 'Synced NameSilo costs%' AND created_at > now() - interval '20 hours' LIMIT 1`);
         if (!recent[0]) {
           const { handleDomainPricingAdmin } = await import('@/lib/domains/pricingAdmin');
@@ -222,8 +247,14 @@ export async function reconcileRegistrar() {
   const settings = await loadRegistrarSettings();
   const ready = registrarReadiness(settings);
   if (!ready.live) return { ok: false as const, message: ready.message };
-  const listed = await nameSiloFromSettings(settings).listDomains();
-  if (!listed.ok || !listed.data) return { ok: false as const, message: listed.detail || 'Registrar inventory could not be loaded.' };
+  let listed: { ok: boolean; data?: Array<{ domain: string; expires?: string }>; detail?: string; message?: string };
+  if (ready.provider === 'namesilo') {
+    listed = await nameSiloFromSettings(settings).listDomains();
+  } else {
+    const { listSelectedDomains } = await import('@/lib/domains/registrarLive');
+    listed = await listSelectedDomains(settings);
+  }
+  if (!listed.ok || !listed.data) return { ok: false as const, message: listed.detail || listed.message || 'Registrar inventory could not be loaded.' };
   const local = await listInventory(undefined, 10000);
   const remote = new Map(listed.data.map((d) => [d.domain, d]));
   const localNames = new Set(local.map((d) => d.domain));

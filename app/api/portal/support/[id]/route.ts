@@ -10,6 +10,8 @@ import {
   type SupportTicketRow,
 } from '@/lib/support/tickets'
 import { callerMayOperateSupportOwner, listAccessibleOwnerIds } from '@/lib/portal/serviceAccess'
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 const CUSTOMER_REPLY_SELECT = 'id, ticket_id, user_id, message, sender_type, is_staff, created_at'
 
@@ -30,7 +32,7 @@ async function loadOwnTicket(
   return toCustomerTicket(data as SupportTicketRow)
 }
 
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
+async function deskGet(_request: Request, { params }: { params: { id: string } }) {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
 
@@ -64,7 +66,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   })
 }
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+async function deskPost(request: Request, { params }: { params: { id: string } }) {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
 
@@ -131,3 +133,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
   return ok({ reply: inserted.reply, status: nextStatus || ticket.status })
 }
+
+const handlers = withDeskEvents('portal.support', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

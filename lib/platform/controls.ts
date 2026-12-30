@@ -9,6 +9,7 @@ export type PlatformControls = {
   smtp_from: string;
   smtp_sender_name: string;
   guacamole_public_url: string;
+  mail_provider: string;
 };
 
 const EMPTY: PlatformControls = {
@@ -19,6 +20,7 @@ const EMPTY: PlatformControls = {
   smtp_from: '',
   smtp_sender_name: '',
   guacamole_public_url: '',
+  mail_provider: '',
 };
 
 let cache: { at: number; value: PlatformControls } | null = null;
@@ -40,12 +42,13 @@ export async function loadPlatformControls(): Promise<PlatformControls> {
       smtp_from: String(data?.smtp_from || ''),
       smtp_sender_name: String(data?.smtp_sender_name || ''),
       guacamole_public_url: String(data?.guacamole_public_url || ''),
+      mail_provider: String(data?.mail_provider || process.env.MAIL_PROVIDER || ''),
     };
     cache = { at: Date.now(), value };
     rememberPlatformControls(value);
     return value;
   } catch {
-    return cache?.value || EMPTY;
+    return cache?.value || { ...EMPTY, mail_provider: String(process.env.MAIL_PROVIDER || '') };
   }
 }
 
@@ -57,6 +60,7 @@ export function maskPlatformControls(row: PlatformControls) {
     smtp_from: row.smtp_from,
     smtp_sender_name: row.smtp_sender_name,
     guacamole_public_url: row.guacamole_public_url,
+    mail_provider: row.mail_provider || process.env.MAIL_PROVIDER || 'auto',
     smtp_pass_configured: Boolean(row.smtp_pass),
   };
 }

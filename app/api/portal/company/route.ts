@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic';
 
@@ -113,7 +115,7 @@ export async function GET() {
   });
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
 
@@ -172,7 +174,7 @@ export async function POST(request: Request) {
   });
 }
 
-export async function PATCH(request: Request) {
+async function deskPatch(request: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
 
@@ -199,7 +201,7 @@ export async function PATCH(request: Request) {
   return NextResponse.json({ ok: true, seat: publicSeat(seat as SeatRow) });
 }
 
-export async function PUT(request: Request) {
+async function deskPut(request: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
 
@@ -226,7 +228,7 @@ export async function PUT(request: Request) {
   return NextResponse.json({ ok: true, seat: publicSeat(seat as SeatRow) });
 }
 
-export async function DELETE(request: Request) {
+async function deskDelete(request: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
 
@@ -246,4 +248,18 @@ export async function DELETE(request: Request) {
   if (error) return NextResponse.json({ error: 'The seat could not be removed' }, { status: 503 });
   if (!seat) return NextResponse.json({ error: 'Seat not found' }, { status: 404 });
   return NextResponse.json({ ok: true, seat: publicSeat(seat as SeatRow) });
+}
+
+const handlers = withDeskEvents('desk.members', { POST: deskPost, PUT: deskPut, PATCH: deskPatch, DELETE: deskDelete });
+export async function POST(request: Request) {
+  return handlers.POST!(request);
+}
+export async function PUT(request: Request) {
+  return handlers.PUT!(request);
+}
+export async function PATCH(request: Request) {
+  return handlers.PATCH!(request);
+}
+export async function DELETE(request: Request) {
+  return handlers.DELETE!(request);
 }

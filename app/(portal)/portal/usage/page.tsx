@@ -10,6 +10,9 @@ import { PayInvoiceButton } from '@/components/portal/PayInvoiceButton';
 import { CONTACT } from '@/lib/contact';
 import { formatDateTime, formatInr, formatPaise } from '@/lib/i18n';
 import { USAGE_PERIOD_DAYS, USAGE_PRODUCT_CATALOG } from '@/lib/usage/explorer';
+import { DeskBarChart } from '@/components/portal/DeskBarChart';
+import { bucketSumsByDay } from '@/lib/portal/desk-series';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 
 type ProductRow = {
   product_type: string;
@@ -107,7 +110,7 @@ export default function PortalUsageExplorerPage() {
     if (product !== 'all') params.set('product', product);
     if (appliedSearch) params.set('q', appliedSearch);
     try {
-      const res = await fetch(`/api/portal/usage/explorer?${params.toString()}`);
+      const res = await fetch(`/api/portal/usage/explorer?${params.toString()}`, { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setData(null);
@@ -122,6 +125,8 @@ export default function PortalUsageExplorerPage() {
       setLoading(false);
     }
   }, [days, product, appliedSearch]);
+
+  const { live } = useDeskSync({ path: '/portal/usage', onRemoteChange: () => void load() });
 
   useEffect(() => {
     void load();
@@ -163,6 +168,7 @@ export default function PortalUsageExplorerPage() {
                   value: data.tax.tax_known && data.tax.tax_paise != null ? formatPaise(data.tax.tax_paise) : 'Tax not yet stored',
                 },
                 { label: 'Records', value: data.record_count },
+                { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
               ]
             : undefined
         }
@@ -247,6 +253,11 @@ export default function PortalUsageExplorerPage() {
             />
           ) : (
             <>
+              <DeskBarChart
+                title="Stored quantity by day"
+                points={bucketSumsByDay(data.records)}
+                emptyHint="No stored usage timestamps in this window. Empty stays empty."
+              />
               <div className="rounded-xl border border-hairline overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-white/5 text-left text-xs text-text-muted-v4">

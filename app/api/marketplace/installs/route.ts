@@ -7,19 +7,9 @@ import {
   uninstallListing,
   listUserInstallsEnriched,
 } from '@/lib/marketplace';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
-export async function GET() {
-  const supabase = createUserScopedClient();
-  const { data: auth, error } = await supabase.auth.getUser();
-  if (error || !auth.user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-  // W1.3: user-scoped install listing with listing metadata
-  const installs = await listUserInstallsEnriched(supabase, auth.user.id);
-  return NextResponse.json({ data: { installs }, error: null });
-}
-
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) {
@@ -59,4 +49,21 @@ export async function POST(request: Request) {
     );
   }
   return NextResponse.json({ data: { install: result.install }, error: null });
+}
+
+const handlers = withDeskEvents('desk.integration-apps', { POST: deskPost });
+
+export async function GET() {
+  const supabase = createUserScopedClient();
+  const { data: auth, error } = await supabase.auth.getUser();
+  if (error || !auth.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  // W1.3: user-scoped install listing with listing metadata
+  const installs = await listUserInstallsEnriched(supabase, auth.user.id);
+  return NextResponse.json({ data: { installs }, error: null });
+}
+
+export async function POST(request: Request) {
+  return handlers.POST!(request);
 }

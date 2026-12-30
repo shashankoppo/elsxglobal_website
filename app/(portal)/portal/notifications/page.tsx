@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Bell, Check, Clock, Info, CheckCircle, AlertCircle, Settings } from 'lucide-react';
 import { PanelCard } from '@/components/ui/panel-card';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 
 interface Notification {
   id: string;
@@ -40,68 +41,73 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
-  useEffect(() => {
-    async function fetchNotifications() {
-      try {
-        const [listRes, prefsRes] = await Promise.all([
-          fetch('/api/portal/notifications'),
-          fetch('/api/portal/notification-preferences'),
-        ]);
-        if (listRes.status === 401) {
-          setNotifications([]);
-          setLoading(false);
-          return;
-        }
-        if (!listRes.ok) {
-          setNotifications([]);
-          setLoadError('Notifications could not be loaded.');
-          return;
-        }
-        setLoadError('');
-        const listJson = listRes.ok ? await listRes.json().catch(() => ({})) : {};
-        const data = listJson?.data?.notifications || listJson?.notifications || [];
-        setUserId(listRes.ok ? 'session' : null);
-        if (Array.isArray(data) && data.length > 0) {
-          setNotifications(
-            data.map((item: Record<string, unknown>) => ({
-              id: String(item.id),
-              type: String(item.type || 'system'),
-              title: String(item.title || 'Notification'),
-              message: String(item.message || ''),
-              time: item.created_at
-                ? new Date(String(item.created_at)).toLocaleDateString()
-                : 'Just now',
-              read: Boolean(item.read),
-              severity: String(item.severity || 'info'),
-              href: item.href ? String(item.href) : null,
-            }))
-          );
-        } else {
-          setNotifications([]);
-        }
-
-          if (prefsRes.ok) {
-            const json = await prefsRes.json();
-            const p = json?.data || json;
-            if (p && typeof p === 'object') {
-              setPrefs({
-                email_enabled: p.email_enabled !== false,
-                sms_enabled: Boolean(p.sms_enabled),
-                push_enabled: Boolean(p.push_enabled),
-                offers_enabled: p.offers_enabled !== false,
-                renewal_reminders_enabled: p.renewal_reminders_enabled !== false,
-              });
-            }
-          }
-      } catch (e) {
-        console.warn('Real notifications fetch error:', e);
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const [listRes, prefsRes] = await Promise.all([
+        fetch('/api/portal/notifications', { cache: 'no-store' }),
+        fetch('/api/portal/notification-preferences', { cache: 'no-store' }),
+      ]);
+      if (listRes.status === 401) {
+        setNotifications([]);
+        setLoading(false);
+        return;
+      }
+      if (!listRes.ok) {
         setNotifications([]);
         setLoadError('Notifications could not be loaded.');
-      } finally {
-        setLoading(false);
+        return;
       }
-    }
+      setLoadError('');
+      const listJson = listRes.ok ? await listRes.json().catch(() => ({})) : {};
+      const data = listJson?.data?.notifications || listJson?.notifications || [];
+      setUserId(listRes.ok ? 'session' : null);
+      if (Array.isArray(data) && data.length > 0) {
+        setNotifications(
+          data.map((item: Record<string, unknown>) => ({
+            id: String(item.id),
+            type: String(item.type || 'system'),
+            title: String(item.title || 'Notification'),
+            message: String(item.message || ''),
+            time: item.created_at
+              ? new Date(String(item.created_at)).toLocaleDateString()
+              : 'Just now',
+            read: Boolean(item.read),
+            severity: String(item.severity || 'info'),
+            href: item.href ? String(item.href) : null,
+          }))
+        );
+      } else {
+        setNotifications([]);
+      }
 
+      if (prefsRes.ok) {
+        const json = await prefsRes.json();
+        const p = json?.data || json;
+        if (p && typeof p === 'object') {
+          setPrefs({
+            email_enabled: p.email_enabled !== false,
+            sms_enabled: Boolean(p.sms_enabled),
+            push_enabled: Boolean(p.push_enabled),
+            offers_enabled: p.offers_enabled !== false,
+            renewal_reminders_enabled: p.renewal_reminders_enabled !== false,
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('Real notifications fetch error:', e);
+      setNotifications([]);
+      setLoadError('Notifications could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const { live } = useDeskSync({
+    path: '/portal/notifications',
+    onRemoteChange: () => void fetchNotifications(),
+  });
+
+  useEffect(() => {
     void fetchNotifications();
     const timer = window.setInterval(() => {
       if (!document.hidden) void fetchNotifications();
@@ -112,7 +118,7 @@ export default function NotificationsPage() {
       window.clearInterval(timer);
       window.removeEventListener('focus', onFocus);
     };
-  }, []);
+  }, [fetchNotifications]);
 
   const savePrefs = async (next: Prefs) => {
     setPrefs(next);
@@ -202,6 +208,7 @@ export default function NotificationsPage() {
           </h1>
           <p className="text-xs text-text-secondary-v4 mt-0.5">
             Billing, renewal reminders, offers, and support updates.
+            {live ? ' Live sync connected.' : ' Live sync reconnecting.'}
           </p>
         </div>
 
@@ -246,9 +253,9 @@ export default function NotificationsPage() {
             ) : filteredNotifs.length === 0 ? (
               <div className="p-12 rounded-2xl bg-ink-surface border border-hairline text-center">
                 <Bell className="h-12 w-12 text-text-muted-v4 mx-auto mb-4 opacity-50" />
-                <h3 className="text-sm font-bold text-text-primary-v4 mb-1">All caught up!</h3>
+                <h3 className="text-sm font-bold text-text-primary-v4 mb-1">No notifications</h3>
                 <p className="text-xs text-text-secondary-v4">
-                  There are no notifications matching this filter.
+                  Empty stays empty until a billing, renewal, support, or security event is stored for this account.
                 </p>
               </div>
             ) : (

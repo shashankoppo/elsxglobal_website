@@ -1,7 +1,10 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
+import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   Server, Loader2, Power, Terminal, Globe, RefreshCw, Plus,
   HardDrive, Cpu, Activity, CheckCircle2, AlertTriangle, X,
@@ -51,6 +54,8 @@ interface ServiceItem {
 }
 
 export default function ServicesManagementPage() {
+  const searchParams = useSearchParams();
+  const tab = searchParams.get('tab') || 'overview';
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'stopped' | 'setup'>('all');
@@ -123,8 +128,8 @@ export default function ServicesManagementPage() {
     }
   };
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     setLoadError('');
     try {
       const supabase = createClient();
@@ -220,9 +225,15 @@ export default function ServicesManagementPage() {
     }
   }, []);
 
+  useDeskSync({ path: '/portal/service', onRemoteChange: () => void loadData({ silent: true }) });
+
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  if (tab !== 'overview') {
+    return <UniqueDeskLeaf deskId="services" leaf={tab} />;
+  }
 
   const dispatchPowerOrSnapshot = async (svc: ServiceItem, verb: 'start' | 'stop' | 'reboot' | 'snapshot') => {
     setPendingActionInstance({ svc, verb });
@@ -412,7 +423,7 @@ export default function ServicesManagementPage() {
         <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           <button
             className="v4-btn-secondary px-3 py-2 flex items-center justify-center gap-2 text-xs sm:text-sm"
-            onClick={loadData}
+            onClick={() => void loadData()}
           >
             <RefreshCw className="w-4 h-4" /> Refresh
           </button>

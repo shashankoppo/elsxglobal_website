@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Copy, ExternalLink, Eye, EyeOff, Loader2, Monitor } from 'lucide-react';
 import { STATIC_IP_ABSENT, STATIC_IP_HINT } from '@/lib/console/accessFields';
 import { serviceProductDesk } from '@/lib/portal/serviceProductDesk';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 
 type ConsolePayload = {
   url: string | null;
@@ -41,6 +42,9 @@ export default function ServiceConsolePage() {
   const [deskHref, setDeskHref] = useState(`/portal/service/${serviceId}`);
   const [deskLabel, setDeskLabel] = useState('service');
   const [serverConsole, setServerConsole] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useDeskSync({ path: '/portal/service', onRemoteChange: () => setReloadKey((value) => value + 1) });
 
   useEffect(() => {
     let cancelled = false;
@@ -90,7 +94,7 @@ export default function ServiceConsolePage() {
     return () => {
       cancelled = true;
     };
-  }, [serviceId]);
+  }, [serviceId, reloadKey]);
 
   const runPower = async (action: 'start' | 'stop' | 'restart') => {
     setActionMessage('');

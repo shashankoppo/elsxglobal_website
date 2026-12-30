@@ -3,6 +3,7 @@
  * appear as tabs at the top of the page. Every desk keeps its own route.
  */
 import type { AdminNavItem, AdminNavSection } from '@/lib/admin/nav';
+import { catalogAdminHubs } from '@/lib/admin/catalogDesk';
 
 export type NavHubDef = { id: string; label: string; icon: string; items: string[] };
 export type NavGroupDef = { title: string; hubs: NavHubDef[] };
@@ -46,6 +47,10 @@ export const ADMIN_HUBS: NavGroupDef[] = [
       { id: 'network', label: 'Network & security', icon: 'dns', items: ['dns', 'dns-records', 'subdomains', 'tunnels', 'cdn', 'waf', 'onion', 'security'] },
       { id: 'data', label: 'Data', icon: 'storage', items: ['storage', 'databases', 'kv', 'queues'] },
     ],
+  },
+  {
+    title: 'Catalog desks',
+    hubs: catalogAdminHubs(),
   },
   {
     title: 'Licensed products',

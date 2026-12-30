@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { getServiceRoleClient } from '@/lib/supabase/service-role';
 import { ok, err } from '@/lib/core/api-response';
 import { apiKeyScopeAllows } from '@/lib/auth/cloudRequestUser';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 import * as dnsRoute from '@/lib/cloud/http/dns';
 import * as storageRoute from '@/lib/cloud/http/storage';
@@ -23,14 +24,14 @@ type RouteModule = {
 };
 
 const ROUTE_MAP: Record<string, RouteModule> = {
-  dns: dnsRoute,
-  storage: storageRoute,
-  workers: workersRoute,
-  tunnel: tunnelRoute,
-  containers: containersRoute,
-  pages: pagesRoute,
-  kv: kvRoute,
-  queues: queuesRoute,
+  dns: withDeskEvents('desk.dns', dnsRoute),
+  storage: withDeskEvents('desk.object-storage', storageRoute),
+  workers: withDeskEvents('desk.workers', workersRoute),
+  tunnel: withDeskEvents('desk.connectors', withDeskEvents('desk.tunnels', tunnelRoute)),
+  containers: withDeskEvents('desk.containers', containersRoute),
+  pages: withDeskEvents('desk.pages', pagesRoute),
+  kv: withDeskEvents('desk.kv', kvRoute),
+  queues: withDeskEvents('desk.queues', queuesRoute),
 };
 
 interface AuthenticatedKey {

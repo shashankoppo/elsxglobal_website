@@ -3,15 +3,17 @@ export const dynamic = 'force-dynamic'
 import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { ok, err } from '@/lib/core/api-response'
 import { getVapidPublicKey, webPushConfigured } from '@/lib/notifications/push'
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
-export async function GET() {
+
+async function deskGet() {
   return ok({
     configured: webPushConfigured(),
     publicKey: getVapidPublicKey(),
   })
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
 
@@ -47,7 +49,7 @@ export async function POST(request: Request) {
   return ok({ saved: true })
 }
 
-export async function DELETE(request: Request) {
+async function deskDelete(request: Request) {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
 
@@ -68,3 +70,8 @@ export async function DELETE(request: Request) {
 
   return ok({ removed: true })
 }
+
+const handlers = withDeskEvents('desk.alerts', { GET: deskGet, POST: deskPost, DELETE: deskDelete });
+export const GET = handlers.GET;
+export const POST = handlers.POST;
+export const DELETE = handlers.DELETE;

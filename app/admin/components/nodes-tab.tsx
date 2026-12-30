@@ -5,6 +5,27 @@ import { useState, useEffect } from 'react';
 import { adminFetch } from './admin-fetch';
 import { Loader2, Plus, Server, Edit3, Trash2, CheckCircle, AlertCircle, Save, X as XIcon, Lock } from 'lucide-react';
 
+const PROVIDER_LABELS: Record<string, string> = {
+  proxmox: 'Proxmox VE',
+  'local-compute': 'Local Docker compute',
+  docker: 'Docker (local compute)',
+  local: 'Local Docker compute',
+  baremetal: 'Bare-Metal / Manual',
+  hestiacp: 'HestiaCP',
+  cyberpanel: 'CyberPanel',
+  pterodactyl: 'Pterodactyl',
+};
+
+function providerLabel(raw: unknown): string {
+  const key = String(raw || '').trim().toLowerCase();
+  return PROVIDER_LABELS[key] || String(raw || '—');
+}
+
+function isLocalComputeType(raw: unknown): boolean {
+  const key = String(raw || '').trim().toLowerCase();
+  return key === 'local-compute' || key === 'docker' || key === 'local';
+}
+
 export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m: string) => void }) {
   const [nodes, setNodes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -131,7 +152,7 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
       <div className="flex items-center justify-between pb-4 border-b border-border/50">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground">Infrastructure Nodes &amp; Bare-Metal Servers</h1>
-          <p className="text-[13px] text-muted-foreground mt-1">Manage Proxmox clusters, self-hosted services, and manual bare-metal servers</p>
+          <p className="text-[13px] text-muted-foreground mt-1">Manage Proxmox, local Docker compute, panel hosts, and manual bare-metal servers</p>
         </div>
         {!editing && (
           <button
@@ -179,8 +200,23 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
               <input type="text" value={editing.name || ''} onChange={(e) => setEditing({ ...editing, name: e.target.value })} placeholder="e.g. Mumbai Proxmox Cluster 1" className="input-base text-[13px] py-1.5" />
             </Field>
             <Field label="Provider Type">
-              <select value={editing.provider_type || 'proxmox'} onChange={(e) => setEditing({ ...editing, provider_type: e.target.value })} className="input-base text-[13px] py-1.5">
+              <select
+                value={editing.provider_type || 'proxmox'}
+                onChange={(e) => {
+                  const provider_type = e.target.value;
+                  setEditing({
+                    ...editing,
+                    provider_type,
+                    hostname: editing.hostname || (isLocalComputeType(provider_type) ? 'local' : editing.hostname),
+                    status: isLocalComputeType(provider_type) && !editing.id ? 'active' : editing.status,
+                  });
+                }}
+                className="input-base text-[13px] py-1.5"
+              >
                 <option value="proxmox">Proxmox VE</option>
+                <option value="local-compute">Local Docker compute</option>
+                <option value="docker">Docker (local compute)</option>
+                <option value="local">Local compute</option>
                 <option value="baremetal">Bare-Metal / Manual</option>
                 <option value="hestiacp">HestiaCP</option>
                 <option value="cyberpanel">CyberPanel</option>
@@ -199,7 +235,7 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
               <input type="text" value={editing.region || ''} onChange={(e) => setEditing({ ...editing, region: e.target.value })} placeholder="Mumbai (ap-west-in)" className="input-base text-[13px] py-1.5" />
             </Field>
             <Field label="Hostname / API URL">
-              <input type="text" value={editing.hostname || ''} onChange={(e) => setEditing({ ...editing, hostname: e.target.value })} placeholder="https://192.168.1.100:8006" className="input-base text-[13px] py-1.5 font-mono" />
+              <input type="text" value={editing.hostname || ''} onChange={(e) => setEditing({ ...editing, hostname: e.target.value })} placeholder={isLocalComputeType(editing.provider_type) ? 'local' : 'https://192.168.1.100:8006'} className="input-base text-[13px] py-1.5 font-mono" />
             </Field>
             <Field label="Public IPv4">
               <input type="text" value={editing.ip_address || ''} onChange={(e) => setEditing({ ...editing, ip_address: e.target.value })} placeholder="203.0.113.10" className="input-base text-[13px] py-1.5 font-mono" />
@@ -275,7 +311,7 @@ export function NodesTab({ showToast }: { showToast: (t: 'success' | 'error', m:
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-2 text-muted-foreground capitalize whitespace-nowrap">{node.provider_type}</td>
+                      <td className="px-4 py-2 text-muted-foreground whitespace-nowrap">{providerLabel(node.provider_type)}</td>
                       <td className="px-4 py-2 text-muted-foreground font-mono text-[11px] whitespace-nowrap">{node.ip_address || node.hostname}</td>
                       <td className="px-4 py-2 text-muted-foreground font-mono text-[11px] whitespace-nowrap">{node.cpu_cores || '—'}c / {node.ram_gb || '—'}GB</td>
                       <td className="px-4 py-2 whitespace-nowrap">

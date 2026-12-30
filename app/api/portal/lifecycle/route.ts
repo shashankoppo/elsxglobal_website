@@ -3,6 +3,8 @@ import { createUserScopedClient } from '@/lib/supabase/server';
 import { resolveAdminRoleFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import { JOURNEYS, positionsFromFacts } from '@/lib/lifecycle/journeys';
 import { loadLifecycleFacts } from '@/lib/lifecycle/load';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +13,7 @@ export const dynamic = 'force-dynamic';
  * Each fact query is scoped to the signed-in user_id; RLS keeps rows on
  * that account. Selects load status and journey fields only.
  */
-export async function GET() {
+async function deskGet() {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
   if (error || !data.user) {
@@ -39,7 +41,7 @@ export async function GET() {
   });
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
   if (error || !data.user) {
@@ -71,3 +73,7 @@ export async function POST(request: Request) {
     message: 'Request saved. Your service stays until staff terminates it. Invoices remain on the account.',
   });
 }
+
+const handlers = withDeskEvents('desk.services', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

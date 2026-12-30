@@ -54,7 +54,21 @@ describe('registrar readiness and checkout gate', () => {
   it('does not call NameSilo live until purchasing is enabled and the key is saved', () => {
     expect(registrarReadiness({ domains_enabled: true, domains_provider: 'namesilo' }).live).toBe(false);
     expect(registrarReadiness({ domains_enabled: true, domains_provider: 'namesilo', domains_api_key: 'k' }).live).toBe(true);
-    expect(registrarReadiness({ domains_enabled: true, domains_provider: 'namecheap', namecheap_api_user: 'u', namecheap_api_key: 'k' }).live).toBe(false);
+    expect(registrarReadiness({ domains_enabled: true, domains_provider: 'namecheap', namecheap_api_user: 'u', namecheap_api_key: 'k' }).live).toBe(true);
+    expect(registrarReadiness({ domains_enabled: true, domains_provider: 'namecheap' }).live).toBe(false);
+    expect(registrarReadiness({ domains_enabled: true, domains_provider: 'resellerclub', domains_api_key: 'k', domains_reseller_id: '1' }).live).toBe(false);
+    expect(registrarReadiness({
+      domains_enabled: true,
+      domains_provider: 'resellerclub',
+      domains_api_key: 'k',
+      domains_reseller_id: '1',
+      domains_customer_id: '2',
+      domains_reg_contact_id: '3',
+      domains_admin_contact_id: '4',
+      domains_tech_contact_id: '5',
+      domains_billing_contact_id: '6',
+      domains_nameservers: 'ns1.example.net,ns2.example.net',
+    }).live).toBe(true);
   });
 
   it('requires the catalog TLD before payment', async () => {

@@ -413,7 +413,7 @@ export function DomainDesk({ showToast, view, onView }: { showToast: (t: 'succes
 
       {view === 'transfers' ? (
         <section className="space-y-3">
-          <p className="text-xs text-text-muted-v4">Submitting a transfer charges the NameSilo account. Authorization codes are never shown.</p>
+          <p className="text-xs text-text-muted-v4">Submitting a transfer charges the selected registrar account. Authorization codes are never shown.</p>
           <DeskToolbar desk={tDesk} query={tq} onQuery={setTq} placeholder="Search transfer or customer" status={transferStatus} onStatus={setTransferStatus}
             statuses={['pending', 'failed', 'awaiting_payment', 'completed', 'rejected', 'cancelled']}
             presets={[{ label: 'All' }, { label: 'Waiting for review', status: 'pending' }, { label: 'Failed', status: 'failed' }, { label: 'Awaiting payment', status: 'awaiting_payment' }]} />
@@ -436,7 +436,7 @@ export function DomainDesk({ showToast, view, onView }: { showToast: (t: 'succes
                         const b = await op('transfer-check', { operationId: t.id }, false);
                         if (b?.transfer) setTransferInfo((m) => ({ ...m, [t.id]: [b.transfer.status, b.transfer.date, b.transfer.message].filter(Boolean).join(' · ') }));
                       }}>Check progress</button> : null}
-                      {t.status === 'pending' || t.status === 'failed' ? <button type="button" disabled={busy} className="v4-btn-primary px-2.5 py-1 text-xs" onClick={() => { if (window.confirm(`Submit the transfer of ${t.domain} to NameSilo?`)) void run('execute-domain-transfer', { operationId: t.id }); }}>Submit</button> : null}
+                      {t.status === 'pending' || t.status === 'failed' ? <button type="button" disabled={busy} className="v4-btn-primary px-2.5 py-1 text-xs" onClick={() => { if (window.confirm(`Submit the transfer of ${t.domain} to the selected registrar?`)) void run('execute-domain-transfer', { operationId: t.id }); }}>Submit</button> : null}
                       {['pending', 'failed', 'awaiting_payment'].includes(t.status) ? <button type="button" disabled={busy} className={small} onClick={() => { const reason = window.prompt('Reason shown to the customer'); if (reason?.trim()) void op('reject-transfer', { operationId: t.id, reason }); }}>Reject</button> : null}
                     </div>
                   </div>
@@ -582,12 +582,12 @@ function DomainDetail({ d, busy, onBack, onChanged, run, op }: {
               <h2 className="text-lg font-semibold break-all">{d.domain} <span className={`ml-1 text-xs font-medium ${STATUS[d.lifecycle][1]}`}>{STATUS[d.lifecycle][0]}</span></h2>
               <p className="text-xs text-text-muted-v4"><Link href={`/admin/users/?q=${encodeURIComponent(d.email || d.userId)}`} className="hover:text-signal">{d.email}</Link> · {d.message || d.lifecycleLabel}</p>
             </div>
-            {canRegister ? <button type="button" disabled={busy} className={primaryCls} onClick={() => { if (window.confirm(`Register ${d.domain} at NameSilo now? This charges the registrar account.`)) void run('register-domain', { serviceId: d.id }); }}>Register at NameSilo</button> : null}
+            {canRegister ? <button type="button" disabled={busy} className={primaryCls} onClick={() => { if (window.confirm(`Register ${d.domain} at the selected registrar now? This charges the registrar account.`)) void run('register-domain', { serviceId: d.id }); }}>Register domain</button> : null}
             {d.registrarStatus === 'renew_failed' ? (
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-red-500/40 p-3 text-sm">
                 <span>Retry the failed renewal for</span>
                 <select aria-label="Years" value={years} onChange={(e) => setYears(Number(e.target.value))} className={`${fieldCls} !w-auto`}>{Array.from({ length: 10 }, (_, i) => i + 1).map((y) => <option key={y} value={y}>{y}y</option>)}</select>
-                <button type="button" disabled={busy} className={primaryCls} onClick={() => { if (window.confirm(`Renew ${d.domain} for ${years} year(s) at NameSilo?`)) void op('retry-renewal', { serviceId: d.id, years }); }}>Retry renewal</button>
+                <button type="button" disabled={busy} className={primaryCls} onClick={() => { if (window.confirm(`Renew ${d.domain} for ${years} year(s) at the selected registrar?`)) void op('retry-renewal', { serviceId: d.id, years }); }}>Retry renewal</button>
                 {d.costPaise ? <span className="text-xs text-text-muted-v4">Registrar cost about {formatPaise(d.costPaise * years)}</span> : null}
               </div>
             ) : null}

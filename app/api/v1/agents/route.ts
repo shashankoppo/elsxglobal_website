@@ -8,12 +8,14 @@ import { SPECIALISTS, runAgentTurn, getCapacitySnapshot, getAutonomyPolicy } fro
 import { getAgentControlPlane } from '@/lib/ai/agents/control-plane';
 import { authenticateAgentApiKey, logAgentApiUsage } from '@/lib/ai/agents/api-auth';
 import type { AssistantPersona } from '@/lib/ai/assistant/types';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 /**
  * GET /api/v1/agents — modular agent catalog (API-key).
  * POST /api/v1/agents — run multi-agent mesh { message, persona?, model?, sessionId? }.
  */
-export async function GET(req: NextRequest) {
+async function deskGet(req: NextRequest) {
   const auth = await authenticateAgentApiKey(req);
   if (!auth) return err('UNAUTHORIZED', 'Invalid API key', { status: 401 });
   await logAgentApiUsage(auth.apiKeyId, '/api/v1/agents', 'GET', 200, req);
@@ -46,7 +48,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   const auth = await authenticateAgentApiKey(req);
   if (!auth) return err('UNAUTHORIZED', 'Invalid API key', { status: 401 });
 
@@ -118,3 +120,7 @@ export async function POST(req: NextRequest) {
     return err('AGENT_ERROR', 'Agent mesh failed', { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('desk.agents', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

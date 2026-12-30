@@ -40,6 +40,21 @@ export async function proxyCdnOrigin(input: {
   }
   const target = new URL(input.path.replace(/^\//, ''), origin.toString().endsWith('/') ? origin : `${origin.toString()}/`);
   const cacheKey = `${input.policyId}:${input.request.method}:${target.toString()}`;
+  const { fetchThroughVarnish } = await import('@/lib/cdn/varnish');
+  const ossHit = await fetchThroughVarnish({ origin, path: input.path, request: input.request });
+  if (ossHit) {
+    const body = Buffer.from(await ossHit.arrayBuffer());
+    const headers: Array<[string, string]> = [];
+    ossHit.headers.forEach((value, key) => {
+      if (!['connection', 'transfer-encoding', 'content-encoding', 'content-length'].includes(key.toLowerCase())) {
+        headers.push([key, value]);
+      }
+    });
+    return new Response(new Uint8Array(body), {
+      status: ossHit.status,
+      headers: { ...Object.fromEntries(headers), 'X-Vault-Cache': ossHit.headers.get('x-vault-cache') || 'OSS' },
+    });
+  }
   const hit = cache.get(cacheKey);
   if (hit && hit.expires > Date.now() && input.request.method === 'GET') {
     return new Response(new Uint8Array(hit.body), {

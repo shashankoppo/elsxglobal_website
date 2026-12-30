@@ -178,7 +178,14 @@ export async function handleDomainConsoleAdmin(action: string, payload: Record<s
       return res.ok ? ok(res) : err(res.message, 409);
     }
     if (op === 'balance') {
-      const client = nameSiloFromSettings(await loadRegistrarSettings());
+      const settings = await loadRegistrarSettings();
+      const ready = registrarReadiness(settings);
+      if (ready.provider !== 'namesilo') {
+        const { probeRegistrar } = await import('@/lib/domains/registrarDesk');
+        const probed = await probeRegistrar(settings, ready.provider);
+        return probed.ok ? ok({ balance: probed.message, environment: ready.sandbox ? 'sandbox' : 'live' }) : err(probed.message, 409);
+      }
+      const client = nameSiloFromSettings(settings);
       const res = await client.getAccountBalance();
       return res.ok && res.data ? ok({ balance: res.data.balance, environment: res.data.environment }) : err(res.detail, 409);
     }

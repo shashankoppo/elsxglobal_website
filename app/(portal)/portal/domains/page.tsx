@@ -21,6 +21,7 @@ import {
 import type { DomainLifecycle } from '@/lib/domains/lifecycle';
 import { DEFAULT_DOMAIN_PREFERENCES, type DomainPreferences, type PortfolioReport } from '@/lib/domains/portfolio';
 import { formatPaise } from '@/lib/i18n/format';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 
 type DomainRow = {
   id: string;
@@ -142,7 +143,8 @@ export default function PortalDomainsPage() {
   const [error, setError] = useState('');
   const selected = rows.find((row) => row.id === selectedId) || null;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     try {
       const res = await fetch('/api/portal/domains/', { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
@@ -167,6 +169,8 @@ export default function PortalDomainsPage() {
       setLoading(false);
     }
   }, []);
+
+  useDeskSync({ path: '/portal/domains', onRemoteChange: () => void load({ silent: true }) });
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -240,6 +244,10 @@ export default function PortalDomainsPage() {
         { label: 'Pending', value: rows.filter((row) => matchesFilter(row, 'pending')).length },
       ]}
     >
+      <p className="text-xs text-text-muted-v4">
+        VaultHost registers and renews names through the NameSilo reseller API. This desk is not an ICANN registrar console. Empty stays empty until a domain is on the account.
+      </p>
+
       {error ? (
         <div role="alert" className="flex items-center justify-between rounded-xl border border-hairline p-3 text-sm text-bad">
           {error}

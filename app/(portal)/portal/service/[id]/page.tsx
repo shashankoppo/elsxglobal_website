@@ -11,6 +11,7 @@ import { ConsoleBtn, ConsoleEmpty, ConsoleTabs } from '@/components/console/Cons
 import { DomainControls } from '@/components/domains/domain-controls';
 import { customerServiceKind, customerServiceSituation } from '@/lib/portal/customerServiceSituation';
 import { serviceProductDesk } from '@/lib/portal/serviceProductDesk';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   Copy, Check, ExternalLink, Eye, EyeOff, Loader2, RefreshCw, Server,
 } from 'lucide-react';
@@ -210,6 +211,14 @@ export default function ServiceDetailPage() {
       setMetricsError('Telemetry could not be loaded.');
     }
   }, [serviceId]);
+
+  useDeskSync({
+    path: '/portal/service',
+    onRemoteChange: () => {
+      void loadDetail({ silent: true });
+      void loadMetrics();
+    },
+  });
 
   useEffect(() => {
     if (serviceId) void loadDetail();

@@ -8,9 +8,11 @@ import { isUuid } from '@/lib/portal/serviceDetail';
 import { customerOwnsService } from '@/lib/portal/customerServices';
 import { resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
 import {
+
   METRICS_SERVICE_SELECT,
   metricsPayloadLeaksSecret,
 } from '@/lib/provisioning/metricsSelect';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 /**
  * Portal metrics — live hypervisor sample when the adapter reports one;
@@ -116,10 +118,14 @@ async function handle(request: Request) {
   return ok(payload);
 }
 
-export async function GET(request: Request) {
+async function deskGet(request: Request) {
   return handle(request);
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   return handle(request);
 }
+
+const handlers = withDeskEvents('desk.usage', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

@@ -4,9 +4,11 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { ok, err } from '@/lib/core/api-response'
 import {
+
   getNotificationPreferences,
   upsertNotificationPreferences,
 } from '@/lib/notifications'
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 function userClient() {
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -19,7 +21,7 @@ function userClient() {
   })
 }
 
-export async function GET() {
+async function deskGet() {
   const supabase = userClient()
   if (!supabase) return err('CONFIG', 'Server configuration error', { status: 500 })
 
@@ -32,7 +34,7 @@ export async function GET() {
   return ok(prefs)
 }
 
-export async function PUT(request: Request) {
+async function deskPut(request: Request) {
   const supabase = userClient()
   if (!supabase) return err('CONFIG', 'Server configuration error', { status: 500 })
 
@@ -67,3 +69,7 @@ export async function PUT(request: Request) {
     return err('SAVE_FAILED', 'Could not save preferences', { status: 500 })
   }
 }
+
+const handlers = withDeskEvents('desk.alerts', { GET: deskGet, PUT: deskPut });
+export const GET = handlers.GET;
+export const PUT = handlers.PUT;

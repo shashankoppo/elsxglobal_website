@@ -4,6 +4,8 @@ import { NextResponse } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
 import { setSubscriptionAutoRenew } from '@/lib/billing/subscriptionLifecycle';
 import { listBillingOwnerIds } from '@/lib/portal/serviceAccess';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 /**
  * Signed-in subscription reads and renewal toggles use getUser() and the
@@ -32,7 +34,7 @@ function publicSubscription(row: SubscriptionRow) {
   };
 }
 
-export async function GET(request: Request) {
+async function deskGet(request: Request) {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
   if (error || !data.user) {
@@ -69,7 +71,7 @@ export async function GET(request: Request) {
   });
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
   if (error || !data.user) {
@@ -109,3 +111,7 @@ export async function POST(request: Request) {
   }
   return NextResponse.json({ ok: true, autoRenew: body.autoRenew !== false });
 }
+
+const handlers = withDeskEvents('billing.order', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

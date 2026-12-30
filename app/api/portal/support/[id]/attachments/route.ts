@@ -2,6 +2,8 @@ import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { ok, err } from '@/lib/core/api-response'
 import { isTicketId } from '@/lib/support/tickets'
 import { callerMayOperateSupportOwner, listAccessibleOwnerIds } from '@/lib/portal/serviceAccess'
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +29,7 @@ async function loadOwnTicket(
   return data
 }
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+async function deskPost(request: Request, { params }: { params: { id: string } }) {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
   const id = String(params.id || '')
@@ -86,7 +88,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   return ok({ attachment: data })
 }
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+async function deskGet(request: Request, { params }: { params: { id: string } }) {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
   const id = String(params.id || '')
@@ -118,3 +120,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
     },
   })
 }
+
+const handlers = withDeskEvents('portal.support', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

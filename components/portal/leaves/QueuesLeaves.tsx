@@ -1,0 +1,219 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { ConsoleBtn, ConsoleToolbar } from '@/components/console/ConsoleKit';
+import { Field, LeafShell, LeafTable, Unsupported, inputClass, areaClass } from '@/components/portal/leaves/LeafShell';
+import { asList, dataOf, getJson, matchesQuery, sendJson, text } from '@/components/portal/leaves/leafHttp';
+import { useProductLeaf } from '@/hooks/use-product-leaf';
+import type { DeskContract } from '@/lib/portal/desk-contract';
+
+const HONESTY = 'Publish, consume, ack, and purge run on this deployment message store.';
+
+export function QueuesLeaves({ contract, leaf }: { contract: DeskContract; leaf: string }) {
+  const state = useProductLeaf('/portal/cloud/queues', '/api/cloud/queues');
+  const queues = asList(dataOf(state.payload).queues);
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState('');
+  const [name, setName] = useState('');
+  const [dlx, setDlx] = useState('');
+  const [maxLength, setMaxLength] = useState('');
+  const [message, setMessage] = useState('');
+  const [messages, setMessages] = useState<Record<string, unknown>[]>([]);
+  const [consumed, setConsumed] = useState<Record<string, unknown> | null>(null);
+
+  const filtered = useMemo(
+    () => queues.filter((row) => matchesQuery(`${text(row.name)} ${text(row.deadLetterQueue)}`, search)),
+    [queues, search],
+  );
+  const selected = filtered.find((row) => text(row.id) === selectedId) || filtered[0] || null;
+
+  useEffect(() => {
+    if (selected) void loadQueue(text(selected.id));
+    // Load stored messages for the selected queue.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected ? text(selected.id) : '', state.loading]);
+
+  async function loadQueue(id: string) {
+    const result = await getJson(`/api/cloud/queues?id=${encodeURIComponent(id)}`);
+    if (!result.ok) {
+      state.setError(result.error);
+      setMessages([]);
+      return;
+    }
+    setMessages(asList(dataOf(result.json).messages));
+  }
+
+  async function createQueue() {
+    state.setBusy(true);
+    const result = await sendJson('/api/cloud/queues', 'POST', {
+      action: 'create_queue',
+      name: name.trim(),
+      deadLetterQueue: dlx.trim() || undefined,
+      maxLength: maxLength.trim() ? Number(maxLength) : undefined,
+    });
+    state.setBusy(false);
+    if (!result.ok) state.setError(result.error);
+    await state.load();
+  }
+
+  async function run(action: string, extra: Record<string, unknown> = {}) {
+    if (!selected) return;
+    state.setBusy(true);
+    const result = await sendJson('/api/cloud/queues', 'POST', {
+      action,
+      id: text(selected.id),
+      name: text(selected.name),
+      ...extra,
+    });
+    state.setBusy(false);
+    if (!result.ok) {
+      state.setError(result.error);
+      return result;
+    }
+    if (action === 'consume') {
+      const payload = dataOf(result.json);
+      setConsumed(payload.message && typeof payload.message === 'object' ? (payload.message as Record<string, unknown>) : null);
+    }
+    await loadQueue(text(selected.id));
+    return result;
+  }
+
+  return (
+    <LeafShell
+      contract={contract}
+      leaf={leaf}
+      live={state.live}
+      loading={state.loading}
+      error={state.error}
+      notice={state.notice}
+      honesty={HONESTY}
+      metrics={[{ label: 'Queues', value: queues.length }]}
+      onRefresh={() => void state.load()}
+    >
+      <ConsoleToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Filter queues">
+        <select
+          className={inputClass}
+          value={selected ? text(selected.id) : ''}
+          onChange={(event) => {
+            setSelectedId(event.target.value);
+            void loadQueue(event.target.value);
+          }}
+        >
+          {filtered.map((row) => (
+            <option key={text(row.id)} value={text(row.id)}>
+              {text(row.name)}
+            </option>
+          ))}
+        </select>
+      </ConsoleToolbar>
+
+      {leaf === 'messages' || leaf === 'overview' ? (
+        <div className="space-y-3">
+          <Field label="Message body">
+            <textarea className={areaClass} value={message} onChange={(event) => setMessage(event.target.value)} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <ConsoleBtn variant="primary" disabled={!selected || !message.trim() || state.busy} onClick={() => void run('publish', { message })}>
+              Publish
+            </ConsoleBtn>
+            <ConsoleBtn disabled={!selected || state.busy} onClick={() => void run('consume')}>
+              Consume
+            </ConsoleBtn>
+            <ConsoleBtn
+              disabled={!consumed || state.busy}
+              onClick={() => void run('ack', { receipt: text(consumed?.receipt), messageId: text(consumed?.id) })}
+            >
+              Ack last consume
+            </ConsoleBtn>
+            <ConsoleBtn disabled={!selected || state.busy} onClick={() => void run('purge')}>
+              Purge
+            </ConsoleBtn>
+          </div>
+          {consumed ? (
+            <p className="text-sm">
+              In flight: {text(consumed.body)} · receipt {text(consumed.receipt)}
+            </p>
+          ) : null}
+          <LeafTable
+            columns={['Id', 'Status', 'Body', 'Created']}
+            rows={messages
+              .filter((row) => matchesQuery(`${text(row.body)} ${text(row.status)}`, search))
+              .map((row) => ({
+                id: text(row.id),
+                cells: [text(row.id), text(row.status), text(row.body), text(row.createdAt, text(row.created_at))],
+              }))}
+            emptyTitle="No stored messages"
+            emptyHint="Publish a message to store it on this queue."
+          />
+        </div>
+      ) : null}
+
+      {leaf === 'consumers' ? (
+        <Unsupported
+          title="Consumer bindings are not stored"
+          hint="This desk can consume and ack from the portal. Worker or HTTP consumer attachments are not on the queues API."
+        />
+      ) : null}
+
+      {leaf === 'dead-letter' ? (
+        <LeafTable
+          columns={['Queue', 'Dead letter', 'Max length']}
+          rows={filtered.map((row) => ({
+            id: text(row.id),
+            cells: [text(row.name), text(row.deadLetterQueue, '—'), text(row.maxLength, '—')],
+          }))}
+          emptyTitle="No queues"
+          emptyHint="Create a queue with an optional dead-letter name."
+        />
+      ) : null}
+
+      {leaf === 'metrics' ? (
+        <Unsupported
+          title="Throughput and lag are not published"
+          hint="The queues API returns messagesAvailable, in-flight, lag, and throughput as unpublished. Message rows on the Messages leaf are the live store."
+        />
+      ) : null}
+
+      {leaf === 'settings' ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <LeafTable
+            columns={['Queue', 'Durable', 'Status']}
+            rows={filtered.map((row) => ({
+              id: text(row.id),
+              cells: [text(row.name), row.durable === false ? 'no' : 'yes', text(row.inventoryStatusLabel, text(row.inventoryStatus))],
+            }))}
+            emptyTitle="No queues"
+            emptyHint="Create a queue to store it on this account."
+          />
+          <div className="space-y-2 rounded border border-hairline p-3">
+            <Field label="Name">
+              <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
+            </Field>
+            <Field label="Dead-letter queue">
+              <input className={inputClass} value={dlx} onChange={(event) => setDlx(event.target.value)} />
+            </Field>
+            <Field label="Max length">
+              <input className={inputClass} value={maxLength} onChange={(event) => setMaxLength(event.target.value)} />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <ConsoleBtn variant="primary" disabled={state.busy || !name.trim()} onClick={() => void createQueue()}>
+                Create queue
+              </ConsoleBtn>
+              {selected ? (
+                <ConsoleBtn
+                  variant="danger"
+                  disabled={state.busy}
+                  onClick={() =>
+                    void sendJson(`/api/cloud/queues?id=${encodeURIComponent(text(selected.id))}`, 'DELETE').then(() => state.load())
+                  }
+                >
+                  Delete selected
+                </ConsoleBtn>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </LeafShell>
+  );
+}

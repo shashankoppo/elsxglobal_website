@@ -9,11 +9,11 @@ import { buildDomainAnalytics, type AnalyticsDomain, type ZoneRecord } from '@/l
 import { tldForDomain } from '@/lib/domains/catalog';
 import { normalizeRegistrarDnsInput } from '@/lib/domains/domainControl';
 import { domainLifecycle, domainLifecycleLabel, type DomainLifecycle } from '@/lib/domains/lifecycle';
-import { nameSiloFromSettings, type NameSiloDnsInput } from '@/lib/domains/namesilo';
+import { type NameSiloDnsInput } from '@/lib/domains/namesilo';
 import { analyzePortfolio, isHostname } from '@/lib/domains/portfolio';
 import { listAutoRenew, listLabels, loadPreferences, loadPriceBook, serverQuote } from '@/lib/domains/pricingStore';
 import { fetchRegistryRdap } from '@/lib/domains/rdapLookup';
-import { loadRegistrarSettings, registrarReadiness, registrarSummary, type RegistrarRecord } from '@/lib/domains/registrarDesk';
+import { checkRegistrarAvailability, loadRegistrarSettings, registrarReadiness, registrarSummary, type RegistrarRecord } from '@/lib/domains/registrarDesk';
 import { hashCustomerApiKey, mintCustomerApiKeyMaterial } from '@/lib/portal/customerApiKeys';
 
 export type Row = Record<string, any>; /* pg rows are untyped JSON-backed records */
@@ -293,7 +293,7 @@ export async function checkDomainStatuses(domains: string[]): Promise<Map<string
   if (!domains.length) return out;
   const settings = await loadRegistrarSettings();
   if (registrarReadiness(settings).live) {
-    const checked = await nameSiloFromSettings(settings).checkAvailability(domains);
+    const checked = await checkRegistrarAvailability(settings, domains);
     if (checked.ok && checked.data) {
       for (const row of checked.data) out.set(row.domain, row.invalid ? 'invalid' : row.premium ? 'premium' : row.available ? 'available' : 'taken');
       return out;

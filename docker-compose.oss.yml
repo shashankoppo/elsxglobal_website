@@ -17,11 +17,44 @@ services:
       NEXTCLOUD_BASE_URL: ${NEXTCLOUD_BASE_URL:-}
       NEXTCLOUD_USERNAME: ${NEXTCLOUD_USERNAME:-}
       NEXTCLOUD_APP_PASSWORD: ${NEXTCLOUD_APP_PASSWORD:-}
-      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio:9000}
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-}
       ONLYOFFICE_URL: ${ONLYOFFICE_URL:-}
       MATRIX_HOMESERVER: ${MATRIX_HOMESERVER:-}
+      REDIS_URL: ${REDIS_URL:-redis://valkey:6379}
+      NGINX_CACHE_URL: ${NGINX_CACHE_URL:-http://cdn-cache:8080}
+      CORAZA_URL: ${CORAZA_URL:-}
+      UMAMI_URL: ${UMAMI_URL:-}
+      UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
+      UPTIME_KUMA_URL: ${UPTIME_KUMA_URL:-}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
+      POSTAL_URL: ${POSTAL_URL:-}
+      POSTAL_API_KEY: ${POSTAL_API_KEY:-}
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp}
+
+  valkey:
+    profiles: ["oss"]
+    image: valkey/valkey:8-alpine
+    container_name: elsx-valkey
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  cdn-cache:
+    profiles: ["oss"]
+    image: nginx:1.28-alpine
+    container_name: elsx-cdn-cache
+    volumes:
+      - ./deploy/cdn-cache.nginx.conf:/etc/nginx/nginx.conf:ro
+      - cdn_cache:/var/cache/nginx/vaultcdn
+    networks:
+      - default
 
   # Example MinIO peer (optional). Disable if you already run object storage.
   minio:
@@ -44,3 +77,4 @@ services:
 
 volumes:
   minio_data:
+  cdn_cache:

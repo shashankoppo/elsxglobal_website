@@ -4,10 +4,12 @@ import { NextResponse } from 'next/server';
 import { createUserScopedClient } from '@/lib/supabase/server';
 import { loadPartnerDeskAccess } from '@/lib/partners/desk-access';
 import {
+
   partnerMaySetOpsStatus,
   partnerOpsDeskOpen,
   validatePartnerOpsCreate,
 } from '@/lib/partners/ops';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 /**
  * Signed-in partner operations desk. Auth is getUser() only.
@@ -18,7 +20,7 @@ function missingTable(message: string | undefined): boolean {
   return /partner_ops_items|schema cache|does not exist/i.test(message || '');
 }
 
-export async function GET() {
+async function deskGet() {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) {
@@ -56,7 +58,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) {
@@ -127,7 +129,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function PATCH(request: Request) {
+async function deskPatch(request: Request) {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) {
@@ -190,7 +192,7 @@ export async function PATCH(request: Request) {
   return NextResponse.json({ data: { item: data }, error: null });
 }
 
-export async function DELETE(request: Request) {
+async function deskDelete(request: Request) {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) {
@@ -218,3 +220,9 @@ export async function DELETE(request: Request) {
   }
   return NextResponse.json({ data: { deleted: true, id }, error: null });
 }
+
+const handlers = withDeskEvents('portal.catalog', { GET: deskGet, POST: deskPost, PATCH: deskPatch, DELETE: deskDelete });
+export const GET = handlers.GET;
+export const POST = handlers.POST;
+export const PATCH = handlers.PATCH;
+export const DELETE = handlers.DELETE;

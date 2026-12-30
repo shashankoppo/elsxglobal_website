@@ -2,8 +2,10 @@ export const dynamic = 'force-dynamic';
 
 import { createUserScopedClient } from '@/lib/supabase/server';
 import { ok, err } from '@/lib/core/api-response';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
-export async function GET() {
+
+async function deskGet() {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
   if (error || !data.user) {
@@ -34,7 +36,7 @@ export async function GET() {
   });
 }
 
-export async function PATCH(request: Request) {
+async function deskPatch(request: Request) {
   const session = createUserScopedClient();
   const { data, error } = await session.auth.getUser();
   if (error || !data.user) {
@@ -62,3 +64,7 @@ export async function PATCH(request: Request) {
   }
   return ok({ updated: true });
 }
+
+const handlers = withDeskEvents('desk.alerts', { GET: deskGet, PATCH: deskPatch });
+export const GET = handlers.GET;
+export const PATCH = handlers.PATCH;

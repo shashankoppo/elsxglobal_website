@@ -28,6 +28,8 @@ import { CUSTOMER_SERVICE_LIST_SELECT, CUSTOMER_SERVICE_LIST_SELECT_FALLBACK } f
 import { isDomainService, registrarSummary } from '@/lib/domains/registrarDesk';
 import { domainLifecycle, domainLifecycleLabel } from '@/lib/domains/lifecycle';
 import { listAccessibleOwnerIds } from '@/lib/portal/serviceAccess';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +47,7 @@ function mergeById(rows: ServiceRow[]): ServiceRow[] {
   return Array.from(map.values());
 }
 
-export async function GET() {
+async function deskGet() {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   let transfers: Awaited<ReturnType<typeof listCustomerTransferRequests>> = [];
@@ -300,7 +302,7 @@ async function runAccountAction(userId: string, action: string, body: Record<str
   }
 }
 
-export async function POST(req: Request) {
+async function deskPost(req: Request) {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
 
@@ -432,3 +434,7 @@ export async function POST(req: Request) {
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: 409 });
   return NextResponse.json({ ok: true, message: result.message, registrar: result.registrar || null });
 }
+
+const handlers = withDeskEvents('desk.domain-list', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

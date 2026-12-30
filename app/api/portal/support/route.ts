@@ -3,10 +3,12 @@ import { emitMailEvent } from '@/lib/mail'
 import { ok, err } from '@/lib/core/api-response'
 import { CUSTOMER_TICKET_SELECT, insertSupportTicket, toCustomerTicket, type SupportTicketRow } from '@/lib/support/tickets'
 import { callerMayOperateSupportOwner, listAccessibleOwnerIds, listCompanySeatGrants } from '@/lib/portal/serviceAccess'
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic'
 
-export async function GET() {
+async function deskGet() {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
 
@@ -44,7 +46,7 @@ export async function GET() {
   return ok({ tickets, operableOwners, defaultOwnerId })
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
 
@@ -147,3 +149,7 @@ export async function POST(request: Request) {
     return err('TICKET_CREATE_FAILED', 'Failed to create ticket', { status: 500 })
   }
 }
+
+const handlers = withDeskEvents('portal.support', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

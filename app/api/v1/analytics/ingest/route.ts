@@ -3,10 +3,12 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { ok, err } from '@/lib/core/api-response';
 import { DomainError, problemFromDomainError } from '@/lib/modules/errors';
 import { ingestEvents, resolveSiteByWriteKey } from '@/lib/modules/analytics';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   try {
     const writeKey =
       req.headers.get('x-vaultanalytics-key')?.trim() ||
@@ -35,3 +37,6 @@ export async function POST(req: NextRequest) {
     return err('INTERNAL', 'Ingest failed', { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('desk.analytics', { POST: deskPost });
+export const POST = handlers.POST;

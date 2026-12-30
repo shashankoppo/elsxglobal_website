@@ -1,13 +1,15 @@
 import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { emitMailEvent, type MailEventId } from '@/lib/mail'
 import { ok, err } from '@/lib/core/api-response'
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic'
 
 /** Customer-triggered mail events only (never staff-only templates). */
 const ALLOWED: MailEventId[] = ['order_placed']
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
   if (!auth.user.email) {
@@ -34,3 +36,6 @@ export async function POST(request: Request) {
     return err('MAIL_EVENT_FAILED', 'Mail event failed', { status: 500 })
   }
 }
+
+const handlers = withDeskEvents('desk.email-service', { POST: deskPost });
+export const POST = handlers.POST;

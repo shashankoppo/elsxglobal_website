@@ -9,6 +9,7 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   sanitizeCacheTtl,
   sanitizeOriginUrl,
@@ -108,11 +109,11 @@ export default function PortalCdnPage() {
 
   const selected = policies.find((row) => row.id === selectedId) || null;
 
-  const loadDesk = useCallback(async (keepId?: string | null) => {
-    setLoading(true);
+  const loadDesk = useCallback(async (keepId?: string | null, silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/cloud/cdn');
+      const res = await fetch('/api/cloud/cdn', { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setPolicies([]);
@@ -144,7 +145,7 @@ export default function PortalCdnPage() {
   const loadDetail = useCallback(async (id: string) => {
     setDetailLoading(true);
     try {
-      const res = await fetch(`/api/cloud/cdn?id=${encodeURIComponent(id)}`);
+      const res = await fetch(`/api/cloud/cdn?id=${encodeURIComponent(id)}`, { cache: 'no-store' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(apiError(json, 'CDN policy detail could not be loaded.'));
@@ -160,6 +161,13 @@ export default function PortalCdnPage() {
       setDetailLoading(false);
     }
   }, []);
+
+  const { live } = useDeskSync({
+    path: '/portal/cloud/cdn',
+    onRemoteChange: () => {
+      void loadDesk(undefined, true);
+    },
+  });
 
   useEffect(() => {
     void loadDesk();
@@ -245,7 +253,7 @@ export default function PortalCdnPage() {
     if (!result) return;
     setShowCreate(false);
     setFormError('');
-    setNotice(`Policy ${payload.name} was stored. No live CDN adapter is attached.`);
+    setNotice(`Policy ${payload.name} was stored. Open /c/${payload.name}/ to cache that origin on this deployment.`);
     await loadDesk((result as { policy?: PolicyItem }).policy?.id);
   };
 
@@ -281,7 +289,7 @@ export default function PortalCdnPage() {
     if (!result) return;
     setShowEdit(false);
     setFormError('');
-    setNotice(`Policy ${payload.name} was updated. No live CDN adapter is attached.`);
+    setNotice(`Policy ${payload.name} was updated. /c/${payload.name}/ answers on this deployment.`);
     await loadDesk(payload.id);
   };
 
@@ -292,7 +300,7 @@ export default function PortalCdnPage() {
       return;
     }
     if (!result) return;
-    setNotice('CDN policy deleted. No live CDN adapter was attached.');
+    setNotice('CDN policy deleted. Empty stays empty until another policy is stored.');
     await loadDesk(null);
   };
 
@@ -374,7 +382,7 @@ export default function PortalCdnPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="VaultCDN"
-        description="Store origin and TTL, then open /c/<policy>/ to cache that origin on this deployment. Hit rates and PoP maps stay unpublished."
+        description="Store origin and TTL. Cache answers at /c/<policy>/ on this deployment. Hit rates and PoP maps stay unpublished."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'VaultCDN' },
@@ -399,6 +407,7 @@ export default function PortalCdnPage() {
           { label: 'Cache hit rate', value: 'Unavailable' },
           { label: 'PoPs', value: 'Unavailable' },
           { label: 'Bandwidth', value: 'Unmetered' },
+          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
         ]}
       />
 
@@ -427,7 +436,7 @@ export default function PortalCdnPage() {
           ) : filtered.length === 0 ? (
             <ConsoleEmpty
               title={policies.length === 0 ? 'No CDN policies on this account' : 'No policies match this filter'}
-              hint="Record a policy after a CDN plan is on the account. Empty is not a live cache with a zero hit rate."
+              hint="Record a policy after a CDN plan is on the account. Empty stays empty. Cache answers at /c/<policy>/ after a policy is stored."
               action={
                 policies.length === 0 ? (
                   <ConsoleBtn variant="primary" onClick={openCreate}>
@@ -562,7 +571,7 @@ export default function PortalCdnPage() {
           >
             <h3 className="text-sm font-semibold text-text-primary-v4">{showEdit ? 'Update policy' : 'Record a policy'}</h3>
             <p className="text-[11px] text-text-muted-v4">
-              This stores cache intent on the account. It does not attach a live CDN or publish hit rates.
+              This stores origin and TTL on the account. Cache answers at {'/c/<policy>/'} on this deployment. Hit rates and PoP maps stay unpublished.
             </p>
             {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
             <label className="block text-xs text-text-secondary-v4">

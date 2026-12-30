@@ -3,6 +3,8 @@ import { emitMailEvent } from '@/lib/mail'
 import { createUserScopedClient } from '@/lib/supabase/server'
 import { ok, err } from '@/lib/core/api-response'
 import { clientIpFromHeaders, consumeRateLimit } from '@/lib/http/rateLimit'
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic'
 
@@ -12,7 +14,7 @@ export const dynamic = 'force-dynamic'
  * (INSERT for anon + authenticated, no public SELECT). Mail stays on
  * the existing helper. This route does not go through Action Gateway.
  */
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   try {
     const body = await request.json()
     const name = String(body.name || '').trim()
@@ -76,3 +78,6 @@ export async function POST(request: Request) {
     return err('CONTACT_FAILED', 'Failed to submit your message. Email us directly.', { status: 500 })
   }
 }
+
+const handlers = withDeskEvents('portal.support', { POST: deskPost });
+export const POST = handlers.POST;

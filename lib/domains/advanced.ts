@@ -92,7 +92,11 @@ export async function runAdvancedDomain(input: {
   if (!service || !isDomainService(service) || str(service.user_id) !== input.userId) return fail('Service not found.');
   const domain = normalizeDomainName(service.domain || service.hostname);
   const settings = await loadRegistrarSettings();
-  if (!registrarReadiness(settings).live) return fail('Domain management is unavailable right now. Contact support.');
+  const ready = registrarReadiness(settings);
+  if (!ready.live) return fail('Domain management is unavailable right now. Contact support.');
+  if (ready.provider !== 'namesilo') {
+    return fail(`${ready.provider} DNS, forwarding, and transfer actions are completed at the registrar. VaultHost is a reseller, not an ICANN registrar.`);
+  }
   const summary = registrarSummary(service);
   const isTransfer = action.startsWith('transfer-');
   if (isTransfer ? summary?.status !== 'transfer_pending' : summary?.status !== 'registered') {

@@ -9,6 +9,7 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 import { sanitizeDeadLetterName, sanitizeMaxLength, sanitizeQueueName } from '@/lib/queues/inventory';
 
 type CatalogPlan = {
@@ -155,6 +156,13 @@ export default function QueuesManagementPage() {
     }
   }, []);
 
+  useDeskSync({
+    path: '/portal/cloud/queues',
+    onRemoteChange: () => {
+      void loadDesk(selectedId);
+    },
+  });
+
   useEffect(() => {
     void loadDesk();
   }, [loadDesk]);
@@ -235,7 +243,7 @@ export default function QueuesManagementPage() {
     setNewMaxLength('');
     setNewDlxName('');
     setFormError('');
-    setNotice(`Queue ${payload.name} was recorded. No broker is attached, so messages are not delivered.`);
+    setNotice(`Queue ${payload.name} was recorded. Publish, consume, ack, and purge run on this deployment.`);
     await loadDesk((result as { queue?: QueueItem }).queue?.id);
   };
 
@@ -246,7 +254,7 @@ export default function QueuesManagementPage() {
       return;
     }
     if (!result) return;
-    setNotice('Queue record deleted. No broker was attached.');
+    setNotice('Queue record deleted.');
     await loadDesk(null);
   };
 
@@ -296,7 +304,7 @@ export default function QueuesManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="Queues"
-        description="Create a queue, publish a message, then consume and ack it. Consumer lag and throughput stay unpublished."
+        description="Create a queue, publish a message, then consume and ack it on this deployment. Consumer lag and throughput stay unpublished."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Queues' },
@@ -318,7 +326,7 @@ export default function QueuesManagementPage() {
       <ConsoleStatStrip
         items={[
           { label: 'Queues', value: queues.length },
-          { label: 'Messages', value: 'Unavailable' },
+          { label: 'Messages', value: selected ? messages.length : '—' },
           { label: 'Consumer lag', value: 'Unavailable' },
           { label: 'Throughput', value: 'Unmetered' },
         ]}
@@ -349,7 +357,7 @@ export default function QueuesManagementPage() {
           ) : filtered.length === 0 ? (
             <ConsoleEmpty
               title={queues.length === 0 ? 'No queues on this account' : 'No queues match this filter'}
-              hint="Record a queue name after a queues plan is on the account. Delivery stays unavailable until a broker is attached."
+              hint="Record a queue name after a queues plan is on the account. Publish, consume, ack, and purge run on this deployment."
               action={
                 queues.length === 0 ? (
                   <ConsoleBtn variant="primary" onClick={() => setShowCreate(true)}>
@@ -429,7 +437,7 @@ export default function QueuesManagementPage() {
                   </div>
                   <div>
                     <dt className="text-text-muted-v4">Messages</dt>
-                    <dd className="text-text-secondary-v4">Unavailable</dd>
+                    <dd className="text-text-secondary-v4">{messages.length}</dd>
                   </div>
                   <div>
                     <dt className="text-text-muted-v4">Created</dt>
@@ -541,7 +549,7 @@ export default function QueuesManagementPage() {
           >
             <h3 className="text-sm font-semibold text-text-primary-v4">Record a queue</h3>
             <p className="text-[11px] text-text-muted-v4">
-              This stores a queue name on the account. It does not start a broker or accept messages.
+              This stores a queue name on the account. Publish, consume, ack, and purge run on this deployment.
             </p>
             {formError ? <p className="text-xs text-red-300">{formError}</p> : null}
             <label className="block text-xs text-text-secondary-v4">

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { ProductConsole } from '@/components/console/ProductConsole';
 import { ConsoleBtn, ConsoleEmpty } from '@/components/console/ConsoleKit';
 import { useAccountLicense } from '@/components/console/useAccountLicense';
+import { useDeskSync } from '@/hooks/use-desk-sync';
+import { DeskBarChart } from '@/components/portal/DeskBarChart';
 
 type Site = { id: string; name: string; domain: string | null; write_key_prefix: string; is_active?: boolean };
 type Summary = {
@@ -33,40 +35,75 @@ export default function PortalAnalyticsPage() {
   const [writeKeyOnce, setWriteKeyOnce] = useState('');
   const [rename, setRename] = useState('');
   const [msg, setMsg] = useState('');
+  const [listError, setListError] = useState('');
+  const [entitled, setEntitled] = useState(true);
   const license = useAccountLicense('analytics');
 
   const load = useCallback(async () => {
-    const res = await fetch('/api/v1/analytics/sites');
-    const json = await res.json();
-    const rows = json.data?.sites || [];
+    const res = await fetch('/api/v1/analytics/sites', { cache: 'no-store' });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setSites([]);
+      setSelected('');
+      setSummary(null);
+      setEntitled(res.status !== 401 && res.status !== 403);
+      setListError(
+        typeof json.error === 'string'
+          ? json.error
+          : json.error?.message ||
+            (res.status === 403
+              ? 'Analytics opens after the analytics entitlement is on the account.'
+              : 'Analytics sites could not be loaded.')
+      );
+      return;
+    }
+    setEntitled(true);
+    setListError('');
+    const rows = (json.data?.sites || []) as Site[];
     setSites(rows);
-    if (rows[0] && !selected) setSelected(rows[0].id);
-  }, [selected]);
+    setSelected((current) => (current && rows.some((site) => site.id === current) ? current : rows[0]?.id || ''));
+  }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  useEffect(() => {
-    if (!selected) return;
+  const loadQuery = useCallback(async () => {
+    if (!selected) {
+      setSummary(null);
+      return;
+    }
     setQueryError('');
     const funnelQuery = funnel.split(',').map((step) => step.trim()).filter(Boolean);
     const funnelParam = funnelQuery.length >= 2 ? `&funnel=${encodeURIComponent(funnelQuery.join(','))}` : '';
-    fetch(`/api/v1/analytics/query?site_id=${selected}&since_hours=${hours}${funnelParam}`)
-      .then(async (r) => {
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          setSummary(null);
-          setQueryError(typeof j.error === 'string' ? j.error : j.error?.message || 'Analytics counts could not be loaded.');
-          return;
-        }
-        setSummary(j.data || null);
-      })
-      .catch(() => {
-        setSummary(null);
-        setQueryError('Analytics counts could not be loaded.');
+    try {
+      const r = await fetch(`/api/v1/analytics/query?site_id=${selected}&since_hours=${hours}${funnelParam}`, {
+        cache: 'no-store',
       });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setSummary(null);
+        setQueryError(typeof j.error === 'string' ? j.error : j.error?.message || 'Analytics counts could not be loaded.');
+        return;
+      }
+      setSummary(j.data || null);
+    } catch {
+      setSummary(null);
+      setQueryError('Analytics counts could not be loaded.');
+    }
   }, [selected, hours, funnel]);
+
+  const { live } = useDeskSync({
+    path: '/portal/analytics',
+    onRemoteChange: () => {
+      void load();
+      void loadQuery();
+    },
+  });
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    void loadQuery();
+  }, [loadQuery]);
 
   async function onCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -129,17 +166,21 @@ export default function PortalAnalyticsPage() {
         { label: 'Events', value: summary ? summary.eventCount : '—' },
         { label: 'Pageviews', value: summary ? summary.pageviews : '—' },
         { label: 'Visitors', value: summary ? summary.uniqueVisitors : '—' },
+        { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'good' : 'warn' },
       ]}
       actions={<Link href="/portal/console" className="console-btn">Operations console</Link>}
     >
-      <form onSubmit={onCreate} className="flex flex-wrap gap-2">
-        <input name="name" required placeholder="Site name" className="rounded border border-hairline bg-background px-3 py-2 text-sm" />
-        <input name="domain" placeholder="domain" className="rounded border border-hairline bg-background px-3 py-2 text-sm" />
-        <ConsoleBtn type="submit" variant="primary">
-          New site
-        </ConsoleBtn>
-      </form>
+      {entitled ? (
+        <form onSubmit={onCreate} className="flex flex-wrap gap-2">
+          <input name="name" required placeholder="Site name" className="rounded border border-hairline bg-background px-3 py-2 text-sm" />
+          <input name="domain" placeholder="domain" className="rounded border border-hairline bg-background px-3 py-2 text-sm" />
+          <ConsoleBtn type="submit" variant="primary">
+            New site
+          </ConsoleBtn>
+        </form>
+      ) : null}
       {msg ? <p className="text-sm text-bad">{msg}</p> : null}
+      {listError ? <p className="text-sm text-bad">{listError}</p> : null}
       {writeKeyOnce ? (
         <div className="space-y-2 rounded border border-hairline bg-muted/20 p-3">
           <p className="break-all font-mono text-xs">Write key (save once): {writeKeyOnce}</p>
@@ -147,7 +188,12 @@ export default function PortalAnalyticsPage() {
         </div>
       ) : null}
 
-      {sites.length === 0 ? (
+      {!entitled ? (
+        <ConsoleEmpty
+          title="Analytics is not entitled on this account"
+          hint="This desk opens after the analytics entitlement is recorded on the account."
+        />
+      ) : listError ? null : sites.length === 0 ? (
         <ConsoleEmpty title="No analytics sites yet" hint="Create a site to mint a write key. Empty totals mean no stored events." />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,16rem)_1fr]">
@@ -209,7 +255,11 @@ export default function PortalAnalyticsPage() {
                   <ConsoleEmpty title="No stored events in this window" hint="Install the write-key snippet on the site. Empty counts are real zeros." />
                 ) : (
                   <div className="space-y-2">
-                    <p className="text-[10px] uppercase tracking-wider text-text-muted-v4">Top paths</p>
+                    <DeskBarChart
+                      title="Top paths"
+                      points={(summary.topPaths || []).map((row) => ({ t: row.path, value: row.count }))}
+                      emptyHint="Events arrived without a stored path."
+                    />
                     {(summary.topPaths || []).map((row) => (
                       <div key={row.path} className="space-y-1">
                         <div className="flex justify-between text-[12px] gap-2">
@@ -221,9 +271,6 @@ export default function PortalAnalyticsPage() {
                         </div>
                       </div>
                     ))}
-                    {(summary.topPaths || []).length === 0 ? (
-                      <p className="text-[12px] text-text-muted-v4">Events arrived without a stored path.</p>
-                    ) : null}
                   </div>
                 )}
               </div>

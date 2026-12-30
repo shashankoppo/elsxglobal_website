@@ -11,6 +11,7 @@ import {
   resolveCloudCreateOwnerId,
 } from '@/lib/portal/cloudDeskAccess';
 import {
+
   MAX_LIST_ROWS,
   MAX_OPEN_MAPPINGS,
   ONION_SELECT,
@@ -25,6 +26,7 @@ import {
   sanitizeServiceName,
   sanitizeTargetServiceId,
 } from '@/lib/onion/inventory';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 async function sessionUser(req?: NextRequest) {
   const supabase = createUserScopedClient();
@@ -70,7 +72,7 @@ async function deskPayload(
   };
 }
 
-export async function GET(req: NextRequest) {
+async function deskGet(req: NextRequest) {
   try {
     const { supabase, user } = await sessionUser(req);
     if (!user) return err('UNAUTHORIZED', 'Sign in to read onion hosting requests.', { status: 401 });
@@ -113,7 +115,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   try {
     const parsed = await req.json().catch(() => null);
     if (!parsed || typeof parsed !== 'object') {
@@ -307,7 +309,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function PATCH(req: NextRequest) {
+async function deskPatch(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const fake = new NextRequest(req.url, {
@@ -315,8 +317,13 @@ export async function PATCH(req: NextRequest) {
       headers: (() => { const h = new Headers(req.headers); h.set('Content-Type', 'application/json'); return h; })(),
       body: JSON.stringify({ ...body, action: 'update' }),
     });
-    return POST(fake);
+    return deskPost(fake);
   } catch {
     return err('INTERNAL_ERROR', 'The onion hosting request could not be updated.', { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('cloud.onion', { GET: deskGet, POST: deskPost, PATCH: deskPatch });
+export const GET = handlers.GET;
+export const POST = handlers.POST;
+export const PATCH = handlers.PATCH;

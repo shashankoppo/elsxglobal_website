@@ -23,6 +23,30 @@ export function clientIpFromHeaders(headers: Headers): string {
   );
 }
 
+export async function consumeRateLimitAsync(
+  key: string,
+  opts: { limit: number; windowMs: number }
+): Promise<RateLimitResult> {
+  try {
+    const { redisCommand, redisPing } = await import('@/lib/oss/redis');
+    if (await redisPing()) {
+      const windowSec = Math.max(1, Math.ceil(opts.windowMs / 1000));
+      const redisKey = `vhrl:${key}`;
+      const count = await redisCommand(['INCR', redisKey]);
+      if (typeof count === 'number') {
+        if (count === 1) await redisCommand(['EXPIRE', redisKey, String(windowSec)]);
+        if (count > opts.limit) {
+          return { ok: false, remaining: 0, retryAfterSec: windowSec };
+        }
+        return { ok: true, remaining: Math.max(0, opts.limit - count), retryAfterSec: windowSec };
+      }
+    }
+  } catch {
+    /* process-local fallback */
+  }
+  return consumeRateLimit(key, opts);
+}
+
 export function consumeRateLimit(
   key: string,
   opts: { limit: number; windowMs: number }

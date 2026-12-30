@@ -2,6 +2,8 @@ import { requireAuth } from '@/lib/supabase/auth-helpers';
 import { err, ok } from '@/lib/core/api-response';
 import { withPgClient } from '@/lib/db/pgFallback';
 import { normalizeGstin, validateGstin } from '@/lib/billing/gstin';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +15,7 @@ function field(value: unknown, max: number): string {
   return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
 }
 
-export async function GET() {
+async function deskGet() {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   const { data, error } = await auth.supabase
@@ -33,7 +35,7 @@ export async function GET() {
   }
 }
 
-export async function PUT(request: Request) {
+async function deskPut(request: Request) {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -82,3 +84,7 @@ export async function PUT(request: Request) {
   }
   return ok({ profile });
 }
+
+const handlers = withDeskEvents('desk.profile', { GET: deskGet, PUT: deskPut });
+export const GET = handlers.GET;
+export const PUT = handlers.PUT;

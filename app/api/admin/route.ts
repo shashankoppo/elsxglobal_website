@@ -7221,13 +7221,19 @@ export async function POST(request: Request) {
       const { sanitizeStaffNodeWrite } = await import('@/lib/admin/nodesDesk');
       const node = sanitizeStaffNodeWrite(payload.node);
       if (!node.id) node.id = payload.node?.id || crypto.randomUUID();
+      if (!node.provider_type) {
+        return NextResponse.json({ error: 'Provider type is required' }, { status: 400 });
+      }
+      if (!node.hostname) {
+        return NextResponse.json({ error: 'Hostname is required' }, { status: 400 });
+      }
       if (!node.api_key && !payload.node?.id) node.api_key = '';
       const { error } = await supabaseAdmin.from('infrastructure_nodes').upsert(node);
       if (error) {
         if (isPostgrestUnavailable(error)) {
           await pgUpsertRow('infrastructure_nodes', node, 'id');
         } else {
-          throw error;
+          return NextResponse.json({ error: 'Infrastructure node could not be saved' }, { status: 500 });
         }
       }
       return NextResponse.json({ ok: true });
@@ -7284,6 +7290,28 @@ export async function POST(request: Request) {
       }
       const node = probe.data;
       if (!node) return NextResponse.json({ error: 'Node not found' }, { status: 404 });
+
+      const { isLocalComputeProvider } = await import('@/lib/provisioning/nodeSelect');
+      if (isLocalComputeProvider(node.provider_type)) {
+        const startedAt = Date.now();
+        const { probeComputeAgent } = await import('@/lib/infra/computeAgent');
+        const health = await probeComputeAgent();
+        const reachable = Boolean(health.ok && health.docker);
+        const latencyMs = Date.now() - startedAt;
+        await supabaseAdmin
+          .from('infrastructure_nodes')
+          .update({ status: reachable ? 'online' : 'offline' })
+          .eq('id', id);
+        return NextResponse.json({
+          ok: reachable,
+          reachable,
+          latencyMs,
+          statusCode: reachable ? 200 : 503,
+          message: reachable
+            ? `Local Docker compute answered in ${latencyMs}ms`
+            : health.detail || 'Local Docker compute probe failed',
+        });
+      }
 
       const targetHost = (node.ip_address || node.hostname || '').trim();
       if (!targetHost) {
@@ -8316,6 +8344,8 @@ export async function POST(request: Request) {
       if (guacamoleUrl && !/^https?:\/\//i.test(guacamoleUrl)) {
         return NextResponse.json({ error: 'Console URL must start with http(s)' }, { status: 400 });
       }
+      const mailProviderRaw = String(payload.mail_provider ?? current.mail_provider ?? process.env.MAIL_PROVIDER ?? 'auto').trim().toLowerCase();
+      const mailProvider = mailProviderRaw === 'smtp' || mailProviderRaw === 'resend' ? mailProviderRaw : 'auto';
       const row = {
         id: 1,
         smtp_host: String(payload.smtp_host ?? current.smtp_host).trim(),
@@ -8325,6 +8355,7 @@ export async function POST(request: Request) {
         smtp_from: smtpFrom,
         smtp_sender_name: String(payload.smtp_sender_name ?? current.smtp_sender_name).trim(),
         guacamole_public_url: guacamoleUrl,
+        mail_provider: mailProvider,
         updated_at: new Date().toISOString(),
       };
       const { error: saveErr } = await supabaseAdmin.from('platform_controls').upsert(row, { onConflict: 'id' });

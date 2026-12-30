@@ -5,6 +5,7 @@ import { PterodactylAdapter } from './pterodactyl';
 import { ProxmoxAdapter } from './proxmox';
 import { HestiaCPAdapter } from './hestiacp';
 import { CyberPanelAdapter } from './cyberpanel';
+import { LocalComputeAdapter } from './localCompute';
 import { resolvePlan } from '@/lib/data/all-plans';
 import { CONTACT } from '@/lib/contact';
 import {
@@ -51,6 +52,9 @@ export class ProvisioningEngine {
       proxmox: new ProxmoxAdapter(safeConfig),
       hestiacp: new HestiaCPAdapter(safeConfig),
       cyberpanel: new CyberPanelAdapter(safeConfig),
+      'local-compute': new LocalComputeAdapter(),
+      local: new LocalComputeAdapter(),
+      docker: new LocalComputeAdapter(),
     };
 
     if (panel && adapters[panel.toLowerCase()]) {
@@ -59,7 +63,7 @@ export class ProvisioningEngine {
 
     const normalizedTier = (tier || '').toLowerCase().trim();
     if (normalizedTier === 'vps' || normalizedTier === 'dedicated' || normalizedTier === 'cloud') {
-      const vpsAdapterId = safeConfig.default_vps_adapter || 'proxmox';
+      const vpsAdapterId = String(safeConfig.default_vps_adapter || process.env.DEFAULT_VPS_ADAPTER || 'proxmox').toLowerCase();
       return adapters[vpsAdapterId] || adapters.proxmox;
     }
     if (normalizedTier === 'game') {
@@ -69,6 +73,28 @@ export class ProvisioningEngine {
 
     const sharedAdapterId = safeConfig.default_shared_adapter || 'hestiacp';
     return adapters[sharedAdapterId] || adapters.hestiacp;
+  }
+
+  /** When a service has no adapter yet, use a healthy infrastructure node. */
+  private static async resolvePanelFromNodes(
+    supabaseAdmin: { from: (relation: string) => any },
+    config: Record<string, unknown>,
+  ): Promise<string | undefined> {
+    try {
+      const { pickProvisionNode } = await import('@/lib/provisioning/nodeSelect');
+      const listed = await supabaseAdmin
+        .from('infrastructure_nodes')
+        .select('id, provider_type, status, hostname');
+      const rows = Array.isArray(listed?.data) ? listed.data : [];
+      const picked = pickProvisionNode(
+        rows,
+        String(config.default_vps_adapter || process.env.DEFAULT_VPS_ADAPTER || ''),
+      );
+      const provider = String(picked?.provider_type || '').trim();
+      return provider || undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** One service-role client for engine work. Metrics never attach this client to JSON. */
@@ -124,7 +150,10 @@ export class ProvisioningEngine {
     }
 
     const tier = service.tier || order?.plan_tier || 'vps';
-    const requestedPanel = service.adapter || orderNotes.panel_selection;
+    let requestedPanel = service.adapter || orderNotes.panel_selection;
+    if (!requestedPanel) {
+      requestedPanel = await ProvisioningEngine.resolvePanelFromNodes(supabaseAdmin, config);
+    }
     const adapter = ProvisioningEngine.getAdapter(String(tier), requestedPanel, config);
 
     return {
@@ -517,7 +546,11 @@ export class ProvisioningEngine {
 
     const config = settings || {};
     const tier = String(service.tier || 'vps');
-    const adapter = ProvisioningEngine.getAdapter(tier, service.adapter || undefined, config);
+    let requestedPanel = service.adapter || undefined;
+    if (!requestedPanel) {
+      requestedPanel = await ProvisioningEngine.resolvePanelFromNodes(supabaseAdmin, config);
+    }
+    const adapter = ProvisioningEngine.getAdapter(tier, requestedPanel, config);
 
     return {
       adapter,

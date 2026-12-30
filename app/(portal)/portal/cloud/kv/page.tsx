@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Database, Key, Loader2, Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { ConsolePageHeader } from '@/components/console/ConsolePageHeader';
 import { ConsoleBtn, ConsoleEmpty, ConsoleStatStrip, ConsoleToolbar } from '@/components/console/ConsoleKit';
@@ -8,6 +8,7 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   MAX_TTL_SECONDS,
   MAX_VALUE_BYTES,
@@ -19,6 +20,9 @@ import {
   sanitizeNamespaceName,
   sanitizeTtlSeconds,
 } from '@/lib/kv/keys';
+
+const KV_DESK_PATH = '/portal/cloud/kv';
+const KV_HONESTY = 'Keys stay in the platform store on this deployment. Empty stays empty.';
 
 type Namespace = {
   id: string;
@@ -100,6 +104,8 @@ export default function KvManagementPage() {
 
   const selected = namespaces.find((ns) => ns.id === selectedId) || null;
   const selectedEntry = entries.find((entry) => entry.key === selectedKey) || null;
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
 
   const loadNamespaces = useCallback(async (keepId?: string | null) => {
     setLoading(true);
@@ -157,6 +163,15 @@ export default function KvManagementPage() {
       setKeysLoading(false);
     }
   }, []);
+
+  const { live } = useDeskSync({
+    path: KV_DESK_PATH,
+    onRemoteChange: () => {
+      const namespaceId = selectedIdRef.current;
+      void loadNamespaces(namespaceId);
+      if (namespaceId) void loadEntries(namespaceId);
+    },
+  });
 
   useEffect(() => {
     void loadNamespaces();
@@ -467,7 +482,7 @@ export default function KvManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="VaultKV"
-        description="Create namespaces and manage keys for this account. Values are stored in the platform inventory. This is not a globally replicated edge KV."
+        description={KV_HONESTY}
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'VaultKV' },
@@ -491,15 +506,17 @@ export default function KvManagementPage() {
           { label: 'Namespaces', value: stats.totalNamespaces },
           { label: 'Keys', value: stats.totalKeys },
           { label: 'Stored', value: stats.totalSizeLabel, tone: 'signal' },
-          { label: 'Store', value: 'Account inventory' },
+          { label: 'Store', value: 'Platform store' },
+          { label: 'Live sync', value: live ? 'connected' : 'reconnecting', tone: live ? 'signal' : 'warn' },
         ]}
       />
 
       <div className="rounded-xl border border-hairline bg-ink-surface px-4 py-3">
         <p className="text-xs font-semibold text-text-primary-v4">{backendTitle}</p>
         <p className="text-[11px] text-text-secondary-v4 mt-1 leading-relaxed">
-          {backendDetail || 'Loading key-value store status…'}
+          {backendDetail || KV_HONESTY}
         </p>
+        <p className="text-[11px] text-text-muted-v4 mt-1 leading-relaxed">{KV_HONESTY}</p>
       </div>
 
       {error ? <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">{error}</div> : null}
@@ -515,7 +532,7 @@ export default function KvManagementPage() {
           ) : filteredNamespaces.length === 0 ? (
             <ConsoleEmpty
               title={namespaces.length === 0 ? 'No namespaces yet' : 'No namespaces match this filter'}
-              hint="Create a namespace after a KV plan is on the account."
+              hint="Empty stays empty. Create a namespace after a KV plan is on the account."
               action={
                 namespaces.length === 0 ? (
                   <ConsoleBtn variant="primary" onClick={() => setShowCreateNs(true)}>
@@ -612,7 +629,7 @@ export default function KvManagementPage() {
               ) : filteredEntries.length === 0 ? (
                 <ConsoleEmpty
                   title={entries.length === 0 ? 'This namespace has no keys' : 'No keys match this search'}
-                  hint="Add a key, or import a JSON object of pairs. Expired keys are removed from this list."
+                  hint="Empty stays empty. Add a key, or import a JSON object of pairs. Expired keys are removed from this list."
                   action={
                     entries.length === 0 ? (
                       <ConsoleBtn variant="primary" onClick={() => openCreateEntry()}>

@@ -12,9 +12,25 @@ export type OutboundMail = {
 
 export type TransportResult = {
   ok: boolean
-  provider: 'smtp' | 'resend' | 'none'
+  provider: 'smtp' | 'resend' | 'postal' | 'none'
   error?: string
   messageId?: string
+}
+
+export type MailProviderChoice = 'smtp' | 'resend' | 'postal' | 'auto'
+
+export type MailTransportInspection = {
+  choice: MailProviderChoice
+  smtpConfigured: boolean
+  resendConfigured: boolean
+  ready: boolean
+  detail: string
+}
+
+export function mailProviderChoice(raw?: string | null): MailProviderChoice {
+  const value = String(raw ?? process.env.MAIL_PROVIDER ?? 'auto').trim().toLowerCase()
+  if (value === 'smtp' || value === 'resend' || value === 'postal') return value
+  return 'auto'
 }
 
 function fromAddress(): string {
@@ -104,17 +120,59 @@ async function sendViaResend(mail: OutboundMail): Promise<TransportResult> {
   return { ok: true, provider: 'resend', messageId: body.id }
 }
 
+async function selectedMailProvider(): Promise<MailProviderChoice> {
+  try {
+    const { loadPlatformControls } = await import('@/lib/platform/controls');
+    const controls = await loadPlatformControls();
+    const stored = String((controls as { mail_provider?: string }).mail_provider || '').trim();
+    if (stored) return mailProviderChoice(stored);
+  } catch {
+    // Env MAIL_PROVIDER remains the selector when platform controls cannot be read.
+  }
+  return mailProviderChoice();
+}
+
 /**
- * Prefer the same SMTP GoTrue uses. Fall back to Resend when SMTP is unset.
+ * MAIL_PROVIDER=smtp|resend uses that transport only.
+ * MAIL_PROVIDER=auto (default) prefers SMTP, then Resend.
  */
 export async function deliverMail(mail: OutboundMail): Promise<TransportResult> {
+  const choice = await selectedMailProvider();
   const settings = await smtpSettings();
+  const resendReady = Boolean(process.env.RESEND_API_KEY?.trim());
+
+  if (choice === 'smtp') {
+    if (!settings.host) {
+      return { ok: false, provider: 'none', error: 'MAIL_PROVIDER=smtp, but SMTP is not configured' };
+    }
+    try {
+      return await sendViaSmtp(mail);
+    } catch (err) {
+      return { ok: false, provider: 'smtp', error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  if (choice === 'resend') {
+    if (!resendReady) {
+      return { ok: false, provider: 'none', error: 'MAIL_PROVIDER=resend, but RESEND_API_KEY is empty' };
+    }
+    return sendViaResend(mail);
+  }
+
+  if (choice === 'postal') {
+    const { sendViaPostal, postalConfigured } = await import('@/lib/mail/postal');
+    if (!postalConfigured()) {
+      return { ok: false, provider: 'none', error: 'MAIL_PROVIDER=postal, but Postal is not configured' };
+    }
+    return sendViaPostal(mail);
+  }
+
   if (settings.host) {
     try {
       return await sendViaSmtp(mail)
     } catch (err) {
       const smtpError = err instanceof Error ? err.message : String(err)
-      if (process.env.RESEND_API_KEY?.trim()) {
+      if (resendReady) {
         const fallback = await sendViaResend(mail)
         if (fallback.ok) return fallback
         return {
@@ -127,28 +185,69 @@ export async function deliverMail(mail: OutboundMail): Promise<TransportResult> 
     }
   }
 
-  if (process.env.RESEND_API_KEY?.trim()) {
+  const { sendViaPostal, postalConfigured } = await import('@/lib/mail/postal');
+  if (postalConfigured()) {
+    return sendViaPostal(mail);
+  }
+
+  if (resendReady) {
     return sendViaResend(mail)
   }
 
   return {
     ok: false,
     provider: 'none',
-    error: 'No mail transport configured (set SMTP_HOST or RESEND_API_KEY on the app service)',
+    error: 'No mail transport configured (set SMTP_HOST, POSTAL_URL, or RESEND_API_KEY on the app service)',
   }
 }
 
 export function mailTransportConfigured(): boolean {
-  return Boolean(process.env.SMTP_HOST?.trim() || process.env.RESEND_API_KEY?.trim())
+  const choice = mailProviderChoice();
+  const smtp = Boolean(process.env.SMTP_HOST?.trim());
+  const resend = Boolean(process.env.RESEND_API_KEY?.trim());
+  const postal = Boolean(process.env.POSTAL_URL?.trim() && process.env.POSTAL_API_KEY?.trim());
+  if (choice === 'smtp') return smtp;
+  if (choice === 'resend') return resend;
+  if (choice === 'postal') return postal;
+  return smtp || postal || resend;
 }
 
-/** True when env SMTP/Resend or saved platform SMTP controls can send. */
-export async function resolveMailTransportReady(): Promise<boolean> {
-  if (mailTransportConfigured()) return true;
+export async function inspectMailTransports(): Promise<MailTransportInspection> {
+  const choice = await selectedMailProvider();
+  let smtpConfigured = Boolean(process.env.SMTP_HOST?.trim());
   try {
     const settings = await smtpSettings();
-    return Boolean(settings.host);
+    smtpConfigured = smtpConfigured || Boolean(settings.host);
   } catch {
-    return false;
+    // Keep the env SMTP flag when platform controls cannot be read.
   }
+  const resendConfigured = Boolean(process.env.RESEND_API_KEY?.trim());
+  const postalConfigured = Boolean(process.env.POSTAL_URL?.trim() && process.env.POSTAL_API_KEY?.trim());
+  const ready =
+    choice === 'smtp'
+      ? smtpConfigured
+      : choice === 'resend'
+        ? resendConfigured
+        : choice === 'postal'
+          ? postalConfigured
+          : smtpConfigured || postalConfigured || resendConfigured;
+  const parts = [
+    `provider ${choice}`,
+    smtpConfigured ? 'SMTP configured' : 'SMTP unset',
+    postalConfigured ? 'Postal configured' : 'Postal unset',
+    resendConfigured ? 'Resend configured' : 'Resend unset',
+  ];
+  return {
+    choice,
+    smtpConfigured,
+    resendConfigured,
+    ready,
+    detail: parts.join(' · '),
+  };
+}
+
+/** True when the selected mail provider can send. */
+export async function resolveMailTransportReady(): Promise<boolean> {
+  const inspection = await inspectMailTransports();
+  return inspection.ready;
 }

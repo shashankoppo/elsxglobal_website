@@ -4,6 +4,7 @@
  */
 
 import { ADMIN_NAV, type AdminNavItem, type AdminNavSection } from '@/lib/admin/nav';
+import { catalogAdminNavId, catalogKindsForAdmin } from '@/lib/admin/catalogDesk';
 import {
   hasAdminPermission,
   permissionsForRole,
@@ -102,6 +103,7 @@ export const NAV_PERMISSION: Record<string, AdminPermission> = {
   subdomains: 'admin.read',
   'ai-governance': 'admin.read',
   security: 'admin.read',
+  catalog: 'admin.read',
   cloud: 'admin.read',
   plans: 'admin.read',
   addons: 'admin.read',
@@ -145,6 +147,7 @@ export const NAV_PERMISSION: Record<string, AdminPermission> = {
   'settings-site': 'admin.site_settings',
   'settings-platform': 'admin.site_settings',
   'settings-access': 'admin.superuser',
+  ...Object.fromEntries(catalogKindsForAdmin().map((kind) => [catalogAdminNavId(kind), 'admin.read' as AdminPermission])),
 };
 
 export function staffRoleLabel(role: AdminRole): string {

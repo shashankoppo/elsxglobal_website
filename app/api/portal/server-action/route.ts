@@ -25,9 +25,11 @@ import {
   customerServicesPayloadLeaksSecret,
 } from '@/lib/portal/customerServices';
 import {
+
   resolveCustomerServiceAccess,
   type CustomerServiceAccess,
 } from '@/lib/portal/serviceAccess';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 /**
  * Customer server-action uses the signed-in session client. RLS already
@@ -152,7 +154,7 @@ async function loadOwnedService(
   return { service, access };
 }
 
-export async function GET(request: Request) {
+async function deskGet(request: Request) {
   try {
     const auth = await resolveOwner(request);
     if (!auth.ok) return auth.response;
@@ -181,7 +183,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   try {
     const auth = await resolveOwner(request);
     if (!auth.ok) return auth.response;
@@ -821,3 +823,7 @@ export async function POST(request: Request) {
     return jsonError(publicPanelError(err, 'The action could not be completed.'), 500);
   }
 }
+
+const handlers = withDeskEvents('desk.email-service', withDeskEvents('desk.email-routing', withDeskEvents('desk.services', { GET: deskGet, POST: deskPost })));
+export const GET = handlers.GET;
+export const POST = handlers.POST;

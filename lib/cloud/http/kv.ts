@@ -68,11 +68,13 @@ function persistMessage(code?: string) {
 }
 
 function backendCopy() {
+  const redis = String(process.env.REDIS_URL || process.env.VALKEY_URL || '').trim();
   return {
     configured: true,
-    title: 'Account key-value inventory',
-    detail:
-      'Namespaces and keys are stored for this signed-in account. TTL uses the expires_at column when you set one. This is inventory CRUD on the platform database. It is not a globally replicated edge KV, and it does not publish latency maps.',
+    title: redis ? 'Valkey key-value adapter' : 'Account key-value inventory',
+    detail: redis
+      ? 'Key reads prefer Valkey or Redis when it answers. Namespace metadata and the Postgres entry table remain the fallback. This is not a globally replicated edge KV.'
+      : 'Namespaces and keys are stored for this signed-in account. TTL uses the expires_at column when you set one. This is inventory CRUD on the platform database. It is not a globally replicated edge KV, and it does not publish latency maps.',
   };
 }
 
@@ -203,6 +205,13 @@ export async function GET(req: NextRequest) {
       if (key) {
         const safeKey = sanitizeKvKey(key);
         if (!safeKey) return err('BAD_REQUEST', 'Key is invalid.', { status: 400 });
+        const { redisKvReady, redisKvGet } = await import('@/lib/kv/redisKv');
+        if (await redisKvReady()) {
+          const redisValue = await redisKvGet(namespace.id, safeKey);
+          if (redisValue !== null) {
+            return ok(mapEntry({ key: safeKey, value: redisValue, expires_at: null, updated_at: new Date().toISOString() }));
+          }
+        }
         const { data, error } = await supabase
           .from('cloud_kv_entries')
           .select('key, value, expires_at, updated_at')
@@ -437,6 +446,12 @@ export async function POST(req: NextRequest) {
         .select('key, value, expires_at, updated_at')
         .single();
       if (upsertError || !saved) return err('PERSIST_FAILED', 'The key was not saved.', { status: 503 });
+      try {
+        const { redisKvReady, redisKvPut } = await import('@/lib/kv/redisKv');
+        if (await redisKvReady()) await redisKvPut(owned.id, safeKey, strVal, parsedTtl);
+      } catch {
+        /* Postgres row remains the fallback store */
+      }
       return ok({
         status: 'executed',
         key: safeKey,
@@ -488,11 +503,23 @@ export async function DELETE(req: NextRequest) {
     if (safeKey) {
       const { error } = await supabase.from('cloud_kv_entries').delete().eq('namespace_id', owned.id).eq('key', safeKey);
       if (error) return err('PERSIST_FAILED', 'The key was not deleted.', { status: 503 });
+      try {
+        const { redisKvDelete } = await import('@/lib/kv/redisKv');
+        await redisKvDelete(owned.id, safeKey);
+      } catch {
+        /* Postgres delete already succeeded */
+      }
       return ok({ status: 'executed', message: 'Key deleted.', gateway: gatewayResult });
     }
 
     const { error: entriesError } = await supabase.from('cloud_kv_entries').delete().eq('namespace_id', owned.id);
     if (entriesError) return err('PERSIST_FAILED', 'Namespace entries were not deleted.', { status: 503 });
+    try {
+      const { redisKvDeleteNamespace } = await import('@/lib/kv/redisKv');
+      await redisKvDeleteNamespace(owned.id);
+    } catch {
+      /* Postgres delete already succeeded */
+    }
     const { error } = await supabase.from('cloud_kv_namespaces').delete().eq('id', owned.id).eq('user_id', nsOwnerId);
     if (error) return err('PERSIST_FAILED', 'The namespace was not deleted.', { status: 503 });
     return ok({ status: 'executed', message: 'Namespace deleted.', gateway: gatewayResult });

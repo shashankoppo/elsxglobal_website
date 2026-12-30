@@ -4,8 +4,10 @@ import { requireAuth } from '@/lib/supabase/auth-helpers'
 import { ok, err } from '@/lib/core/api-response'
 import { recordTicketCsat } from '@/lib/support/macros'
 import { isTicketId } from '@/lib/support/tickets'
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
-export async function POST(request: Request) {
+
+async function deskPost(request: Request) {
   const auth = await requireAuth()
   if (!auth.ok) return auth.response
 
@@ -38,3 +40,6 @@ export async function POST(request: Request) {
     return err('CSAT_ERROR', safe, { status: 400 })
   }
 }
+
+const handlers = withDeskEvents('portal.support', { POST: deskPost });
+export const POST = handlers.POST;

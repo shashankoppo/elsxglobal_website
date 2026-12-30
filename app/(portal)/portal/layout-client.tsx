@@ -8,6 +8,7 @@ import { Logo } from '@/components/site/logo';
 import { filterPortalNav, PORTAL_NAV_GROUPS, portalNavExpandedByDefault, portalNavGroupForPath, searchPortalNav } from '@/lib/portal/nav';
 import { ACCOUNT_APP_IDS } from '@/lib/portal/entitlements';
 import { EntitlementGate } from '@/components/portal/EntitlementGate';
+import { DeskLeafNav } from '@/components/portal/DeskLeafNav';
 import { PortalAssistant } from '@/components/portal/portal-assistant';
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -90,6 +91,8 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
   const [search, setSearch] = useState('');
   const [brand, setBrand] = useState<PortalBrand | null>(null);
   const [enabledApps, setEnabledApps] = useState<Set<string> | null>(null);
+  const [showFullCatalog, setShowFullCatalog] = useState(true);
+  const [enterprise, setEnterprise] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [searchHits, setSearchHits] = useState<Array<{ href: string; label: string }>>([]);
@@ -116,13 +119,21 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
     window.addEventListener('focus', onFocus);
     const init = async () => {
       try {
-        const [brandRes, appsRes] = await Promise.all([
+        const [brandRes, appsRes, prefRes, enterpriseRes] = await Promise.all([
           fetch('/api/portal/brand'),
           fetch('/api/portal/apps/'),
+          fetch('/api/portal/sidebar-preferences'),
+          fetch('/api/portal/enterprise'),
         ]);
         if (brandRes.ok) {
           const json = await brandRes.json();
           if (json.data?.brand) setBrand(json.data.brand as PortalBrand);
+        }
+        if (prefRes.ok) {
+          const json = await prefRes.json();
+          setShowFullCatalog(json.data?.showFullCatalog !== false);
+        } else {
+          setShowFullCatalog(true);
         }
         if (appsRes.ok) {
           const json = await appsRes.json();
@@ -133,8 +144,16 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
         } else {
           setEnabledApps(new Set(ACCOUNT_APP_IDS));
         }
+        if (enterpriseRes.ok) {
+          const json = await enterpriseRes.json();
+          setEnterprise(Boolean(json.data?.enterprise));
+        } else {
+          setEnterprise(false);
+        }
       } catch {
         setEnabledApps(new Set(ACCOUNT_APP_IDS));
+        setShowFullCatalog(true);
+        setEnterprise(false);
       }
     };
     init();
@@ -146,7 +165,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
 
   const navGroups = PORTAL_NAV_GROUPS.map((group) => ({
     ...group,
-    items: filterPortalNav(enabledApps, group.id).map((item) => ({
+    items: filterPortalNav(enabledApps, group.id, { showFullCatalog, enterprise }).map((item) => ({
       ...item,
       icon: NAV_ICONS[item.href] || LayoutDashboard,
     })),
@@ -186,7 +205,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    const hits = searchPortalNav(search, enabledApps);
+    const hits = searchPortalNav(search, enabledApps, { showFullCatalog, enterprise });
     if (hits[0]) {
       router.push(hits[0].href);
       setSearchHits([]);
@@ -338,6 +357,23 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
               Notifications
               {unreadCount > 0 ? <span className="ml-auto text-[10px] text-signal">{unreadCount}</span> : null}
             </Link>
+            <label className="console-nav-link cursor-pointer">
+              <input
+                type="checkbox"
+                className="h-3.5 w-3.5"
+                checked={showFullCatalog}
+                onChange={async (event) => {
+                  const next = event.target.checked;
+                  setShowFullCatalog(next);
+                  await fetch('/api/portal/sidebar-preferences', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ showFullCatalog: next }),
+                  }).catch(() => undefined);
+                }}
+              />
+              Full service catalog
+            </label>
             <Link href="/portal/profile" onClick={() => setSidebarOpen(false)} className="console-nav-link">
               <User className="h-3.5 w-3.5" />Profile
             </Link>
@@ -365,7 +401,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
                   onChange={(e) => {
                     const value = e.target.value;
                     setSearch(value);
-                    setSearchHits(searchPortalNav(value, enabledApps));
+                    setSearchHits(searchPortalNav(value, enabledApps, { showFullCatalog, enterprise }));
                   }}
                   placeholder="Search portal or docs…"
                   className="w-full h-8 pl-8 pr-2 rounded border border-hairline bg-background text-[12.5px] focus:outline-none focus:border-signal/50"
@@ -419,6 +455,7 @@ export function PortalLayoutClient({ children }: { children: React.ReactNode }) 
             ? 'w-full min-w-0 min-h-[calc(100dvh-3rem)] lg:min-h-[calc(100dvh-2.5rem)]'
             : 'console-page p-4 sm:p-5 lg:p-6 max-w-6xl w-full min-w-0 overflow-x-hidden'}>
             <EntitlementGate pathname={pathname || '/portal'} enabledApps={enabledApps}>
+              <DeskLeafNav />
               {children}
             </EntitlementGate>
           </main>

@@ -6,6 +6,7 @@ import { authenticateDomainKey, logDomainApiCall, sql } from '@/lib/domains/cons
 import { loadAccountPolicy, loadPricingConfig } from '@/lib/domains/pricingStore';
 import { handleDomainApi, type ApiOutcome } from '@/lib/domains/publicApi';
 import { clientIpFromHeaders, consumeRateLimit } from '@/lib/http/rateLimit';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -105,8 +106,15 @@ async function handle(req: NextRequest, { params }: { params: { path?: string[] 
   }
 }
 
-export const GET = handle;
-export const POST = handle;
-export const PUT = handle;
-export const PATCH = handle;
-export const DELETE = handle;
+const handlers = withDeskEvents('desk.domain-list', {
+  GET: handle,
+  POST: handle,
+  PUT: handle,
+  PATCH: handle,
+  DELETE: handle,
+});
+export const GET = handlers.GET;
+export const POST = handlers.POST;
+export const PUT = handlers.PUT;
+export const PATCH = handlers.PATCH;
+export const DELETE = handlers.DELETE;

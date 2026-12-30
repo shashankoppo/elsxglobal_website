@@ -525,7 +525,7 @@ export function LinkDomainForm({ initial = '', busy, onLink, onClose }: { initia
   const [v, setV] = useState({ domain: initial, email: '', autoRenew: true });
   return (
     <form className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 p-3" onSubmit={(e) => { e.preventDefault(); onLink(v); }}>
-      <span className="w-full text-[12px] text-muted-foreground">Link a domain that is already in the NameSilo account to a customer. No charge is made.</span>
+      <span className="w-full text-[12px] text-muted-foreground">Link a domain that is already in the selected registrar account to a customer. No charge is made.</span>
       <input required aria-label="Domain to link" className={`${ctl} min-w-[180px] flex-1`} placeholder="example.com" value={v.domain} onChange={(e) => setV({ ...v, domain: e.target.value })} />
       <input required type="email" aria-label="Owner email" className={`${ctl} min-w-[180px] flex-1`} placeholder="Customer email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} />
       <label className="flex items-center gap-1.5 text-[12px]"><input type="checkbox" checked={v.autoRenew} onChange={(e) => setV({ ...v, autoRenew: e.target.checked })} />Renewal billing</label>

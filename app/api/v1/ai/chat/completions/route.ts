@@ -14,6 +14,8 @@ import {
 } from '@/lib/ai/agents/capacity';
 import { resolveLiveModelPool, sanitizePublicInferenceError } from '@/lib/ai/agents/model-pool';
 import { runAgentTurn } from '@/lib/ai/agents';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 /**
  * POST /api/v1/ai/chat/completions
@@ -21,7 +23,7 @@ import { runAgentTurn } from '@/lib/ai/agents';
  * - Default: LiteLLM proxy completion (multi-model pool + circuit breaker)
  * - Header x-vaulthost-agent: mesh → runs multi-agent supervisor instead
  */
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   const auth = await authenticateAgentApiKey(req);
   if (!auth) {
     return NextResponse.json(
@@ -195,3 +197,6 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+const handlers = withDeskEvents('desk.ai-gateway', { POST: deskPost });
+export const POST = handlers.POST;

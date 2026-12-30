@@ -6,6 +6,8 @@ import { dropClients, dropRelay, listOrigins, relayStats } from '@/lib/tunnel/re
 import { relayPublicUrl } from '@/lib/tunnel/publicHttp';
 import { MAX_TUNNEL_ROUTES, parseRoute, readRoutes } from '@/lib/tunnel/routes';
 import { hashSecret, iso, logEvent, newSecret, one, sql } from '@/lib/zerotrust/db';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +21,9 @@ function view(r: Row) {
   const subdomain = String(r.subdomain || r.name || '');
   return {
     id: String(r.id),
+    name: String(r.name || ''),
+    protocol: String(r.protocol || ''),
+    target: String(r.target || ''),
     description: String(r.description || ''),
     routes: readRoutes(r.routes),
     paused: r.paused === true,
@@ -48,7 +53,7 @@ async function detail(row: Row) {
   };
 }
 
-export async function GET(request: Request) {
+async function deskGet(request: Request) {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   const id = new URL(request.url).searchParams.get('id') || '';
@@ -67,7 +72,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function deskPost(request: Request) {
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
   const body = ((await request.json().catch(() => null)) || {}) as Record<string, unknown>;
@@ -149,3 +154,7 @@ export async function POST(request: Request) {
     return err('UNAVAILABLE', 'The tunnel change was not saved.', { status: 503 });
   }
 }
+
+const handlers = withDeskEvents('desk.connectors', withDeskEvents('desk.tunnels', { GET: deskGet, POST: deskPost }));
+export const GET = handlers.GET;
+export const POST = handlers.POST;

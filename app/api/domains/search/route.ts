@@ -2,9 +2,8 @@ import { NextResponse } from 'next/server';
 import { consumeRateLimit, clientIpFromHeaders } from '@/lib/http/rateLimit';
 import { expandDomainSearch, tldForDomain } from '@/lib/domains/catalog';
 import { loadPriceBook } from '@/lib/domains/pricingStore';
-import { nameSiloFromSettings } from '@/lib/domains/namesilo';
 import { fetchRegistryRdap, warmRdapBootstrap } from '@/lib/domains/rdapLookup';
-import { loadRegistrarSettings, registrarReadiness } from '@/lib/domains/registrarDesk';
+import { checkRegistrarAvailability, loadRegistrarSettings, registrarReadiness } from '@/lib/domains/registrarDesk';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,8 +74,9 @@ export async function GET(req: Request) {
   const statuses = new Map<string, SearchStatus>();
   let source: 'registrar' | 'registry' = 'registry';
 
-  if (registrarReadiness(settings).live) {
-    const checked = await nameSiloFromSettings(settings).checkAvailability(domains);
+  const ready = registrarReadiness(settings);
+  if (ready.live) {
+    const checked = await checkRegistrarAvailability(settings, domains);
     if (checked.ok && checked.data) {
       source = 'registrar';
       for (const row of checked.data) {

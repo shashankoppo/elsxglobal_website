@@ -1,7 +1,9 @@
 /**
- * Domain registrar desk. NameSilo is the live adapter when enabled and keyed.
- * Checkout, fulfillment, and staff actions share this module so a missing key
- * never looks like a completed registration.
+ * Domain registrar desk. Automatic register, renew, and sync follow
+ * provisioning_settings.domains_provider (namesilo | namecheap | resellerclub).
+ * VaultHost is a reseller, not an ICANN registrar. A missing key never looks
+ * like a completed registration, and a selected provider is never swapped
+ * for another registrar after checkout.
  */
 
 import { getPlan } from '@/lib/platform/plan-registry';
@@ -12,20 +14,18 @@ import {
   normalizeDomainName,
   type NameSiloClient,
 } from '@/lib/domains/namesilo';
+import {
+  registrarProvider,
+  registrarReadiness,
+  type RegistrarProvider,
+  type RegistrarReadiness,
+} from '@/lib/domains/registrarSelect';
+
+export { registrarProvider, registrarReadiness };
+export type { RegistrarProvider, RegistrarReadiness };
 
 type AdminLike = {
   from: (table: string) => any;
-};
-
-export type RegistrarProvider = 'namesilo' | 'resellerclub' | 'namecheap';
-
-export type RegistrarReadiness = {
-  enabled: boolean;
-  provider: RegistrarProvider;
-  configured: boolean;
-  live: boolean;
-  sandbox: boolean;
-  message: string;
 };
 
 export type RegistrarRecord = {
@@ -47,66 +47,6 @@ export type RegistrarRecord = {
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : value == null ? '' : String(value).trim();
-}
-
-export function registrarProvider(settings: Record<string, unknown> | null | undefined): RegistrarProvider {
-  const raw = text(settings?.domains_provider).toLowerCase();
-  if (raw === 'resellerclub' || raw === 'namecheap') return raw;
-  return 'namesilo';
-}
-
-export function registrarReadiness(settings: Record<string, unknown> | null | undefined): RegistrarReadiness {
-  const row = settings || {};
-  const enabled = row.domains_enabled === true || row.domains_enabled === 'true';
-  const provider = registrarProvider(row);
-  const sandbox = row.namesilo_sandbox === true || row.namesilo_sandbox === 'true';
-  if (!enabled) {
-    return {
-      enabled: false,
-      provider,
-      configured: false,
-      live: false,
-      sandbox,
-      message: 'Domain purchasing is disabled. Staff complete registration.',
-    };
-  }
-  if (provider === 'namesilo') {
-    const configured = Boolean(text(row.domains_api_key));
-    return {
-      enabled: true,
-      provider,
-      configured,
-      live: configured,
-      sandbox,
-      message: configured
-        ? `NameSilo ${sandbox ? 'sandbox' : 'live'} API key is saved.`
-        : 'NameSilo is selected, but the API key is not saved.',
-    };
-  }
-  if (provider === 'namecheap') {
-    const configured = Boolean(text(row.namecheap_api_user) && text(row.namecheap_api_key));
-    return {
-      enabled: true,
-      provider,
-      configured,
-      live: false,
-      sandbox: row.namecheap_sandbox !== false && row.namecheap_sandbox !== 'false',
-      message: configured
-        ? 'Namecheap credentials are saved. Automatic registration currently runs on NameSilo.'
-        : 'Namecheap is selected, but API user or key is missing.',
-    };
-  }
-  const configured = Boolean(text(row.domains_api_key) && (text(row.domains_reseller_id) || text(row.domains_username)));
-  return {
-    enabled: true,
-    provider,
-    configured,
-    live: false,
-    sandbox: false,
-    message: configured
-      ? 'ResellerClub credentials are saved. Automatic registration currently runs on NameSilo.'
-      : 'ResellerClub is selected, but reseller id or API key is missing.',
-  };
 }
 
 export async function loadRegistrarSettings(admin?: AdminLike | null): Promise<Record<string, unknown>> {
@@ -191,18 +131,33 @@ export async function assertDomainCheckout(input: {
     };
   }
 
-  const client = nameSiloFromSettings(settings);
-  const checked = await client.checkAvailability([domain]);
-  if (!checked.ok || !checked.data?.[0]) {
+  const checked = await checkRegistrarAvailability(settings, [domain]);
+  const row = checked.data?.[0];
+  if (!checked.ok || !row) {
     return { ok: false, status: 503, error: 'Domain availability could not be confirmed. Try again shortly.' };
   }
-  const row = checked.data[0];
   if (row.invalid) return { ok: false, status: 400, error: 'That domain name is not valid for registration.' };
   if (!row.available) return { ok: false, status: 409, error: 'That domain is not available to register.' };
   if (row.premium) {
     return { ok: false, status: 409, error: 'Premium domains are not sold at the catalog price. Contact support.' };
   }
   return { ok: true, domain };
+}
+
+export async function checkRegistrarAvailability(
+  settings: Record<string, unknown>,
+  domains: string[],
+): Promise<{ ok: boolean; data?: Array<{ domain: string; available: boolean; premium: boolean; invalid: boolean }>; message: string }> {
+  const provider = registrarProvider(settings);
+  if (provider === 'namesilo') {
+    const checked = await nameSiloFromSettings(settings).checkAvailability(domains);
+    if (!checked.ok || !checked.data) {
+      return { ok: false, message: checked.detail || 'NameSilo availability could not be confirmed.' };
+    }
+    return { ok: true, message: 'NameSilo availability checked.', data: checked.data };
+  }
+  const { checkSelectedAvailability } = await import('@/lib/domains/registrarLive');
+  return checkSelectedAvailability(settings, domains);
 }
 
 async function writeRegistrarState(
@@ -317,10 +272,12 @@ async function runRegistration(
     if (!prefs.autoRenew) await setDomainAutoRenew(String(service.user_id), serviceId, false).catch(() => false);
   }
 
+  const settings = await loadRegistrarSettings(admin);
+  const ready = registrarReadiness(settings);
   const domain = normalizeDomainName(service.domain || service.hostname);
   if (!isRegistrableDomain(domain)) {
     await writeRegistrarState(admin, service, {}, {
-      provider: 'namesilo',
+      provider: ready.provider,
       status: 'failed',
       message: 'Domain name is missing on the service.',
       checked_at: new Date().toISOString(),
@@ -328,8 +285,7 @@ async function runRegistration(
     return { ok: false, message: 'Domain name is missing on the service.' };
   }
 
-  const settings = await loadRegistrarSettings(admin);
-  const ready = registrarReadiness(settings);
+
   if (!ready.live) {
     await writeRegistrarState(admin, service, {
       status: 'pending_provisioning',
@@ -341,6 +297,10 @@ async function runRegistration(
       checked_at: new Date().toISOString(),
     });
     return { ok: false, message: ready.message };
+  }
+
+  if (ready.provider !== 'namesilo') {
+    return runSelectedRegistration(admin, service, settings, ready, domain);
   }
 
   const client = nameSiloFromSettings(settings);
@@ -443,6 +403,100 @@ async function runRegistration(
   return { ok: true, message: note };
 }
 
+async function runSelectedRegistration(
+  admin: AdminLike,
+  service: Record<string, unknown>,
+  settings: Record<string, unknown>,
+  ready: RegistrarReadiness,
+  domain: string,
+): Promise<{ ok: boolean; message: string }> {
+  const { registerSelectedDomain, syncSelectedDomain, applySelectedRegistrationPrefs } = await import('@/lib/domains/registrarLive');
+  const already = await syncSelectedDomain(settings, domain);
+  if (already.ok) {
+    await writeRegistrarState(admin, service, {
+      status: 'active',
+      setup_status: 'ready',
+      domain,
+      hostname: domain,
+    }, {
+      provider: ready.provider,
+      status: 'registered',
+      expires: already.expires,
+      nameservers: already.nameservers,
+      message: `Domain is already in the ${ready.provider} account.`,
+      checked_at: new Date().toISOString(),
+      environment: ready.sandbox ? 'sandbox' : 'live',
+    });
+    return { ok: true, message: 'Domain is already registered.' };
+  }
+
+  const { domainYearsFromTermMonths } = await import('@/lib/admin/renewalTerm');
+  let years = 1;
+  if (service.order_id) {
+    const { data: loadedOrder } = await admin.from('hosting_orders').select('term_months').eq('id', service.order_id).maybeSingle();
+    const order = loadedOrder || await pgFindOneByColumn('hosting_orders', 'id', String(service.order_id)).catch(() => null);
+    years = domainYearsFromTermMonths(order?.term_months);
+  }
+
+  const { loadPreferences } = await import('@/lib/domains/pricingStore');
+  const prefs = service.user_id ? await loadPreferences(String(service.user_id)) : { nameservers: [] as string[], privacy: true };
+  const registered = await registerSelectedDomain(settings, domain, years, prefs.nameservers);
+  if (registered.ok && service.user_id) {
+    await applySelectedRegistrationPrefs(settings, domain, {
+      nameservers: prefs.nameservers,
+      privacy: prefs.privacy,
+    }).catch(() => undefined);
+  }
+  if (!registered.ok) {
+    const reconciled = registered.pending ? await syncSelectedDomain(settings, domain) : { ok: false as const };
+    if (reconciled.ok) {
+      await writeRegistrarState(admin, service, {
+        status: 'active',
+        setup_status: 'ready',
+        domain,
+        hostname: domain,
+      }, {
+        provider: ready.provider,
+        status: 'registered',
+        expires: reconciled.expires,
+        nameservers: reconciled.nameservers,
+        message: `Registration confirmed after ${ready.provider} returned a pending result.`,
+        checked_at: new Date().toISOString(),
+        environment: ready.sandbox ? 'sandbox' : 'live',
+      });
+      return { ok: true, message: 'Domain registered.' };
+    }
+    await writeRegistrarState(admin, service, {
+      status: 'pending_provisioning',
+      setup_status: 'awaiting_credentials',
+    }, {
+      provider: ready.provider,
+      status: registered.pending ? 'pending' : 'failed',
+      message: registered.message || `${ready.provider} registration did not complete.`,
+      checked_at: new Date().toISOString(),
+      environment: ready.sandbox ? 'sandbox' : 'live',
+    });
+    return { ok: false, message: registered.message || `${ready.provider} registration did not complete.` };
+  }
+
+  const info = await syncSelectedDomain(settings, domain);
+  await writeRegistrarState(admin, service, {
+    status: 'active',
+    setup_status: 'ready',
+    domain,
+    hostname: domain,
+  }, {
+    provider: ready.provider,
+    status: 'registered',
+    expires: info.expires || registered.expires,
+    nameservers: info.nameservers || registered.nameservers,
+    message: registered.message,
+    checked_at: new Date().toISOString(),
+    environment: ready.sandbox ? 'sandbox' : 'live',
+  });
+  return { ok: true, message: registered.message };
+}
+
 export async function renewPaidDomain(admin: AdminLike, serviceId: string, years = 1, logged = false): Promise<{ ok: boolean; message: string }> {
   const result = await runRenewal(admin, serviceId, years);
   if (!logged && result.message !== 'Not a domain service.') await logFulfillment(serviceId, 'renew', result, { years });
@@ -459,9 +513,38 @@ async function runRenewal(admin: AdminLike, serviceId: string, years: number): P
   if (!ready.live || !isRegistrableDomain(domain)) {
     return { ok: false, message: ready.live ? 'Domain name is missing.' : ready.message };
   }
+  const termYears = Math.min(10, Math.max(1, Math.trunc(Number(years) || 1)));
+  if (ready.provider !== 'namesilo') {
+    const { renewSelectedDomain, syncSelectedDomain } = await import('@/lib/domains/registrarLive');
+    const before = await syncSelectedDomain(settings, domain);
+    const renewed = await renewSelectedDomain(settings, domain, termYears);
+    const after = await syncSelectedDomain(settings, domain);
+    const expiryMoved = Boolean(before.expires && after.expires && before.expires !== after.expires);
+    if (!renewed.ok && !expiryMoved) {
+      await writeRegistrarState(admin, service, {}, {
+        ...(registrarSummary(service) || { provider: ready.provider, status: 'renew_failed', checked_at: new Date().toISOString() }),
+        provider: ready.provider,
+        status: 'renew_failed',
+        message: renewed.message || `${ready.provider} renewal did not complete.`,
+        checked_at: new Date().toISOString(),
+        environment: ready.sandbox ? 'sandbox' : 'live',
+      });
+      return { ok: false, message: renewed.message || `${ready.provider} renewal did not complete.` };
+    }
+    await writeRegistrarState(admin, service, {}, {
+      provider: ready.provider,
+      status: 'registered',
+      expires: after.expires || before.expires,
+      nameservers: after.nameservers || before.nameservers,
+      message: renewed.message || `Renewed at ${ready.provider}.`,
+      checked_at: new Date().toISOString(),
+      environment: ready.sandbox ? 'sandbox' : 'live',
+    });
+    return { ok: true, message: renewed.message || `Renewed at ${ready.provider}.` };
+  }
   const client = nameSiloFromSettings(settings);
   const before = await client.getDomainInfo(domain);
-  const renewed = await client.renewDomain(domain, Math.min(10, Math.max(1, Math.trunc(Number(years) || 1))));
+  const renewed = await client.renewDomain(domain, termYears);
   const after = await client.getDomainInfo(domain);
   const expiryMoved = Boolean(before.data?.expires && after.data?.expires && before.data.expires !== after.data.expires);
   if (!renewed.ok && !expiryMoved) {
@@ -535,6 +618,26 @@ export async function syncDomainService(admin: AdminLike, serviceId: string): Pr
   const settings = await loadRegistrarSettings(admin);
   const ready = registrarReadiness(settings);
   if (!ready.live) return { ok: false, message: ready.message };
+  if (ready.provider !== 'namesilo') {
+    const { syncSelectedDomain } = await import('@/lib/domains/registrarLive');
+    const info = await syncSelectedDomain(settings, domain);
+    if (!info.ok) {
+      return { ok: false, message: info.message || `${ready.provider} has no record of this domain on the account.` };
+    }
+    await writeRegistrarState(admin, service, {
+      status: 'active',
+      setup_status: 'ready',
+    }, {
+      provider: ready.provider,
+      status: 'registered',
+      expires: info.expires,
+      nameservers: info.nameservers,
+      message: info.message,
+      checked_at: new Date().toISOString(),
+      environment: ready.sandbox ? 'sandbox' : 'live',
+    });
+    return { ok: true, message: info.message };
+  }
   const client = nameSiloFromSettings(settings);
   const info = await client.getDomainInfo(domain);
   if (!info.ok || !info.data) {
@@ -609,14 +712,6 @@ export async function probeRegistrar(settings: Record<string, unknown>, backend:
       };
     }
   }
-  const configured = Boolean(text(settings.domains_api_key) && (text(settings.domains_reseller_id) || text(settings.domains_username)));
-  return {
-    ok: false,
-    configured,
-    reachable: false,
-    latencyMs: Date.now() - started,
-    message: configured
-      ? 'ResellerClub credentials are saved. Live registration is not enabled for ResellerClub on this desk.'
-      : 'ResellerClub reseller id or API key is not saved.',
-  };
+  const { probeResellerClub } = await import('@/lib/domains/registrarLive');
+  return probeResellerClub(settings);
 }

@@ -9,13 +9,15 @@ import {
 } from '@/lib/reseller/brandContext';
 import { updateOwnResellerBrand } from '@/lib/modules/reseller/brand';
 import { DomainError } from '@/lib/modules/errors';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 /**
  * Portal brand chrome. Signed-in reads use getUser() and the user-scoped
  * client against a session brand view. Unauthenticated slug GET returns
  * public white-label fields only. Owner writes stay on the caller's row.
  */
-export async function GET(request: Request) {
+async function deskGet(request: Request) {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   const slug = new URL(request.url).searchParams.get('slug');
@@ -44,7 +46,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 }
 
-export async function PUT(request: Request) {
+async function deskPut(request: Request) {
   const supabase = createUserScopedClient();
   const { data: auth, error } = await supabase.auth.getUser();
   if (error || !auth.user) {
@@ -71,3 +73,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: 'Unable to save brand' }, { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('portal.catalog', { GET: deskGet, PUT: deskPut });
+export const GET = handlers.GET;
+export const PUT = handlers.PUT;

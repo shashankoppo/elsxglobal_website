@@ -8,6 +8,7 @@ import {
   MARKETPLACE_STOREFRONT,
   maturityBadge,
 } from '@/lib/marketplace/honesty';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 
 type Listing = {
   slug: string;
@@ -83,6 +84,14 @@ export default function PortalMarketplacePage() {
     const json = await res.json();
     setInstalls(json.data?.installs || []);
   }
+
+  useDeskSync({
+    path: '/portal/marketplace',
+    onRemoteChange: () => {
+      void loadListings(q, category);
+      void loadInstalls();
+    },
+  });
 
   useEffect(() => {
     void loadListings('', '');

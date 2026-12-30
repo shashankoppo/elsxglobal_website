@@ -3,6 +3,8 @@
  * layout-client maps `id` → Lucide icons; overview/backend use manages text.
  */
 
+import { catalogAdminNavItems } from '@/lib/admin/catalogDesk';
+
 export type AdminNavItem = {
   id: string;
   href: string;
@@ -91,6 +93,10 @@ export const ADMIN_NAV: AdminNavSection[] = [
       { id: 'ai-governance', href: '/admin/ai-governance/', label: 'AI gateway', manages: 'Staff inventory of AI providers with masked keys, stored model ids, and honest LiteLLM probe status' },
       { id: 'security', href: '/admin/security/', label: 'Security rules', manages: 'Account security rule dump — not a live edge WAF console' },
     ],
+  },
+  {
+    title: 'Catalog desks',
+    items: catalogAdminNavItems(),
   },
   {
     title: 'Licensed products',

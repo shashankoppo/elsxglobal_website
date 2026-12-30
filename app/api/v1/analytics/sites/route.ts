@@ -12,10 +12,12 @@ import { callerModuleLicenseBlocks, loadLicenseSeatCap } from '@/lib/licensing/g
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import { listAccessibleOwnerIds, listCompanySeatGrants } from '@/lib/portal/serviceAccess';
 import { resolveCloudCreateOwnerId } from '@/lib/portal/cloudDeskAccess';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+async function deskGet() {
   try {
     const session = createUserScopedClient();
     const { data: auth, error } = await session.auth.getUser();
@@ -44,7 +46,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   try {
     const session = createUserScopedClient();
     const { data: auth, error } = await session.auth.getUser();
@@ -99,7 +101,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function PATCH(req: NextRequest) {
+async function deskPatch(req: NextRequest) {
   try {
     const session = createUserScopedClient();
     const { data: auth, error } = await session.auth.getUser();
@@ -131,7 +133,7 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function deskDelete(req: NextRequest) {
   try {
     const session = createUserScopedClient();
     const { data: auth, error } = await session.auth.getUser();
@@ -155,3 +157,9 @@ export async function DELETE(req: NextRequest) {
     return err('INTERNAL', 'Delete failed', { status: 500 });
   }
 }
+
+const handlers = withDeskEvents('desk.analytics', { GET: deskGet, POST: deskPost, PATCH: deskPatch, DELETE: deskDelete });
+export const GET = handlers.GET;
+export const POST = handlers.POST;
+export const PATCH = handlers.PATCH;
+export const DELETE = handlers.DELETE;

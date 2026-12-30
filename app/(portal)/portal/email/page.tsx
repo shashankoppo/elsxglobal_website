@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Mail, RefreshCw } from 'lucide-react'
+import { useDeskSync } from '@/hooks/use-desk-sync'
 
 type EmailService = {
   id: string
@@ -32,6 +33,7 @@ export default function PortalEmailPage() {
   const [workflow, setWorkflow] = useState<string[]>([])
   const [honesty, setHonesty] = useState('')
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [serviceId, setServiceId] = useState('')
   const [localPart, setLocalPart] = useState('')
@@ -40,11 +42,13 @@ export default function PortalEmailPage() {
   const [quotaMb, setQuotaMb] = useState('1024')
   const [message, setMessage] = useState('')
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true)
     const res = await fetch('/api/portal/email/', { cache: 'no-store' })
     const json = await res.json().catch(() => ({}))
     if (!res.ok) {
       setError(typeof json.error === 'string' ? json.error : 'Could not load the email desk')
+      setLoading(false)
       return
     }
     const nextServices = Array.isArray(json.services) ? (json.services as EmailService[]) : []
@@ -54,7 +58,10 @@ export default function PortalEmailPage() {
     setHonesty(typeof json.honesty === 'string' ? json.honesty : '')
     setServiceId((prev) => prev || nextServices[0]?.id || '')
     setError('')
+    setLoading(false)
   }, [])
+
+  useDeskSync({ path: '/portal/email', onRemoteChange: () => void load({ silent: true }) })
 
   useEffect(() => {
     void load()
@@ -102,6 +109,7 @@ export default function PortalEmailPage() {
 
       {error ? <p className="text-sm text-red-400">{error}</p> : null}
       {message ? <p className="text-sm text-text-secondary-v4">{message}</p> : null}
+      {loading ? <p className="text-sm text-text-muted-v4">Loading the email desk…</p> : null}
       {honesty ? <p className="rounded-xl border border-hairline bg-ink-surface p-4 text-sm text-text-secondary-v4">{honesty}</p> : null}
 
       <section className="grid gap-3 md:grid-cols-4">
@@ -121,7 +129,7 @@ export default function PortalEmailPage() {
 
       <section className="rounded-2xl border border-hairline p-5 space-y-4">
         <h2 className="text-lg font-semibold">Create a mailbox</h2>
-        {services.length === 0 ? (
+        {loading ? null : services.length === 0 ? (
           <p className="text-sm text-text-secondary-v4">
             No email service is on this account yet.{' '}
             <Link href="/vaulthost/email/" className="text-signal">Open email SKUs</Link>
@@ -188,7 +196,7 @@ export default function PortalEmailPage() {
           <Mail className="h-4 w-4 text-signal" />
           <h2 className="font-semibold">Mailboxes on this account</h2>
         </div>
-        {mailboxes.length === 0 ? (
+        {loading ? null : mailboxes.length === 0 ? (
           <p className="p-5 text-sm text-text-secondary-v4">No mailbox rows yet. An empty desk is the honest empty state.</p>
         ) : (
           <div className="overflow-x-auto">

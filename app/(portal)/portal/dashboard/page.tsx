@@ -1,10 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
 import { ProvisioningTracker } from '@/components/portal/provisioning-tracker';
+import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
+import { DeskBarChart } from '@/components/portal/DeskBarChart';
 import { SkeletonCard } from '@/components/ui/skeleton-loaders';
+import { useDeskSync } from '@/hooks/use-desk-sync';
+import { bucketCountsByDay, bucketSumsByDay } from '@/lib/portal/desk-series';
 import {
   Server, Power, Terminal, Zap, Calendar, Download, FileText,
   ArrowRight, Activity, Shield, Clock, Plus, Globe, CheckCircle2, Layers
@@ -78,69 +82,93 @@ function AccountSetup({
 
 export default function PortalDashboardPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const tab = searchParams.get('tab') || 'overview';
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [services, setServices] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
+  const [usageRows, setUsageRows] = useState<Array<{ created_at?: string | null; quantity?: number | null }>>([]);
+  const [recentEvents, setRecentEvents] = useState<Array<{ created_at?: string | null; outcome?: string | null }>>([]);
   const [loadError, setLoadError] = useState('');
 
-  useEffect(() => {
-    const init = async () => {
-      const supabase = createClient();
-      const { data: authData } = await supabase.auth.getUser();
-      if (!authData.user) {
-        router.replace('/portal/login?redirect=%2Fportal%2Fdashboard%2F');
-        return;
-      }
-      setUser({ id: authData.user.id, email: authData.user.email || '' });
+  const loadAccount = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
+    const supabase = createClient();
+    const { data: authData } = await supabase.auth.getUser();
+    if (!authData.user) {
+      router.replace('/portal/login?redirect=%2Fportal%2Fdashboard%2F');
+      return;
+    }
+    setUser({ id: authData.user.id, email: authData.user.email || '' });
 
-      let s, inv, t;
-      try {
-        const purchasesRes = await fetch('/api/portal/purchases');
-        const purchases = purchasesRes.ok ? await purchasesRes.json().catch(() => ({})) : {};
-        [s, inv, t] = await Promise.all([
-          Array.isArray(purchases.services)
-            ? Promise.resolve({ data: purchases.services })
-            : supabase.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(20),
-          Array.isArray(purchases.invoices)
-            ? Promise.resolve({ data: purchases.invoices })
-            : supabase.from('hosting_invoices').select('*').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(5),
-          fetch('/api/portal/support').then(async (res) => {
-            const json = res.ok ? await res.json().catch(() => ({})) : {};
-            const tickets = Array.isArray(json.data?.tickets) ? json.data.tickets : Array.isArray(json.tickets) ? json.tickets : [];
-            return { data: tickets.slice(0, 5) };
-          }),
-        ]);
-        const openOrders = Array.isArray(purchases.orders) ? purchases.orders : [];
-        const serviceOrderIds = new Set((s.data || []).map((row: { order_id?: string }) => row.order_id).filter(Boolean));
-        const orderCards = (openOrders as Array<{ id: string; status: string; plan_name: string; domain?: string; created_at: string }>)
-          .filter((o) => !serviceOrderIds.has(o.id) && !['cancelled', 'refunded'].includes(o.status))
-          .map((o) => ({
-            id: o.id,
-            plan_name: o.plan_name,
-            status: o.status,
-            domain: o.domain || 'Awaiting activation',
-            created_at: o.created_at,
-          }));
-        s = { data: [...orderCards, ...(s.data || [])] };
-        if ((!purchasesRes.ok || purchases.warning) && !(s.data || []).length && !(inv.data || []).length) {
-          setLoadError('Dashboard records could not be loaded.');
-        }
-      } catch (err) {
-        console.error('Failed to fetch dashboard data:', err);
+    let s, inv, t;
+    try {
+      const purchasesRes = await fetch('/api/portal/purchases');
+      const purchases = purchasesRes.ok ? await purchasesRes.json().catch(() => ({})) : {};
+      [s, inv, t] = await Promise.all([
+        Array.isArray(purchases.services)
+          ? Promise.resolve({ data: purchases.services })
+          : supabase.from('hosting_services').select(CUSTOMER_SERVICE_LIST_SELECT).eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(20),
+        Array.isArray(purchases.invoices)
+          ? Promise.resolve({ data: purchases.invoices })
+          : supabase.from('hosting_invoices').select('*').eq('user_id', authData.user.id).order('created_at', { ascending: false }).limit(5),
+        fetch('/api/portal/support').then(async (res) => {
+          const json = res.ok ? await res.json().catch(() => ({})) : {};
+          const tickets = Array.isArray(json.data?.tickets) ? json.data.tickets : Array.isArray(json.tickets) ? json.tickets : [];
+          return { data: tickets.slice(0, 5) };
+        }),
+      ]);
+      const [usageRes, recentRes] = await Promise.all([
+        fetch('/api/portal/usage/explorer?days=30', { cache: 'no-store' }),
+        fetch('/api/sync/recent?limit=100', { cache: 'no-store' }),
+      ]);
+      const usageJson = usageRes.ok ? await usageRes.json().catch(() => null) : null;
+      const recentJson = recentRes.ok ? await recentRes.json().catch(() => null) : null;
+      setUsageRows(Array.isArray(usageJson?.data?.records) ? usageJson.data.records : []);
+      setRecentEvents(Array.isArray(recentJson?.data?.events) ? recentJson.data.events : []);
+      const openOrders = Array.isArray(purchases.orders) ? purchases.orders : [];
+      const serviceOrderIds = new Set((s.data || []).map((row: { order_id?: string }) => row.order_id).filter(Boolean));
+      const orderCards = (openOrders as Array<{ id: string; status: string; plan_name: string; domain?: string; created_at: string }>)
+        .filter((o) => !serviceOrderIds.has(o.id) && !['cancelled', 'refunded'].includes(o.status))
+        .map((o) => ({
+          id: o.id,
+          plan_name: o.plan_name,
+          status: o.status,
+          domain: o.domain || 'Awaiting activation',
+          created_at: o.created_at,
+        }));
+      s = { data: [...orderCards, ...(s.data || [])] };
+      if ((!purchasesRes.ok || purchases.warning) && !(s.data || []).length && !(inv.data || []).length) {
         setLoadError('Dashboard records could not be loaded.');
-        s = { data: [] };
-        inv = { data: [] };
-        t = { data: [] };
+      } else {
+        setLoadError('');
       }
-      setServices(s.data || []);
-      setInvoices(inv.data || []);
-      setTickets(t.data || []);
-      setLoading(false);
-    };
-    init();
+    } catch (err) {
+      console.error('Failed to fetch dashboard data:', err);
+      setLoadError('Dashboard records could not be loaded.');
+      s = { data: [] };
+      inv = { data: [] };
+      t = { data: [] };
+      setUsageRows([]);
+      setRecentEvents([]);
+    }
+    setServices(s.data || []);
+    setInvoices(inv.data || []);
+    setTickets(t.data || []);
+    setLoading(false);
   }, [router]);
+
+  useDeskSync({ path: '/portal/dashboard', onRemoteChange: () => void loadAccount({ silent: true }) });
+
+  useEffect(() => {
+    void loadAccount();
+  }, [loadAccount]);
+
+  if (tab !== 'overview') {
+    return <UniqueDeskLeaf deskId="overview" leaf={tab} />;
+  }
 
   if (loading) {
     return (
@@ -257,6 +285,24 @@ export default function PortalDashboardPage() {
 
       <motion.div variants={fadeUp}>
         <AccountSetup services={services} invoices={invoices} openTickets={openTickets} />
+      </motion.div>
+
+      <motion.div variants={fadeUp} className="grid gap-3 lg:grid-cols-3">
+        <DeskBarChart
+          title="Usage quantity by day"
+          points={bucketSumsByDay(usageRows)}
+          emptyHint="Empty stays empty until a meter writer records usage."
+        />
+        <DeskBarChart
+          title="Desk events by day"
+          points={bucketCountsByDay(recentEvents, { failed: (row) => /fail|error|deny/i.test(String(row.outcome || '')) })}
+          emptyHint="Empty stays empty until a desk writes a dated event."
+        />
+        <DeskBarChart
+          title="Invoices by day"
+          points={bucketCountsByDay(invoices)}
+          emptyHint="Empty stays empty until an invoice is recorded."
+        />
       </motion.div>
 
       {/* Quick Actions */}

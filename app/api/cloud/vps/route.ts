@@ -12,6 +12,8 @@ import { publicPanelError } from '@/lib/http/public-error';
 import { CUSTOMER_SERVICE_LIST_SELECT } from '@/lib/portal/customerServices';
 import { isStaffAdminFromAppMetadata } from '@/lib/billing/adminPrivilege';
 import { listAccessibleOwnerIds, resolveCustomerServiceAccess } from '@/lib/portal/serviceAccess';
+import { withDeskEvents } from '@/lib/bus/wrapDesk';
+
 
 function getSupabaseAdmin() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -60,7 +62,7 @@ function checkIsAdmin(user: { app_metadata?: Record<string, unknown> | null; ema
  * - ?action=snapshots&serviceId=xxx: List snapshots (requires service ownership)
  * - Default: List user's servers from hosting_services table
  */
-export async function GET(req: NextRequest) {
+async function deskGet(req: NextRequest) {
   try {
     const user = await getAuthUser(req);
     if (!user) {
@@ -237,7 +239,7 @@ export async function GET(req: NextRequest) {
  * - snapshot = riskTier 1
  * - terminate = riskTier 2 (irreversible!)
  */
-export async function POST(req: NextRequest) {
+async function deskPost(req: NextRequest) {
   try {
     const user = await getAuthUser(req);
     if (!user) {
@@ -400,3 +402,7 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+const handlers = withDeskEvents('desk.services', { GET: deskGet, POST: deskPost });
+export const GET = handlers.GET;
+export const POST = handlers.POST;

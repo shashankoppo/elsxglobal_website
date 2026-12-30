@@ -98,6 +98,16 @@ export function sanitizeStaffNodeWrite(node: Record<string, unknown> | null | un
   for (const key of STAFF_WRITE_FIELDS) {
     if (src[key] !== undefined) out[key] = src[key];
   }
+  if (out.provider_type !== undefined) {
+    out.provider_type = String(out.provider_type ?? '')
+      .trim()
+      .toLowerCase();
+  }
+  const hostname = String(out.hostname ?? '').trim();
+  if (hostname) out.hostname = hostname;
+  else if (out.provider_type === 'local-compute' || out.provider_type === 'local' || out.provider_type === 'docker') {
+    out.hostname = 'local';
+  }
   const nextKey = String(src.api_key ?? '').trim();
   if (nextKey) out.api_key = nextKey;
   return out;

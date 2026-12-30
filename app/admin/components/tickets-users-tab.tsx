@@ -907,7 +907,7 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                   }}
                   className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-muted text-[12px] font-medium"
                 >
-                  Register at NameSilo
+                  Register domain
                 </button>
                 <button
                   type="button"
@@ -919,16 +919,16 @@ export function ServicesTab({ showToast, onRefresh }: { showToast: (t: 'success'
                       const body = await res.json().catch(() => ({}));
                       setSaving(false);
                       if (!res.ok) {
-                        showToast('error', (body as { error?: string }).error || 'NameSilo sync did not complete');
+                        showToast('error', (body as { error?: string }).error || 'Registrar sync did not complete');
                         return;
                       }
-                      showToast('success', (body as { message?: string }).message || 'Synced from NameSilo');
+                      showToast('success', (body as { message?: string }).message || 'Synced from registrar');
                       void fetchServices();
                     })();
                   }}
                   className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-muted text-[12px] font-medium"
                 >
-                  Sync from NameSilo
+                  Sync from registrar
                 </button>
               </div>
             )}

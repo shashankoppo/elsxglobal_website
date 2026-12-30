@@ -1,10 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase';
 import { User, Shield, Key, Save, Lock, Smartphone, CheckCircle2, AlertTriangle, Copy, Trash2, Plus, Loader2 } from 'lucide-react';
 import { CONTACT } from '@/lib/contact';
 import { QRCodeSVG } from 'qrcode.react';
+import { useDeskSync } from '@/hooks/use-desk-sync';
+import { deskCommsById } from '@/lib/portal/desk-comms';
+
+const PROFILE_PLAN = deskCommsById('profile');
+const API_TOKENS_PLAN = deskCommsById('api-tokens');
 
 export default function ProfilePage() {
   const [user, setUser] = useState<any>(null);
@@ -47,68 +52,78 @@ export default function ProfilePage() {
     }
   }, [toast]);
 
-  useEffect(() => {
-    async function loadUserData() {
-      setLoading(true);
-      try {
-        const supabase = createClient();
-        const { data: authData, error: authError } = await supabase.auth.getUser();
-        if (authError || !authData?.user) {
-          setLoading(false);
-          return;
-        }
-
-        const currentUser = authData.user;
-        setUser(currentUser);
-        setEmail(currentUser.email || '');
-
-        const meta = currentUser.user_metadata || {};
-        let profile = null;
-        try {
-          const res = await fetch('/api/portal/profile');
-          const json = await res.json().catch(() => ({}));
-          profile = res.ok ? json.data?.profile || null : null;
-        } catch (err) {
-          console.warn('user_profiles query:', err);
-        }
-
-        setDisplayName(profile?.display_name || profile?.full_name || meta.display_name || meta.full_name || '');
-        setPhone(profile?.phone || meta.phone || '');
-        setCountry(profile?.country || meta.country || 'India');
-        setCompany(profile?.company || meta.company || '');
-        setGstin(profile?.gstin || meta.gstin || '');
-
-        try {
-          const keysRes = await fetch('/api/portal/api-keys');
-          const keysJson = await keysRes.json().catch(() => ({}));
-          if (keysRes.ok) setApiKeys(keysJson.data?.keys || []);
-        } catch (err) {
-          console.warn('api_keys query:', err);
-        }
-
-        try {
-          const { data: factorsData } = await supabase.auth.mfa.listFactors();
-          const verifiedTotp = factorsData?.totp?.find((f) => f.status === 'verified');
-          setMfaEnabled(Boolean(verifiedTotp));
-          setMfaFactorId(verifiedTotp?.id ?? null);
-        } catch (err) {
-          console.warn('mfa listFactors:', err);
-        }
-
-        try {
-          const listed = await supabase.auth.passkey.list();
-          if (!listed.error && Array.isArray(listed.data)) setPasskeys(listed.data);
-        } catch (err) {
-          console.warn('passkey list:', err);
-        }
-      } catch (e) {
-        console.error('Error fetching profile:', e);
-      } finally {
+  const loadUserData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const supabase = createClient();
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData?.user) {
+        setUser(null);
         setLoading(false);
+        return;
       }
+
+      const currentUser = authData.user;
+      setUser(currentUser);
+      setEmail(currentUser.email || '');
+
+      const meta = currentUser.user_metadata || {};
+      let profile = null;
+      try {
+        const res = await fetch('/api/portal/profile', { cache: 'no-store' });
+        const json = await res.json().catch(() => ({}));
+        profile = res.ok ? json.data?.profile || null : null;
+      } catch (err) {
+        console.warn('user_profiles query:', err);
+      }
+
+      setDisplayName(profile?.display_name || profile?.full_name || meta.display_name || meta.full_name || '');
+      setPhone(profile?.phone || meta.phone || '');
+      setCountry(profile?.country || meta.country || 'India');
+      setCompany(profile?.company || meta.company || '');
+      setGstin(profile?.gstin || meta.gstin || '');
+
+      try {
+        const keysRes = await fetch('/api/portal/api-keys', { cache: 'no-store' });
+        const keysJson = await keysRes.json().catch(() => ({}));
+        if (keysRes.ok) setApiKeys(keysJson.data?.keys || []);
+        else setApiKeys([]);
+      } catch (err) {
+        console.warn('api_keys query:', err);
+        setApiKeys([]);
+      }
+
+      try {
+        const { data: factorsData } = await supabase.auth.mfa.listFactors();
+        const verifiedTotp = factorsData?.totp?.find((f) => f.status === 'verified');
+        setMfaEnabled(Boolean(verifiedTotp));
+        setMfaFactorId(verifiedTotp?.id ?? null);
+      } catch (err) {
+        console.warn('mfa listFactors:', err);
+      }
+
+      try {
+        const listed = await supabase.auth.passkey.list();
+        if (!listed.error && Array.isArray(listed.data)) setPasskeys(listed.data);
+        else setPasskeys([]);
+      } catch (err) {
+        console.warn('passkey list:', err);
+      }
+    } catch (e) {
+      console.error('Error fetching profile:', e);
+    } finally {
+      setLoading(false);
     }
-    loadUserData();
   }, []);
+
+  const { live } = useDeskSync({
+    path: '/portal/profile',
+    onRemoteChange: () => void loadUserData(true),
+  });
+
+  useEffect(() => {
+    void loadUserData();
+  }, [loadUserData]);
 
   const handleStartTotpEnrollment = async () => {
     setEnrollingMfa(true);
@@ -309,8 +324,14 @@ export default function ProfilePage() {
         return;
       }
       setApiKeys((prev) => [json.data.key, ...prev]);
-      setRevealedSecret(String(json.data.secret || ''));
-      setToast({ type: 'success', message: 'Copy the API key now. It is not stored in plaintext.' });
+      const secret = typeof json.data.secret === 'string' ? json.data.secret : '';
+      setRevealedSecret(secret);
+      setToast({
+        type: secret ? 'success' : 'error',
+        message: secret
+          ? 'Copy the API key now. It is shown once and is not stored in plaintext.'
+          : 'The key was saved, but the secret was not returned. Create a new key if you need the secret.',
+      });
     } catch (e: unknown) {
       setToast({ type: 'error', message: e instanceof Error ? e.message : 'Failed to generate API Key.' });
     } finally {
@@ -365,6 +386,10 @@ export default function ProfilePage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-text-primary-v4 mb-1">Profile & Security</h1>
           <div className="text-text-muted-v4">Manage your account settings and preferences</div>
+          <div className="text-xs text-text-muted-v4 mt-1">
+            Live sync {live ? 'connected' : 'reconnecting'}
+            {PROFILE_PLAN?.honesty ? ` · ${PROFILE_PLAN.honesty}` : ''}
+          </div>
         </div>
       </div>
 
@@ -563,7 +588,10 @@ export default function ProfilePage() {
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-8">
               <div>
                 <h2 className="text-xl font-bold text-text-primary-v4 mb-2">API Keys</h2>
-                <p className="text-sm text-text-secondary-v4">Manage your API keys for programmatic access to VaultHost.</p>
+                <p className="text-sm text-text-secondary-v4">
+                  Manage your API keys for programmatic access to VaultHost.
+                  {API_TOKENS_PLAN?.honesty ? ` ${API_TOKENS_PLAN.honesty}` : ' API keys are shown once at create. Later reads omit the secret.'}
+                </p>
               </div>
               <button onClick={handleGenerateApiKey} disabled={generatingKey} className="v4-btn-primary py-2 px-4 text-sm flex items-center gap-2 disabled:opacity-50">
                 {generatingKey ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Generate API Key

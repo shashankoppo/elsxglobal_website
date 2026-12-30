@@ -14,6 +14,8 @@ import {
   type OpsResource,
 } from '@/lib/portal/opsConsole';
 import { Loader2, RefreshCw } from 'lucide-react';
+import { UniqueDeskLeaf } from '@/components/portal/UniqueDeskLeaf';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 
 type ConsolePayload = {
   resources: OpsResource[];
@@ -27,6 +29,7 @@ type ConsolePayload = {
 export default function OperationsConsolePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab') || 'overview';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [payload, setPayload] = useState<ConsolePayload | null>(null);
@@ -35,8 +38,8 @@ export default function OperationsConsolePage() {
   const [tab, setTab] = useState<'inventory' | 'access' | 'activity' | 'desks'>('inventory');
   const [selectedId, setSelectedId] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     setError('');
     try {
       const supabase = createClient();
@@ -67,6 +70,8 @@ export default function OperationsConsolePage() {
     }
   }, [router]);
 
+  useDeskSync({ path: '/portal/console', onRemoteChange: () => void load({ silent: true }) });
+
   useEffect(() => {
     void load();
   }, [load]);
@@ -79,6 +84,10 @@ export default function OperationsConsolePage() {
   }, [resources, group, query]);
   const selected = visible.find((row) => row.id === selectedId) || visible[0] || null;
   const related = relatedOpsResources(resources, selected);
+
+  if (tabParam !== 'overview' && tabParam !== 'inventory' && tabParam !== 'access' && tabParam !== 'activity' && tabParam !== 'desks') {
+    return <UniqueDeskLeaf deskId="console" leaf={tabParam} />;
+  }
 
   if (loading) {
     return (

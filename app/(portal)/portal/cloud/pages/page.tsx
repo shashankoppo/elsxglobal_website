@@ -8,6 +8,7 @@ import { ActionConfirmationModal } from '@/components/portal/ActionConfirmationM
 import { ActionExecutionResult } from '@/lib/action-gateway/types';
 import { CONTACT } from '@/lib/contact';
 import { ProductConnect } from '@/components/console/ProductConnect';
+import { useDeskSync } from '@/hooks/use-desk-sync';
 import {
   sanitizeBranch,
   sanitizeBuildCommand,
@@ -223,6 +224,13 @@ export default function PagesManagementPage() {
       setDetailLoading(false);
     }
   }, []);
+
+  useDeskSync({
+    path: '/portal/cloud/pages',
+    onRemoteChange: () => {
+      void loadDesk(selectedId);
+    },
+  });
 
   useEffect(() => {
     void loadDesk();
@@ -470,7 +478,7 @@ export default function PagesManagementPage() {
     <div className="space-y-5">
       <ConsolePageHeader
         title="Pages"
-        description="Store git-backed projects, then open /p/<name>/ for project and deployment state on this deployment."
+        description="Store git-backed projects. Deployment answers at /p/<name>/ on this deployment."
         breadcrumbs={[
           { href: '/portal/cloud', label: 'Cloud' },
           { label: 'Pages' },

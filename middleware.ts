@@ -190,7 +190,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/api/razorpay') ||
     pathname.startsWith('/api/webhooks')
   ) {
-    const { consumeRateLimit, clientIpFromHeaders, PAYMENT_RATE_LIMIT, CHECKOUT_RATE_LIMIT, WEBHOOK_RATE_LIMIT } =
+    const { consumeRateLimitAsync, clientIpFromHeaders, PAYMENT_RATE_LIMIT, CHECKOUT_RATE_LIMIT, WEBHOOK_RATE_LIMIT } =
       await import('@/lib/http/rateLimit')
     const ip = clientIpFromHeaders(request.headers)
     const budget = pathname.startsWith('/api/webhooks')
@@ -198,7 +198,7 @@ export async function middleware(request: NextRequest) {
       : pathname.startsWith('/api/checkout')
         ? { limit: Math.max(CHECKOUT_RATE_LIMIT.limit, 60), windowMs: CHECKOUT_RATE_LIMIT.windowMs }
         : { limit: Math.max(PAYMENT_RATE_LIMIT.limit, 60), windowMs: PAYMENT_RATE_LIMIT.windowMs }
-    const limited = consumeRateLimit(`${pathname}:${ip}`, budget)
+    const limited = await consumeRateLimitAsync(`${pathname}:${ip}`, budget)
     if (!limited.ok) {
       return NextResponse.json(
         { error: 'Too many requests. Retry shortly.' },
@@ -215,9 +215,9 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/realtime/v1/')
   ) {
     // Per-visitor budget. The internal gateway only sees the app container.
-    const { consumeRateLimit, clientIpFromHeaders, PUBLIC_DATA_RATE_LIMIT } = await import('@/lib/http/rateLimit')
+    const { consumeRateLimitAsync, clientIpFromHeaders, PUBLIC_DATA_RATE_LIMIT } = await import('@/lib/http/rateLimit')
     const visitor = request.headers.get('cf-connecting-ip')?.trim() || clientIpFromHeaders(request.headers)
-    const limited = consumeRateLimit(`data:${visitor}`, PUBLIC_DATA_RATE_LIMIT)
+    const limited = await consumeRateLimitAsync(`data:${visitor}`, PUBLIC_DATA_RATE_LIMIT)
     if (!limited.ok) {
       return NextResponse.json(
         { code: 'GATEWAY_429', message: 'Too many requests. Retry shortly.' },
